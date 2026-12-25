@@ -65,7 +65,10 @@ fn the_box_says_what_enter_does() {
     };
     assert_eq!(shown(true, &view(&["a"], Some(0))), "Open");
     assert_eq!(shown(true, &view(&["a"], None)), "Ask");
-    assert_eq!(shown(true, &view(&[], None)), "", "without results there is no choice");
+    assert_eq!(shown(true, &view(&[], None)), "Ask");
+    let mut empty = view(&[], None);
+    empty.agent_box.draft.clear();
+    assert_eq!(shown(true, &empty), "");
     assert_eq!(shown(false, &view(&["a"], Some(0))), "Open");
 }
 

@@ -103,8 +103,12 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     if !view.agent_box.found.is_empty() {
         content.answer = None;
         content.rows = found_rows(view, Some(format!("Ask “{}”", view.agent_box.draft.trim())));
-        content.enter = if view.agent_box.picked.is_some() { "Open" } else { "Ask" };
     }
+    content.enter = match view.agent_box.picked {
+        _ if view.agent_box.draft.trim().is_empty() => "",
+        Some(_) => "Open",
+        None => "Ask",
+    };
     let window = asked_about(desktop, view);
     let title = window.and_then(title_of);
     content.chips.push(match &title {
