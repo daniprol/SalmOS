@@ -108,6 +108,20 @@ right end of its space, for a number or a short note.
 
 A bar. Both numbers are required.
 
+### `Chart(kind, values)`
+
+A small chart, as wide as its place. Zero is at the bottom.
+
+- `kind`: `"line"` for how something goes on, `"bars"` to compare a few numbers.
+- `values`: a list of numbers. Below zero counts as zero.
+- `labels`: texts below the chart, spread over its width. Give one for each bar, or a few for a line, such as the start and the end. Optional.
+- `max`: the value at the top edge. Without it that is the largest value. Optional.
+- `limit`: a dashed line at this value, such as a budget. Optional.
+
+```lua
+Chart { kind = "bars", values = { 3, 5, 4 }, labels = { "Mon", "Tue", "Wed" }, limit = 4.5 }
+```
+
 ### `Separator()`
 
 A thin line.

@@ -3,7 +3,7 @@
 //! The engine doesn't know the theme, so these numbers fit the roomiest one. The real sizes are the
 //! business of the layout.
 
-use os_core::{TextStyle, UiNode};
+use os_core::{ChartKind, TextStyle, UiNode};
 
 /// The space between widgets, and between them and the edge of the window.
 const GAP: i32 = 12;
@@ -75,6 +75,7 @@ fn width(node: &UiNode) -> i32 {
         }
         UiNode::Text { content, .. } => letters(content).min(LETTER * 10),
         UiNode::Input { .. } | UiNode::Slider { .. } | UiNode::Progress { .. } => 120,
+        UiNode::Chart { .. } => 160,
         UiNode::BitmapBox { w, .. } => (*w).min(MOST as u32) as i32,
         UiNode::Icon { .. } => 80,
         UiNode::Preview { .. } => 130,
@@ -122,6 +123,10 @@ fn height(node: &UiNode, room: i32) -> i32 {
         UiNode::Icon { .. } => 72,
         UiNode::Preview { .. } => 100,
         UiNode::Progress { .. } => GAP,
+        UiNode::Chart { kind, labels, .. } => {
+            let plot = if *kind == ChartKind::Bars { 112 } else { 48 };
+            plot + if labels.is_empty() { 0 } else { LINE }
+        }
         UiNode::Separator => 1,
         UiNode::Input { rows, .. } if *rows > 1 => LEAST_PAGE,
         _ if is_tall(node) => LEAST_PAGE,

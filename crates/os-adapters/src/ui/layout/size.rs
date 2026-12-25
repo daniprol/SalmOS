@@ -2,9 +2,9 @@
 
 use std::ops::Range;
 
-use os_core::{ButtonKind, TextStyle, UiNode};
+use os_core::{ButtonKind, ChartKind, TextStyle, UiNode};
 use os_look::Theme;
-use os_look::widgets::{DESK_ICON_H, DESK_ICON_W, tab_boxes};
+use os_look::widgets::{Chart, DESK_ICON_H, DESK_ICON_W, tab_boxes};
 
 use super::content::window_height;
 use super::fit::{heights, row_sizes, split_widths, total};
@@ -121,6 +121,13 @@ pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) ->
     wrap(text_font(theme, style), content, width - text_margin(style).0 * 2)
 }
 
+/// What the look needs to know about a `Chart`. `None` for other widgets.
+pub fn chart_of(node: &UiNode) -> Option<Chart<'_>> {
+    let UiNode::Chart { kind, values, labels, max, limit } = node else { return None };
+    let has_bars = *kind == ChartKind::Bars;
+    Some(Chart { has_bars, values, labels, max: *max, limit: *limit })
+}
+
 /// The room inside of a `Group`.
 pub fn group_inside(group: Rect, label: &str, theme: &Theme) -> Rect {
     theme.group_inside(group.into(), label).into()
@@ -185,6 +192,9 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Slider { .. } => full_width(SLIDER_H),
         UiNode::Progress { .. } => full_width(px(theme.progress_h())),
+        UiNode::Chart { .. } => {
+            full_width(chart_of(node).map_or(0, |chart| px(chart.height(theme))))
+        }
         UiNode::BitmapBox { w, h, .. } => {
             Size { w: (*w).min(MAX_PICTURE) as i32 + 2, h: (*h).min(MAX_PICTURE) as i32 + 2 }
         }

@@ -61,12 +61,13 @@ function describe(msg)
   return text
 end
 
-tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures" }
+tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures", "Charts" }
 
 function view(m)
   if m.asking then return dialog() end
   local pages = {
     buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
+    charts_page,
   }
   return Window("Showcase", {
     w = 600, h = 530,
@@ -211,6 +212,18 @@ function pictures_page()
     icons[i] = Icon { id = "icon:" .. name, name = name, label = name }
   end
   return { Grid { cols = 5, icons }, gradient(96, 24) }
+end
+
+function charts_page()
+  local load = {}
+  for i = 1, 60 do load[i] = 45 + 30 * math.sin(i / 6) + 12 * math.sin(i * 1.7) end
+  return {
+    Text("A line shows how something goes on", "strong"),
+    Chart { kind = "line", values = load, max = 100, labels = { "1 minute ago", "now" } },
+    Text("Bars compare a few numbers, here with a limit", "strong"),
+    Chart { kind = "bars", values = { 3, 5.5, 4, 8, 6, 2, 4.5 }, limit = 7,
+      labels = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" } },
+  }
 end
 
 -- A picture is a list of numbers, one 0xRRGGBB color per pixel, row by row.

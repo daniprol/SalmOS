@@ -1,6 +1,6 @@
 //! Whatever an app or an agent sends, the UI must keep working.
 
-use os_core::{Desktop, UiNode};
+use os_core::{ChartKind, Desktop, UiNode};
 use os_look::Theme;
 use os_look::widgets::Act;
 use serde_json::{Value, json};
@@ -152,6 +152,20 @@ fn nasty_desktop() -> Desktop {
                 min: f64::NAN,
                 max: f64::INFINITY,
                 step: 0.0,
+            },
+            UiNode::Chart {
+                kind: ChartKind::Bars,
+                values: vec![f64::NAN, f64::INFINITY, -1.0, 1e300],
+                labels: vec!["long ".repeat(99); 50],
+                max: Some(f64::NAN),
+                limit: Some(f64::NEG_INFINITY),
+            },
+            UiNode::Chart {
+                kind: ChartKind::Line,
+                values: vec![0.5; 20_000],
+                labels: Vec::new(),
+                max: Some(0.0),
+                limit: Some(1e300),
             },
             UiNode::SplitPane {
                 ratio: f32::NAN,

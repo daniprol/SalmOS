@@ -108,6 +108,9 @@ define_widget("Text", "text", { "content", "style" }, { content = text },
 define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
   { label = text })
 define_widget("Progress", "progress", { "value", "max" }, { value = number, max = number }, {})
+define_widget("Chart", "chart", { "kind", "values" },
+  { kind = one_of { "line", "bars" }, values = list_of(number) },
+  { labels = texts, max = number, limit = number }) -- `limit` is a dashed line, such as a budget
 define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
   { w = size, h = size, pixels = check.list }, {}) -- too many to look at each

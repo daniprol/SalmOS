@@ -79,6 +79,21 @@ fn write_rows(
     }
 }
 
+/// The last numbers of a chart, each with its label when all have one.
+fn numbers(values: &[f64], labels: &[String]) -> String {
+    let left_out = values.len().saturating_sub(MAX_ROWS);
+    let number = |(index, value): (usize, &f64)| {
+        let short = (value * 100.0).round() / 100.0;
+        match labels.get(index) {
+            Some(label) if labels.len() == values.len() => format!("{}={short}", one_line(label)),
+            _ => short.to_string(),
+        }
+    };
+    let shown: Vec<_> = values.iter().enumerate().skip(left_out).map(number).collect();
+    let more = if left_out > 0 { "… " } else { "" };
+    format!("{more}{}", shown.join(" "))
+}
+
 /// The words of a `Flow`, with its links as `[label](#id)`. `None` when it has other widgets too.
 fn sentence(children: &[UiNode]) -> Option<String> {
     let words = children.iter().map(|child| match child {
@@ -115,6 +130,10 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             format!("icon #{id} {} {}", quote(label), icon_name(*name))
         }
         UiNode::Progress { value, max } => format!("progress {value}/{max}"),
+        UiNode::Chart { values, labels, limit, .. } => {
+            let limit = limit.map(|limit| format!(" limit={limit}")).unwrap_or_default();
+            format!("chart {}{limit}", numbers(values, labels))
+        }
         UiNode::Separator => "separator".into(),
         UiNode::BitmapBox { w, h, .. } => format!("bitmap {w}x{h}"),
         UiNode::Button { id, label, kind, disabled, icon, tip, active } => {
