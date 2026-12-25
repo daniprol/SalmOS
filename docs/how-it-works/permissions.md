@@ -102,7 +102,7 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 !!! warning "A shell command that you allow can do what you can do"
     It runs with `sh` as your user. It *starts* in the workspace, but it can read and change every
     file that you can, and use the network. Read the command before you press **Allow once**. Undo
-    does not take back what it did.
+    only [brings back files in the workspace](history.md#files-that-a-command-changed).
 
 SalmOS makes commands a little safer: they don't see environment variables such as your API key, all but
 your own in Terminal stop after 30 seconds, and of a long output only a part is kept. This is not a

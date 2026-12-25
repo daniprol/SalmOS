@@ -69,4 +69,4 @@ A normal `|` stays what it is in every shell, and so does everything between quo
 - Use `cd` inside the workspace only.
 - Commands that you typed have no time limit. Those of an agent or a guest stop after 30 seconds.
 - The mouse does not work inside programs, and neither do ++f1++ to ++f12++ or keys with ++alt++.
-- Undo does not take back what a command did.
+- Undo does not take back what your commands did. It does for [commands of the agent](../how-it-works/history.md#files-that-a-command-changed).

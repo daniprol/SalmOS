@@ -47,6 +47,20 @@ pub fn file_label(kind: &ChangeKind) -> String {
         ChangeKind::FileWritten { path, .. } => format!("Saved {path}"),
         ChangeKind::FileTrashed { path, .. } => format!("Deleted {path}"),
         ChangeKind::FileRenamed { path, new_path } => format!("Renamed {path} to {new_path}"),
+        ChangeKind::FilesChanged { files, missed, .. } => {
+            let paths: Vec<&String> = files.iter().map(|file| &file.path).chain(missed).collect();
+            let what = match paths[..] {
+                [path] => path.clone(),
+                _ => format!("{} files", paths.len()),
+            };
+            if paths.is_empty() {
+                return "A command ran. There are no copies, so undo can't take it back".into();
+            }
+            match missed.len() {
+                0 => format!("A command changed {what}"),
+                _ => format!("A command changed {what}. Undo has no copy of {}", missed.join(", ")),
+            }
+        }
         _ => "A change".into(),
     }
 }

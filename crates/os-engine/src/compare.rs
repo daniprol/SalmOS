@@ -8,10 +8,14 @@ use os_core::{Change, ChangeKind, DiffKind, DiffLine};
 use serde_json::Value;
 use similar::{DiffTag, TextDiff};
 
+use crate::effects::Workspace;
+
 /// How many lines without a change are shown around the ones with a change.
 const AROUND: usize = 3;
 /// Nobody reads more.
 const MAX_LINES: usize = 1000;
+/// A command can change thousands.
+const MAX_FILES: usize = 100;
 const MAX_LETTERS: usize = 500;
 /// After this the comparison gets rougher, but not wrong. Only huge texts take that long.
 const TIME_LIMIT: Duration = Duration::from_millis(300);
@@ -21,6 +25,8 @@ struct Versions {
     name: String,
     before: String,
     after: String,
+    /// Why there is nothing to compare.
+    note: &'static str,
 }
 
 /// The lines that differ, and a few around them. Empty when the texts are the same.
@@ -57,16 +63,19 @@ pub fn compare(before: &str, after: &str) -> Vec<DiffLine> {
 
 /// Everything that a part of the history changed. What it changed twice is compared once, from
 /// the first version to the last.
-pub fn compare_changes(changes: &[Change]) -> Vec<DiffLine> {
+pub fn compare_changes(changes: &[Change], workspace: &Workspace) -> Vec<DiffLine> {
     let mut all: Vec<Versions> = Vec::new();
-    for new in changes.iter().flat_map(versions) {
+    for new in changes.iter().flat_map(|change| versions(change, workspace)) {
         match all.iter_mut().find(|known| known.name == new.name) {
-            Some(known) => known.after = new.after,
+            Some(known) => (known.after, known.note) = (new.after, new.note),
             None => all.push(new),
         }
     }
     let lines = all.iter().flat_map(|versions| {
-        let lines = compare(&versions.before, &versions.after);
+        let lines = match versions.note {
+            "" => compare(&versions.before, &versions.after),
+            note => vec![line(DiffKind::Skipped, note.into())],
+        };
         let name = (!lines.is_empty()).then(|| line(DiffKind::File, versions.name.clone()));
         name.into_iter().chain(lines)
     });
@@ -77,6 +86,7 @@ pub fn compare_changes(changes: &[Change]) -> Vec<DiffLine> {
 pub fn has_text(change: &Change) -> bool {
     match &change.kind {
         ChangeKind::FileWritten { .. } | ChangeKind::App { .. } => true,
+        ChangeKind::FilesChanged { files, missed, .. } => !files.is_empty() || !missed.is_empty(),
         ChangeKind::WindowOpened { window, .. } => window.source.is_some(),
         _ => false,
     }
@@ -121,11 +131,29 @@ fn add(lines: &mut Vec<DiffLine>, kind: DiffKind, text: &[&str], range: Range<us
 }
 
 /// The texts in one change. Nothing for a change that has none, such as a window that moved.
-fn versions(change: &Change) -> Vec<Versions> {
-    let of = |name: String, before: String, after: String| Versions { name, before, after };
+fn versions(change: &Change, workspace: &Workspace) -> Vec<Versions> {
+    let of =
+        |name: String, before: String, after: String| Versions { name, before, after, note: "" };
     match &change.kind {
         ChangeKind::FileWritten { path, before, after, .. } => {
             vec![of(path.clone(), before.clone().unwrap_or_default(), after.clone())]
+        }
+        ChangeKind::FilesChanged { files, missed, .. } => {
+            let compared = files.iter().take(MAX_FILES).map(|file| {
+                let text = |version: &Option<_>| workspace.text_of(&file.path, version.as_ref());
+                match (text(&file.before), text(&file.after)) {
+                    (Some(before), Some(after)) => of(file.path.clone(), before, after),
+                    _ => Versions {
+                        note: "This is not a text, or it has changed again",
+                        ..of(file.path.clone(), String::new(), String::new())
+                    },
+                }
+            });
+            let missed = missed.iter().map(|path| Versions {
+                note: "Changed. It was too large for a copy",
+                ..of(path.clone(), String::new(), String::new())
+            });
+            compared.chain(missed).collect()
         }
         ChangeKind::App { before, after } => {
             let title = change.label.split_once(": ").map_or(&*change.window_id, |(it, _)| it);

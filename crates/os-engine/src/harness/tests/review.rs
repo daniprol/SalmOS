@@ -134,3 +134,74 @@ fn what_a_request_changed_can_be_looked_at_and_undone() {
     desk.run("weak", Command::ReadChanges { from, to });
     assert_eq!(desk.result("weak").0, "effect_failed");
 }
+
+#[test]
+fn undo_brings_back_the_files_that_a_command_of_the_agent_changed() {
+    let command = "sed -i s/two/TWO/ a.txt && rm b.txt && echo hi > c.txt";
+    let mut desk = desk_with_files(vec![vec![shell(command)], vec![]]);
+    answer(&mut desk, json!({}));
+    assert_eq!((desk.read("a.txt").unwrap(), desk.read("b.txt")), ("one\nTWO\n".into(), None));
+    let change = desk.os.system_info().changes.pop().unwrap();
+    assert_eq!(change.label, "A command changed 3 files");
+    assert_eq!(change.actor, crate::harness::agent(), "a yes doesn't make it the person's work");
+
+    let exchange = desk.last_exchange();
+    let (from, to) = (exchange.undo_to.unwrap(), exchange.compare_to.unwrap());
+    let expected = ["#a.txt", "-two", "+TWO", "#b.txt", "-old", "#c.txt", "+hi"];
+    desk.open("one");
+    let compared = |desk: &mut TestDesk| {
+        desk.run("one", Command::ReadChanges { from, to });
+        signs(&serde_json::from_value::<Vec<_>>(desk.result("one").1["lines"].clone()).unwrap())
+    };
+    assert_eq!(compared(&mut desk), expected);
+
+    desk.person("desktop", "os.travel", json!({ "position": from }));
+    let files = ["a.txt", "b.txt", "c.txt"].map(|path| desk.read(path));
+    assert_eq!(files, [Some("one\ntwo\n".into()), Some("old".into()), None]);
+    desk.person("desktop", "os.redo", json!({}));
+    assert_eq!((desk.read("b.txt"), desk.read("c.txt").unwrap()), (None, "hi\n".into()));
+}
+
+#[test]
+fn a_command_that_the_person_wrote_is_not_in_the_history() {
+    let (mut desk, _) = desk(Vec::new());
+    desk.open("one");
+    let before = desk.os.system_info().changes.len();
+    let command = "echo hi > a.txt".into();
+    let mode = os_core::ShellMode::Quick;
+    desk.run("one", Command::RunShell { command, ask_first: false, mode });
+    desk.wait();
+    assert_eq!(desk.read("a.txt").unwrap(), "hi\n");
+    let changes = desk.os.system_info().changes;
+    assert!(changes[before..].iter().all(|change| !change.label.contains("command")));
+}
+
+#[test]
+fn a_command_that_ends_in_the_past_keeps_what_can_be_redone() {
+    let command = "until [ -e go ]; do sleep 0.01; done; echo hi > c.txt";
+    let mut desk = desk_with_files(vec![vec![write("n.txt", "x"), shell(command)], vec![]]);
+    let (id, ..) = desk.question().unwrap();
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    let changes = desk.os.system_info().changes.len();
+    desk.person("desktop", "os.undo", json!({}));
+    desk.write("go", "");
+    desk.wait();
+    assert_eq!(desk.read("c.txt").unwrap(), "hi\n");
+    let info = desk.os.system_info();
+    assert_eq!((info.changes.len(), info.position), (changes, changes - 1));
+}
+
+#[test]
+fn a_command_without_copies_says_so_in_the_history() {
+    let mut desk = desk_with_files(vec![vec![shell("echo new > b.txt")], vec![]]);
+    // There is no place for copies.
+    desk.write(".trash", "");
+    answer(&mut desk, json!({}));
+    assert_eq!(desk.read("b.txt").unwrap(), "new\n");
+    let label = desk.os.system_info().changes.pop().unwrap().label;
+    assert!(label.contains("undo can't take it back"), "{label}");
+    assert_eq!(desk.last_exchange().compare_to, None);
+    let undone = desk.send(os_core::Actor::Human, "desktop", "os.undo", json!({}));
+    assert!(undone.unwrap_err().to_string().contains("no copies"));
+    assert_eq!(desk.read("b.txt").unwrap(), "new\n");
+}

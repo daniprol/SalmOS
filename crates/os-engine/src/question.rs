@@ -68,6 +68,10 @@ impl Runtime {
             // Now the person knows what would happen, so it is their own decision.
             question.request.actor = Actor::Human;
             question.request.code_was_patched = false;
+            // But the command is still not theirs, so it has a time limit and undo.
+            if let Command::RunShell { ask_first, .. } = &mut question.request.command {
+                *ask_first = true;
+            }
             self.execute(question.request);
         } else {
             self.refuse(question.request);

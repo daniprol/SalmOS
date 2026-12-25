@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::safe_write;
 use crate::lua::local_times;
 
-const TRASH: &str = ".trash";
+pub(super) const TRASH: &str = ".trash";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
@@ -28,7 +28,9 @@ impl Workspace {
         fs::create_dir_all(folder).map_err(|error| file_error("open", &folder.display(), error))?;
         let root =
             folder.canonicalize().map_err(|error| file_error("open", &folder.display(), error))?;
-        Ok(Workspace { root })
+        let workspace = Workspace { root };
+        workspace.clean_up();
+        Ok(workspace)
     }
 
     pub fn root(&self) -> &Path {
@@ -169,6 +171,7 @@ impl Workspace {
                     }
                 }
             }
+            ChangeKind::FilesChanged { .. } => self.swap(change, back),
             // The others are not about files.
             _ => Ok(()),
         }
@@ -200,7 +203,7 @@ impl Workspace {
     }
 
     /// Renames inside the workspace. Never replaces anything.
-    fn move_to(&self, from: &str, to: &str) -> Result<(), OsError> {
+    pub(super) fn move_to(&self, from: &str, to: &str) -> Result<(), OsError> {
         let (source, target) = (self.inside(from)?, self.inside(to)?);
         // A Mac says that `Plan.txt` is there when only `plan.txt` is. That is the file itself.
         let is_same = !source.is_symlink()
@@ -220,7 +223,13 @@ impl Workspace {
     /// The text in a file, or `None` when there is no file. Fails for anything that is not a
     /// text file of a sensible size.
     fn current_text(&self, path: &str) -> Result<Option<String>, OsError> {
-        let full = self.resolve(path)?;
+        self.resolve(path)?;
+        self.text_at(path)
+    }
+
+    /// The same for a file that may be in the trash.
+    pub(super) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
+        let full = self.inside(path)?;
         if !is_present(&full) {
             return Ok(None);
         }
@@ -279,7 +288,7 @@ impl Workspace {
     }
 
     /// The full path of something in the workspace, which may not exist yet.
-    fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
+    pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));
         let mut full = self.root.clone();
         for part in Path::new(path).components() {
@@ -303,12 +312,12 @@ fn deepest_real_path(path: &Path) -> Option<PathBuf> {
 }
 
 /// Unlike `Path::exists`, this is also true for a link that points nowhere.
-fn is_present(path: &Path) -> bool {
+pub(super) fn is_present(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
 }
 
 /// Some file systems ignore case, so `.Trash` is the same folder there.
-fn is_trash(name: &str) -> bool {
+pub(super) fn is_trash(name: &str) -> bool {
     name.eq_ignore_ascii_case(TRASH)
 }
 
