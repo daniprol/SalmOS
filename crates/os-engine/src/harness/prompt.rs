@@ -124,7 +124,7 @@ pub fn tool_schemas() -> Value {
         tool(
             "start_build",
             "Hands a whole app to an agent that makes and tests it in the background. The person \
-             can go on meanwhile, and installs it from the app Builds when it is done.",
+             can go on meanwhile, and installs it from the app Agents, under Builds, when it is done.",
             json!({
                 "name": text("A short name for the app, such as Trip planner"),
                 "goal": text("Everything the agent has to know, in full sentences: it sees \

@@ -1,7 +1,7 @@
 //! The window of Agents: the runs at the left, and at the right the plan and the steps of one.
 
 use os_core::ui::{Stage, StepItem};
-use os_core::{IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used};
+use os_core::{ButtonKind, IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used};
 
 use super::Agents;
 use crate::apps::usage::{money, short};
@@ -11,6 +11,34 @@ const MAX_TITLE: usize = 70;
 
 impl Agents {
     pub(super) fn default_view(&self) -> UiNode {
+        let (tools, content) = match self.shows_builds {
+            true => (self.builds.tools(), self.builds.content(&self.runs)),
+            false => (self.tools(), self.content()),
+        };
+        let toolbar = row([self.page_buttons(), tools].concat());
+        page("Agents", 880, 520, [vec![toolbar], content].concat())
+    }
+
+    /// The pages of the window.
+    fn page_buttons(&self) -> Vec<UiNode> {
+        let button = |id, label: &str, is_shown| {
+            let mut button = UiNode::button(id, label, ButtonKind::Normal);
+            if let UiNode::Button { active, .. } = &mut button {
+                *active = is_shown;
+            }
+            button
+        };
+        let builds = match self.builds.ready() {
+            0 => "Builds".into(),
+            ready => format!("Builds: {ready} ready"),
+        };
+        vec![
+            button("runs", "Runs", !self.shows_builds),
+            button("builds", &builds, self.shows_builds),
+        ]
+    }
+
+    fn content(&self) -> Vec<UiNode> {
         let content = match self.shown() {
             Some(run) => split(0.32, self.runs(run), self.about(run)),
             None => column(vec![
@@ -22,11 +50,10 @@ impl Agents {
                 }),
             ]),
         };
-        let hint = "The latest requests and their helpers. Usage has what they cost";
-        page("Agents", 880, 520, vec![self.toolbar(), content, dim(hint)])
+        vec![content, dim("The latest requests and their helpers. Usage has what they cost")]
     }
 
-    fn toolbar(&self) -> UiNode {
+    fn tools(&self) -> Vec<UiNode> {
         let shown = self.shown();
         let is_open = shown.is_some_and(|run| run.outcome.is_open());
         let (icon, tip) = match self.is_paused() {
@@ -34,7 +61,7 @@ impl Agents {
             false => (IconName::Pause, "Pause"),
         };
         let tool = |id, icon, tip, enabled| UiNode::icon_button(id, icon, tip, enabled);
-        row(vec![
+        vec![
             tool("pause", icon, tip, is_open),
             tool("stop", IconName::Stop, "Stop it, with its helpers", is_open),
             tool(
@@ -50,7 +77,7 @@ impl Agents {
                 shown.is_some_and(|run| run.changed.is_some()),
             ),
             note(self.status()),
-        ])
+        ]
     }
 
     fn status(&self) -> String {
@@ -188,7 +215,7 @@ fn steps(id: &str, items: Vec<StepItem>, selected_index: Option<usize>) -> UiNod
 }
 
 /// The first one that is not done is what it works on.
-fn plan(run: &Run) -> Vec<StepItem> {
+pub fn plan(run: &Run) -> Vec<StepItem> {
     let next = run.plan.iter().position(|item| !item.done);
     let item = |(index, item): (usize, &os_core::PlanItem)| {
         let stage = match item.done {
