@@ -43,7 +43,8 @@ impl Runtime {
             windows: windows.filter(|it| it.trial.is_none()).map(Window::save).collect(),
             trials: self.trials(),
         };
-        self.store.set_value(SESSION, &serde_json::to_value(session)?)
+        self.store.set_value(SESSION, &serde_json::to_value(session)?)?;
+        self.save_memories()
     }
 
     /// Without a session, or with one from an incompatible version, the desktop starts empty.

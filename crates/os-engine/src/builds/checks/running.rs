@@ -9,9 +9,10 @@ use os_core::{App, AppState, Capability, Message, OsError, UiNode};
 use serde_json::Value;
 
 use super::stage::{Clock, Stage, in_words};
-use crate::builds::code::Files;
+use crate::builds::code::{Files, remembered};
 use crate::builds::room::Room;
 use crate::desktop::check_view;
+use crate::drawer::memory;
 use crate::lua::LuaApp;
 
 /// How many messages in a row can lead to each other, and how many can follow from one, as on the
@@ -56,7 +57,7 @@ pub struct Running {
 }
 
 impl Running {
-    /// Opens a new window: with the first model, in a clean folder, with nothing left of what happened.
+    /// Starts again: with the first model, in a clean folder, with nothing left of what happened.
     /// Loading the code again would take as long as everything else. `with_samples` says whether the
     /// practice files are there.
     pub fn restart(
@@ -68,16 +69,30 @@ impl Running {
         let practice = if with_samples { &*self.files } else { &Files::new() };
         let room = Room::fresh(stage.folder, practice);
         self.room = room.map_err(|error| error.to_string())?;
-        let (state, view, now) = self.first.clone();
-        self.app.restore(&state).map_err(|error| error.to_string())?;
-        self.clock.set(now);
+        self.clock.set(self.first.2);
         self.ends = ends;
-        self.timers.clear();
-        self.queue.clear();
         self.shell_answers.clear();
         self.agent_answers.clear();
-        self.troubles.clear();
         self.views.clear();
+        self.open(remembered(practice)?)
+    }
+
+    /// Closes the window and opens a new one. Only the files and what the app remembers are still there.
+    pub fn reopen(&mut self) -> Result<(), String> {
+        self.open(memory::remembered(&self.app))
+    }
+
+    fn open(&mut self, remembered: Option<Value>) -> Result<(), String> {
+        let (state, mut view, _) = self.first.clone();
+        self.app.restore(&state).map_err(|error| error.to_string())?;
+        if let Some(data) = remembered {
+            memory::recall(&mut self.app, &data).map_err(|error| error.to_string())?;
+            let shown = self.app.try_view();
+            view = shown.map_err(|error| in_words(&self.files, &self.id, &error.to_string()))?;
+        }
+        self.timers.clear();
+        self.queue.clear();
+        self.troubles.clear();
         self.show(view)?;
         self.announce_changed_files(0);
         if self.queue.is_empty() { Ok(()) } else { self.settle() }

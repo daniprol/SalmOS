@@ -7,8 +7,11 @@
 //! | other `*.lua` | More functions, in the order of their names |
 //! | `tests.lua` | The tests. Not a part of the app |
 //! | `samples/*` | Files that are in the workspace when the app is tested or tried |
+//! | `samples/remembered.json` | The fields of `app.remember`, as if the app had been used before |
 
 use std::collections::BTreeMap;
+
+use serde_json::Value;
 
 use crate::lua;
 
@@ -18,6 +21,8 @@ pub type Files = BTreeMap<String, String>;
 pub const MAIN: &str = "main.lua";
 pub const TESTS: &str = "tests.lua";
 pub const SAMPLES: &str = "samples/";
+/// What the app remembers when it is tested or tried, as if it had been used before.
+pub const REMEMBERED: &str = "samples/remembered.json";
 
 /// The files with code of the app, in the order in which they run.
 pub fn parts(files: &Files) -> impl Iterator<Item = (&str, &str)> {
@@ -114,8 +119,15 @@ pub fn mistakes_in(path: &str, text: &str) -> Vec<String> {
 
 /// The practice files, with their paths in the workspace.
 pub fn samples(files: &Files) -> impl Iterator<Item = (&str, &str)> {
-    let samples = files.iter().filter_map(|(path, text)| Some((path.strip_prefix(SAMPLES)?, text)));
+    let files = files.iter().filter(|(path, _)| *path != REMEMBERED);
+    let samples = files.filter_map(|(path, text)| Some((path.strip_prefix(SAMPLES)?, text)));
     samples.map(|(path, text)| (path, text.as_str()))
+}
+
+/// What [`REMEMBERED`] says, if the build has it.
+pub fn remembered(files: &Files) -> Result<Option<Value>, String> {
+    let data = files.get(REMEMBERED).map(|text| serde_json::from_str(text)).transpose();
+    data.map_err(|error| format!("{REMEMBERED}: {error}"))
 }
 
 #[cfg(test)]

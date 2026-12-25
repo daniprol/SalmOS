@@ -7,11 +7,13 @@
 //! the name of the person without a command, so a window that has one is not shown.
 
 use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode};
+use serde_json::Value;
 
 use super::Trial;
-use super::code::in_parts;
+use super::code::{in_parts, remembered};
 use super::room::Room;
 use crate::desktop::{check_view, text};
+use crate::drawer::memory::recall;
 use crate::effects::{Outcome, Request, files_changed};
 use crate::runtime::{Origin, Runtime};
 
@@ -24,7 +26,10 @@ impl Runtime {
             self.windows.focus(&window_id)?;
             return self.renew_trial(id);
         }
-        let app = self.start_app(id)?;
+        let mut app = self.start_app(id)?;
+        if let Some(data) = self.practice_memory(id)? {
+            recall(app.as_mut(), &data)?;
+        }
         let project = self.builds.get(id)?;
         let room = Room::fresh(&self.builds.trial_folder(id), &project.files)?;
         let code = project.code();
@@ -33,6 +38,15 @@ impl Runtime {
         self.windows.find_mut(&window_id)?.trial = Some(Trial { build: id.into(), room });
         // The next start has to know which timers belong to a trial, also after a crash.
         self.save_session()
+    }
+
+    /// What the app remembers when a trial starts: a copy of the person's data for a new version of an
+    /// app that they use, and otherwise what the agent made up.
+    fn practice_memory(&mut self, id: &str) -> Result<Option<Value>, OsError> {
+        let project = self.builds.get(id)?;
+        let made_up = remembered(&project.files).map_err(OsError::Invalid)?;
+        let own = project.build.replaces.clone().map(|app| self.memory.read(&app)).transpose()?;
+        Ok(own.flatten().or(made_up))
     }
 
     pub(crate) fn is_trial(&self, window_id: &str) -> bool {

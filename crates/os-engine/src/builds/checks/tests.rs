@@ -63,6 +63,9 @@ test("adds a trip", function(app)
   assert(app:shows("Rome"), "the list has no Rome")
   equals(app:file("trips.txt"), "Oslo\nRome\n")
   equals(app:file("nothing.txt"), nil)
+  app:send("name", { value = "Paris" })
+  app:reopen()
+  equals(app.model, { trips = { { name = "Oslo" }, { name = "Rome" } }, name = "" })
 end)
 test("starts again", function(app)
   equals(app.model.trips, { { name = "Oslo" } })
@@ -124,7 +127,8 @@ fn an_app_with_several_files_passes() {
 #[test]
 fn the_walk_finds_nothing_wrong_with_the_bundled_apps() {
     let apps = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/");
-    for app in ["todo", "calculator", "notes", "showcase"] {
+    // The showcase shows how suggestions look, so it is not here.
+    for app in ["todo", "calculator", "notes"] {
         let main = fs::read_to_string(format!("{apps}{app}.lua")).unwrap();
         let tests = "test('opens', function(app) assert(app:tree() ~= '') end)";
         let files = [("main.lua".into(), main), ("tests.lua".into(), tests.into())].into();
@@ -200,6 +204,38 @@ fn an_app_without_tests_is_not_finished() {
     files.remove("tests.lua");
     assert_starts(&problem(&files), "there are no tests. Write some in `tests.lua`");
     assert_starts(&problem(&trips(&[("tests.lua", "")])), "`tests.lua` has no test");
+}
+
+#[test]
+fn what_the_app_remembers_is_there_in_a_new_window() {
+    let code = "function init() return { trips = {}, open = false } end
+        function update(m) table.insert(m.trips, 'Rome'); m.open = true; return m end
+        function view(m) return Window('Small', { Text(#m.trips .. ' trips'), Button('go', 'Go') }) end";
+    let tests = "test('remembers', function(app)
+          assert(app:shows('1 trips'), 'the practice data are missing')
+          app:send('go')
+          app:reopen()
+          equals(app.model, { trips = { 'Oslo', 'Rome' }, open = false })
+        end)
+        test('the next test starts again', function(app) equals(#app.model.trips, 1) end)";
+    let mut files = small("remember = { 'trips' }", code, tests);
+    files.insert("samples/remembered.json".into(), r#"{ "trips": ["Oslo"], "open": true }"#.into());
+    let report = checked(&files);
+    assert_eq!((report.passed, report.problems), (2, Vec::new()));
+
+    files.insert("samples/remembered.json".into(), "{".into());
+    assert!(checked(&files).problems[0].contains("samples/remembered.json: EOF"));
+    let expected =
+        "When the app opens: `app.remember` has `places`, and `init` returns no such field";
+    assert_eq!(problem(&small("remember = { 'places' }", code, tests)), expected);
+}
+
+#[test]
+fn a_button_that_looks_like_a_suggestion_is_a_problem() {
+    let view = "function update(m) end
+        function view(m) return Window('Small', { Button { id = 'go', label = 'Go', kind = 'ghost' } }) end";
+    let files = small("", view, "test('nothing', function(app) end)");
+    assert!(problem(&files).contains("the button `go` looks like a suggestion of the agent"));
 }
 
 #[test]

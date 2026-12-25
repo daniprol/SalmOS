@@ -13,7 +13,7 @@ use super::bus::KEPT_EVENTS;
 use super::schedule::Schedule;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
-use crate::drawer::Shelf;
+use crate::drawer::{Memory, Shelf};
 use crate::effects::Workspace;
 use crate::harness::Harness;
 use crate::history::History;
@@ -106,6 +106,7 @@ impl Runtime {
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             search: Search::default(),
+            memory: Memory::open(&config.drawer),
             drawer: Shelf::open(config.drawer, config.from_source),
             builds: Projects::open(config.builds),
             fits: config.fits,

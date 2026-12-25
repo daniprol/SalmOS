@@ -18,41 +18,48 @@ STATE shows the build as it is now: `goal` is what the person first asked for, a
 | `main.lua` | The table `app`, and `init`, `update`, `view` |
 | `views.lua`, `trips.lua`, ... | Functions that main.lua uses, one subject for each file |
 | `tests.lua` | The tests. Not a part of the app |
-| `samples/trips.json` | Practice files: the app finds this one as `trips.json` in the tests and when the person tries it |
+| `samples/remembered.json` | Practice data: what `app.remember` has at the start of a test and of the person's trial, such as `{ "trips": [{ "name": "Rome" }] }` |
+| `samples/photos.txt` | A practice file, if the app works with files: it finds this one as `photos.txt` |
 
 All files with code become one app. Functions that another file uses are global, `local` ones stay in their file. There is no `require`. Keep files under 200 lines, so that you can write and repair them one at a time: a small app fits into main.lua, a larger one needs about one file for each screen and one for the data.
 
-`app = { title = "Trips", icon = "globe", capabilities = { "fs_read", "fs_write" } }` says what the app may do. The person reads it before they install the app, so ask for as little as possible: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`. `desktop` and `web` are not possible. Without the capability a command fails. `app.messages` lists messages that no widget sends, such as `files_changed`: the OS sends it when the window opens and when a file changes.
+`app = { title = "Trips", icon = "globe", remember = { "trips" }, capabilities = {} }` describes the app:
+
+- `remember` lists the top-level fields of the model that have to be there tomorrow. The OS saves them after every change, without a question, and a new window starts with `init` and then gets them back. This is the place for everything that a person enters. List only data and settings, and not what is open or selected now. A new version of the app gets the data of the old one, so it must understand them.
+- `capabilities` says what the app may do. The person reads it before they install the app, so ask for as little as possible, and for nothing if `remember` is enough: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`. `desktop` and `web` are not possible. Without the capability a command fails. Files are for what the person wants to use elsewhere, such as an export. Never save data in them by yourself: each time that an app replaces a file, the person has to allow it.
+- `messages` lists messages that no widget sends, such as `files_changed`: the OS sends it when the window opens and when a file changes.
 
 ## What makes an app good
 
-- The model keeps the data. Everything a person enters should still be there tomorrow: an installed app keeps its model while its window is open, but a new window starts with `init`. So save important data with `cmd.write_file` after each change, as lines of text or JSON-like lines that you parse yourself, and read it when `files_changed` or your own first message comes. A missing file is normal on the first day: look with `cmd.list_dir` before you read. `effect_failed { cmd, error }` comes when a command fails.
+- Everything a person enters is still there tomorrow, because its field is in `app.remember`.
+- A command can fail, and then `effect_failed { cmd, error }` comes. A missing file is normal: look with `cmd.list_dir` before you read one.
 - The first view explains itself, also when there is no data yet. Give an empty list one sentence that says how to begin.
 - Say what went wrong in the window, next to where it happened. Never lose what the person typed.
 - Give the window a size that fits, such as `w = 720, h = 520`. Use Tabs or a List at the left of a SplitPane for several screens, a Table for records, Group for parts of a form, and `kind = "primary"` for the one most important button.
+- `kind = "plain"` is for buttons that are less important, such as Remove in a list. `ghost` and `fix` are only for what the agent suggests.
 - Use words that a person would use, no ids and no technical terms.
 
 ## Tests
 
 ```lua
-test("adds a trip and saves it", function(app)
+test("adds a trip and remembers it", function(app)
   app:send("name", { value = "Rome" })
   app:send("add")
   equals(#app.model.trips, 1)
-  assert(app:shows("Rome"), "the new trip is not in the list")
-  assert(app:file("trips.txt"):find("Rome"))
+  app:reopen()
+  assert(app:shows("Rome"), "the new trip is not there tomorrow")
 end)
 ```
 
-Each test gets a new window and a clean folder with the samples. `app` does what a person can do:
+Each test gets a new window and the practice data. `app` does what a person can do:
 
 - `app:send(id, payload)` uses a widget that is visible now, with the fields that `update` gets: `{ value = "text" }`, `{ value = "text", submit = true }` for Enter, `{ checked = true }`, `{ value = 40 }` for a slider, `{ index = 1 }` for a list, table, menu, select, radio or tabs. `app:send("remove:2")` presses the button `remove:2`. It also sends what is in `app.messages`.
-- `app.model` is a copy of the model. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off.
+- `app.model` is a copy of the model. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off, and `app:reopen()` closes the window and opens a new one, where only the files and what the app remembers are left.
 - `app.error` is the error that the last `send` or `wait` showed. An error fails the test, unless the test reads `app.error`.
 - `app:answer_shell("date", "Friday")` and `app:answer_agent("Rome")` prepare answers for commands that don't really run here.
 - `assert(condition, "message")`, `equals(actual, expected)`, and `print(...)`, which you see in the result of `check_app`.
 
-Test what the person asked for, one test for each thing the app can do, and what happens with empty and wrong input, and that saved data comes back in a new window. When a test fails, find out whether the app or the test is wrong. Never remove a test only because it fails.
+Test what the person asked for, one test for each thing the app can do, and what happens with empty and wrong input, and that saved data is back after `app:reopen()`. When a test fails, find out whether the app or the test is wrong. Never remove a test only because it fails.
 
 ## How to work
 

@@ -46,6 +46,11 @@ pub trait App {
         Vec::new()
     }
 
+    /// The top-level fields of the model that the OS keeps for the next window of the app.
+    fn remembers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Called before `view` when the desktop changed. Only system apps need it.
     fn observe(&mut self, _system: &SystemInfo) {}
 }

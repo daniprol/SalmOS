@@ -1,3 +1,7 @@
+//! The drawer from the outside, with apps that an agent made.
+
+mod memory;
+
 use os_core::{Actor, OsError, SystemInfo};
 use serde_json::{Value, json};
 

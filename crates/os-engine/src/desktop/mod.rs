@@ -57,6 +57,7 @@ use os_core::{Actor, App, Message, OsError};
 use serde_json::Value;
 
 use crate::apps::SETTINGS_ID;
+use crate::drawer::memory::recall;
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::permissions::{HINT_NAME, may_send};
@@ -282,16 +283,22 @@ impl Runtime {
         let may_reuse = message.payload["reuse"] == true;
         let source = self.saved_code(app_id);
         let latest = self.windows.latest_of(app_id, source.as_deref());
-        let window_id = match latest.filter(|_| may_reuse) {
+        let open = latest.filter(|_| may_reuse).or_else(|| self.window_with_memory(app_id));
+        let window_id = match open {
             Some(id) => {
                 self.windows.focus(&id)?;
                 id
             }
             None => {
-                let app = match &source {
+                let mut app = match &source {
                     Some(source) => (self.from_source)(app_id, source)?,
                     None => self.registry.open(app_id)?,
                 };
+                if !app.remembers().is_empty()
+                    && let Some(data) = self.memory.read(app_id)?
+                {
+                    recall(app.as_mut(), &data)?;
+                }
                 let is_saved = source.is_some();
                 let id = self.open_window(app_id, app, source);
                 if is_saved {

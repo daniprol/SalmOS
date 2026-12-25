@@ -208,3 +208,30 @@ fn the_search_finds_the_installed_app_next_to_its_trial() {
     let details: Vec<&str> = found.iter().map(|found| found.detail.as_str()).collect();
     assert_eq!(details[..2], ["Open window", "Your app"]);
 }
+
+#[test]
+fn a_trial_of_a_new_version_has_a_copy_of_what_the_app_remembers() {
+    let mut desk = TestDesk::new();
+    let id = desk.finished_build();
+    desk.change_main(&id, "app = {", "app = { remember = { \"text\" },");
+    let sample = r#"{ "text": "made up" }"#;
+    desk.os.write_build_file(&id, "samples/remembered.json", sample).unwrap();
+    desk.try_it(&id);
+    assert_eq!(desk.model(TRIAL)["text"], "made up");
+    desk.check(&id, passed());
+    desk.os.set_build_state(&id, BuildState::Ready).unwrap();
+    desk.install(&id).unwrap();
+    desk.person(TRIAL, "os.close", json!({}));
+
+    desk.open("diary");
+    assert_eq!(desk.model("diary")["text"], "", "practice data stay in the trial");
+    desk.person("diary", "text", json!({ "value": "from the person" }));
+    desk.try_it(&id);
+    let trial = desk.os.trial_of(&id).unwrap();
+    assert_eq!(desk.model(&trial)["text"], "from the person");
+    desk.person(&trial, "text", json!({ "value": "only a try" }));
+    desk.person("diary", "os.close", json!({}));
+    desk.open("diary");
+    let window = desk.os.windows.iter().last().unwrap().id.clone();
+    assert_eq!(desk.model(&window)["text"], "from the person");
+}

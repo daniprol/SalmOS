@@ -4,6 +4,7 @@
 //! | :-- | :-- |
 //! | `app:send(id, payload)` | Uses a widget, or sends one of `app.messages` |
 //! | `app:wait(ms)` | Lets time go by, so that timers go off |
+//! | `app:reopen()` | Closes the window and opens a new one, with the same files |
 //! | `app:shows(text)` | Whether the view has this text |
 //! | `app:tree()` | The view as text |
 //! | `app:file(path)` | The text of a file, or nil |
@@ -104,6 +105,7 @@ impl UserData for Handle {
         methods.add_method("wait", |lua, this, ms: f64| {
             this.act(lua, |app| app.wait(ms.max(0.0) as u64))
         });
+        methods.add_method("reopen", |lua, this, ()| this.act(lua, Running::reopen));
         methods
             .add_method("shows", |_, this, text: String| Ok(shows(&this.app.borrow().view, &text)));
         methods.add_method("tree", |_, this, ()| Ok(outline(&this.app.borrow().view)));

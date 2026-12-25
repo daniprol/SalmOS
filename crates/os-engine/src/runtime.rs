@@ -32,7 +32,7 @@ use os_core::{
 
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
-use crate::drawer::Shelf;
+use crate::drawer::{Memory, Shelf};
 use crate::effects::{Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
@@ -105,6 +105,7 @@ pub struct Runtime {
     pub(crate) harness: Harness,
     pub(crate) search: Search,
     pub(crate) drawer: Shelf,
+    pub(crate) memory: Memory,
     pub(crate) builds: Projects,
     pub(crate) fits: Option<FitCheck>,
     /// The steps that have a command on a background thread, once for each command.

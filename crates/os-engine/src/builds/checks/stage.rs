@@ -9,7 +9,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use os_core::{App, OsError};
 
 use super::running::Running;
-use crate::builds::code::{Files, in_parts, samples};
+use crate::builds::code::{Files, REMEMBERED, in_parts, samples};
 use crate::builds::room::Room;
 use crate::desktop::check_view;
 use crate::lua::app::load_with_view;
@@ -28,7 +28,7 @@ pub struct Stage<'a> {
 
 impl Stage<'_> {
     pub fn has_samples(&self) -> bool {
-        samples(&self.files).next().is_some()
+        samples(&self.files).next().is_some() || self.files.contains_key(REMEMBERED)
     }
 
     /// Loads the app. The caller goes on with [`Running::restart`].
@@ -40,6 +40,10 @@ impl Stage<'_> {
         set_clock(app.sandbox(), &clock).map_err(explain)?;
         let capabilities = app.capabilities();
         check_view(&view, self.id, &capabilities, true).map_err(explain)?;
+        let model = app.state_json();
+        if let Some(name) = app.remembers().iter().find(|name| model.get(name).is_none()) {
+            return Err(format!("`app.remember` has `{name}`, and `init` returns no such field"));
+        }
         let room = Room::fresh(self.folder, &Files::new()).map_err(explain)?;
         let first = (app.snapshot(), view.clone(), clock.get());
         Ok(Running {

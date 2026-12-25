@@ -2,8 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use os_core::{FitCheck, UiNode};
+use os_core::{ButtonKind, FitCheck, UiNode};
 
+use super::widgets::nodes;
 use crate::desktop::first_size;
 
 /// The most characters of one problem.
@@ -47,7 +48,7 @@ impl Problems {
     }
 }
 
-/// Looks for what is cut off in the views that the checks come across.
+/// Looks for what is cut off, or looks like something else, in the views that the checks come across.
 pub struct Fits<'a> {
     pub check: Option<&'a FitCheck>,
     pub problems: Problems,
@@ -62,10 +63,11 @@ impl<'a> Fits<'a> {
     }
 
     pub fn look(&mut self, when: &str, views: Vec<UiNode>) {
-        let Some(check) = self.check else { return };
         for view in views {
             if self.seen.len() < MAX_VIEWS && !self.seen.contains(&view) {
                 self.seen.push(view.clone());
+                misleading(&view).iter().for_each(|problem| self.problems.add(when, problem));
+                let Some(check) = self.check else { continue };
                 let view = self.in_its_window(view);
                 check(&view).iter().for_each(|problem| self.problems.add(when, problem));
             }
@@ -81,6 +83,19 @@ impl<'a> Fits<'a> {
         }
         view
     }
+}
+
+/// Buttons that look as if the agent of the desktop suggested something. Models like the name `ghost`
+/// for a button without a frame.
+fn misleading(view: &UiNode) -> Vec<String> {
+    let problem = |node: &UiNode| match node {
+        UiNode::Button { id, kind: ButtonKind::Ghost | ButtonKind::Fix, .. } => Some(format!(
+            "the button `{id}` looks like a suggestion of the agent, because its kind is `ghost` or \
+             `fix`. Use `plain` for a button that is less important"
+        )),
+        _ => None,
+    };
+    nodes(view).into_iter().filter_map(problem).collect()
 }
 
 /// The start of a text, with a mark when there is more.

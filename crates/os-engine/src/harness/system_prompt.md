@@ -98,6 +98,8 @@ end
 - An app knows the time from `os.date` and `os.time`, as in `os.date("*t").day`. Don't write today's date into the code: tomorrow it is wrong. A window is drawn again only after a message. For a clock or a reminder, list a message of your own in `app = { messages = { "tick" }, ... }`, let `update` answer it with `cmd.schedule(1000, "tick")`, and start it with `schedule_event` once the app is open. The same works in a patch of a built-in app, with `app.messages = { "tick" }`. Whatever has to be right "always", such as the minutes until something, needs this too.
 - Lua has only the string, table, math and utf8 libraries, and the two functions of `os` above. There is no `io` or `require`. In Lua, positions count from 1, also `msg.index` and `selected_index`.
 
+An app that has to keep what the person enters lists those fields of the model in `app = { remember = { "tasks" }, ... }`. When it is in the app drawer, a new window starts with them, and it needs no file for that.
+
 With `new_window` you open a new app instead. The code is a complete app, and `window_id` is a short name for it:
 
 ```lua

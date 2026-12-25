@@ -55,6 +55,8 @@ pub struct Manifest {
     capabilities: Vec<Capability>,
     /// Messages that the app understands but no widget sends.
     pub messages: Vec<String>,
+    /// Fields of the model that a new window starts with as the last one left them.
+    pub remember: Vec<String>,
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.
@@ -236,6 +238,11 @@ impl App for LuaApp {
 
     fn capabilities(&self) -> Vec<Capability> {
         self.capabilities.clone()
+    }
+
+    /// The list `app.remember`.
+    fn remembers(&self) -> Vec<String> {
+        manifest(&self.script).map(|manifest| manifest.remember).unwrap_or_default()
     }
 }
 
