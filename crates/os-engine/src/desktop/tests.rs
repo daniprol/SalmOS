@@ -14,10 +14,6 @@ fn rect(window: &UiNode) -> (i32, i32, i32, i32) {
     }
 }
 
-fn last_child(window: &UiNode) -> UiNode {
-    window.children().last().copied().cloned().unwrap()
-}
-
 #[test]
 fn windows_open_in_front_with_their_own_ids() {
     let mut desk = TestDesk::new();
@@ -136,26 +132,21 @@ fn the_bar_controls_the_desktop_without_filling_the_history() {
 }
 
 #[test]
-fn errors_hints_and_the_magic_bar_come_after_the_app() {
+fn errors_and_hints_come_after_the_app() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.os.set_error("one", Some("it broke\nin line 7".into()));
     let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
     desk.os.set_hint("one", Some(hint));
-    desk.os.set_busy("one", Some("make it blue".into()));
 
     let window = serde_json::to_value(desk.window("one")).unwrap();
     let children = window["children"].as_array().unwrap();
     let types: Vec<_> = children.iter().map(|child| child["type"].as_str().unwrap()).collect();
-    assert_eq!(types, ["text", "text", "row", "magic_bar"]);
+    assert_eq!(types, ["text", "text", "row"]);
     assert_eq!(children[1]["content"], "it broke…", "only the first line");
     let offers = children[2]["children"].as_array().unwrap();
     let offers: Vec<_> = offers.iter().map(|offer| offer["id"].as_str().unwrap()).collect();
     assert_eq!(offers, ["os.dismiss_error", "os.accept_ghost"], "nobody is there to fix it");
-    assert_eq!(children[3]["value"], "make it blue");
-
-    desk.open("dialog");
-    assert!(!desk.window("dialog").contains_os_only(), "dialogs have no magic bar");
 }
 
 #[test]
@@ -176,7 +167,7 @@ fn an_accepted_hint_has_the_rights_of_an_agent() {
 }
 
 #[test]
-fn the_magic_bar_and_the_fix_button_reach_the_agent() {
+fn requests_and_the_fix_button_reach_the_agent() {
     let brain = MockBrain::new(vec![]);
     let seen = brain.seen();
     let store = Box::new(InMemoryEventStore::default());
@@ -218,7 +209,7 @@ fn a_first_message_cannot_smuggle_in_an_answer() {
 fn a_view_with_a_fake_os_widget_is_replaced_by_an_error() {
     let mut desk = TestDesk::new();
     desk.open("one");
-    let fake = json!({ "type": "magic_bar", "value": "", "hint": "", "busy": false });
+    let fake = json!({ "type": "permission", "id": "", "actor": "", "action": "", "detail": "" });
     let state = os_core::AppState {
         model: json!({ "count": 0, "result": Value::Null }),
         patches: vec![fake.to_string()],
@@ -228,8 +219,7 @@ fn a_view_with_a_fake_os_widget_is_replaced_by_an_error() {
     let window = desk.window("one");
     assert!(matches!(window.children()[0], UiNode::Text { content, .. }
         if content.starts_with("This app can't be shown")));
-    assert_eq!(window.children().len(), 2);
-    assert!(matches!(last_child(&window), UiNode::MagicBar { .. }));
+    assert_eq!(window.children().len(), 1);
 }
 
 #[test]

@@ -93,7 +93,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
-        "os.ask" | "os.fix" | "os.cancel" => is_from_person(actor),
+        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" => is_from_person(actor),
         _ => true,
     }
 }

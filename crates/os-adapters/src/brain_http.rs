@@ -151,8 +151,12 @@ impl Brain for HttpBrain {
                 continue;
             }
 
-            let calls: Vec<ToolCall> = calls.into_iter().flatten().collect();
-            if !calls.is_empty() {
+            let mut calls: Vec<ToolCall> = calls.into_iter().flatten().collect();
+            let said = answer.text.trim();
+            if calls.is_empty() && !said.is_empty() {
+                // Some models talk instead of calling the tool for it.
+                calls.push(ToolCall::Reply { text: said.into() });
+            } else if !calls.is_empty() {
                 self.conversation = Some(Conversation {
                     task_id: request.task_id.clone(),
                     messages,

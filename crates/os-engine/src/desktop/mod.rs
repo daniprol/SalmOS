@@ -15,12 +15,13 @@
 //! | `os.theme` | `id` or `arg` | |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
-//! | `os.permit`, `os.deny` | `arg`: id of the question on the screen | Only [`Actor::Human`] |
+//! | `os.permit`, `os.deny` | `arg`: id of the question on the screen, `always?` | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | | Stops everything that the agent is doing for the window |
+//! | `os.clear_chat` | | Empties the agent box, and the agent forgets its earlier steps. Only a person, here or remote |
 //! | `os.dismiss_error` | | Removes the error |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
@@ -59,11 +60,6 @@ impl Runtime {
     pub fn set_screen(&mut self, w: i32, h: i32) {
         self.windows.set_screen(w, h);
         self.version += 1;
-    }
-
-    /// What the agent is doing for a window, shown in its magic bar. `None` when it is done.
-    pub fn set_busy(&mut self, window_id: &str, prompt: Option<String>) {
-        self.change_window(window_id, |window| window.busy = prompt);
     }
 
     /// Offers the person a suggestion from the agent, as a dotted button.
@@ -160,6 +156,7 @@ impl Runtime {
                 self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target: None })?;
             }
             "os.cancel" => self.cancel_tasks(id),
+            "os.clear_chat" => self.clear_conversation(),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),
         }

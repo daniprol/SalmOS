@@ -17,6 +17,16 @@ pub struct Question {
     pub request: Request,
 }
 
+/// The person said that a window may go on overwriting one file, so that saving in an app that an
+/// agent changed doesn't ask every time. It only counts for what the person does there, and only
+/// while the window has the code that they agreed to.
+#[derive(Debug, PartialEq)]
+pub struct Grant {
+    window_id: String,
+    path: String,
+    code: Vec<String>,
+}
+
 /// What whoever asked gets to hear when the person says no.
 pub fn refusal() -> OsError {
     OsError::Denied("the person said no".into())
@@ -32,6 +42,9 @@ impl Runtime {
             return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
         };
         if message.msg_type == "os.permit" {
+            if message.payload["always"] == true {
+                self.grants.extend(self.lasting_grant(&question.request));
+            }
             // Now the person knows what would happen, so it is their own decision.
             question.request.actor = Actor::Human;
             question.request.code_was_patched = false;
@@ -40,6 +53,26 @@ impl Runtime {
             self.refuse(question.request);
         }
         Ok(())
+    }
+
+    /// What "always" would mean for this request. Most requests are too dangerous for it.
+    fn lasting_grant(&self, request: &Request) -> Option<Grant> {
+        let Command::WriteFile { path, .. } = &request.command else { return None };
+        let is_click = request.actor == Actor::Human && request.ticket.is_none();
+        let window = self.windows.get(&request.window_id).filter(|_| is_click)?;
+        let mut code = window.app.snapshot().patches;
+        code.extend(window.source.clone());
+        Some(Grant { window_id: window.id.clone(), path: path.clone(), code })
+    }
+
+    pub(crate) fn is_granted(&self, request: &Request) -> bool {
+        self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant))
+    }
+
+    /// The question on the screen.
+    pub(crate) fn question_view(&self) -> Option<UiNode> {
+        let question = self.questions.front()?;
+        Some(question.view(&self.windows, self.lasting_grant(&question.request).is_some()))
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,
@@ -76,14 +109,15 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
-    pub fn view(&self, windows: &Windows) -> UiNode {
+    fn view(&self, windows: &Windows, can_last: bool) -> UiNode {
         let (what, detail) = self.what_and_detail(windows);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
             Some(who) => format!("{who} wants to {what}"),
             None => format!("{}?", capitalized(&what)),
         };
-        UiNode::Permission { id: self.id.to_string(), actor: actor.to_string(), action, detail }
+        let (id, actor) = (self.id.to_string(), actor.to_string());
+        UiNode::Permission { id, actor, action, detail, can_last }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -165,7 +199,7 @@ mod tests {
                 step: None,
                 ticket: None,
             };
-            let view = Question { id: 1, request }.view(&desk.os.windows);
+            let view = Question { id: 1, request }.view(&desk.os.windows, false);
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

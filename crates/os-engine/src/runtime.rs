@@ -28,7 +28,7 @@ use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
 use crate::permissions::is_personal;
-use crate::question::Question;
+use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use queue::Queued;
 
@@ -98,6 +98,8 @@ pub struct Runtime {
     pub(crate) questions: VecDeque<Question>,
     /// The windows whose question got a no. They can't ask again until the person uses them.
     pub(crate) refused: BTreeSet<String>,
+    /// What windows may do without asking again.
+    pub(crate) grants: Vec<Grant>,
     pub(crate) harness: Harness,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
@@ -129,6 +131,7 @@ impl Runtime {
             jobs: Jobs::default(),
             questions: VecDeque::new(),
             refused: BTreeSet::new(),
+            grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             results: VecDeque::new(),
             version: 1,

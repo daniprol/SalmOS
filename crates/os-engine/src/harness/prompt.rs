@@ -29,7 +29,7 @@ fn widget_language() -> String {
     format!("{}\n\n{}", introduction.join("\n"), definitions.join("\n").trim_end())
 }
 
-/// The six tools as `[{ name, description, input_schema }]`. The input together with
+/// The seven tools as `[{ name, description, input_schema }]`. The input together with
 /// `"tool": name` is an [`os_core::ToolCall`].
 pub fn tool_schemas() -> Value {
     let text = |description: &str| json!({ "type": "string", "description": description });
@@ -93,6 +93,13 @@ pub fn tool_schemas() -> Value {
                 "payload": payload,
             }),
             &["window_id", "delay_ms", "msg_type"],
+        ),
+        tool(
+            "reply",
+            "Says something to the person: the answer to a question, or in one sentence what you \
+             changed. Put it last, because it ends the request.",
+            json!({ "text": text("Plain text, as short as possible") }),
+            &["text"],
         ),
     ])
 }
@@ -193,6 +200,7 @@ mod tests {
             json!({ "op": "write", "path": "a.txt", "content": "" }),
             json!({ "command": "ls" }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
+            json!({ "text": "Done." }),
         ];
         let tools = tool_schemas();
         assert_eq!(tools.as_array().unwrap().len(), examples.len());

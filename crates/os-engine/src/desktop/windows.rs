@@ -40,8 +40,6 @@ pub struct Window {
     pub minimized: bool,
     pub error: Option<String>,
     pub hint: Option<Hint>,
-    /// The prompt that the agent is working on.
-    pub busy: Option<String>,
 }
 
 impl Window {
@@ -145,7 +143,6 @@ impl Windows {
             minimized: false,
             error: None,
             hint: None,
-            busy: None,
         })
     }
 

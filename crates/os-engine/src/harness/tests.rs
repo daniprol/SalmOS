@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::agent::FsOp;
+use os_core::ui::{Exchange, Outcome};
 use os_core::{
     AgentRequest, BouncerDecision, Brain, EventRecord, EventStore, InMemoryEventStore, JournalStep,
     OsError, ToolCall, ToolResult,
@@ -58,16 +59,28 @@ impl TestDesk {
         self.person(window_id, "os.ask", json!({ "prompt": prompt }));
     }
 
-    fn error(&self, window_id: &str) -> Option<String> {
-        self.os.windows.get(window_id).unwrap().error.clone()
-    }
-
     fn hint(&self, window_id: &str) -> Option<String> {
         self.os.windows.get(window_id).unwrap().hint.as_ref().map(|hint| hint.label.clone())
     }
 
+    /// The first request for the window that is not finished.
     fn busy(&self, window_id: &str) -> Option<String> {
-        self.os.windows.get(window_id).unwrap().busy.clone()
+        let mut exchanges = self.os.agent_status().exchanges.into_iter();
+        let is_open = |it: &Exchange| matches!(it.outcome, Outcome::Waiting | Outcome::Working);
+        exchanges.find(|it| it.window_id == window_id && is_open(it)).map(|it| it.request)
+    }
+
+    /// The latest request, as the agent box shows it.
+    fn last_exchange(&self) -> Exchange {
+        self.os.agent_status().exchanges.pop().unwrap()
+    }
+
+    /// Why the latest request failed.
+    fn failure(&self) -> Option<String> {
+        match self.last_exchange().outcome {
+            Outcome::Failed(reason) => Some(reason),
+            _ => None,
+        }
     }
 }
 
@@ -89,7 +102,7 @@ fn a_request_becomes_a_patch_that_can_be_undone() {
     assert_eq!(desk.busy("pad").as_deref(), Some("count the words"));
     desk.wait();
     assert!(desk.window("pad").find("count").is_some());
-    assert_eq!((desk.busy("pad"), desk.error("pad")), (None, None));
+    assert_eq!((desk.busy("pad"), desk.failure()), (None, None));
 
     let requests = requests(&seen);
     assert_eq!(requests.len(), 2);
@@ -123,7 +136,7 @@ fn a_failed_patch_is_reported_and_corrected() {
     assert!(!result.ok && result.output.as_str().unwrap().starts_with("did not run"));
     assert_eq!(desk.question(), None, "the command after the failure was dropped");
     assert!(desk.window("pad").find("count").is_some());
-    assert_eq!(desk.error("pad"), None);
+    assert_eq!(desk.failure(), None);
 }
 
 #[test]
@@ -143,7 +156,7 @@ fn a_command_waits_for_the_person_and_both_answers_reach_the_brain() {
         assert_eq!(result.output["stdout"], expected);
         assert_eq!(result.ok, answer == "os.permit");
         assert_eq!(desk.busy("pad"), None);
-        assert_eq!(desk.error("pad"), None, "a no is not an error that needs a fix");
+        assert_eq!(desk.failure(), None, "a no is not an error that needs a fix");
         let mut events = desk.os.events().map(|event| &event.message);
         let shown = events.find(|message| message.msg_type == "os.result");
         assert_eq!(
@@ -163,7 +176,7 @@ fn files_go_through_the_same_gate() {
     let (mut desk, seen) = desk(answers);
     desk.write("a.txt", "keep me");
     desk.ask("desktop", "clean up");
-    assert_eq!(desk.os.desktop().busy.as_deref(), Some("clean up"));
+    assert_eq!(desk.busy("desktop").as_deref(), Some("clean up"));
     desk.wait();
     assert_eq!(desk.question().unwrap().2, "The agent wants to delete a.txt");
     let history = requests(&seen)[1].history.clone();
@@ -255,11 +268,8 @@ fn the_agent_gives_up_after_too_many_turns() {
     desk.ask("pad", "think forever");
     desk.wait();
     assert_eq!(requests(&seen).len(), 12);
-    let error = desk.error("pad").unwrap();
-    assert_eq!(
-        error,
-        "The agent could not finish \"think forever\": it was not done after 12 turns"
-    );
+    let error = desk.failure().unwrap();
+    assert_eq!(error, "it was not done after 12 turns");
     assert_eq!(desk.busy("pad"), None);
 }
 
@@ -268,7 +278,7 @@ fn an_empty_answer_is_not_a_success() {
     let (mut desk, _) = desk(vec![]);
     desk.ask("pad", "help");
     desk.wait();
-    assert!(desk.error("pad").unwrap().contains("without doing anything"));
+    assert!(desk.failure().unwrap().contains("without doing anything"));
 }
 
 #[test]
@@ -288,7 +298,7 @@ fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
     desk.wait();
     desk.ask("pad", "boom");
     desk.wait();
-    let error = desk.error("pad").unwrap();
+    let error = desk.failure().unwrap();
     assert!(error.contains("brain error: it crashed: lost my mind"), "{error}");
     assert_eq!(desk.busy("pad"), None);
     desk.ask("pad", "count the words");
@@ -307,7 +317,7 @@ fn cancel_stops_everything_for_the_window() {
     assert_eq!(desk.question(), None, "nobody needs the answer anymore");
     desk.wait();
     assert_eq!(requests(&seen).len(), 1);
-    assert_eq!((desk.busy("pad"), desk.error("pad")), (None, None));
+    assert_eq!((desk.busy("pad"), desk.failure()), (None, None));
     assert!(desk.window("pad").find("count").is_none());
     assert_eq!(desk.os.store().unfinished_steps(), Ok(vec![]));
 }
@@ -324,7 +334,7 @@ fn an_answer_that_comes_after_the_cancel_is_dropped() {
     desk.wait();
     assert!(desk.window("pad-2").find("count").is_none());
     assert_eq!(desk.busy("pad-2"), None);
-    assert!(desk.error("one").is_some(), "the next task got the next answer");
+    assert!(desk.failure().is_some(), "the next task got the next answer");
 }
 
 #[test]
@@ -401,23 +411,54 @@ fn a_crash_is_reported_once_and_nothing_runs_again() {
     let seen = brain.seen();
     let mut later = TestDesk::with_brain(Box::new(store.clone()), Some(Box::new(brain)));
     later.wait();
-    let error = later.error("pad").unwrap();
-    assert!(error.contains("restart interrupted the agent") && error.contains("say hi"), "{error}");
+    let error = later.failure().unwrap();
+    assert!(error.contains("restart interrupted"), "{error}");
+    assert_eq!(later.last_exchange().request, "say hi");
     assert_eq!((later.question(), later.busy("pad")), (None, None));
     assert!(requests(&seen).is_empty());
     let result = store.steps(task_id).unwrap()[0].result.clone().unwrap();
     assert!(!result.ok && result.output.as_str().unwrap().contains("restart"));
 
-    later.person("pad", "os.dismiss_error", json!({}));
     drop(later);
-    assert_eq!(TestDesk::with_store(Box::new(store)).error("pad"), None);
+    assert_eq!(TestDesk::with_store(Box::new(store)).os.agent_status().exchanges, []);
 }
 
 #[test]
-fn without_a_brain_the_window_says_so() {
+fn without_a_brain_the_answer_says_so() {
     let mut desk = TestDesk::new();
     desk.open("pad");
     desk.ask("pad", "help");
-    assert!(desk.error("pad").unwrap().contains("--brain demo (needs no key) or --brain http"));
+    assert!(desk.failure().unwrap().contains("--brain demo (needs no key) or --brain http"));
     assert_eq!(desk.busy("pad"), None);
+}
+
+#[test]
+fn a_reply_ends_the_request_and_the_box_shows_the_work() {
+    let reply = |text: &str| ToolCall::Reply { text: text.into() };
+    let answers = vec![
+        vec![ToolCall::InspectUi { window_id: None }, patch("pad", "nonsense("), reply("Done.")],
+        vec![patch("pad", WORD_COUNT), reply(" There is a Count button now. ")],
+        vec![reply("It is empty.")],
+    ];
+    let (mut desk, seen) = desk(answers);
+    desk.ask("pad", "count the words");
+    desk.wait();
+    let done = desk.last_exchange();
+    assert_eq!((done.window_title.as_str(), done.outcome), ("Pad", Outcome::Done));
+    assert_eq!(done.steps, ["Changed Pad"], "without looking, failing and talking");
+    assert_eq!(done.reply, "There is a Count button now.");
+    assert_eq!(requests(&seen).len(), 2, "nobody asks the brain whether it is done");
+
+    desk.ask("pad", "what does it say?");
+    desk.wait();
+    assert_eq!(desk.last_exchange().reply, "It is empty.");
+    let history = format!("{:?}", requests(&seen)[2].history);
+    assert!(history.contains("There is a Count button now."), "it knows what it said before");
+
+    desk.person("desktop", "os.clear_chat", json!({}));
+    assert_eq!(desk.os.agent_status().exchanges, []);
+    desk.ask("pad", "hello?");
+    assert!(desk.busy("pad").is_some());
+    desk.wait();
+    assert!(requests(&seen)[3].history.is_empty(), "a cleared conversation is forgotten");
 }

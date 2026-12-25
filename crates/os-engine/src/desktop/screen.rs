@@ -13,7 +13,6 @@ use crate::runtime::Runtime;
 
 /// Two or three lines in a window of the usual size.
 const MAX_ERROR: usize = 160;
-const MAGIC_BAR_HINT: &str = "Ask the agent to change this window";
 
 impl Runtime {
     /// The whole screen as it is now.
@@ -36,8 +35,8 @@ impl Runtime {
                 .map(|w| window_view(w, has_agent))
                 .collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
-            permission: self.questions.front().map(|question| question.view(&self.windows)),
-            busy: self.desktop_task(),
+            permission: self.question_view(),
+            agent: self.agent_status(),
         }
     }
 
@@ -153,7 +152,7 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
 }
 
 /// An app's view in its place on the screen, with the parts that the OS adds at the end: the
-/// error, the agent's hint and the magic bar. Only an agent can fix an error.
+/// error and the agent's hint. Only an agent can fix an error.
 fn window_view(window: &Window, has_agent: bool) -> UiNode {
     let view = window.app.view();
     let (title, modal, mut children) =
@@ -181,13 +180,6 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
     }
     if !offers.is_empty() {
         children.push(UiNode::Row { gap: None, children: offers });
-    }
-    if !modal {
-        children.push(UiNode::MagicBar {
-            value: window.busy.clone().unwrap_or_default(),
-            hint: MAGIC_BAR_HINT.into(),
-            busy: window.busy.is_some(),
-        });
     }
     let rect = window.rect;
     let id = window.id.clone();

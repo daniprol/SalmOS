@@ -1,4 +1,4 @@
-//! The six tools. Each error says what would have worked, because the next thing that reads it
+//! The seven tools. Each error says what would have worked, because the next thing that reads it
 //! is a model that tries again.
 
 use os_core::agent::FsOp;
@@ -55,6 +55,9 @@ impl Runtime {
                 let Message { msg_type, payload, .. } = message;
                 self.start_command(&window_id, Command::Schedule { delay_ms, msg_type, payload })
             }
+            // The step itself says it to the person.
+            ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),
+            ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),
         }
     }
 

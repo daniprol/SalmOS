@@ -183,6 +183,9 @@ pub enum UiNode {
         /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
         detail: String,
+        /// The person can also allow it from now on: `os.permit` with `"always": true`.
+        #[serde(default)]
+        can_last: bool,
     },
 }
 
@@ -310,9 +313,53 @@ pub struct Desktop {
     pub focused: Option<String>,
     /// The permission question being asked, if any.
     pub permission: Option<UiNode>,
-    /// The request that the agent works on, when it is about no window.
+    /// What the agent box shows.
     #[serde(default)]
-    pub busy: Option<String>,
+    pub agent: AgentStatus,
+}
+
+/// The conversation with the agent, and whether there is an agent at all.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AgentStatus {
+    pub connected: bool,
+    /// Oldest first.
+    pub exchanges: Vec<Exchange>,
+}
+
+/// One request to the agent and what became of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Exchange {
+    /// Stays the same while the rest changes.
+    pub id: String,
+    /// The window that the request is about, or `desktop`.
+    pub window_id: String,
+    /// The title that the window had then. Empty for `desktop`.
+    pub window_title: String,
+    pub request: String,
+    /// What the agent did for it, in a few words each.
+    pub steps: Vec<String>,
+    /// What the agent said.
+    pub reply: String,
+    pub outcome: Outcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    /// Another request comes first.
+    Waiting,
+    Working,
+    Done,
+    /// The person stopped it, or closed the window.
+    Stopped,
+    Failed(String),
+}
+
+impl AgentStatus {
+    /// The request that the agent works on now.
+    pub fn working(&self) -> Option<&Exchange> {
+        self.exchanges.iter().find(|exchange| exchange.outcome == Outcome::Working)
+    }
 }
 
 /// What a person did to a widget. The mouse, the keyboard, the headless prompt and remote
@@ -393,6 +440,7 @@ mod tests {
             actor: "human".into(),
             action: "Delete".into(),
             detail: String::new(),
+            can_last: false,
         };
         let tree = UiNode::Group {
             label: "Harmless".into(),

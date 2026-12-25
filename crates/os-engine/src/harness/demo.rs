@@ -85,22 +85,24 @@ impl Brain for DemoBrain {
         }
         self.answered = request.task_id.clone();
         let prompt = request.prompt.to_lowercase();
-        let call = if prompt.contains("word") && prompt.contains("count") {
-            patch(&request.window_id, WORD_COUNT, false)
+        let (call, reply) = if prompt.contains("word") && prompt.contains("count") {
+            let call = patch(&request.window_id, WORD_COUNT, false);
+            (call, "The number of words is at the bottom of the window now.")
         } else if prompt.contains("timer") {
-            patch("timer", TIMER, true)
+            (patch("timer", TIMER, true), "Here is a timer. Press Start.")
         } else if prompt.contains("95") {
-            ToolCall::SendMessage {
+            let theme = ToolCall::SendMessage {
                 window_id: "desktop".into(),
                 msg_type: "os.theme".into(),
                 payload: json!({ "id": "win95" }),
-            }
+            };
+            (theme, "Welcome back to 1995.")
         } else if let Some(command) = request.prompt.strip_prefix("run ") {
-            ToolCall::RunCommand { command: command.into() }
+            (ToolCall::RunCommand { command: command.into() }, "It ran.")
         } else {
             return Err(OsError::Brain(HELP.into()));
         };
-        Ok(vec![call])
+        Ok(vec![call, ToolCall::Reply { text: reply.into() }])
     }
 }
 

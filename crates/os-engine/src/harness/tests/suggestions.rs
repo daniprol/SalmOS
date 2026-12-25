@@ -132,7 +132,7 @@ fn the_demo_brain_shows_the_whole_experience() {
 
     desk.ask("pad", "write a novel");
     desk.wait();
-    assert!(desk.error("pad").unwrap().contains("run date"));
+    assert!(desk.failure().unwrap().contains("run date"));
 }
 
 #[test]

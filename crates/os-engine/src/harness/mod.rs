@@ -6,8 +6,9 @@
 //! | 2, intuition | `ambient` | A small model sees what somebody did and may suggest something |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
-//! Start reading in `task`. The rest supports it: `tools` carries out the six tools, `inspect`
-//! describes windows in few words, `journal` remembers every step, and [`prompt`] is the text
+//! Start reading in `task`. The rest supports it: `tools` carries out the seven tools,
+//! `conversation` is what the person sees of the work, `inspect` describes windows in few words,
+//! `journal` remembers every step, and [`prompt`] is the text
 //! that teaches a model this OS. [`brains`] and [`demo`] are brains that need no network.
 //!
 //! The brain only runs on background threads, one call at a time. The agent has no way around
@@ -16,6 +17,7 @@
 
 mod ambient;
 pub mod brains;
+mod conversation;
 pub mod demo;
 mod inspect;
 mod journal;
@@ -28,6 +30,7 @@ mod tools;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use os_core::ui::Exchange;
 use os_core::{Actor, Brain, Capability, EventRecord, ToolCall, ToolResult};
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +71,8 @@ pub(crate) struct Harness {
     tasks: VecDeque<Task>,
     /// What the agent did for earlier tasks, by window.
     threads: BTreeMap<String, Vec<(ToolCall, ToolResult)>>,
+    /// What the agent box shows, oldest first.
+    exchanges: VecDeque<Exchange>,
     /// The latest thing a person did that tier 2 has not looked at, and when it may.
     noticed: Option<(u64, EventRecord)>,
 }
@@ -79,6 +84,7 @@ impl Harness {
             ambient,
             tasks: VecDeque::new(),
             threads: BTreeMap::new(),
+            exchanges: VecDeque::new(),
             noticed: None,
         }
     }

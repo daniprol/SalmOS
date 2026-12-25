@@ -132,7 +132,6 @@ impl Runtime {
             minimized: saved.minimized,
             error: saved.error,
             hint: None,
-            busy: None,
         }
     }
 }

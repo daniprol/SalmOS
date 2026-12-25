@@ -86,6 +86,9 @@ impl Runtime {
                 self.finish(request, Err(in_the_past()));
             }
             Verdict::Allow => self.execute(request),
+            Verdict::Ask if self.is_granted(&request) => {
+                self.execute(Request { code_was_patched: false, ..request });
+            }
             Verdict::Ask if self.is_refused(&request) => {
                 self.report_failure(&request, &refusal());
             }
