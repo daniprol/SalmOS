@@ -59,6 +59,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         windows,
         permission: None,
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
+        shortcuts: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }

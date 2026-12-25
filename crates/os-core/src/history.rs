@@ -97,12 +97,23 @@ pub struct SavedWindow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Place {
     pub rect: Rect,
-    /// Where the window goes back to. Only set while it fills the desktop.
+    /// Where the window goes back to. Only set while it fills the desktop, or half of it.
     pub unzoomed: Option<Rect>,
+    /// The half that it fills. `None` for all of it.
+    #[serde(default)]
+    pub side: Option<Side>,
     pub minimized: bool,
     /// Somebody chose the size. Until then, the window grows with its content.
     #[serde(default)]
     pub resized: bool,
+}
+
+/// One half of the desktop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    Left,
+    Right,
 }
 
 /// The place and size of a window, in logical pixels.

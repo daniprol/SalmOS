@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::UiNode;
+use crate::shortcut::Shortcuts;
 
 /// Everything on the screen, back to front. This is what a renderer draws, what a remote
 /// viewer receives and what an agent inspects.
@@ -22,6 +23,9 @@ pub struct Desktop {
     /// What the agent box shows.
     #[serde(default)]
     pub agent: AgentStatus,
+    /// The keyboard shortcuts.
+    #[serde(default)]
+    pub shortcuts: Shortcuts,
 }
 
 /// The conversation with the agent, and whether there is an agent at all.

@@ -5,6 +5,7 @@ use os_core::{Actor, Capability, Command};
 use serde_json::Value;
 
 use crate::runtime::schedule::changes_schedule;
+use crate::runtime::shortcuts::KeyChange;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
 /// they get an agent's rights.
@@ -66,6 +67,16 @@ pub fn check(attempt: &Attempt) -> Verdict {
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // A task runs when nobody is there, so nobody but the person decides about it.
         Command::Send { msg_type, .. } if changes_schedule(msg_type) && !trusted => Verdict::Ask,
+        // A shortcut acts with the person's rights, and a saved request counts as their words.
+        Command::Send { msg_type, payload, .. }
+            if !trusted && let Some(change) = KeyChange::read(msg_type, payload) =>
+        {
+            if change.can_be_proposed() {
+                Verdict::Ask
+            } else {
+                Verdict::Deny("only the person can change this shortcut".into())
+            }
+        }
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
         Command::Send { window_id: target, msg_type, .. }
@@ -170,6 +181,7 @@ fn capability_name(capability: Capability) -> String {
 mod tests {
     use os_core::page::PageLink;
     use os_core::{PageAction, ShellMode};
+    use serde_json::json;
 
     use super::*;
     use crate::harness::agent;
@@ -375,6 +387,40 @@ mod tests {
                 let patched = Attempt { actor: &actor, code_was_patched: true, ..original };
                 assert_eq!(check(&patched), verdict, "{actor}");
             }
+        }
+    }
+
+    #[test]
+    fn others_only_propose_shortcuts_and_never_a_request() {
+        let set = |key: &str, value: Value| Command::Send {
+            window_id: None,
+            msg_type: "os.setting".into(),
+            payload: json!({ "key": key, "value": value }),
+        };
+        let proposal = set("shortcuts.open:notes", json!("alt+n"));
+        let refused = [
+            set("shortcuts.ask:delete everything", json!("alt+n")),
+            set("shortcuts/ask:delete everything", json!("alt+n")),
+            set("shortcuts", json!({})),
+            set("shortcuts", json!({ "ask:delete everything": "alt+n" })),
+        ];
+        let remote = Actor::Remote("ana".into());
+        for (actor, code_was_patched) in [
+            (Actor::Human, true),
+            (Actor::System, false),
+            (agent(), false),
+            (agent(), true),
+            (remote, false),
+        ] {
+            let verdict =
+                |command| check(&Attempt { code_was_patched, ..attempt(&actor, command) });
+            assert_eq!(verdict(&proposal), Verdict::Ask, "{actor}");
+            for command in &refused {
+                assert!(matches!(verdict(command), Verdict::Deny(_)), "{actor} {command:?}");
+            }
+        }
+        for command in refused.iter().chain([&proposal]) {
+            assert_eq!(check(&attempt(&Actor::Human, command)), Verdict::Allow);
         }
     }
 

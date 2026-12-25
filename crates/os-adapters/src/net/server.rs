@@ -194,12 +194,13 @@ impl Drop for DesktopServer {
 }
 
 /// Guests see the permission question, but only the person at this computer can answer. Without
-/// its id, the question has no buttons.
+/// its id, the question has no buttons. The requests that the person saved are their own business.
 fn for_guests(desktop: &Desktop) -> Desktop {
     let mut desktop = desktop.clone();
     if let Some(UiNode::Permission { id, .. }) = &mut desktop.permission {
         id.clear();
     }
+    desktop.shortcuts = std::mem::take(&mut desktop.shortcuts).without_requests();
     desktop
 }
 

@@ -4,6 +4,7 @@ use os_core::{Message, OsError, Settings};
 use serde_json::{Value, json};
 
 use super::Runtime;
+use super::shortcuts::KeyChange;
 use crate::desktop::text;
 use crate::jobs::JobResult;
 use crate::permissions::may_send;
@@ -27,7 +28,10 @@ impl Runtime {
         let key = text(message, "key")?;
         let value = message.payload.get("value").or_else(|| message.payload.get("checked"));
         let value = value.ok_or_else(|| OsError::Invalid("the message needs `value`".into()))?;
-        self.settings = with_setting(&self.settings, key, value)?;
+        match KeyChange::read(&message.msg_type, &message.payload) {
+            Some(change) => self.change_shortcuts(change)?,
+            None => self.settings = with_setting(&self.settings, key, value)?,
+        }
         if !self.settings.clipboard {
             self.copied = None;
         }
