@@ -352,6 +352,13 @@ fn the_bar_opens_a_system_app_only_once() {
 }
 
 #[test]
+fn settings_open_to_say_that_there_is_no_agent() {
+    let mut desk = desk(&[]);
+    desk.os("os.ask", json!({ "prompt": "help" }));
+    assert!(format!("{:?}", desk.window("settings")).contains("--brain demo"));
+}
+
+#[test]
 fn the_bar_says_what_undo_and_redo_do() {
     let mut desk = desk(&[]);
     assert_eq!(desk.items(BAR_ID, "edit"), ["Nothing to undo", "Nothing to redo"]);

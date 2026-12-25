@@ -17,7 +17,7 @@ const CHANGES: usize = 0;
 const EVENTS: usize = 1;
 
 #[derive(Default)]
-pub struct Inspector {
+pub struct History {
     model: Model,
     system: SystemInfo,
     hooks: LuaHooks,
@@ -30,7 +30,7 @@ struct Model {
     event: Option<u64>,
 }
 
-impl App for Inspector {
+impl App for History {
     fn id(&self) -> &str {
         HISTORY_ID
     }
@@ -97,7 +97,7 @@ impl App for Inspector {
     }
 }
 
-impl Inspector {
+impl History {
     fn default_view(&self) -> UiNode {
         let page = if self.model.tab == EVENTS { self.events() } else { self.changes() };
         window("History", 380, 260, vec![tabs(&["Changes", "Events"], self.model.tab, page)])

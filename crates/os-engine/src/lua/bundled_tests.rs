@@ -114,6 +114,33 @@ fn notes_never_loses_or_overwrites_text() {
     assert_eq!(app.state_json()["title"], "");
 }
 
+fn save_label(app: &LuaApp) -> String {
+    match app.view().find("save") {
+        Some(UiNode::Button { label, .. }) => label.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_new_title_makes_a_new_note_only_with_the_button_that_says_so() {
+    let mut app = notes_with_files();
+    let open = json!({ "path": "notes/a.txt", "content": "text" });
+    reply(&mut app, "file_read", open.clone());
+    type_text(&mut app, "title", "plan");
+    assert_eq!(save_label(&app), "Save as new note");
+    assert_eq!(click(&mut app, "new"), [], "a title alone is not a change to a.txt");
+
+    reply(&mut app, "file_read", open.clone());
+    type_text(&mut app, "title", "plan");
+    type_text(&mut app, "body", "more text");
+    assert_eq!(click(&mut app, "new"), [write("notes/a.txt", "more text")]);
+
+    reply(&mut app, "file_read", open);
+    type_text(&mut app, "title", "plan");
+    assert_eq!(click(&mut app, "save"), [write("notes/plan.txt", "text")]);
+    assert_eq!(save_label(&app), "Save");
+}
+
 #[test]
 fn notes_deletes_only_after_the_person_agreed() {
     let mut app = notes_with_files();

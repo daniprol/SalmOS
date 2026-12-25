@@ -8,7 +8,7 @@ use os_core::{
 };
 use serde_json::{Value, json};
 
-use super::inspector::{Moment, current, moments};
+use super::history::{Moment, current, moments};
 use super::settings::ABOUT;
 use super::widgets::{dim, row, send_to, shorten, window};
 use super::{HISTORY_ID, SETTINGS_ID, patches_only};

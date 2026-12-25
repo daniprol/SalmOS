@@ -1,7 +1,7 @@
 # Working with the agent
 
 The agent is not a chat window next to your work. It lives in the windows and uses them as you do. You
-need a [model](../get-started/models.md) for it, or the demo with `--brain mock`.
+need a [model](../get-started/models.md) for it, or the demo with `--brain demo`.
 
 ## Ask in any window
 

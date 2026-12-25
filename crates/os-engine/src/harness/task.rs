@@ -16,12 +16,13 @@ use serde_json::json;
 
 use super::tools::Ran;
 use super::{AgentPrompt, Harness, cut};
+use crate::apps::SETTINGS_ID;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::jobs::JobResult;
 use crate::question::refusal;
 use crate::runtime::Runtime;
 
-const NO_BRAIN: &str = "No brain is connected. Start SalmOS with --brain to get help from an agent";
+const NO_BRAIN: &str = "No agent is connected. Restart SalmOS with --brain demo (needs no key) or --brain http (Claude, or a model of your own)";
 const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
 /// How often the brain is asked for one task.
 const MAX_TURNS: usize = 12;
@@ -53,6 +54,7 @@ enum Wait {
 
 impl Runtime {
     /// Asks the agent something. When there is no brain, the window says so.
+    /// An empty desktop has no place for words, so Settings opens to say it.
     pub(crate) fn ask_agent(&mut self, mut prompt: AgentPrompt) -> Result<(), OsError> {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
@@ -62,6 +64,9 @@ impl Runtime {
             self.windows.find_mut(&window_id)?;
         }
         if self.harness.brain.is_none() {
+            if self.windows.front().is_none() {
+                self.open_window(SETTINGS_ID, self.registry.open(SETTINGS_ID)?, None);
+            }
             self.show_error(&window_id, NO_BRAIN.into());
             return Ok(());
         }

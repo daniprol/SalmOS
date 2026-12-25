@@ -19,7 +19,7 @@
 | Flag | |
 | :-- | :-- |
 | `--brain none` | No agent. This is the default |
-| `--brain mock` | A demo that knows a few requests |
+| `--brain demo` | A demo that knows a few requests. `mock` is its older name |
 | `--brain http` | A model over HTTP. See the variables below |
 | `--brain stdio` | [A program](../agents/programs.md) answers on stdin. Needs `--headless` |
 | `--brain replay:<PATH>` | The recorded answers of an earlier run |

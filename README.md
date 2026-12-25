@@ -15,7 +15,7 @@ also install `libxkbcommon-x11-0`.
 ```bash
 git clone https://github.com/daniprol/salmos
 cd salmos
-cargo run --release -- --brain mock     # a demo agent, no key needed
+cargo run --release -- --brain demo     # a demo agent, no key needed
 ```
 
 Write a few words in Notes, wait for the dotted button and press <kbd>Tab</kbd>. Then press

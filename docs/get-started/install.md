@@ -35,7 +35,7 @@ Each of them can be somewhere else: see the [command line](../reference/command-
 ## Try the agent without a model
 
 ```bash
-cargo run --release -- --brain mock
+cargo run --release -- --brain demo
 ```
 
 This demo knows a few requests, such as "make a timer". To use a real model, see
