@@ -41,6 +41,18 @@ fn a_click_on_a_picture_changes_the_theme() {
 }
 
 #[test]
+fn what_is_about_the_whole_os_has_one_window() {
+    let mut desk = desk(&[]);
+    for app in ["settings", "notes", "settings", "notes"] {
+        desk.open(app);
+    }
+    let desktop = desk.os.desktop();
+    let mut windows: Vec<_> = desktop.windows.iter().filter_map(UiNode::id).collect();
+    windows.sort_unstable();
+    assert_eq!(windows, ["notes", "notes-2", "settings"]);
+}
+
+#[test]
 fn the_history_says_when_and_who() {
     let mut desk = desk(&[]);
     desk.open("todo");
