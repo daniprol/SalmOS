@@ -19,7 +19,7 @@ mod shaded;
 mod shapes;
 mod tonal;
 
-pub const APPS: [&str; 9] = [
+pub const APPS: [&str; 13] = [
     "files",
     "notes",
     "terminal",
@@ -29,6 +29,10 @@ pub const APPS: [&str; 9] = [
     "settings",
     "history",
     "showcase",
+    "usage",
+    "activity",
+    "schedule",
+    "apps",
 ];
 
 /// The other pictures.

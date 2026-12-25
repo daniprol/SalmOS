@@ -76,6 +76,7 @@ fn width(node: &UiNode) -> i32 {
         UiNode::Text { content, .. } => letters(content).min(LETTER * 10),
         UiNode::Input { .. } | UiNode::Slider { .. } | UiNode::Progress { .. } => 120,
         UiNode::Chart { .. } => 160,
+        UiNode::Diff { .. } => 320,
         UiNode::BitmapBox { w, .. } => (*w).min(MOST as u32) as i32,
         UiNode::Icon { .. } => 80,
         UiNode::Preview { .. } => 130,
@@ -127,6 +128,7 @@ fn height(node: &UiNode, room: i32) -> i32 {
             let plot = if *kind == ChartKind::Bars { 112 } else { 48 };
             plot + if labels.is_empty() { 0 } else { LINE }
         }
+        UiNode::Diff { lines } => (lines.len().min(MOST as usize) as i32).saturating_mul(LINE),
         UiNode::Separator => 1,
         UiNode::Input { rows, .. } if *rows > 1 => LEAST_PAGE,
         _ if is_tall(node) => LEAST_PAGE,

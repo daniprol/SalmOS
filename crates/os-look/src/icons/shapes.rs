@@ -139,6 +139,59 @@ pub fn layers(name: &str) -> &'static [Layer] {
             ),
             ("M30.500 33h9M30.500 37.500h5.500", Mark, 2.2),
         ],
+        "usage" => &[
+            (
+                "M8.500 6h31a3.500 3.500 0 0 1 3.500 3.500v29a3.500 3.500 0 0 1-3.500 3.500h-31a3.500 3.500 0 0 1-3.500-3.500v-29a3.500 3.500 0 0 1 3.500-3.500z",
+                Paper,
+                0.,
+            ),
+            ("M11.500 26.500h6v10.500h-6z", Deep, 0.),
+            ("M21 18.500h6v18.500h-6z", Main, 0.),
+            ("M30.500 11.500h6v25.500h-6z", Spot, 0.),
+        ],
+        "activity" => &[
+            ("M20 36h8v4h5v3h-18v-3h5z", Deep, 0.),
+            (
+                "M8 6h32a4 4 0 0 1 4 4v23a4 4 0 0 1-4 4h-32a4 4 0 0 1-4-4v-23a4 4 0 0 1 4-4z",
+                Main,
+                0.,
+            ),
+            ("M8 10h32v23h-32z", Dark, 0.),
+            ("M9.500 23h7l3.500-8 6 14 3.500-6h9", Spot, 2.8),
+        ],
+        "schedule" => &[
+            (
+                "M10 8.500h28a3.500 3.500 0 0 1 3.500 3.500v27a3.500 3.500 0 0 1-3.500 3.500h-28a3.500 3.500 0 0 1-3.500-3.500v-27a3.500 3.500 0 0 1 3.500-3.500z",
+                Paper,
+                0.,
+            ),
+            (
+                "M6.500 12a3.500 3.500 0 0 1 3.500-3.500h28a3.500 3.500 0 0 1 3.500 3.500v6h-35z",
+                Main,
+                0.,
+            ),
+            ("M15.500 5v7M32.500 5v7", Dark, 3.),
+            ("M12.500 25h4M22 25h4M31.500 25h4M12.500 33.500h4", Mark, 3.4),
+            ("M20.500 29.500h7v7h-7z", Spot, 0.),
+        ],
+        "apps" => &[
+            (
+                "M8.500 6h11a2.500 2.500 0 0 1 2.500 2.500v11a2.500 2.500 0 0 1-2.500 2.500h-11a2.500 2.500 0 0 1-2.500-2.500v-11a2.500 2.500 0 0 1 2.500-2.500z",
+                Main,
+                0.,
+            ),
+            (
+                "M28.500 6h11a2.500 2.500 0 0 1 2.500 2.500v11a2.500 2.500 0 0 1-2.500 2.500h-11a2.500 2.500 0 0 1-2.500-2.500v-11a2.500 2.500 0 0 1 2.500-2.500z",
+                Spot,
+                0.,
+            ),
+            (
+                "M8.500 26h11a2.500 2.500 0 0 1 2.500 2.500v11a2.500 2.500 0 0 1-2.500 2.500h-11a2.500 2.500 0 0 1-2.500-2.500v-11a2.500 2.500 0 0 1 2.500-2.500z",
+                Deep,
+                0.,
+            ),
+            ("M34 27.500v13M27.500 34h13", Mark, 3.6),
+        ],
         "salmon" => &[
             ("M33 24l10.500-9.500c1.200 6 1.200 13 0 19z", Deep, 0.),
             ("M17 13.500c3-5 8-6.500 13-5.500c-.5 3-1.500 5.500-3 7.500z", Deep, 0.),
@@ -219,6 +272,10 @@ pub fn hue(name: &str) -> (u32, u32, u32) {
         "settings" => (0x8794a6, 0x56637a, 0x3d8ff0),
         "history" => (0x2fa6a0, 0x1c7772, 0xe5484d),
         "showcase" => (0xe8508a, 0x2f9e6e, 0x4a7df0),
+        "usage" => (0x2faa6a, 0x1f7f8c, 0xffa53c),
+        "activity" => (0xb9c2ce, 0x7f8b9b, 0x35d07f),
+        "schedule" => (0xe5484d, 0xa32b30, 0x3d8ff0),
+        "apps" => (0x4a7df0, 0x8b5cf0, 0xffb02e),
         "salmon" => (0xff7f66, 0xe0533d, 0xffd2c4),
         "document" => (0xa9c3e6, 0x7f9cc4, 0x3d8ff0),
         "picture" => (0x7cc4f5, 0x3f9a5c, 0xffd23f),
@@ -241,6 +298,7 @@ pub fn tile(name: &str) -> (u32, u32) {
         "settings" => (0xe6e8ec, 0xa9afb8),
         "history" => (0xb9a2f7, 0x6f4fe0),
         "showcase" => (0xffffff, 0xe6e6ea),
+        "activity" => (0x4b515b, 0x171a1f),
         _ => (0xffffff, 0xdddddd),
     }
 }
@@ -258,6 +316,10 @@ pub fn glyph(name: &str) -> &'static str {
         "settings" => "settings",
         "history" => "history",
         "showcase" => "shapes",
+        "usage" => "chart-column",
+        "activity" => "activity",
+        "schedule" => "calendar-days",
+        "apps" => "layout-grid",
         "salmon" => "fish",
         "document" => "file-text",
         "picture" => "image",

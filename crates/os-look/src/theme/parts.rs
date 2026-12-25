@@ -141,4 +141,6 @@ pub struct Terminal {
     pub prompt: Rgba,
     pub error: Rgba,
     pub dim: Rgba,
+    /// The colors that programs ask for by number, from black to bright white.
+    pub ansi: [Rgba; 16],
 }
