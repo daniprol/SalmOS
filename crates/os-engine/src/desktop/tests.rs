@@ -248,3 +248,41 @@ fn the_version_grows_only_when_something_happens() {
     desk.person("one", "os.move", json!({ "x": 50, "y": 50 }));
     assert!(desk.os.version() > version);
 }
+
+/// An app that shows a line more with each click.
+const LINES: &str = "app = { title = 'Lines', capabilities = {} }
+function init() return { n = 1 } end
+function update(m) m.n = m.n + 1 return m end
+function view(m)
+  local lines = {}
+  for n = 1, m.n do lines[n] = Button { id = 'more', label = 'Line ' .. n } end
+  return Window('Lines', lines)
+end";
+
+#[test]
+fn a_window_grows_with_its_content_until_somebody_chooses_its_size() {
+    let mut desk = TestDesk::new();
+    desk.os.set_area(Rect { x: 0, y: 0, w: 1000, h: 500 });
+    desk.os.open_app_from_source(Actor::Agent("claude".into()), "lines", LINES).unwrap();
+    desk.person("lines", "os.move", json!({ "x": 200, "y": 300 }));
+    let place = |desk: &mut TestDesk| rect(&desk.window("lines"));
+    let first = place(&mut desk);
+
+    desk.person("lines", "more", json!({}));
+    let second = place(&mut desk);
+    assert!(second.3 > first.3, "{second:?}");
+    assert_eq!((second.0, second.1, second.2), (200, 300, first.2));
+    for _ in 0..4 {
+        desk.person("lines", "more", json!({}));
+    }
+    let (_, y, _, h) = place(&mut desk);
+    assert!(y < 300 && y + h == 500, "it goes up at the lower edge: {y} {h}");
+    for _ in 0..20 {
+        desk.person("lines", "more", json!({}));
+    }
+    assert_eq!(place(&mut desk), (200, 0, first.2, 500), "never larger than the desktop");
+
+    desk.person("lines", "os.resize", json!({ "w": 300, "h": 200 }));
+    desk.person("lines", "more", json!({}));
+    assert_eq!(place(&mut desk), (200, 0, 300, 200));
+}

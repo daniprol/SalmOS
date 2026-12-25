@@ -202,6 +202,11 @@ impl History {
             *end = after;
         }
         (change.seq, change.at_ms) = (seq, at_ms);
+        self.save_from(store, index)
+    }
+
+    /// Stores the changes from `index` on again.
+    fn save_from(&self, store: &mut dyn EventStore, index: usize) -> Result<(), OsError> {
         store.truncate_changes(index)?;
         self.changes[index..].iter().try_for_each(|change| store.push_change(change))
     }

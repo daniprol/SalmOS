@@ -299,6 +299,9 @@ impl Runtime {
         {
             self.history.record_app(self.store.as_mut(), &event, step, before, after)?;
         }
+        if changed {
+            self.windows.grow(&message.window_id);
+        }
         if is_action {
             if changed {
                 self.set_hint(&message.window_id, None);

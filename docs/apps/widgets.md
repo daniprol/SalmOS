@@ -39,7 +39,7 @@ The root of every view.
 | Field | |
 | :-- | :-- |
 | `title` | Required |
-| `w`, `h` | The size when it opens, in logical pixels. The desktop has about 1280 by 680 of them. Without `h`, a window is as high as its content, or 340 with a list or a page in it. It is never too small for its content |
+| `w`, `h` | The size when it opens, in logical pixels. The desktop has about 1280 by 680 of them. Without `h`, a window is as high as its content, or 340 with a list or a page in it. It is never too small for its content, and grows with it until somebody resizes it |
 | `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
 | `modal` | `true` for a dialog: it dims everything behind it. ++escape++ presses its button with the id `cancel`, or closes it |
 

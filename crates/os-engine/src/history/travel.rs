@@ -79,8 +79,33 @@ impl Runtime {
             }
             ChangeKind::WindowClosed { window, timers } if back => self.reopen(window, &timers),
             ChangeKind::WindowClosed { window, .. } => self.remove_window(&window.id),
+            ChangeKind::WindowOpened { .. } if back => self.take_away(index, &window_id),
+            ChangeKind::WindowOpened { window, timers } => match self.windows.get(&window.id) {
+                Some(_) => Ok(()),
+                None => self.reopen(window, &timers),
+            },
+            ChangeKind::WindowPlaced { before, after } => {
+                let (from, to) = if back { (after, before) } else { (before, after) };
+                self.move_back(&window_id, from, to);
+                Ok(())
+            }
+            ChangeKind::ThemeChanged { before, after } => {
+                let (from, to) = if back { (after, before) } else { (before, after) };
+                self.change_theme_back(&from, to);
+                Ok(())
+            }
             file_change => self.workspace.apply(&file_change, back),
         }
+    }
+
+    /// Undo of opening a window. Redo brings it back as it is now, also with what is not in the
+    /// history, such as the lines of a terminal.
+    fn take_away(&mut self, index: usize, id: &str) -> Result<(), OsError> {
+        let Some(window) = self.windows.get(id) else { return Ok(()) };
+        let (window, timers) = (window.save(), self.store.timers_of(id)?);
+        self.history.changes[index].kind = ChangeKind::WindowOpened { window, timers };
+        self.history.save_from(self.store.as_mut(), index)?;
+        self.remove_window(id)
     }
 
     /// Adds a change that belongs to the step `seq`.

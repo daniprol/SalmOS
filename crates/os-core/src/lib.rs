@@ -23,7 +23,7 @@ pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
-pub use history::{Change, ChangeKind, JournalStep, Rect, SavedWindow, Timer};
+pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};

@@ -200,7 +200,7 @@ fn errors_name_what_would_have_worked() {
         (send("pad", "save", json!({})), "Its messages are: body, clear, help, trash"),
         (send("pad", "body", json!("text")), "must be an object"),
         (send("desktop", "os.open", json!({ "app": "x" })), "The apps are: one, two, weak"),
-        (send("desktop", "os.theme", json!({ "id": "x" })), "only salmon, win95"),
+        (send("desktop", "os.theme", json!({ "id": "x" })), "only shadcn, salmon, win95"),
         (send("desktop", "os.undo", json!({})), "only a person"),
         (send("pad", "os.ask", json!({ "prompt": "more" })), "only a person"),
         (send("pad", "help", json!({})), "the agent can't ask itself"),
