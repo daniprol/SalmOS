@@ -155,6 +155,7 @@ impl Runtime {
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
+            history_seen: 0,
         }
     }
 }

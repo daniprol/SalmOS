@@ -151,7 +151,7 @@ impl Runtime {
                 FsOp::Write => format!("Wrote {path}"),
                 FsOp::Delete => format!("Deleted {path}"),
             },
-            ToolCall::RunCommand { command } => format!("Ran {}", cut_line(command)),
+            ToolCall::RunCommand { command } => format!("Ran {}", cut_line(command, MAX_COMMAND)),
             ToolCall::ScheduleEvent { window_id, .. } => {
                 format!("Set a timer for {}", self.title_or_id(window_id))
             }
@@ -171,9 +171,9 @@ impl Runtime {
     }
 }
 
-/// One line that fits in the box.
-fn cut_line(command: &str) -> String {
-    let line = command.lines().next().unwrap_or_default();
-    let short: String = line.chars().take(MAX_COMMAND).collect();
-    if short.len() < command.len() { format!("{short}…") } else { short }
+/// The start of the first line.
+pub(super) fn cut_line(text: &str, max: usize) -> String {
+    let line = text.lines().next().unwrap_or_default();
+    let short: String = line.chars().take(max).collect();
+    if short.len() < text.len() { format!("{short}…") } else { short }
 }

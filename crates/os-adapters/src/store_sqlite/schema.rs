@@ -6,7 +6,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use super::store_error;
 
 /// Goes up by one whenever `SCHEMA` changes. SQLite keeps it in the file as `user_version`.
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 pub const SCHEMA: &str = "
 CREATE TABLE events (
@@ -24,6 +24,7 @@ CREATE TABLE changes (
     actor     TEXT NOT NULL,
     window_id TEXT NOT NULL,
     label     TEXT NOT NULL,
+    why       TEXT, -- NULL when a person did it, or when it is not known
     kind      TEXT NOT NULL
 );
 CREATE TABLE agent_steps (
@@ -76,6 +77,9 @@ ALTER TABLE changes ADD COLUMN actor TEXT NOT NULL DEFAULT 'human';
 UPDATE changes SET actor = 'agent:salmos' WHERE label LIKE '%the agent%';
 ";
 
+/// Up to version 3, nobody remembered what the agent did something for.
+const FROM_VERSION_3: &str = "ALTER TABLE changes ADD COLUMN why TEXT;";
+
 /// Creates the tables in a new file, and brings an older one up to date. Leaves a file from a newer
 /// SalmOS untouched.
 pub fn create_schema(db: &mut Connection) -> Result<(), OsError> {
@@ -86,8 +90,9 @@ pub fn create_schema(db: &mut Connection) -> Result<(), OsError> {
         .map_err(store_error)?;
     let changes: &[&str] = match version {
         0 => &[SCHEMA, LLM_CALLS],
-        1 => &[FROM_VERSION_1, LLM_CALLS],
-        2 => &[LLM_CALLS],
+        1 => &[FROM_VERSION_1, LLM_CALLS, FROM_VERSION_3],
+        2 => &[LLM_CALLS, FROM_VERSION_3],
+        3 => &[FROM_VERSION_3],
         SCHEMA_VERSION => &[],
         _ => {
             return Err(OsError::Store(format!(

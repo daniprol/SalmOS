@@ -1,11 +1,14 @@
 //! Moves the desktop along its history, and adds to it what is not about an app's own data.
 
-use os_core::{Actor, Change, ChangeKind, OsError};
+use os_core::{Actor, Change, ChangeKind, Message, OsError};
+use serde_json::json;
 
 use super::file_label;
 use crate::effects::Request;
 use crate::permissions::is_from_person;
-use crate::runtime::Runtime;
+use crate::runtime::{Origin, Runtime};
+
+pub(crate) const HISTORY_CHANGED: &str = "history_changed";
 
 /// The ways to move through the history.
 #[derive(Clone, Copy, PartialEq)]
@@ -39,6 +42,29 @@ impl Runtime {
         result
     }
 
+    /// Tells the windows that show the history to look again, also after they opened. Called once in a
+    /// tick, because the history can change with every key.
+    pub(crate) fn announce_history(&mut self) {
+        let version = self.history.version;
+        let mut ids = Vec::new();
+        for window in self.windows.iter_mut() {
+            if window.history_seen != version && window.wants(HISTORY_CHANGED) {
+                window.history_seen = version;
+                ids.push(window.id.clone());
+            }
+        }
+        if ids.is_empty() {
+            return;
+        }
+        // The answer depends on where the desktop is now.
+        self.observe();
+        for id in ids {
+            let message = Message::new(Actor::System, id, HISTORY_CHANGED, json!({}));
+            self.enqueue(message, Origin::PartOf(None));
+        }
+        self.settle_and_show_errors();
+    }
+
     /// One press of undo or redo: every change of one step.
     fn move_one_step(&mut self, direction: Direction) -> Result<(), OsError> {
         let Some(seq) = self.next_seq(direction) else {
@@ -69,6 +95,7 @@ impl Runtime {
         let index = if back { self.history.position - 1 } else { self.history.position };
         self.history.position = if back { index } else { index + 1 };
         self.history.goes_on = false;
+        self.history.version += 1;
 
         let Change { window_id, kind, .. } = self.history.changes[index].clone();
         match kind {
@@ -123,8 +150,9 @@ impl Runtime {
         label: String,
         kind: ChangeKind,
     ) -> Result<(), OsError> {
-        let (at_ms, actor, window_id) = ((self.clock)(), actor.clone(), window_id.into());
-        let change = Change { actor, seq, at_ms, window_id, label, kind };
+        let (at_ms, why) = ((self.clock)(), self.why(actor));
+        let (actor, window_id) = (actor.clone(), window_id.into());
+        let change = Change { actor, seq, at_ms, window_id, label, why, kind };
         self.history.push(self.store.as_mut(), change)
     }
 

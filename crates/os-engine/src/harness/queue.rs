@@ -2,10 +2,15 @@
 
 use os_core::agent::FsOp;
 use os_core::ui::Outcome;
-use os_core::{Command, ToolCall, ToolResult, WorkItem, WorkKind};
+use os_core::{Actor, Command, ToolCall, ToolResult, WorkItem, WorkKind};
 
+use super::AgentPrompt;
+use super::conversation::cut_line;
 use super::task::{Task, Wait};
 use crate::runtime::Runtime;
+
+/// How much of a request the history remembers.
+const MAX_WHY: usize = 200;
 
 impl Runtime {
     /// Stops some of the agent's work, also what is still in the queue. A shell command that is
@@ -61,6 +66,14 @@ impl Runtime {
             writes.push(Command::WriteFile { path: path.clone(), content: content.clone() });
         }
         writes
+    }
+
+    /// What the agent does something for now, to go after `The agent did this`.
+    pub(crate) fn why(&self, actor: &Actor) -> Option<String> {
+        let task = self.harness.tasks.front().filter(|_| *actor == super::agent())?;
+        let AgentPrompt { prompt, scheduled, .. } = &task.prompt;
+        let what = if scheduled.is_some() { "your scheduled task" } else { "the request" };
+        Some(format!("because of {what} “{}”", cut_line(prompt.trim(), MAX_WHY)))
     }
 
     /// Whether the agent has not finished a scheduled task yet.

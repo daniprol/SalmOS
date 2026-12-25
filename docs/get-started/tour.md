@@ -54,8 +54,9 @@ agent](../agents/overview.md).
 
 ## 4. Travel in time
 
-Open **History**. The button at the right of its toolbar shows every event. At first it lists every change, with the newest at the top: when it was, who did it
-and what it was. Click one, and the desktop goes back to that moment.
+Open **History**. It lists every step, with the newest at the top, and shows what the selected one changed.
+Move the slider or click a step, and the desktop goes to that moment. **Back to now** brings you back. The last
+button of the toolbar shows every event.
 
 ## 5. Change the look
 

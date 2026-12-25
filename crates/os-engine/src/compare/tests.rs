@@ -18,7 +18,15 @@ fn shown(lines: &[DiffLine]) -> Vec<String> {
 
 fn change(kind: ChangeKind) -> Change {
     let label = "Notes: save".into();
-    Change { seq: 1, at_ms: 1, actor: Actor::Human, window_id: "notes".into(), label, kind }
+    Change {
+        seq: 1,
+        at_ms: 1,
+        actor: Actor::Human,
+        window_id: "notes".into(),
+        label,
+        why: None,
+        kind,
+    }
 }
 
 fn written(path: &str, before: Option<&str>, after: &str) -> Change {
