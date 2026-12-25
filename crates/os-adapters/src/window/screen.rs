@@ -1,0 +1,274 @@
+//! The open window: tells `step` what happens, and draws what it returns.
+
+use std::num::NonZeroU32;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use os_core::{Desktop, OsError};
+use softbuffer::{Context, Surface};
+use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
+use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::keyboard::ModifiersState;
+use winit::window::{CursorIcon, Window, WindowId};
+
+use super::{UiEvent, WindowOptions, input, pixels, screen_error};
+use crate::ui::events::{Controller, Input};
+use crate::ui::{Canvas, Hit, Themes, hit, layout_desktop, paint};
+
+/// How often `step` can look at its timers. Everything urgent calls the waker instead.
+const TICK: Duration = Duration::from_millis(250);
+
+/// Everything while the window is open.
+pub struct Screen<F> {
+    options: WindowOptions,
+    themes: Themes,
+    step: F,
+    /// The latest desktop from `step`.
+    desktop: Desktop,
+    controller: Controller,
+    modifiers: ModifiersState,
+    /// The part of a logical pixel that the wheel did not turn yet.
+    wheel_rest: f64,
+    opened_at: Instant,
+    next_tick: Instant,
+    shown: Option<Shown>,
+    pub result: Result<(), OsError>,
+}
+
+/// The window itself, after winit made it.
+struct Shown {
+    window: Rc<Window>,
+    surface: Surface<Rc<Window>, Rc<Window>>,
+    /// Real pixels per logical pixel.
+    scale: u32,
+    size: PhysicalSize<u32>,
+    canvas: Canvas,
+}
+
+impl Shown {
+    /// The size of the desktop. A logical pixel at the edge can be cut off.
+    fn logical_size(&self) -> (i32, i32) {
+        let logical = |length: u32| length.div_ceil(self.scale) as i32;
+        (logical(self.size.width), logical(self.size.height))
+    }
+}
+
+impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
+    pub fn new(options: WindowOptions, themes: Themes, step: F) -> Self {
+        Screen {
+            options,
+            themes,
+            step,
+            desktop: Desktop::default(),
+            controller: Controller::default(),
+            modifiers: ModifiersState::empty(),
+            wheel_rest: 0.0,
+            opened_at: Instant::now(),
+            next_tick: Instant::now(),
+            shown: None,
+            result: Ok(()),
+        }
+    }
+
+    fn open(&self, event_loop: &ActiveEventLoop) -> Result<Shown, OsError> {
+        let monitor =
+            event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next());
+        let monitor = monitor.map(|monitor| monitor.size()).filter(|size| size.width > 0);
+        let scale = pixels::choose_scale(self.options.scale, monitor.map(Into::into));
+        let mut size = PhysicalSize::new(self.options.width * scale, self.options.height * scale);
+        if let Some(monitor) = monitor {
+            size.width = size.width.min(monitor.width);
+            size.height = size.height.min(monitor.height);
+        }
+        let attributes = Window::default_attributes()
+            .with_title(&self.options.title)
+            .with_inner_size(size)
+            .with_min_inner_size(PhysicalSize::new(240 * scale, 160 * scale));
+        let window = Rc::new(event_loop.create_window(attributes).map_err(screen_error)?);
+        window.set_ime_allowed(true);
+        let context = Context::new(window.clone()).map_err(screen_error)?;
+        let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
+        let size = window.inner_size();
+        Ok(Shown { window, surface, scale, size, canvas: Canvas::new(0, 0) })
+    }
+
+    /// Ends the program's main loop when something can't go on.
+    fn check(&mut self, event_loop: &ActiveEventLoop, result: Result<(), OsError>) {
+        if result.is_err() {
+            self.result = result;
+            event_loop.exit();
+        }
+    }
+
+    fn tell(&mut self, event: UiEvent) -> Result<(), OsError> {
+        if let Some(desktop) = (self.step)(event)? {
+            self.desktop = desktop;
+            self.request_redraw();
+        }
+        Ok(())
+    }
+
+    fn tell_size(&mut self) -> Result<(), OsError> {
+        let Some(shown) = &self.shown else { return Ok(()) };
+        // A minimized window can have no size. The desktop keeps the one it had.
+        if shown.size.width == 0 || shown.size.height == 0 {
+            return Ok(());
+        }
+        let (w, h) = shown.logical_size();
+        self.request_redraw();
+        self.tell(UiEvent::Resized { w, h })
+    }
+
+    fn tick(&mut self) -> Result<(), OsError> {
+        self.next_tick = Instant::now() + TICK;
+        if self.shown.is_none() {
+            return Ok(());
+        }
+        if self.controller.is_waiting() {
+            self.request_redraw();
+        }
+        self.tell(UiEvent::Tick)
+    }
+
+    fn request_redraw(&self) {
+        if let Some(shown) = &self.shown {
+            shown.window.request_redraw();
+        }
+    }
+
+    fn now_ms(&self) -> u64 {
+        self.opened_at.elapsed().as_millis() as u64
+    }
+
+    fn handle(&mut self, input: Input) -> Result<(), OsError> {
+        let now_ms = self.now_ms();
+        let Some(shown) = &self.shown else { return Ok(()) };
+        let (w, h) = shown.logical_size();
+        // Typing can change a text without changing anything in the view.
+        let is_typing = matches!(input, Input::Key { .. } | Input::Text(_));
+        let mouse = match input {
+            Input::MouseMove { x, y } => Some((x, y)),
+            _ => None,
+        };
+        let before = self.controller.view.clone();
+        let desktop = self.controller.follow(&self.desktop, now_ms);
+        let theme = self.themes.find(&desktop.theme);
+        let layout = layout_desktop(&desktop, theme, &self.controller.view, w, h);
+        let messages = self.controller.handle(input, &desktop, &layout, now_ms);
+        if let Some((x, y)) = mouse {
+            shown.window.set_cursor(cursor_for(hit(&layout, x, y)));
+        }
+        if is_typing || self.controller.view != before {
+            shown.window.request_redraw();
+        }
+        messages.into_iter().try_for_each(|message| self.tell(UiEvent::Message(message)))
+    }
+
+    fn draw(&mut self) -> Result<(), OsError> {
+        let now_ms = self.now_ms();
+        let Some(shown) = &mut self.shown else { return Ok(()) };
+        let (w, h) = shown.logical_size();
+        let size = (NonZeroU32::new(shown.size.width), NonZeroU32::new(shown.size.height));
+        let (Some(width), Some(height)) = size else { return Ok(()) };
+        if (shown.canvas.width, shown.canvas.height) != (w, h) {
+            shown.canvas = Canvas::new(w, h);
+        }
+        let desktop = self.controller.follow(&self.desktop, now_ms);
+        let theme = self.themes.find(&desktop.theme);
+        paint(&desktop, theme, &self.controller.view, &mut shown.canvas);
+
+        shown.surface.resize(width, height).map_err(screen_error)?;
+        let mut buffer = shown.surface.buffer_mut().map_err(screen_error)?;
+        pixels::present(&shown.canvas, shown.scale as usize, &mut buffer, width.get() as usize);
+        shown.window.pre_present_notify();
+        buffer.present().map_err(screen_error)
+    }
+
+    fn window_event(&mut self, event: WindowEvent) -> Result<(), OsError> {
+        match event {
+            WindowEvent::RedrawRequested => return self.draw(),
+            WindowEvent::Resized(size) => {
+                if let Some(shown) = &mut self.shown {
+                    shown.size = size;
+                }
+                return self.tell_size();
+            }
+            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
+            _ => {}
+        }
+        let scale = self.shown.as_ref().map_or(1, |shown| shown.scale);
+        let mods = input::mods(self.modifiers);
+        let (x, y) = self.controller.mouse();
+        let input = match event {
+            WindowEvent::CursorMoved { position, .. } => {
+                let logical = |position: f64| (position / f64::from(scale)).floor() as i32;
+                let (x, y) = (logical(position.x), logical(position.y));
+                (self.controller.mouse() != (x, y)).then_some(Input::MouseMove { x, y })
+            }
+            WindowEvent::CursorLeft { .. } => Some(Input::MouseLeave),
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => Some(match state {
+                ElementState::Pressed => Input::MouseDown { x, y, mods },
+                ElementState::Released => Input::MouseUp { x, y },
+            }),
+            WindowEvent::MouseWheel { delta, .. } => {
+                let turned = self.wheel_rest + input::wheel(delta, scale);
+                self.wheel_rest = turned.fract();
+                (turned.abs() >= 1.0).then_some(Input::Wheel { dy: turned as i32 })
+            }
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                input::key(&event.logical_key, event.text.as_deref(), mods)
+            }
+            WindowEvent::Ime(ime) => input::composed(ime),
+            _ => None,
+        };
+        input.map_or(Ok(()), |input| self.handle(input))
+    }
+}
+
+impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> ApplicationHandler for Screen<F> {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.shown.is_some() {
+            return;
+        }
+        let opened = self.open(event_loop).and_then(|shown| {
+            self.shown = Some(shown);
+            self.tell_size()
+        });
+        self.check(event_loop, opened);
+    }
+
+    fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
+        if matches!(cause, StartCause::ResumeTimeReached { .. }) {
+            let ticked = self.tick();
+            self.check(event_loop, ticked);
+        }
+    }
+
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, (): ()) {
+        let ticked = self.tick();
+        self.check(event_loop, ticked);
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if event == WindowEvent::CloseRequested {
+            event_loop.exit();
+            return;
+        }
+        let handled = self.window_event(event);
+        self.check(event_loop, handled);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_tick));
+    }
+}
+
+fn cursor_for(hit: Option<Hit>) -> CursorIcon {
+    match hit {
+        Some(Hit::Input { .. }) => CursorIcon::Text,
+        Some(Hit::ResizeCorner { .. }) => CursorIcon::NwseResize,
+        _ => CursorIcon::Default,
+    }
+}

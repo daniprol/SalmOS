@@ -1,0 +1,183 @@
+//! Which widget has the keyboard, and what the keys do to it.
+
+use os_core::{ButtonKind, Interaction, Message, UiNode};
+use serde_json::json;
+
+use super::scrolling::area_of;
+use super::{Controller, Key, Scene, find, message, os_message};
+use crate::ui::layout::{Parts, Placed};
+use crate::ui::view_state::WidgetKey;
+
+impl Controller {
+    /// Accepts the suggestion of the front window, or moves to the next widget.
+    pub(super) fn tab(&mut self, back: bool, scene: Scene) -> Option<Message> {
+        if let Some(front) = find::front_window(scene.desktop)
+            && let Some(ghost) = last_ghost(front)
+            && !back
+        {
+            let key = WidgetKey::new(front.id()?, ghost);
+            return Some(message(scene.desktop, &key, Interaction::Click));
+        }
+        let front = scene.desktop.focused.as_deref();
+        let boxes = scene
+            .layout
+            .windows
+            .iter()
+            .find(|boxes| boxes.first().is_some_and(|frame| front == Some(frame.window)));
+        let boxes = boxes.unwrap_or(&scene.layout.icons);
+        let keys: Vec<_> =
+            boxes.iter().filter(|placed| can_focus(placed)).map(find::placed_key).collect();
+        let at = keys.iter().position(|key| Some(key) == self.view.focus.as_ref());
+        let next = match at {
+            Some(at) if back => (at + keys.len() - 1) % keys.len(),
+            Some(at) => (at + 1) % keys.len(),
+            None if back => keys.len().saturating_sub(1),
+            None => 0,
+        };
+        if let Some(key) = keys.get(next) {
+            self.focus_on(key.clone());
+            self.scroll_into_view(key, scene);
+        }
+        None
+    }
+
+    pub(super) fn escape(&mut self, scene: Scene) -> Option<Message> {
+        if self.view.pointed.take().is_some() {
+            return None;
+        }
+        let front = find::front_window(scene.desktop)?;
+        if last_ghost(front) == Some("os.accept_ghost") {
+            return Some(os_message(front.id()?, "os.dismiss_ghost", json!({})));
+        }
+        self.view.focus = None;
+        None
+    }
+
+    /// Enter or a click on a widget that does one thing.
+    pub(super) fn activate(&mut self, key: &WidgetKey, scene: Scene) -> Option<Message> {
+        let interaction = match find::node(scene.desktop, key)? {
+            UiNode::Button { disabled: false, .. } | UiNode::Icon { .. } => Interaction::Click,
+            UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
+            UiNode::Select { .. } => {
+                self.view.open = Some(key.clone());
+                return None;
+            }
+            _ => return None,
+        };
+        Some(message(scene.desktop, key, interaction))
+    }
+
+    pub(super) fn widget_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
+        let focus = self.view.focus.clone();
+        let node = focus.as_ref().and_then(|focus| find::node(scene.desktop, focus));
+        let (Some(focus), Some(node)) = (focus, node) else {
+            self.scroll_window(key, scene);
+            return None;
+        };
+        let pick = |index| Some(message(scene.desktop, &focus, Interaction::Pick(index)));
+        match node {
+            UiNode::List { items, selected_index, .. } => {
+                self.row_key(key, &focus, items.len(), *selected_index, scene)
+            }
+            UiNode::Table { rows, selected_index, .. } => {
+                self.row_key(key, &focus, rows.len(), *selected_index, scene)
+            }
+            UiNode::Radio { options: choices, selected_index, .. }
+            | UiNode::Tabs { labels: choices, selected_index, .. } => {
+                let index = match key {
+                    Key::Left | Key::Up => selected_index.checked_sub(1)?,
+                    Key::Right | Key::Down => selected_index + 1,
+                    _ => return None,
+                };
+                (index < choices.len()).then(|| pick(index)).flatten()
+            }
+            UiNode::Select { .. } if matches!(key, Key::Up | Key::Down) => {
+                self.activate(&focus, scene)
+            }
+            UiNode::Icon { .. } if focus.window.is_empty() && key != Key::Enter => {
+                self.move_between_icons(key, &focus, scene);
+                None
+            }
+            _ if key == Key::Enter => self.activate(&focus, scene),
+            _ => {
+                self.scroll_window(key, scene);
+                None
+            }
+        }
+    }
+
+    /// Arrow keys choose another row of a list or table, and Enter opens the chosen one.
+    fn row_key(
+        &mut self,
+        key: Key,
+        list: &WidgetKey,
+        count: usize,
+        selected: Option<usize>,
+        scene: Scene,
+    ) -> Option<Message> {
+        let last = count.checked_sub(1)?;
+        let part = match &find::placed(scene.layout, list)?.parts {
+            Parts::Rows(part) => part,
+            _ => return None,
+        };
+        let row_h = part.rows.first()?.1.h.max(1);
+        let page = (part.view.h / row_h).max(1);
+        let index = match (key, selected) {
+            (Key::Enter, _) => {
+                let open = Interaction::Open(selected?);
+                return Some(message(scene.desktop, list, open));
+            }
+            (Key::Home, _) | (Key::Down | Key::PageDown, None) => 0,
+            (Key::End, _) | (Key::Up | Key::PageUp, None) => last,
+            (Key::Up, Some(at)) => at.saturating_sub(1),
+            (Key::Down, Some(at)) => at + 1,
+            (Key::PageUp, Some(at)) => at.saturating_sub(page as usize),
+            (Key::PageDown, Some(at)) => at + page as usize,
+            _ => return None,
+        }
+        .min(last);
+        if let Some(area) = area_of(scene, list) {
+            let top = index as i32 * row_h;
+            let offset = area.offset.min(top).max(top + row_h - page * row_h);
+            self.scroll_to(list.clone(), offset);
+        }
+        Some(message(scene.desktop, list, Interaction::Pick(index)))
+    }
+
+    fn move_between_icons(&mut self, key: Key, focus: &WidgetKey, scene: Scene) {
+        let icons = &scene.desktop.icons;
+        let at = icons.iter().position(|icon| icon.id() == Some(&focus.widget)).unwrap_or(0);
+        let next = match key {
+            Key::Up | Key::Left => at.saturating_sub(1),
+            Key::Down | Key::Right => at + 1,
+            _ => at,
+        };
+        if let Some(id) = icons.get(next).and_then(UiNode::id) {
+            self.view.focus = Some(WidgetKey::new("", id));
+        }
+    }
+}
+
+/// The last suggestion in a window. The agent's own one comes after those of the app.
+fn last_ghost(window: &UiNode) -> Option<&str> {
+    match window {
+        UiNode::Button { id, kind: ButtonKind::Ghost, disabled: false, .. } => Some(id),
+        _ => window.children().into_iter().rev().find_map(last_ghost),
+    }
+}
+
+fn can_focus(placed: &Placed) -> bool {
+    matches!(
+        &*placed.node,
+        UiNode::Button { disabled: false, .. }
+            | UiNode::Input { .. }
+            | UiNode::Checkbox { .. }
+            | UiNode::Radio { .. }
+            | UiNode::Select { .. }
+            | UiNode::List { .. }
+            | UiNode::Table { .. }
+            | UiNode::Tabs { .. }
+            | UiNode::Icon { .. }
+            | UiNode::MagicBar { .. }
+    )
+}
