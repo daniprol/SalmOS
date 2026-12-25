@@ -7,7 +7,7 @@ use super::shapes::{field, field_outline, is_flat, raised, scroll_bar};
 use super::smooth::hover_patch;
 use super::{is_focused, is_hovered};
 use crate::ui::canvas::Canvas;
-use crate::ui::font::LETTER;
+use crate::ui::font::{LETTER, shorten};
 use crate::ui::layout::{Parts, Placed, RowsPart};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
@@ -116,7 +116,9 @@ fn rows<'t>(
         for (column, (x, w)) in part.columns.iter().enumerate() {
             canvas.set_clip(Rect::new(*x, row.y, *w, row.h).intersect(shown));
             let y = row.y + centered(row.h, LETTER);
-            canvas.text(x + indent, y, text_of(*index, column), theme.body_font.into(), color);
+            let face = theme.body_font.into();
+            let text = shorten(face, text_of(*index, column), w - indent - 1);
+            canvas.text(x + indent, y, &text, face, color);
         }
     }
     canvas.set_clip(clip);

@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use os_core::agent::FsOp;
 use os_core::{
-    AgentRequest, Brain, EventStore, InMemoryEventStore, JournalStep, ToolCall, ToolResult,
+    AgentRequest, BouncerDecision, Brain, EventRecord, EventStore, InMemoryEventStore, JournalStep,
+    OsError, ToolCall, ToolResult,
 };
 use serde_json::{Value, json};
 
@@ -261,6 +262,31 @@ fn an_empty_answer_is_not_a_success() {
     desk.ask("pad", "help");
     desk.wait();
     assert!(desk.error("pad").unwrap().contains("without doing anything"));
+}
+
+#[test]
+fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
+    struct Fragile(MockBrain);
+    impl Brain for Fragile {
+        fn classify_event(&mut self, _: &EventRecord, _: &Value) -> BouncerDecision {
+            panic!("no intuition");
+        }
+        fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+            assert!(request.prompt != "boom", "lost my mind");
+            self.0.reason(request)
+        }
+    }
+    let mut desk = desk_with(Fragile(MockBrain::new(vec![vec![patch("pad", WORD_COUNT)]])));
+    desk.person("pad", "clear", json!({}));
+    desk.wait();
+    desk.ask("pad", "boom");
+    desk.wait();
+    let error = desk.error("pad").unwrap();
+    assert!(error.contains("brain error: it crashed: lost my mind"), "{error}");
+    assert_eq!(desk.busy("pad"), None);
+    desk.ask("pad", "count the words");
+    desk.wait();
+    assert!(desk.window("pad").find("count").is_some());
 }
 
 #[test]

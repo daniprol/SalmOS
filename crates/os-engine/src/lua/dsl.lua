@@ -86,7 +86,8 @@ define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, r
   { ratio = number },
   function(pane) pane.ratio = pane.ratio or 0.5 end)
 define_widget("Group", "group", { "label" }, { label = text }, { children = widgets })
-define_widget("Scroll", "scroll", { "id" }, { id = text }, { children = widgets })
+define_widget("Scroll", "scroll", { "id" }, { id = text },
+  { follow = flag, children = widgets }) -- `follow = true` starts at the end, for logs
 define_widget("Tabs", "tabs", { "id" }, { id = text, labels = texts },
   { selected_index = position, children = widgets })
 

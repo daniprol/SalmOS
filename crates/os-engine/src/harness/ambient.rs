@@ -51,10 +51,14 @@ impl Runtime {
             return;
         };
         let state = json!({ "model": look.state, "messages": look.messages });
-        self.jobs.spawn(move || {
-            let decision = brain.call(|brain| brain.classify_event(&event, &state));
-            JobResult::Decision { window_id: event.message.window_id, decision }
-        });
+        let window_id = event.message.window_id.clone();
+        self.jobs.spawn(
+            move || brain.call(|brain| brain.classify_event(&event, &state)),
+            move |decision| {
+                let decision = decision.unwrap_or(BouncerDecision::Ignore);
+                JobResult::Decision { window_id, decision }
+            },
+        );
     }
 
     /// Shows what the small model suggests, unless the person already went on.

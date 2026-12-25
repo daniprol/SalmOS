@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::plain_text::plain_lines;
-use super::widgets::{button, dim, input, main_button, row, scroll, send, shorten, text, window};
+use super::widgets::{button, dim, input, log, main_button, row, send, shorten, text, window};
 use super::{TERMINAL_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -194,14 +194,14 @@ impl Model {
         let is_idle = self.running.is_none();
         let children = vec![
             row(vec![menu, dim(status)]),
-            scroll("output", self.output()),
+            log("output", self.output()),
             row(vec![
                 input("line", &self.draft, "Type a command"),
                 main_button("run", "Run", is_idle),
                 button("clear", "Clear", !self.lines.is_empty()),
             ]),
         ];
-        window("Terminal", 360, 260, children)
+        window("Terminal", 380, 280, children)
     }
 
     /// One widget for each run of lines that look the same.

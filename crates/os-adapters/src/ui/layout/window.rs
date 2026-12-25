@@ -3,8 +3,9 @@
 use os_core::theme::{Frame, Glyph, TitleButtons, WindowAction};
 use os_core::{Theme, UiNode};
 
+use super::fit::{heights, total};
 use super::scroll::ScrollArea;
-use super::size::{bar_height, heights, is_menu_bar, natural_size, total};
+use super::size::{bar_height, is_menu_bar, natural_size};
 use crate::ui::font::{Face, shorten, text_width};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;

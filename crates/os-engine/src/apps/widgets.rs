@@ -21,7 +21,12 @@ pub fn split(ratio: f32, left: UiNode, right: UiNode) -> UiNode {
 }
 
 pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
-    UiNode::Scroll { id: id.into(), children }
+    UiNode::Scroll { id: id.into(), follow: false, children }
+}
+
+/// Shows its end first, for output that grows.
+pub fn log(id: &str, children: Vec<UiNode>) -> UiNode {
+    UiNode::Scroll { id: id.into(), follow: true, children }
 }
 
 pub fn tabs(labels: &[&str], selected_index: usize, children: Vec<UiNode>) -> UiNode {

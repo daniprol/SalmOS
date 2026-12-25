@@ -77,8 +77,8 @@ fn visible_rows(
     (rows, scroll, view)
 }
 
-/// Every column is as wide as its longest text and the first one gets the rest. When that is
-/// too much, wide columns are cut to an equal share.
+/// Every column is as wide as its longest text, and the widest one also gets the rest. When that
+/// is too much, wide columns are cut to an equal share.
 fn columns(headers: &[String], rows: &[Vec<String>], view: Rect, theme: &Theme) -> Vec<(i32, i32)> {
     let face = Face::from(theme.body_font);
     let count = rows.iter().map(Vec::len).max().unwrap_or(0).max(headers.len());
@@ -96,8 +96,9 @@ fn columns(headers: &[String], rows: &[Vec<String>], view: Rect, theme: &Theme) 
         widths.iter_mut().filter(|width| **width > share).for_each(|width| *width = rest);
     }
     let spare = view.w - widths.iter().sum::<i32>();
-    if let Some(first) = widths.first_mut() {
-        *first += spare;
+    // The first one of several that are equally wide.
+    if let Some(widest) = widths.iter_mut().rev().max_by_key(|width| **width) {
+        *widest += spare;
     }
     let mut x = view.x;
     widths

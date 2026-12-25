@@ -11,6 +11,7 @@ use crate::ui::*;
 
 mod nasty;
 mod scale;
+mod space;
 
 const W: i32 = 400;
 const H: i32 = 300;
@@ -229,6 +230,22 @@ fn the_question_dims_the_desktop_and_has_a_hazard_band() {
     let band: Vec<u32> = (0..12).map(|i| pixel(x + i, y)).collect();
     assert_eq!(band[..6], [theme.colors.warn.0; 6]);
     assert_eq!(band[6..], [theme.colors.warn_text.0; 6]);
+}
+
+#[test]
+fn an_empty_checkbox_is_visible_inside_a_scroll() {
+    let children = json!([{ "type": "scroll", "id": "s", "children": [
+        { "type": "checkbox", "id": "c", "label": "Done", "checked": false }
+    ] }]);
+    let desktop = desktop_with(vec![window("w", [0, 0, 200, 100], children)]);
+    for theme in Themes::built_in().all() {
+        let mut canvas = Canvas::new(W, H);
+        paint(&desktop, theme, &ViewState::default(), &mut canvas);
+        let layout = layout_desktop(&desktop, theme, &ViewState::default(), W, H);
+        let rect = layout.find("w", "c").unwrap().rect;
+        let edge = (rect.y + 6) * W + rect.x;
+        assert_ne!(canvas.pixels[edge as usize], canvas.pixels[edge as usize - 2], "{}", theme.id);
+    }
 }
 
 #[test]

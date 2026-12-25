@@ -9,6 +9,8 @@ use super::Window;
 use crate::permissions::is_personal;
 use crate::runtime::Runtime;
 
+/// Two or three lines in a window of the usual size.
+const MAX_ERROR: usize = 160;
 const MAGIC_BAR_HINT: &str = "Ask the agent to change this window";
 
 impl Runtime {
@@ -90,6 +92,18 @@ pub(crate) fn check_view(view: &UiNode, capabilities: &[Capability]) -> Result<(
     check_ids(view, capabilities.contains(&Capability::Desktop))
 }
 
+/// Checks what a patch made of the menu bar. The rest of its window would never be seen.
+pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
+    if matches!(view.children()[..], [UiNode::Row { .. }]) {
+        return Ok(());
+    }
+    Err(OsError::Invalid(
+        "the menu bar shows one Row and nothing else. Add widgets to `children[1].children` of its \
+         window"
+            .into(),
+    ))
+}
+
 fn check_ids(node: &UiNode, controls_desktop: bool) -> Result<(), OsError> {
     let id = node.id().unwrap_or_default();
     let msg_type = id.split(':').next().unwrap_or_default();
@@ -116,18 +130,18 @@ fn window_view(window: &Window) -> UiNode {
             (window.app.title().into(), false, vec![error_text(text)])
         }
     };
+    // All in one row, because small windows need their space for the app.
+    let mut offers = Vec::new();
     if let Some(error) = &window.error {
-        children.push(error_text(error.clone()));
-        children.push(UiNode::Row {
-            gap: None,
-            children: vec![
-                button("os.fix", "Fix", ButtonKind::Fix),
-                button("os.dismiss_error", "Dismiss", ButtonKind::Normal),
-            ],
-        });
+        children.push(error_text(first_line(error)));
+        offers.push(button("os.fix", "Fix", ButtonKind::Fix));
+        offers.push(button("os.dismiss_error", "Dismiss", ButtonKind::Normal));
     }
     if let Some(hint) = &window.hint {
-        children.push(button("os.accept_ghost", &hint.label, ButtonKind::Ghost));
+        offers.push(button("os.accept_ghost", &hint.label, ButtonKind::Ghost));
+    }
+    if !offers.is_empty() {
+        children.push(UiNode::Row { gap: None, children: offers });
     }
     if !modal {
         children.push(UiNode::MagicBar {
@@ -139,6 +153,14 @@ fn window_view(window: &Window) -> UiNode {
     let rect = window.rect;
     let id = window.id.clone();
     UiNode::Window { id, title, x: rect.x, y: rect.y, w: rect.w, h: rect.h, modal, children }
+}
+
+/// The start of an error. The agent gets all of it, and with it the output of a program that the
+/// person can read in the window anyway.
+fn first_line(error: &str) -> String {
+    let line = error.lines().next().unwrap_or_default();
+    let short: String = line.chars().take(MAX_ERROR).collect();
+    if short.len() < error.trim_end().len() { format!("{short}…") } else { short }
 }
 
 fn error_text(content: String) -> UiNode {

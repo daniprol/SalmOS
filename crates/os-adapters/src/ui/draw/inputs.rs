@@ -8,7 +8,7 @@ use super::shapes::{field, field_outline, mark_in, outlined, raised, scroll_bar}
 use super::smooth::{hover_patch, input_glow};
 use super::{is_focused, is_hovered};
 use crate::ui::canvas::Canvas;
-use crate::ui::font::{LETTER, text_length};
+use crate::ui::font::{LETTER, shorten, text_length};
 use crate::ui::icons::MARK_SIZE;
 use crate::ui::layout::{Parts, Placed, TextArea, magic_bar_boxes, magic_bar_key};
 use crate::ui::rect::{FineRect, Rect, centered};
@@ -52,7 +52,8 @@ fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str) {
         // Dim text is only readable on the window's face. In text mode the field is far from it.
         let on_other_color = theme.bevel == Bevel::Drop && !is_smooth(theme);
         let color = if on_other_color { colors.field_text } else { colors.dim };
-        canvas.text(area.x, area.y, hint, area.face, color);
+        let hint = shorten(area.face, hint, area.view.right() - area.x);
+        canvas.text(area.x, area.y, &hint, area.face, color);
     }
     let visible = area.view.y - area.line_h..area.view.bottom();
     let rows = area.lines.iter().zip(0..).map(|(line, row)| (line, area.y + row * area.line_h));

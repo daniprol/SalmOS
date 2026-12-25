@@ -7,13 +7,14 @@ use serde_json::Value;
 use super::{BAR_HEIGHT, BAR_ID, DESKTOP_ID};
 
 const DEFAULT_SCREEN: (i32, i32) = (640, 400);
-const DEFAULT_SIZE: (i32, i32) = (280, 200);
+const DEFAULT_SIZE: (i32, i32) = (300, 220);
 const MIN_SIZE: (i32, i32) = (120, 80);
 /// How much of a title bar always stays on the screen, so that it can be dragged back.
 const REACHABLE: (i32, i32) = (40, 16);
-/// New windows open one step further down and right, and start over after this many.
-const CASCADE_STEP: i32 = 20;
-const CASCADE_LENGTH: usize = 8;
+/// The first window opens here, so that the desktop icons at the left stay visible.
+const FIRST_PLACE: (i32, i32) = (96, BAR_HEIGHT + 12);
+/// New windows open in one of this many steps from the first place to the bottom right corner.
+const STEPS: i32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rect {
@@ -49,12 +50,6 @@ pub struct Window {
 }
 
 impl Window {
-    /// True when an agent wrote the app or a part of it. Then a click doesn't prove that the
-    /// person agrees with what the code does.
-    pub fn runs_agent_code(&self) -> bool {
-        self.source.is_some() || !self.app.snapshot().patches.is_empty()
-    }
-
     pub fn wants_files_changed(&self) -> bool {
         self.app.available_messages().iter().any(|name| name == "files_changed")
     }
@@ -99,6 +94,12 @@ impl Windows {
         self.list.iter().rfind(|window| !window.minimized)
     }
 
+    /// The window of an installed app that was in front last.
+    pub fn latest_of(&self, app_id: &str) -> Option<String> {
+        let is_open = |window: &&Window| window.app_id == app_id && window.source.is_none();
+        self.list.iter().rfind(is_open).map(|window| window.id.clone())
+    }
+
     /// `notes`, or `notes-2` when there is one already.
     pub fn free_id(&self, app_id: &str) -> String {
         let is_free = |id: &str| id != BAR_ID && id != DESKTOP_ID && self.get(id).is_none();
@@ -121,16 +122,8 @@ impl Windows {
             UiNode::Window { w, h, .. } if w > 0 && h > 0 => (w, h),
             _ => DEFAULT_SIZE,
         };
-        let step = (self.list.len() % CASCADE_LENGTH) as i32 * CASCADE_STEP;
         let (w, h) = self.fitting_size(w, h);
-        // The first windows leave the desktop icons at the left visible.
-        let (x, y) = (96 + step, BAR_HEIGHT + 12 + step);
-        let rect = Rect {
-            x: x.min(self.screen.0 - w).max(0),
-            y: y.min(self.screen.1 - h).max(BAR_HEIGHT),
-            w,
-            h,
-        };
+        let rect = self.free_place(w, h);
         self.add(Window {
             id: self.free_id(app_id),
             app,
@@ -143,6 +136,32 @@ impl Windows {
             hint: None,
             busy: None,
         })
+    }
+
+    /// The place farthest from the visible windows, on the diagonal line from the first place to the
+    /// bottom right corner. There every window shows its title bar and a part of its content.
+    fn free_place(&self, w: i32, h: i32) -> Rect {
+        const MARGIN: i32 = 8;
+        // On a large screen the second window is beside the first one, not far away from it.
+        let right = (self.screen.0 - w - MARGIN).min(FIRST_PLACE.0 + w + MARGIN);
+        let bottom = (self.screen.1 - h - MARGIN).min(FIRST_PLACE.1 + h / 2);
+        // A window that needs the whole screen covers the icons.
+        let (left, top) = (FIRST_PLACE.0.min(right).max(0), FIRST_PLACE.1.min(bottom));
+        let top = top.max(BAR_HEIGHT);
+        let place = |step| {
+            let x = left + (right - left).max(0) * step / STEPS;
+            let y = top + (bottom - top).max(0) * step / STEPS;
+            Rect { x, y, w, h }
+        };
+        let distance = |rect: &Rect| {
+            let visible = self.list.iter().filter(|window| !window.minimized);
+            let distances = visible.map(|Window { rect: other, .. }| {
+                (other.x - rect.x).abs().max((other.y - rect.y).abs())
+            });
+            distances.min().unwrap_or(i32::MAX)
+        };
+        // Of several equal ones, the last one counts: the first place.
+        (0..=STEPS).rev().map(place).max_by_key(distance).unwrap_or(place(0))
     }
 
     /// Adds a window in front of the others.

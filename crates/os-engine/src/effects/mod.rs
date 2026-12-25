@@ -95,16 +95,19 @@ impl Runtime {
         let result = match &request.command {
             Command::RunShell { command } => {
                 let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
-                self.jobs.spawn(move || {
-                    let result = shell::run(&command, &folder, SHELL_TIMEOUT);
-                    let result = result.map(|payload| Outcome {
-                        msg_type: "shell_done",
-                        payload,
-                        files_changed: true,
-                        ..Outcome::default()
-                    });
-                    JobResult::Command { request: Box::new(request), result }
-                });
+                self.jobs.spawn(
+                    move || shell::run(&command, &folder, SHELL_TIMEOUT),
+                    move |result| {
+                        let result = result.unwrap_or_else(|crash| Err(OsError::Invalid(crash)));
+                        let result = result.map(|payload| Outcome {
+                            msg_type: "shell_done",
+                            payload,
+                            files_changed: true,
+                            ..Outcome::default()
+                        });
+                        JobResult::Command { request: Box::new(request), result }
+                    },
+                );
                 return;
             }
             Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {

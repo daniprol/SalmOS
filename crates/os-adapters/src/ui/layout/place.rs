@@ -4,12 +4,14 @@ use std::borrow::Cow;
 
 use os_core::{Theme, UiNode};
 
+use super::fit::{
+    fitted_heights, heights, least_height, row_sizes, split_gap, split_widths, total,
+};
 use super::rows::{list_rows, radio_boxes, tab_boxes, table_rows};
 use super::scroll::ScrollArea;
 use super::size::{
-    bar_height, fitted_heights, gap_or_default, group_top, heights, is_menu_bar, is_tall, is_wide,
-    key_face, magic_bar_pad, natural_size, row_sizes, split_gap, split_widths, tab_page,
-    text_lines, total,
+    bar_height, gap_or_default, group_top, is_menu_bar, is_tall, is_wide, key_face, magic_bar_pad,
+    natural_size, tab_page, text_lines,
 };
 use super::text_area::TextArea;
 use super::window::{WindowPart, content_top, split_content};
@@ -17,7 +19,7 @@ use super::{Parts, Placed, Surface};
 use crate::ui::font::{LETTER, text_width};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
-use crate::ui::view_state::{MAGIC_BAR, ViewState, WINDOW_BODY};
+use crate::ui::view_state::{MAGIC_BAR, SCROLL_END, ViewState, WINDOW_BODY, WidgetKey};
 
 /// What the widgets inside a container have in common.
 #[derive(Clone, Copy)]
@@ -87,8 +89,10 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let content = Rect::new(x + pad, y + top, w - pad * 2, h - top - pad + 1);
                 self.place_column(children, content, i32::from(theme.gap), inside);
             }
-            UiNode::Scroll { id, children } => {
-                let offset = self.view.scroll_offset(inside.window, id);
+            UiNode::Scroll { id, follow, children } => {
+                let key = WidgetKey::new(inside.window, id);
+                let start = if *follow { SCROLL_END } else { 0 };
+                let offset = self.view.scroll.get(&key).copied().unwrap_or(start);
                 self.place_scroll(node, children, rect, inside, offset);
             }
             _ => {
@@ -154,10 +158,16 @@ impl<'a, 'v> Placer<'a, 'v> {
                 right -= 10;
             } else {
                 let size = natural_size(child, rect.w, self.theme);
-                let h = if matches!(child, UiNode::Menu { .. }) { rect.h } else { size.h };
+                // Menus touch each other. Anything else was put there by an app or an agent.
+                let is_menu = matches!(child, UiNode::Menu { .. });
+                let (w, h, gap) = if is_menu {
+                    (size.w, rect.h, 0)
+                } else {
+                    (size.w.min(rect.w / 4), size.h.min(rect.h - 3), i32::from(self.theme.gap))
+                };
                 let y = rect.y + centered(rect.h, h);
-                self.place(child, Rect::new(left, y, size.w, h), on_bar);
-                left += size.w;
+                self.place(child, Rect::new(left, y, w, h), on_bar);
+                left += w + gap;
             }
         }
     }
@@ -289,7 +299,7 @@ fn scrolled_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> 
     let mut heights = heights(children, width, theme);
     for (height, child) in heights.iter_mut().zip(children) {
         if is_tall(child) {
-            *height = (*height).clamp(48, TALLEST);
+            *height = (*height).clamp(48, TALLEST).max(least_height(child, width, theme));
         }
     }
     heights

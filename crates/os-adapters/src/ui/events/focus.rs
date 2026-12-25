@@ -139,7 +139,7 @@ impl Controller {
         if let Some(area) = area_of(scene, list) {
             let top = index as i32 * row_h;
             let offset = area.offset.min(top).max(top + row_h - page * row_h);
-            self.scroll_to(list.clone(), offset);
+            self.scroll_to(list.clone(), offset, scene);
         }
         Some(message(scene.desktop, list, Interaction::Pick(index)))
     }

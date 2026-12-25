@@ -29,7 +29,7 @@ impl Controller {
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
         self.follow_question(desktop, now_ms);
         self.follow_front_window(desktop);
-        self.forget_what_is_gone(desktop);
+        self.forget_what_is_gone(desktop, now_ms);
         self.follow_dropped_window(desktop, now_ms);
         self.with_typed_text(desktop, now_ms)
     }
@@ -75,7 +75,7 @@ impl Controller {
         }
     }
 
-    fn forget_what_is_gone(&mut self, desktop: &Desktop) {
+    fn forget_what_is_gone(&mut self, desktop: &Desktop, now_ms: u64) {
         let question = self.question.as_ref().map(|question| question.id.as_str());
         let view = &mut self.view;
         for key in [
@@ -87,7 +87,13 @@ impl Controller {
         ] {
             key.take_if(|key| question != Some(&key.window) && find::node(desktop, key).is_none());
         }
-        let is_open = |id: &str| id.is_empty() || find::window(desktop, id).is_some();
+        // A window that was just minimized may still be in the desktop for a moment.
+        self.minimized.retain(|id, since_ms| {
+            find::window(desktop, id).is_none() || now_ms < *since_ms + PATIENCE_MS
+        });
+        let is_open = |id: &str| {
+            id.is_empty() || find::window(desktop, id).is_some() || self.minimized.contains_key(id)
+        };
         view.drafts.retain(|window, _| is_open(window));
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
         view.dragging.take_if(|(window, _)| !is_open(window));

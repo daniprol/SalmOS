@@ -56,6 +56,15 @@ pub fn check(attempt: &Attempt) -> Verdict {
         Command::DeletePath { .. } => Verdict::Ask,
         Command::RunShell { .. } if !trusted => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
+        // An agent has no right to do this, but wrote the code that a person clicked on.
+        Command::Send { window_id, msg_type, .. } if *attempt.actor == Actor::Human && !trusted => {
+            let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);
+            match msg_type.as_str() {
+                "os.undo" | "os.redo" | "os.travel" => Verdict::Ask,
+                "os.close" if elsewhere => Verdict::Ask,
+                _ => Verdict::Allow,
+            }
+        }
         _ => Verdict::Allow,
     }
 }
@@ -122,6 +131,15 @@ impl Question {
                 (format!("Overwrite {path}"), "Undo brings the old version back.".into())
             }
             Command::RunShell { command } => ("Run a shell command".into(), command.clone()),
+            Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
+                "os.close" => {
+                    let id = window_id.as_ref().unwrap_or(&self.request.window_id);
+                    (format!("Close {id}"), "Unsaved work in it is lost.".into())
+                }
+                "os.undo" => ("Undo the last change".into(), String::new()),
+                "os.redo" => ("Redo what was undone".into(), String::new()),
+                _ => ("Go to another moment in the history".into(), String::new()),
+            },
             other => (command_name(other), String::new()),
         };
         UiNode::Permission {
@@ -236,6 +254,21 @@ mod tests {
             assert!(may_send(&Actor::Human, msg_type));
             assert!(may_send(&Actor::Remote("dani".into()), msg_type));
             assert!(!may_send(&Actor::Agent("hint".into()), msg_type));
+        }
+    }
+
+    #[test]
+    fn a_click_on_patched_code_asks_before_it_disturbs_other_work() {
+        for (command, verdict) in [
+            (send(Some("desktop"), "os.undo"), Verdict::Ask),
+            (send(None, "os.travel"), Verdict::Ask),
+            (send(Some("todo"), "os.close"), Verdict::Ask),
+            (send(Some("notes"), "os.close"), Verdict::Allow),
+            (send(Some("desktop"), "os.theme"), Verdict::Allow),
+        ] {
+            let original = attempt(&Actor::Human, &command);
+            assert_eq!(check(&original), Verdict::Allow);
+            assert_eq!(check(&Attempt { code_was_patched: true, ..original }), verdict);
         }
     }
 

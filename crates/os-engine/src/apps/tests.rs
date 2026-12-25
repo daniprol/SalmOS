@@ -176,6 +176,18 @@ fn a_file_opens_in_notes_and_an_edit_can_be_undone() {
 }
 
 #[test]
+fn files_open_in_the_same_notes_window_without_losing_words() {
+    let mut desk = desk(&[("a.txt", "a"), ("b.txt", "b")]);
+    desk.open("files");
+    desk.double_click("a.txt");
+    desk.write("notes", "body", "my words");
+    desk.double_click("b.txt");
+    assert_eq!(desk.os.desktop().windows.len(), 2);
+    assert_eq!(desk.model("notes")["body"], "b");
+    assert_eq!(desk.file("a.txt").unwrap(), "my words");
+}
+
+#[test]
 fn deleting_asks_first_and_undo_brings_the_file_back() {
     let mut desk = desk(&[("a.txt", "a"), ("b.txt", "b")]);
     desk.open("files");
@@ -235,8 +247,9 @@ fn the_terminal_runs_commands_and_offers_to_fix_failures() {
 
     desk.run("echo oops >&2; exit 3");
     assert!(desk.window("terminal").find("os.fix").is_some());
-    let text = desk.text("terminal");
-    assert!(text.contains(r"`echo oops >&2; exit 3` failed with code 3\noops"), "{text}");
+    assert!(desk.text("terminal").contains("`echo oops >&2; exit 3` failed with code 3…"));
+    let error = desk.os.windows.get("terminal").unwrap().error.clone();
+    assert_eq!(error.unwrap(), "`echo oops >&2; exit 3` failed with code 3\noops", "for the agent");
 
     desk.choose("terminal", "recent", "echo hi");
     assert_eq!(desk.model("terminal")["draft"], "echo hi");
@@ -406,4 +419,38 @@ fn an_agent_can_patch_every_built_in_app() {
         desk.os("os.redo", json!({}));
         assert!(desk.window(app).find("hello").is_some(), "{app}");
     }
+}
+
+#[test]
+fn an_agent_can_patch_the_menu_bar() {
+    let mut desk = desk(&[]);
+    let patch = |target: &str| {
+        format!(
+            "local old = view
+             function view(m, default)
+               local window = old(m, default)
+               table.insert(window.{target}, Button {{ id = 'hello', label = 'Hello' }})
+               return window
+             end"
+        )
+    };
+    let agent = Actor::Agent("claude".into());
+    let lost = desk.os.patch_app(agent.clone(), BAR_ID, &patch("children")).unwrap_err();
+    assert!(lost.to_string().contains("children[1].children"), "{lost}");
+    desk.os.patch_app(agent, BAR_ID, &patch("children[1].children")).unwrap();
+    assert!(desk.window(BAR_ID).find("hello").is_some());
+
+    // The code behind the menus could be the agent's now, so a person has to agree.
+    desk.choose(BAR_ID, "apps", "Notes");
+    desk.choose(BAR_ID, "windows", "Close window");
+    desk.answer("os.deny");
+    assert_eq!(desk.os.desktop().windows.len(), 1);
+    desk.choose(BAR_ID, "edit", "Undo os_bar: patch (agent:claude)");
+    desk.answer("os.permit");
+    assert!(desk.window(BAR_ID).find("hello").is_none());
+    desk.choose(BAR_ID, "edit", "Redo os_bar: patch (agent:claude)");
+    assert!(desk.window(BAR_ID).find("hello").is_some());
+    desk.os("os.undo", json!({}));
+    desk.choose(BAR_ID, "windows", "Close window");
+    assert_eq!(desk.os.desktop().windows.len(), 0, "the original bar needs no permission");
 }

@@ -128,7 +128,7 @@ end
 
 function view(m)
   return Window("Notes", {
-    w = 320, h = 240,
+    w = 360, h = 270,
     toolbar(m),
     SplitPane { ratio = 0.35, note_list(m), editor(m) },
     Text(m.changed and "Not saved yet" or m.path, "dim"),

@@ -5,8 +5,8 @@
 //!
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
-//! | `os.open` | `app` or `arg`, `message?: { msg_type, payload }` | Opens an app in a new window, then sends it `message` |
-//! | `os.close` | | Closes the window and drops its unanswered questions |
+//! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true. Then sends it `message` |
+//! | `os.close` | | Closes the window and drops its unanswered questions. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
 //! | `os.zoom` | | Fills the desktop, or goes back to the old place |
@@ -38,7 +38,7 @@ use crate::harness::AgentPrompt;
 use crate::permissions::may_send;
 use crate::runtime::{Origin, Runtime};
 
-pub(crate) use screen::check_view;
+pub(crate) use screen::{check_bar, check_view};
 pub use windows::{Hint, Rect};
 pub(crate) use windows::{Window, Windows};
 
@@ -68,8 +68,12 @@ impl Runtime {
         self.change_window(window_id, |window| window.hint = hint);
     }
 
-    /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone.
+    /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone. The menu
+    /// bar has no place for one, so the front window shows it.
     pub fn set_error(&mut self, window_id: &str, error: Option<String>) {
+        if let (BAR_ID, Some(error)) = (window_id, &error) {
+            return self.show_error(window_id, error.clone());
+        }
         self.change_window(window_id, |window| window.error = error);
     }
 
@@ -96,6 +100,13 @@ impl Runtime {
         match message.msg_type.as_str() {
             "os.open" => self.open(message)?,
             "os.close" => {
+                let is_from_agent = matches!(message.actor, Actor::Agent(_));
+                if is_from_agent && self.windows.find_mut(id)?.source.is_none() {
+                    return Err(OsError::Denied(format!(
+                        "an agent can only close the apps that it made. `{id}` may have unsaved \
+                         work, so ask the person to close it"
+                    )));
+                }
                 self.windows.close(id)?;
                 self.questions.retain(|question| {
                     question.request.ticket.is_some() || question.request.window_id != *id
@@ -171,13 +182,18 @@ impl Runtime {
                 Some((msg_type.to_string(), first["payload"].clone()))
             }
         };
-        let app = self.registry.open(app_id)?;
-        let window_id = self.windows.free_id(app_id);
+        let may_reuse = message.payload["reuse"] == true;
+        let window_id = match self.windows.latest_of(app_id).filter(|_| may_reuse) {
+            Some(id) => {
+                self.windows.focus(&id)?;
+                id
+            }
+            None => self.open_window(app_id, self.registry.open(app_id)?, None),
+        };
         if let Some((msg_type, payload)) = first_message {
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
             self.queue.push_back((first, Origin::Action));
         }
-        self.open_window(app_id, app, None);
         Ok(())
     }
 
@@ -201,10 +217,12 @@ impl Runtime {
     fn answer(&mut self, message: &Message) -> Result<(), OsError> {
         let id = text(message, "arg")?;
         let is_front = self.questions.front().is_some_and(|front| front.id.to_string() == id);
-        let Some(question) = self.questions.pop_front_if(|_| is_front) else {
+        let Some(mut question) = self.questions.pop_front_if(|_| is_front) else {
             return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
         };
         if message.msg_type == "os.permit" {
+            // Now the person knows what the patched code does, so it is their own decision.
+            question.request.code_was_patched = false;
             self.execute(question.request);
         } else {
             let refused = OsError::Denied("the person said no".into());

@@ -54,7 +54,7 @@ impl Runtime {
                 messages: DESKTOP_MESSAGES.map(String::from).to_vec(),
             });
         }
-        let app = self.windows.find_mut(window_id)?.app.as_ref();
+        let app = self.app(window_id).ok_or_else(|| OsError::UnknownWindow(window_id.into()))?;
         Ok(Look {
             state: shorten(&app.state_json(), STATE),
             widgets: widgets(app),

@@ -204,7 +204,7 @@ impl Model {
             return Vec::new();
         }
         let message = json!({ "msg_type": "open_file", "payload": { "path": path } });
-        vec![send("os.open", json!({ "app": "notes", "message": message }))]
+        vec![send("os.open", json!({ "app": "notes", "reuse": true, "message": message }))]
     }
 
     fn create(&self) -> Vec<Command> {
@@ -244,7 +244,7 @@ impl Model {
             folder => format!("Files: {folder}"),
         };
         let content = split(0.55, self.table(), self.preview());
-        window(title, 340, 230, vec![self.toolbar(), content])
+        window(title, 380, 250, vec![self.toolbar(), content])
     }
 
     fn toolbar(&self) -> UiNode {

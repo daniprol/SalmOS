@@ -45,8 +45,8 @@ fn every_widget_can_be_built() {
         json!({ "type": "group", "label": "Box", "children": [hi] }),
     );
     assert_widget(
-        "Scroll { id = 's', Text('hi') }",
-        json!({ "type": "scroll", "id": "s", "children": [hi] }),
+        "Scroll { id = 's', follow = true, Text('hi') }",
+        json!({ "type": "scroll", "id": "s", "follow": true, "children": [hi] }),
     );
     assert_widget(
         "Tabs { id = 't', labels = { 'A', 'B' }, selected_index = 2, Text('hi') }",
@@ -182,6 +182,29 @@ fn mistakes_are_explained() {
     ] {
         let error = widget(expression).unwrap_err();
         assert!(error.contains(expected), "{expression}\n  got: {error}");
+    }
+}
+
+#[test]
+fn a_mistake_in_a_returned_widget_or_command_names_its_line() {
+    let source = "function view(m)
+          return m.nested and Row(rows()) or Button {
+            id = 'b' }
+        end
+        function rows()
+          return Text()
+        end
+        function update()
+          return cmd.read_file()
+        end";
+    let script = Script::build("test.lua", source, &[]).unwrap();
+    let message = os_core::Message::new(os_core::Actor::Human, "w", "go", Value::Null);
+    for (error, expected) in [
+        (script.view(&json!({}), None).unwrap_err(), "test.lua:2: Button \"b\" needs"),
+        (script.view(&json!({ "nested": true }), None).unwrap_err(), "test.lua:6: Text needs"),
+        (script.update_hook(&json!({}), &message).unwrap_err(), "test.lua:9: cmd.read_file needs"),
+    ] {
+        assert!(error.to_string().contains(expected), "{error}");
     }
 }
 

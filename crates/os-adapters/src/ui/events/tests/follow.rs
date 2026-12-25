@@ -1,5 +1,6 @@
 use super::*;
-use crate::ui::view_state::MAGIC_BAR;
+use crate::ui::layout::Parts;
+use crate::ui::view_state::{MAGIC_BAR, WINDOW_BODY};
 
 #[test]
 fn a_window_in_front_gets_the_keyboard_in_its_first_input() {
@@ -63,4 +64,32 @@ fn pointing_at_a_window_behind_leaves_the_keyboard_free_for_the_space_bar() {
     person.desktop.focused = Some("notes".into());
     assert_sent(&person.types(" "), &[]);
     assert_eq!(person.view().focus, Some(key("notes", MAGIC_BAR)));
+}
+
+#[test]
+fn a_minimized_window_comes_back_with_its_draft_and_scroll_position() {
+    let mut person = notes_and_files();
+    person.desktop.windows.rotate_left(1);
+    person.desktop.focused = Some("files".into());
+    person.clicks("files", MAGIC_BAR);
+    person.types("half a thought");
+    let (x, y) = person.middle_of("files", "files");
+    person.moves(x, y);
+    person.does(Input::Wheel { dy: 33 });
+
+    let minimize = person.look_at(&key("files", WINDOW_BODY), |frame| match &frame.parts {
+        Parts::Window(part) => part.buttons[2].target,
+        _ => panic!("not a window"),
+    });
+    assert_sent(&person.clicks_at(minimize.x + 3, minimize.y + 3), &["files os.minimize {}"]);
+    let window = person.desktop.windows.pop().unwrap();
+    person.desktop.focused = Some("notes".into());
+    person.now_ms += 60_000;
+    person.view();
+    person.desktop.windows.push(window);
+    assert_eq!(person.view().scroll_offset("files", "files"), 33);
+    assert_eq!(person.reads("files", MAGIC_BAR), "half a thought");
+
+    person.desktop.windows.pop();
+    assert_eq!(person.view().drafts.get("files"), None, "it was closed, not minimized");
 }

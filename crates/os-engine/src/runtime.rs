@@ -189,12 +189,28 @@ impl Runtime {
         self.version
     }
 
-    /// The app in a window, for example to read its model.
+    /// The app in a window or in the menu bar, for example to read its model.
     pub fn app(&self, window_id: &str) -> Option<&dyn App> {
         if window_id == BAR_ID {
             return self.bar.as_deref();
         }
         self.windows.get(window_id).map(|window| window.app.as_ref())
+    }
+
+    pub(crate) fn app_mut(&mut self, window_id: &str) -> Result<&mut Box<dyn App>, OsError> {
+        let app = if window_id == BAR_ID {
+            self.bar.as_mut()
+        } else {
+            self.windows.get_mut(window_id).map(|window| &mut window.app)
+        };
+        app.ok_or_else(|| OsError::UnknownWindow(window_id.into()))
+    }
+
+    /// True when an agent wrote the app or a part of it. Then a click doesn't prove that the
+    /// person agrees with what the code does.
+    fn runs_agent_code(&self, window_id: &str) -> bool {
+        self.windows.get(window_id).is_some_and(|window| window.source.is_some())
+            || self.app(window_id).is_some_and(|app| !app.snapshot().patches.is_empty())
     }
 
     /// The latest events, oldest first.
@@ -221,16 +237,8 @@ impl Runtime {
             Origin::PartOf(step) => step,
         };
 
-        let is_bar = message.window_id == BAR_ID;
-        let code_was_patched =
-            self.windows.get(&message.window_id).is_some_and(|window| window.runs_agent_code());
-        let app = match &mut self.bar {
-            Some(bar) if is_bar => bar,
-            _ => match self.windows.get_mut(&message.window_id) {
-                Some(window) => &mut window.app,
-                None => return Err(OsError::UnknownWindow(message.window_id.clone())),
-            },
-        };
+        let code_was_patched = self.runs_agent_code(&message.window_id);
+        let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
         let before = app.snapshot();
         let commands = app.update(message.clone());
@@ -239,7 +247,7 @@ impl Runtime {
 
         if let Some(step) = &step
             && changed
-            && !is_bar
+            && message.window_id != BAR_ID
         {
             self.history.record_app(self.store.as_mut(), &event, step, before, after)?;
         }

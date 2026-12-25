@@ -6,7 +6,9 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{button, dim, input, main_button, row, send, split, tabs, text, window};
+use super::widgets::{
+    button, column, dim, input, main_button, row, send, split, tabs, text, window,
+};
 use super::{SETTINGS_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -106,7 +108,7 @@ impl App for Settings {
 impl Settings {
     fn default_view(&self) -> UiNode {
         let page = if self.model.tab == ABOUT { about() } else { self.themes() };
-        window("Settings", 340, 300, vec![tabs(&["Themes", "About"], self.model.tab, page)])
+        window("Settings", 360, 316, vec![tabs(&["Themes", "About"], self.model.tab, page)])
     }
 
     fn themes(&self) -> Vec<UiNode> {
@@ -146,7 +148,7 @@ fn about() -> Vec<UiNode> {
     let logo = UiNode::Icon { id: "logo".into(), name: IconName::Agent, label: String::new() };
     let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
     let mut children = vec![
-        row(vec![logo, text("SalmOS", TextStyle::Heading), dim(version)]),
+        row(vec![logo, column(vec![text("SalmOS", TextStyle::Heading), dim(version)])]),
         text(WHAT_IT_IS, TextStyle::Normal),
     ];
     children.push(UiNode::Table {

@@ -93,7 +93,7 @@ end
 function view(m)
   local left = #open_tasks(m)
   return Window("To-do", {
-    w = 300, h = 220,
+    w = 320, h = 250,
     Row {
       Input { id = "draft", value = m.draft, placeholder = "What needs doing?" },
       Button { id = "add", label = "Add", kind = "primary" },
@@ -110,8 +110,9 @@ function task_rows(m)
   local rows = {}
   for i, task in ipairs(m.tasks) do
     rows[i] = Row {
-      Button { id = "remove:" .. i, label = "x" },
       Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done },
+      Text(""), -- a text takes all the free space, so the button is at the right
+      Button { id = "remove:" .. i, label = "x" },
     }
   end
   return rows

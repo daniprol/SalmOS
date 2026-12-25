@@ -92,10 +92,10 @@ impl Runtime {
             }
             return Ok(Message::new(agent(), window_id, msg_type, payload));
         }
-        let Some(window) = self.windows.get(window_id) else {
+        let Some(app) = self.app(window_id) else {
             return Err(self.explain(OsError::UnknownWindow(window_id.into())));
         };
-        let known = window.app.available_messages();
+        let known = app.available_messages();
         if !known.iter().any(|name| name == msg_type) {
             let known = known.join(", ");
             return Err(format!(
@@ -130,7 +130,7 @@ impl Runtime {
         if self.questions.len() > old_questions {
             return Ok(json!("sent, but nothing is done until the person allows it"));
         }
-        let state = self.windows.get(&window_id).map(|window| window.app.state_json());
+        let state = self.app(&window_id).map(|app| app.state_json());
         Ok(json!({ "state": state.map(|state| shorten_state(&state)) }))
     }
 

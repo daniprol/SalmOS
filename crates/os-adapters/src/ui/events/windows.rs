@@ -22,6 +22,20 @@ impl Controller {
         }
     }
 
+    pub(super) fn press_title_button(&mut self, button: Hit, now_ms: u64) -> Option<Message> {
+        let Hit::TitleButton { window, action } = button else { return None };
+        let msg_type = match action {
+            WindowAction::Close => "os.close",
+            WindowAction::Minimize => "os.minimize",
+            WindowAction::Zoom => "os.zoom",
+        };
+        let message = os_message(&window, msg_type, json!({}));
+        if action == WindowAction::Minimize {
+            self.minimized.insert(window, now_ms);
+        }
+        Some(message)
+    }
+
     pub(super) fn drop_window(
         &mut self,
         id: &str,
@@ -41,16 +55,6 @@ impl Controller {
             os_message(id, "os.move", json!({ "x": to.x, "y": to.y }))
         })
     }
-}
-
-pub fn title_message(button: &Hit) -> Option<Message> {
-    let Hit::TitleButton { window, action } = button else { return None };
-    let msg_type = match action {
-        WindowAction::Close => "os.close",
-        WindowAction::Minimize => "os.minimize",
-        WindowAction::Zoom => "os.zoom",
-    };
-    Some(os_message(window, msg_type, json!({})))
 }
 
 /// Where a window is after dragging it. Its title bar can't go under the menu bar.

@@ -17,6 +17,9 @@ struct Session {
     position: Option<usize>,
     /// The latest event, to find the recent ones without reading the whole bus.
     last_seq: u64,
+    /// The changes that agents made to the menu bar.
+    #[serde(default)]
+    bar: Option<AppState>,
     /// Back to front.
     windows: Vec<SavedWindow>,
 }
@@ -49,6 +52,7 @@ impl Runtime {
             theme: self.theme.clone(),
             position: Some(self.history.position()),
             last_seq: self.last_seq(),
+            bar: self.bar.as_ref().map(|bar| bar.snapshot()),
             windows: windows.collect(),
         };
         self.store.set_value(SESSION, &serde_json::to_value(session)?)
@@ -68,8 +72,11 @@ impl Runtime {
         while self.events.len() > RECENT_EVENTS {
             self.events.pop_front();
         }
+        // An app that was removed, or can't read its old state, must not stop the others.
+        if let (Some(bar), Some(state)) = (&mut self.bar, &session.bar) {
+            let _ = bar.restore(state);
+        }
         for saved in session.windows {
-            // An app that was removed, or can't read its old state, must not stop the others.
             if let Ok(window) = self.restore_window(saved) {
                 self.windows.add(window);
             }
