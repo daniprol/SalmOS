@@ -240,7 +240,10 @@ pub fn paths(change: &ChangeKind) -> Vec<&String> {
     match change {
         ChangeKind::FileWritten { path, .. } | ChangeKind::FileTrashed { path, .. } => vec![path],
         ChangeKind::FileRenamed { path, new_path } => vec![path, new_path],
-        ChangeKind::FilesChanged { files, .. } => files.iter().map(|file| &file.path).collect(),
+        ChangeKind::FilesChanged { files, missed, .. } => {
+            files.iter().map(|file| &file.path).chain(missed).collect()
+        }
+        ChangeKind::Reverted { change, .. } => paths(change),
         _ => Vec::new(),
     }
 }

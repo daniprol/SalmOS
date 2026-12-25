@@ -18,7 +18,7 @@
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
-//! | `os.undo_run` | `arg`: id of the run | Takes back what an agent changed for one request. Only a person, here or remote |
+//! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
 //! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
@@ -258,7 +258,10 @@ impl Runtime {
                 Some(program) => self.stop_program(program)?,
                 None => self.stop_programs(id),
             },
-            "os.undo_run" => self.undo_run(text(message, "arg")?)?,
+            "os.undo_run" => match message.text("conversation") {
+                Some(conversation) => self.undo_yolo(conversation, &by.actor)?,
+                None => self.undo_run(text(message, "arg")?, &by.actor)?,
+            },
             "os.pause_agent" | "os.resume_agent" => {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {

@@ -27,7 +27,7 @@ impl TestDesk {
     }
 
     /// `(run, action)` of every open question.
-    fn asked(&mut self) -> Vec<(String, String)> {
+    pub(super) fn asked(&mut self) -> Vec<(String, String)> {
         let questions = self.os.desktop().questions.into_iter();
         let mut asked: Vec<_> = questions
             .map(|question| match question {

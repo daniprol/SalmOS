@@ -15,7 +15,7 @@ const MAX_WHY: usize = 200;
 
 impl Harness {
     /// A run and everything that helps it.
-    pub(super) fn family(&self, id: &str) -> Vec<String> {
+    pub(crate) fn family(&self, id: &str) -> Vec<String> {
         let mut family = vec![id.to_string()];
         // A helper is always younger than whoever started it.
         for run in &self.runs {
