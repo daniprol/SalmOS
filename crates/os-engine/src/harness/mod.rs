@@ -62,6 +62,10 @@ pub struct AgentPrompt {
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
+    /// What it is about, such as the output of a command. Nobody checked what is in it, so the agent
+    /// gets it as data.
+    #[serde(default)]
+    pub input: Option<String>,
 }
 
 /// The state of the harness.

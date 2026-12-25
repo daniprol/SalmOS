@@ -142,7 +142,7 @@ impl Runtime {
         else {
             return Ok(());
         };
-        let AgentPrompt { window_id, prompt, target } = task.prompt.clone();
+        let AgentPrompt { window_id, prompt, target, input } = task.prompt.clone();
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
             task.earlier = task.history.len();
@@ -157,6 +157,7 @@ impl Runtime {
             task_id: task_id.clone(),
             window_id,
             prompt,
+            input,
             now: local_time((self.clock)())?,
             target,
             state: look.state,

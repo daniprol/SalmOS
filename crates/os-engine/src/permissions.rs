@@ -94,11 +94,11 @@ pub fn is_from_person(actor: &Actor) -> bool {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions. Agents and apps can't move through the history: undoing a person's work and then
+/// questions and types into a running program. Agents and apps can't move through the history: undoing a person's work and then
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" => *actor == Actor::Human,
+        "os.permit" | "os.deny" | "os.type" => *actor == Actor::Human,
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
@@ -110,7 +110,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
 /// that does.
 pub fn is_personal(msg_type: &str) -> bool {
-    matches!(msg_type, "os.permit" | "os.deny" | "os.accept_ghost")
+    matches!(msg_type, "os.permit" | "os.deny" | "os.type" | "os.accept_ghost")
 }
 
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {
@@ -142,7 +142,7 @@ fn capability_name(capability: Capability) -> String {
 
 #[cfg(test)]
 mod tests {
-    use os_core::PageAction;
+    use os_core::{PageAction, ShellMode};
     use os_core::page::PageLink;
 
     use super::*;
@@ -187,11 +187,11 @@ mod tests {
 
     #[test]
     fn the_shell_is_free_only_for_a_person_in_original_code() {
-        let shell = Command::RunShell { command: "ls".into(), ask_first: false };
+        let shell = Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick };
         let human = attempt(&Actor::Human, &shell);
         assert_eq!(check(&human), Verdict::Allow);
         assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
-        let foreign = Command::RunShell { command: "ls".into(), ask_first: true };
+        let foreign = Command::RunShell { command: "ls".into(), ask_first: true, mode: ShellMode::Quick };
         assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
         for actor in [Actor::System, Actor::Agent("claude".into()), Actor::Remote("dani".into())] {
             assert_eq!(check(&attempt(&actor, &shell)), Verdict::Ask);

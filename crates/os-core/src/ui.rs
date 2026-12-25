@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::event::{Actor, Message};
+use crate::terminal::{Cursor, Ink};
 
 /// One widget. `id` is the name of the message that the widget sends (see [`Interaction`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -183,6 +184,12 @@ pub enum UiNode {
         /// A command runs, so there is no prompt.
         #[serde(default)]
         busy: bool,
+        /// That command gets the keys, as `os.type`, and shows them itself if it wants to.
+        #[serde(default)]
+        program: bool,
+        /// Where the program's cursor is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cursor: Option<Cursor>,
         /// A Fix button after the last line. Only the OS sets it.
         #[serde(default)]
         fix: bool,
@@ -293,6 +300,15 @@ pub struct TerminalLine {
     pub text: String,
     #[serde(default)]
     pub style: LineStyle,
+    /// From left to right.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<Ink>,
+}
+
+impl TerminalLine {
+    pub fn new(text: impl Into<String>, style: LineStyle) -> Self {
+        TerminalLine { text: text.into(), style, colors: Vec::new() }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -539,6 +555,9 @@ pub struct Exchange {
     /// What the agent said.
     pub reply: String,
     pub outcome: Outcome,
+    /// The window that asked shows the answer itself, so the agent box need not open for it.
+    #[serde(default)]
+    pub shown_in_window: bool,
     /// `os.travel` to here takes back everything that the task changed. Only as long as nothing
     /// else has changed since.
     #[serde(default)]

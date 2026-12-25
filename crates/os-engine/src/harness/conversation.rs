@@ -47,6 +47,7 @@ impl Runtime {
             steps: Vec::new(),
             reply: String::new(),
             outcome,
+            shown_in_window: false,
             undo_to: None,
         });
         if self.harness.exchanges.len() > MAX_EXCHANGES {

@@ -1,6 +1,6 @@
 //! Tests of `dsl.lua` and `check.lua`: what Lua code says and what the OS gets.
 
-use os_core::{Command, UiNode};
+use os_core::{Command, ShellMode, UiNode};
 use serde_json::{Value, json};
 
 use super::app::load;
@@ -257,7 +257,7 @@ fn every_command_can_be_built() {
             Command::ListDir { path: ".".into() },
             Command::RenamePath { path: path(), new_path: "b".into() },
             Command::DeletePath { path: path() },
-            Command::RunShell { command: "ls".into(), ask_first: false },
+            Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick },
             Command::AskAgent { prompt: "help".into() },
             Command::Send {
                 window_id: None,

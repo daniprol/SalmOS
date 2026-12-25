@@ -7,7 +7,8 @@
 //! 4. [`agent`]: what an AI agent sees and the seven tools it has.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
-//! 7. [`ports`]: the traits that connect the engine to the outside world.
+//! 7. [`terminal`]: colors, the cursor, and how a shell command runs.
+//! 8. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod agent;
 pub mod app;
@@ -17,6 +18,7 @@ pub mod history;
 pub mod memory_store;
 pub mod page;
 pub mod ports;
+pub mod terminal;
 pub mod ui;
 
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
@@ -27,6 +29,7 @@ pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Tim
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
+pub use terminal::ShellMode;
 pub use ui::{
     AgentStatus, ButtonKind, Desktop, IconName, Interaction, TextAlign, TextStyle, UiNode,
 };

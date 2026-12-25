@@ -24,7 +24,7 @@ use os_core::{Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsEr
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
-use crate::effects::{Request, Stopper, Workspace};
+use crate::effects::{Program, Request, SHELL_OUTPUT, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
@@ -107,8 +107,8 @@ pub struct Runtime {
     pub(crate) harness: Harness,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
-    /// The shell commands that run now, and how to stop them.
-    pub(crate) shells: Vec<(Request, Stopper)>,
+    /// The shell commands that run now.
+    pub(crate) programs: Vec<Program>,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -143,7 +143,7 @@ impl Runtime {
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             running: Vec::new(),
-            shells: Vec::new(),
+            programs: Vec::new(),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
@@ -265,8 +265,12 @@ impl Runtime {
 
     /// Makes one message happen. What follows from it waits in the queue.
     fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
+        if message.msg_type == "os.type" {
+            return self.type_in_program(&message);
+        }
         let picture = take_pixels(&mut message);
-        let event = self.log(message)?;
+        let is_live_output = message.actor == Actor::System && message.msg_type == SHELL_OUTPUT;
+        let event = if is_live_output { self.unlogged(message) } else { self.log(message)? };
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
             return self.handle_os_message(message);
@@ -339,6 +343,12 @@ impl Runtime {
         }
         self.version += 1;
         Ok(event)
+    }
+
+    /// A message that is not worth remembering.
+    fn unlogged(&mut self, message: Message) -> EventRecord {
+        self.version += 1;
+        EventRecord { seq: self.last_seq(), at_ms: (self.clock)(), message }
     }
 
     pub(crate) fn last_seq(&self) -> u64 {
