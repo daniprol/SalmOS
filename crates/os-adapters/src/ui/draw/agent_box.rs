@@ -6,6 +6,7 @@ use os_look::icons;
 use os_look::widgets::{SMALL_ICON, Stage};
 
 use super::Painter;
+use super::steps::sign_of;
 use crate::ui::agent_box::FOUND;
 use crate::ui::font::text_width;
 use crate::ui::icons::app_picture;
@@ -22,9 +23,14 @@ impl Painter<'_> {
             self.ui.icon(icon, (*spark).into(), ink);
         }
         if let Some((sign, stage)) = part.work {
-            self.ui.stage(sign.into(), stage, theme.agent_box.ink);
+            self.ui.stage(sign.into(), sign_of(stage, self.view.beat), theme.agent_box.ink);
         }
         self.talk(&part.talk);
+        if let Some((ground, sign)) = part.card {
+            let look = theme.question();
+            self.ui.c.skin(ground.into(), &look);
+            self.ui.icon("circle-help", sign.into(), look.ink);
+        }
         if let Some(line) = part.line {
             self.ui.rule(line.x as f32, line.y as f32, line.w as f32);
         }

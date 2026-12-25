@@ -63,7 +63,7 @@ impl Painter<'_> {
     }
 }
 
-fn sign_of(stage: Stage, beat: u8) -> widgets::Stage {
+pub(super) fn sign_of(stage: Stage, beat: u8) -> widgets::Stage {
     match stage {
         Stage::Waiting => widgets::Stage::Waiting,
         Stage::Working => widgets::Stage::Working(beat),

@@ -10,10 +10,11 @@
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
 //! - [`preview`]: the picture and the name of a theme.
 //! - [`tooltip`]: what a button does, next to it.
-//! - [`taskbar`], [`agent_box`], [`permission`]: what only the OS shows.
+//! - [`taskbar`], [`agent_box`], [`talk`], [`card`], [`permission`]: what only the OS shows.
 //! - [`screen`]: the whole desktop.
 
 mod agent_box;
+mod card;
 mod content;
 pub mod diff;
 mod fit;
@@ -43,6 +44,7 @@ use std::ops::Range;
 use os_core::UiNode;
 
 pub use agent_box::{BoxPart, TalkPart};
+pub use card::CARD_DETAIL;
 pub use diff::DiffPart;
 pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
@@ -54,7 +56,7 @@ pub use size::{
     bar_height, chart_of, group_inside, line_height, row_height, text_font, text_margin,
 };
 pub use slider::SliderPart;
-pub use taskbar::{ASK_KEY, is_window_button, work_area};
+pub use taskbar::{ASK_KEY, QUESTION, is_window_button, work_area};
 pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
@@ -94,6 +96,8 @@ pub enum Surface {
     Tools,
     /// The bubble behind what the person said in the agent box.
     Said,
+    /// A question in the agent box.
+    Card,
 }
 
 /// The parts of a window that go from its left edge to the right one.

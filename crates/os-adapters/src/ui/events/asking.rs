@@ -11,6 +11,7 @@ use crate::ui::agent_box::{
     ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, POINT, RESUME, RETRY, SAVE,
     SETUP, SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about, shown,
 };
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, asking_run};
 use crate::ui::hit::widget_at;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
@@ -73,7 +74,7 @@ impl Controller {
 
     /// The words stay for the next time. The front window gets the keyboard as if it was new.
     pub(super) fn close_box(&mut self) {
-        let had_keyboard = self.view.is_asking();
+        let had_keyboard = self.is_in_box();
         let it = &mut self.view.agent_box;
         (it.open, it.about_desktop, it.is_pointing, it.answer) = (false, false, false, None);
         it.is_grown = false;
@@ -87,24 +88,26 @@ impl Controller {
     }
 
     /// A click beside the box closes it, unless there is something in it that would be missed: words
-    /// that the person wrote, or an answer that they may still read.
+    /// that the person wrote, a question, or an answer that they may still read.
     pub(super) fn click_beside_box(&mut self, desktop: &Desktop) {
         let answer = shown(desktop, &self.view);
-        if !self.view.agent_box.draft.trim().is_empty() || answer.is_some_and(is_worth_reading) {
+        let is_missed = self.card.is_some() || answer.is_some_and(is_worth_reading);
+        if is_missed || !self.view.agent_box.draft.trim().is_empty() {
             self.view.focus.take_if(|focus| focus.window == DESKTOP);
         } else {
             self.close_box();
         }
     }
 
-    /// Escape while the box is open.
+    /// Escape while the box is open. A question waits then, and the taskbar says so.
     pub(super) fn escape_box(&mut self, desktop: &Desktop) -> Option<Message> {
         if self.view.agent_box.is_pointing {
             self.view.agent_box.is_pointing = false;
             self.view.pointed = None;
             return None;
         }
-        let working = desktop.agent.working().filter(|_| self.view.is_asking());
+        let can_stop = self.view.is_asking() && self.card.is_none();
+        let working = desktop.agent.working().filter(|_| can_stop);
         if let Some(working) = working.filter(|_| self.view.agent_box.draft.is_empty()) {
             return Some(os_message(&working.window_id, "os.cancel", json!({})));
         }
@@ -191,6 +194,10 @@ impl Controller {
                 let working = desktop.agent.working()?;
                 return Some(os_message(&working.window_id, "os.cancel", json!({})));
             }
+            BOX_STOP => {
+                let run = &asking_run(desktop)?.id;
+                return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
+            }
             RESUME => return Some(os_message(DESKTOP, "os.resume_agent", json!({}))),
             RETRY => {
                 let Run { window_id, request, .. } = answer?;
@@ -233,6 +240,7 @@ impl Controller {
                 self.forget_found();
             }
             SUGGESTION => return accept_suggestion(desktop),
+            BOX_DENY | BOX_ALLOW | BOX_ALWAYS => return self.answer_card(button, scene),
             other => {
                 let index = other.strip_prefix(FOUND)?.strip_prefix(':')?.parse().ok()?;
                 return self.open_found(index);
