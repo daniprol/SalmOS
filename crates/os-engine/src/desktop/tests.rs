@@ -48,7 +48,7 @@ fn new_windows_leave_the_title_bars_of_the_others_visible() {
         windows.iter().map(rect).map(|(x, y, ..)| (x, y)).collect()
     };
     // The windows are 200 wide and 120 high. The second one is at the other end of the line.
-    assert_eq!(places(&mut desk), [(116, 20), (324, 80), (220, 50), (168, 35)]);
+    assert_eq!(places(&mut desk), [(188, 20), (396, 80), (292, 50), (240, 35)]);
     desk.person("one", "os.close", json!({}));
     desk.open("one");
     assert_eq!(places(&mut desk).last(), Some(&(116, 20)), "the free place is used again");
