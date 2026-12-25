@@ -1,5 +1,5 @@
 //! How a desktop looks. A theme is plain data: the built-in ones are in
-//! `os-adapters/src/ui/themes.json`, and people can add their own as JSON files.
+//! `os-adapters/src/ui/assets/themes.json`, and people can add their own as JSON files.
 
 use serde::{Deserialize, Serialize};
 

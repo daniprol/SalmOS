@@ -52,7 +52,7 @@ impl From<String> for Actor {
 /// Something that happened, addressed to one window.
 ///
 /// Message types that start with `os.` are handled by the OS instead of the app: see
-/// `os-engine/src/desktop.rs` for the list. All others go to the app's `update`.
+/// `os-engine/src/desktop/mod.rs` for the list. All others go to the app's `update`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Message {
     pub actor: Actor,
