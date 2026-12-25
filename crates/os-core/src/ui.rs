@@ -27,6 +27,9 @@ pub enum UiNode {
         h: i32,
         #[serde(default)]
         modal: bool,
+        /// Without space between the frame and the content.
+        #[serde(default)]
+        flush: bool,
         #[serde(default)]
         children: Vec<UiNode>,
     },
@@ -48,6 +51,14 @@ pub enum UiNode {
         ratio: f32,
         left: Box<UiNode>,
         right: Box<UiNode>,
+    },
+    /// Equal cells, filled row by row.
+    Grid {
+        cols: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<u16>,
+        #[serde(default)]
+        children: Vec<UiNode>,
     },
     /// A frame with a label.
     Group {
@@ -78,6 +89,8 @@ pub enum UiNode {
         content: String,
         #[serde(default)]
         style: TextStyle,
+        #[serde(default)]
+        align: TextAlign,
     },
     Icon {
         id: String,
@@ -97,6 +110,16 @@ pub enum UiNode {
         pixels: Vec<u32>,
     },
 
+    /// A small desktop in another theme. A click chooses it.
+    Preview {
+        id: String,
+        theme: String,
+        #[serde(default)]
+        label: String,
+        #[serde(default)]
+        selected: bool,
+    },
+
     // Controls
     Button {
         id: String,
@@ -105,6 +128,15 @@ pub enum UiNode {
         kind: ButtonKind,
         #[serde(default)]
         disabled: bool,
+        /// With an empty label the button is only the icon, for toolbars.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        icon: Option<IconName>,
+        /// What the button does, shown while the pointer rests on it.
+        #[serde(default)]
+        tip: String,
+        /// Drawn as switched on.
+        #[serde(default)]
+        active: bool,
     },
     Input {
         id: String,
@@ -115,12 +147,41 @@ pub enum UiNode {
         /// More than 1 makes it a text editor.
         #[serde(default = "one")]
         rows: u16,
+        /// Without a box around it, for a page to write on.
+        #[serde(default)]
+        plain: bool,
+        /// `Normal` or `Heading`.
+        #[serde(default)]
+        style: TextStyle,
+    },
+    /// A command line with its output above it. It fills its window.
+    ///
+    /// It sends what is typed as [`Interaction::Type`], Enter as [`Interaction::Submit`], and
+    /// the other keys that matter there as [`Interaction::Key`].
+    Terminal {
+        id: String,
+        #[serde(default)]
+        lines: Vec<TerminalLine>,
+        /// Stands before the text that is being typed, such as `~/notes $`.
+        #[serde(default)]
+        prompt: String,
+        #[serde(default)]
+        value: String,
+        /// A command runs, so there is no prompt.
+        #[serde(default)]
+        busy: bool,
+        /// A Fix button after the last line. Only the OS sets it.
+        #[serde(default)]
+        fix: bool,
     },
     Checkbox {
         id: String,
         label: String,
         #[serde(default)]
         checked: bool,
+        /// A task: checked means done, so its label is dim and struck through.
+        #[serde(default)]
+        done_style: bool,
     },
     /// Chooses a number by its place between two others.
     Slider {
@@ -162,17 +223,14 @@ pub enum UiNode {
         id: String,
         headers: Vec<String>,
         rows: Vec<Vec<String>>,
+        /// One per row, or none at all.
+        #[serde(default)]
+        icons: Vec<IconName>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
     },
 
-    // Only the OS may create these two. See `contains_os_only`.
-    /// The line at the bottom of a window where a person tells the agent what to do.
-    MagicBar {
-        value: String,
-        hint: String,
-        busy: bool,
-    },
+    // Only the OS may create this one. See `contains_os_only`.
     /// The question a person must answer before something destructive happens.
     Permission {
         /// Needed for the answer. Guests on other computers get an empty one: they see that
@@ -202,6 +260,32 @@ pub enum TextStyle {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TerminalLine {
+    pub text: String,
+    #[serde(default)]
+    pub style: LineStyle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineStyle {
+    #[default]
+    Output,
+    /// A command that was entered, with the prompt that it had: `~/notes $ ls`.
+    Command,
+    Error,
+    Dim,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ButtonKind {
     #[default]
     Normal,
@@ -210,6 +294,8 @@ pub enum ButtonKind {
     Ghost,
     /// Appears next to an error and asks the agent to repair it.
     Fix,
+    /// Text without a frame, for what is seldom needed.
+    Plain,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -227,12 +313,17 @@ pub enum IconName {
     Info,
     Warning,
     Question,
+    Calculator,
+    Todo,
+    Clock,
+    Plus,
+    Up,
+    Undo,
+    Redo,
+    Target,
+    Stop,
+    Close,
 }
-
-/// A menu item with this label sends nothing. The renderer opens the magic bar of the desktop, for
-/// requests that are about no window. Only a renderer can: like an open menu, it is no part of the
-/// tree.
-pub const ASK_THE_AGENT: &str = "Ask the agent";
 
 fn one() -> u16 {
     1
@@ -253,6 +344,7 @@ impl UiNode {
             UiNode::Window { children, .. }
             | UiNode::Row { children, .. }
             | UiNode::Column { children, .. }
+            | UiNode::Grid { children, .. }
             | UiNode::Group { children, .. }
             | UiNode::Scroll { children, .. }
             | UiNode::Tabs { children, .. } => children.iter().collect(),
@@ -270,6 +362,8 @@ impl UiNode {
             | UiNode::Icon { id, .. }
             | UiNode::Button { id, .. }
             | UiNode::Input { id, .. }
+            | UiNode::Terminal { id, .. }
+            | UiNode::Preview { id, .. }
             | UiNode::Checkbox { id, .. }
             | UiNode::Slider { id, .. }
             | UiNode::Radio { id, .. }
@@ -290,10 +384,10 @@ impl UiNode {
         self.children().into_iter().find_map(|child| child.find(wanted))
     }
 
-    /// True when the tree has a node that only the OS may create. App and agent trees that do
+    /// True when the tree has the node that only the OS may create. App and agent trees that do
     /// are rejected, so that nobody can fake a permission question.
     pub fn contains_os_only(&self) -> bool {
-        matches!(self, UiNode::MagicBar { .. } | UiNode::Permission { .. })
+        matches!(self, UiNode::Permission { .. })
             || self.children().into_iter().any(UiNode::contains_os_only)
     }
 }
@@ -303,7 +397,7 @@ impl UiNode {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Desktop {
     pub theme: String,
-    /// The menu bar at the top: a `Row`.
+    /// The taskbar: a `Row`. The renderer adds the Ask button and the clock.
     pub bar: Option<UiNode>,
     /// Desktop icons, one per app.
     pub icons: Vec<UiNode>,
@@ -370,8 +464,10 @@ pub enum Interaction {
     Click,
     /// The text of an input changed.
     Type(String),
-    /// Enter was pressed in a single-line input.
+    /// Enter was pressed in a single-line input or a terminal.
     Submit(String),
+    /// A key in a terminal: `up`, `down`, `clear` (Ctrl+L) or `stop` (Ctrl+C).
+    Key(&'static str),
     Toggle(bool),
     /// A slider was let go at this value.
     Slide(f64),
@@ -391,6 +487,7 @@ impl Interaction {
             Interaction::Click => json!({}),
             Interaction::Type(value) => json!({ "value": value }),
             Interaction::Submit(value) => json!({ "value": value, "submit": true }),
+            Interaction::Key(key) => json!({ "key": key }),
             Interaction::Toggle(checked) => json!({ "checked": checked }),
             Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),

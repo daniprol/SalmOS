@@ -14,6 +14,10 @@ pub trait App {
     /// The app's name in the registry, such as `notes`.
     fn id(&self) -> &str;
     fn title(&self) -> &str;
+    /// For an app that is not in the registry, because an agent wrote it.
+    fn icon(&self) -> IconName {
+        IconName::File
+    }
 
     /// The model, as an agent sees it.
     fn state_json(&self) -> Value;
@@ -89,6 +93,7 @@ pub struct AppInfo {
 pub struct WindowInfo {
     pub id: String,
     pub title: String,
+    pub icon: IconName,
     pub focused: bool,
     pub minimized: bool,
 }

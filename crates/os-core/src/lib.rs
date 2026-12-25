@@ -27,4 +27,4 @@ pub use history::{Change, ChangeKind, JournalStep, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use theme::Theme;
-pub use ui::{AgentStatus, ButtonKind, Desktop, IconName, Interaction, TextStyle, UiNode};
+pub use ui::{AgentStatus, ButtonKind, Desktop, IconName, Interaction, TextAlign, TextStyle, UiNode};
