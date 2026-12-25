@@ -111,6 +111,8 @@ pub struct Runtime {
     /// How busy the computer was, oldest first.
     pub(crate) readings: VecDeque<Reading>,
     next_reading_ms: u64,
+    /// The last second for which the app Agents was drawn.
+    shown_second: u64,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -166,6 +168,7 @@ impl Runtime {
         self.run_due_tasks();
         self.announce_history();
         self.take_reading();
+        self.show_time();
         self.end_old_hints();
         if let Err(error) = self.look_at_date() {
             self.show_error("", error.to_string());

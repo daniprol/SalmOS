@@ -58,7 +58,8 @@ agent did for it, and what it said. The buttons below it belong to the last answ
 - The agent knows what was said before, and what it did for it. So "make it blue instead" works.
 - It is still there after a restart. A request that the restart interrupted is marked as failed, because
   nobody knows how far it got. Ask the agent to go on, and it knows what it did.
-- It keeps your last 12 requests, and SalmOS keeps the last 40 of all conversations.
+- It keeps your last 12 requests. The app [Agents](../get-started/apps.md#agents) shows the last 40 of all
+  conversations with every step.
 - A scheduled task has a conversation of its own too, so it knows what it said the last time.
 
 ## Point at a widget

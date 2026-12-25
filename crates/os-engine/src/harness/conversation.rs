@@ -7,12 +7,11 @@ use os_core::{
 use serde_json::json;
 
 use super::{AgentPrompt, cut_middle};
+use crate::apps::AGENTS_ID;
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::schedule::SCHEDULED;
 use crate::runtime::{Origin, Runtime};
 
-/// The registry id of the app that shows the agents.
-const AGENTS_ID: &str = "agents";
 /// Tells an app what became of its question.
 const DONE: &str = "agent_done";
 /// How much of what went into a step and came out of it is on every screen, in bytes.
@@ -70,8 +69,7 @@ impl Runtime {
     /// For the app that shows the agents, while somebody looks at it. The oldest runs come without
     /// details when there is too much of them.
     pub(crate) fn runs_in_detail(&self) -> Vec<Run> {
-        let mut windows = self.windows.iter().filter(|window| !window.place.minimized);
-        if !windows.any(|window| window.app_id == AGENTS_ID && window.source.is_none()) {
+        if !self.is_on_screen(AGENTS_ID) {
             return Vec::new();
         }
         let mut left = MAX_DETAILS;
