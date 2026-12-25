@@ -57,6 +57,9 @@ pub enum UiNode {
     },
     Scroll {
         id: String,
+        /// Starts at the end instead of the top, for logs and conversations.
+        #[serde(default)]
+        follow: bool,
         #[serde(default)]
         children: Vec<UiNode>,
     },

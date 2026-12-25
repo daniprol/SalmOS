@@ -6,15 +6,21 @@ use super::mouse::Grab;
 use super::{Controller, Key, Scene, find};
 use crate::ui::hit::{BarPart, scroll_at};
 use crate::ui::layout::{Parts, Placed, ScrollArea};
-use crate::ui::view_state::{WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{SCROLL_END, WINDOW_BODY, WidgetKey};
 
 /// How far one press of an arrow goes.
 const STEP: i32 = 22;
 
 impl Controller {
     /// The layout scrolls an input so that its caret shows. This makes that the starting point
-    /// for whatever happens next.
+    /// for whatever happens next. A `Scroll` that shows everything starts again, so that a log
+    /// follows its end after it was cleared.
     pub(super) fn remember_scroll(&mut self, scene: Scene) {
+        let shows_all =
+            |placed: &&Placed| matches!(&placed.parts, Parts::Scroll(area) if area.max == 0);
+        for placed in scene.layout.all().filter(shows_all) {
+            self.view.scroll.remove(&find::placed_key(placed));
+        }
         let Some(focus) = &self.view.focus else { return };
         let area = area_of(scene, focus);
         if let Some(area) = area.filter(|area| area.max > 0) {
@@ -27,14 +33,20 @@ impl Controller {
             return;
         }
         if let Some((key, area)) = scroll_at(scene.layout, self.mouse.0, self.mouse.1) {
-            self.scroll_to(key, (area.offset + dy).clamp(0, area.max));
+            self.scroll_to(key, area.offset + dy, scene);
         }
     }
 
-    pub(super) fn scroll_to(&mut self, key: WidgetKey, offset: i32) {
+    /// Scrolls as far as there is something to see. A `Scroll` at its end stays there when its
+    /// content grows.
+    pub(super) fn scroll_to(&mut self, key: WidgetKey, offset: i32, scene: Scene) {
+        let Some(placed) = find::placed(scene.layout, &key) else { return };
+        let Some(area) = placed.scroll_area() else { return };
         if self.view.focus.as_ref() == Some(&key) {
             self.view.caret.scrolled_away = true;
         }
+        let follows = matches!(placed.parts, Parts::Scroll(_)) && offset >= area.max;
+        let offset = if follows { SCROLL_END } else { offset.clamp(0, area.max) };
         self.view.scroll.insert(key, offset);
     }
 
@@ -51,7 +63,7 @@ impl Controller {
                 return;
             }
         };
-        self.scroll_to(key, (area.offset + step).clamp(0, area.max));
+        self.scroll_to(key, area.offset + step, scene);
     }
 
     /// Scrolls the innermost part around a widget so that the widget shows.
@@ -75,7 +87,7 @@ impl Controller {
                 Parts::Window(_) => WidgetKey::new(outer.window, WINDOW_BODY),
                 _ => find::placed_key(outer),
             };
-            self.scroll_to(scroll_key, (area.offset + by).clamp(0, area.max));
+            self.scroll_to(scroll_key, area.offset + by, scene);
         }
     }
 
@@ -93,7 +105,7 @@ impl Controller {
             Key::End => area.max,
             _ => return,
         };
-        self.scroll_to(body, offset.clamp(0, area.max));
+        self.scroll_to(body, offset, scene);
     }
 }
 

@@ -35,7 +35,7 @@ Every field marked `?` is optional and has the default shown, so an LLM can leav
 | Radio | id, options, selected_index | Pick one of a few, all visible |
 | Tabs | id, labels, selected_index, children | Settings and browser. `children` is only the open page |
 | Group | label, children | The labelled frame that organises any 90s dialog |
-| Scroll | id, children | Terminal output, long notes, web pages |
+| Scroll | id, follow, children | Terminal output, long notes, web pages. With `follow` it starts at the end, for logs |
 | Icon | id, name, label | Desktop and file icons. `name` comes from a fixed set, so no pixels in the tree |
 | Separator | none | Thin rule between sections |
 

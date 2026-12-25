@@ -4,7 +4,7 @@ use os_core::{Interaction, Message, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
-use super::windows::{drag_window, title_message};
+use super::windows::drag_window;
 use super::{Controller, Mods, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit, hover, widget_at};
 use crate::ui::layout::Parts;
@@ -162,7 +162,7 @@ impl Controller {
             }
             Some((Grab::Thumb { key, offset }, ..)) => {
                 if let Some(area) = area_of(scene, &key) {
-                    self.scroll_to(key, area.offset_for_thumb(y - offset));
+                    self.scroll_to(key, area.offset_for_thumb(y - offset), scene);
                 }
             }
             Some((Grab::Text(key), _, true)) => {
@@ -187,7 +187,9 @@ impl Controller {
                 let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
                 is_over.then(|| self.activate(&key, scene)).flatten()
             }
-            Grab::TitleButton(button) if hit.as_ref() == Some(&button) => title_message(&button),
+            Grab::TitleButton(button) if hit.as_ref() == Some(&button) => {
+                self.press_title_button(button, scene.now_ms)
+            }
             Grab::Answer { allow } if hit == Some(Hit::Answer { allow }) => {
                 self.answer(allow, scene)
             }

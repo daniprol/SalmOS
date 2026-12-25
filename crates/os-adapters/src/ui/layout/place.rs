@@ -17,7 +17,7 @@ use super::{Parts, Placed, Surface};
 use crate::ui::font::{LETTER, text_width};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
-use crate::ui::view_state::{MAGIC_BAR, ViewState, WINDOW_BODY};
+use crate::ui::view_state::{MAGIC_BAR, SCROLL_END, ViewState, WINDOW_BODY, WidgetKey};
 
 /// What the widgets inside a container have in common.
 #[derive(Clone, Copy)]
@@ -87,8 +87,10 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let content = Rect::new(x + pad, y + top, w - pad * 2, h - top - pad + 1);
                 self.place_column(children, content, i32::from(theme.gap), inside);
             }
-            UiNode::Scroll { id, children } => {
-                let offset = self.view.scroll_offset(inside.window, id);
+            UiNode::Scroll { id, follow, children } => {
+                let key = WidgetKey::new(inside.window, id);
+                let start = if *follow { SCROLL_END } else { 0 };
+                let offset = self.view.scroll.get(&key).copied().unwrap_or(start);
                 self.place_scroll(node, children, rect, inside, offset);
             }
             _ => {

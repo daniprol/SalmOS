@@ -3,6 +3,7 @@
 mod follow;
 mod keys;
 mod mouse;
+mod scrolling;
 mod typing;
 
 use os_core::{Desktop, Message, UiNode};

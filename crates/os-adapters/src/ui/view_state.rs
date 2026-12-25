@@ -15,6 +15,9 @@ pub const MAGIC_BAR: &str = "os.magic_bar";
 /// The widget id of a window's content, when it is too tall for the window and scrolls.
 pub const WINDOW_BODY: &str = "os.body";
 
+/// The offset of a `Scroll` that stays at its end when its content grows.
+pub const SCROLL_END: i32 = i32::MAX;
+
 /// Points at one widget on the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct WidgetKey {

@@ -45,8 +45,8 @@ fn every_widget_can_be_built() {
         json!({ "type": "group", "label": "Box", "children": [hi] }),
     );
     assert_widget(
-        "Scroll { id = 's', Text('hi') }",
-        json!({ "type": "scroll", "id": "s", "children": [hi] }),
+        "Scroll { id = 's', follow = true, Text('hi') }",
+        json!({ "type": "scroll", "id": "s", "follow": true, "children": [hi] }),
     );
     assert_widget(
         "Tabs { id = 't', labels = { 'A', 'B' }, selected_index = 2, Text('hi') }",

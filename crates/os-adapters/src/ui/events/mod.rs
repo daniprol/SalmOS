@@ -30,6 +30,8 @@ mod text;
 mod typing;
 mod windows;
 
+use std::collections::HashMap;
+
 use os_core::{Actor, Desktop, Interaction, Message};
 use serde_json::Value;
 
@@ -117,6 +119,9 @@ pub struct Controller {
     /// Where a dragged window was let go, until the desktop shows it there.
     dropped: Option<Dropped>,
     typed: Option<Typed>,
+    /// The windows that this person minimized, and when. They will come back, so their scroll
+    /// positions and the drafts in their magic bars are kept.
+    minimized: HashMap<String, u64>,
     /// Shared by all inputs of this screen. The clipboard of the computer comes later.
     clipboard: String,
     /// The column that the up and down keys try to stay in.
