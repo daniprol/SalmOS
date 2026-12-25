@@ -1,0 +1,197 @@
+//! The flags of the program, their help, and which ones go together.
+
+use std::path::PathBuf;
+
+use clap::error::ErrorKind;
+use clap::{CommandFactory, Parser};
+
+const EXAMPLES: &str = "\
+Examples:
+  salmos                                    Open the desktop
+  salmos --brain mock                       Try the agent without a language model
+  salmos --brain http                       Use Claude, or your own model (see below)
+  salmos --server 0.0.0.0:7070              Share the desktop. Prints two links
+  salmos --connect 'ws://host:7070/?token=...'
+                                            Use the desktop that is shared there
+  salmos --headless --run 'open notes' --run tree
+
+Sharing is not encrypted. Use it only in a network that you trust, or through an SSH tunnel.
+
+The http brain reads its settings from the environment:
+  ANTHROPIC_API_KEY     Your key for the Anthropic API
+  SALMOS_BRAIN_URL      Another server with the OpenAI chat format, for example
+                        http://localhost:11434/v1 for Ollama. It wins over Anthropic
+  SALMOS_BRAIN_KEY      The key for SALMOS_BRAIN_URL, if it needs one
+  SALMOS_MODEL          The large model, which works on requests
+  SALMOS_BOUNCER_MODEL  The small model, which offers suggestions
+
+The stdio brain is for a model that plays both sides over one pipe. Every line on stdout is JSON:
+  {\"id\":1,\"tier\":\"architect\",\"request\":{...}}   a question. Answer {\"id\":1,\"tools\":[...]}.
+                                              An empty list says that the task is done
+  {\"id\":2,\"tier\":\"bouncer\",\"event\":{...}}      a question. Answer {\"id\":2,\"decision\":\"IGNORE\"}
+  {\"output\":\"...\"}                           what a command printed
+Every other line on stdin is a command. A command ends when the questions that it caused are
+answered. The commands count as those of a remote guest, not of the person at this computer: a
+guest can use every app, but `permit` and `deny` don't work, and shell commands need permission.
+--allow-permit makes them count as the person's.";
+
+/// SalmOS: a desktop where every window is live data, for people and AI agents.
+#[derive(Debug, Parser)]
+#[command(name = "salmos", version, after_help = EXAMPLES, next_line_help = true)]
+pub struct Options {
+    /// Run without a window, with commands from stdin. The command `help` lists them
+    #[arg(long)]
+    pub headless: bool,
+
+    /// With --headless: run this command, then exit. Can be repeated
+    #[arg(long, value_name = "COMMAND")]
+    pub run: Vec<String>,
+
+    /// The AI: none, mock (a small demo), http, stdio or replay:<PATH>
+    #[arg(long, value_name = "BRAIN", default_value = "none", value_parser = parse_brain)]
+    pub brain: BrainChoice,
+
+    /// Write everything the brain sees and says to a file for replay:<PATH>
+    #[arg(long, value_name = "PATH")]
+    pub record_brain: Option<PathBuf>,
+
+    /// With --brain stdio: the commands have the rights of the person here
+    #[arg(long)]
+    pub allow_permit: bool,
+
+    /// Don't let the brain look at what you do to offer suggestions
+    #[arg(long)]
+    pub no_suggestions: bool,
+
+    /// Share this desktop, for example on 0.0.0.0:7070. Prints two links
+    #[arg(long, value_name = "ADDRESS")]
+    pub server: Option<String>,
+
+    /// Show the desktop of another computer. Takes a link from --server
+    #[cfg(feature = "gui")]
+    #[arg(long, value_name = "LINK", conflicts_with_all = [
+        "headless", "run", "brain", "record_brain", "no_suggestions", "server", "workspace",
+        "data", "apps",
+    ])]
+    pub connect: Option<String>,
+
+    /// With --connect: the name that the others see
+    #[cfg(feature = "gui")]
+    #[arg(long, requires = "connect", default_value = "guest")]
+    pub name: String,
+
+    /// A theme, such as salmon or win95. With --connect only you see it
+    #[arg(long, value_name = "ID")]
+    pub theme: Option<String>,
+
+    /// How large everything is, from 1 to 8. The default suits the screen
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=8))]
+    pub scale: Option<u32>,
+
+    /// The only folder that apps and agents can read and write
+    #[arg(long, value_name = "FOLDER", default_value = "./workspace")]
+    pub workspace: PathBuf,
+
+    /// The file with the open windows, the history and all events
+    #[arg(long, value_name = "FILE", default_value = "./.salmos/salmos.db")]
+    pub data: PathBuf,
+
+    /// The folder with the Lua apps
+    #[arg(long, value_name = "FOLDER", default_value = "./apps")]
+    pub apps: PathBuf,
+
+    /// A folder with your own themes, one JSON file each
+    #[arg(long, value_name = "FOLDER", default_value = "./themes")]
+    pub themes: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum BrainChoice {
+    None,
+    Mock,
+    Stdio,
+    Http,
+    Replay(PathBuf),
+}
+
+impl Options {
+    /// Reads the flags. Explains what is wrong and ends the program when they make no sense.
+    pub fn from_command_line() -> Self {
+        let options = Options::parse();
+        if let Err(problem) = options.check() {
+            Options::command().error(ErrorKind::ArgumentConflict, problem).exit();
+        }
+        options
+    }
+
+    fn check(&self) -> Result<(), &'static str> {
+        let uses_stdio = self.brain == BrainChoice::Stdio;
+        if !self.run.is_empty() && !self.headless {
+            return Err("--run needs --headless");
+        }
+        if uses_stdio && !self.headless {
+            return Err("--brain stdio needs --headless");
+        }
+        if self.allow_permit && !uses_stdio {
+            return Err("--allow-permit is only for --brain stdio");
+        }
+        if self.record_brain.is_some() && self.brain == BrainChoice::None {
+            return Err("--record-brain needs a --brain to record");
+        }
+        Ok(())
+    }
+}
+
+fn parse_brain(text: &str) -> Result<BrainChoice, String> {
+    match text {
+        "none" => Ok(BrainChoice::None),
+        "mock" => Ok(BrainChoice::Mock),
+        "stdio" => Ok(BrainChoice::Stdio),
+        "http" => Ok(BrainChoice::Http),
+        _ => match text.strip_prefix("replay:") {
+            Some(path) if !path.is_empty() => Ok(BrainChoice::Replay(path.into())),
+            _ => Err("choose none, mock, stdio, http or replay:<PATH>".into()),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn problem(flags: &[&str]) -> Option<String> {
+        let line = ["salmos"].iter().chain(flags);
+        match Options::try_parse_from(line) {
+            Ok(options) => options.check().err().map(String::from),
+            Err(error) => Some(error.to_string()),
+        }
+    }
+
+    #[test]
+    fn flags_that_need_each_other_say_so() {
+        assert_eq!(problem(&[]), None);
+        assert_eq!(problem(&["--headless", "--brain", "stdio", "--allow-permit"]), None);
+        assert_eq!(problem(&["--brain", "replay:a.jsonl", "--record-brain", "b.jsonl"]), None);
+        for (flags, reason) in [
+            (vec!["--run", "tree"], "--run needs --headless"),
+            (vec!["--brain", "stdio"], "--brain stdio needs --headless"),
+            (vec!["--headless", "--allow-permit"], "only for --brain stdio"),
+            (vec!["--record-brain", "a.jsonl"], "needs a --brain"),
+            (vec!["--brain", "gpt"], "choose none, mock"),
+            (vec!["--brain", "replay:"], "choose none, mock"),
+        ] {
+            let problem = problem(&flags).unwrap_or_default();
+            assert!(problem.contains(reason), "{flags:?}: {problem}");
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "gui")]
+    fn a_viewer_has_no_desktop_of_its_own() {
+        let link = "ws://localhost:1/?token=x";
+        assert_eq!(problem(&["--connect", link, "--name", "ana", "--theme", "win95"]), None);
+        assert!(problem(&["--connect", link, "--brain", "mock"]).is_some());
+        assert!(problem(&["--connect", link, "--headless"]).is_some());
+        assert!(problem(&["--name", "ana"]).is_some());
+    }
+}

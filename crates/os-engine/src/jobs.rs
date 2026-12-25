@@ -3,6 +3,7 @@
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
@@ -21,20 +22,28 @@ pub enum JobResult {
     Decision { window_id: String, decision: BouncerDecision },
 }
 
+/// Called on the thread of a job when its result is ready.
+pub type Wake = Arc<dyn Fn() + Send + Sync>;
+
 pub struct Jobs {
     sender: Sender<JobResult>,
     receiver: Receiver<JobResult>,
     pending: usize,
+    wake: Option<Wake>,
 }
 
 impl Default for Jobs {
     fn default() -> Self {
         let (sender, receiver) = channel();
-        Jobs { sender, receiver, pending: 0 }
+        Jobs { sender, receiver, pending: 0, wake: None }
     }
 }
 
 impl Jobs {
+    pub fn set_wake(&mut self, wake: Wake) {
+        self.wake = Some(wake);
+    }
+
     /// Does `work` on a thread of its own. `report` makes the result for the runtime, also when
     /// the work panicked: then it gets the reason, so that nobody waits forever.
     pub fn spawn<T>(
@@ -42,13 +51,16 @@ impl Jobs {
         work: impl FnOnce() -> T + Send + 'static,
         report: impl FnOnce(Result<T, String>) -> JobResult + Send + 'static,
     ) {
-        let sender = self.sender.clone();
+        let (sender, wake) = (self.sender.clone(), self.wake.clone());
         self.pending += 1;
         thread::spawn(move || {
             let result = catch_unwind(AssertUnwindSafe(work));
             let result = report(result.map_err(|panic| crash_report(panic.as_ref())));
             // Fails only when the runtime is gone, and then nobody needs the result.
             let _ = sender.send(result);
+            if let Some(wake) = wake {
+                wake();
+            }
         });
     }
 
@@ -76,4 +88,25 @@ fn crash_report(panic: &(dyn Any + Send)) -> String {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
     format!("it crashed: {}", text.unwrap_or("nobody knows why"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_job_calls_the_waker_after_its_result_arrived() {
+        let mut jobs = Jobs::default();
+        let (woke, waiting) = channel();
+        jobs.set_wake(Arc::new(move || woke.send(()).unwrap()));
+        jobs.spawn(
+            || Ok(Vec::new()),
+            |answer| JobResult::Answer {
+                task_id: "task".into(),
+                answer: answer.unwrap_or_else(|panic| Err(OsError::Brain(panic))),
+            },
+        );
+        waiting.recv().unwrap();
+        assert!(jobs.finished().is_some());
+    }
 }

@@ -16,6 +16,7 @@ mod tests;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{App, Brain, EventRecord, EventStore, Message, OsError, ToolResult};
@@ -144,6 +145,12 @@ impl Runtime {
         let result = self.handle(message, Origin::Action);
         let settled = self.settle();
         result.and(settled)
+    }
+
+    /// Sets a function that is called from a background thread when a job is done, so that a
+    /// program that sleeps knows when to call [`Runtime::tick`].
+    pub fn on_wake(&mut self, wake: Box<dyn Fn() + Send + Sync>) {
+        self.jobs.set_wake(Arc::from(wake));
     }
 
     /// Delivers the timers that are due and the results of finished background jobs. Never
