@@ -11,11 +11,8 @@ impl Painter<'_> {
     pub(super) fn input(&mut self, placed: &Placed, area: &TextArea, hint: &str, plain: bool) {
         let theme = self.ui.t;
         // The agent box draws the box of its input itself.
-        let ink = if plain && placed.window != DESKTOP {
-            theme.text
-        } else {
-            theme.field.normal.ink
-        };
+        let ink =
+            if plain && placed.window != DESKTOP { theme.text } else { theme.field.normal.ink };
         if !plain {
             self.ui.field(placed.rect.into(), self.is_focused(placed));
         }

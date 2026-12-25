@@ -390,4 +390,3 @@ fn base() -> Theme {
         key: none(),
     }
 }
-

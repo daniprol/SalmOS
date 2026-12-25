@@ -45,11 +45,8 @@ pub fn permission<'a>(
     let content = WindowPart::new(Rect::new(0, 0, w, 1000), true, theme).content;
     let mut parts = vec![(UiNode::Separator, Rect::new(0, 0, content.w, BAND_H))];
     let mut y = BAND_H + PAD;
-    let picture = UiNode::Icon {
-        id: "picture".into(),
-        name: IconName::Warning,
-        label: String::new(),
-    };
+    let picture =
+        UiNode::Icon { id: "picture".into(), name: IconName::Warning, label: String::new() };
     parts.push((picture, Rect::new(PAD, y, PICTURE, PICTURE)));
     let x = PAD + PICTURE + 16;
     let room = content.w - x - PAD;

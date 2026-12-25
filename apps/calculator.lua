@@ -22,8 +22,8 @@ operators = {
   ["/"] = function(a, b) return a / b end,
 }
 
--- Row by row. The label is the text after the colon, or the one in `key_labels`. The keyboard
--- presses the key with the label that is typed.
+-- Row by row. The label is the one in `key_labels`, or the text after the colon. The keyboard
+-- presses the key with the label or the id that is typed, so both `*` and `×` multiply.
 keys = {
   "clear", "sign", "percent", "operator:/",
   "digit:7", "digit:8", "digit:9", "operator:*",
@@ -32,7 +32,10 @@ keys = {
   "digit:0", "digit:.", "back", "equals:=",
 }
 
-key_labels = { clear = "C", sign = "+/-", percent = "%", back = "Del" }
+key_labels = {
+  clear = "C", sign = "±", percent = "%",
+  ["operator:/"] = "÷", ["operator:*"] = "×", ["operator:-"] = "−",
+}
 
 function update(m, msg)
   if msg.type == "clear" then
@@ -80,10 +83,22 @@ end
 
 function view(m)
   return Window("Calculator", {
-    w = 190, h = 250,
-    Text { m.display, "heading", align = "right" },
-    Grid { cols = 4, gap = 4, key_buttons(m) },
+    w = 280, h = 390,
+    Group("", { -- without a label it is a box
+      Row { Text(waiting(m), "dim"), Text { m.display, "heading", align = "right" } },
+    }),
+    Grid { cols = 4, gap = 6, key_buttons(m) },
   })
+end
+
+-- The first number and the operator, such as "642.25 ×", while the second one is on the display.
+function waiting(m)
+  return m.operator == "" and "" or m.stored .. " " .. sign_of("operator:" .. m.operator)
+end
+
+function sign_of(key)
+  local group, sign = key:match("^(%a+):?(.*)")
+  return key_labels[key] or key_labels[group] or sign
 end
 
 function key_buttons(m)
@@ -92,7 +107,9 @@ function key_buttons(m)
     local group, sign = id:match("^(%a+):?(.*)")
     buttons[i] = Button {
       id = id,
-      label = key_labels[group] or sign,
+      label = id ~= "back" and sign_of(id) or nil,
+      icon = id == "back" and "back" or nil,
+      tip = id == "back" and "Delete the last digit" or nil,
       kind = group == "operator" and "accent" or group == "equals" and "primary" or "normal",
       -- The operator that waits for the next number stays down.
       active = group == "operator" and sign == m.operator and not m.typing,

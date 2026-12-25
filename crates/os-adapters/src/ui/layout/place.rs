@@ -86,9 +86,10 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let on_page = Inside { surface: Surface::Face, ..inside };
                 self.place_column(children, page, px(theme.gap), on_page);
             }
-            UiNode::Group { children, .. } => {
+            UiNode::Group { label, children } => {
                 self.add(node, rect, inside, Parts::None);
-                self.place_column(children, group_inside(rect, theme), px(theme.gap), inside);
+                let room = group_inside(rect, label, theme);
+                self.place_column(children, room, px(theme.gap), inside);
             }
             UiNode::Scroll { id, follow, children } => {
                 let offset = self.scroll_start(inside.window, id, *follow);
@@ -161,7 +162,9 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::List { id, .. } | UiNode::Table { id, .. } => {
                 Parts::Rows(rows_in_box(rect, node, view.scroll_offset(window, id), theme))
             }
-            UiNode::Radio { options, .. } => Parts::Options(radio_boxes(rect, options.len(), theme)),
+            UiNode::Radio { options, .. } => {
+                Parts::Options(radio_boxes(rect, options.len(), theme))
+            }
             UiNode::Input { id, value, rows, plain, style, .. } => {
                 let caret = view.is_focused(window, id).then_some(view.caret);
                 let look = Lettering::of_input(theme, *style, *plain);
@@ -194,7 +197,11 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let text_w = text_width(self.theme.body, content) + 1;
                 right -= text_w;
                 let h = line_height(self.theme, *style);
-                self.place(child, Rect::new(right, rect.y + centered(rect.h, h), text_w, h), on_bar);
+                self.place(
+                    child,
+                    Rect::new(right, rect.y + centered(rect.h, h), text_w, h),
+                    on_bar,
+                );
                 right -= 16;
             } else {
                 let size = natural_size(child, rect.w, self.theme);

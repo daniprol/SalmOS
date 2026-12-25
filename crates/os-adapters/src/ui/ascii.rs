@@ -275,7 +275,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.sides(rect);
             grid.clip = area.view.intersect(placed.clip);
             for (line, row) in area.lines.iter().zip(0..) {
-                grid.text(area.x + 1, area.y + row * area.line_h + area.line_h / 2, &area.text[line.clone()]);
+                grid.text(
+                    area.x + 1,
+                    area.y + row * area.line_h + area.line_h / 2,
+                    &area.text[line.clone()],
+                );
             }
             grid.clip = placed.clip;
             draw_scroll(grid, area.scroll.as_ref());

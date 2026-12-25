@@ -4,6 +4,7 @@ use os_core::UiNode;
 use os_look::skin::hex;
 
 use super::Painter;
+use crate::ui::icons::app_picture;
 use crate::ui::layout::{Placed, Popup};
 
 impl Painter<'_> {
@@ -15,7 +16,8 @@ impl Painter<'_> {
             if item.is_divider() {
                 self.ui.menu_rule(item.rect.into());
             } else {
-                self.ui.menu_row(item.rect.into(), None, &item.label, "", on);
+                let icon = item.icon.map(app_picture);
+                self.ui.menu_row(item.rect.into(), icon, &item.label, "", on);
             }
         }
     }

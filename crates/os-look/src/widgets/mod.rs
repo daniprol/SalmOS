@@ -23,7 +23,7 @@ pub use window::{Act, Title, WindowBoxes, window_boxes};
 use vello_cpu::kurbo::{Circle, Shape};
 
 use crate::canvas::*;
-use crate::icons::{mark, picture, tool as line_icon};
+use crate::icons::{glyph, is_picture, mark, picture, tool as line_icon};
 use crate::skin::*;
 use crate::theme::*;
 
@@ -92,23 +92,19 @@ impl Ui<'_> {
         if app == "salmon" {
             mark(self.c, x, y - 1., size + 2., ink, back)
         } else {
-            line_icon(self.c, self.t, glyph(app), x, y, size, ink)
+            let name = if is_picture(app) { glyph(app) } else { app };
+            line_icon(self.c, self.t, name, x, y, size, ink)
         }
     }
-}
 
-/// The line icon that stands for an app.
-pub fn glyph(app: &str) -> &'static str {
-    match app {
-        "files" => "folder",
-        "notes" => "notebook-pen",
-        "terminal" => "square-terminal",
-        "browser" => "globe",
-        "todo" => "list-checks",
-        "calculator" => "calculator",
-        "settings" => "settings",
-        "history" => "history",
-        "showcase" => "shapes",
-        _ => "fish",
+    /// A small picture on a ground that may be the color of the picture in High Contrast. There it
+    /// is a sign in the color of the text.
+    pub fn small_picture(&mut self, name: &str, x: f32, y: f32, size: f32, on: Option<&Skin>) {
+        match on {
+            Some(look) if self.is(Family::Contrast) => {
+                self.sign(name, x, y, size, look.ink, bar::behind(&look.fill));
+            }
+            _ => picture(self.c, self.t, name, x, y, size),
+        }
     }
 }

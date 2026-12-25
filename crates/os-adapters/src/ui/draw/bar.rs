@@ -3,7 +3,7 @@
 use os_core::{IconName, UiNode};
 use os_look::canvas::rect;
 use os_look::theme::State;
-use os_look::widgets::Task;
+use os_look::widgets::{Task, bar_boxes};
 
 use super::Painter;
 use crate::ui::agent_box::{ASK, WIDGET, WINDOW};
@@ -43,7 +43,8 @@ impl Painter<'_> {
                 away: *kind == os_core::ButtonKind::Plain,
             };
             // The line of some themes is at the lower edge of the bar.
-            return self.ui.task(rect, placed.clip.into(), task, state);
+            let bar = bar_boxes(self.ui.t, self.ui.c.w, self.ui.c.h).bar;
+            return self.ui.task(rect, bar, task, state);
         }
         match icon {
             Some(icon) if label.is_empty() => {

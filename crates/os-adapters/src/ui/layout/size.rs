@@ -121,8 +121,8 @@ pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) ->
 }
 
 /// The room inside of a `Group`.
-pub fn group_inside(group: Rect, theme: &Theme) -> Rect {
-    theme.group_inside(group.into()).into()
+pub fn group_inside(group: Rect, label: &str, theme: &Theme) -> Rect {
+    theme.group_inside(group.into(), label).into()
 }
 
 /// The labels of tabs, and the room for their page.
@@ -156,7 +156,9 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let flowed = flow(std::slice::from_ref(node), width, theme);
             Size { w: flowed.width, h: flowed.height }
         }
-        UiNode::Button { label, icon, kind, .. } => button_size(label, icon.is_some(), *kind, theme),
+        UiNode::Button { label, icon, kind, .. } => {
+            button_size(label, icon.is_some(), *kind, theme)
+        }
         UiNode::Input { rows, plain, style, .. } if *rows > 1 || *plain => {
             let look = Lettering::of_input(theme, *style, *plain);
             full_width(look.height(i32::from(*rows).max(1)))
@@ -196,8 +198,8 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let (page_w, around) = tab_page_space(width, theme);
             full_width(around + stacked(children, page_w))
         }
-        UiNode::Group { children, .. } => {
-            let inside = group_inside(Rect::new(0, 0, width, ANY_H), theme);
+        UiNode::Group { label, children } => {
+            let inside = group_inside(Rect::new(0, 0, width, ANY_H), label, theme);
             full_width(ANY_H - inside.h + stacked(children, inside.w))
         }
         UiNode::Scroll { .. } => full_width(SCROLL_H),
@@ -255,7 +257,7 @@ fn button_size(label: &str, has_icon: bool, kind: ButtonKind, theme: &Theme) -> 
         }
         ButtonKind::Ghost => {
             let key_w = px(theme.key_w("Tab"));
-            Size { w: label_w + 22 + 24 + key_w, h: control_h }
+            Size { w: label_w + 58 + key_w, h: control_h }
         }
         ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
         _ => Size { w: px(theme.button_w(label, has_icon)), h: control_h },

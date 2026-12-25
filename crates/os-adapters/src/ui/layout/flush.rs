@@ -4,15 +4,15 @@
 use os_core::{ButtonKind, TextStyle, UiNode};
 use os_look::Theme;
 
-use super::fit::fitted;
+use super::fit::{fitted, row_sizes};
 use super::place::{Inside, Placer};
 use super::rows::{page_rows_height, rows_on_page};
 use super::size::{
-    PLAIN_MARGIN, gap_or_default, is_tall, is_wide, natural_size, text_lines, line_height,
+    PLAIN_MARGIN, gap_or_default, is_tall, is_wide, line_height, natural_size, text_lines,
 };
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Strip, Surface};
-use crate::ui::rect::{Rect, px};
+use crate::ui::rect::{Rect, centered, px};
 
 /// A list beside something else is at the side, and never gets wider than this.
 const SIDE_W: i32 = 220;
@@ -22,6 +22,9 @@ const ROOM_FOR_TWO: i32 = 560;
 const LEAST: i32 = 72;
 /// The space between the buttons of a toolbar.
 const TOOL_GAP: i32 = 2;
+
+/// The space beside a text or a field in a toolbar.
+const BESIDE_TOOLS: i32 = 6;
 
 /// Between the edge and a text.
 pub fn text_margin(theme: &Theme) -> i32 {
@@ -91,16 +94,16 @@ fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -> i3
         UiNode::Input { plain: true, style, .. } => title_height(theme, *style),
         UiNode::Text { style, content, .. } => {
             let lines = text_lines(theme, content, *style, text_w).len() as i32;
-            lines * line_height(theme, *style) + above_text(theme) * 2
+            lines * line_height(theme, *style) + above_text(theme, *style) + px(theme.gap / 2.0)
         }
         UiNode::Scroll { .. } | UiNode::Terminal { .. } => natural_size(node, width, theme).h,
         _ => natural_size(node, text_w, theme).h + px(theme.gap),
     }
 }
 
-/// Above and below a text among other things.
-fn above_text(theme: &Theme) -> i32 {
-    px(theme.gap / 2.0)
+/// Above a text among other things. A heading is the title of its page.
+fn above_text(theme: &Theme, style: TextStyle) -> i32 {
+    if style == TextStyle::Heading { page_top(theme) } else { px(theme.gap / 2.0) }
 }
 
 /// An input for the title of a page, with some space above it.
@@ -118,7 +121,21 @@ pub fn natural_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i3
         Some(strip) => strip_height(strip, theme),
         None => natural_height(child, width, false, theme),
     });
-    heights.collect()
+    let mut heights: Vec<i32> = heights.collect();
+    if let Some(first) = heights.first_mut() {
+        *first += above_control(children, theme);
+    }
+    heights
+}
+
+/// The extra space above a window's content when it starts with a control, such as a field.
+fn above_control(children: &[UiNode], theme: &Theme) -> i32 {
+    match children.first() {
+        Some(UiNode::Input { plain: false, .. } | UiNode::Button { .. } | UiNode::Grid { .. }) => {
+            page_top(theme) - px(theme.gap / 2.0)
+        }
+        _ => 0,
+    }
 }
 
 fn strip_height(strip: Strip, theme: &Theme) -> i32 {
@@ -182,8 +199,10 @@ impl<'a> Placer<'a, '_> {
         if let Some(paper) = paper {
             self.add(window, paper, inside, Parts::Page);
         }
+        let mut above = above_control(children, self.theme);
         for ((child, strip), h) in children.iter().zip(strips(children, true)).zip(heights) {
-            rect.h = *h;
+            rect.y += above;
+            rect.h = *h - std::mem::take(&mut above);
             match strip {
                 Some(Strip::Tools) => self.place_tools(child, rect, inside),
                 Some(Strip::Status) => {
@@ -191,7 +210,7 @@ impl<'a> Placer<'a, '_> {
                 }
                 None => self.place_on_page(child, rect, inside),
             }
-            rect.y += h;
+            rect.y += rect.h;
         }
     }
 
@@ -203,7 +222,18 @@ impl<'a> Placer<'a, '_> {
         let room = Rect::new(rect.x + left, rect.y, rect.w - left * 2, rect.h - 1);
         let gap = gap.map_or(TOOL_GAP, i32::from);
         let inside = Inside { surface: Surface::Tools, ..inside };
-        self.place_row(children, room, gap, inside);
+        // Buttons are close together. Words and fields keep away from them.
+        let sizes = row_sizes(children, room.w, gap, self.theme);
+        let mut x = room.x;
+        for (index, (child, size)) in children.iter().zip(sizes).enumerate() {
+            let is_wide = is_wide(child);
+            let before = if is_wide && index > 0 { BESIDE_TOOLS } else { 0 };
+            let after = if is_wide && index + 1 < children.len() { BESIDE_TOOLS } else { 0 };
+            let (h, w) = (size.h.min(room.h), size.w - before - after);
+            let rect = Rect::new(x + before, room.y + centered(room.h, h), w, h);
+            self.place(child, rect, inside);
+            x += size.w + gap;
+        }
     }
 
     /// Places a widget that touches the edges of its window.
@@ -212,7 +242,8 @@ impl<'a> Placer<'a, '_> {
         let Rect { x, y, w, h } = rect;
         let margin = text_margin(theme);
         let at_side = inside.surface == Surface::Side;
-        let on_page = Inside { surface: if at_side { Surface::Side } else { Surface::Page }, ..inside };
+        let on_page =
+            Inside { surface: if at_side { Surface::Side } else { Surface::Page }, ..inside };
         match node {
             UiNode::Column { gap, children } => {
                 self.add(node, rect, inside, Parts::None);
@@ -233,8 +264,10 @@ impl<'a> Placer<'a, '_> {
                 let parts = if is_side { Parts::Side(left_rect) } else { Parts::Divider(line) };
                 self.add(node, rect, inside, if right_w > 0 { parts } else { Parts::None });
                 let surface = if is_side { Surface::Side } else { inside.surface };
-                let within = |rect: Rect, surface| {
-                    Inside { clip: rect.intersect(inside.clip), surface, ..inside }
+                let within = |rect: Rect, surface| Inside {
+                    clip: rect.intersect(inside.clip),
+                    surface,
+                    ..inside
                 };
                 if !is_side {
                     self.add(node, left_rect, inside, Parts::Page);
@@ -273,10 +306,10 @@ impl<'a> Placer<'a, '_> {
                 };
                 self.add(node, rect, on_page, Parts::TextArea(area));
             }
-            UiNode::Text { .. } => {
-                let above = above_text(theme);
+            UiNode::Text { style, .. } => {
+                let above = above_text(theme, *style);
                 let margin = if at_side { px(theme.rows_room(true).side) + 10 } else { margin };
-                let lines = Rect::new(x + margin, y + above, w - margin * 2, h - above * 2);
+                let lines = Rect::new(x + margin, y + above, w - margin * 2, h - above);
                 self.place(node, lines, on_page);
             }
             UiNode::Scroll { id, follow, children } => {

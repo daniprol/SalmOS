@@ -94,7 +94,7 @@ function view(m)
   local done = #m.tasks - #open_tasks(m)
   local summary = #m.tasks == 0 and "Nothing to do" or done .. " of " .. #m.tasks .. " done"
   return Window("To-do", {
-    w = 260, h = 260, flush = true,
+    w = 330, h = 390, flush = true,
     Input { id = "draft", value = m.draft, placeholder = "Add a task" }, -- Enter adds it
     Scroll { id = "tasks", Column { gap = 2, task_rows(m) } },
     Row {

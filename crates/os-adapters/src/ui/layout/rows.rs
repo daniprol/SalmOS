@@ -156,7 +156,7 @@ fn has_numbers(rows: &[Vec<String>], column: usize) -> bool {
 }
 
 /// Every column is as wide as its longest text. The rest goes to the widest one, or to the names
-/// beside the pictures. When there is not enough, wide columns are cut to an equal share.
+/// beside the pictures when numbers are at the right. When there is not enough, wide columns are cut to an equal share.
 fn columns(
     headers: &[String],
     rows: &[Vec<String>],
@@ -185,7 +185,7 @@ fn columns(
         widths.iter_mut().for_each(|width| *width += COLUMN_GAP);
         spare -= COLUMN_GAP * count as i32;
     }
-    let growing = if has_icons {
+    let growing = if has_icons && count > 1 && has_numbers(rows, count - 1) {
         widths.first_mut()
     } else {
         // The first one of several that are equally wide.

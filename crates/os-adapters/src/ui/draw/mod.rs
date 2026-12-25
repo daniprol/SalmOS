@@ -66,7 +66,8 @@ impl Sheet {
     }
 
     pub fn to_png(&self) -> Result<Vec<u8>, OsError> {
-        let colors: Vec<u8> = self.pixels().chunks_exact(4).flat_map(|it| [it[0], it[1], it[2]]).collect();
+        let colors: Vec<u8> =
+            self.pixels().chunks_exact(4).flat_map(|it| [it[0], it[1], it[2]]).collect();
         let mut file = Vec::new();
         let (width, height) = (self.canvas.pix.width(), self.canvas.pix.height());
         let mut encoder = png::Encoder::new(&mut file, width.into(), height.into());

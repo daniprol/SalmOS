@@ -17,12 +17,7 @@ impl Ui<'_> {
         if on {
             self.tick(b, s.ink)
         }
-        let q = rect(
-            b.right() + if t.family == Family::Win95 { 6. } else { 9. },
-            r.y,
-            r.right() - b.right() - 9.,
-            r.h,
-        );
+        let q = rect(b.right() + t.check_gap(), r.y, r.right() - b.right() - t.check_gap(), r.h);
         let ink = if done && on { t.dim } else { t.text };
         let w = self.c.measure(label, t.body).min(q.w);
         self.c.label_cut(q, label, t.body, ink, 0.);
@@ -84,12 +79,7 @@ impl Ui<'_> {
             }
         }
         self.c.label_cut(
-            rect(
-                b.right() + if t.family == Family::Win95 { 6. } else { 9. },
-                r.y,
-                r.right() - b.right() - 9.,
-                r.h,
-            ),
+            rect(b.right() + t.check_gap(), r.y, r.right() - b.right() - t.check_gap(), r.h),
             label,
             t.body,
             t.text,

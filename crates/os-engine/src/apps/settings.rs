@@ -6,7 +6,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{column, dim, row, scroll, send, tabs, text, window};
+use super::widgets::{column, dim, icon_list, page, row, scroll, send, split, text};
 use super::{SETTINGS_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -15,20 +15,9 @@ const AGENT: usize = 1;
 /// The page that the taskbar opens for `About SalmOS`.
 pub const ABOUT: usize = 2;
 
-/// The built-in themes that look like old computers. Every other one is modern, or the person's own.
-const OLD: [&str; 8] =
-    ["win95", "win31", "classic_mac", "platinum", "nextstep", "workbench", "beos", "dos"];
-const MODERN: [&str; 9] = [
-    "aurora",
-    "salmon",
-    "salmon_dark",
-    "studio",
-    "midnight",
-    "bloom",
-    "pop",
-    "mocha",
-    "high_contrast",
-];
+/// The names of the pages, with their pictures.
+const PAGES: [(IconName, &str); 3] =
+    [(IconName::Shapes, "Appearance"), (IconName::Agent, "Agent"), (IconName::Info, "About")];
 
 /// What to type in a terminal to start SalmOS with an agent.
 const WAYS_TO_CONNECT: [(&str, &str); 3] = [
@@ -128,40 +117,30 @@ impl App for Settings {
 
 impl Settings {
     fn default_view(&self) -> UiNode {
-        let page = match self.model.tab {
-            AGENT => vec![scroll("agent_page", self.agent())],
+        let tab = self.model.tab.min(PAGES.len() - 1);
+        let content = match tab {
+            AGENT => self.agent(),
             ABOUT => about(),
-            _ => vec![scroll("theme_page", self.themes())],
+            _ => vec![self.themes()],
         };
-        let labels = ["Themes", "Agent", "About"];
-        window("Settings", 420, 300, vec![tabs(&labels, self.model.tab, page)])
+        let pages = icon_list("tab", PAGES.map(|(icon, name)| (icon, name.into())), Some(tab));
+        let content = column(vec![
+            text(PAGES[tab].1, TextStyle::Heading),
+            scroll(&format!("page:{tab}"), content),
+        ]);
+        page("Settings", 740, 584, vec![split(0.24, pages, content)])
     }
 
     /// A picture of every theme. A click on one changes the desktop at once.
-    fn themes(&self) -> Vec<UiNode> {
-        let is_own = |id: &str| !MODERN.contains(&id) && !OLD.contains(&id);
-        let groups = [
-            ("Modern", self.previews(&|id| MODERN.contains(&id))),
-            ("The 80s and 90s", self.previews(&|id| OLD.contains(&id))),
-            ("Your own", self.previews(&is_own)),
-        ];
-        let shown = groups.into_iter().filter(|(_, previews)| !previews.is_empty());
-        shown
-            .flat_map(|(title, children)| {
-                [dim(title), UiNode::Grid { cols: 3, gap: None, children }]
-            })
-            .collect()
-    }
-
-    fn previews(&self, belongs: &dyn Fn(&str) -> bool) -> Vec<UiNode> {
-        let themes = self.system.themes.iter().filter(|(id, _)| belongs(id));
+    fn themes(&self) -> UiNode {
         let preview = |(id, name): &(String, String)| UiNode::Preview {
             id: format!("theme:{id}"),
             theme: id.clone(),
             label: name.clone(),
             selected: *id == self.system.theme,
         };
-        themes.map(preview).collect()
+        let children = self.system.themes.iter().map(preview).collect();
+        UiNode::Grid { cols: 3, gap: None, children }
     }
 
     /// Whether there is an agent, and how to get one.
@@ -181,8 +160,7 @@ impl Settings {
             ),
         };
         let mut children = vec![
-            text(title, TextStyle::Heading),
-            text(words, TextStyle::Normal),
+            UiNode::Group { label: title.into(), children: vec![text(words, TextStyle::Normal)] },
             text(other, TextStyle::Normal),
         ];
         for (when, commands) in WAYS_TO_CONNECT {

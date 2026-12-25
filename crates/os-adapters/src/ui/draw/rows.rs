@@ -4,6 +4,7 @@ use os_core::{IconName, UiNode};
 use os_look::canvas::rect;
 use os_look::icons;
 use os_look::skin::Rgba;
+use os_look::theme::Family;
 use os_look::widgets::SMALL_ICON;
 
 use super::Painter;
@@ -61,9 +62,11 @@ impl Painter<'_> {
         let count = part.columns.len();
         let mut left = part.header.x;
         let cells = part.columns.iter().enumerate().map(|(column, (x, w))| {
-            // The first one is above the pictures too, and the last one goes to the edge.
+            // The first one is above the pictures too. In Windows 95 each one is a button, and the
+            // last one goes to the edge.
             let is_last = column + 1 == count;
-            let right = if is_last { part.header.right() } else { x + w };
+            let to_edge = is_last && self.ui.t.family == Family::Win95;
+            let right = if to_edge { part.header.right() } else { x + w };
             let cell_w = right - left;
             left = right;
             let align = if is_last && part.last_is_right { 1.0 } else { 0.0 };
@@ -97,7 +100,7 @@ impl Painter<'_> {
                 self.ui.focus(row.inset(-3).into(), 0.0);
             }
             if let Some(icon) = pictures.get(*index) {
-                self.row_picture(*row, *icon, ink);
+                self.row_picture(*row, *icon, ink, is_selected);
             }
             for (column, (x, w)) in part.columns.iter().enumerate() {
                 let cell = Rect::new(x + CELL_MARGIN, row.y, w - CELL_MARGIN * 2, row.h);
@@ -114,12 +117,13 @@ impl Painter<'_> {
         }
     }
 
-    fn row_picture(&mut self, row: Rect, icon: IconName, ink: Rgba) {
+    fn row_picture(&mut self, row: Rect, icon: IconName, ink: Rgba, is_selected: bool) {
         let x = (row.x + CELL_MARGIN) as f32;
         let y = (row.y as f32 + (row.h as f32 - SMALL_ICON) / 2.0).round();
         let name = picture(icon);
         if icons::is_picture(name) {
-            icons::picture(self.ui.c, self.ui.t, name, x, y, SMALL_ICON);
+            let on = (is_selected && self.ui.front).then_some(&self.ui.t.select);
+            self.ui.small_picture(name, x, y, SMALL_ICON, on);
         } else {
             self.ui.icon(name, rect(x, y, SMALL_ICON, SMALL_ICON), ink);
         }

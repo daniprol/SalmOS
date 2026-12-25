@@ -205,7 +205,8 @@ fn ask_rows(
     let (key_w, key_h) = (px(theme.key_w("Enter")), px(theme.key_h()));
     let text_w = inner - key_w - GAP;
     let look = Lettering::in_box(theme, TextStyle::Normal);
-    let lines = text_lines(theme, &view.agent_box.draft, TextStyle::Normal, look.text_width(text_w));
+    let lines =
+        text_lines(theme, &view.agent_box.draft, TextStyle::Normal, look.text_width(text_w));
     let lines = lines.len().clamp(1, MAX_INPUT_LINES);
     let least = px(theme.control_h.max(32.0)) + 4;
     let h = if lines > 1 { look.height(lines as i32) } else { least };

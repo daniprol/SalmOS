@@ -193,7 +193,7 @@ impl Ui<'_> {
         match t.family {
             Family::Manga => mark(self.c, x, y, logo, s.ink, t.text),
             Family::Mac => return mark(self.c, x, y, logo, t.text, hex(0xe8e8ee)),
-            _ => picture(self.c, t, "salmon", x, y, logo),
+            _ => self.small_picture("salmon", x, y, logo, (state == State::On).then_some(&s)),
         }
         let gap = if t.family == Family::Win95 { 3. } else { 6. };
         let word = rect(x + logo + gap, r.y + push, r.right() - x - logo - gap, r.h);
@@ -275,7 +275,10 @@ impl Ui<'_> {
         };
         if matches!(state, State::Hover | State::Down) {
             let radius = t.task.normal.radius[0].min(r.h / 2.);
-            self.c.skin(r, &skin(ink.a(if state == State::Down { 22 } else { 12 }), ink).round(radius));
+            self.c.skin(
+                r,
+                &skin(ink.a(if state == State::Down { 22 } else { 12 }), ink).round(radius),
+            );
         }
         self.icon(icon, r, ink);
     }
@@ -302,7 +305,7 @@ impl Ui<'_> {
 }
 
 /// One color for what is behind a text, to make the text fainter.
-fn behind(fill: &Fill) -> Rgba {
+pub(super) fn behind(fill: &Fill) -> Rgba {
     match fill {
         Fill::Solid(color) => Rgba(color.0, color.1, color.2, 255),
         Fill::Down(stops) | Fill::Across(stops) | Fill::Diagonal(stops) => {

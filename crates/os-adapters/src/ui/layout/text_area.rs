@@ -40,11 +40,7 @@ impl Lettering {
 
     /// For an input among other widgets.
     pub fn of_input(theme: &Theme, style: TextStyle, plain: bool) -> Self {
-        if plain {
-            Lettering::plain(theme, style, (0, 0))
-        } else {
-            Lettering::in_box(theme, style)
-        }
+        if plain { Lettering::plain(theme, style, (0, 0)) } else { Lettering::in_box(theme, style) }
     }
 
     /// The height of an editor that shows this many lines.

@@ -39,8 +39,12 @@ impl WindowPart {
         let title_bar = Rect::from(boxes.title);
         let target = |button: os_look::Rect| {
             let button = Rect::from(button);
-            let wide =
-                Rect::new(button.x - AROUND_BUTTON, title_bar.y, button.w + AROUND_BUTTON * 2, title_bar.h);
+            let wide = Rect::new(
+                button.x - AROUND_BUTTON,
+                title_bar.y,
+                button.w + AROUND_BUTTON * 2,
+                title_bar.h,
+            );
             // Buttons that touch keep their edges.
             if boxes.buttons.windows(2).any(|two| (two[0].1.x - two[1].1.right()).abs() < 5.0) {
                 Rect { x: button.x - 1, w: button.w + 2, ..wide }

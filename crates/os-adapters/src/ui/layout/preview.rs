@@ -13,12 +13,13 @@ const ABOVE_LABEL: i32 = 4;
 pub fn preview_size(label: &str, width: i32, theme: &Theme) -> Size {
     let w = width.min(WIDEST);
     let line_h = line_height(theme, TextStyle::Normal);
-    Size { w, h: w / 2 + if label.is_empty() { 0 } else { ABOVE_LABEL + line_h } }
+    Size { w, h: w / 4 * 2 + if label.is_empty() { 0 } else { ABOVE_LABEL + line_h } }
 }
 
 /// The picture in the box of a `Preview`, and the place of the name.
 pub fn preview_parts(preview: Rect) -> (Rect, Rect) {
-    let picture = Rect { h: preview.h.min(preview.w / 2), ..preview };
+    // The names of a grid are in line, even if the cells differ by a pixel.
+    let picture = Rect { h: preview.h.min(preview.w / 4 * 2), ..preview };
     let top = picture.bottom() + ABOVE_LABEL;
     (picture, Rect::new(preview.x, top, preview.w, preview.bottom() - top))
 }

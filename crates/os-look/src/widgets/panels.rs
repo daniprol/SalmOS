@@ -8,6 +8,9 @@ impl Ui<'_> {
     /// A frame with a name.
     pub fn group(&mut self, r: Rect, name: &str) {
         let t = self.t;
+        if name.is_empty() {
+            return self.c.skin(r, &t.display());
+        }
         let above = t.group_above();
         if !t.has_name_on_frame() {
             let font = if t.family == Family::Mac { t.small } else { t.strong };
@@ -109,8 +112,8 @@ impl Ui<'_> {
         let mut x = b.x + t.menu_inset();
         if let Some(icon) = icon {
             let y = (b.y + (b.h - SMALL_ICON) / 2.).round();
-            if crate::icons::is_picture(icon) {
-                picture(self.c, t, icon, x, y, SMALL_ICON);
+            if is_picture(icon) {
+                self.small_picture(icon, x, y, SMALL_ICON, on.then_some(look));
             } else {
                 line_icon(self.c, t, icon, x, y, SMALL_ICON, look.ink);
             }
@@ -188,8 +191,19 @@ impl Theme {
         }
     }
 
+    /// The box of a group without a name, such as the display of a calculator.
+    fn display(&self) -> Skin {
+        match self.family {
+            Family::Shadcn => self.tab_strip.clone().round(8.),
+            _ => self.field.normal.clone(),
+        }
+    }
+
     /// The room inside of a group.
-    pub fn group_inside(&self, r: Rect) -> Rect {
+    pub fn group_inside(&self, r: Rect, name: &str) -> Rect {
+        if name.is_empty() {
+            return rect(r.x + 12., r.y + 8., r.w - 24., r.h - 16.);
+        }
         let above = self.group_above();
         let inside = rect(r.x, r.y + above, r.w, r.h - above).inset(self.pad);
         if self.has_name_on_frame() {

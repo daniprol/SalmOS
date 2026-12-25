@@ -10,11 +10,15 @@ pub fn tab_boxes(t: &Theme, r: Rect, labels: &[String]) -> (Vec<Rect>, Rect) {
         Family::Material => (18., 84.),
         _ => (13., 0.),
     };
-    let widths: Vec<f32> = labels
-        .iter()
-        .map(|label| (measure(&t.caps(label), t.control) + pad * 2.).ceil().max(least))
-        .collect();
     let edge = strip_edge(t);
+    let widths = labels.iter().map(|label| (measure(&t.caps(label), t.control) + pad * 2.).ceil());
+    let mut widths: Vec<f32> = widths.map(|w| w.max(least)).collect();
+    // Many tabs move together, but the words stay apart.
+    let too_wide = widths.iter().sum::<f32>() + edge * 2. - r.w;
+    if too_wide > 0. {
+        let less = (too_wide / widths.len() as f32).ceil().min(pad * 2. - 8.);
+        widths.iter_mut().for_each(|w| *w -= less);
+    }
     let (mut x, y, h) = match t.tabs {
         Tabs::Sheet => (r.x + 2., r.y, t.control_h),
         Tabs::Segmented if t.family == Family::Mac => {

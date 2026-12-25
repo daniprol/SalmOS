@@ -153,7 +153,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Select { id, options, selected_index } => {
             format!("select #{id} {}", choices(options, *selected_index))
         }
-        UiNode::Menu { id, label, items } => {
+        UiNode::Menu { id, label, items, .. } => {
             format!("menu #{id} {} [{}]", quote(label), one_line(&items.join(" | ")))
         }
         UiNode::List { id, items, .. } => format!("list #{id} {} items", items.len()),

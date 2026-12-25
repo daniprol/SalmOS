@@ -47,7 +47,8 @@ impl Painter<'_> {
         let theme = self.ui.t;
         let is_worked_on = layout.worked_on == Some(frame.window);
         if layout.asked_about == Some(frame.window) || is_worked_on {
-            let radii = theme.window.radius.map(|radius| if radius > 0.0 { radius + 2.0 } else { 0.0 });
+            let radii =
+                theme.window.radius.map(|radius| if radius > 0.0 { radius + 2.0 } else { 0.0 });
             let ring = frame.rect.inset(-2).into();
             self.ui.c.ring(ring, radii, 2.0, &Fill::Solid(theme.agent));
         }

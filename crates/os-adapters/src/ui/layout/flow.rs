@@ -50,7 +50,7 @@ pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
         match words_of(child) {
             Some((text, style)) => {
                 pen.write(index, text, text_font(theme, style), line_height(theme, style));
-            },
+            }
             None => pen.put_box(index, natural_size(child, width, theme), gap),
         }
     }
@@ -144,9 +144,7 @@ impl Pen {
         let heights: Vec<i32> = self
             .line
             .iter()
-            .map(|(child, piece)| {
-                self.flowed.pieces[*child][*piece].rect.h
-            })
+            .map(|(child, piece)| self.flowed.pieces[*child][*piece].rect.h)
             .collect();
         let highest = heights.iter().copied().max().unwrap_or(0);
         for ((child, piece), height) in std::mem::take(&mut self.line).into_iter().zip(heights) {

@@ -66,7 +66,7 @@ pub enum UiNode {
         #[serde(default)]
         children: Vec<UiNode>,
     },
-    /// A frame with a label.
+    /// A frame with a label. Without a label it is a box, such as a display.
     Group {
         label: String,
         #[serde(default)]
@@ -225,6 +225,9 @@ pub enum UiNode {
         label: String,
         /// The item `"-"` is a dividing line.
         items: Vec<String>,
+        /// One per item, also for the lines, or none at all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        icons: Vec<IconName>,
     },
     List {
         id: String,

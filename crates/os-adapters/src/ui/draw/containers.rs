@@ -61,7 +61,9 @@ impl Painter<'_> {
             return;
         }
         let mut rgba = vec![0; (w * h * 4) as usize];
-        for (row, target) in pixels.chunks(width as usize).zip(rgba.chunks_exact_mut(w as usize * 4)) {
+        for (row, target) in
+            pixels.chunks(width as usize).zip(rgba.chunks_exact_mut(w as usize * 4))
+        {
             for (pixel, bytes) in row.iter().zip(target.chunks_exact_mut(4)) {
                 let [_, red, green, blue] = pixel.to_be_bytes();
                 bytes.copy_from_slice(&[red, green, blue, 255]);

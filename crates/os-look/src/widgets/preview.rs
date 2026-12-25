@@ -20,11 +20,8 @@ pub fn preview(t: &Theme, w: f32, h: f32, scale: f32) -> Arc<Pixmap> {
     let (w, h) = (c.w, c.h);
     let mut ui = Ui { c: &mut c, t, front: true };
     ui.wallpaper();
-    let frame = if is_small {
-        rect(12., 7., w - 24., h - 14.)
-    } else {
-        rect(26., 16., w - 64., h - 28.)
-    };
+    let frame =
+        if is_small { rect(12., 7., w - 24., h - 14.) } else { rect(26., 16., w - 64., h - 28.) };
     let parts = window_boxes(t, frame, false);
     ui.window(frame, &parts, Title { text: "Notes", icon: "notes", color: 0, hovered: None });
     ui.page(parts.content);

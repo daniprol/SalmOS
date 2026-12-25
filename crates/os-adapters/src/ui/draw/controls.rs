@@ -32,13 +32,13 @@ impl Painter<'_> {
             ButtonKind::Plain | ButtonKind::Quiet => Kind::Plain,
             ButtonKind::Accent => Kind::Accent,
         };
-        let mut radius = if look == Kind::Primary { &theme.primary } else { &theme.button }
-            .normal
-            .radius[0];
+        let mut radius =
+            if look == Kind::Primary { &theme.primary } else { &theme.button }.normal.radius[0];
         match (kind, icon) {
             (ButtonKind::Ghost, _) => return self.suggestion(placed, label, state),
             (ButtonKind::Fix, _) => self.ui.button(rect, label, Some("sparkles"), look, state),
-            (_, Some(icon)) if label.is_empty() => {
+            // Among the keys of a calculator it is a key too.
+            (_, Some(icon)) if label.is_empty() && rect.w < theme.tool_size() * 1.3 => {
                 radius = theme.tool.normal.radius[0];
                 self.ui.tool(rect, icon, state);
             }
@@ -62,7 +62,12 @@ impl Painter<'_> {
         let (key_w, key_h) = (theme.key_w("Tab"), theme.key_h());
         let icon = rect((all.x + 10) as f32, all.y as f32, 16.0, all.h as f32);
         self.ui.icon("sparkles", icon, theme.agent);
-        let word = rect((all.x + 32) as f32, all.y as f32, (all.w - 32) as f32 - key_w - 16.0, all.h as f32);
+        let word = rect(
+            (all.x + 32) as f32,
+            all.y as f32,
+            (all.w - 32) as f32 - key_w - 16.0,
+            all.h as f32,
+        );
         self.ui.c.label_cut(word, label, theme.control, theme.agent, 0.0);
         let y = all.y as f32 + ((all.h as f32 - key_h) / 2.0).round();
         self.ui.key(rect(all.right() as f32 - key_w - 8.0, y, key_w, key_h), "Tab");

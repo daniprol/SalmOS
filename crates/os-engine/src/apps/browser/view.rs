@@ -4,18 +4,19 @@
 //! and a number.
 
 use os_core::page::{FieldValue, PageRow, PageTool, Words};
-use os_core::{Page, PagePart, TextStyle, UiNode};
+use os_core::{IconName, Page, PagePart, TextStyle, UiNode};
 
 use super::Model;
 use super::address::site_of;
 use crate::apps::widgets::{
-    button, column, dim, input, main_button, row, scroll, shorten, text, window,
+    button, column, dim, input, page as page_window, row, scroll, shorten, text,
 };
 
-const WELCOME: &str = "Write an address, or words to search for, and press Go.
+const WELCOME: &str = "Write an address above, or words to search for, and press Enter.
 
 SalmOS reads the page and shows it with its own widgets, in your theme. The agent reads the same \
-widgets, so you can ask it about the page. Raw view shows what the page really looks like.";
+widgets, so you can ask it about the page. The last button of the toolbar shows what the page really \
+looks like.";
 
 /// A line of links is only short with less text than this.
 const SHORT: usize = 40;
@@ -26,32 +27,53 @@ impl Model {
         let page = self.page.as_ref();
         let title = page.map(|page| page.title.trim()).filter(|title| !title.is_empty());
         let title = match title {
-            Some(title) => format!("Browser: {}", shorten(title, 48)),
+            Some(title) => shorten(title, 60),
             None => "Browser".into(),
         };
-        let mut children = vec![row(vec![
-            button("back", "←", page.is_some_and(|page| page.can_go_back)),
-            button("forward", "→", page.is_some_and(|page| page.can_go_forward)),
-            button("reload", "Reload", page.is_some()),
-            input("address", &self.address, "Address or search"),
-            main_button("go", "Go", !self.address.trim().is_empty()),
-            button("view", if self.raw { "Widgets" } else { "Raw view" }, page.is_some()),
-        ])];
-        if self.loading {
-            children.push(dim("Loading…"));
-        }
+        let mut children = vec![self.toolbar(page)];
         children.push(match page {
-            None => scroll("page", vec![dim(WELCOME)]),
+            None if self.loading => dim("Loading…"),
+            None => scroll("page", vec![text("The web", TextStyle::Heading), dim(WELCOME)]),
             Some(page) if self.raw => scroll(&place(page, "raw"), self.raw_view()),
             Some(page) => scroll(&place(page, "page"), self.page_view(page)),
         });
         if !self.raw && !self.drafts.is_empty() {
             children.push(row(vec![
-                button("apply", "Fill in", !self.loading),
                 dim("The website gets this when you press a button of the page."),
+                button("apply", "Fill in", !self.loading),
             ]));
         }
-        window(title, 480, 340, children)
+        page_window(&title, 760, 500, children)
+    }
+
+    /// Enter in the address opens it, so there is no button for that.
+    fn toolbar(&self, page: Option<&Page>) -> UiNode {
+        let (can_go_back, can_go_forward) =
+            page.map_or((false, false), |page| (page.can_go_back, page.can_go_forward));
+        let mut look = UiNode::icon_button(
+            "view",
+            IconName::Picture,
+            if self.raw { "Show it with widgets" } else { "Show what it really looks like" },
+            page.is_some(),
+        );
+        if let UiNode::Button { active, .. } = &mut look {
+            *active = self.raw;
+        }
+        let reload = if self.loading {
+            UiNode::icon_button("reload", IconName::Clock, "Loading", false)
+        } else {
+            UiNode::icon_button("reload", IconName::Reload, "Reload", page.is_some())
+        };
+        UiNode::Row {
+            gap: None,
+            children: vec![
+                UiNode::icon_button("back", IconName::Back, "Back", can_go_back),
+                UiNode::icon_button("forward", IconName::Forward, "Forward", can_go_forward),
+                reload,
+                input("address", &self.address, "Address or search"),
+                look,
+            ],
+        }
     }
 
     fn raw_view(&self) -> Vec<UiNode> {
@@ -103,6 +125,7 @@ impl Model {
                 id: format!("menu:{index}"),
                 label: label.clone(),
                 items: links.iter().map(|link| shorten(&link.text, SHORT)).collect(),
+                icons: Vec::new(),
             }]),
             PagePart::Table { headers, rows } => UiNode::Table {
                 id: format!("row:{index}"),

@@ -116,33 +116,8 @@ pub fn picture(name: IconName) -> &'static str {
         IconName::Clock => "history",
         IconName::Picture => "picture",
         IconName::Shapes => "showcase",
-        IconName::Computer
-        | IconName::Question
-        | IconName::Plus
-        | IconName::Up
-        | IconName::Undo
-        | IconName::Redo
-        | IconName::Target
-        | IconName::Stop
-        | IconName::Close
-        | IconName::Back
-        | IconName::Forward
-        | IconName::Reload
-        | IconName::Home
-        | IconName::Star
-        | IconName::Search
-        | IconName::Save
-        | IconName::Pencil
-        | IconName::Check
-        | IconName::Copy
-        | IconName::Menu
-        | IconName::Palette
-        | IconName::Bell
-        | IconName::Lock
-        | IconName::Play
-        | IconName::Pause
-        | IconName::Sun
-        | IconName::Moon => sign(name),
+        IconName::Home => "home",
+        name => sign(name),
     }
 }
 

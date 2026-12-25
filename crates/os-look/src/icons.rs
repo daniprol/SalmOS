@@ -37,7 +37,8 @@ pub const APPS: [&str; 9] = [
 ];
 
 /// The other pictures.
-const THINGS: [&str; 7] = ["salmon", "folder", "document", "picture", "trash", "info", "warning"];
+const THINGS: [&str; 8] =
+    ["salmon", "folder", "home", "document", "picture", "trash", "info", "warning"];
 
 /// True for the names that have a picture with colors, and not only lines.
 pub fn is_picture(name: &str) -> bool {
@@ -58,6 +59,20 @@ fn layers(name: &str) -> &'static [Layer] {
                 Main,
                 0.,
             ),
+        ],
+        "home" => &[
+            ("M32.5 8h5.5v11h-5.5z", Deep, 0.),
+            (
+                "M9.5 22.5l14.5-13 14.5 13v17.500a2.500 2.500 0 0 1-2.500 2.500h-24a2.500 2.500 0 0 1-2.500-2.500z",
+                Paper,
+                0.,
+            ),
+            (
+                "M19.500 42v-12a1.500 1.500 0 0 1 1.500-1.500h6a1.500 1.500 0 0 1 1.500 1.500v12z",
+                Spot,
+                0.,
+            ),
+            ("M5.500 24.500l18.500-16.500 18.500 16.500", Main, 5.),
         ],
         "notes" => &[
             (
@@ -226,6 +241,7 @@ fn layers(name: &str) -> &'static [Layer] {
 fn hue(name: &str) -> (u32, u32, u32) {
     match name {
         "files" | "folder" => (0xffcf4a, 0xe09a1a, 0xffffff),
+        "home" => (0xe0564c, 0x9c3b34, 0xa86f3d),
         "notes" => (0xff8f3a, 0xe05a5a, 0xffc83d),
         "terminal" => (0x5b6472, 0x2f3640, 0x7ee787),
         "browser" => (0x3d8ff0, 0x1c5fbf, 0x5cc85a),
@@ -258,9 +274,11 @@ fn tile(name: &str) -> (u32, u32) {
         _ => (0xffffff, 0xdddddd),
     }
 }
-fn glyph(name: &str) -> &'static str {
+/// The line icon that stands for a picture.
+pub fn glyph(name: &str) -> &'static str {
     match name {
         "files" | "folder" => "folder",
+        "home" => "house",
         "notes" => "notebook-pen",
         "terminal" => "square-terminal",
         "browser" => "globe",
@@ -433,6 +451,7 @@ pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32)
                 ("showcase", 0xc2185b),
                 ("salmon", 0xe64a3c),
                 ("folder", 0x5f6368),
+                ("home", 0x5f6368),
                 ("document", 0x1976d2),
                 ("picture", 0xd32f2f),
                 ("info", 0x0288d1),
@@ -511,7 +530,14 @@ pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32)
         Icons::Squircle => {
             if !matches!(
                 name,
-                "folder" | "document" | "picture" | "salmon" | "trash" | "info" | "warning"
+                "folder"
+                    | "home"
+                    | "document"
+                    | "picture"
+                    | "salmon"
+                    | "trash"
+                    | "info"
+                    | "warning"
             ) && size >= 20.
             {
                 let (a, b) = tile(name);
@@ -558,8 +584,11 @@ pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32)
                     }
                 }
             } else {
-                let (main, deep) =
-                    if name == "folder" { (hex(0x6fbdf5), hex(0x3d93d8)) } else { (main, deep) };
+                let (main, deep) = if matches!(name, "folder" | "files") {
+                    (hex(0x6fbdf5), hex(0x3d93d8))
+                } else {
+                    (main, deep)
+                };
                 for l in ls {
                     let col = match l.1 {
                         Main => main,

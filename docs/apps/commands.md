@@ -16,7 +16,7 @@ Paths are relative to the workspace.
 | Command | Needs | Answer | Fields of the answer |
 | :-- | :-- | :-- | :-- |
 | `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content` |
-| `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size }` |
+| `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size, changed }`, where `changed` is a time such as `2026-12-25 19:30` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
 | `cmd.rename(path, new_path)` | `fs_write` | `path_renamed` | `path`, `new_path` |
 | `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |

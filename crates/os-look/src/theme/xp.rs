@@ -42,7 +42,8 @@ pub fn theme() -> Theme {
         id: "winxp".into(),
         family: Family::Xp,
         name: "Windows XP".into(),
-        about: "The friendly blue one: green start button, round titles, buttons that glow orange.".into(),
+        about: "The friendly blue one: green start button, round titles, buttons that glow orange."
+            .into(),
         body: f(Face::Vera, 12.),
         strong: f(Face::VeraBold, 12.),
         small: f(Face::Vera, 11.),
