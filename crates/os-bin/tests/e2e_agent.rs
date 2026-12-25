@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const PATIENCE: Duration = Duration::from_secs(30);
+/// The Notes that the older recordings of Haiku are about.
+const OLD_APPS: &str = "tests/haiku/apps";
 
 const ADD_SHOUT: &str = "local old_view, old_update = view, update
 function view(m)
@@ -73,13 +75,10 @@ impl Desk {
         Desk { os, now, folder }
     }
 
-    /// Haiku answers again what it answered in a live session, about the Notes of that time.
-    fn with_haiku(recording: &str) -> Self {
+    /// Haiku answers again what it answered in a live session. `apps` are the ones of that time.
+    fn with_haiku(apps: &str, recording: &str) -> Self {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/haiku");
-        Desk::with_apps(
-            "tests/haiku/apps",
-            ReplayBrain::from_file(&folder.join(recording)).unwrap(),
-        )
+        Desk::with_apps(apps, ReplayBrain::from_file(&folder.join(recording)).unwrap())
     }
 
     /// The person does something, and everything that follows from it happens.
@@ -188,7 +187,7 @@ fn a_failed_command_offers_a_fix_that_wakes_the_brain() {
 
 #[test]
 fn haiku_adds_a_button_that_sorts() {
-    let mut desk = Desk::with_haiku("sort_button.jsonl");
+    let mut desk = Desk::with_haiku("../../apps", "sort_button.jsonl");
     desk.open("notes");
     desk.person("notes", "body", json!({ "value": "pears\nmilk\nApples" }));
     desk.person("notes", "os.ask", json!({ "prompt": "add a button that sorts the lines" }));
@@ -199,8 +198,31 @@ fn haiku_adds_a_button_that_sorts() {
 }
 
 #[test]
+fn one_answer_is_enough_for_five_tasks_but_not_for_the_next_request() {
+    let mut desk = Desk::with_haiku("../../apps", "shopping_to_todo.jsonl");
+    desk.open("notes");
+    let answer = |desk: &mut Desk, always: bool| {
+        let question = desk.os.desktop().permission.unwrap();
+        assert!(format!("{question:?}").contains("wants to overwrite todo.txt"));
+        let id = question.id().unwrap();
+        desk.person("desktop", "os.permit", json!({ "arg": id, "always": always }));
+        assert_eq!(desk.os.desktop().permission, None);
+    };
+    let tasks = |desk: &Desk| {
+        let list = std::fs::read_to_string(desk.folder.path().join("workspace/todo.txt"));
+        list.unwrap().lines().count()
+    };
+    desk.person("notes", "os.ask", json!({ "prompt": "add what I need to buy to my list" }));
+    answer(&mut desk, true);
+    assert_eq!(tasks(&desk), 5);
+    desk.person("todo", "os.ask", json!({ "prompt": "add batteries too" }));
+    answer(&mut desk, false);
+    assert_eq!(tasks(&desk), 6);
+}
+
+#[test]
 fn haiku_suggests_to_split_the_costs_and_does_it() {
-    let mut desk = Desk::with_haiku("split_costs.jsonl");
+    let mut desk = Desk::with_haiku(OLD_APPS, "split_costs.jsonl");
     desk.open("notes");
     desk.person("notes", "new", json!({}));
     let costs = "Boat rental 240\nFuel 65.50\nFood 82.30\nHarbour fee 18\nSplit between 4 people";
@@ -215,7 +237,7 @@ fn haiku_suggests_to_split_the_costs_and_does_it() {
 
 #[test]
 fn haiku_accepts_a_no() {
-    let mut desk = Desk::with_haiku("refused_delete.jsonl");
+    let mut desk = Desk::with_haiku(OLD_APPS, "refused_delete.jsonl");
     let notes = desk.folder.path().join("workspace/notes");
     std::fs::create_dir_all(&notes).unwrap();
     for name in ["Boat trip", "Harbour", "Shopping", "Welcome"] {
@@ -233,7 +255,7 @@ fn haiku_accepts_a_no() {
 
 #[test]
 fn haiku_repairs_the_app_that_it_wrote() {
-    let mut desk = Desk::with_haiku("mood_calendar.jsonl");
+    let mut desk = Desk::with_haiku(OLD_APPS, "mood_calendar.jsonl");
     desk.person("desktop", "os.ask", json!({ "prompt": "make a mood calendar" }));
     desk.person("mood", "set_bad", json!({}));
     assert!(desk.has_error(), "its first version has a list with gaps");

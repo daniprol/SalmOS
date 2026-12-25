@@ -109,8 +109,9 @@ fn as_model(value: LuaValue) -> Result<Value, OsError> {
         Value::Null => Ok(Value::Object(Default::default())),
         Value::Array(items) if items.is_empty() => Ok(Value::Object(Default::default())),
         _ => Err(OsError::Lua(
-            "the model must be a table with named fields (`update` returns the model first and \
-             the list of commands second)"
+            "the model must be a table with named fields. `update` returns it first and then the \
+             commands, as in `return m, { cmd.read_file(\"a.txt\") }`. Only the apps in Rust \
+             return the commands alone"
                 .into(),
         )),
     }
