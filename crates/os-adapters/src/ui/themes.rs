@@ -3,12 +3,14 @@
 use std::path::Path;
 
 use os_core::Theme;
-use os_core::theme::{Color, Look, WallpaperKind};
+use os_core::theme::{Color, Colors, Look, WallpaperKind};
 
 use super::canvas::color::{mix, percent};
 
 /// Text needs at least this much contrast with its background (the WCAG AA level).
 const MIN_CONTRAST: f64 = 4.5;
+/// The label of a disabled button may be faint, but not invisible.
+const MIN_FADED_CONTRAST: f64 = 2.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Themes(Vec<Theme>);
@@ -70,6 +72,12 @@ pub fn is_smooth(theme: &Theme) -> bool {
     theme.look == Look::Smooth
 }
 
+/// The label of a disabled button in a Pixel theme: half as strong as an enabled one. Not `dim`,
+/// which is for text on the window and can be the color of the button itself.
+pub fn faded_label(colors: &Colors) -> Color {
+    Color(mix(colors.button.0, colors.button_text.0, 128))
+}
+
 fn read_theme(path: &Path) -> Result<Theme, String> {
     let json = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     serde_json::from_str(&json).map_err(|error| error.to_string())
@@ -107,11 +115,20 @@ pub fn low_contrast(theme: &Theme) -> Vec<String> {
             ]);
         }
     }
-    pairs
+    let mut checks: Vec<_> = pairs
         .into_iter()
-        .map(|(name, text, ground)| (name, contrast(text, ground)))
-        .filter(|(_, contrast)| *contrast < MIN_CONTRAST)
-        .map(|(name, contrast)| format!("{name} has contrast {contrast:.1}, needs {MIN_CONTRAST}"))
+        .map(|(name, text, ground)| (name, contrast(text, ground), MIN_CONTRAST))
+        .collect();
+    if !is_smooth(theme) {
+        let faded = contrast(faded_label(colors), colors.button);
+        checks.push(("button_text of a disabled button", faded, MIN_FADED_CONTRAST));
+    }
+    checks
+        .into_iter()
+        .filter(|(_, contrast, needed)| contrast < needed)
+        .map(|(name, contrast, needed)| {
+            format!("{name} has contrast {contrast:.1}, needs {needed}")
+        })
         .collect()
 }
 
@@ -139,6 +156,16 @@ mod tests {
         for theme in themes.all() {
             assert_eq!(low_contrast(theme), Vec::<String>::new(), "{}", theme.id);
         }
+    }
+
+    #[test]
+    fn disabled_buttons_are_readable_when_dim_is_the_color_of_the_button() {
+        let mut dos = Themes::built_in().find("dos").clone();
+        assert_eq!(dos.colors.dim, dos.colors.button);
+        assert!(contrast(faded_label(&dos.colors), dos.colors.button) > MIN_FADED_CONTRAST);
+        dos.colors.button_text = Color(0x888888);
+        let problems = low_contrast(&dos).join("\n");
+        assert!(problems.contains("disabled button has contrast 1.2, needs 2"), "{problems}");
     }
 
     #[test]
