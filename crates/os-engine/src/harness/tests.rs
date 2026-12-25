@@ -6,7 +6,7 @@ use std::time::Duration;
 use os_core::agent::FsOp;
 use os_core::{
     AgentRequest, BouncerDecision, Brain, Command, EventRecord, EventStore, InMemoryEventStore,
-    JournalStep, OsError, Outcome, Progress, Run, ToolCall, ToolResult, UiNode,
+    JournalStep, OsError, Outcome, Progress, Run, StepState, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -15,10 +15,12 @@ use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
+mod live;
 mod pause;
 mod review;
 mod scheduled;
 mod suggestions;
+mod together;
 
 const WORD_COUNT: &str = "local old = view
 function view(m, default)
@@ -427,10 +429,12 @@ fn requests_queue_up_and_know_the_earlier_ones() {
     let requests = requests(&seen);
     let prompts: Vec<_> = requests.iter().map(|request| request.prompt.as_str()).collect();
     assert_eq!(prompts, ["first", "first", "second", "second"], "the same request runs once");
-    let (call, result) = &requests[2].history[0];
-    assert_eq!(call, &patch("pad", WORD_COUNT));
-    assert_eq!(result.output, json!({ "earlier_request": "first", "output": "patched" }));
     assert_ne!(requests[1].task_id, requests[2].task_id);
+    assert_eq!(requests[2].history, [], "only what it did for this request");
+    let [earlier] = &requests[2].earlier[..] else { panic!("{:?}", requests[2].earlier) };
+    assert_eq!((earlier.request.as_str(), &earlier.outcome), ("first", &Outcome::Done));
+    assert!(earlier.steps[0].starts_with("Changed Pad\ninput: local old"), "{earlier:?}");
+    assert!(earlier.steps[0].ends_with("output: patched"), "{earlier:?}");
 }
 
 #[test]
@@ -444,9 +448,11 @@ fn an_endless_conversation_stays_short() {
         desk.ask("pad", &format!("request {number}"));
         desk.wait();
     }
-    let history = requests(&seen).last().unwrap().history.clone();
-    assert!(history.len() <= 4, "{} steps", history.len());
-    assert_eq!(history[history.len() - 2].1.output["earlier_request"], "request 28");
+    let earlier = requests(&seen).last().unwrap().earlier.clone();
+    assert_eq!(earlier.last().unwrap().request, "request 28");
+    assert!(json!(earlier).to_string().len() < 13_000);
+    let runs = desk.os.agent_status().runs.len();
+    assert!(runs < 15 && desk.os.store().runs().unwrap().len() == runs, "{runs}");
 }
 
 #[test]
@@ -498,7 +504,10 @@ fn a_crash_is_reported_once_and_nothing_runs_again() {
     assert!(!result.ok && result.output.as_str().unwrap().contains("restart"));
 
     drop(later);
-    assert_eq!(TestDesk::with_store(Box::new(store)).os.agent_status().runs, []);
+    let runs = TestDesk::with_store(Box::new(store)).os.agent_status().runs;
+    assert_eq!(runs.len(), 1, "it is reported once, and the conversation remembers it");
+    let [step] = &runs[0].steps[..] else { panic!("{runs:?}") };
+    assert_eq!((step.label.as_str(), step.state), ("Running echo hi", StepState::Failed));
 }
 
 #[test]
@@ -530,10 +539,12 @@ fn a_reply_ends_the_request_and_the_box_shows_the_work() {
     desk.ask("pad", "what does it say?");
     desk.wait();
     assert_eq!(desk.latest_run().reply, "It is empty.");
-    let history = format!("{:?}", requests(&seen)[2].history);
-    assert!(history.contains("There is a Count button now."), "it knows what it said before");
+    let earlier = requests(&seen)[2].earlier.clone();
+    assert_eq!(earlier[0].reply, "There is a Count button now.", "it knows what it said before");
 
     desk.person("desktop", "os.clear_chat", json!({}));
+    assert_eq!(desk.os.agent_status().runs.len(), 2, "the desktop has a conversation of its own");
+    desk.person("pad", "os.clear_chat", json!({}));
     assert_eq!(desk.os.agent_status().runs, []);
     desk.ask("pad", "hello?");
     assert!(desk.busy("pad").is_some());

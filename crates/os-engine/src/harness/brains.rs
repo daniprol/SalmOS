@@ -18,12 +18,17 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub struct MockBrain {
     answers: VecDeque<Vec<ToolCall>>,
+    /// The answers to each request, for several agents at once. Shared by all brains for them.
+    scripts: Arc<Mutex<Vec<Script>>>,
     decisions: VecDeque<BouncerDecision>,
     /// What each call costs.
     usage: Option<Usage>,
     unpaid: Vec<Usage>,
     seen: Arc<Mutex<Seen>>,
 }
+
+/// The words of a request, and the answers to it.
+type Script = (String, VecDeque<Vec<ToolCall>>);
 
 /// What a [`MockBrain`] was asked.
 #[derive(Debug, Default)]
@@ -35,6 +40,13 @@ pub struct Seen {
 impl MockBrain {
     pub fn new(answers: Vec<Vec<ToolCall>>) -> Self {
         MockBrain { answers: answers.into(), ..MockBrain::default() }
+    }
+
+    /// Gives each request its own answers, so that several agents can work at the same time and it
+    /// doesn't matter which of them is faster.
+    pub fn for_requests(scripts: Vec<(&str, Vec<Vec<ToolCall>>)>) -> Self {
+        let scripts = scripts.into_iter().map(|(prompt, answers)| (prompt.into(), answers.into()));
+        MockBrain { scripts: Arc::new(Mutex::new(scripts.collect())), ..MockBrain::default() }
     }
 
     /// Sets what tier 2 says.
@@ -56,6 +68,14 @@ impl MockBrain {
 }
 
 impl Brain for MockBrain {
+    fn another(&self) -> Option<Box<dyn Brain>> {
+        let (scripts, seen) = (self.scripts.clone(), self.seen.clone());
+        let is_empty = scripts.lock().unwrap_or_else(PoisonError::into_inner).is_empty();
+        let usage = self.usage.clone();
+        (!is_empty)
+            .then(|| Box::new(MockBrain { scripts, seen, usage, ..MockBrain::default() }) as _)
+    }
+
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.events.push((event.clone(), state.clone()));
@@ -71,7 +91,10 @@ impl Brain for MockBrain {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.requests.push(request.clone());
         self.unpaid.extend(self.usage.clone());
-        Ok(self.answers.pop_front().unwrap_or_default())
+        let mut scripts = self.scripts.lock().unwrap_or_else(PoisonError::into_inner);
+        let script = scripts.iter_mut().find(|(prompt, _)| *prompt == request.prompt);
+        let answers = script.map_or(&mut self.answers, |(_, answers)| answers);
+        Ok(answers.pop_front().unwrap_or_default())
     }
 
     fn take_usage(&mut self) -> Vec<Usage> {
@@ -232,6 +255,7 @@ mod tests {
             state: json!({}),
             ui_tree: json!({}),
             messages: vec![],
+            earlier: vec![],
             history: vec![],
         }
     }

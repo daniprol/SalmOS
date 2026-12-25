@@ -11,7 +11,9 @@ use super::content::window_height;
 use super::permission::permission;
 use super::place::{Inside, Placer};
 use super::popup::{Popup, popup_of};
+use super::shortcut_list::{ShortcutList, shortcut_list};
 use super::size::natural_size;
+use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{dock, taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
 use super::window::split_content;
@@ -47,6 +49,9 @@ pub struct ScreenLayout<'a> {
     /// The icon of each window, by the id of the window.
     icon_names: Vec<(&'a str, IconName)>,
     pub popup: Option<Popup>,
+    /// The window switcher. It is on top of everything, like the list of all shortcuts.
+    pub switcher: Option<SwitcherPart>,
+    pub shortcut_list: Option<ShortcutList>,
     pub tooltip: Option<Tooltip>,
     /// The id of the window that has the keyboard.
     pub focused: Option<&'a str>,
@@ -107,6 +112,8 @@ pub fn layout_desktop<'a>(
         permission: Vec::new(),
         icon_names: icon_names(desktop),
         popup: None,
+        switcher: None,
+        shortcut_list: None,
         tooltip: None,
         focused: desktop.focused.as_deref(),
         asked_about: asked_about.and_then(UiNode::id),
@@ -114,6 +121,10 @@ pub fn layout_desktop<'a>(
     };
     if let Some(question) = question {
         layout.permission = permission(question, theme, view, screen);
+    } else if let Some(open) = &view.switcher {
+        layout.switcher = Some(switcher(open, desktop, &layout));
+    } else if view.shows_shortcuts {
+        layout.shortcut_list = Some(shortcut_list(&desktop.shortcuts, theme, screen));
     } else if let Some(open) = &view.open {
         layout.popup = layout
             .find(&open.window, &open.widget)

@@ -149,7 +149,7 @@ fn ctrl_c_copies_what_is_selected_and_only_then_stops() {
     person.clicks_at(word.0, word.1);
     person.clicks_at(word.0, word.1);
     assert_eq!(person.sees_selected(), "three");
-    let both = Mods { ctrl: true, shift: true, alt: false };
+    let both = Mods { ctrl: true, shift: true, ..Mods::default() };
     assert_sent(&person.does(Input::Key { key: Key::Char('c'), mods: both }), &[]);
     assert_eq!(person.sees_selected(), "three", "it stays");
     assert_eq!(person.controller.clipboard, "three");

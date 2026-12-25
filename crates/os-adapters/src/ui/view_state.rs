@@ -95,6 +95,14 @@ pub struct ViewState {
     /// A slider that is being moved, and its value for now.
     pub sliding: Option<(WidgetKey, f64)>,
     pub agent_box: BoxState,
+    /// The window switcher, while it is open.
+    pub switcher: Option<Switcher>,
+    /// The list of all shortcuts is open.
+    pub shows_shortcuts: bool,
+    /// The button that waits for new keys for a shortcut.
+    pub recording: Option<WidgetKey>,
+    /// SalmOS covers the whole screen of the computer.
+    pub full_screen: bool,
     /// The widget that the next request is about, outlined in the agent's color.
     pub pointed: Option<WidgetKey>,
     /// Such as `18:42`. Empty where nobody looks at the time.
@@ -105,6 +113,14 @@ pub struct ViewState {
     pub tip: Option<WidgetKey>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
+}
+
+/// The windows that the person chooses from while they hold down Ctrl or Alt.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Switcher {
+    /// Their ids, the front one first.
+    pub windows: Vec<String>,
+    pub chosen: usize,
 }
 
 /// The agent box on this screen.

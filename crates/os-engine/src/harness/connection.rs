@@ -1,9 +1,52 @@
-//! Gets the brain that the person chose in the settings, and finds out whether it can be reached.
+//! Gets the brain that the person chose in the settings, gives each task one of its own, and finds out
+//! whether it can be reached.
 
-use os_core::{AgentSetup, Connection, OsError};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use os_core::{AgentSetup, Brain, Connection, OsError};
+
+use super::Harness;
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
+
+/// A brain as background jobs use it. A call waits until the one before it has returned.
+#[derive(Clone)]
+pub(super) struct SharedBrain(Arc<Mutex<Box<dyn Brain>>>);
+
+impl SharedBrain {
+    fn new(brain: Box<dyn Brain>) -> Self {
+        SharedBrain(Arc::new(Mutex::new(brain)))
+    }
+
+    pub fn call<T>(&self, call: impl FnOnce(&mut dyn Brain) -> T) -> T {
+        let mut brain = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        call(brain.as_mut())
+    }
+}
+
+impl Harness {
+    pub(super) fn set_brain(&mut self, brain: Option<Box<dyn Brain>>) {
+        self.brain_name = brain.as_ref().map(|brain| brain.name());
+        self.spare = brain.as_ref().and_then(|brain| brain.another());
+        self.brain = brain.map(SharedBrain::new);
+        self.brain_number += 1;
+        self.connection = Connection::Untried;
+    }
+
+    /// The brain of a task. It keeps it for all of its questions, because a brain may remember what
+    /// it said, but a newly chosen one takes its place.
+    pub(super) fn brain_of(&mut self, id: &str) -> Option<SharedBrain> {
+        let number = self.brain_number;
+        let known = self.task(id)?.brain.clone().filter(|(known, _)| *known == number);
+        if let Some((_, brain)) = known {
+            return Some(brain);
+        }
+        let own = self.spare.as_ref().and_then(|spare| spare.another());
+        let brain = own.map(SharedBrain::new).or_else(|| self.brain.clone())?;
+        self.task(id)?.brain = Some((number, brain.clone()));
+        Some(brain)
+    }
+}
 
 impl Runtime {
     /// Takes the brain that the settings describe. A question to the old one still gets its answer,

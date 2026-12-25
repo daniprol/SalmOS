@@ -57,6 +57,8 @@ box, open menus and tips. `screenshot` and `ascii` show it.
 | Command | |
 | :-- | :-- |
 | `key <key>` | Press a key, such as `enter`, `up`, `ctrl+k` or `shift+tab` |
+| `hold <key>` | The same, but Ctrl and Alt stay down. `hold alt+tab` shows the window switcher |
+| `release` | Let go of them |
 | `write <text>` | Type letter by letter, to where the cursor is |
 | `mouse <place>` | Move the mouse there |
 | `mouse-click <place>` | Move there and click |

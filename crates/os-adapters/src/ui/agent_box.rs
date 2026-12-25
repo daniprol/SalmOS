@@ -14,6 +14,8 @@ use super::view_state::{DESKTOP, ViewState};
 
 // The ids of the buttons, on the window `desktop`.
 pub const ASK: &str = "box.ask";
+/// Beside the Ask button, while SalmOS covers the whole screen.
+pub const LEAVE_FULL_SCREEN: &str = "leave_full_screen";
 pub const CLOSE_ANSWER: &str = "box.close";
 pub const SHOW_CHANGES: &str = "box.changes";
 pub const UNDO: &str = "box.undo";
