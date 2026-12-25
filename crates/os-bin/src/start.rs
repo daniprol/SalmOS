@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, work_area};
 use os_adapters::{browser, picture};
-use os_core::{Actor, Brain, Message, OsError, Rect};
+use os_core::{Actor, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -15,6 +15,7 @@ use os_engine::runtime::{Runtime, RuntimeConfig};
 use os_engine::{apps, lua};
 use serde_json::json;
 
+use crate::brains::{AgentParts, keys_file};
 use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
@@ -61,7 +62,7 @@ pub fn lock_data(options: &Options) -> Result<File, OsError> {
 pub fn start_runtime(
     options: &Options,
     themes: &Themes,
-    brain: Option<Box<dyn Brain>>,
+    agent: AgentParts,
 ) -> Result<Runtime, OsError> {
     check_workspace(options)?;
     let mut runtime = Runtime::new(RuntimeConfig {
@@ -71,11 +72,12 @@ pub fn start_runtime(
         from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
         clock: Box::new(now_ms),
-        brain,
+        brain: agent.brain,
+        agents: agent.agents,
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
         pictures: std::env::current_exe().ok().map(picture::connect),
-        secrets: None,
+        secrets: agent.secrets,
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;
@@ -97,9 +99,13 @@ pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i
 /// could install one that has the trust of the person at the next start.
 fn check_workspace(options: &Options) -> Result<(), OsError> {
     let workspace = real_path(&options.workspace);
-    for (flag, path) in
-        [("--apps", &options.apps), ("--themes", &options.themes), ("--data", &options.data)]
-    {
+    let keys = keys_file(options);
+    for (flag, path) in [
+        ("--apps", &options.apps),
+        ("--themes", &options.themes),
+        ("--data", &options.data),
+        ("--keys", &keys),
+    ] {
         if real_path(path).starts_with(&workspace) {
             return Err(OsError::Invalid(format!(
                 "the workspace {} contains {}, and agents can write everywhere in the workspace. \

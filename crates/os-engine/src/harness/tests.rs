@@ -500,7 +500,7 @@ fn without_a_brain_the_answer_says_so() {
     let mut desk = TestDesk::new();
     desk.open("pad");
     desk.ask("pad", "help");
-    assert!(desk.failure().unwrap().contains("--brain demo (needs no key) or --brain http"));
+    assert!(desk.failure().unwrap().contains("Choose one in Settings"));
     assert_eq!(desk.busy("pad"), None);
 }
 

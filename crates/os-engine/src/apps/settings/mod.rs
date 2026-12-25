@@ -6,6 +6,7 @@
 mod about;
 mod agent;
 mod appearance;
+mod privacy;
 
 use os_core::{
     App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode,
@@ -18,13 +19,18 @@ use super::{SETTINGS_ID, patches_only};
 use crate::lua::LuaHooks;
 
 /// The page about the agent. The agent box opens it when no agent is connected.
-const AGENT: usize = 1;
+pub const AGENT: usize = 1;
+const PRIVACY: usize = 2;
 /// The page that the taskbar opens for `About SalmOS`.
-pub const ABOUT: usize = 2;
+pub const ABOUT: usize = 3;
 
 /// The names of the pages, with their pictures.
-const PAGES: [(IconName, &str); 3] =
-    [(IconName::Shapes, "Appearance"), (IconName::Agent, "Agent"), (IconName::Info, "About")];
+const PAGES: [(IconName, &str); 4] = [
+    (IconName::Palette, "Appearance"),
+    (IconName::Agent, "Agent"),
+    (IconName::Lock, "Privacy"),
+    (IconName::Info, "About"),
+];
 
 #[derive(Default)]
 pub struct Settings {
@@ -37,6 +43,8 @@ pub struct Settings {
 struct Model {
     /// The open page.
     tab: usize,
+    /// What the person is writing on the page about the agent.
+    drafts: agent::Drafts,
 }
 
 impl App for Settings {
@@ -66,7 +74,7 @@ impl App for Settings {
                 let id = msg.text("arg").or_else(|| msg.text("id"));
                 return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
             }
-            _ => {}
+            _ => return agent::update(&mut self.model.drafts, &self.system, &msg),
         }
         Vec::new()
     }
@@ -100,7 +108,8 @@ impl Settings {
     fn default_view(&self) -> UiNode {
         let tab = self.model.tab.min(PAGES.len() - 1);
         let content = match tab {
-            AGENT => agent::view(&self.system),
+            AGENT => agent::view(&self.model.drafts, &self.system),
+            PRIVACY => privacy::view(&self.system),
             ABOUT => about::view(),
             _ => appearance::view(&self.system),
         };

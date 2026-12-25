@@ -72,6 +72,7 @@ impl Desk {
             pictures: None,
             browser: None,
             secrets: None,
+            agents: None,
         })
         .unwrap();
         Desk { os, now, folder }

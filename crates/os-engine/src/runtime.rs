@@ -22,8 +22,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsError, PictureReader, Secrets,
-    Settings, ToolResult,
+    Actor, AgentSettings, App, Brain, Browser, EventRecord, EventStore, Message, OsError,
+    PictureReader, Provider, Secrets, Settings, ToolResult,
 };
 use serde_json::Value;
 
@@ -63,6 +63,8 @@ pub struct RuntimeConfig {
     pub clock: Box<dyn Fn() -> u64>,
     /// The AI. Without one, the agent box only says that it is missing.
     pub brain: Option<Box<dyn Brain>>,
+    /// Lets the person choose the AI in the settings. It takes the place of `brain`.
+    pub agents: Option<Agents>,
     /// Whether the brain may look at what the person does, to offer suggestions.
     pub ambient: bool,
     /// Reads web pages for the Browser app.
@@ -72,6 +74,16 @@ pub struct RuntimeConfig {
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
 }
+
+/// The agents that a person can choose.
+pub struct Agents {
+    pub providers: Vec<Provider>,
+    pub connect: Connect,
+}
+
+/// Makes the agent that the settings describe. `None` when they don't name one, or when a key or
+/// an address is missing. Must not wait for anything.
+pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
 
 /// Where a message comes from. The history needs this to know what belongs together.
 pub(crate) enum Origin {
@@ -95,6 +107,7 @@ pub struct Runtime {
     pub(crate) browser: Option<Browser>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
+    pub(crate) agents: Option<Agents>,
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
@@ -144,6 +157,7 @@ impl Runtime {
             browser: config.browser,
             pictures: config.pictures,
             secrets: config.secrets,
+            agents: config.agents,
             theme: String::new(),
             settings: Settings::default(),
             windows: Windows::default(),
@@ -165,6 +179,8 @@ impl Runtime {
         };
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
+        runtime.connect_agent();
+        runtime.look_at_date()?;
         runtime.restore_session()?;
         runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
@@ -215,6 +231,9 @@ impl Runtime {
             self.settle_and_show_errors();
         }
         self.end_old_hints();
+        if let Err(error) = self.look_at_date() {
+            self.show_error("", error.to_string());
+        }
         self.drive_agent();
         self.version != version
     }

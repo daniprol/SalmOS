@@ -1,0 +1,223 @@
+//! What the Usage window shows. Pure functions of the report.
+
+use os_core::{
+    ButtonKind, ChartKind, IconName, Period, SystemInfo, TextAlign, TextStyle, UiNode, Used,
+};
+
+use crate::apps::widgets::{button, dim, page, row, scroll, section, spaced, text};
+use crate::desktop::DESKTOP_ID;
+
+pub fn window(
+    system: &SystemInfo,
+    period: &Period,
+    is_month: bool,
+    chosen: Option<&str>,
+) -> UiNode {
+    let report = &system.usage;
+    if report.month.total.calls == 0 {
+        return page("Usage", 720, 600, vec![limits_button_row(vec![]), nothing_yet(system)]);
+    }
+    let budget = &system.settings.budget;
+    let mut parts = Vec::new();
+    parts.extend(warning(system));
+    let limits = vec![
+        spent("Today", &report.today, budget.daily_usd),
+        spent("This month", &report.month, budget.monthly_usd),
+    ];
+    parts.push(UiNode::Grid { cols: 2, gap: Some(32), children: limits });
+    parts.extend(details(system, period, is_month, chosen));
+
+    let selected = chosen.filter(|id| period.windows.iter().any(|(window, _)| window == id));
+    let stop = match selected {
+        Some(id) => format!("Stop the agent's work in {}", name_of(system, id).1),
+        None => "Choose a window below to stop the agent's work there".into(),
+    };
+    let toolbar = limits_button_row(vec![
+        UiNode::icon_button("stop", IconName::Stop, &stop, selected.is_some()),
+        UiNode::Text { content: String::new(), style: TextStyle::Normal, align: TextAlign::Right },
+        UiNode::Select {
+            id: "period".into(),
+            options: vec!["Today".into(), "This month".into()],
+            selected_index: usize::from(is_month),
+        },
+    ]);
+    let children = vec![toolbar, scroll("page", vec![spaced(22, parts)]), dim(footnote(report))];
+    page("Usage", 720, 600, children)
+}
+
+fn limits_button_row(mut children: Vec<UiNode>) -> UiNode {
+    if children.is_empty() {
+        children.push(UiNode::Text {
+            content: String::new(),
+            style: TextStyle::Normal,
+            align: TextAlign::Right,
+        });
+    }
+    children.push(UiNode::icon_button("limits", IconName::Gear, "Models and limits", true));
+    row(children)
+}
+
+fn nothing_yet(system: &SystemInfo) -> UiNode {
+    let mut parts = vec![
+        text("Nothing used yet", TextStyle::Heading),
+        text(
+            "When you ask the agent something, this window shows what it probably cost, how much \
+             of your limit is left, and which window it was for.",
+            TextStyle::Normal,
+        ),
+    ];
+    if system.agent.is_none() {
+        let choose = UiNode::button("limits", "Choose who answers", ButtonKind::Primary);
+        parts.push(row(vec![choose]));
+    }
+    scroll("page", vec![spaced(14, parts)])
+}
+
+/// Says that a limit is near or reached, and what follows from that.
+fn warning(system: &SystemInfo) -> Option<UiNode> {
+    let (budget, report) = (&system.settings.budget, &system.usage);
+    let [today, month] = budget.used(report);
+    let which = if month >= today { "This month's limit" } else { "Today's limit" };
+    let error = |words: String| text(words, TextStyle::Error);
+    if budget.is_used_up(report) {
+        let until = if month >= 1.0 { "next month" } else { "tomorrow" };
+        let which = if month >= 1.0 { "This month's limit" } else { which };
+        let words = format!("{which} is reached, so the agent waits until {until}.");
+        return Some(row(vec![error(words), button("go_on", "Go on today anyway", true)]));
+    }
+    if today.max(month) >= 1.0 {
+        return Some(error(format!("{which} is reached. The agent goes on today anyway.")));
+    }
+    if !budget.is_low(report) {
+        return None;
+    }
+    let percent = today.max(month) * 100.0;
+    let saves = if budget.save { ", so background work uses the small model" } else { "" };
+    Some(error(format!("{which} is {percent:.0} % used{saves}.")))
+}
+
+/// A period with its limit.
+fn spent(name: &str, period: &Period, limit: f64) -> UiNode {
+    let limit_words = if limit > 0.0 { format!("of ${limit:.2}") } else { "no limit".into() };
+    let limit_words =
+        UiNode::Text { content: limit_words, style: TextStyle::Dim, align: TextAlign::Right };
+    let mut parts =
+        vec![row(vec![dim(name), limit_words]), text(money(&period.total), TextStyle::Heading)];
+    if limit > 0.0 {
+        let value = period.total.cost_usd.min(limit) as f32;
+        parts.push(UiNode::Progress { value, max: limit as f32 });
+    }
+    spaced(6, parts)
+}
+
+fn details(
+    system: &SystemInfo,
+    period: &Period,
+    is_month: bool,
+    chosen: Option<&str>,
+) -> Vec<UiNode> {
+    let Used { calls, input_tokens, cached_tokens, output_tokens, .. } = period.total;
+    let first = usize::from(is_month);
+    // Every second label, because there is no space for all of them.
+    let label = |part: usize| {
+        if part.is_multiple_of(2) { (part + first).to_string() } else { String::new() }
+    };
+    let chart = UiNode::Chart {
+        kind: ChartKind::Bars,
+        values: period.parts.clone(),
+        labels: (0..period.parts.len()).map(label).collect(),
+        max: None,
+        limit: None,
+    };
+    let title = if is_month { "Spent each day this month" } else { "Spent each hour today" };
+    let cached = (cached_tokens * 100).checked_div(input_tokens).unwrap_or_default();
+    let number = |name, value: String| spaced(2, vec![dim(name), text(value, TextStyle::Heading)]);
+    let numbers = vec![
+        number("Questions to models", calls.to_string()),
+        number("Tokens in", short(input_tokens)),
+        number("Tokens out", short(output_tokens)),
+        number("From the cache", format!("{cached} %")),
+    ];
+
+    let window_row = |(id, used): &(String, Used)| {
+        let tokens = short(used.input_tokens + used.output_tokens);
+        vec![name_of(system, id).1, used.calls.to_string(), tokens, money(used)]
+    };
+    let windows = UiNode::Table {
+        id: "window".into(),
+        headers: ["Window", "Questions", "Tokens", "Spent"].map(String::from).to_vec(),
+        rows: period.windows.iter().map(window_row).collect(),
+        icons: period.windows.iter().map(|(id, _)| name_of(system, id).0).collect(),
+        selected_index: period.windows.iter().position(|(id, _)| Some(id.as_str()) == chosen),
+    };
+    let model_row = |(name, used): &(String, Used)| {
+        let [half, most, nearly_all] = used.latency_ms.map(seconds);
+        vec![name.clone(), used.calls.to_string(), half, most, nearly_all, money(used)]
+    };
+    let headers = ["Model", "Questions", "Half in", "95 % in", "99 % in", "Spent"];
+    let models = UiNode::Table {
+        id: "model".into(),
+        headers: headers.map(String::from).to_vec(),
+        rows: period.models.iter().map(model_row).collect(),
+        icons: Vec::new(),
+        selected_index: None,
+    };
+    vec![
+        section(title, vec![chart]),
+        UiNode::Grid { cols: 4, gap: Some(32), children: numbers },
+        section("By window", vec![windows]),
+        section("By model", vec![models]),
+    ]
+}
+
+/// The picture and the title of a window that may be closed already.
+fn name_of(system: &SystemInfo, id: &str) -> (IconName, String) {
+    if id == DESKTOP_ID {
+        return (IconName::Computer, "The whole desktop".into());
+    }
+    if let Some(window) = system.windows.iter().find(|window| window.id == id) {
+        return (window.icon, window.title.clone());
+    }
+    // The second window of `notes` is `notes-2`.
+    let is_of =
+        |app: &str| id.strip_prefix(app).is_some_and(|it| it.is_empty() || it.starts_with('-'));
+    match system.apps.iter().find(|app| is_of(&app.id)) {
+        Some(app) => (app.icon, app.title.clone()),
+        None => (IconName::File, id.into()),
+    }
+}
+
+/// What a price list can't say is never shown as nothing.
+fn footnote(report: &os_core::UsageReport) -> String {
+    let unknown = report.month.models.iter().filter(|(_, used)| used.unpriced > 0);
+    let unknown: Vec<_> = unknown.map(|(name, _)| name.as_str()).collect();
+    let estimate = "All amounts are estimated from public prices";
+    if unknown.is_empty() {
+        return estimate.into();
+    }
+    format!("{estimate}. Some answers of {} have no known price: ?", unknown.join(", "))
+}
+
+fn money(used: &Used) -> String {
+    let cost = match used.cost_usd {
+        cost if cost > 0.0 && cost < 0.01 => "<$0.01".into(),
+        cost => format!("${cost:.2}"),
+    };
+    match used.unpriced {
+        0 => cost,
+        unpriced if unpriced == used.calls => "?".into(),
+        _ => format!("{cost} + ?"),
+    }
+}
+
+fn short(tokens: u64) -> String {
+    match tokens {
+        0..1000 => tokens.to_string(),
+        1000..1_000_000 => format!("{} k", tokens / 1000),
+        _ => format!("{:.1} M", tokens as f64 / 1e6),
+    }
+}
+
+fn seconds(ms: u64) -> String {
+    format!("{:.1} s", ms as f64 / 1000.0)
+}
