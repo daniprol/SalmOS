@@ -36,6 +36,7 @@ use crate::effects::{Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
+use crate::origin::Marks;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
@@ -80,6 +81,9 @@ pub struct Runtime {
     /// What the person copied last, and when. Never stored.
     pub(crate) copied: Option<(u64, String)>,
     pub(crate) schedule: Schedule,
+    pub(crate) marks: Marks,
+    /// The private files that the person opened, with the window. Its app may read them again.
+    pub(crate) opened_private: BTreeSet<(String, String)>,
     pub(crate) windows: Windows,
     /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,
@@ -263,6 +267,7 @@ impl Runtime {
         if is_action {
             self.check_moment(&message.actor)?;
         }
+        self.mark_written(message);
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {

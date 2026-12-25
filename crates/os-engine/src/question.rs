@@ -38,6 +38,8 @@ impl Question {
     }
 }
 
+const PRIVATE: &str = "Its name looks private. The company of your model could see what is in it.";
+
 /// What whoever asked gets to hear when the person says no.
 pub fn refusal() -> OsError {
     OsError::Denied("the person said no".into())
@@ -231,12 +233,21 @@ impl Question {
                 let what = format!("overwrite {} files", self.also.len() + 1);
                 (what, "Undo brings the old versions back.".into())
             }
+            Command::WriteFile { path, .. } if self.before == [None] => {
+                (format!("make the file {path}"), "Undo takes it away again.".into())
+            }
             Command::WriteFile { path, .. } => {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
             }
             Command::RenamePath { path, new_path } => {
                 (format!("rename {path} to {new_path}"), "Undo brings the old name back.".into())
             }
+            // Only for what looks private.
+            Command::ReadFile { path } | Command::OpenPicture { path, .. } => {
+                (format!("read {path}"), PRIVATE.into())
+            }
+            Command::ListDir { path } => (format!("look into the folder {path}"), PRIVATE.into()),
+            Command::FindFiles { path, .. } => (format!("search in {path}"), PRIVATE.into()),
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
