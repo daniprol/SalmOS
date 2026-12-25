@@ -8,6 +8,7 @@ app = {
   title = "To-do",
   icon = "file",
   capabilities = { "fs_read", "fs_write" },
+  messages = { "files_changed" }, -- also sent when the app opens
 }
 
 function init()
@@ -21,10 +22,11 @@ function update(m, msg)
   if msg.type == "opened" or msg.type == "files_changed" then
     return m, { cmd.list_dir(".") }
   elseif msg.type == "dir_listed" then
-    -- Read the file only if it exists: a new list has none.
+    -- Read the file only if it exists: an empty list may have none.
     for _, entry in ipairs(msg.entries) do
       if entry.name == "todo.txt" then return m, { cmd.read_file("todo.txt") } end
     end
+    m.tasks = {}
   elseif msg.type == "file_read" then
     m.tasks = read_tasks(msg.content)
 

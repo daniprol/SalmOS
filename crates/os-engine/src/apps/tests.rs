@@ -1,0 +1,407 @@
+//! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
+//! would: only through widgets that are on the screen.
+
+use std::cell::Cell;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::Duration;
+
+use os_core::{Actor, Desktop, InMemoryEventStore, Interaction, Message, UiNode};
+use serde_json::{Value, json};
+
+use super::add_built_in;
+use crate::desktop::BAR_ID;
+use crate::lua::{find_apps, load};
+use crate::registry::Registry;
+use crate::runtime::{Runtime, RuntimeConfig};
+
+struct Desk {
+    os: Runtime,
+    now: Rc<Cell<u64>>,
+    home: tempfile::TempDir,
+}
+
+/// Opens the OS on a workspace with these files.
+fn desk(files: &[(&str, &str)]) -> Desk {
+    let home = tempfile::tempdir().unwrap();
+    for (path, content) in files {
+        let path = home.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    let mut registry = Registry::new();
+    add_built_in(&mut registry);
+    let (lua_apps, problems) =
+        find_apps(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps")));
+    assert_eq!(problems, []);
+    for (info, make) in lua_apps {
+        registry.add(info, make, false);
+    }
+    let now = Rc::new(Cell::new(1_000_000));
+    let clock = now.clone();
+    let themes = [("salmon", "Salmon"), ("studio", "Studio"), ("win95", "Windows 95")];
+    let os = Runtime::new(RuntimeConfig {
+        store: Box::new(InMemoryEventStore::default()),
+        workspace: home.path().into(),
+        registry,
+        from_source: |id, source| Ok(Box::new(load(id, source)?)),
+        themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
+        clock: Box::new(move || clock.get()),
+    })
+    .unwrap();
+    Desk { os, now, home }
+}
+
+impl Desk {
+    /// Uses a widget that is on the screen now. Every action comes some seconds after the last.
+    #[track_caller]
+    fn act(&mut self, window: &str, widget: &str, interaction: Interaction) {
+        let node = self.window(window);
+        let found = node.find(widget);
+        assert!(found.is_some(), "`{window}` has no widget `{widget}`: {node:?}");
+        let is_disabled = matches!(found, Some(UiNode::Button { disabled: true, .. }));
+        assert!(!is_disabled, "`{widget}` is disabled");
+        self.now.set(self.now.get() + 5000);
+        self.os.dispatch(interaction.into_message(Actor::Human, window, widget)).unwrap();
+    }
+
+    #[track_caller]
+    fn click(&mut self, window: &str, widget: &str) {
+        self.act(window, widget, Interaction::Click);
+    }
+
+    #[track_caller]
+    fn write(&mut self, window: &str, widget: &str, text: &str) {
+        self.act(window, widget, Interaction::Type(text.into()));
+    }
+
+    #[track_caller]
+    fn os(&mut self, msg_type: &str, payload: Value) {
+        self.os.dispatch(Message::new(Actor::Human, "desktop", msg_type, payload)).unwrap();
+    }
+
+    fn open(&mut self, app: &str) {
+        self.os("os.open", json!({ "app": app }));
+    }
+
+    /// Chooses the item of a menu or list by its text.
+    #[track_caller]
+    fn choose(&mut self, window: &str, widget: &str, label: &str) {
+        let items = self.items(window, widget);
+        let index = items.iter().position(|item| item.trim_start_matches(['•', ' ']) == label);
+        let index = index.unwrap_or_else(|| panic!("no `{label}` in {items:?}"));
+        self.act(window, widget, Interaction::Pick(index));
+    }
+
+    /// The labels of a menu or list, or the first column of a table.
+    #[track_caller]
+    fn items(&mut self, window: &str, widget: &str) -> Vec<String> {
+        match self.window(window).find(widget) {
+            Some(UiNode::Menu { items, .. } | UiNode::List { items, .. }) => items.clone(),
+            Some(UiNode::Table { rows, .. }) => rows.iter().map(|row| row[0].clone()).collect(),
+            other => panic!("`{widget}` has no items: {other:?}"),
+        }
+    }
+
+    #[track_caller]
+    fn double_click(&mut self, file: &str) {
+        let row = self.items("files", "pick").iter().position(|name| name == file).unwrap();
+        self.act("files", "pick", Interaction::Pick(row));
+        self.act("files", "pick", Interaction::Open(row));
+    }
+
+    /// Answers the question on the screen.
+    #[track_caller]
+    fn answer(&mut self, msg_type: &str) {
+        let Some(UiNode::Permission { id, .. }) = self.os.desktop().permission else {
+            panic!("there is no question")
+        };
+        self.os(msg_type, json!({ "arg": id }));
+    }
+
+    /// Runs a command in the terminal and waits for it.
+    #[track_caller]
+    fn run(&mut self, command: &str) {
+        self.act("terminal", "line", Interaction::Submit(command.into()));
+        assert!(self.os.run_until_idle(Duration::from_secs(20)));
+    }
+
+    /// Everything in a window as text, to look for words.
+    #[track_caller]
+    fn text(&mut self, window: &str) -> String {
+        serde_json::to_string(&self.window(window)).unwrap()
+    }
+
+    #[track_caller]
+    fn window(&mut self, id: &str) -> UiNode {
+        let Desktop { bar, windows, .. } = self.os.desktop();
+        if id == BAR_ID {
+            return bar.unwrap();
+        }
+        windows.into_iter().find(|window| window.id() == Some(id)).unwrap()
+    }
+
+    fn model(&self, window: &str) -> Value {
+        self.os.app(window).unwrap().state_json()
+    }
+
+    fn file(&self, path: &str) -> Option<String> {
+        std::fs::read_to_string(self.home.path().join(path)).ok()
+    }
+}
+
+#[test]
+fn a_file_opens_in_notes_and_an_edit_can_be_undone() {
+    let mut desk = desk(&[("docs/plan.txt", "one")]);
+    desk.open("files");
+    desk.double_click("docs");
+    assert_eq!(desk.items("files", "pick"), ["plan.txt"]);
+    desk.double_click("plan.txt");
+    assert_eq!(desk.os.desktop().focused.as_deref(), Some("notes"));
+    assert_eq!(desk.model("notes")["body"], "one");
+
+    desk.write("notes", "body", "two");
+    desk.click("notes", "save");
+    assert_eq!(desk.file("docs/plan.txt").unwrap(), "two");
+    assert_eq!(desk.model("files")["preview"], "two", "the preview follows the file");
+
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.file("docs/plan.txt").unwrap(), "one");
+    assert_eq!(desk.model("files")["preview"], "one");
+    assert_eq!(desk.model("notes")["body"], "two", "the text itself is not lost");
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.model("notes")["body"], "one");
+}
+
+#[test]
+fn deleting_asks_first_and_undo_brings_the_file_back() {
+    let mut desk = desk(&[("a.txt", "a"), ("b.txt", "b")]);
+    desk.open("files");
+    desk.act("files", "pick", Interaction::Pick(1));
+    desk.click("files", "delete");
+    desk.answer("os.deny");
+    assert_eq!(desk.model("files")["selected"], "b.txt");
+
+    desk.click("files", "delete");
+    desk.answer("os.permit");
+    assert_eq!(desk.items("files", "pick"), ["a.txt"]);
+    assert_eq!(desk.model("files")["selected"], Value::Null);
+
+    desk.act("files", "pick", Interaction::Pick(0));
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.items("files", "pick"), ["a.txt", "b.txt"], "undo is about files");
+    assert_eq!(desk.model("files")["selected"], "a.txt", "and not about what was clicked");
+}
+
+#[test]
+fn a_new_file_gets_a_free_name() {
+    let mut desk = desk(&[("a.txt", "keep me")]);
+    desk.open("files");
+    desk.click("files", "new_file");
+    for refused in ["", "a.txt", "x/y.txt", ".."] {
+        desk.act("files", "name", Interaction::Submit(refused.into()));
+        assert_eq!(desk.items("files", "pick"), ["a.txt"], "{refused:?}");
+    }
+    desk.act("files", "name", Interaction::Submit("b.txt".into()));
+    assert_eq!(desk.items("files", "pick"), ["a.txt", "b.txt"]);
+    assert_eq!(desk.model("files")["selected"], "b.txt");
+    assert_eq!(desk.file("a.txt").unwrap(), "keep me");
+}
+
+#[test]
+fn files_shows_no_error_for_pictures_and_survives_a_lost_folder() {
+    let mut desk = desk(&[("photo.png", "\u{1}"), ("docs/plan.txt", "one")]);
+    desk.open("files");
+    desk.double_click("photo.png");
+    assert!(desk.window("files").find("os.fix").is_none());
+
+    desk.double_click("docs");
+    std::fs::remove_dir_all(desk.home.path().join("docs")).unwrap();
+    desk.open("terminal");
+    desk.run("true");
+    assert_eq!(desk.items("files", "pick"), ["photo.png"]);
+}
+
+#[test]
+fn the_terminal_runs_commands_and_offers_to_fix_failures() {
+    let mut desk = desk(&[]);
+    desk.open("terminal");
+    desk.write("terminal", "line", "echo h");
+    desk.run("echo hi");
+    assert!(desk.text("terminal").contains(r"$ echo hi\nhi"));
+    assert_eq!(desk.model("terminal")["draft"], "");
+
+    desk.run("echo oops >&2; exit 3");
+    assert!(desk.window("terminal").find("os.fix").is_some());
+    let text = desk.text("terminal");
+    assert!(text.contains(r"`echo oops >&2; exit 3` failed with code 3\noops"), "{text}");
+
+    desk.choose("terminal", "recent", "echo hi");
+    assert_eq!(desk.model("terminal")["draft"], "echo hi");
+    desk.click("terminal", "run");
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    assert!(desk.window("terminal").find("os.fix").is_none(), "a good command clears the error");
+}
+
+#[test]
+fn the_terminal_shows_that_a_command_is_running() {
+    let mut desk = desk(&[]);
+    desk.open("terminal");
+    desk.act("terminal", "line", Interaction::Submit("true".into()));
+    assert!(desk.text("terminal").contains("Running true"));
+    desk.act("terminal", "line", Interaction::Submit("echo two".into()));
+    assert_eq!(desk.model("terminal")["draft"], "echo two", "the second command has to wait");
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    desk.click("terminal", "run");
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    assert!(desk.text("terminal").contains(r"$ echo two\ntwo"));
+}
+
+#[test]
+fn cd_stays_inside_the_workspace() {
+    let mut desk = desk(&[("it's here/a.txt", "a")]);
+    desk.open("terminal");
+    desk.run("cd \"it's here\"");
+    desk.run("ls");
+    assert!(desk.text("terminal").contains(r"it's here $ ls\na.txt"));
+    for refused in ["cd ../..", "cd /etc", "cd missing"] {
+        desk.run(refused);
+        assert_eq!(desk.model("terminal")["folder"], "it's here");
+        assert!(desk.window("terminal").find("os.fix").is_some(), "{refused}");
+    }
+    desk.run("cd");
+    assert!(desk.window("terminal").find("os.fix").is_none());
+    assert_eq!(desk.model("terminal")["folder"], ".");
+}
+
+#[test]
+fn an_agent_needs_permission_in_the_terminal() {
+    let mut desk = desk(&[]);
+    desk.open("terminal");
+    let agent = Actor::Agent("claude".into());
+    let payload = json!({ "value": "touch made" });
+    desk.os.dispatch(Message::new(agent, "terminal", "run", payload)).unwrap();
+    desk.answer("os.deny");
+    assert_eq!(desk.model("terminal")["running"], Value::Null);
+    assert_eq!(desk.file("made"), None);
+}
+
+#[test]
+fn notes_and_todo_load_when_they_open_and_follow_their_files() {
+    let mut desk = desk(&[("notes/a.txt", "a"), ("todo.txt", "[ ] milk\n[x] bread\n")]);
+    desk.open("notes");
+    desk.open("todo");
+    assert_eq!(desk.model("notes")["files"], json!(["a.txt"]));
+    assert_eq!(desk.model("todo")["tasks"].as_array().unwrap().len(), 2);
+
+    desk.act("notes", "pick", Interaction::Pick(0));
+    desk.open("terminal");
+    desk.run("echo new > notes/a.txt; echo b > notes/b.txt; rm todo.txt");
+    assert_eq!(desk.model("notes")["body"], "new\n");
+    assert_eq!(desk.model("notes")["files"], json!(["a.txt", "b.txt"]));
+    assert_eq!(desk.model("todo")["tasks"], json!([]));
+
+    desk.write("notes", "body", "my words");
+    desk.run("echo other > notes/a.txt");
+    assert_eq!(desk.model("notes")["body"], "my words", "unsaved text is never replaced");
+}
+
+#[test]
+fn the_bar_switches_themes_and_windows() {
+    let mut desk = desk(&[]);
+    desk.choose(BAR_ID, "theme", "Windows 95");
+    assert_eq!(desk.os.desktop().theme, "win95");
+    let themes = ["  Salmon", "  Studio", "-", "• Windows 95"];
+    assert_eq!(desk.items(BAR_ID, "theme"), themes);
+
+    desk.choose(BAR_ID, "apps", "Notes");
+    desk.choose(BAR_ID, "apps", "Notes");
+    assert_eq!(desk.items(BAR_ID, "windows"), ["Close window", "-", "  Notes", "• Notes 2"]);
+    desk.choose(BAR_ID, "windows", "Notes");
+    assert_eq!(desk.os.desktop().focused.as_deref(), Some("notes"));
+    desk.choose(BAR_ID, "windows", "Close window");
+    desk.choose(BAR_ID, "windows", "Close window");
+    assert_eq!(desk.items(BAR_ID, "windows"), ["No open windows"]);
+}
+
+#[test]
+fn the_bar_opens_a_system_app_only_once() {
+    let mut desk = desk(&[]);
+    desk.choose(BAR_ID, "salmos", "About SalmOS");
+    assert_eq!(desk.model("settings")["tab"], 1);
+    desk.choose(BAR_ID, "salmos", "History");
+    desk.choose(BAR_ID, "salmos", "Settings");
+    assert_eq!(desk.model("settings")["tab"], 0);
+    let desktop = desk.os.desktop();
+    assert_eq!((desktop.windows.len(), desktop.focused.as_deref()), (2, Some("settings")));
+}
+
+#[test]
+fn the_bar_says_what_undo_and_redo_do() {
+    let mut desk = desk(&[]);
+    assert_eq!(desk.items(BAR_ID, "edit"), ["Nothing to undo", "Nothing to redo"]);
+    desk.act(BAR_ID, "edit", Interaction::Pick(0));
+    desk.open("notes");
+    desk.write("notes", "title", "ideas");
+    desk.click("notes", "save");
+    let save = "save, write notes/ideas.txt";
+    assert_eq!(desk.items(BAR_ID, "edit"), [&format!("Undo {save}"), "Nothing to redo"]);
+    desk.act(BAR_ID, "edit", Interaction::Pick(0));
+    assert_eq!(desk.file("notes/ideas.txt"), None);
+    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo title", &format!("Redo {save}")]);
+    desk.act(BAR_ID, "edit", Interaction::Pick(1));
+    assert!(desk.file("notes/ideas.txt").is_some());
+}
+
+#[test]
+fn looking_at_the_history_never_changes_it() {
+    let mut desk = desk(&[]);
+    desk.open("todo");
+    for task in ["one", "two"] {
+        desk.act("todo", "draft", Interaction::Submit(task.into()));
+    }
+    desk.open("history");
+    let label = |mark: &str| format!("human: draft (enter), write todo.txt{mark}");
+    let expected = [label(""), label(""), "The beginning".into()];
+    assert_eq!(desk.items("history", "travel"), expected);
+
+    desk.act("history", "travel", Interaction::Pick(1));
+    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] one\n");
+    desk.act("history", "tab", Interaction::Pick(1));
+    desk.act("history", "event", Interaction::Pick(3));
+    desk.open("settings");
+    desk.act("settings", "tab", Interaction::Pick(1));
+    desk.act("settings", "tab", Interaction::Pick(0));
+    desk.choose("settings", "theme", "Studio");
+    desk.open("files");
+    desk.act("files", "pick", Interaction::Pick(0));
+    assert_eq!(desk.os.desktop().theme, "studio");
+
+    desk.act("history", "tab", Interaction::Pick(0));
+    let expected = [label(" (undone)"), label(""), "The beginning".into()];
+    assert_eq!(desk.items("history", "travel"), expected, "the undone future is still there");
+    desk.click("history", "redo");
+    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] one\n[ ] two\n");
+    desk.act("history", "travel", Interaction::Pick(2));
+    assert_eq!(desk.file("todo.txt"), None);
+}
+
+#[test]
+fn an_agent_can_patch_every_built_in_app() {
+    let patch = "local old = view
+        function view(m, default)
+          local tree = old(m, default)
+          table.insert(tree.children, Button { id = 'hello', label = 'Hello' })
+          return tree
+        end";
+    for app in ["files", "terminal", "history", "settings"] {
+        let mut desk = desk(&[("a.txt", "a")]);
+        desk.open(app);
+        desk.os.patch_app(Actor::Agent("claude".into()), app, patch).unwrap();
+        desk.click(app, "hello");
+        desk.os("os.undo", json!({}));
+        assert!(desk.window(app).find("hello").is_none(), "{app}");
+        desk.os("os.redo", json!({}));
+        assert!(desk.window(app).find("hello").is_some(), "{app}");
+    }
+}
