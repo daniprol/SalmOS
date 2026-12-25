@@ -21,6 +21,7 @@ mod review;
 mod scheduled;
 mod suggestions;
 mod together;
+mod undo;
 
 const WORD_COUNT: &str = "local old = view
 function view(m, default)

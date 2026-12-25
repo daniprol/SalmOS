@@ -60,7 +60,8 @@ pub struct Run {
     pub used: Used,
     /// The window that asked shows the answer itself, so the agent box need not open for it.
     pub shown_in_window: bool,
-    /// Whether `os.undo_run:<id>` can take back something that it or its helpers changed.
+    /// Whether `os.undo_run:<id>` can take back something that it or its helpers changed. What
+    /// somebody else changed again since then stays.
     pub can_undo: bool,
     /// Where in the history its first and last change of texts, code or data are, for
     /// [`crate::Command::ReadChanges`].

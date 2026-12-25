@@ -37,7 +37,9 @@ The answer appears in the box, also when you had closed it. It never takes the k
 
 - An answer in words stays until you close it. **Save as note** keeps a long one.
 - "Done" goes away after a few seconds. Until then, **Undo** takes back everything that the request changed,
-  not only the last step.
+  not only the last step. What you or another agent did since then stays. If something of the request has to
+  stay because of that, the front window names it. See
+  [Take back one request](../how-it-works/history.md#take-back-one-request).
 - When something went wrong, the box says why, and **Try again** sends the request once more.
 
 The answer to a question that you asked [in the terminal](../get-started/terminal.md) with `| ?` is there, and not in

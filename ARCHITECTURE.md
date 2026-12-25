@@ -78,6 +78,9 @@ person, agent, remote viewer, timer
   back the open folder and the lines of the terminal. A shell
   command that the person did not write gets copies of the workspace's files first (`effects/copies.rs`),
   so the files that it changed are one step too. What the person's own commands did is not in the history.
+- **Undo never destroys later work of somebody else.** To take back one run while others went on,
+  the history gets new changes of the kind `Reverted`, which the person can undo like any other.
+  `history/revert.rs` decides what is in the way, and `harness/undo.rs` names it for the person.
 - **A program gets the keys and nobody else.** Each command in the terminal has a PTY of its own
   (`effects/shell`). `os.type` goes from the keyboard to the program, only for `Actor::Human`, and
   never on the event bus. The live output is not stored either, only what `shell_done` has.

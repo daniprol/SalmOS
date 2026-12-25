@@ -50,6 +50,27 @@ The two arrows in the taskbar undo and redo one step. Rest the mouse on one to r
 After the agent changed texts, data or the code of an app, its answer has the button **Show changes**
 beside **Undo**. It opens History with the changes of this request.
 
+## Take back one request
+
+**Undo** in the agent box and in [Agents](../get-started/apps.md#agents) takes back everything that the agent and
+its helpers changed for one request. You or other agents may have gone on in the meantime.
+
+- If nothing else happened since then, the desktop goes back in the history, and redo brings all of it again.
+- Otherwise, the history gets one new step, such as *Took back: Saved a.txt*. ++ctrl+z++ takes back this step
+  too, and then the work of the agent is there again.
+
+Later work of somebody else always stays. So some changes of the agent can stay too:
+
+- A file that somebody changed, renamed or deleted afterwards, also when it was another program.
+- An app that somebody used afterwards. But if the agent changed only its code and you changed only its
+  data, the old code comes back and your data stays. The same goes for the other way round.
+- An app whose window is closed now.
+- A window that the agent opened and that somebody used afterwards. It stays open.
+- Files that a command changed when there is no copy of them.
+
+The front window tells you what stayed and why. The list of steps in Agents has it too. What the agent sent to a
+website can't be taken back, and nothing tells you about that.
+
 ## Files that a command changed
 
 When you allow a command that you did not write yourself, SalmOS first copies the files of the workspace
