@@ -7,6 +7,7 @@ use os_core::{ButtonKind, Desktop, TextStyle, Theme, UiNode};
 use super::place::{Inside, Placer};
 use super::popup::{Popup, popup_of};
 use super::size::{bar_height, natural_size, text_lines};
+use super::text_area::editor_text_width;
 use super::window::window_height;
 use super::{Placed, Surface};
 use crate::ui::rect::{Rect, centered};
@@ -141,7 +142,8 @@ fn permission<'a>(
     let UiNode::Permission { id, actor, action, detail } = question else { return Vec::new() };
     let w = PERMISSION_W.min(screen.w - 14);
     let inner_w = w - (i32::from(theme.border) + i32::from(theme.pad)) * 2;
-    let detail_lines = text_lines(theme, detail, TextStyle::Normal, inner_w - 12).len();
+    let text_w = editor_text_width(inner_w, theme);
+    let detail_lines = text_lines(theme, detail, TextStyle::Normal, text_w).len();
     let button = |id: &str, label: &str, kind| UiNode::Button {
         id: id.into(),
         label: label.into(),

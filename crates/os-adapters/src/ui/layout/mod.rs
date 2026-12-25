@@ -20,12 +20,12 @@ use std::ops::Range;
 
 use os_core::UiNode;
 
-pub use place::magic_bar_cap;
+pub use place::{magic_bar_boxes, magic_bar_key};
 pub use popup::Popup;
 pub use rows::RowsPart;
 pub use screen::{ALLOW, DENY, PERMISSION_DETAIL, ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
-pub use size::{bar_height, tab_height, text_look};
+pub use size::{bar_height, key_face, line_height, tab_height, tab_key_width, text_look};
 pub use text_area::TextArea;
 pub use window::{TitleButton, WindowPart};
 

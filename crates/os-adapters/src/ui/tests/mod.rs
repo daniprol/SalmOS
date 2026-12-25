@@ -10,6 +10,7 @@ use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
 mod nasty;
+mod scale;
 
 const W: i32 = 400;
 const H: i32 = 300;
@@ -124,6 +125,24 @@ fn every_part_of_a_window_can_be_hit() {
     assert_eq!(hit(&layout, 46, 100), Some(Hit::Window { window: window() }));
     assert_eq!(hit(&layout, 300, 250), None);
     assert_eq!(widget_at(&layout, 60, 106), Some(key("notes", "tags")));
+}
+
+#[test]
+fn the_mouse_highlights_rows_title_buttons_and_answers() {
+    let mut desktop = desktop_with(vec![notes()]);
+    let mut view = ViewState::default();
+    let layout = layout_desktop(&desktop, &theme("win95"), &view, W, H);
+    hover(&mut view, &layout, hit(&layout, 60, 106).as_ref());
+    assert_eq!((&view.hovered, view.hovered_item), (&Some(key("notes", "tags")), Some(1)));
+    hover(&mut view, &layout, hit(&layout, 250, 38).as_ref());
+    assert_eq!(view.hovered, None);
+    assert_eq!(view.hovered_title, Some(("notes".into(), WindowAction::Close)));
+
+    desktop.permission = Some(question("a.txt"));
+    let layout = layout_desktop(&desktop, &theme("win95"), &view, W, H);
+    let allow = hit_center(&layout, layout.find("q", "allow").unwrap());
+    hover(&mut view, &layout, allow.as_ref());
+    assert_eq!((view.hovered, view.hovered_title), (Some(key("q", "allow")), None));
 }
 
 #[test]

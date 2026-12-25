@@ -5,13 +5,13 @@ use os_core::theme::WindowAction;
 use os_core::{ButtonKind, UiNode};
 
 use super::draw::progress_share;
-use super::font::{LETTER, LINE};
+use super::font::LETTER;
 use super::layout::{Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart};
 use super::rect::Rect;
 
 /// The size of one character in screen pixels.
 const CELL_W: i32 = 6;
-const CELL_H: i32 = LINE;
+const CELL_H: i32 = 11;
 
 pub fn ascii(layout: &ScreenLayout) -> String {
     let mut grid = Grid::new(layout.width, layout.height);
@@ -178,7 +178,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
     let Rect { x, y, .. } = rect;
     match (&*placed.node, &placed.parts) {
         (UiNode::Window { .. } | UiNode::Column { .. } | UiNode::Permission { .. }, _) => {}
-        (UiNode::Row { .. }, Parts::MenuBar) => grid.fill(Rect { h: LINE, ..rect }, ' '),
+        (UiNode::Row { .. }, Parts::MenuBar) => grid.fill(Rect { h: CELL_H, ..rect }, ' '),
         (UiNode::SplitPane { .. }, Parts::Divider(line)) => grid.fill(*line, '|'),
         (UiNode::Group { label, .. }, _) => {
             grid.frame(Rect::new(x, y + 4, rect.w, rect.h - 5), '-');
@@ -243,7 +243,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.sides(rect);
             grid.clip = area.view.intersect(placed.clip);
             for (line, row) in area.lines.iter().zip(0..) {
-                grid.text(area.x + 1, area.y + row * LINE, &area.text[line.clone()]);
+                grid.text(area.x + 1, area.y + row * area.line_h, &area.text[line.clone()]);
             }
             grid.clip = placed.clip;
             draw_scroll(grid, area.scroll.as_ref());

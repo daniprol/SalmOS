@@ -7,14 +7,16 @@ use os_core::{Theme, UiNode};
 use super::rows::{list_rows, radio_boxes, tab_boxes, table_rows};
 use super::scroll::ScrollArea;
 use super::size::{
-    bar_height, fitted_heights, gap_or_default, heights, is_menu_bar, is_tall, is_wide,
-    natural_size, row_sizes, split_widths, tab_height, text_lines, total,
+    bar_height, fitted_heights, gap_or_default, group_top, heights, is_menu_bar, is_tall, is_wide,
+    key_face, magic_bar_pad, natural_size, row_sizes, split_gap, split_widths, tab_page,
+    text_lines, total,
 };
 use super::text_area::TextArea;
 use super::window::{WindowPart, content_top, split_content};
 use super::{Parts, Placed, Surface};
-use crate::ui::font::{Face, LETTER, LINE, text_width};
+use crate::ui::font::{LETTER, text_width};
 use crate::ui::rect::{Rect, centered};
+use crate::ui::themes::is_smooth;
 use crate::ui::view_state::{MAGIC_BAR, ViewState, WINDOW_BODY};
 
 /// What the widgets inside a container have in common.
@@ -66,22 +68,23 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.place_column(children, rect, gap_or_default(*gap, theme), inside);
             }
             UiNode::SplitPane { ratio, left, right } => {
-                let (left_w, right_w) = split_widths(w, *ratio);
-                let divider = Rect::new(x + left_w + 2, y, 1, h);
+                let (left_w, right_w) = split_widths(w, *ratio, theme);
+                let gap = split_gap(theme);
+                let divider = Rect::new(x + left_w + gap / 2, y, 1, h);
                 self.add(node, rect, inside, Parts::Divider(divider));
                 self.place(left, Rect::new(x, y, left_w, h), inside);
-                self.place(right, Rect::new(x + left_w + 5, y, right_w, h), inside);
+                self.place(right, Rect::new(x + left_w + gap, y, right_w, h), inside);
             }
             UiNode::Tabs { labels, children, .. } => {
                 self.add(node, rect, inside, Parts::Options(tab_boxes(rect, labels, theme)));
-                let tab_h = tab_height(theme);
-                let page = Rect::new(x, y + tab_h, w, h - tab_h).inset(pad);
+                let page = tab_page(rect, theme);
                 let on_page = Inside { surface: Surface::Face, ..inside };
                 self.place_column(children, page, i32::from(theme.gap), on_page);
             }
             UiNode::Group { children, .. } => {
                 self.add(node, rect, inside, Parts::None);
-                let content = Rect::new(x + pad, y + LINE + 1, w - pad * 2, h - LINE - pad);
+                let top = group_top(theme);
+                let content = Rect::new(x + pad, y + top, w - pad * 2, h - top - pad + 1);
                 self.place_column(children, content, i32::from(theme.gap), inside);
             }
             UiNode::Scroll { id, children } => {
@@ -98,10 +101,10 @@ impl<'a, 'v> Placer<'a, 'v> {
     /// The clickable and measured parts of a widget without children.
     fn leaf_parts(&self, node: &UiNode, rect: Rect, window: &str) -> Parts {
         let (theme, view) = (self.theme, self.view);
-        let Rect { x, y, w, h } = rect;
-        let face = Face::from(theme.body_font);
         match node {
-            UiNode::Text { content, style } => Parts::Lines(text_lines(theme, content, *style, w)),
+            UiNode::Text { content, style } => {
+                Parts::Lines(text_lines(theme, content, *style, rect.w))
+            }
             UiNode::List { id, items, .. } => {
                 Parts::Rows(list_rows(rect, items.len(), view.scroll_offset(window, id), theme))
             }
@@ -114,18 +117,18 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let caret = view.is_focused(window, id).then_some(view.caret);
                 Parts::TextArea(if *rows > 1 {
                     let offset = view.scroll_offset(window, id);
-                    TextArea::editor(value, face, rect, offset, caret, theme)
+                    TextArea::editor(value, rect, offset, caret, theme)
                 } else {
-                    TextArea::single_line(value, face, rect.inset(2), x + 5, caret)
+                    TextArea::single_line(value, rect, rect.inset(2), caret, theme)
                 })
             }
             UiNode::MagicBar { value, busy, .. } => {
-                let cap = magic_bar_cap(*busy);
-                let text_view =
-                    Rect::new(x + 18, y + 5, w - 28 - text_width(Face::Thin, cap) - 7, h - 7);
+                let (field, key) = magic_bar_boxes(rect, theme, *busy);
+                let left = field.x + 2;
+                let text_view = Rect::new(left, field.y, key.x - 3 - left, field.h);
                 let draft = view.drafts.get(window).unwrap_or(value);
                 let caret = view.is_focused(window, MAGIC_BAR).then_some(view.caret);
-                Parts::TextArea(TextArea::single_line(draft, face, text_view, x + 21, caret))
+                Parts::TextArea(TextArea::single_line(draft, field, text_view, caret, theme))
             }
             _ => Parts::None,
         }
@@ -135,7 +138,13 @@ impl<'a, 'v> Placer<'a, 'v> {
     pub fn place_menu_bar(&mut self, bar: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         self.add(bar, rect, inside, Parts::MenuBar);
         let on_bar = Inside { surface: Surface::MenuBar, ..inside };
-        let (mut left, mut right) = (rect.x + 2, rect.right() - 5);
+        // Every menu has 6 pixels before its label, which then lines up with what is below.
+        let margins = match (is_smooth(self.theme), inside.window.is_empty()) {
+            (false, _) => (2, 5),
+            (true, true) => (4, 10),
+            (true, false) => (i32::from(self.theme.pad) - 6, i32::from(self.theme.pad)),
+        };
+        let (mut left, mut right) = (rect.x + margins.0, rect.right() - margins.1);
         for child in bar.children() {
             if let UiNode::Text { content, .. } = child {
                 let text_w = text_width(self.theme.body_font.into(), content);
@@ -186,13 +195,14 @@ impl<'a, 'v> Placer<'a, 'v> {
         let theme = self.theme;
         let gap = i32::from(theme.gap);
         let bar = ScrollArea::bar_in_field(rect, theme);
-        let content_w = (rect.w - bar.w - 8).max(0);
+        let (inset_x, inset_y) = if is_smooth(theme) { (8, 6) } else { (4, 4) };
+        let content_w = (rect.w - bar.w - inset_x * 2).max(0);
         let heights = heights(children, content_w, theme);
         let content_h = total(&heights, gap);
-        let area = ScrollArea::new(rect, bar, content_h, rect.h - 8, offset, theme);
-        let top = rect.y + 4 - area.offset;
-        let shown = Rect::new(rect.x + 2, rect.y + 2, content_w + 4, rect.h - 4);
-        let content = Rect::new(rect.x + 4, top, content_w, content_h);
+        let area = ScrollArea::new(rect, bar, content_h, rect.h - inset_y * 2, offset, theme);
+        let top = rect.y + inset_y - area.offset;
+        let shown = Rect::new(rect.x + 2, rect.y + 2, content_w + inset_x * 2 - 4, rect.h - 4);
+        let content = Rect::new(rect.x + inset_x, top, content_w, content_h);
         self.add(node, rect, inside, Parts::Scroll(area));
         let in_field =
             Inside { clip: shown.intersect(inside.clip), surface: Surface::Field, ..inside };
@@ -256,8 +266,20 @@ impl<'a, 'v> Placer<'a, 'v> {
 }
 
 /// The word on the key at the end of the magic bar.
-pub fn magic_bar_cap(busy: bool) -> &'static str {
+pub fn magic_bar_key(busy: bool) -> &'static str {
     if busy { "Working" } else { "Enter" }
+}
+
+/// The input of a magic bar, and the key at its end.
+pub fn magic_bar_boxes(bar: Rect, theme: &Theme, busy: bool) -> (Rect, Rect) {
+    let pad = magic_bar_pad(theme);
+    let left = bar.x + pad + 16;
+    let field_w = bar.right() - 4 - pad / 3 - left;
+    let field = Rect::new(left, bar.y + 5 + pad / 2, field_w, bar.h - 7 - pad);
+    let (space, key_h) = if is_smooth(theme) { (6, 12) } else { (7, 10) };
+    let key_w = text_width(key_face(theme), magic_bar_key(busy)) + space;
+    let key_y = field.y + centered(field.h, key_h);
+    (field, Rect::new(field.right() - 3 - key_w, key_y, key_w, key_h))
 }
 
 /// Once a window scrolls there is no reason to squeeze lists and editors, only to stop very long

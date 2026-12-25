@@ -3,7 +3,9 @@
 use std::path::Path;
 
 use os_core::Theme;
-use os_core::theme::{Color, Colors};
+use os_core::theme::{Color, Look, WallpaperKind};
+
+use super::canvas::color::{mix, percent};
 
 /// Text needs at least this much contrast with its background (the WCAG AA level).
 const MIN_CONTRAST: f64 = 4.5;
@@ -35,7 +37,7 @@ impl Themes {
         for path in paths {
             match read_theme(&path) {
                 Ok(theme) => {
-                    for pair in low_contrast(&theme.colors) {
+                    for pair in low_contrast(&theme) {
                         problems.push(format!("{}: hard to read: {pair}", path.display()));
                     }
                     self.add(theme);
@@ -63,14 +65,21 @@ impl Themes {
     }
 }
 
+/// True for the modern themes: antialiased corners and outline fonts.
+pub fn is_smooth(theme: &Theme) -> bool {
+    theme.look == Look::Smooth
+}
+
 fn read_theme(path: &Path) -> Result<Theme, String> {
     let json = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     serde_json::from_str(&json).map_err(|error| error.to_string())
 }
 
-/// The text and background pairs that are too similar to read.
-pub fn low_contrast(colors: &Colors) -> Vec<String> {
-    let pairs = [
+/// The text and background pairs that are too similar to read. On glass and on the wallpaper,
+/// text has to be readable over each of the wallpaper's colors.
+pub fn low_contrast(theme: &Theme) -> Vec<String> {
+    let colors = &theme.colors;
+    let mut pairs = vec![
         ("desktop_text on desktop", colors.desktop_text, colors.desktop),
         ("text on face", colors.text, colors.face),
         ("dim on face", colors.dim, colors.face),
@@ -83,6 +92,21 @@ pub fn low_contrast(colors: &Colors) -> Vec<String> {
         ("agent_text on agent", colors.agent_text, colors.agent),
         ("warn_text on warn", colors.warn_text, colors.warn),
     ];
+    for wall in &theme.wallpaper.colors {
+        // On a checkerboard, labels have a solid ground of their own.
+        if theme.wallpaper.kind != WallpaperKind::Dither {
+            pairs.push(("desktop_text on the wallpaper", colors.desktop_text, *wall));
+        }
+        if theme.glass < 100 {
+            let through = |color: Color| Color(mix(wall.0, color.0, percent(theme.glass)));
+            pairs.extend([
+                ("text on glass", colors.text, through(colors.face)),
+                ("dim on glass", colors.dim, through(colors.face)),
+                ("menu_text on glass", colors.menu_text, through(colors.menu)),
+                ("title_off_text on glass", colors.title_off_text, through(colors.title_off)),
+            ]);
+        }
+    }
     pairs
         .into_iter()
         .map(|(name, text, ground)| (name, contrast(text, ground)))
@@ -91,8 +115,7 @@ pub fn low_contrast(colors: &Colors) -> Vec<String> {
         .collect()
 }
 
-/// From 1 (the same color) to 21 (black on white).
-fn contrast(a: Color, b: Color) -> f64 {
+pub fn contrast(a: Color, b: Color) -> f64 {
     let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
@@ -114,7 +137,7 @@ mod tests {
         let themes = Themes::built_in();
         assert_eq!(themes.all().len(), 17);
         for theme in themes.all() {
-            assert_eq!(low_contrast(&theme.colors), Vec::<String>::new(), "{}", theme.id);
+            assert_eq!(low_contrast(theme), Vec::<String>::new(), "{}", theme.id);
         }
     }
 

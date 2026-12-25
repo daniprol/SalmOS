@@ -5,8 +5,10 @@ use std::ops::Range;
 use os_core::Theme;
 
 use super::scroll::ScrollArea;
-use crate::ui::font::{Face, LETTER, LINE, glyph, text_width, wrap};
+use super::size::line_height;
+use crate::ui::font::{Face, LETTER, advance, text_length, wrap};
 use crate::ui::rect::{Rect, centered};
+use crate::ui::themes::is_smooth;
 use crate::ui::view_state::Caret;
 
 const CARET_H: i32 = 10;
@@ -20,6 +22,7 @@ pub struct TextArea {
     /// The top left corner of the first line, after scrolling.
     pub x: i32,
     pub y: i32,
+    pub line_h: i32,
     /// Byte ranges of `text`.
     pub lines: Vec<Range<usize>>,
     /// Only in the focused input.
@@ -30,21 +33,23 @@ pub struct TextArea {
 }
 
 impl TextArea {
-    /// One line. A long text moves left so that the caret stays in view.
+    /// One line in the sunken box `field`, of which `view` is free for text. A long text moves
+    /// left so that the caret stays in view.
     pub fn single_line(
         text: &str,
-        face: Face,
+        field: Rect,
         view: Rect,
-        text_x: i32,
         caret: Option<Caret>,
+        theme: &Theme,
     ) -> Self {
         let whole = 0..text.len();
         let mut area = TextArea {
             text: text.to_string(),
-            face,
+            face: theme.body_font.into(),
             view,
-            x: text_x,
+            x: field.x + text_inset(theme).0,
             y: view.y + centered(view.h, LETTER),
+            line_h: line_height(theme),
             lines: vec![whole],
             caret: None,
             selection: 0..0,
@@ -63,29 +68,32 @@ impl TextArea {
     /// unless the wheel moved it away.
     pub fn editor(
         text: &str,
-        face: Face,
         field: Rect,
         offset: i32,
         caret: Option<Caret>,
         theme: &Theme,
     ) -> Self {
+        let (face, line_h) = (Face::from(theme.body_font), line_height(theme));
+        let (inset_x, inset_y) = text_inset(theme);
         let visible_h = field.h - 7;
+        let text_w = editor_text_width(field.w, theme);
         let mut view = field.inset(2);
-        let mut lines = wrap(face, text, field.w - 12);
+        let mut lines = wrap(face, text, text_w);
         let mut bar = None;
-        if lines.len() as i32 * LINE > visible_h {
+        if lines.len() as i32 * line_h > visible_h {
             let place = ScrollArea::bar_in_field(field, theme);
-            lines = wrap(face, text, field.w - 12 - place.w);
+            lines = wrap(face, text, text_w - place.w);
             view.w = (view.w - place.w).max(0);
             bar = Some(place);
         }
-        let content_h = lines.len() as i32 * LINE;
+        let content_h = lines.len() as i32 * line_h;
         let mut area = TextArea {
             text: text.to_string(),
             face,
             view,
-            x: field.x + 5,
-            y: field.y + 5,
+            x: field.x + inset_x,
+            y: field.y + inset_y,
+            line_h,
             lines,
             caret: None,
             selection: 0..0,
@@ -99,7 +107,7 @@ impl TextArea {
             && !caret.scrolled_away
         {
             let line_top = place.y + 1 - area.y;
-            offset = offset.min(line_top).max(line_top + LINE - visible_h);
+            offset = offset.min(line_top).max(line_top + line_h - visible_h);
         }
         let scroll = ScrollArea::new(field, bar, content_h, visible_h, offset, theme);
         area.y -= scroll.offset;
@@ -118,10 +126,20 @@ impl TextArea {
         let line = self.lines[row].clone();
         let before = &self.text[line.start..at.min(line.end)];
         // In the gap between two letters, or a little to the right of the last one.
-        let nudge = if at >= line.end && !before.is_empty() { 1 } else { -1 };
+        let nudge = match (before.is_empty(), self.face.is_outline()) {
+            (true, _) => -1,
+            (false, true) => 0,
+            (false, false) => {
+                if at >= line.end {
+                    1
+                } else {
+                    -1
+                }
+            }
+        };
         self.caret = Some(Rect::new(
-            self.x + text_width(self.face, before) + nudge,
-            self.y + row as i32 * LINE - 1,
+            self.x + text_length(self.face, before).round() as i32 + nudge,
+            self.y + row as i32 * self.line_h - 1,
             1,
             CARET_H,
         ));
@@ -132,16 +150,16 @@ impl TextArea {
     }
 
     /// The caret position closest to a point: for clicks, for dragging a selection, and for the
-    /// up and down keys (one [`LINE`] above or below the caret).
+    /// up and down keys (one `line_h` above or below the caret).
     pub fn position_at(&self, x: i32, y: i32) -> usize {
         let last = self.lines.len() as i32 - 1;
-        let row = (y - self.y).div_euclid(LINE).clamp(0, last.max(0));
+        let row = (y - self.y).div_euclid(self.line_h).clamp(0, last.max(0));
         let Some(line) = self.lines.get(row as usize) else { return 0 };
-        let mut letter_x = self.x;
+        let mut letter_x = self.x as f32;
         let mut position = self.text[..line.start].chars().count();
         for ch in self.text[line.clone()].chars() {
-            let advance = glyph(self.face, ch).advance;
-            if x < letter_x + advance / 2 {
+            let advance = advance(self.face, ch);
+            if (x as f32) < letter_x + advance / 2.0 {
                 break;
             }
             letter_x += advance;
@@ -151,50 +169,76 @@ impl TextArea {
     }
 }
 
+/// The width of the lines in an editor that is `width` pixels wide and does not scroll.
+pub fn editor_text_width(width: i32, theme: &Theme) -> i32 {
+    width - text_inset(theme).0 * 2 - 2
+}
+
+/// The space between the edge of an input and its text.
+fn text_inset(theme: &Theme) -> (i32, i32) {
+    if is_smooth(theme) { (7, 6) } else { (5, 5) }
+}
+
 #[cfg(test)]
 mod tests {
+    use os_core::theme::Font;
+
     use super::*;
     use crate::ui::Themes;
 
-    fn editor(text: &str, h: i32, position: usize) -> TextArea {
-        let caret = Some(Caret { position, anchor: position, scrolled_away: false });
+    /// A theme with a pixel font of even width, and one with an outline font.
+    fn mono_and_sans() -> [Theme; 2] {
         let themes = Themes::built_in();
-        let field = Rect::new(0, 0, 100, h);
-        TextArea::editor(text, Face::Mono, field, 0, caret, themes.find("win95"))
+        let mut mono = themes.find("win95").clone();
+        mono.body_font = Font::Cell;
+        [mono, themes.find("salmon").clone()]
+    }
+
+    fn caret(position: usize) -> Option<Caret> {
+        Some(Caret { position, anchor: position, scrolled_away: false })
     }
 
     #[test]
     fn clicking_where_the_caret_is_gives_its_position_back() {
         let text = "one two three four\nfívé\n\nsix";
-        for position in 0..=text.chars().count() {
-            let area = editor(text, 100, position);
-            let caret = area.caret.unwrap();
-            assert_eq!(area.position_at(caret.x, caret.y + 5), position, "at {position}");
+        for theme in mono_and_sans() {
+            let field = Rect::new(0, 0, 130, 100);
+            for position in 0..=text.chars().count() {
+                let area = TextArea::editor(text, field, 0, caret(position), &theme);
+                let caret = area.caret.unwrap();
+                assert_eq!(area.position_at(caret.x, caret.y + 5), position, "at {position}");
+            }
         }
     }
 
     #[test]
     fn a_long_line_moves_left_to_show_the_caret() {
-        let view = Rect::new(0, 0, 60, 14);
-        let caret = |position| Some(Caret { position, ..Caret::default() });
+        let field = Rect::new(0, 0, 64, 18);
         let text = "a line that is much too long";
-        let end = TextArea::single_line(text, Face::Mono, view, 3, caret(99));
-        assert!(end.x < 0);
-        assert!(view.contains(end.caret.unwrap().x, 5));
-        assert_eq!(TextArea::single_line(text, Face::Mono, view, 3, caret(0)).x, 3);
+        for theme in mono_and_sans() {
+            let line = |position| {
+                TextArea::single_line(text, field, field.inset(2), caret(position), &theme)
+            };
+            let end = line(99);
+            assert!(end.x < 0);
+            assert!(end.view.contains(end.caret.unwrap().x, 5));
+            assert_eq!(line(0).x, text_inset(&theme).0);
+        }
     }
 
     #[test]
     fn an_editor_scrolls_to_the_caret_until_the_wheel_is_used() {
         let text = "1\n2\n3\n4\n5\n6\n7\n8";
-        let area = editor(text, 40, 99);
-        assert!(area.view.contains(area.caret.unwrap().x, area.caret.unwrap().bottom() - 1));
-        assert_eq!(area.scroll.unwrap().offset, 8 * LINE - 33);
-
-        let caret = Some(Caret { position: 99, anchor: 99, scrolled_away: true });
         let field = Rect::new(0, 0, 100, 40);
-        let themes = Themes::built_in();
-        let area = TextArea::editor(text, Face::Mono, field, 5, caret, themes.find("win95"));
-        assert_eq!(area.scroll.unwrap().offset, 5);
+        for theme in mono_and_sans() {
+            let area = TextArea::editor(text, field, 0, caret(99), &theme);
+            let end = area.caret.unwrap();
+            assert!(area.view.contains(end.x, end.bottom() - 1));
+            assert_eq!(area.scroll.unwrap().offset, 8 * i32::from(theme.line_h) - 33);
+
+            let away = Some(Caret { position: 99, anchor: 99, scrolled_away: true });
+            let area = TextArea::editor(text, field, 5, away, &theme);
+            assert_eq!(area.scroll.unwrap().offset, 5);
+        }
     }
 }

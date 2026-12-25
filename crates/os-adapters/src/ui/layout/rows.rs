@@ -7,6 +7,7 @@ use super::scroll::ScrollArea;
 use super::size::{row_height, tab_height};
 use crate::ui::font::{Face, text_width};
 use crate::ui::rect::Rect;
+use crate::ui::themes::is_smooth;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RowsPart {
@@ -111,6 +112,7 @@ fn columns(headers: &[String], rows: &[Vec<String>], view: Rect, theme: &Theme) 
 /// One box per tab.
 pub fn tab_boxes(rect: Rect, labels: &[String], theme: &Theme) -> Vec<Rect> {
     let between = match theme.bevel {
+        _ if is_smooth(theme) => 0,
         Bevel::Flat => 1,
         Bevel::Drop => 2,
         Bevel::Thick | Bevel::Boxed => 0,

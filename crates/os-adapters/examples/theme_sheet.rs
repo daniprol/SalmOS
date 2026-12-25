@@ -1,15 +1,18 @@
-//! Draws three sample screens in every theme, to look at themes without starting the OS:
+//! Draws four sample screens in every theme, to look at themes without starting the OS:
 //!
 //! ```bash
-//! cargo run -p os-adapters --example theme_sheet -- /tmp/themes
+//! cargo run -p os-adapters --example theme_sheet -- /tmp/themes 2
 //! ```
 //!
-//! The folder gets one PNG per screen and theme, and each screen's widget tree as JSON.
+//! The folder gets one PNG per screen and theme, and each screen's widget tree as JSON. The
+//! second argument is the number of screen pixels per logical pixel, 2 when it is left out.
 
 use std::error::Error;
 use std::path::PathBuf;
 
+use os_adapters::ui::view_state::{Caret, ViewState};
 use os_adapters::ui::{HeadlessRenderer, Themes, WidgetKey};
+use os_core::theme::WindowAction;
 use os_core::{Desktop, Renderer, UiNode};
 use serde_json::{Value, json};
 
@@ -17,27 +20,50 @@ const WIDTH: i32 = 640;
 const HEIGHT: i32 = 400;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let folder = PathBuf::from(std::env::args().nth(1).ok_or("usage: theme_sheet <folder>")?);
+    let mut arguments = std::env::args().skip(1);
+    let folder = PathBuf::from(arguments.next().ok_or("usage: theme_sheet <folder> [scale]")?);
+    let scale = arguments.next().map_or(Ok(2), |scale| scale.parse())?;
     std::fs::create_dir_all(&folder)?;
 
+    let menu_open = ViewState {
+        open: Some(WidgetKey::new("", "file")),
+        popup_item: Some(1),
+        ..ViewState::default()
+    };
+    let screens = [
+        ("desktop", desktop(false)?, ViewState::default()),
+        ("widgets", widgets()?, menu_open),
+        ("permission", desktop(true)?, ViewState::default()),
+        ("in_use", desktop(false)?, in_use()),
+    ];
     let themes = Themes::built_in();
     let mut renderer = HeadlessRenderer::new(themes.clone(), WIDTH, HEIGHT);
-    for (name, mut desktop) in
-        [("desktop", desktop(false)?), ("widgets", widgets()?), ("permission", desktop(true)?)]
-    {
-        std::fs::write(
-            folder.join(format!("{name}.json")),
-            serde_json::to_string_pretty(&desktop)?,
-        )?;
-        renderer.view.open = (name == "widgets").then(|| WidgetKey::new("", "file"));
+    for (name, mut desktop, view) in screens {
+        let tree = serde_json::to_string_pretty(&desktop)?;
+        std::fs::write(folder.join(format!("{name}.json")), tree)?;
+        renderer.view = view;
         for theme in themes.all() {
             desktop.theme = theme.id.clone();
             renderer.render(&desktop)?;
-            renderer.screenshot(&folder.join(format!("{name}-{}.png", theme.id)), 1)?;
+            renderer.screenshot(&folder.join(format!("{name}-{}.png", theme.id)), scale)?;
         }
     }
     println!("{}", folder.display());
     Ok(())
+}
+
+/// Text being selected, a button held down, and the mouse over a row and a title button.
+fn in_use() -> ViewState {
+    ViewState {
+        focus: Some(WidgetKey::new("notes", "body")),
+        caret: Caret { position: 33, anchor: 8, scrolled_away: false },
+        pressed: Some(WidgetKey::new("notes", "save")),
+        hovered: Some(WidgetKey::new("files", "files")),
+        hovered_item: Some(1),
+        hovered_title: Some(("files".into(), WindowAction::Close)),
+        pointed: Some(WidgetKey::new("term", "tscroll")),
+        ..ViewState::default()
+    }
 }
 
 fn node(tree: Value) -> Result<UiNode, serde_json::Error> {

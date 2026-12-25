@@ -2,24 +2,27 @@
 //!
 //! - [`shapes`]: raised and sunken boxes, scroll bars.
 //! - [`window`]: frames and title bars.
-//! - [`containers`], [`content`], [`controls`], [`rows`]: one small function per widget.
+//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`rows`]: one small function per widget.
+//! - [`smooth`]: what Smooth themes draw differently.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
 
+mod buttons;
 mod containers;
 mod content;
-mod controls;
+mod inputs;
 mod overlay;
 mod rows;
 mod shapes;
+mod smooth;
 mod window;
 
 pub use content::progress_share;
 use os_core::theme::Color;
-use os_core::theme::WallpaperKind;
 use os_core::{Desktop, Theme, UiNode};
 
 use super::canvas::Canvas;
 use super::layout::{ALLOW, DENY, Placed, ScreenLayout, Surface, layout_desktop};
+use super::themes::is_smooth;
 use super::view_state::{ViewState, WidgetKey};
 
 /// Draws a desktop from scratch, filling the whole canvas.
@@ -31,12 +34,7 @@ pub fn paint(desktop: &Desktop, theme: &Theme, view: &ViewState, canvas: &mut Ca
 /// Like [`paint`], for callers that also need the layout.
 pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canvas: &mut Canvas) {
     let screen = canvas.bounds();
-    canvas.set_clip(screen);
-    if theme.wallpaper.kind == WallpaperKind::Dither {
-        canvas.dither(screen, theme.colors.desktop, theme.colors.desktop_alt);
-    } else {
-        canvas.rect(screen, theme.colors.desktop);
-    }
+    canvas.begin(theme);
     draw_all(canvas, theme, view, &layout.icons, false);
     for boxes in &layout.windows {
         let Some(frame) = boxes.first() else { continue };
@@ -50,6 +48,8 @@ pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canv
     if !layout.permission.is_empty() {
         canvas.set_clip(screen);
         canvas.dim(screen);
+        // Nothing shows through the question.
+        let theme = &Theme { glass: 100, ..theme.clone() };
         // The hazard band replaces the separator.
         let is_drawn = |placed: &&Placed| !matches!(&*placed.node, UiNode::Separator);
         let boxes = layout.permission.iter().filter(is_drawn);
@@ -89,7 +89,12 @@ fn draw_all<'l, 'a: 'l>(
         if let (Some(id), Some(pointed)) = (placed.id(), &view.pointed)
             && pointed.is(placed.window, id)
         {
-            canvas.dotted(placed.rect.inset(-2), theme.colors.agent);
+            let around = placed.rect.inset(-2);
+            if is_smooth(theme) {
+                canvas.dashed_ring(around, smooth::field_radius(theme), 1.5, theme.colors.agent);
+            } else {
+                canvas.dotted(around, theme.colors.agent);
+            }
         }
     }
 }
@@ -102,7 +107,7 @@ fn draw_widget(
     active: bool,
 ) {
     match &*placed.node {
-        UiNode::Window { .. } => window::window(canvas, theme, placed, active),
+        UiNode::Window { .. } => window::window(canvas, theme, view, placed, active),
         UiNode::Row { .. } => containers::menu_bar(canvas, theme, placed),
         UiNode::SplitPane { .. } => containers::split_pane(canvas, theme, placed),
         UiNode::Group { label, .. } => containers::group(canvas, theme, placed, label),
@@ -124,23 +129,25 @@ fn draw_widget(
         }
 
         UiNode::Button { label, kind, disabled, .. } => {
-            controls::button(canvas, theme, view, placed, label, *kind, *disabled);
+            buttons::button(canvas, theme, view, placed, label, *kind, *disabled);
         }
-        UiNode::Input { placeholder, .. } => controls::input(canvas, theme, placed, placeholder),
+        UiNode::Input { placeholder, .. } => {
+            inputs::input(canvas, theme, view, placed, placeholder);
+        }
         UiNode::MagicBar { hint, busy, .. } => {
-            controls::magic_bar(canvas, theme, placed, hint, *busy);
+            inputs::magic_bar(canvas, theme, view, placed, hint, *busy);
         }
         UiNode::Checkbox { label, checked, .. } => {
-            controls::checkbox(canvas, theme, view, placed, label, *checked);
+            buttons::checkbox(canvas, theme, view, placed, label, *checked);
         }
         UiNode::Radio { options, selected_index, .. } => {
-            controls::radio(canvas, theme, view, placed, options, *selected_index);
+            buttons::radio(canvas, theme, view, placed, options, *selected_index);
         }
         UiNode::Select { options, selected_index, .. } => {
             let chosen = options.get(*selected_index).map_or("", String::as_str);
-            controls::select(canvas, theme, view, placed, chosen);
+            inputs::select(canvas, theme, view, placed, chosen);
         }
-        UiNode::Menu { label, .. } => controls::menu(canvas, theme, view, placed, label),
+        UiNode::Menu { label, .. } => inputs::menu(canvas, theme, view, placed, label),
         UiNode::List { items, selected_index, .. } => {
             rows::list(canvas, theme, view, placed, items, *selected_index);
         }
@@ -149,6 +156,18 @@ fn draw_widget(
         }
         UiNode::Column { .. } | UiNode::Permission { .. } => {}
     }
+}
+
+fn is_focused(view: &ViewState, placed: &Placed) -> bool {
+    placed.id().is_some_and(|id| view.is_focused(placed.window, id))
+}
+
+fn is_hovered(view: &ViewState, placed: &Placed) -> bool {
+    placed.id().is_some_and(|id| view.is_hovered(placed.window, id))
+}
+
+fn is_pressed(view: &ViewState, placed: &Placed) -> bool {
+    placed.id().is_some_and(|id| view.is_pressed(placed.window, id))
 }
 
 /// The color of plain text on a surface.

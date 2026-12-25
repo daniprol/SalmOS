@@ -49,11 +49,11 @@ impl HeadlessRenderer {
         Ok(serde_json::to_string_pretty(&self.desktop)?)
     }
 
-    /// A PNG picture, with every logical pixel `scale` times as large.
+    /// A PNG picture, drawn with `scale` screen pixels per logical pixel.
     pub fn png(&self, scale: u32) -> Result<Vec<u8>, OsError> {
-        let mut canvas = Canvas::new(self.width, self.height);
+        let mut canvas = Canvas::with_scale(self.width, self.height, scale);
         paint(&self.desktop, self.themes.find(&self.desktop.theme), &self.view, &mut canvas);
-        canvas.to_png(scale)
+        canvas.to_png()
     }
 
     pub fn screenshot(&self, path: &Path, scale: u32) -> Result<(), OsError> {
