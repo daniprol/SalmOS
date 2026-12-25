@@ -7,7 +7,7 @@ use os_core::{Desktop, UiNode};
 
 use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
-use crate::ui::view_state::{Caret, WidgetKey};
+use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The permission question on the screen.
 pub struct Question {
@@ -61,7 +61,7 @@ impl Controller {
     /// write: in the first empty input, at the start of the text editor, or in the first input. Not
     /// when the person is pointing at something in it: then the space bar leads to the magic bar.
     fn follow_front_window(&mut self, desktop: &Desktop) {
-        if self.question.is_some() || self.front == desktop.focused {
+        if self.question.is_some() || self.view.is_asking() || self.front == desktop.focused {
             return;
         }
         self.front = desktop.focused.clone();
@@ -88,14 +88,20 @@ impl Controller {
             &mut view.open,
             &mut view.pointed,
         ] {
-            key.take_if(|key| question != Some(&key.window) && find::node(desktop, key).is_none());
+            key.take_if(|key| {
+                question != Some(&key.window)
+                    && *key != WidgetKey::desktop_bar()
+                    && find::node(desktop, key).is_none()
+            });
         }
         // A window that was just minimized may still be in the desktop for a moment.
         self.minimized.retain(|id, since_ms| {
             find::window(desktop, id).is_none() || now_ms < *since_ms + PATIENCE_MS
         });
         let is_open = |id: &str| {
-            id.is_empty() || find::window(desktop, id).is_some() || self.minimized.contains_key(id)
+            ["", DESKTOP].contains(&id)
+                || find::window(desktop, id).is_some()
+                || self.minimized.contains_key(id)
         };
         view.drafts.retain(|window, _| is_open(window));
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));

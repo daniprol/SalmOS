@@ -45,6 +45,10 @@ impl Controller {
         if self.view.pointed.take().is_some() {
             return None;
         }
+        if self.view.is_asking() {
+            self.stop_asking();
+            return None;
+        }
         let front = find::front_window(scene.desktop)?;
         if last_ghost(front) == Some("os.accept_ghost") {
             return Some(os_message(front.id()?, "os.dismiss_ghost", json!({})));

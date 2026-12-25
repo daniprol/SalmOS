@@ -1,5 +1,6 @@
 //! A person at a small desktop. The tests say what they do and look at the messages.
 
+mod asking;
 mod follow;
 mod keys;
 mod mouse;
@@ -35,7 +36,8 @@ fn window(id: &str, rect: [i32; 4], children: Value) -> UiNode {
 
 fn person(windows: Vec<UiNode>) -> Person {
     let bar = json!({ "type": "row", "children": [
-        { "type": "menu", "id": "system", "label": "System", "items": ["About", "-", "Quit"] },
+        { "type": "menu", "id": "system", "label": "System",
+          "items": ["About", "-", "Quit", "Ask the agent"] },
         { "type": "menu", "id": "theme", "label": "Theme", "items": ["Win95", "BeOS"] }
     ] });
     let icon = |app: &str| {

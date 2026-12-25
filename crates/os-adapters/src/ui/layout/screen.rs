@@ -11,7 +11,7 @@ use super::text_area::editor_text_width;
 use super::window::window_height;
 use super::{Placed, Surface};
 use crate::ui::rect::{Rect, centered};
-use crate::ui::view_state::ViewState;
+use crate::ui::view_state::{DESKTOP, ViewState};
 
 /// For a window that does not say how wide it is.
 const WINDOW_W: i32 = 320;
@@ -19,15 +19,23 @@ const WINDOW_W: i32 = 320;
 const FAR: i32 = 20_000;
 const PERMISSION_W: i32 = 250;
 
+/// The magic bar of the desktop: quiet at the bottom, and wide while a person writes in it.
+const ASK_W: i32 = 210;
+const ASK_W_OPEN: i32 = 400;
+
 /// Every box on the screen, from back to front in the order of the fields.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenLayout<'a> {
     pub width: i32,
     pub height: i32,
+    /// The desktop icons, and the magic bar of the desktop while it is closed and no window is in
+    /// its place.
     pub icons: Vec<Placed<'a>>,
     /// One list per window. The first box is the window itself.
     pub windows: Vec<Vec<Placed<'a>>>,
     pub bar: Vec<Placed<'a>>,
+    /// The magic bar of the desktop while it is open.
+    pub asking: Vec<Placed<'a>>,
     /// The permission question, when there is one: a window too. It blocks everything else.
     pub permission: Vec<Placed<'a>>,
     pub popup: Option<Popup>,
@@ -38,7 +46,12 @@ pub struct ScreenLayout<'a> {
 impl<'a> ScreenLayout<'a> {
     pub fn all(&self) -> impl Iterator<Item = &Placed<'a>> {
         let windows = self.windows.iter().flatten();
-        self.icons.iter().chain(windows).chain(&self.bar).chain(&self.permission)
+        self.icons
+            .iter()
+            .chain(windows)
+            .chain(&self.bar)
+            .chain(&self.asking)
+            .chain(&self.permission)
     }
 
     /// Where a widget is.
@@ -61,10 +74,25 @@ pub fn layout_desktop<'a>(
         icons: icons(&desktop.icons, theme, view, screen),
         windows: desktop.windows.iter().map(|node| window(node, theme, view, screen)).collect(),
         bar: Vec::new(),
+        asking: Vec::new(),
         permission: Vec::new(),
         popup: None,
         focused: desktop.focused.as_deref(),
     };
+    let ask = desktop_bar(theme, view, screen);
+    // While it is closed, it makes room for windows.
+    let is_free = |bar: &Placed| {
+        let mut frames = layout.windows.iter().filter_map(|boxes| boxes.first());
+        frames.all(|frame| {
+            let both = frame.rect.intersect(bar.rect);
+            both.w == 0 || both.h == 0
+        })
+    };
+    if view.is_asking() {
+        layout.asking = ask;
+    } else if ask.iter().all(is_free) {
+        layout.icons.extend(ask);
+    }
     if let Some(bar) = &desktop.bar {
         let mut placer = Placer::new(theme, view);
         let on_desktop = Inside { window: "", clip: screen, surface: Surface::Desktop };
@@ -79,6 +107,28 @@ pub fn layout_desktop<'a>(
             .and_then(|owner| popup_of(owner, view, theme, screen));
     }
     layout
+}
+
+fn desktop_bar<'a>(theme: &Theme, view: &ViewState, screen: Rect) -> Vec<Placed<'a>> {
+    let hint = if view.is_asking() { "Ask the agent for anything" } else { "Ask the agent" };
+    let node = UiNode::MagicBar { value: String::new(), hint: hint.into(), busy: false };
+    let h = natural_size(&node, screen.w, theme).h;
+    let (w, h, y) = if view.is_asking() {
+        (ASK_W_OPEN, h + 8, screen.h * 3 / 10)
+    } else {
+        (ASK_W, h, screen.h - h - 10)
+    };
+    let w = w.min(screen.w - 20);
+    let mut placer = Placer::new(theme, view);
+    let inside = Inside { window: DESKTOP, clip: screen, surface: Surface::Desktop };
+    placer.place(&node, Rect::new(centered(screen.w, w), y, w, h), inside);
+    placer.placed.into_iter().map(|placed| owned(placed, DESKTOP)).collect()
+}
+
+/// A widget that is not in the desktop, because the OS made it for this picture.
+fn owned<'a>(placed: Placed, window: &'a str) -> Placed<'a> {
+    let Placed { node, rect, clip, surface, parts, .. } = placed;
+    Placed { node: Cow::Owned(node.into_owned()), rect, clip, window, surface, parts }
 }
 
 /// Icons fill the screen in columns from the top left, below the menu bar.
@@ -189,15 +239,7 @@ fn permission<'a>(
     let mut placer = Placer::new(theme, view);
     let inside = Inside { window: id, clip: screen, surface: Surface::Face };
     placer.place_window(&node, rect, inside, true);
-    let owned = |placed: Placed<'_>| Placed {
-        node: Cow::Owned(placed.node.into_owned()),
-        rect: placed.rect,
-        clip: placed.clip,
-        window: id.as_str(),
-        surface: placed.surface,
-        parts: placed.parts,
-    };
-    placer.placed.into_iter().map(owned).collect()
+    placer.placed.into_iter().map(|placed| owned(placed, id)).collect()
 }
 
 /// The widget ids inside the permission question. The window id is the id of the question.

@@ -89,6 +89,9 @@ impl Controller {
             self.view.focus = None;
             return Vec::new();
         };
+        if self.view.is_asking() && find::key_of(&hit) != Some(&WidgetKey::desktop_bar()) {
+            self.stop_asking();
+        }
         let mut messages = bring_to_front(&hit, scene);
         messages.extend(self.press_on(hit, is_double, mods, scene));
         messages
@@ -208,9 +211,9 @@ impl Controller {
 
     fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
         match hit {
-            Some(Hit::PopupItem { owner, index }) => {
+            Some(Hit::PopupItem { index, .. }) => {
                 self.close_popup();
-                Some(message(scene.desktop, &owner, Interaction::Pick(index)))
+                self.choose(scene.layout.popup.as_ref()?, index, scene)
             }
             // On the menu itself or on a dividing line.
             Some(Hit::Opener(_) | Hit::Blocked) => None,

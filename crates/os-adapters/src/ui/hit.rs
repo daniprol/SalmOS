@@ -163,6 +163,9 @@ fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l 
     if !layout.permission.is_empty() {
         return Some(&layout.permission);
     }
+    if layout.asking.iter().any(|bar| bar.rect.contains(x, y)) {
+        return Some(&layout.asking);
+    }
     if layout.bar.first().is_some_and(|bar| bar.rect.contains(x, y)) {
         return Some(&layout.bar);
     }

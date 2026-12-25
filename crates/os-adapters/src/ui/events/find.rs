@@ -5,7 +5,7 @@ use os_core::{Desktop, UiNode};
 
 use crate::ui::hit::Hit;
 use crate::ui::layout::{Parts, Placed, ScreenLayout};
-use crate::ui::view_state::{MAGIC_BAR, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{DESKTOP, MAGIC_BAR, WINDOW_BODY, WidgetKey};
 
 pub fn window<'d>(desktop: &'d Desktop, id: &str) -> Option<&'d UiNode> {
     desktop.windows.iter().find(|window| window.id() == Some(id))
@@ -84,7 +84,9 @@ pub fn window_of(hit: &Hit) -> Option<&str> {
         | Hit::ResizeCorner { window }
         | Hit::Window { window } => Some(window),
         Hit::ScrollBar { key, .. } => Some(&key.window),
-        _ => key_of(hit).map(|key| key.window.as_str()).filter(|window| !window.is_empty()),
+        _ => key_of(hit)
+            .map(|key| key.window.as_str())
+            .filter(|window| !window.is_empty() && *window != DESKTOP),
     }
 }
 

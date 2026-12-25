@@ -45,6 +45,7 @@ pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canv
         draw_all(canvas, theme, view, boxes, layout.focused == Some(frame.window));
     }
     draw_all(canvas, theme, view, &layout.bar, false);
+    draw_all(canvas, theme, view, &layout.asking, false);
     if !layout.permission.is_empty() {
         canvas.set_clip(screen);
         canvas.dim(screen);

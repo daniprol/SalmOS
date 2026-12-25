@@ -214,6 +214,11 @@ pub enum IconName {
     Question,
 }
 
+/// A menu item with this label sends nothing. The renderer opens the magic bar of the desktop, for
+/// requests that are about no window. Only a renderer can: like an open menu, it is no part of the
+/// tree.
+pub const ASK_THE_AGENT: &str = "Ask the agent";
+
 fn one() -> u16 {
     1
 }

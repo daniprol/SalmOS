@@ -38,15 +38,13 @@ use os_core::{Actor, Desktop, Interaction, Message};
 use serde_json::Value;
 
 use super::layout::ScreenLayout;
-use super::view_state::{ViewState, WidgetKey};
+use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use follow::{Dropped, Question};
 use mouse::{Click, Press};
 use typing::Typed;
 
 /// The `window_id` of messages from the menu bar.
 const BAR_ID: &str = "os_bar";
-/// The `window_id` of messages that are about no window.
-const DESKTOP_ID: &str = "desktop";
 /// How long our own view of something wins over the desktop's, while we wait for a host far away
 /// to agree.
 const PATIENCE_MS: u64 = 1000;
@@ -191,6 +189,12 @@ impl Controller {
         self.view.caret = typing::caret_at_end();
     }
 
+    /// Closes the magic bar of the desktop. The front window gets the keyboard as if it was new.
+    fn stop_asking(&mut self) {
+        self.view.focus = None;
+        self.front = None;
+    }
+
     fn close_popup(&mut self) {
         self.view.open = None;
         self.view.popup_item = None;
@@ -202,7 +206,7 @@ fn message(desktop: &Desktop, key: &WidgetKey, interaction: Interaction) -> Mess
     let window_id = if !key.window.is_empty() {
         &key.window
     } else if desktop.icons.iter().any(|icon| icon.id() == Some(&key.widget)) {
-        DESKTOP_ID
+        DESKTOP
     } else {
         BAR_ID
     };

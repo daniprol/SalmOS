@@ -12,7 +12,7 @@ use serde_json::json;
 use super::text::TextEdit;
 use super::{Controller, Key, Mods, PATIENCE_MS, Scene, find, message, os_message};
 use crate::ui::layout::{Parts, TextArea};
-use crate::ui::view_state::{Caret, MAGIC_BAR, WidgetKey};
+use crate::ui::view_state::{Caret, DESKTOP, MAGIC_BAR, WidgetKey};
 
 /// The text of an input that is ahead of the desktop.
 pub struct Typed {
@@ -84,6 +84,10 @@ impl Controller {
     /// Where typing goes now. `None` when something else than a text has the focus.
     pub(super) fn focused_field(&self, desktop: &Desktop) -> Option<Field> {
         let key = self.view.focus.clone()?;
+        if key == WidgetKey::desktop_bar() {
+            let text = self.view.drafts.get(DESKTOP).cloned().unwrap_or_default();
+            return Some(Field { key, text, kind: FieldKind::MagicBar { busy: false } });
+        }
         let (text, kind) = match find::node(desktop, &key)? {
             UiNode::MagicBar { busy, .. } => {
                 let draft = self.view.drafts.get(&key.window).cloned();
@@ -236,6 +240,9 @@ impl Controller {
                 self.view.drafts.remove(window);
                 self.cleared_draft = None;
                 self.view.caret = Caret::default();
+                if window == DESKTOP {
+                    self.stop_asking();
+                }
                 vec![os_message(window, "os.ask", payload)]
             }
             _ => {
