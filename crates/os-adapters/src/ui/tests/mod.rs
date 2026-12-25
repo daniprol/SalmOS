@@ -233,6 +233,22 @@ fn the_question_dims_the_desktop_and_has_a_hazard_band() {
 }
 
 #[test]
+fn an_empty_checkbox_is_visible_inside_a_scroll() {
+    let children = json!([{ "type": "scroll", "id": "s", "children": [
+        { "type": "checkbox", "id": "c", "label": "Done", "checked": false }
+    ] }]);
+    let desktop = desktop_with(vec![window("w", [0, 0, 200, 100], children)]);
+    for theme in Themes::built_in().all() {
+        let mut canvas = Canvas::new(W, H);
+        paint(&desktop, theme, &ViewState::default(), &mut canvas);
+        let layout = layout_desktop(&desktop, theme, &ViewState::default(), W, H);
+        let rect = layout.find("w", "c").unwrap().rect;
+        let edge = (rect.y + 6) * W + rect.x;
+        assert_ne!(canvas.pixels[edge as usize], canvas.pixels[edge as usize - 2], "{}", theme.id);
+    }
+}
+
+#[test]
 fn lists_scroll_and_their_rows_move_with_them() {
     let items: Vec<String> = (0..50).map(|i| format!("row {i}")).collect();
     let list = json!([{ "type": "list", "id": "l", "items": items }]);
