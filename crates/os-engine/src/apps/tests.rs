@@ -247,8 +247,9 @@ fn the_terminal_runs_commands_and_offers_to_fix_failures() {
 
     desk.run("echo oops >&2; exit 3");
     assert!(desk.window("terminal").find("os.fix").is_some());
-    let text = desk.text("terminal");
-    assert!(text.contains(r"`echo oops >&2; exit 3` failed with code 3\noops"), "{text}");
+    assert!(desk.text("terminal").contains("`echo oops >&2; exit 3` failed with code 3…"));
+    let error = desk.os.windows.get("terminal").unwrap().error.clone();
+    assert_eq!(error.unwrap(), "`echo oops >&2; exit 3` failed with code 3\noops", "for the agent");
 
     desk.choose("terminal", "recent", "echo hi");
     assert_eq!(desk.model("terminal")["draft"], "echo hi");

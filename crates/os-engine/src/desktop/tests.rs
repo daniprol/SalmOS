@@ -42,6 +42,23 @@ fn windows_open_in_front_with_their_own_ids() {
 }
 
 #[test]
+fn new_windows_leave_the_title_bars_of_the_others_visible() {
+    let mut desk = TestDesk::new();
+    for _ in 0..4 {
+        desk.open("one");
+    }
+    let places = |desk: &mut TestDesk| -> Vec<(i32, i32)> {
+        let windows = desk.os.desktop().windows;
+        windows.iter().map(rect).map(|(x, y, ..)| (x, y)).collect()
+    };
+    // The windows are 200 wide and 100 high. The second one is at the other end of the line.
+    assert_eq!(places(&mut desk), [(96, 32), (304, 82), (200, 57), (148, 44)]);
+    desk.person("one", "os.close", json!({}));
+    desk.open("one");
+    assert_eq!(places(&mut desk).last(), Some(&(96, 32)), "the free place is used again");
+}
+
+#[test]
 fn an_open_app_can_be_used_again() {
     let mut desk = TestDesk::new();
     let open = |desk: &mut TestDesk, text: &str| {
@@ -122,7 +139,7 @@ fn the_bar_controls_the_desktop_without_filling_the_history() {
 fn errors_hints_and_the_magic_bar_come_after_the_app() {
     let mut desk = TestDesk::new();
     desk.open("one");
-    desk.os.set_error("one", Some("it broke".into()));
+    desk.os.set_error("one", Some("it broke\nin line 7".into()));
     let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
     desk.os.set_hint("one", Some(hint));
     desk.os.set_busy("one", Some("make it blue".into()));
@@ -130,10 +147,12 @@ fn errors_hints_and_the_magic_bar_come_after_the_app() {
     let window = serde_json::to_value(desk.window("one")).unwrap();
     let children = window["children"].as_array().unwrap();
     let types: Vec<_> = children.iter().map(|child| child["type"].as_str().unwrap()).collect();
-    assert_eq!(types, ["text", "text", "row", "button", "magic_bar"]);
-    assert_eq!(children[1]["content"], "it broke");
-    assert_eq!(children[3]["id"], "os.accept_ghost");
-    assert_eq!(children[4]["value"], "make it blue");
+    assert_eq!(types, ["text", "text", "row", "magic_bar"]);
+    assert_eq!(children[1]["content"], "it broke…", "only the first line");
+    let offers = children[2]["children"].as_array().unwrap();
+    let offers: Vec<_> = offers.iter().map(|offer| offer["id"].as_str().unwrap()).collect();
+    assert_eq!(offers, ["os.fix", "os.dismiss_error", "os.accept_ghost"]);
+    assert_eq!(children[3]["value"], "make it blue");
 
     desk.open("dialog");
     assert!(!desk.window("dialog").contains_os_only(), "dialogs have no magic bar");

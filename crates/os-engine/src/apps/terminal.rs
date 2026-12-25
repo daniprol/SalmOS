@@ -201,7 +201,7 @@ impl Model {
                 button("clear", "Clear", !self.lines.is_empty()),
             ]),
         ];
-        window("Terminal", 360, 260, children)
+        window("Terminal", 380, 280, children)
     }
 
     /// One widget for each run of lines that look the same.

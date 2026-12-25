@@ -100,7 +100,7 @@ impl App for Inspector {
 impl Inspector {
     fn default_view(&self) -> UiNode {
         let page = if self.model.tab == EVENTS { self.events() } else { self.changes() };
-        window("History", 360, 240, vec![tabs(&["Changes", "Events"], self.model.tab, page)])
+        window("History", 380, 260, vec![tabs(&["Changes", "Events"], self.model.tab, page)])
     }
 
     /// Newest first. The selected one is where the desktop is now, those above it were undone.

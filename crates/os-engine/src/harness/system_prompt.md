@@ -98,7 +98,7 @@ end
 function view(m)
   local tip = (tonumber(m.bill) or 0) * m.percent / 100
   return Window("Tip", {
-    w = 220, h = 150,
+    w = 220, h = 190,
     Input { id = "bill", value = m.bill, placeholder = "Bill" },
     Radio { id = "percent", options = { "5%", "10%", "15%" }, selected_index = m.percent // 5 },
     Text(string.format("Tip: %.2f", tip), "heading"),
@@ -106,6 +106,6 @@ function view(m)
 end
 ```
 
-An app may need `capabilities`: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop`. Screens are small, so think of windows about 300 by 200 pixels.
+An app may need `capabilities`: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop`. Screens are small, so think of windows about 320 by 240 pixels.
 
 # The widget language

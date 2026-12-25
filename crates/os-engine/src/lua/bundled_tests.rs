@@ -179,6 +179,7 @@ fn calculator_calculates() {
         ("8 sign * 2 =", "-16"),
         ("1 2 back 5", "15"),
         ("9 9 clear", "0"),
+        ("2 0 0 * 5 percent + 1 =", "11"),
         ("0 0 7 . 5 . 5", "7.55"),
     ] {
         let mut app = open("calculator");
@@ -186,7 +187,7 @@ fn calculator_calculates() {
             let id = match key {
                 "=" => "equals:=".to_string(),
                 "+" | "-" | "*" | "/" => format!("operator:{key}"),
-                "sign" | "back" | "clear" => key.to_string(),
+                "sign" | "back" | "percent" | "clear" => key.to_string(),
                 digit => format!("digit:{digit}"),
             };
             assert_eq!(click(&mut app, &id), []);

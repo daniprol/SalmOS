@@ -23,11 +23,15 @@ operators = {
 }
 
 keys = {
-  { "digit:7", "digit:8", "digit:9", "operator:/" },
-  { "digit:4", "digit:5", "digit:6", "operator:*" },
-  { "digit:1", "digit:2", "digit:3", "operator:-" },
-  { "digit:0", "digit:.", "equals:=", "operator:+" },
+  { "clear", "sign", "percent", "operator:/" },
+  { "digit:7", "digit:8", "digit:9", "operator:*" },
+  { "digit:4", "digit:5", "digit:6", "operator:-" },
+  { "digit:1", "digit:2", "digit:3", "operator:+" },
+  { "digit:0", "digit:.", "back", "equals:=" },
 }
+
+-- The other keys show the text after the colon.
+key_labels = { clear = " C ", sign = "+/-", percent = " % ", back = "Del" }
 
 function update(m, msg)
   if msg.type == "clear" then
@@ -39,6 +43,8 @@ function update(m, msg)
     if m.display == "" or m.display == "-" then m.display = "0" end
   elseif msg.type == "sign" and tonumber(m.display) then
     m.display = m.display:find("^-") and m.display:sub(2) or "-" .. m.display
+  elseif msg.type == "percent" and tonumber(m.display) then
+    m.display, m.typing = string.format("%.10g", tonumber(m.display) / 100), true
   elseif msg.type == "operator" then
     -- `2 + 3 +` shows 5 before it asks for the next number.
     if m.typing or m.operator == "" then calculate(m) end
@@ -77,20 +83,16 @@ function view(m)
   for i, row in ipairs(keys) do
     local buttons = {}
     for j, id in ipairs(row) do
+      local label = key_labels[id] or " " .. id:match(":(.*)") .. " "
       local kind = id:find("^equals") and "primary" or "normal"
-      buttons[j] = Button { id = id, label = " " .. id:match(":(.*)") .. " ", kind = kind }
+      buttons[j] = Button { id = id, label = label, kind = kind }
     end
     rows[i] = Row(buttons)
   end
   return Window("Calculator", {
-    w = 200, h = 230,
+    w = 200, h = 260,
     Text(waiting, "dim"),
     Text(m.display, "heading"),
-    Row {
-      Button { id = "clear", label = "C" },
-      Button { id = "sign", label = "+/-" },
-      Button { id = "back", label = "Back" },
-    },
     rows, -- a list of widgets counts as its members
   })
 end

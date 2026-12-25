@@ -244,7 +244,7 @@ impl Model {
             folder => format!("Files: {folder}"),
         };
         let content = split(0.55, self.table(), self.preview());
-        window(title, 340, 230, vec![self.toolbar(), content])
+        window(title, 380, 250, vec![self.toolbar(), content])
     }
 
     fn toolbar(&self) -> UiNode {

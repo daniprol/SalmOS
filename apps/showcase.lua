@@ -54,7 +54,7 @@ tabs = { "Buttons", "Fields", "Lists", "Text", "Pictures" }
 function view(m)
   local pages = { buttons_page, fields_page, lists_page, text_page, pictures_page }
   return Window("Showcase", {
-    w = 340, h = 280,
+    w = 360, h = 330,
     Row { -- a row that starts with a menu is a menu bar
       Menu { id = "file", label = "File", items = { "New", "Open", "-", "Reset" } },
       Menu { id = "help", label = "Help", items = { "About" } },
