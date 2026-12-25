@@ -225,6 +225,7 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
         action: "The agent wants to delete a.txt".into(),
         detail: String::new(),
         lasting: String::new(),
+        diff: Vec::new(),
     };
     host.server.publish(&Desktop { permission: Some(question("7")), ..desktop("one") }).unwrap();
     let guest = host.join("ana", EDITOR);

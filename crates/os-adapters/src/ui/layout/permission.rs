@@ -3,6 +3,7 @@
 use os_core::{ButtonKind, IconName, TextStyle, UiNode};
 use os_look::Theme;
 
+use super::diff::DiffPart;
 use super::place::{Inside, Placer};
 use super::size::{line_height, natural_size, text_lines};
 use super::text_area::{Lettering, editor_text_width};
@@ -17,8 +18,12 @@ pub const ALLOW: &str = "allow";
 /// A yes that counts for more than this one time.
 pub const ALWAYS: &str = "always";
 pub const PERMISSION_DETAIL: &str = "detail";
+pub const PERMISSION_DIFF: &str = "diff";
 
 const PERMISSION_W: i32 = 460;
+/// With changes to look at.
+const REVIEW_W: i32 = 880;
+const LEAST_REVIEW_H: i32 = 90;
 /// Between the content and the edges, and between its parts.
 const PAD: i32 = 18;
 const GAP: i32 = 10;
@@ -37,11 +42,12 @@ pub fn permission<'a>(
     view: &ViewState,
     screen: Rect,
 ) -> Vec<Placed<'a>> {
-    let UiNode::Permission { id, action, detail, lasting, .. } = question else {
+    let UiNode::Permission { id, action, detail, lasting, diff, .. } = question else {
         return Vec::new();
     };
     // What is in the window, with places that count from the corner of its content.
-    let w = PERMISSION_W.min(screen.w - 16);
+    let widest = if diff.is_empty() { PERMISSION_W } else { REVIEW_W };
+    let w = widest.min(screen.w - 16);
     let content = WindowPart::new(Rect::new(0, 0, w, 1000), true, theme).content;
     let mut parts = vec![(UiNode::Separator, Rect::new(0, 0, content.w, BAND_H))];
     let mut y = BAND_H + PAD;
@@ -78,6 +84,22 @@ pub fn permission<'a>(
         }
         let h = look.height(lines.min(max_lines));
         parts.push((shown, Rect::new(x, y, room, h)));
+        y += h;
+    }
+    if !diff.is_empty() {
+        let others = frame_h + y + PAD * 3 + px(theme.control_h) * 2 + GAP;
+        let review_w = content.w - PAD * 2;
+        let scroll = UiNode::Scroll {
+            id: PERMISSION_DIFF.into(),
+            follow: false,
+            children: vec![UiNode::Diff { lines: diff.clone() }],
+        };
+        // A border and the bar are around the lines.
+        let inner_w = review_w - 4 - px(theme.scroll_w);
+        let lines_h = DiffPart::new(diff, inner_w, theme).height() + 4;
+        let h = lines_h.min(screen.h - 16 - others).max(LEAST_REVIEW_H.min(lines_h));
+        y += if detail.is_empty() { 0 } else { GAP };
+        parts.push((scroll, Rect::new(PAD, y, review_w, h)));
         y += h;
     }
     if !id.is_empty() {

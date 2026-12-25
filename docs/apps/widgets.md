@@ -102,7 +102,8 @@ right end of its space, for a number or a short note.
 `name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
 `info`, `warning`, `question`, `calculator`, `todo`, `clock`, `home`, `star`, `search`, `save`, `pencil`,
 `check`, `copy`, `menu`, `picture`, `shapes`, `palette`, `bell`, `lock`, `play`, `pause`, `sun`, `moon`, `plus`, `up`, `undo`,
-`redo`, `target`, `stop`, `close`, `back`, `forward` and `reload`. `label` is optional. A click sends the message without fields.
+`redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
+`calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag` and `key`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 
@@ -121,6 +122,15 @@ A small chart, as wide as its place. Zero is at the bottom.
 ```lua
 Chart { kind = "bars", values = { 3, 5, 4 }, labels = { "Mon", "Tue", "Wed" }, limit = 4.5 }
 ```
+
+### `Diff { lines = ... }`
+
+What a text was and what it becomes: side by side where there is room, otherwise one below the other.
+It is as high as its content, so put it in a `Scroll`. A line is a table with these fields:
+
+- `kind`: `"same"`, `"added"`, `"removed"`, `"skipped"` for lines that are left out, or `"file"` for the heading of the next file.
+- `text`: the line, without its line break. For `"skipped"` something like `12 lines`, for `"file"` the path.
+- `number`: the line number, for `"removed"` in the old file and for the others in the new one. Optional.
 
 ### `Separator()`
 

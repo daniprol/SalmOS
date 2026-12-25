@@ -325,7 +325,7 @@ impl Model {
                 button("next", IconName::Forward, "Next file", after),
             )
         };
-        let mut fit = button("fit", IconName::Search, "As wide as the window", true);
+        let mut fit = button("fit", IconName::Fit, "As wide as the window", true);
         if let UiNode::Button { active, .. } = &mut fit {
             *active = self.fit == PictureFit::Width;
         }

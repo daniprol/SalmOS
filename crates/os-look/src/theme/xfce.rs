@@ -56,6 +56,7 @@ pub fn theme() -> Theme {
             prompt: hex(0x7fc1ff),
             error: hex(0xff9088),
             dim: hex(0xa4aab0),
+            ansi: ansi::XFCE,
         },
         title_center: true,
         tabs: Tabs::Sheet,

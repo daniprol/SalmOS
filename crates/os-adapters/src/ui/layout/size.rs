@@ -7,6 +7,7 @@ use os_look::Theme;
 use os_look::widgets::{Chart, DESK_ICON_H, DESK_ICON_W, tab_boxes};
 
 use super::content::window_height;
+use super::diff::DiffPart;
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
 use super::grid::grid_cell;
@@ -203,6 +204,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         UiNode::Chart { .. } => {
             full_width(chart_of(node).map_or(0, |chart| px(chart.height(theme))))
         }
+        UiNode::Diff { lines } => full_width(DiffPart::new(lines, width, theme).height()),
         UiNode::BitmapBox { w, h, .. } => {
             Size { w: (*w).min(MAX_PICTURE) as i32 + 2, h: (*h).min(MAX_PICTURE) as i32 + 2 }
         }

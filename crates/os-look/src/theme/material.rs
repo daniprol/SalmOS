@@ -62,6 +62,7 @@ pub fn theme() -> Theme {
             prompt: hex(0x80cbc4),
             error: hex(0xffab91),
             dim: hex(0xa7b8c0),
+            ansi: ansi::MATERIAL,
         },
         tabs: Tabs::Underline,
         icons: Icons::Tonal,

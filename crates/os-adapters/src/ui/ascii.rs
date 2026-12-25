@@ -1,11 +1,12 @@
 //! The screen as text: the real boxes from the layout, drawn with characters. It lets an agent
 //! or a test see where things are without looking at pixels.
 
-use os_core::{ButtonKind, UiNode};
+use os_core::{ButtonKind, DiffKind, UiNode};
 use os_look::widgets::Act;
 
 use super::draw::progress_share;
 use super::icons::icon_name;
+use super::layout::diff::{DiffCell, RowContent};
 use super::layout::{
     Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart, chart_of,
 };
@@ -239,6 +240,20 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             let bar = |share: &f32| heights[(share * 7.0).round() as usize];
             grid.text(x, middle(rect), &shares.iter().map(bar).collect::<String>());
         }
+        (UiNode::Diff { .. }, Parts::Diff(part)) => {
+            for row in &part.rows {
+                let left = match &row.content {
+                    RowContent::File(text) => format!("= {text}"),
+                    RowContent::Skipped(text) => format!("  … {text}"),
+                    RowContent::Lines([left, right]) => {
+                        let right_x = x + part.columns[0];
+                        grid.text(right_x, y + row.y + part.line_h / 2, &diff_line(right.as_ref()));
+                        diff_line(left.as_ref())
+                    }
+                };
+                grid.text(x, y + row.y + part.line_h / 2, &left);
+            }
+        }
         (UiNode::Slider { .. }, Parts::Slider(slider)) => {
             let cells = (columns_of(rect).count() as i32 - 3).max(0) as f32;
             let before = "=".repeat((cells * slider.share).round() as usize);
@@ -323,6 +338,16 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
 }
 
 /// `>` marks the selected row.
+fn diff_line(cell: Option<&DiffCell>) -> String {
+    let Some(cell) = cell else { return String::new() };
+    let sign = match cell.kind {
+        DiffKind::Added => '+',
+        DiffKind::Removed => '-',
+        _ => ' ',
+    };
+    format!("{sign} {}", cell.pieces.first().map_or("", String::as_str))
+}
+
 fn draw_rows<'t>(
     grid: &mut Grid,
     placed: &Placed,
