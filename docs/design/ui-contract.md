@@ -1,8 +1,8 @@
 # SalmOS UI contract: widgets and Theme
 
-For the build thread. This is the part `os-core/src/ui.rs` freezes. Exact theme values are in `themes.json` beside this file.
+For the build thread. This is the part `os-core/src/ui.rs` freezes. Every field below was tested by drawing all 11 themes with one drawer that never checks which theme it is.
 
-Status: proposal by the design thread. Dani has not reviewed it yet. Adding a theme later never touches this contract; adding a widget does.
+Status: settled on the design side. Dani has not reviewed the looks yet, so expect values in `themes.json` to change, not fields. Adding a theme later never touches this contract; adding a widget does.
 
 ## 1. Widgets
 
@@ -45,7 +45,7 @@ Icon names: `folder, file, notes, terminal, globe, gear, trash, computer, agent,
 
 | Node | Fields | Rule |
 | :-- | :-- | :-- |
-| MagicBar | value, hint, busy | The engine adds it as the last child of a Window |
+| MagicBar | value, hint, busy | The engine adds it as the last child of every app Window, focused or not, so content never jumps when focus moves. Never on dialogs |
 | Permission | id, actor, action, detail | Drawn by the OS above everything, over a dimmed desktop |
 
 The Lua DSL must not expose these two, and `patch_window` must reject a tree that contains them. Otherwise an app or an agent could fake a permission prompt.
@@ -112,3 +112,31 @@ pub struct ScrollBar { pub w: u8, pub dither: bool, pub arrows: bool }
 `Colors` roles: `desktop desktop_alt desktop_text face text dim field field_text button button_text menu menu_text select select_text title title_text title_alt title_off title_off_text frame hilite light shadow dark agent agent_text warn warn_text icon_ink icon_paper icon_fill`.
 
 Hover, press, focus, scroll offset and the open menu are local renderer state. They are not in the UiNode tree and never go over the network.
+
+## 3. Files
+
+| File | What it is |
+| :-- | :-- |
+| `themes.json` | Exact values for all 11 themes. Field names are camelCase versions of the struct above |
+| `fonts.json` | Two 8x8 faces, characters 0x20 to 0xFF, 8 bytes per glyph as hex, top row first, high bit leftmost. `left_and_advance` gives `[first ink column, advance]` per glyph for each Font. The last row above the baseline is row 6 |
+| `icons.json` | The 12 icons (16x16) and the title bar and check marks (7x7) as pixel rows |
+| `FONT-NOTICE.txt` | Licence text that must ship with the thin face |
+| `reference/layout.js` | Size and placement rules for every widget. Port to `layout.rs` |
+| `reference/draw.js` | The shared drawer. Port to `render_softbuffer.rs`; `Pixels` is the softbuffer slice |
+| `reference/icons.js` | The 12 icons (16x16) and the small title bar and check marks (7x7) |
+| `reference/scene.js` | Sample desktop as model, view, update, plus hit testing |
+
+The reference is JavaScript because the gallery page runs it. Colours are already `0x00RRGGBB`. Where this text and the reference differ, follow the reference.
+
+## 4. Drawing rules worth knowing
+
+- Fonts. `Thin` and `Chunky` are the two faces, spaced by ink width plus 1 pixel (space is 4). `Strong` is `Thin` drawn twice, 1 pixel apart. `Cell` is `Chunky` at a fixed 8 pixels. Text style `Mono` is `Thin` at a fixed 6 pixels. `Heading` is `Strong` at double size.
+- Bevel. `Flat` is an outline in `frame`. `Thick` is two rings: `hilite`/`dark` outside, `light`/`shadow` inside. `Boxed` is a `dark` outline with one `hilite`/`shadow` ring inside. `Drop` is a flat fill with a 2 pixel `dark` shadow. Sunken boxes swap the light and dark sides.
+- Layout. Input, List, Table, Progress, Tabs, Group, Scroll, Separator, SplitPane and Text take the full width; everything else keeps its natural width. List, Table, Scroll, SplitPane and multi-line Input absorb spare height, or shrink when space is short.
+- A Row whose first child is a Menu is a menu bar: it sits flush under the title. A MagicBar sits flush at the bottom.
+- Agent parts keep their shape in every theme: Ghost is dotted with a `Tab` cap, Fix is a filled badge, MagicBar has a 2 pixel `agent` line and a spark, Permission has a diagonal hazard band in `warn`/`warn_text`. Never rely on colour alone, because Classic Mac has none.
+- Permission dims the whole desktop by blacking out every second pixel. Deny is the Primary button and has the focus.
+- Undo must skip states where a permission prompt was open, or undoing a delete reopens the prompt.
+- Every text and background pair in `themes.json` reaches 4.5:1. `reference/themes.mjs` checks this; port it as a unit test so new themes are checked too.
+- On screens with high pixel density, scale the whole buffer by a whole number.
+- `reference/themes.mjs` is where the values are edited; it writes `themes.json`. In Rust, load `themes.json` with `include_str!` rather than writing a function per theme.
