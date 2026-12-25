@@ -7,13 +7,21 @@ use serde_json::json;
 use super::keys::TIME_TO_READ_MS;
 use super::{Controller, Scene, os_message};
 use crate::ui::agent_box::conversation_id;
-use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, covering, next_question, waiting};
+use crate::ui::card::{
+    BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_TRUST, covering, next_question, waiting,
+};
 use crate::ui::layout::{ALLOW, ALWAYS, DENY};
 use crate::ui::view_state::{DESKTOP, WidgetKey};
 
+/// Stands for the warning before YOLO, where a question has its id.
+const WARNING: &str = "yolo";
+
+/// Only questions in the box have this answer, because only an agent can read what it is about.
+const TRUST: &str = "trust";
+
 /// The card that shows in the agent box.
 pub struct ShownCard {
-    /// The id of its question.
+    /// The id of its question, or [`WARNING`].
     id: String,
     since_ms: u64,
 }
@@ -28,8 +36,10 @@ impl Controller {
         self.known_questions = ids().map(String::from).collect();
         let it = &self.view.agent_box;
         let is_shown = it.open && it.found.is_empty() && covering(desktop).is_none();
+        let is_warned = it.choosing.as_ref().is_some_and(|it| it.is_warned);
         let about = conversation_id(desktop, &self.view);
-        let id = next_question(desktop, about).and_then(UiNode::id);
+        let asked = || next_question(desktop, about).and_then(UiNode::id);
+        let id = if is_warned { Some(WARNING) } else { asked() };
         let id = id.filter(|id| is_shown && !id.is_empty());
         if id == self.card.as_ref().map(|card| card.id.as_str()) {
             return;
@@ -38,7 +48,7 @@ impl Controller {
         // The keyboard may still be on an answer to the question before.
         if let Some(focus) = &self.view.focus
             && focus.window == DESKTOP
-            && [BOX_DENY, BOX_ALLOW, BOX_ALWAYS].contains(&focus.widget.as_str())
+            && [BOX_DENY, BOX_ALLOW, BOX_ALWAYS, BOX_TRUST].contains(&focus.widget.as_str())
         {
             self.focus_on(WidgetKey::box_input());
         }
@@ -61,19 +71,25 @@ impl Controller {
             BOX_DENY => DENY,
             BOX_ALLOW => ALLOW,
             BOX_ALWAYS => ALWAYS,
+            BOX_TRUST => TRUST,
             _ => return None,
         };
-        let can_read = scene.now_ms >= card.since_ms + TIME_TO_READ_MS;
-        can_read.then(|| answer_message(&card.id, answer))
+        self.can_read_card(scene).then(|| answer_message(&card.id, answer))
+    }
+
+    /// Whether the card is there for long enough.
+    pub(super) fn can_read_card(&self, scene: Scene) -> bool {
+        let since_ms = self.card.as_ref().map(|card| card.since_ms);
+        since_ms.is_some_and(|since_ms| scene.now_ms >= since_ms + TIME_TO_READ_MS)
     }
 }
 
-/// `answer` is [`DENY`], [`ALLOW`] or [`ALWAYS`].
+/// `answer` is [`DENY`], [`ALLOW`], [`ALWAYS`] or [`TRUST`].
 pub fn answer_message(question: &str, answer: &str) -> Message {
     let msg_type = if answer == DENY { "os.deny" } else { "os.permit" };
     let mut payload = json!({ "arg": question });
-    if answer == ALWAYS {
-        payload["always"] = true.into();
+    if [ALWAYS, TRUST].contains(&answer) {
+        payload[answer] = true.into();
     }
     os_message(DESKTOP, msg_type, payload)
 }

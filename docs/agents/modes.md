@@ -45,6 +45,8 @@ other programs. Neither is `python`, because it can do anything.
 
 Before it begins, SalmOS tells you that and waits for your yes.
 
+![The warning before YOLO in the agent box, with the buttons Start YOLO and Stay in Ask](../images/yolo.png){ width="420" }
+
 **What Undo can take back:** the files in your SalmOS folder, step by step, or everything since YOLO began. Every
 command gets [copies of these files](../how-it-works/history.md#files-that-a-command-changed) first.
 
