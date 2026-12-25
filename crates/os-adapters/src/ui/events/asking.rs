@@ -7,8 +7,8 @@ use serde_json::json;
 
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, STOP, SUGGESTION, UNDO,
-    WIDGET, WINDOW, asked_about,
+    ACCEPT_SUGGESTION, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, POINT, RETRY, SAVE, SETUP, STOP,
+    SUGGESTION, UNDO, WIDGET, WINDOW, asked_about,
 };
 use crate::ui::hit::widget_at;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
@@ -44,7 +44,7 @@ impl Conversation {
 impl Controller {
     /// `Ctrl+K` and the Ask button.
     pub(super) fn toggle_box(&mut self, desktop: &Desktop) {
-        if self.view.is_asking() || (self.view.agent_box.open && !desktop.agent.connected) {
+        if self.view.is_asking() || (self.view.agent_box.open && !self.has_input(desktop)) {
             self.close_box();
         } else {
             self.open_box(desktop);
@@ -55,9 +55,19 @@ impl Controller {
         self.close_popup();
         self.view.agent_box.open = true;
         self.talk.recalled = 0;
-        if desktop.agent.connected {
+        if self.has_input(desktop) {
             self.focus_on(WidgetKey::box_input());
         }
+    }
+
+    /// Without an agent, the box is still good for finding things, but not on a guest's screen.
+    fn has_input(&self, desktop: &Desktop) -> bool {
+        desktop.agent.connected || self.view.agent_box.can_search
+    }
+
+    /// The box shows an earlier request.
+    pub(super) fn is_recalling(&self) -> bool {
+        self.talk.recalled > 0
     }
 
     /// The words stay for the next time. The front window gets the keyboard as if it was new.
@@ -67,6 +77,7 @@ impl Controller {
         (it.open, it.about_desktop, it.is_pointing, it.answer) = (false, false, false, None);
         self.view.pointed = None;
         self.talk.until_ms = None;
+        self.forget_found();
         if had_keyboard {
             self.view.focus = None;
             self.front = None;
@@ -141,6 +152,9 @@ impl Controller {
         if request.is_empty() {
             return None;
         }
+        if !desktop.agent.connected {
+            return self.open_setup();
+        }
         let window = asked_about(desktop, &self.view).and_then(UiNode::id).unwrap_or(DESKTOP);
         let mut payload = json!({ "prompt": request });
         if let Some(target) = self.view.pointed.take().filter(|key| key.window == window) {
@@ -187,10 +201,8 @@ impl Controller {
                 let note = json!({ "title": request, "body": reply });
                 return Some(open_app("notes", "write", note));
             }
-            SETUP => {
-                self.close_box();
-                return Some(open_app("settings", "tab", json!({ "index": AGENT_PAGE })));
-            }
+            SETUP => return self.open_setup(),
+            ASK_ROW => return self.send_request(desktop),
             WINDOW => {
                 let about_desktop = !self.view.agent_box.about_desktop;
                 self.view.agent_box.about_desktop = about_desktop;
@@ -202,9 +214,17 @@ impl Controller {
                 self.view.pointed = None;
             }
             SUGGESTION => return accept_suggestion(desktop),
-            _ => {}
+            other => {
+                let index = other.strip_prefix(FOUND)?.strip_prefix(':')?.parse().ok()?;
+                return self.open_found(index);
+            }
         }
         None
+    }
+
+    fn open_setup(&mut self) -> Option<Message> {
+        self.close_box();
+        Some(open_app("settings", "tab", json!({ "index": AGENT_PAGE })))
     }
 
     /// While the person looks for something to point at, it is outlined.

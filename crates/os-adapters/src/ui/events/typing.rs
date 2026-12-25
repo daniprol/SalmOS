@@ -123,6 +123,10 @@ impl Controller {
             Key::Enter if field.kind == FieldKind::Editor => edit.insert("\n"),
             Key::Enter if field.kind == FieldKind::AgentBox && mods.shift => edit.insert("\n"),
             Key::Enter if field.kind == FieldKind::AgentBox => {
+                let picked = self.view.agent_box.picked.filter(|_| !mods.ctrl);
+                if let Some(index) = picked {
+                    return Some(self.open_found(index).into_iter().collect());
+                }
                 return Some(self.send_request(scene.desktop).into_iter().collect());
             }
             Key::Enter if field.kind == FieldKind::Secret && field.text.is_empty() => {
@@ -137,6 +141,9 @@ impl Controller {
                     self.get_ahead(field, String::new(), scene.now_ms);
                 }
                 return Some(vec![submit]);
+            }
+            Key::Up | Key::Down if field.kind == FieldKind::AgentBox && self.move_pick(key) => {
+                return Some(Vec::new());
             }
             Key::Up | Key::Down
                 if field.kind == FieldKind::AgentBox

@@ -45,6 +45,9 @@ impl Headless {
                     Err(error) => return Err(text(error)),
                 }
             }
+            if let Some(words) = self.renderer.controller.new_search() {
+                self.runtime.search(&words);
+            }
             self.settle().map_err(text)?;
         }
         self.outcome(&known)
