@@ -4,6 +4,7 @@
 use os_core::OsError;
 
 use super::code::{Files, SAMPLES};
+use crate::effects::are_ordinary;
 
 const MAX_FILES: usize = 60;
 const MAX_FILE_BYTES: usize = 1024 * 1024;
@@ -12,11 +13,7 @@ const MAX_PATH: usize = 120;
 
 /// Fails for a path that is no file of a build: only `views.lua` and `samples/a/b.json` are.
 pub fn check_path(path: &str) -> Result<(), OsError> {
-    let is_name = |name: &str| {
-        !name.is_empty()
-            && !name.starts_with('.')
-            && !name.contains(|it: char| it.is_control() || r#"\:*?"<>|"#.contains(it))
-    };
+    let is_name = |name: &str| !name.is_empty() && !name.starts_with('.');
     let is_code = |name: &str| {
         let letters = |it: char| it.is_ascii_alphanumeric() || "-_".contains(it);
         !name.is_empty() && name.chars().all(letters)
@@ -26,7 +23,7 @@ pub fn check_path(path: &str) -> Result<(), OsError> {
         (None, Some(name)) => is_code(name),
         _ => false,
     };
-    if fits && path.len() <= MAX_PATH {
+    if fits && are_ordinary(path) && path.len() <= MAX_PATH {
         return Ok(());
     }
     Err(OsError::Invalid(format!(
@@ -53,7 +50,7 @@ pub fn check_limits(files: &Files, path: &str) -> Result<(), OsError> {
             MAX_BYTES / MAX_FILE_BYTES
         )));
     }
-    // On a Mac these are the same file.
+    // On Windows and on a Mac these are the same file.
     let twin = files.keys().find(|known| *known != path && known.eq_ignore_ascii_case(path));
     match twin {
         Some(twin) => Err(OsError::Invalid(format!("there is `{twin}` already. Change that one"))),
@@ -96,6 +93,8 @@ mod tests {
             "samples/.hidden",
             "samples/a\\b",
             "samples/a\nb",
+            "samples/nul.txt",
+            "con.lua",
             &format!("samples/{}", "a".repeat(MAX_PATH)),
         ] {
             let error = check_path(path).unwrap_err().to_string();

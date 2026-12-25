@@ -1,0 +1,8 @@
+# Windows gives a program a stack of 1 MB, where Linux gives 8. Lua code that calls itself needs more
+# before its own limit stops it. The C library goes into the program, because many computers lack it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:8388608", "-C", "target-feature=+crt-static"]
+
+# Tests run on threads of their own, which get the same.
+[env]
+RUST_MIN_STACK = "8388608"

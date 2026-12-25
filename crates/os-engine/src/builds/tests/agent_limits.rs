@@ -48,12 +48,8 @@ fn a_private_file_is_no_sample() {
         for file in [".env", "id_rsa", "server.pem", "a/.hidden"] {
             desk.write(file, "KEY=1");
         }
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(
-            desk.folder.path().join("home/.env"),
-            desk.folder.path().join("home/notes.txt"),
-        )
-        .unwrap();
+        let home = desk.folder.path().join("home");
+        crate::effects::links::link_file(home.join(".env"), home.join("notes.txt")).unwrap();
         ask(&mut desk);
         let last = requests(&seen).pop().unwrap();
         assert!(!heard(&last, 0).0, "{name}");

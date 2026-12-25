@@ -26,6 +26,8 @@ mod viewer;
 
 use std::process::ExitCode;
 
+#[cfg(windows)]
+use os_adapters::browser;
 use os_adapters::picture;
 use os_core::OsError;
 
@@ -35,6 +37,13 @@ fn main() -> ExitCode {
     if let Some(page) = picture_page() {
         // Whoever started it reads what went wrong from the missing answer.
         return picture::read_from_stdin(page).map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
+    }
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some(browser::BRIDGE) {
+        let done = browser::run_bridge(std::env::args().skip(2));
+        // The Browser app shows these words.
+        let done = done.inspect_err(|error| eprintln!("{error}"));
+        return done.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
     }
     let options = Options::from_command_line();
     let result = if options.headless { headless::run(&options) } else { open_window(&options) };

@@ -2,6 +2,10 @@
 //!
 //! Paths are relative to the folder. A path that would leave it, also through a symbolic link,
 //! is an error. Deleted files move to a hidden trash folder, so a delete can be undone.
+//!
+//! - [`names`]: what else a path can mean on Windows.
+
+pub mod names;
 
 use std::fs;
 use std::io;
@@ -11,12 +15,14 @@ use std::time::UNIX_EPOCH;
 use os_core::{ChangeKind, Command, OsError};
 use serde_json::{Value, json};
 
-use super::safe_write;
+use super::{safe_write, text_file};
 use crate::lua::local_times;
 
 pub(super) const TRASH: &str = ".trash";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
+/// For Windows, where the words of a model or a habit of a person can differ from this.
+const HINT: &str = "Write it from the workspace and with `/`, such as `notes/ideas.txt`";
 
 pub struct Workspace {
     root: PathBuf,
@@ -28,7 +34,7 @@ impl Workspace {
         fs::create_dir_all(folder).map_err(|error| file_error("open", &folder.display(), error))?;
         let root =
             folder.canonicalize().map_err(|error| file_error("open", &folder.display(), error))?;
-        let workspace = Workspace { root };
+        let workspace = Workspace { root: names::plain(root) };
         workspace.clean_up();
         Ok(workspace)
     }
@@ -101,6 +107,7 @@ impl Workspace {
     /// Writes a file and creates its folders. Returns the change, unless nothing changed.
     pub fn write(&self, path: &str, content: &str) -> Result<Option<ChangeKind>, OsError> {
         let before = self.current_text(path)?;
+        let content = &*text_file::with_plain_ends(content);
         if before.as_deref() == Some(content) {
             return Ok(None);
         }
@@ -186,8 +193,10 @@ impl Workspace {
         if let Some(folder) = full.parent() {
             fs::create_dir_all(folder).map_err(|error| file_error("write", &path, error))?;
         }
-        safe_write::write(&full, content).map_err(|error| file_error("write", &path, error))?;
-        Ok(made_folder.map(|folder| folder.to_string_lossy().into_owned()))
+        let old = fs::read(&full).unwrap_or_default();
+        let content = text_file::in_the_style_of(&old, content);
+        safe_write::write(&full, &content).map_err(|error| file_error("write", &path, error))?;
+        Ok(made_folder.map(names::with_slashes))
     }
 
     /// Removes the folders that were made for the file `path`, unless something else is in them.
@@ -242,9 +251,8 @@ impl Workspace {
             return Err(OsError::File(format!("`{path}` is larger than 1 MB")));
         }
         let bytes = fs::read(&full).map_err(|error| file_error("read", &path, error))?;
-        let text = String::from_utf8(bytes)
-            .map_err(|_| OsError::File(format!("`{path}` is not a text file")))?;
-        Ok(Some(text))
+        let text = text_file::read(bytes);
+        text.map(Some).ok_or_else(|| OsError::File(format!("`{path}` is not a text file")))
     }
 
     fn deletable(&self, path: &str) -> Result<PathBuf, OsError> {
@@ -305,12 +313,15 @@ impl Workspace {
         let full = self.resolve(path).ok()?;
         let exists = full.ancestors().find(|part| is_present(part))?;
         let real = deepest_real_path(&full)?.join(full.strip_prefix(exists).ok()?);
-        Some(real.strip_prefix(&self.root).ok()?.to_string_lossy().into_owned())
+        Some(names::with_slashes(real.strip_prefix(&self.root).ok()?))
     }
 
     /// The full path of something in the workspace, which may not exist yet.
     pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));
+        if cfg!(windows) && !names::are_ordinary(path) {
+            return Err(OsError::Denied(format!("`{path}` is not a path that works here. {HINT}")));
+        }
         let mut full = self.root.clone();
         for part in Path::new(path).components() {
             match part {
@@ -329,7 +340,7 @@ impl Workspace {
 /// Where `path` really is after following links, looking at the deepest part that exists.
 /// `None` when a link points nowhere, because writing to it would create its target.
 fn deepest_real_path(path: &Path) -> Option<PathBuf> {
-    path.ancestors().find(|part| is_present(part))?.canonicalize().ok()
+    path.ancestors().find(|part| is_present(part))?.canonicalize().ok().map(names::plain)
 }
 
 /// Unlike `Path::exists`, this is also true for a link that points nowhere.

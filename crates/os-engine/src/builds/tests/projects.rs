@@ -1,8 +1,8 @@
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use super::*;
 use crate::builds::Projects;
+use crate::effects::links::{link_file, link_folder};
 
 fn parts(build: &Build) -> Vec<(&str, usize)> {
     build.parts.iter().map(|part| (part.name.as_str(), part.lines)).collect()
@@ -115,8 +115,8 @@ fn a_link_leads_no_file_of_a_build_outside() {
     let id = desk.os.start_build("Diary", "", None).unwrap();
     let (home, code) =
         (desk.folder.path().join("home"), desk.folder.path().join("builds/diary/code"));
-    symlink(&home, code.join("samples")).unwrap();
-    symlink(home.join("secret.lua"), code.join("secret.lua")).unwrap();
+    link_folder(&home, code.join("samples")).unwrap();
+    link_file(home.join("secret.lua"), code.join("secret.lua")).unwrap();
     assert!(desk.os.write_build_file(&id, "samples/secret.lua", "x").is_err());
     assert_eq!(desk.read("secret.lua").as_deref(), Some("secret"));
     let next = Projects::open(desk.folder.path().join("builds"));

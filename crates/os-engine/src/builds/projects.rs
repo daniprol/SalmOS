@@ -11,7 +11,7 @@ use super::code::{Files, one_file, parts};
 use super::on_disk::{CHECKS, CODE, RECORD, TRASH, TRIAL, load};
 use super::paths::{check_limits, check_path, replace_once};
 use crate::drawer::{MAX_ID, read, slug};
-use crate::effects::Workspace;
+use crate::effects::{Workspace, are_ordinary};
 
 /// One build with its code.
 #[derive(Debug, Clone, PartialEq)]
@@ -77,8 +77,11 @@ impl Projects {
         let name = slug(&build.title, MAX_ID);
         let numbered = (2..).map(|number| format!("{name}-{number}"));
         let is_new = |folder: PathBuf| folder.symlink_metadata().is_err();
-        let is_free =
-            |id: &String| is_new(self.folder.join(id)) && is_new(self.folder.join(TRASH).join(id));
+        let is_free = |id: &String| {
+            let is_unused =
+                is_new(self.folder.join(id)) && is_new(self.folder.join(TRASH).join(id));
+            is_unused && are_ordinary(id)
+        };
         let id = std::iter::once(name.clone()).chain(numbered).find(is_free).unwrap_or(name);
         let build = Build { id: id.clone(), parts: parts_of(&files), ..build };
         self.save(&build)?;
@@ -93,10 +96,11 @@ impl Projects {
     /// Writes a file, a new one or all of an old one.
     pub fn write(&mut self, id: &str, path: &str, text: &str, now_ms: u64) -> Result<(), OsError> {
         check_path(path)?;
+        let text = text.replace("\r\n", "\n");
         let mut files = self.get(id)?.files.clone();
-        files.insert(path.into(), text.into());
+        files.insert(path.into(), text.clone());
         check_limits(&files, path)?;
-        self.change_code(id, files, now_ms, |folder| folder.write(path, text).map(drop))
+        self.change_code(id, files, now_ms, |folder| folder.write(path, &text).map(drop))
     }
 
     pub fn edit(

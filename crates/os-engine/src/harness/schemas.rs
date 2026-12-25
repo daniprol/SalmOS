@@ -2,6 +2,8 @@
 
 use serde_json::{Value, json};
 
+use crate::effects::SHELL_NAME;
+
 /// The tools as `[{ name, description, input_schema }]`. The input together with
 /// `"tool": name` is an [`os_core::ToolCall`].
 pub fn tool_schemas() -> Value {
@@ -54,7 +56,7 @@ pub fn tool_schemas() -> Value {
             "run_command",
             "Runs a shell command in the person's folder, for at most 30 seconds. Most have to \
              be allowed by the person first. Returns stdout, stderr and the exit code. Use fs_ops for files.",
-            json!({ "command": text("The command for sh") }),
+            json!({ "command": text(&format!("The command for {SHELL_NAME}")) }),
             &["command"],
         ),
         tool(

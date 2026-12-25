@@ -178,17 +178,21 @@ fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
 }
 
 #[test]
+fn a_browser_that_is_not_there_is_an_error() {
+    let commands = ["open browser", "submit browser address a.example", "tree"];
+    let screen = Computer::new().run_ok(&["--browser", "/no/such/program"], &commands);
+    assert!(screen.contains("did not start") && screen.contains("/no/such/program"), "{screen}");
+}
+
+#[test]
 fn a_script_can_use_a_program_that_asks_something() {
-    let screen = Computer::new().run_ok(
-        &[],
-        &[
-            "open terminal",
-            "submit terminal line printf 'Name: '; read name; echo \"Hi $name\"",
-            "write Ana",
-            "key enter",
-            "tree",
-        ],
-    );
+    let ask = if cfg!(windows) {
+        "submit terminal line $name = Read-Host 'Name'; echo \"Hi $name\""
+    } else {
+        "submit terminal line printf 'Name: '; read name; echo \"Hi $name\""
+    };
+    let screen =
+        Computer::new().run_ok(&[], &["open terminal", ask, "write Ana", "key enter", "tree"]);
     assert!(screen.contains("a program is still running"), "{screen}");
     assert!(screen.contains("| Name: Ana\n    | Hi Ana\n"), "{screen}");
 }
@@ -255,7 +259,10 @@ fn a_screenshot_is_a_png_of_the_right_size() {
 #[test]
 fn a_workspace_with_the_apps_or_the_data_in_it_is_refused() {
     let computer = Computer::new();
+    #[cfg(unix)]
     std::os::unix::fs::symlink(computer.path("."), computer.path("link")).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(computer.path("."), computer.path("link")).unwrap();
     for flags in [["--workspace", "."], ["--workspace", "link"], ["--workspace", ".salmos"]] {
         let output = computer.run(&flags, &["tree"]);
         assert!(!output.status.success(), "{flags:?}");

@@ -7,11 +7,16 @@
 
 mod copies;
 pub(crate) mod files;
+#[cfg(test)]
+pub(crate) mod links;
 mod picture;
 mod programs;
 mod reach;
 pub(crate) mod safe_write;
 mod shell;
+#[cfg(test)]
+pub(crate) mod test_shell;
+mod text_file;
 mod web;
 mod workspace;
 
@@ -35,7 +40,9 @@ pub(crate) use copies::paths as changed_paths;
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
+pub use shell::NAME as SHELL_NAME;
 pub use workspace::Workspace;
+pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
