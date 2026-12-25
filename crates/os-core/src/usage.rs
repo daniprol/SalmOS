@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Usage {
     pub tier: Tier,
-    /// Such as `anthropic`, or `local` for a model on this computer.
+    /// The `id` of the [`crate::Provider`].
     pub provider: String,
     pub model: String,
     /// All tokens that went in, also the cached ones.
@@ -16,7 +16,8 @@ pub struct Usage {
     /// The part of `input_tokens` that the provider keeps for the next time, which can cost more.
     pub cache_write_tokens: u64,
     pub output_tokens: u64,
-    /// `None` when nobody knows the price, such as for a model on a server of one's own.
+    /// `None` when nobody knows the price, such as for a model on a server of one's
+    /// own. A model on this computer costs nothing.
     pub cost_usd: Option<f64>,
     /// From the question to the first word. `None` when the answer came in one piece.
     pub first_token_ms: Option<u64>,
@@ -54,4 +55,38 @@ pub struct LlmCall {
     pub task_id: Option<String>,
     #[serde(flatten)]
     pub usage: Usage,
+}
+
+/// What the calls of today and of this month used, for people. All money is an estimate.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct UsageReport {
+    /// The day that is `today`, such as `2026-12-25`, where the person is.
+    pub day: String,
+    pub today: Period,
+    pub month: Period,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Period {
+    pub total: Used,
+    /// In US dollars: for each hour of the day, or each day of the month.
+    pub parts: Vec<f64>,
+    /// By window id, the most expensive first.
+    pub windows: Vec<(String, Used)>,
+    /// By name, the most expensive first.
+    pub models: Vec<(String, Used)>,
+}
+
+/// What some calls used together.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Used {
+    pub calls: u64,
+    pub cost_usd: f64,
+    /// How many of the calls have no price, so that `cost_usd` is too low.
+    pub unpriced: u64,
+    pub input_tokens: u64,
+    pub cached_tokens: u64,
+    pub output_tokens: u64,
+    /// Half of the answers came within this time, then 95 % and 99 % of them.
+    pub latency_ms: [u64; 3],
 }

@@ -9,7 +9,6 @@ const EXAMPLES: &str = "\
 Examples:
   salmos                                    Open the desktop
   salmos --brain demo                       Try the agent without a language model
-  salmos --brain http                       Use Claude, or your own model (see below)
   salmos --server 0.0.0.0:7070              Share the desktop. Prints two links
   salmos --server quic://0.0.0.0:7070       The same, encrypted
   salmos --connect 'ws://host:7070/?token=...'
@@ -19,7 +18,8 @@ Examples:
 Without quic:// sharing is not encrypted. Then use it only in a network that you trust, or through
 an SSH tunnel.
 
-The http brain reads its settings from the environment:
+Without --brain, choose the agent in Settings, on the page Agent, and enter its key there.
+--brain http is for scripts. It reads its settings from the environment:
   ANTHROPIC_API_KEY     Your key for the Anthropic API
   SALMOS_BRAIN_URL      Another server with the OpenAI chat format, for example
                         http://localhost:11434/v1 for Ollama. It wins over Anthropic
@@ -54,9 +54,14 @@ pub struct Options {
     #[arg(long, value_name = "FOLDER")]
     pub film: Option<PathBuf>,
 
-    /// The AI: none, demo (knows a few requests), http, stdio or replay:<PATH>
-    #[arg(long, value_name = "BRAIN", default_value = "none", value_parser = parse_brain)]
+    /// The agent: settings (choose it on the screen), none, demo (knows a few requests), http,
+    /// stdio or replay:<PATH>
+    #[arg(long, value_name = "BRAIN", default_value = "settings", value_parser = parse_brain)]
     pub brain: BrainChoice,
+
+    /// Keep the keys for language models in this file, and not in the keyring of the computer
+    #[arg(long, value_name = "FILE")]
+    pub keys: Option<PathBuf>,
 
     /// Write everything the brain sees and says to a file for replay:<PATH>
     #[arg(long, value_name = "PATH")]
@@ -79,7 +84,7 @@ pub struct Options {
     #[cfg(feature = "gui")]
     #[arg(long, value_name = "LINK", conflicts_with_all = [
         "headless", "run", "brain", "record_brain", "no_suggestions", "server", "workspace",
-        "data", "apps", "browser",
+        "data", "apps", "browser", "keys",
     ])]
     pub connect: Option<String>,
 
@@ -119,6 +124,7 @@ pub struct Options {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BrainChoice {
+    Settings,
     None,
     Demo,
     Stdio,
@@ -150,7 +156,9 @@ impl Options {
         if self.allow_permit && !uses_stdio {
             return Err("--allow-permit is only for --brain stdio");
         }
-        if self.record_brain.is_some() && self.brain == BrainChoice::None {
+        if self.record_brain.is_some()
+            && matches!(self.brain, BrainChoice::Settings | BrainChoice::None)
+        {
             return Err("--record-brain needs a --brain to record");
         }
         Ok(())
@@ -159,13 +167,14 @@ impl Options {
 
 fn parse_brain(text: &str) -> Result<BrainChoice, String> {
     match text {
+        "settings" => Ok(BrainChoice::Settings),
         "none" => Ok(BrainChoice::None),
         "demo" | "mock" => Ok(BrainChoice::Demo),
         "stdio" => Ok(BrainChoice::Stdio),
         "http" => Ok(BrainChoice::Http),
         _ => match text.strip_prefix("replay:") {
             Some(path) if !path.is_empty() => Ok(BrainChoice::Replay(path.into())),
-            _ => Err("choose none, demo, stdio, http or replay:<PATH>".into()),
+            _ => Err("choose settings, none, demo, stdio, http or replay:<PATH>".into()),
         },
     }
 }
@@ -193,8 +202,8 @@ mod tests {
             (vec!["--brain", "stdio"], "--brain stdio needs --headless"),
             (vec!["--headless", "--allow-permit"], "only for --brain stdio"),
             (vec!["--record-brain", "a.jsonl"], "needs a --brain"),
-            (vec!["--brain", "gpt"], "choose none, demo"),
-            (vec!["--brain", "replay:"], "choose none, demo"),
+            (vec!["--brain", "gpt"], "choose settings, none, demo"),
+            (vec!["--brain", "replay:"], "choose settings, none"),
         ] {
             let problem = problem(&flags).unwrap_or_default();
             assert!(problem.contains(reason), "{flags:?}: {problem}");

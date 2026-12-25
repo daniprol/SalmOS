@@ -28,7 +28,12 @@ impl Runtime {
         let value = message.payload.get("value").or_else(|| message.payload.get("checked"));
         let value = value.ok_or_else(|| OsError::Invalid("the message needs `value`".into()))?;
         self.settings = with_setting(&self.settings, key, value)?;
-        self.store.set_value(SETTINGS, &json!(self.settings))
+        self.store.set_value(SETTINGS, &json!(self.settings))?;
+        // Also when nothing is different, because the person wants to try again.
+        if key.starts_with("agent") {
+            self.try_agent();
+        }
+        Ok(())
     }
 
     /// `os.secret`: keeps the key in `value` under a name, or forgets it when the text is empty.
@@ -69,7 +74,10 @@ impl Runtime {
         }
         if let Some(secrets) = &mut self.secrets {
             secrets.names.retain(|known| *known != name);
-            secrets.names.extend(is_there.then_some(name));
+            secrets.names.extend(is_there.then(|| name.clone()));
+        }
+        if self.settings.agent.provider == name {
+            self.try_agent();
         }
     }
 }

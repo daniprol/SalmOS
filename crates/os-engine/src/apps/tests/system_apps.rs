@@ -1,9 +1,8 @@
 //! Settings and History: what the OS says about itself.
 
-use os_core::{AgentRequest, BouncerDecision, EventRecord, IconName, OsError, ToolCall};
+use os_core::IconName;
 
 use super::*;
-use crate::harness::MockBrain;
 use crate::lua::local_time;
 
 /// The rows of the first page of History.
@@ -39,45 +38,6 @@ fn a_click_on_a_picture_changes_the_theme() {
     desk.click("settings", "theme:win95");
     assert_eq!(desk.os.desktop().theme, "win95");
     assert_eq!(previews(&desk.window("settings")), ["salmon", "studio", "win95*"]);
-}
-
-/// Opens the page like the button in the agent box does.
-fn open_agent_page(desk: &mut Desk) {
-    let message = json!({ "msg_type": "tab", "payload": { "index": 1 } });
-    desk.os("os.open", json!({ "app": "settings", "reuse": true, "message": message }));
-}
-
-#[test]
-fn the_agent_page_says_how_to_connect_one() {
-    let mut desk = desk(&[]);
-    desk.open("settings");
-    open_agent_page(&mut desk);
-    assert_eq!(desk.os.desktop().windows.len(), 1, "it is the same window");
-    let page = desk.text("settings");
-    assert!(page.contains("No agent is connected"), "{page}");
-    for way in ["--brain demo", "ANTHROPIC_API_KEY", "--brain http", "SALMOS_BRAIN_URL"] {
-        assert!(page.contains(way), "{way}");
-    }
-}
-
-#[test]
-fn the_agent_page_names_the_brain() {
-    struct Named(MockBrain);
-    impl Brain for Named {
-        fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
-            self.0.classify_event(event, state)
-        }
-        fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
-            self.0.reason(request)
-        }
-        fn name(&self) -> String {
-            "claude-opus-5-6".into()
-        }
-    }
-    let mut desk = desk_with(&[], Some(Box::new(Named(MockBrain::new(Vec::new())))));
-    open_agent_page(&mut desk);
-    let page = desk.text("settings");
-    assert!(page.contains("The agent is ready") && page.contains("It is claude-opus-5-6."));
 }
 
 #[test]

@@ -17,6 +17,7 @@ mod settings;
 mod terminal;
 #[cfg(test)]
 mod tests;
+mod usage;
 mod viewer;
 mod widgets;
 
@@ -34,6 +35,7 @@ use os_bar::OsBar;
 use output::Output;
 use settings::Settings;
 use terminal::Terminal;
+use usage::Usage;
 use viewer::Viewer;
 
 const FILES_ID: &str = "files";
@@ -41,6 +43,7 @@ const BROWSER_ID: &str = "browser";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
 const HISTORY_ID: &str = "history";
+const USAGE_ID: &str = "usage";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
@@ -51,6 +54,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
+    add(registry, USAGE_ID, "Usage", IconName::Chart, || Box::new(Usage::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
     add(registry, OUTPUT_ID, "Output", IconName::Terminal, || Box::new(Output::default()));
     add(registry, BAR_ID, "Taskbar", IconName::Computer, || Box::new(OsBar::default()));

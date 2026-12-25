@@ -4,7 +4,7 @@ Every window here is live. Press Ctrl+K, write this, and watch:
 
     add a word count
 
-That needs an agent. This one is a small demo and needs no key:
+That needs an agent. Choose one in Settings, on the page Agent. Or try the small demo, which needs no key:
 
     cargo run --release -- --brain demo
 
