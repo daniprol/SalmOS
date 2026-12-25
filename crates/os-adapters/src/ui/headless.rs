@@ -2,22 +2,29 @@
 //! characters, as JSON or as a picture.
 
 use std::path::Path;
+use std::time::Duration;
 
-use os_core::{Desktop, OsError, Renderer};
+use os_core::{Desktop, Message, OsError, Renderer};
 
 use super::ascii::ascii;
 use super::canvas::Canvas;
 use super::canvas::previews::Previews;
 use super::draw::paint;
+use super::events::{Controller, Input};
 use super::layout::layout_desktop;
 use super::outline::outline;
 use super::themes::Themes;
-use super::view_state::ViewState;
+
+/// Longer than a double click, and long enough to read a question.
+const BETWEEN_INPUTS: Duration = Duration::from_millis(500);
 
 pub struct HeadlessRenderer {
     pub themes: Themes,
-    /// Open menus, focus and scrolling, for callers that want to show them.
-    pub view: ViewState,
+    /// The person at this screen: the keyboard, the mouse, and what they change here.
+    pub controller: Controller,
+    /// The time for the controller. It goes on with each input and with [`Self::pass`], so that a
+    /// script always gives the same pictures.
+    now_ms: u64,
     width: i32,
     height: i32,
     desktop: Desktop,
@@ -26,8 +33,34 @@ pub struct HeadlessRenderer {
 impl HeadlessRenderer {
     /// A screen of `width` by `height` logical pixels.
     pub fn new(themes: Themes, width: i32, height: i32) -> Self {
-        let (view, desktop) = (ViewState::default(), Desktop::default());
-        HeadlessRenderer { themes, view, width, height, desktop }
+        let (controller, desktop) = (Controller::default(), Desktop::default());
+        HeadlessRenderer { themes, controller, now_ms: 0, width, height, desktop }
+    }
+
+    /// Time goes by.
+    pub fn pass(&mut self, time: Duration) {
+        self.now_ms += time.as_millis() as u64;
+    }
+
+    /// The person does something. Returns the messages to send.
+    pub fn input(&mut self, input: Input) -> Vec<Message> {
+        self.pass(BETWEEN_INPUTS);
+        let desktop = self.controller.follow(&self.desktop, self.now_ms);
+        let theme = self.themes.find(&desktop.theme);
+        let view = self.controller.view.clone();
+        let layout = layout_desktop(&desktop, theme, &view, self.width, self.height);
+        self.controller.handle(input, &desktop, &layout, self.now_ms)
+    }
+
+    /// The middle of a widget on the screen. The agent box and the Ask button are in the window
+    /// `desktop`.
+    pub fn place_of(&self, window: &str, widget: &str) -> Option<(i32, i32)> {
+        let theme = self.themes.find(&self.desktop.theme);
+        let view = &self.controller.view;
+        let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
+        let shown = layout.find(window, widget)?;
+        let rect = shown.rect.intersect(shown.clip);
+        (rect.w > 0 && rect.h > 0).then_some((rect.x + rect.w / 2, rect.y + rect.h / 2))
     }
 
     /// The last desktop that was rendered.
@@ -43,7 +76,7 @@ impl HeadlessRenderer {
     /// The screen drawn with characters.
     pub fn ascii(&self) -> String {
         let theme = self.themes.find(&self.desktop.theme);
-        ascii(&layout_desktop(&self.desktop, theme, &self.view, self.width, self.height))
+        ascii(&layout_desktop(&self.desktop, theme, &self.controller.view, self.width, self.height))
     }
 
     pub fn json(&self) -> Result<String, OsError> {
@@ -54,7 +87,12 @@ impl HeadlessRenderer {
     pub fn png(&self, scale: u32) -> Result<Vec<u8>, OsError> {
         let mut canvas = Canvas::with_scale(self.width, self.height, scale);
         canvas.previews = Previews::new(self.themes.all());
-        paint(&self.desktop, self.themes.find(&self.desktop.theme), &self.view, &mut canvas);
+        paint(
+            &self.desktop,
+            self.themes.find(&self.desktop.theme),
+            &self.controller.view,
+            &mut canvas,
+        );
         canvas.to_png()
     }
 
@@ -66,6 +104,7 @@ impl HeadlessRenderer {
 
 impl Renderer for HeadlessRenderer {
     fn render(&mut self, desktop: &Desktop) -> Result<(), OsError> {
+        self.controller.follow(desktop, self.now_ms);
         self.desktop = desktop.clone();
         Ok(())
     }

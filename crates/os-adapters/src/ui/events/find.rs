@@ -15,7 +15,7 @@ pub fn front_window(desktop: &Desktop) -> Option<&UiNode> {
     window(desktop, desktop.focused.as_deref()?)
 }
 
-/// A widget of a window, of the menu bar, or a desktop icon. A window itself is not a widget,
+/// A widget of a window, of the taskbar, or a desktop icon. A window itself is not a widget,
 /// not even when it has the same id as one. The Fix button of a terminal is a part of it.
 pub fn node<'d>(desktop: &'d Desktop, key: &WidgetKey) -> Option<&'d UiNode> {
     if key.window.is_empty() {
@@ -98,7 +98,7 @@ pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
     }
 }
 
-/// The window that was hit. `None` for the menu bar and the desktop.
+/// The window that was hit. `None` for the taskbar and the desktop.
 pub fn window_of(hit: &Hit) -> Option<&str> {
     match hit {
         Hit::TitleButton { window, .. }

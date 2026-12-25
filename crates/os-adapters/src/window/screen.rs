@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use os_core::{Desktop, OsError};
 use softbuffer::{Context, Surface};
@@ -35,6 +35,8 @@ pub struct Screen<F> {
     opened_at: Instant,
     next_tick: Instant,
     shown: Option<Shown>,
+    /// The minute that the clock shows.
+    minute: u64,
     pub result: Result<(), OsError>,
 }
 
@@ -69,6 +71,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
             opened_at: Instant::now(),
             next_tick: Instant::now(),
             shown: None,
+            minute: 0,
             result: Ok(()),
         }
     }
@@ -127,10 +130,22 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         if self.shown.is_none() {
             return Ok(());
         }
-        if self.controller.is_waiting() {
+        if self.look_at_clock() || self.controller.is_waiting() {
             self.request_redraw();
         }
         self.tell(UiEvent::Tick)
+    }
+
+    /// Returns whether the clock in the taskbar has to change.
+    fn look_at_clock(&mut self) -> bool {
+        let since_1970 = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let minute = since_1970.as_secs() / 60;
+        if minute == self.minute {
+            return false;
+        }
+        self.minute = minute;
+        self.controller.view.clock = (self.options.clock)();
+        true
     }
 
     fn request_redraw(&self) {

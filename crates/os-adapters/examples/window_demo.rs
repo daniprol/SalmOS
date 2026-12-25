@@ -18,7 +18,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut desktop: os_core::Desktop = serde_json::from_value(desktop())?;
     desktop.theme = theme;
 
-    let options = WindowOptions { title: "SalmOS".into(), width: 640, height: 400, scale };
+    let options = WindowOptions {
+        title: "SalmOS".into(),
+        width: 640,
+        height: 400,
+        scale,
+        clock: || "18:42".into(),
+    };
     let window = DesktopWindow::new(options)?;
     let mut first = Some(desktop);
     window.run(Themes::built_in(), move |event| {

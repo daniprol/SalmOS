@@ -43,7 +43,7 @@ impl Runtime {
         self.results.drain(..).collect()
     }
 
-    /// Changes a running app, or the menu bar, with Lua code. The app stays as it was when the
+    /// Changes a running app, or the taskbar, with Lua code. The app stays as it was when the
     /// code fails or its new view is not allowed. This can be undone.
     pub fn patch_app(&mut self, actor: Actor, window_id: &str, lua: &str) -> Result<(), OsError> {
         self.check_moment(&actor)?;

@@ -67,7 +67,7 @@ pub struct Placed<'a> {
     pub rect: Rect,
     /// The part of the screen where this widget shows. A scrolled widget can be outside of it.
     pub clip: Rect,
-    /// Empty for the menu bar and the desktop icons.
+    /// Empty for the taskbar and the desktop icons.
     pub window: &'a str,
     pub surface: Surface,
     pub parts: Parts,
@@ -103,7 +103,7 @@ pub enum Strip {
 pub enum Parts {
     None,
     Window(WindowPart),
-    /// A `Row` that is a menu bar.
+    /// A `Row` that is a menu bar, or the taskbar.
     MenuBar,
     /// The lines of a `Text`, as byte ranges.
     Lines(Vec<Range<usize>>),

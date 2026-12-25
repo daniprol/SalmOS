@@ -31,6 +31,8 @@ pub struct WindowOptions {
     pub height: u32,
     /// How many real pixels wide a logical pixel is. `None` chooses what suits the screen.
     pub scale: Option<u32>,
+    /// The time for the taskbar, such as `18:42`. Asked once a minute.
+    pub clock: fn() -> String,
 }
 
 /// What the window tells the OS behind it.

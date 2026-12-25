@@ -27,7 +27,7 @@ pub const SCROLL_END: i32 = i32::MAX;
 /// Points at one widget on the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct WidgetKey {
-    /// Empty for the menu bar and the desktop icons. For the parts of the permission question it
+    /// Empty for the taskbar and the desktop icons. For the parts of the permission question it
     /// is the id of the question.
     pub window: String,
     pub widget: String,

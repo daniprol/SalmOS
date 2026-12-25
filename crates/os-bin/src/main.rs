@@ -7,7 +7,7 @@
 //! - [`sharing`]: `--server`, for the window and for the headless mode.
 //! - `local`: this computer's desktop in a window.
 //! - `viewer`: somebody else's desktop in a window, `--connect`.
-//! - `people`: who else is here, in the menu bar of both.
+//! - `people`: who else is here, in the taskbar of both.
 //! - [`headless`]: the desktop as text, driven by commands.
 
 mod brains;

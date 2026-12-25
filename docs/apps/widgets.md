@@ -41,7 +41,7 @@ The root of every view.
 | `title` | Required |
 | `w`, `h` | The size when it opens, in logical pixels. The desktop is at least 640 by 400 at first |
 | `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
-| `modal` | `true` for a dialog: it dims everything behind it and has no magic bar. ++escape++ presses its button with the id `cancel`, or closes it |
+| `modal` | `true` for a dialog: it dims everything behind it. ++escape++ presses its button with the id `cancel`, or closes it |
 
 `id`, `x` and `y` exist as well, but SalmOS decides them.
 
@@ -215,5 +215,5 @@ Terminal {
 
 ## What SalmOS adds
 
-SalmOS draws the frame around your window, the magic bar at the bottom, suggestions, errors with
-their **Fix** button, and the permission question. An app can't create the magic bar or the question.
+SalmOS draws the frame around your window, the taskbar with its **Ask** button, the agent box, suggestions,
+errors with their **Fix** button, and the permission question. An app can't create any of these.

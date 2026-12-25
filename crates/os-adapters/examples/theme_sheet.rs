@@ -41,10 +41,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (name, mut desktop, view) in screens {
         let tree = serde_json::to_string_pretty(&desktop)?;
         std::fs::write(folder.join(format!("{name}.json")), tree)?;
-        renderer.view = view;
         for theme in themes.all() {
             desktop.theme = theme.id.clone();
             renderer.render(&desktop)?;
+            renderer.controller.view = view.clone();
             renderer.screenshot(&folder.join(format!("{name}-{}.png", theme.id)), scale)?;
         }
     }

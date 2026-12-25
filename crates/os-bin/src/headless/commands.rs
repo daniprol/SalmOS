@@ -11,42 +11,9 @@ use serde_json::{Value, json};
 
 use super::Headless;
 
-const HELP: &str = "\
-Look
-  tree                               all widgets as an outline, with their ids
-  ascii                              the screen drawn with characters
-  json                               the whole desktop as JSON
-  windows                            the open windows, back to front
-  state <window>                     the model of an app
-  events                             the latest events
-  screenshot <file.png> [scale]      a picture of the screen
-Use. <window> is an id from `tree`, `os_bar` for the menu bar or `desktop` for the icons
-  open <app>                         open an app
-  click <window> <widget>            press a button, link or icon
-  type <window> <widget> <text>      replace the text of an input. \\n starts a new line
-  submit <window> <widget> <text>    type into an input and press Enter
-  toggle <window> <widget>           switch a checkbox
-  slide <window> <widget> <value>    move a slider
-  pick <window> <widget> <n>         choose an entry of a list, table, menu, select, radio or
-                                     tabs. The first one is 0
-  double-click <window> <widget> <n> open an entry of a list or table
-  send <window> <msg_type> [json]    send any message, such as `send notes os.close`
-Agent
-  ask <window> <request>             write into the magic bar. `desktop` is about all windows
-  patch <window> <file.lua>          change a running app with Lua code
-  instructions                       what a model has to know to answer as --brain stdio
-  permit, deny                       answer the question on the screen
-Time
-  undo, redo                         one step in the history of the whole desktop
-  wait [seconds]                     until all work is done, or that long for timers and
-                                     suggestions
-Other
-  theme <id>                         change the theme
-  assert <text>                      fail when `tree` doesn't contain this text
-  help, quit
-A script that had an error ends with exit code 1. Lines that start with # are comments.";
+const HELP: &str = include_str!("help.txt");
 
-type Answer = Result<String, String>;
+pub(super) type Answer = Result<String, String>;
 
 impl Headless {
     /// Runs one command and waits for everything it causes. Returns what to print.
@@ -119,13 +86,18 @@ impl Headless {
                 self.send(window_id, msg_type, payload)
             }
 
+            "key" => self.key(rest),
+            "write" => self.write(rest),
+            "mouse" => self.mouse(rest),
+            "mouse-click" => self.mouse_click(rest),
+
             "ask" => {
                 let (window_id, prompt) = first_word(rest);
                 self.send(window_id, "os.ask", json!({ "prompt": prompt }))
             }
             "instructions" => Ok(prompt::program_prompt()),
             "patch" => self.patch(rest),
-            "permit" | "deny" => self.answer(command),
+            "permit" | "deny" => self.answer(command, rest),
             "undo" | "redo" => self.send(DESKTOP_ID, &format!("os.{command}"), json!({})),
             "theme" => self.send(DESKTOP_ID, "os.theme", json!({ "id": rest })),
             "wait" => self.wait(rest),
@@ -134,9 +106,9 @@ impl Headless {
     }
 
     /// The renderer with the desktop as it is now.
-    fn look(&mut self) -> Result<&super::HeadlessRenderer, String> {
+    pub(super) fn look(&mut self) -> Result<&mut super::HeadlessRenderer, String> {
         self.renderer.render(&self.runtime.desktop()).map_err(text)?;
-        Ok(&self.renderer)
+        Ok(&mut self.renderer)
     }
 
     /// Finds the widget that `rest` names, and does to it what `interaction` returns.
@@ -164,7 +136,7 @@ impl Headless {
     }
 
     /// Waits, and then says what a person would notice at once: new errors, and a question.
-    fn outcome(&mut self, known: &[String]) -> Answer {
+    pub(super) fn outcome(&mut self, known: &[String]) -> Answer {
         self.settle().map_err(text)?;
         let desktop = self.runtime.desktop();
         let mut lines = vec!["ok".to_string()];
@@ -176,10 +148,15 @@ impl Headless {
         Ok(lines.join("\n"))
     }
 
-    fn answer(&mut self, answer: &str) -> Answer {
+    fn answer(&mut self, answer: &str, how: &str) -> Answer {
         let question = self.runtime.desktop().permission;
         let id = question.as_ref().and_then(UiNode::id).ok_or("there is no question")?;
-        self.send(DESKTOP_ID, &format!("os.{answer}"), json!({ "arg": id })).map_err(|error| {
+        let payload = match (answer, how) {
+            (_, "") => json!({ "arg": id }),
+            ("permit", "always") => json!({ "arg": id, "always": true }),
+            _ => return Err("the answers are `permit`, `permit always` and `deny`".into()),
+        };
+        self.send(DESKTOP_ID, &format!("os.{answer}"), payload).map_err(|error| {
             let is_guest = self.actor != os_core::Actor::Human;
             let hint = if is_guest { ". Only the person can. See --allow-permit" } else { "" };
             format!("{error}{hint}")
@@ -222,7 +199,9 @@ impl Headless {
             let seconds = seconds.parse().ok().and_then(|s| Duration::try_from_secs_f64(s).ok());
             let deadline = Instant::now() + seconds.ok_or("wait needs a number of seconds")?;
             while Instant::now() < deadline {
-                std::thread::sleep(super::NEWS.min(deadline - Instant::now()));
+                let pause = super::NEWS.min(deadline.saturating_duration_since(Instant::now()));
+                std::thread::sleep(pause);
+                self.renderer.pass(pause);
                 self.settle().map_err(text)?;
             }
         }
@@ -255,11 +234,11 @@ impl Headless {
 }
 
 /// Splits at the first space: `"type notes body"` becomes `("type", "notes body")`.
-fn first_word(text: &str) -> (&str, &str) {
+pub(super) fn first_word(text: &str) -> (&str, &str) {
     text.split_once(' ').map_or((text, ""), |(word, rest)| (word, rest.trim_start()))
 }
 
-fn text(error: impl ToString) -> String {
+pub(super) fn text(error: impl ToString) -> String {
     error.to_string()
 }
 
@@ -295,10 +274,16 @@ fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
 
 /// The errors on all windows that the OS put there: a row with a button to dismiss it. And what the
 /// agent answered.
-fn news(desktop: &Desktop) -> Vec<String> {
+pub(super) fn news(desktop: &Desktop) -> Vec<String> {
     let mut lines = Vec::new();
     for window in &desktop.windows {
         for row in window.children() {
+            // A terminal shows the problem in its output.
+            if let UiNode::Terminal { lines: output, fix: true, .. } = row
+                && let Some(last) = output.last()
+            {
+                lines.push(format!("{} shows: {}", window.id().unwrap_or_default(), last.text));
+            }
             let parts = row.children();
             if let [UiNode::Text { content, .. }, .., last] = parts[..]
                 && last.id() == Some("os.dismiss_error")

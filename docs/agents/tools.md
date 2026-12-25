@@ -1,6 +1,6 @@
-# The six tools
+# The seven tools
 
-The large model does everything with these six tools. Each call goes through the same loop and the same
+The large model does everything with these seven tools. Each call goes through the same loop and the same
 [permissions](../how-it-works/permissions.md) as a click.
 
 | Tool | Input | What it does |
@@ -10,6 +10,7 @@ The large model does everything with these six tools. Each call goes through the
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
 | `fs_ops` | `op`, `path`, `content?` | `op` is `list`, `read`, `write` or `delete`, in the workspace |
 | `run_command` | `command` | Runs a shell command, after you allowed it |
+| `reply` | `text` | Says something to the person in the agent box, and ends the request |
 | `schedule_event` | `window_id`, `delay_ms`, `msg_type`, `payload?` | Sends a message later |
 
 As JSON, a call is one object with the name in `tool`:
@@ -27,7 +28,7 @@ As JSON, a call is one object with the name in `tool`:
    what the agent did in this window before.
 2. It answers with one or more calls. They run in order.
 3. The results go back to the model, with the state of the window as it is now.
-4. This repeats until the model answers without a call. After 12 rounds SalmOS stops it.
+4. This repeats until the model uses `reply`, or answers without a call. After 12 rounds SalmOS stops it.
 
 If a call fails, the calls after it in the same answer don't run. The error says what would have worked:
 

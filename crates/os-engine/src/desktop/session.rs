@@ -22,7 +22,7 @@ struct Session {
     position: Option<usize>,
     /// The latest event, to find the recent ones without reading the whole bus.
     last_seq: u64,
-    /// The changes that agents made to the menu bar.
+    /// The changes that agents made to the taskbar.
     #[serde(default)]
     bar: Option<AppState>,
     /// Back to front.
@@ -55,7 +55,7 @@ impl Runtime {
         while self.events.len() > RECENT_EVENTS {
             self.events.pop_front();
         }
-        // A menu bar that can't read its old state must not stop the rest.
+        // A taskbar that can't read its old state must not stop the rest.
         if let (Some(bar), Some(state)) = (&mut self.bar, &session.bar) {
             let _ = bar.restore(state);
         }
@@ -154,6 +154,7 @@ impl Runtime {
             minimized: saved.minimized,
             error: saved.error,
             hint: None,
+            hint_ends_ms: 0,
             is_closing: false,
         }
     }

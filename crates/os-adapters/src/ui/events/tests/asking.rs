@@ -261,3 +261,19 @@ fn without_an_agent_the_box_says_how_to_get_one() {
     assert_eq!(sent[0].text("app"), Some("settings"));
     assert!(!person.box_is_open());
 }
+
+#[test]
+fn opening_an_app_puts_an_empty_box_away() {
+    let new = |id: &str| window(id, [100, 100, 200, 100], json!([]));
+    let mut person = notes_and_files();
+    person.opens_the_box();
+    person.desktop.windows.push(new("clock"));
+    person.desktop.focused = Some("clock".into());
+    assert!(!person.box_is_open());
+
+    person.opens_the_box();
+    person.agent_says(exchange("1", "", Outcome::Working));
+    person.desktop.windows.push(new("made by the agent"));
+    assert!(person.box_is_open());
+    assert!(person.controller.is_waiting(), "the dots move");
+}

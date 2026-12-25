@@ -4,6 +4,7 @@ use os_adapters::net::People;
 use os_adapters::ui::Themes;
 use os_adapters::window::{DesktopWindow, UiEvent, WindowOptions};
 use os_core::{Desktop, Message, OsError};
+use os_engine::lua::wall_clock;
 use os_engine::runtime::Runtime;
 
 use crate::options::Options;
@@ -35,7 +36,8 @@ pub fn run(options: &Options) -> Result<(), OsError> {
 pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsError> {
     let (width, height) = start::DESKTOP_SIZE;
     let (width, height, scale) = (width as u32, height as u32, options.scale);
-    DesktopWindow::new(WindowOptions { title, width, height, scale }).map_err(|error| {
+    let clock = || wall_clock(start::now_ms());
+    DesktopWindow::new(WindowOptions { title, width, height, scale, clock }).map_err(|error| {
         OsError::Screen(format!("can't open a window. Without a screen, use --headless. {error}"))
     })
 }

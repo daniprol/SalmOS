@@ -159,7 +159,7 @@ pub const ALL: [Capability; 6] = [
 
 impl TestDesk {
     /// Has the apps `one` and `two` with all capabilities, `weak` with none, a `dialog`, and a
-    /// menu bar.
+    /// taskbar.
     pub fn new() -> Self {
         Self::with_store(Box::new(InMemoryEventStore::default()))
     }

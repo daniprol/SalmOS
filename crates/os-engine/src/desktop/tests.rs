@@ -150,6 +150,21 @@ fn errors_and_hints_come_after_the_app() {
 }
 
 #[test]
+fn a_hint_that_nobody_wants_goes_away() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
+    desk.os.set_hint("one", Some(hint));
+    let is_there = |desk: &mut TestDesk| desk.window("one").find("os.accept_ghost").is_some();
+    desk.now.set(desk.now.get() + 19_000);
+    desk.os.tick();
+    assert!(is_there(&mut desk));
+    desk.now.set(desk.now.get() + 1_000);
+    assert!(desk.os.tick(), "the screen has to show it");
+    assert!(!is_there(&mut desk));
+}
+
+#[test]
 fn an_accepted_hint_has_the_rights_of_an_agent() {
     let mut desk = TestDesk::new();
     desk.open("one");

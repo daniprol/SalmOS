@@ -10,7 +10,7 @@ salmos --headless --run 'open calculator' --run 'click calculator digit:7' --run
 Each command waits until everything that it caused is done. A script therefore gives the same result
 every time.
 
-`<window>` is an id such as `notes`. Use `os_bar` for the menu bar and `desktop` for the icons.
+`<window>` is an id such as `notes`. Use `os_bar` for the taskbar and `desktop` for the icons.
 `<widget>` is the id of a widget. `tree` shows both.
 
 ## Look
@@ -45,14 +45,35 @@ new files in the workspace only, and `patch` reads its file from there.
 
 A button that is not on the screen, or that is disabled, can't be clicked.
 
+## The keyboard and the mouse
+
+These do what the keys and the mouse do in the window. So they also reach what is not in the tree: the agent
+box, open menus and tips. `screenshot` and `ascii` show it.
+
+| Command | |
+| :-- | :-- |
+| `key <key>` | Press a key, such as `enter`, `up`, `ctrl+k` or `shift+tab` |
+| `write <text>` | Type letter by letter, to where the cursor is |
+| `mouse <place>` | Move the mouse there |
+| `mouse-click <place>` | Move there and click |
+
+A place is `<window> <widget>` or `<x> <y>`. The widgets of the agent box are in the window `desktop`:
+`box.ask` (the button in the taskbar), `box.input`, `box.window`, `box.point`, `box.close`, `box.undo`,
+`box.save`, `box.retry` and `box.stop`.
+
+```bash
+salmos --headless --brain demo --run 'key ctrl+k' --run 'write make a timer' --run 'key enter' \
+  --run 'screenshot timer.png'
+```
+
 ## The agent
 
 | Command | |
 | :-- | :-- |
-| `ask <window> <request>` | Write into the magic bar. `desktop` is about all windows |
+| `ask <window> <request>` | Ask the agent. `desktop` is about all windows |
 | `patch <window> <file.lua>` | [Change a running app](../apps/patches.md) with Lua code |
 | `instructions` | What a model has to know to [answer for `--brain stdio`](../agents/programs.md#as-the-model) |
-| `permit`, `deny` | Answer the question on the screen |
+| `permit`, `permit always`, `deny` | Answer the question on the screen. `always` is its third button |
 
 ## Time
 

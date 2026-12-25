@@ -160,7 +160,7 @@ fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {
     Message::new(Actor::System, DESKTOP_ID, msg_type, payload)
 }
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     // A clock before 1970 is broken, and then any time is as good as another.
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
 }
