@@ -1,0 +1,79 @@
+//! What a person does to a widget, and the message that comes of it.
+
+use serde_json::{Value, json};
+
+use crate::event::{Actor, Message};
+
+/// What a person did to a widget. The mouse, the keyboard, the headless prompt and remote
+/// viewers all turn into messages here, so an app can't tell them apart.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Interaction {
+    /// A button, link or icon was pressed.
+    Click,
+    /// The text of an input changed.
+    Type(String),
+    /// Enter was pressed in a single-line input or a terminal.
+    Submit(String),
+    /// A key in a terminal: `up`, `down`, `clear` (Ctrl+L) or `stop` (Ctrl+C).
+    Key(&'static str),
+    Toggle(bool),
+    /// A slider was let go at this value.
+    Slide(f64),
+    /// An entry of a list, table, menu, select, radio or tabs was chosen.
+    Pick(usize),
+    /// An entry of a list or table was double-clicked.
+    Open(usize),
+}
+
+impl Interaction {
+    /// The message that a widget sends.
+    ///
+    /// The widget's id is the message type. An id with a colon carries an argument, so the
+    /// button `delete:3` sends `delete` with `{"arg": "3"}`.
+    pub fn into_message(self, actor: Actor, window_id: &str, widget_id: &str) -> Message {
+        let mut payload = match self {
+            Interaction::Click => json!({}),
+            Interaction::Type(value) => json!({ "value": value }),
+            Interaction::Submit(value) => json!({ "value": value, "submit": true }),
+            Interaction::Key(key) => json!({ "key": key }),
+            Interaction::Toggle(checked) => json!({ "checked": checked }),
+            Interaction::Slide(value) => json!({ "value": plain_number(value) }),
+            Interaction::Pick(index) => json!({ "index": index }),
+            Interaction::Open(index) => json!({ "index": index, "open": true }),
+        };
+        let msg_type = match widget_id.split_once(':') {
+            Some((name, arg)) => {
+                payload["arg"] = Value::from(arg);
+                name
+            }
+            None => widget_id,
+        };
+        Message::new(actor, window_id, msg_type, payload)
+    }
+}
+
+/// `40` and not `40.0`, because an app may show the number as it is.
+fn plain_number(value: f64) -> Value {
+    let is_whole = value.fract() == 0.0 && value.abs() < 2f64.powi(53);
+    if is_whole { json!(value as i64) } else { json!(value) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn widget_ids_become_messages() {
+        let message = Interaction::Click.into_message(Actor::Human, "todo", "delete:3");
+        assert_eq!(message.msg_type, "delete");
+        assert_eq!(message.payload, json!({ "arg": "3" }));
+
+        let message = Interaction::Submit("ls".into()).into_message(Actor::Human, "t", "line");
+        assert_eq!(message.payload, json!({ "value": "ls", "submit": true }));
+
+        for (value, sent) in [(40.0, json!(40)), (0.5, json!(0.5))] {
+            let message = Interaction::Slide(value).into_message(Actor::Human, "t", "volume");
+            assert_eq!(message.payload, json!({ "value": sent }));
+        }
+    }
+}

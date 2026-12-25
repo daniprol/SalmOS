@@ -1,0 +1,121 @@
+//! What the OS needs from outside, and how it starts with it.
+
+use std::collections::{BTreeSet, VecDeque};
+use std::path::PathBuf;
+
+use os_core::{
+    AgentSettings, App, Brain, Browser, EventStore, Gauge, OsError, PictureReader, Provider,
+    Secrets, Settings,
+};
+
+use super::Runtime;
+use super::bus::KEPT_EVENTS;
+use super::schedule::Schedule;
+use crate::desktop::{BAR_ID, Windows};
+use crate::drawer::Shelf;
+use crate::effects::Workspace;
+use crate::harness::Harness;
+use crate::history::History;
+use crate::jobs::Jobs;
+use crate::registry::Registry;
+use crate::search::Search;
+
+/// Makes an app from its id and source code.
+pub type AppFromSource = fn(&str, &str) -> Result<Box<dyn App>, OsError>;
+
+/// Everything the runtime needs from outside.
+pub struct RuntimeConfig {
+    pub store: Box<dyn EventStore>,
+    /// The folder that apps and agents can read and write.
+    pub workspace: PathBuf,
+    pub registry: Registry,
+    /// Starts apps that agents wrote, normally `LuaApp::load`.
+    pub from_source: AppFromSource,
+    /// The folder with the apps in the drawer. It must be outside of the workspace.
+    pub drawer: PathBuf,
+    /// `(id, name)` of every theme.
+    pub themes: Vec<(String, String)>,
+    /// Milliseconds since 1970.
+    pub clock: Box<dyn Fn() -> u64>,
+    /// The AI. Without one, the agent box only says that it is missing.
+    pub brain: Option<Box<dyn Brain>>,
+    /// Lets the person choose the AI in the settings. It takes the place of `brain`.
+    pub agents: Option<Agents>,
+    /// Whether the brain may look at what the person does, to offer suggestions.
+    pub ambient: bool,
+    /// Reads web pages for the Browser app.
+    pub browser: Option<Browser>,
+    /// Opens photos and PDFs.
+    pub pictures: Option<PictureReader>,
+    /// Keeps the keys that the person enters.
+    pub secrets: Option<Secrets>,
+    /// Measures how busy the computer is.
+    pub gauge: Option<Gauge>,
+}
+
+/// The agents that a person can choose.
+pub struct Agents {
+    pub providers: Vec<Provider>,
+    pub connect: Connect,
+}
+
+/// Makes the agent that the settings describe. `None` when they don't name one, or when a key or
+/// an address is missing. Must not wait for anything.
+pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
+
+impl Runtime {
+    /// Starts the OS and brings back the last session: windows, theme and history.
+    pub fn new(config: RuntimeConfig) -> Result<Runtime, OsError> {
+        let history = History::load(config.store.as_ref(), None)?;
+        let mut runtime = Runtime {
+            workspace: Workspace::open(&config.workspace)?,
+            bar: config.registry.open(BAR_ID).ok(),
+            store: config.store,
+            registry: config.registry,
+            from_source: config.from_source,
+            themes: config.themes,
+            clock: config.clock,
+            browser: config.browser,
+            pictures: config.pictures,
+            secrets: config.secrets,
+            gauge: config.gauge,
+            readings: VecDeque::new(),
+            next_reading_ms: 0,
+            agents: config.agents,
+            theme: String::new(),
+            settings: Settings::default(),
+            copied: None,
+            schedule: Schedule::default(),
+            windows: Windows::default(),
+            history,
+            events: VecDeque::new(),
+            queue: VecDeque::new(),
+            depth: 0,
+            jobs: Jobs::default(),
+            questions: VecDeque::new(),
+            refused: BTreeSet::new(),
+            grants: Vec::new(),
+            harness: Harness::new(config.brain, config.ambient),
+            search: Search::default(),
+            drawer: Shelf::open(config.drawer, config.from_source),
+            running: Vec::new(),
+            programs: Vec::new(),
+            results: VecDeque::new(),
+            version: 1,
+            observed_version: 0,
+            last_id: 0,
+        };
+        runtime.store.keep_events(KEPT_EVENTS)?;
+        runtime.load_settings()?;
+        runtime.load_schedule()?;
+        runtime.load_pause()?;
+        runtime.connect_agent();
+        runtime.look_at_date()?;
+        runtime.restore_session()?;
+        runtime.close_interrupted_tasks()?;
+        runtime.announce_changed_files();
+        // Whatever an app does wrong here, the person must get their desktop back.
+        runtime.settle_and_show_errors();
+        Ok(runtime)
+    }
+}
