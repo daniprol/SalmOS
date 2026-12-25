@@ -160,9 +160,8 @@ impl OsBar {
         let now = current(&moments, &self.system);
         let choice = |name: &str, action: &str, moment: Option<&Moment>| match moment {
             Some(moment) => {
-                let label = moment.label.strip_prefix("human: ").unwrap_or(&moment.label);
                 let command = send_to(target, &format!("os.{action}"), json!({}));
-                item(&format!("{name} {}", shorten(label, MAX_LABEL)), vec![command])
+                item(&format!("{name} {}", shorten(&moment.label, MAX_LABEL)), vec![command])
             }
             None => item(&format!("Nothing to {action}"), Vec::new()),
         };

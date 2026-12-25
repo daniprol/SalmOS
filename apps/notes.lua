@@ -30,7 +30,7 @@ function init()
 end
 
 function update(m, msg)
-  if msg.type == "opened" or msg.type == "files_changed" then
+  if msg.type == "files_changed" then
     -- The notes folder may not exist yet, so look for it first.
     return m, { cmd.list_dir(".") }
   elseif msg.type == "dir_listed" then

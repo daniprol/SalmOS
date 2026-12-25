@@ -19,7 +19,7 @@ function init()
 end
 
 function update(m, msg)
-  if msg.type == "opened" or msg.type == "files_changed" then
+  if msg.type == "files_changed" then
     return m, { cmd.list_dir(".") }
   elseif msg.type == "dir_listed" then
     -- Read the file only if it exists: an empty list may have none.

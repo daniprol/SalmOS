@@ -91,7 +91,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let context = Context::new(window.clone()).map_err(screen_error)?;
         let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
         let size = window.inner_size();
-        Ok(Shown { window, surface, scale, size, canvas: Canvas::new(0, 0) })
+        Ok(Shown { window, surface, scale, size, canvas: Canvas::with_scale(0, 0, scale) })
     }
 
     /// Ends the program's main loop when something can't go on.
@@ -173,7 +173,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let size = (NonZeroU32::new(shown.size.width), NonZeroU32::new(shown.size.height));
         let (Some(width), Some(height)) = size else { return Ok(()) };
         if (shown.canvas.width, shown.canvas.height) != (w, h) {
-            shown.canvas = Canvas::new(w, h);
+            shown.canvas = Canvas::with_scale(w, h, shown.scale);
         }
         let desktop = self.controller.follow(&self.desktop, now_ms);
         let theme = self.themes.find(&desktop.theme);
@@ -181,7 +181,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
 
         shown.surface.resize(width, height).map_err(screen_error)?;
         let mut buffer = shown.surface.buffer_mut().map_err(screen_error)?;
-        pixels::present(&shown.canvas, shown.scale as usize, &mut buffer, width.get() as usize);
+        pixels::present(&shown.canvas, &mut buffer, width.get() as usize);
         shown.window.pre_present_notify();
         buffer.present().map_err(screen_error)
     }

@@ -58,7 +58,7 @@ impl Runtime {
         }
         window.hint = None;
         let after = window.app.snapshot();
-        let label = format!("{actor}: patch");
+        let label = format!("{window_id}: patch ({actor})");
         let event = self.log(Message::new(actor, window_id, "os.patch", json!({ "lua": lua })))?;
         let change = Change {
             seq: event.seq,

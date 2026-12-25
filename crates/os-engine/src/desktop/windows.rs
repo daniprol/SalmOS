@@ -123,7 +123,8 @@ impl Windows {
         };
         let step = (self.list.len() % CASCADE_LENGTH) as i32 * CASCADE_STEP;
         let (w, h) = self.fitting_size(w, h);
-        let (x, y) = (24 + step, BAR_HEIGHT + 12 + step);
+        // The first windows leave the desktop icons at the left visible.
+        let (x, y) = (96 + step, BAR_HEIGHT + 12 + step);
         let rect = Rect {
             x: x.min(self.screen.0 - w).max(0),
             y: y.min(self.screen.1 - h).max(BAR_HEIGHT),

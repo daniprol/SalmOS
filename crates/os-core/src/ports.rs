@@ -47,6 +47,7 @@ pub trait EventStore {
 
 /// The AI. Calls may take seconds, so the engine makes them on a background thread.
 pub trait Brain: Send {
+    /// `state` is `{ model, messages }`: the window's model and the message types it understands.
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision;
     fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError>;
 }

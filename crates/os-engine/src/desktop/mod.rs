@@ -46,8 +46,8 @@ pub(crate) use windows::{Window, Windows};
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
-/// The height of the menu bar. Windows stay below it.
-pub const BAR_HEIGHT: i32 = 16;
+/// The space kept free for the menu bar, enough for the tallest one of any theme.
+pub const BAR_HEIGHT: i32 = 20;
 
 const DEFAULT_THEME: &str = "salmon";
 

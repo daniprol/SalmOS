@@ -4,7 +4,7 @@
 //! before it are in effect, the ones after it were undone and can be redone until something
 //! new happens.
 
-use os_core::{AppState, Change, ChangeKind, EventRecord, EventStore, Message, OsError};
+use os_core::{Actor, AppState, Change, ChangeKind, EventRecord, EventStore, Message, OsError};
 
 use crate::effects::Request;
 use crate::runtime::Runtime;
@@ -128,14 +128,18 @@ impl History {
     }
 }
 
-/// What a person reads in the history, such as `human: delete 3`.
+/// What a person reads in the history, such as `todo: delete 3`. Anybody but the
+/// person at this computer is named: `notes: patch (agent:salmos)`.
 fn app_label(message: &Message) -> String {
-    let mut label = format!("{}: {}", message.actor, message.msg_type);
+    let mut label = format!("{}: {}", message.window_id, message.msg_type);
     if let Some(arg) = message.text("arg") {
         label = format!("{label} {arg}");
     }
     if message.payload.get("submit").is_some() {
         label.push_str(" (enter)");
+    }
+    if message.actor != Actor::Human {
+        label = format!("{label} ({})", message.actor);
     }
     label
 }
@@ -316,7 +320,7 @@ mod tests {
         recorder.record(&typing("body"), 1000, false, 1);
         recorder.record(&typing("body"), 2000, false, 2);
         recorder.record(&typing("body"), 3000, false, 3);
-        assert_eq!(recorder.entries(), [("human: body".to_string(), json!(3))]);
+        assert_eq!(recorder.entries(), [("notes: body".to_string(), json!(3))]);
 
         recorder.record(&typing("body"), 9000, false, 4);
         recorder.record(&typing("title"), 9001, false, 5);
@@ -329,11 +333,11 @@ mod tests {
         let result = message(Actor::System, "files", "file_read");
         let step = recorder.record(&message(Actor::Human, "files", "open"), 1, false, 1);
         recorder.record_result(&step, &result, 2, 2);
-        assert_eq!(recorder.entries(), [("human: open".to_string(), json!(2))]);
+        assert_eq!(recorder.entries(), [("files: open".to_string(), json!(2))]);
 
         let click = recorder.event(&message(Actor::Human, "files", "reload"), 3);
         recorder.record_result(&Step::new(&click, false), &result, 4, 3);
-        let expected = [("human: open", 2), ("human: reload", 3)];
+        let expected = [("files: open", 2), ("files: reload", 3)];
         assert_eq!(recorder.entries(), expected.map(|(l, model)| (l.to_string(), json!(model))));
     }
 
@@ -346,7 +350,7 @@ mod tests {
         recorder.record(&message(Actor::Human, "notes", "save"), 2500, false, 1);
         recorder.record(&tick, 3000, true, 3);
         let expected = |ticks: i32| {
-            [("human: tick".to_string(), json!(ticks)), ("human: save".to_string(), json!(1))]
+            [("clock: tick".to_string(), json!(ticks)), ("notes: save".to_string(), json!(1))]
         };
         assert_eq!(recorder.entries(), expected(2));
 

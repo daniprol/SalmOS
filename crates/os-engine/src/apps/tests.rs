@@ -47,6 +47,8 @@ fn desk(files: &[(&str, &str)]) -> Desk {
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
         clock: Box::new(move || clock.get()),
+        brain: None,
+        ambient: false,
     })
     .unwrap();
     Desk { os, now, home }
@@ -344,11 +346,11 @@ fn the_bar_says_what_undo_and_redo_do() {
     desk.open("notes");
     desk.write("notes", "title", "ideas");
     desk.click("notes", "save");
-    let save = "save, write notes/ideas.txt";
+    let save = "notes: save, write notes/ideas.…";
     assert_eq!(desk.items(BAR_ID, "edit"), [&format!("Undo {save}"), "Nothing to redo"]);
     desk.act(BAR_ID, "edit", Interaction::Pick(0));
     assert_eq!(desk.file("notes/ideas.txt"), None);
-    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo title", &format!("Redo {save}")]);
+    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo notes: title", &format!("Redo {save}")]);
     desk.act(BAR_ID, "edit", Interaction::Pick(1));
     assert!(desk.file("notes/ideas.txt").is_some());
 }
@@ -361,7 +363,7 @@ fn looking_at_the_history_never_changes_it() {
         desk.act("todo", "draft", Interaction::Submit(task.into()));
     }
     desk.open("history");
-    let label = |mark: &str| format!("human: draft (enter), write todo.txt{mark}");
+    let label = |mark: &str| format!("todo: draft (enter), write todo.txt{mark}");
     let expected = [label(""), label(""), "The beginning".into()];
     assert_eq!(desk.items("history", "travel"), expected);
 

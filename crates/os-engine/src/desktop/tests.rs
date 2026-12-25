@@ -46,7 +46,7 @@ fn a_window_can_always_be_reached() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.person("one", "os.move", json!({ "x": -5000, "y": -5000 }));
-    assert_eq!(rect(&desk.window("one")), (-160, 16, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (-160, 20, 200, 100));
     desk.person("one", "os.move", json!({ "x": 5000, "y": 5000 }));
     assert_eq!(rect(&desk.window("one")), (600, 384, 200, 100));
     desk.person("one", "os.resize", json!({ "w": 1, "h": 1 }));
@@ -61,7 +61,7 @@ fn zoom_goes_back_to_the_old_place() {
     desk.open("one");
     let before = rect(&desk.window("one"));
     desk.person("one", "os.zoom", json!({}));
-    assert_eq!(rect(&desk.window("one")), (0, 16, 640, 384));
+    assert_eq!(rect(&desk.window("one")), (0, 20, 640, 380));
     desk.person("one", "os.zoom", json!({}));
     assert_eq!(rect(&desk.window("one")), before);
 }

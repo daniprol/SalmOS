@@ -78,7 +78,7 @@ fn all_bundled_apps_load() {
 /// The notes app with `a.txt` and `b.txt` in its list.
 fn notes_with_files() -> LuaApp {
     let mut app = open("notes");
-    assert_eq!(reply(&mut app, "opened", json!({})), [list(".")]);
+    assert_eq!(reply(&mut app, "files_changed", json!({})), [list(".")]);
     let root = [json!({ "name": "notes", "is_dir": true, "size": 0 }), file("welcome.txt")];
     let next = reply(&mut app, "dir_listed", json!({ "path": ".", "entries": root }));
     assert_eq!(next, [list("notes")]);
@@ -198,7 +198,7 @@ fn calculator_calculates() {
 #[test]
 fn todo_keeps_its_list_in_a_file() {
     let mut app = open("todo");
-    assert_eq!(reply(&mut app, "opened", json!({})), [list(".")]);
+    assert_eq!(reply(&mut app, "files_changed", json!({})), [list(".")]);
     let empty = json!({ "path": ".", "entries": [] });
     assert_eq!(reply(&mut app, "dir_listed", empty), [], "a new list has no file to read");
     let entries = json!({ "path": ".", "entries": [file("todo.txt")] });

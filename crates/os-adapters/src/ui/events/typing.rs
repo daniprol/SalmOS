@@ -11,7 +11,6 @@ use serde_json::json;
 
 use super::text::TextEdit;
 use super::{Controller, Key, Mods, PATIENCE_MS, Scene, find, message, os_message};
-use crate::ui::font::LINE;
 use crate::ui::layout::{Parts, TextArea};
 use crate::ui::view_state::{Caret, MAGIC_BAR, WidgetKey};
 
@@ -240,7 +239,7 @@ impl Controller {
     ) -> Option<usize> {
         let area = text_area(scene, field)?;
         let caret = area.caret?;
-        let page = (area.view.h / LINE).max(1);
+        let page = (area.view.h / area.line_h).max(1);
         let lines = match key {
             Key::Up => -1,
             Key::Down => 1,
@@ -248,7 +247,7 @@ impl Controller {
             _ => page,
         };
         let x = *self.column_x.get_or_insert(caret.x);
-        Some(area.position_at(x, caret.y + LINE / 2 + lines * LINE))
+        Some(area.position_at(x, caret.y + area.line_h / 2 + lines * area.line_h))
     }
 }
 
@@ -269,7 +268,7 @@ fn text_area<'s>(scene: Scene<'s>, key: &WidgetKey) -> Option<&'s TextArea> {
 /// The positions where the caret's line starts and ends, as it is wrapped on the screen.
 fn line_around(scene: Scene, key: &WidgetKey) -> Option<(usize, usize)> {
     let area = text_area(scene, key)?;
-    let middle = area.caret?.y + LINE / 2;
+    let middle = area.caret?.y + area.line_h / 2;
     let start = area.position_at(i32::MIN, middle);
     Some((start, area.position_at(i32::MAX, middle)))
 }

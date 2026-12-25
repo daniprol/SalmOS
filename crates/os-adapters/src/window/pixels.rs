@@ -1,4 +1,4 @@
-//! From logical pixels to real ones.
+//! How large a logical pixel is, and the way from the canvas to the screen.
 
 use crate::ui::Canvas;
 
@@ -13,18 +13,14 @@ pub fn choose_scale(wanted: Option<u32>, monitor: Option<(u32, u32)>) -> u32 {
     wanted.unwrap_or_else(suitable).clamp(1, MAX_SCALE)
 }
 
-/// Copies the canvas to the screen, with every pixel `scale` times as large. `target` has rows
-/// of `width` real pixels. What does not fit at the right and at the bottom is cut off.
-pub fn present(canvas: &Canvas, scale: usize, target: &mut [u32], width: usize) {
-    let source_rows = canvas.pixels.chunks_exact(canvas.width.max(1) as usize);
-    for (source, rows) in source_rows.zip(target.chunks_mut(width * scale)) {
-        let (first, copies) = rows.split_at_mut(width);
-        for (pixels, color) in first.chunks_mut(scale).zip(source) {
-            pixels.fill(*color);
-        }
-        for copy in copies.chunks_exact_mut(width) {
-            copy.copy_from_slice(first);
-        }
+/// Copies the canvas to the screen. `target` has rows of `width` real pixels. When the window is
+/// not a whole number of logical pixels large, the canvas is a little larger, and what does not
+/// fit is cut off.
+pub fn present(canvas: &Canvas, target: &mut [u32], width: usize) {
+    let canvas_width = (canvas.width * canvas.scale).max(1) as usize;
+    let copied = canvas_width.min(width);
+    for (row, target) in canvas.pixels.chunks_exact(canvas_width).zip(target.chunks_mut(width)) {
+        target[..copied].copy_from_slice(&row[..copied]);
     }
 }
 
@@ -45,11 +41,11 @@ mod tests {
     }
 
     #[test]
-    fn pixels_are_enlarged_and_cut_off_at_the_edge() {
-        let mut canvas = Canvas::new(2, 2);
+    fn what_does_not_fit_is_cut_off() {
+        let mut canvas = Canvas::with_scale(1, 1, 2);
         canvas.pixels = vec![1, 2, 3, 4];
-        let mut target = vec![0; 3 * 3];
-        present(&canvas, 2, &mut target, 3);
-        assert_eq!(target, [1, 1, 2, 1, 1, 2, 3, 3, 4]);
+        let mut target = vec![0; 2];
+        present(&canvas, &mut target, 1);
+        assert_eq!(target, [1, 3]);
     }
 }

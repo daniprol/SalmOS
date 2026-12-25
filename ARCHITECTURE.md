@@ -48,7 +48,8 @@ person, agent, remote viewer, timer
 - **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
   typed them into an app whose code was not patched. Only `Actor::Human` can answer.
 - **Everything can be undone.** Each change to an app's model or code, each file write and each
-  delete is one entry in the history.
+  delete is one entry in the history. System apps such as Files and Settings record only changes
+  to their code, so that looking around is never a step to undo.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network.
 - **No LLM call in the loop.** The brain runs on a background thread.
