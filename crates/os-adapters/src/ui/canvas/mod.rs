@@ -5,11 +5,13 @@
 //!
 //! - [`smooth`], [`lines`]: antialiased boxes, outlines, shadows and lines.
 //! - [`color`]: glass, and mixing colors.
+//! - [`previews`]: small pictures of other themes, drawn once.
 //! - [`text`]: letters, marks and icons.
 //! - [`wallpaper`]: the desktop background.
 
 pub mod color;
 mod lines;
+pub mod previews;
 mod smooth;
 mod text;
 mod wallpaper;
@@ -20,6 +22,7 @@ use os_core::theme::{Color, Look};
 use os_core::{OsError, Theme};
 
 use self::color::{Fill, mix};
+use self::previews::Previews;
 use self::wallpaper::{Backdrop, backdrop};
 use super::rect::{FineRect, Rect};
 
@@ -44,6 +47,8 @@ pub struct Canvas {
     smooth: bool,
     /// What glass shows, even where a window hides it. Empty until [`Canvas::begin`].
     backdrop: Arc<Backdrop>,
+    /// What a `Preview` shows. Without it, every preview is an empty box.
+    pub previews: Previews,
 }
 
 impl Canvas {
@@ -64,6 +69,7 @@ impl Canvas {
             clip: Rect::new(0, 0, width, height),
             smooth: false,
             backdrop: Arc::default(),
+            previews: Previews::default(),
         }
     }
 

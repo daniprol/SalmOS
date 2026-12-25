@@ -7,6 +7,7 @@ use os_core::{Desktop, OsError, Renderer};
 
 use super::ascii::ascii;
 use super::canvas::Canvas;
+use super::canvas::previews::Previews;
 use super::draw::paint;
 use super::layout::layout_desktop;
 use super::outline::outline;
@@ -52,6 +53,7 @@ impl HeadlessRenderer {
     /// A PNG picture, drawn with `scale` screen pixels per logical pixel.
     pub fn png(&self, scale: u32) -> Result<Vec<u8>, OsError> {
         let mut canvas = Canvas::with_scale(self.width, self.height, scale);
+        canvas.previews = Previews::new(self.themes.all());
         paint(&self.desktop, self.themes.find(&self.desktop.theme), &self.view, &mut canvas);
         canvas.to_png()
     }

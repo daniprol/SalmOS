@@ -7,6 +7,7 @@ use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
+use super::preview::preview_size;
 use super::slider::SLIDER_H;
 use super::window::window_height;
 use crate::ui::font::{Face, text_width, wrap};
@@ -207,7 +208,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Separator => full_width(3),
         UiNode::Terminal { .. } => full_width(48),
-        UiNode::Preview { .. } => Size { w: 116, h: 64 },
+        UiNode::Preview { label, .. } => preview_size(label, theme),
         UiNode::Grid { cols, gap, children } => {
             let gap = gap_or_default(*gap, theme);
             let (cell_w, cell_h) = grid_cell(children, *cols, width, gap, theme);

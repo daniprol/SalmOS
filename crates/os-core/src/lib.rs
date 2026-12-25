@@ -22,7 +22,7 @@ pub mod theme;
 pub mod ui;
 
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
-pub use app::{App, AppInfo, AppState, Capability, SystemInfo, WindowInfo};
+pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
 pub use history::{Change, ChangeKind, JournalStep, Rect, SavedWindow, Timer};

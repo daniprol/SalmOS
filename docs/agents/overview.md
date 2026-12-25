@@ -12,7 +12,7 @@ While the agent works, the line shows your request. ++escape++ in the line stops
 you see the result in the window. If it could not do it, the window says why. If you
 said no to one of its questions, it stops without a word.
 
-The output of a shell command that you allowed is in **SalmOS > History**, on the tab *Events*, as
+The output of a shell command that you allowed is in **History**, on the tab *Events*, as
 `os.result`.
 
 The agent works on one request at a time. Others wait for their turn.
@@ -61,6 +61,6 @@ never starts to work in your windows without your request.
 
 ## Who did what
 
-The agent appears as *the agent* in the history and in questions, and as `agent:salmos` in the list of
-events. Everything it changes in your apps
+The agent appears as *Agent* in the history and as *the agent* in questions. In the [headless
+mode](../reference/headless.md), its events come from `agent:salmos`. Everything it changes in your apps
 and files is in the [history](../how-it-works/history.md), so ++ctrl+z++ works on the agent's changes too.

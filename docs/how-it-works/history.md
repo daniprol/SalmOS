@@ -25,14 +25,16 @@ The history keeps the last 1000 changes, more or less.
 
 ## Go to any moment
 
-Open **SalmOS > History**. The first tab shows every step, newest first, such as *Notes: typed in
-body*, *Notes: changed by the agent* or *Deleted notes/a.txt*. Click one, and the whole desktop goes to
-that moment. The steps after it are marked *undone*, and you can go forward again. As soon as you change
+Open **History**. The first tab shows every step, newest first, with the time and who did it: *You*,
+*Agent*, or the name of a guest. A step is, for example, *Notes: typed in body*, *Notes: new code* or
+*Deleted notes/a.txt*. Click one, and the whole desktop goes to that moment. The steps after it are marked *undone*, and you can go forward again. As soon as you change
 something new, the undone steps are gone.
 
 Only you can end them. While you look at the past, a clock goes on ticking without a step in the
 history, and an agent that wants to change something is refused and told why. If you want its help
 from there, ask it: a new request is a new start.
+
+The two arrows in the taskbar undo and redo one step. Rest the mouse on one to read which step that is.
 
 ## When undo refuses
 

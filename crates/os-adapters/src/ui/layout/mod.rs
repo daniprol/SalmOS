@@ -6,6 +6,8 @@
 //! - [`window`]: the title bar and the content of a window.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
+//! - [`preview`]: the picture and the name of a theme.
+//! - [`tooltip`]: what a button does, next to it.
 //! - [`taskbar`], [`agent_box`], [`permission`]: what only the OS shows.
 //! - [`screen`]: the whole desktop.
 
@@ -15,6 +17,7 @@ pub mod flow;
 mod permission;
 mod place;
 pub mod popup;
+pub mod preview;
 pub mod rows;
 mod screen;
 pub mod scroll;
@@ -24,6 +27,7 @@ mod taskbar;
 mod terminal;
 mod terminal_rows;
 pub mod text_area;
+mod tooltip;
 pub mod window;
 
 use std::borrow::Cow;
@@ -44,6 +48,7 @@ pub use taskbar::{ASK_KEY, ask_key_width, is_window_button, work_area};
 pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
+pub use tooltip::Tooltip;
 pub use window::{TitleButton, WindowPart};
 
 use super::rect::Rect;

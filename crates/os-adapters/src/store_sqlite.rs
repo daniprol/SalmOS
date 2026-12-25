@@ -6,14 +6,14 @@
 
 use std::path::Path;
 
-use os_core::{Change, EventRecord, EventStore, JournalStep, Message, OsError, Timer};
+use os_core::{Actor, Change, EventRecord, EventStore, JournalStep, Message, OsError, Timer};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Goes up by one whenever `SCHEMA` changes. SQLite keeps it in the file as `user_version`.
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 const SCHEMA: &str = "
 CREATE TABLE events (
@@ -28,6 +28,7 @@ CREATE TABLE changes (
     position  INTEGER PRIMARY KEY, -- grows by 1. The first ones are gone in a long history
     seq       INTEGER NOT NULL,
     at_ms     INTEGER NOT NULL,
+    actor     TEXT NOT NULL,
     window_id TEXT NOT NULL,
     label     TEXT NOT NULL,
     kind      TEXT NOT NULL
@@ -52,6 +53,12 @@ CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+";
+
+/// From version 1, where only the label said who did something, and only when it was not the person.
+const FROM_VERSION_1: &str = "
+ALTER TABLE changes ADD COLUMN actor TEXT NOT NULL DEFAULT 'human';
+UPDATE changes SET actor = 'agent:salmos' WHERE label LIKE '%the agent%';
 ";
 
 /// An [`EventStore`] in a SQLite file.
@@ -105,7 +112,7 @@ impl SqliteEventStore {
     }
 }
 
-/// Creates the tables in a new file. Leaves a file from a newer SalmOS untouched.
+/// Creates the tables in a new file, and brings an older one up to date. Leaves a file from a newer SalmOS untouched.
 fn create_schema(db: &mut Connection) -> Result<(), OsError> {
     let transaction =
         db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(store_error)?;
@@ -114,8 +121,9 @@ fn create_schema(db: &mut Connection) -> Result<(), OsError> {
         .map_err(store_error)?;
     match version {
         SCHEMA_VERSION => {}
-        0 => {
-            transaction.execute_batch(SCHEMA).map_err(store_error)?;
+        0 | 1 => {
+            let change = if version == 0 { SCHEMA } else { FROM_VERSION_1 };
+            transaction.execute_batch(change).map_err(store_error)?;
             transaction.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(store_error)?;
         }
         _ => {
@@ -169,10 +177,12 @@ impl EventStore for SqliteEventStore {
 
     fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
         self.write(
-            "INSERT INTO changes (seq, at_ms, window_id, label, kind) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO changes (seq, at_ms, actor, window_id, label, kind)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 to_integer(change.seq),
                 to_integer(change.at_ms),
+                change.actor.to_string(),
                 change.window_id,
                 change.label,
                 serde_json::to_string(&change.kind)?
@@ -196,15 +206,16 @@ impl EventStore for SqliteEventStore {
 
     fn changes(&self) -> Result<Vec<Change>, OsError> {
         self.read(
-            "SELECT seq, at_ms, window_id, label, kind FROM changes ORDER BY position",
+            "SELECT seq, at_ms, actor, window_id, label, kind FROM changes ORDER BY position",
             [],
             |row| {
                 Ok(Change {
                     seq: number(row, 0)?,
                     at_ms: number(row, 1)?,
-                    window_id: row.get(2)?,
-                    label: row.get(3)?,
-                    kind: json(row, 4)?,
+                    actor: Actor::from(row.get::<_, String>(2)?),
+                    window_id: row.get(3)?,
+                    label: row.get(4)?,
+                    kind: json(row, 5)?,
                 })
             },
         )

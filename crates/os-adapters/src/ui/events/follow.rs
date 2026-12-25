@@ -35,6 +35,7 @@ impl Controller {
         self.follow_terminal(desktop);
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
+        self.follow_tip(now_ms);
         self.with_typed_text(desktop, now_ms)
     }
 

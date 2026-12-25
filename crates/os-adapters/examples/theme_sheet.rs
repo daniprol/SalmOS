@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Text being selected, a button held down, and the mouse over a row and a title button.
+/// Text being selected, a button held down, a tip, and the mouse over a row and a title button.
 fn in_use() -> ViewState {
     ViewState {
         focus: Some(WidgetKey::new("notes", "body")),
@@ -62,6 +62,7 @@ fn in_use() -> ViewState {
         hovered_item: Some(1),
         hovered_title: Some(("files".into(), WindowAction::Close)),
         pointed: Some(WidgetKey::new("term", "tscroll")),
+        tip: Some(WidgetKey::new("notes", "sum")),
         ..ViewState::default()
     }
 }
@@ -107,7 +108,7 @@ fn desktop(asks_permission: bool) -> Result<Desktop, serde_json::Error> {
             { "type": "checkbox", "id": "pinned", "label": "Pinned", "checked": true },
             { "type": "row", "children": [
                 { "type": "button", "id": "save", "label": "Save", "kind": "primary" },
-                { "type": "button", "id": "sum", "label": "Summarize", "kind": "ghost" }
+                { "type": "button", "id": "sum", "label": "Summarize", "kind": "ghost", "tip": "Ask the agent for a summary" }
             ] }
         ]
     });

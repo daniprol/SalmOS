@@ -68,11 +68,12 @@ impl Runtime {
         });
         SystemInfo {
             theme: self.theme.clone(),
+            agent: self.brain_name(),
             themes: self.themes.clone(),
             apps: self.registry.infos(),
             windows: windows.collect(),
             events: self.events.iter().cloned().collect(),
-            changes: self.history.labels(),
+            changes: self.history.infos(),
             position: self.history.position(),
         }
     }

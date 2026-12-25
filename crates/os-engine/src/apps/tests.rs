@@ -1,6 +1,7 @@
 //! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
 //! would: only through widgets that are on the screen.
 
+mod system_apps;
 mod terminal;
 
 use std::cell::Cell;
@@ -8,7 +9,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use os_core::{Actor, Desktop, InMemoryEventStore, Interaction, Message, UiNode};
+use os_core::{Actor, Brain, Desktop, InMemoryEventStore, Interaction, Message, UiNode};
 use serde_json::{Value, json};
 
 use super::add_built_in;
@@ -25,6 +26,10 @@ struct Desk {
 
 /// Opens the OS on a workspace with these files.
 fn desk(files: &[(&str, &str)]) -> Desk {
+    desk_with(files, None)
+}
+
+fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
     let home = tempfile::tempdir().unwrap();
     for (path, content) in files {
         let path = home.path().join(path);
@@ -49,7 +54,7 @@ fn desk(files: &[(&str, &str)]) -> Desk {
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
         clock: Box::new(move || clock.get()),
-        brain: None,
+        brain,
         ambient: false,
         browser: None,
     })
@@ -129,6 +134,12 @@ impl Desk {
     fn run(&mut self, command: &str) {
         self.act("terminal", "line", Interaction::Submit(command.into()));
         assert!(self.os.run_until_idle(Duration::from_secs(20)));
+    }
+
+    /// Everything in a window as text, to look for words.
+    #[track_caller]
+    fn text(&mut self, window: &str) -> String {
+        serde_json::to_string(&self.window(window)).unwrap()
     }
 
     #[track_caller]
@@ -278,7 +289,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 1);
+    assert_eq!(desk.model("settings")["tab"], 2);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);
@@ -342,40 +353,6 @@ fn a_failed_save_keeps_the_text_in_notes() {
     let model = desk.model("notes");
     assert_eq!((&model["body"], &model["changed"]), (&json!("my words"), &json!(true)));
     assert!(desk.window("notes").find("os.dismiss_error").is_some());
-}
-
-#[test]
-fn looking_at_the_history_never_changes_it() {
-    let mut desk = desk(&[]);
-    desk.open("todo");
-    for task in ["one", "two"] {
-        desk.act("todo", "draft", Interaction::Submit(task.into()));
-    }
-    desk.open("history");
-    let (one, two) = ("To-do: entered one, created todo.txt", "To-do: entered two, saved todo.txt");
-    let expected = [two, one, "The beginning"];
-    assert_eq!(desk.items("history", "travel"), expected);
-
-    desk.act("history", "travel", Interaction::Pick(1));
-    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] one\n");
-    desk.act("history", "tab", Interaction::Pick(1));
-    desk.act("history", "event", Interaction::Pick(3));
-    desk.open("settings");
-    desk.act("settings", "tab", Interaction::Pick(1));
-    desk.act("settings", "tab", Interaction::Pick(0));
-    desk.choose("settings", "theme", "Studio");
-    desk.open("files");
-    desk.act("files", "pick", Interaction::Pick(0));
-    assert_eq!(desk.os.desktop().theme, "studio");
-
-    desk.act("history", "tab", Interaction::Pick(0));
-    let undone = format!("{two} (undone)");
-    let expected = [undone.as_str(), one, "The beginning"];
-    assert_eq!(desk.items("history", "travel"), expected, "the undone future is still there");
-    desk.click("history", "redo");
-    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] one\n[ ] two\n");
-    desk.act("history", "travel", Interaction::Pick(2));
-    assert_eq!(desk.file("todo.txt"), None);
 }
 
 #[test]

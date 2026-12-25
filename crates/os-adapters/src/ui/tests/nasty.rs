@@ -5,6 +5,7 @@ use os_core::{Desktop, UiNode};
 use serde_json::{Value, json};
 
 use super::{desktop_with, key, node, question, theme, window};
+use crate::ui::canvas::previews::Previews;
 use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, Selected, WINDOW_BODY};
 use crate::ui::*;
 
@@ -54,7 +55,8 @@ fn nasty_children() -> Value {
           "left": { "type": "input", "id": "i1", "value": long_word },
           "right": { "type": "input", "id": "i2", "rows": 65535, "value": "ñ ".repeat(500) } },
         { "type": "row", "children": [
-            { "type": "button", "id": "long", "label": long_word, "kind": "primary" },
+            { "type": "button", "id": "long", "label": long_word, "kind": "primary",
+              "tip": long_word },
             { "type": "text", "content": "no room for this text at all" }
         ] },
         { "type": "window", "title": "nested", "children": [
@@ -70,6 +72,18 @@ fn nasty_terminals() -> Value {
         { "type": "terminal", "id": "term0", "prompt": "", "value": "", "busy": true, "fix": true },
         { "type": "terminal", "id": "term", "prompt": long_word, "value": "é\n\n鮭 ".repeat(90),
           "fix": true, "lines": [{ "text": long_word }, { "text": "$ \t\n", "style": "command" }] }
+    ])
+}
+
+/// Previews of the themes that the test adds, and wrong ones.
+fn nasty_previews() -> Value {
+    let ids = ["zeros", "huge", "smooth_zeros", "smooth_huge", "win95", "no such theme"];
+    let name = "x".repeat(500);
+    let previews = ids.map(|id| json!({ "type": "preview", "id": id, "theme": id, "label": name }));
+    json!([
+        { "type": "grid", "cols": 1, "children": previews },
+        { "type": "grid", "cols": 65535, "children": previews },
+        { "type": "grid", "cols": 0, "children": previews }
     ])
 }
 
@@ -92,6 +106,7 @@ fn nasty_desktop() -> Desktop {
     for (id, rect) in [("terms", [0, 0, 200, 300]), ("term0", [90, 90, 20, 20])] {
         windows.push(window(id, rect, nasty_terminals()));
     }
+    windows.push(window("previews", [40, 5, 160, 190], nasty_previews()));
     // Sizes must not be computed again for every level above.
     let mut deep = json!({ "type": "button", "id": "deep", "label": "Deep" });
     for _ in 0..20 {
@@ -151,6 +166,10 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
     (smooth_huge.radius, smooth_huge.window_radius, smooth_huge.line) = (255, 255, 255);
     (smooth_huge.sheen, smooth_huge.glass, smooth_huge.shadow) = (255, 255, 255);
     smooth_huge.soft_shadow = SoftShadow { blur: 255, y: 255, opacity: 255 };
+    zeros.id = "zeros".into();
+    huge.id = "huge".into();
+    smooth_zeros.id = "smooth_zeros".into();
+    smooth_huge.id = "smooth_huge".into();
     themes.extend([zeros, huge, smooth_zeros, smooth_huge]);
 
     let caret = Caret { position: usize::MAX, anchor: 3, scrolled_away: false };
@@ -161,6 +180,7 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
             open: Some(key("w1", open)),
             focus: Some(key("w1", focus)),
             pointed: Some(key("w1", "t")),
+            tip: Some(key("w1", "long")),
             hovered: Some(key("w1", "t")),
             hovered_item: Some(1),
             hovered_title: Some(("w1".into(), WindowAction::Close)),
@@ -181,7 +201,9 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
             let (width, height) = sizes[(index + round) % sizes.len()];
             let scale = 1 + (index + round) as u32 % 2;
             let layout = layout_desktop(&desktop, theme, &view, width, height);
-            paint_layout(&layout, theme, &view, &mut Canvas::with_scale(width, height, scale));
+            let mut canvas = Canvas::with_scale(width, height, scale);
+            canvas.previews = Previews::new(&themes);
+            paint_layout(&layout, theme, &view, &mut canvas);
             ascii::ascii(&layout);
             for (x, y) in [(0, 0), (100, 60), (-1, 5), (319, 199), (i32::MAX, i32::MAX)] {
                 hit(&layout, x, y);

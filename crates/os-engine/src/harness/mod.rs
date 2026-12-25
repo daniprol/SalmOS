@@ -67,6 +67,7 @@ pub struct AgentPrompt {
 /// The state of the harness.
 pub(crate) struct Harness {
     brain: Option<SharedBrain>,
+    brain_name: Option<String>,
     /// Whether tier 2 may look at what the person does.
     ambient: bool,
     /// The agent works on the first one. The others wait, whatever window they are for.
@@ -86,6 +87,7 @@ pub(crate) struct Harness {
 impl Harness {
     pub fn new(brain: Option<Box<dyn Brain>>, ambient: bool) -> Self {
         Harness {
+            brain_name: brain.as_ref().map(|brain| brain.name()),
             brain: brain.map(|brain| SharedBrain(Arc::new(Mutex::new(brain)))),
             ambient,
             tasks: VecDeque::new(),

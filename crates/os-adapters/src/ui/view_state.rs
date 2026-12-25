@@ -94,6 +94,8 @@ pub struct ViewState {
     pub clock: String,
     /// Counts up while the agent works, so that something moves.
     pub beat: u8,
+    /// The button whose tip is showing.
+    pub tip: Option<WidgetKey>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
 }

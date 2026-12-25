@@ -321,6 +321,11 @@ impl Runtime {
         self.harness.brain.is_some()
     }
 
+    /// Who that is, for people.
+    pub(crate) fn brain_name(&self) -> Option<String> {
+        self.harness.brain_name.clone()
+    }
+
     /// Remembers what a restart has to know.
     fn tasks_changed(&mut self) {
         self.version += 1;

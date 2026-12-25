@@ -4,10 +4,12 @@ mod asking;
 mod follow;
 mod keys;
 mod mouse;
+mod previews;
 mod scrolling;
 mod sliding;
 mod stray;
 mod terminal;
+mod tips;
 mod typing;
 
 use os_core::{AgentStatus, Desktop, Message, UiNode};

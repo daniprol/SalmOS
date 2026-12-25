@@ -64,6 +64,10 @@ pub struct DemoBrain {
 }
 
 impl Brain for DemoBrain {
+    fn name(&self) -> String {
+        "the demo".into()
+    }
+
     fn classify_event(&mut self, _event: &EventRecord, state: &Value) -> BouncerDecision {
         let model = &state["model"];
         let text = model["body"].as_str().unwrap_or_default();

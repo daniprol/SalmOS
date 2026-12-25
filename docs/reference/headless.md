@@ -33,7 +33,7 @@ new files in the workspace only, and `patch` reads its file from there.
 | Command | |
 | :-- | :-- |
 | `open <app>` | Open an app |
-| `click <window> <widget>` | Press a button or icon |
+| `click <window> <widget>` | Press a button, link, icon or preview |
 | `type <window> <widget> <text>` | Replace the text of an input, or the line in a terminal. In an input, `\n` starts a new line |
 | `submit <window> <widget> <text>` | Type into an input or a terminal and press ++enter++ |
 | `toggle <window> <widget>` | Switch a checkbox |
