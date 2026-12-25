@@ -29,6 +29,12 @@ wait, use **Pause** in [Activity](../get-started/apps.md#activity).
 Requests about different windows go on at the same time, and so do [scheduled tasks](../get-started/apps.md#scheduled).
 Requests of the same conversation wait for each other, because the next one often builds on the one before.
 
+- Every window that an agent works on has a sparkle at its corner.
+- The box shows the work and the question of the window in front first. What comes from another window has its
+  name.
+- When an agent in another window is done while you write or read in the box, that window gets a dot in the
+  taskbar. Go to it, and the answer is there.
+
 Up to four agents can wait for their model at the same time, and the others wait until one of them has its
 answer. The limits in **Settings**, **Agent** count for all of them together. A question that is under way when
 a limit is reached still ends, so a day can cost a little more than its limit.

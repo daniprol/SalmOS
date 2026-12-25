@@ -53,6 +53,8 @@ pub struct Task<'a> {
     pub front: bool,
     /// The window is not on the screen.
     pub away: bool,
+    /// Something happened there that the person has not seen.
+    pub news: bool,
 }
 
 impl Theme {
@@ -203,6 +205,9 @@ impl Ui<'_> {
             self.sign(task.icon, x, y, SMALL_ICON, s.ink, BLACK);
         } else {
             self.small_picture(task.icon, x, y, SMALL_ICON, Some(&s));
+        }
+        if task.news {
+            self.news(rect(x, y, SMALL_ICON, SMALL_ICON));
         }
         if has_title {
             let font = if task.front && t.family == Family::Win95 { t.strong } else { t.body };
