@@ -42,8 +42,9 @@ start with `--no-suggestions`.
 
 ## Fix an error
 
-When an agent is connected, an error in a window has a **Fix** button. It gives the error to the agent. In Terminal, a command that
-failed shows its last lines this way.
+When an agent is connected, an error in a window has a **Fix** button. It gives the error to the agent.
+In Terminal, the button is in the output, behind the line that says how a command failed. It goes away
+with the next command.
 
 ## Three tiers
 

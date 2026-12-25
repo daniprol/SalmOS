@@ -26,6 +26,12 @@ A message about one window goes to that window. For the others, use `desktop` as
 | `os.undo`, `os.redo` | | One step. Only a person, here or remote |
 | `os.travel` | `position` | The moment after that many changes. Only a person, here or remote |
 
+## Shell commands
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.stop` | | Ends the shell commands that the window runs. Agents can't send it |
+
 ## The agent
 
 | Message | Fields | |

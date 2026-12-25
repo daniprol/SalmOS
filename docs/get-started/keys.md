@@ -46,6 +46,23 @@ paste.
 !!! note
     Copy and paste work only inside SalmOS for now, not between SalmOS and your other programs.
 
+## In the terminal
+
+Type as soon as the window is in front. You don't have to click anywhere.
+
+| Keys | What they do |
+| :-- | :-- |
+| ++enter++ | Run the line |
+| ++up++, ++down++ | Bring back an earlier or a later command |
+| ++ctrl+c++ | Stop the command that is running. When none is running: empty the line. When something is selected: copy it |
+| ++ctrl+shift+c++ | Copy what is selected |
+| ++ctrl+v++ | Paste. Several lines stay on the line until you press ++enter++, so nothing runs before you saw it |
+| ++ctrl+l++, or the command `clear` | Empty the window |
+| ++page-up++, ++page-down++, or the wheel | Read what is above. Typing goes back to the end |
+
+Drag with the mouse to select, and double click to select a word or a path. On a Mac, ++ctrl+c++ and
+++ctrl+l++ work as well as ++cmd+c++ and ++cmd+l++.
+
 ## Mouse
 
 | Action | What it does |

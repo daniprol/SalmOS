@@ -38,9 +38,14 @@ It makes no difference what made that code run: a click, a timer or the result o
 Such code also asks before it closes another window or moves through your history. A widget with an
 `os.` id has the same limits as a command, so a button called *Save* can't be an undo.
 
-A command in Terminal is yours only if you typed it. When an agent or a guest wrote it there and you
-press **Run**, SalmOS asks. The same goes for an address or a form in the Browser: one word of
-somebody else in it is enough, and the question shows all that would be sent.
+A command in Terminal is yours only if you typed or pasted it. When an agent or a guest wrote any part of
+the line and you press ++enter++, SalmOS asks, until the line was empty once. Pasted lines never run by
+themselves: they wait for ++enter++ too.
+
+Only you and your guests can stop a command that is running. Code from an agent has to ask.
+
+An address or a form in the Browser works like the line in Terminal: one word of somebody else in it is
+enough for a question, which shows all that would be sent.
 
 Only the person at this computer can answer. A remote guest sees the question without buttons. No app,
 agent or remote guest can send that answer, and the OS rejects an app that tries to create the question

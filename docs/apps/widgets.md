@@ -113,6 +113,7 @@ A picture, for content that no widget can show. `pixels` is a list of `w * h` nu
 | `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
 | `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
+| `Terminal(id)` | `lines`, `prompt`, `value`, `busy`. See [below](#a-terminal) | `msg.value` with each change, and `msg.submit == true` with ++enter++. For other keys only `msg.key` |
 | `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
@@ -132,6 +133,32 @@ The fields in the brackets are required, except `value` of `Input`.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough.
+
+### A terminal
+
+`Terminal` shows output and takes commands in one place, in letters of the same width. Give it a window
+of its own: `Window { title = "Build", flush = true, Terminal { ... } }`.
+
+```lua
+Terminal {
+  id = "line", prompt = "$", value = m.draft, busy = m.running,
+  lines = {
+    { text = "$ make", style = "command" },
+    { text = "no rule to make target", style = "error" },
+    { text = "failed with code 2", style = "dim" },
+  },
+}
+```
+
+- `lines` is the output, oldest first. The styles are `"output"`, `"command"`, `"error"` and `"dim"`.
+  Without one it is `"output"`. Long lines go on in the next row. Keep only the last few hundred.
+- `value` is what the person has typed. Store `msg.value` in the model, as with `Input`. When
+  `msg.submit` is true, add the command to `lines` and make `value` empty.
+- `busy` means that a command runs. The prompt is hidden, and the person can already write the next line.
+- `msg.key` is `"up"` or `"down"` for an earlier or a later command, `"clear"` for ++ctrl+l++ and
+  `"stop"` for ++ctrl+c++.
+- The value can have several lines, when a person pasted them. They arrive together, with one ++enter++.
+- When your app reports an error with `cmd.error`, SalmOS puts the **Fix** button behind the last line.
 
 ## What SalmOS adds
 

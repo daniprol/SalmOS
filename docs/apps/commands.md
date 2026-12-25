@@ -19,11 +19,14 @@ Paths are relative to the workspace.
 | `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size }` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
 | `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |
-| `cmd.shell(command)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code` |
+| `cmd.shell(command)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code`, `stopped` |
 
 - `"."` is the workspace itself. `write_file` creates missing folders.
 - Reading a file that doesn't exist is an error. List the folder first if you are not sure.
-- A shell command runs with `sh` in the workspace, for at most 30 seconds.
+- A shell command runs with `sh` in the workspace, for at most 30 seconds. The code
+  is then 124.
+- `cmd.send("os.stop")` needs `desktop` too. It ends the shell commands of your window, with everything that they started. They
+  get half a second to clean up. Then `shell_done` comes with `stopped == true`, usually with the code 130.
 
 ## Everything else
 
