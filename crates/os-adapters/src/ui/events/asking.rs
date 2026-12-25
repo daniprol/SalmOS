@@ -3,20 +3,21 @@
 
 use os_core::ui::{Exchange, Outcome};
 use os_core::{Desktop, Message, UiNode};
+use os_look::widgets::TURNS;
 use serde_json::json;
 
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, POINT, RESUME, RETRY, SAVE, SETUP,
-    SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about,
+    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, POINT, RESUME, RETRY, SAVE,
+    SETUP, SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about, shown,
 };
 use crate::ui::hit::widget_at;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// An answer without words goes away by itself.
 const DONE_MS: u64 = 6000;
-/// How often the dots move while the agent works.
-const BEAT_MS: u64 = 400;
+/// How long the turning sign stays in one place while the agent works.
+const BEAT_MS: u64 = 160;
 /// The page of Settings that explains how to connect an agent.
 const AGENT_PAGE: usize = 1;
 
@@ -31,7 +32,7 @@ pub struct Conversation {
     recalled: usize,
     /// The windows that were there at the last look.
     windows: Vec<String>,
-    /// The dots move.
+    /// The sign turns.
     is_working: bool,
 }
 
@@ -75,6 +76,7 @@ impl Controller {
         let had_keyboard = self.view.is_asking();
         let it = &mut self.view.agent_box;
         (it.open, it.about_desktop, it.is_pointing, it.answer) = (false, false, false, None);
+        it.is_grown = false;
         self.view.pointed = None;
         self.talk.until_ms = None;
         self.forget_found();
@@ -87,9 +89,7 @@ impl Controller {
     /// A click beside the box closes it, unless there is something in it that would be missed: words
     /// that the person wrote, or an answer that they may still read.
     pub(super) fn click_beside_box(&mut self, desktop: &Desktop) {
-        let answer = self.view.agent_box.answer.as_ref();
-        let exchanges = &desktop.agent.exchanges;
-        let answer = answer.and_then(|id| exchanges.iter().find(|it| it.id == *id));
+        let answer = shown(desktop, &self.view);
         if !self.view.agent_box.draft.trim().is_empty() || answer.is_some_and(is_worth_reading) {
             self.view.focus.take_if(|focus| focus.window == DESKTOP);
         } else {
@@ -161,7 +161,11 @@ impl Controller {
             payload["target"] = target.widget.into();
         }
         self.view.agent_box.draft.clear();
-        self.view.agent_box.answer = None;
+        // A second request after an answer is a conversation.
+        if self.view.agent_box.answer.take().is_some() {
+            self.view.agent_box.is_grown = true;
+        }
+        self.view.scroll.remove(&WidgetKey::new(DESKTOP, ANSWER));
         self.view.caret = Caret::default();
         (self.talk.until_ms, self.talk.recalled, self.cleared_draft) = (None, 0, None);
         Some(os_message(window, "os.ask", payload))
@@ -170,13 +174,15 @@ impl Controller {
     /// One of the buttons in the box, or the Ask button in the taskbar.
     pub(super) fn press_in_box(&mut self, button: &str, scene: Scene) -> Option<Message> {
         let desktop = scene.desktop;
-        let answer = self.view.agent_box.answer.clone();
-        let answer = answer.and_then(|id| desktop.agent.exchanges.iter().find(|it| it.id == id));
+        let answer = shown(desktop, &self.view);
         match button {
             ASK => self.toggle_box(desktop),
             CLOSE_ANSWER => {
                 self.view.agent_box.answer = None;
                 self.talk.until_ms = None;
+                if self.view.agent_box.is_grown {
+                    return None;
+                }
                 if !self.view.is_asking() && self.view.agent_box.draft.is_empty() {
                     self.close_box();
                 }
@@ -219,6 +225,12 @@ impl Controller {
                 self.view.agent_box.is_pointing = !self.view.agent_box.is_pointing;
                 self.view.pointed = None;
             }
+            GROW => {
+                self.view.agent_box.is_grown = !self.view.agent_box.is_grown;
+                (self.view.agent_box.answer, self.talk.until_ms) = (None, None);
+                self.view.scroll.remove(&WidgetKey::new(DESKTOP, ANSWER));
+                self.forget_found();
+            }
             SUGGESTION => return accept_suggestion(desktop),
             other => {
                 let index = other.strip_prefix(FOUND)?.strip_prefix(':')?.parse().ok()?;
@@ -254,7 +266,7 @@ impl Controller {
         }
         self.talk.windows = ids().map(String::from).collect();
         self.talk.is_working = agent.working().is_some();
-        self.view.beat = agent.working().map_or(0, |_| (now_ms / BEAT_MS % 3) as u8);
+        self.view.beat = agent.working().map_or(0, |_| (now_ms / BEAT_MS % u64::from(TURNS)) as u8);
         let is_over = |it: &&Exchange| !matches!(it.outcome, Outcome::Waiting | Outcome::Working);
         let finished = agent.exchanges.iter().rfind(is_over);
         let id = finished.map(|exchange| exchange.id.clone());
@@ -267,6 +279,12 @@ impl Controller {
             if let Some(exchange) = finished.filter(is_news) {
                 self.view.agent_box.open = true;
                 self.view.agent_box.answer = id;
+                let about = asked_about(desktop, &self.view).and_then(UiNode::id);
+                if self.view.agent_box.is_grown && exchange.window_id == about.unwrap_or(DESKTOP) {
+                    return;
+                }
+                // The answer to a request about something else.
+                self.view.agent_box.is_grown = false;
                 let goes_away = !is_worth_reading(exchange);
                 self.talk.until_ms = goes_away.then_some(now_ms + DONE_MS);
             }
