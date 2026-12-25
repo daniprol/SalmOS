@@ -23,7 +23,7 @@ use crate::lua::local_time;
 use crate::question::refusal;
 use crate::runtime::Runtime;
 
-const NO_BRAIN: &str = "No agent is connected. Restart SalmOS with --brain demo (needs no key) or --brain http (Claude, or a model of your own)";
+const NO_BRAIN: &str = "No agent is connected. Choose one in Settings, on the page Agent";
 const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
 /// How often the brain is asked for one task.
 const MAX_TURNS: usize = 12;
@@ -137,11 +137,9 @@ impl Runtime {
 
     /// Asks the brain what to do next, on a background thread.
     fn think(&mut self) -> Result<(), OsError> {
-        let (Some(brain), Some(task)) =
-            (self.harness.brain.clone(), self.harness.tasks.front_mut())
-        else {
-            return Ok(());
-        };
+        let brain = self.harness.brain.clone();
+        let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
+        let Some(task) = self.harness.tasks.front_mut() else { return Ok(()) };
         let AgentPrompt { window_id, prompt, target } = task.prompt.clone();
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
@@ -159,6 +157,7 @@ impl Runtime {
             prompt,
             now: local_time((self.clock)())?,
             target,
+            small_model: false,
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,

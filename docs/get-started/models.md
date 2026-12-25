@@ -1,27 +1,34 @@
 # Connect a model
 
-SalmOS starts without a model. Choose one with `--brain`. The page **Agent** in **Settings** says which one
-is connected, and how to connect one.
+SalmOS starts without a model. Open **Settings**, go to the page **Agent**, and choose who the agent is.
+It is ready at once, without a restart, and SalmOS remembers it.
 
-## Without a key
+## With a key
 
-`--brain demo` is a small demo. It understands a few sentences and answers with real changes to
-the desktop. The [tour](tour.md) uses it.
+For Claude, OpenAI and Gemini you need a key, and you pay the provider for what you use.
 
-## Claude
-
-```bash
-export ANTHROPIC_API_KEY=...
-cargo run --release -- --brain http
-```
+1. Get a key from the provider. The page shows the address.
+2. Paste it in the field **Key** and press ++enter++. You see only stars.
+3. SalmOS asks the provider whether the key and the models are right. This costs nothing.
 
 SalmOS uses two models: a large one that works on your requests, and a small one that offers
-suggestions. You can choose both:
+suggestions. You can choose both.
 
-```bash
-export SALMOS_MODEL=claude-opus-5-6            # this is the default
-export SALMOS_BOUNCER_MODEL=claude-haiku-5-5   # this is the default
-```
+### Where your key is kept
+
+| Your computer | The key goes to |
+| :-- | :-- |
+| Has a keyring: the Keychain on macOS, the Credential Manager on Windows, GNOME Keyring or KWallet on Linux | The keyring, under the name `SalmOS` |
+| Has none, such as a server or a container | `~/.config/salmos/keys.json`, a file that only your account can read |
+
+The page says which one it is before you enter the key. SalmOS never shows the key again. It is not in the
+windows, the history or a recording, and neither the agent nor the apps can read it. But a shell command that
+you allow can read the file, as it can read all your files.
+
+`--keys <FILE>` keeps the keys in a file of your choice, also when there is a keyring.
+
+If you have a key in `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`, SalmOS uses it once you
+choose that provider. A key that you enter in Settings wins.
 
 ## A model on your own computer
 
@@ -30,14 +37,26 @@ Choose a model that supports tool calls.
 
 ```bash
 ollama pull qwen3
-export SALMOS_BRAIN_URL=http://localhost:11434/v1
-export SALMOS_MODEL=qwen3
+```
+
+Then choose **Your own server** in Settings, write `qwen3` as the model, and press **Connect**. The address is the
+one of Ollama. Change it for another server.
+
+## Without a key
+
+`--brain demo` is a small demo. It understands a few sentences and answers with real changes to
+the desktop. The [tour](tour.md) uses it.
+
+## From the command line
+
+For a script, `--brain http` takes everything from the environment, and Settings can't change it:
+
+```bash
+export ANTHROPIC_API_KEY=...
 cargo run --release -- --brain http
 ```
 
-`SALMOS_MODEL` is required here. The same model does both jobs, unless you set
-`SALMOS_BOUNCER_MODEL` too. If the server needs a key, put it in `SALMOS_BRAIN_KEY`. When
-`SALMOS_BRAIN_URL` is set, it wins over your Anthropic key.
+[All variables](../reference/command-line.md#the-agent) are in the reference.
 
 ## What the model gets to see
 
@@ -45,7 +64,8 @@ cargo run --release -- --brain http
     - With each request, the model gets the content of that window and what it did there before.
       With its tools it can also read other windows and the files in the workspace.
     - For suggestions, the small model gets the content of a window after you do something in it.
-      Guests who use a shared desktop count too. This happens without a request from you. Turn it off with `--no-suggestions`.
+      Guests who use a shared desktop count too. This happens without a request from you. Turn it off on
+      the page **Agent**, or with `--no-suggestions`.
 
 System apps such as Files, Terminal, History and Settings are never used for suggestions.
 

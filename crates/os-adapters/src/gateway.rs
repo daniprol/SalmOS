@@ -204,7 +204,12 @@ impl Brain for Gateway {
     fn check(&mut self) -> Result<(), OsError> {
         let key = (self.config.key)()?;
         let key = key.as_deref().filter(|key| !key.is_empty());
-        Ok(self.transport.check(key, &self.config.architect_model)?)
+        self.transport.check(key, &self.config.architect_model)?;
+        // An own server is only asked whether it is there.
+        if self.config.provider != Provider::OwnServer {
+            self.transport.check(key, &self.config.bouncer_model)?;
+        }
+        Ok(())
     }
 
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {

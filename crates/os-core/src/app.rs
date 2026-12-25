@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
-use crate::settings::Settings;
+use crate::settings::{AgentSetup, Settings};
 use crate::ui::{IconName, UiNode};
 
 /// An app follows the Elm architecture: a model, an `update` that changes it, and a `view`
@@ -86,6 +86,9 @@ pub struct SystemInfo {
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
     pub settings: Settings,
+    /// How to choose the agent. `None` when it was chosen for this start already.
+    #[serde(default)]
+    pub agent_setup: Option<AgentSetup>,
     /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
     pub secrets: Vec<String>,
 }

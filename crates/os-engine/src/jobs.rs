@@ -25,6 +25,8 @@ pub enum JobResult {
     },
     /// What the small model says about an event in a window.
     Decision { window_id: String, decision: BouncerDecision, usage: Vec<Usage> },
+    /// Whether the agent of this number can be reached.
+    Checked { agent: u64, result: Result<(), OsError> },
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
 }

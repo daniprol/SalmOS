@@ -219,6 +219,7 @@ impl TestDesk {
             ambient: true,
             browser: None,
             secrets: None,
+            agents: None,
         })
         .unwrap();
         TestDesk { os, now, folder }

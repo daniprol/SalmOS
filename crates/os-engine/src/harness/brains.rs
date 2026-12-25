@@ -141,6 +141,10 @@ impl Brain for RecordingBrain {
     fn take_usage(&mut self) -> Vec<Usage> {
         self.inner.take_usage()
     }
+
+    fn check(&mut self) -> Result<(), OsError> {
+        self.inner.check()
+    }
 }
 
 /// Gives the answers of a recorded trace again, in order, without looking at the requests.
@@ -206,6 +210,7 @@ mod tests {
             prompt: "help".into(),
             now: String::new(),
             target: None,
+            small_model: false,
             state: json!({}),
             ui_tree: json!({}),
             messages: vec![],

@@ -326,6 +326,7 @@ impl Runtime {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);
             }
+            JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);
             }

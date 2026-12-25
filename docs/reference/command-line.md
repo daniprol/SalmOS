@@ -9,7 +9,7 @@
 | :-- | :-- | :-- |
 | `--theme <ID>` | the last one | The id of a [theme](../themes/gallery.md). With `--connect` it changes only your view |
 | `--scale <N>` | suits the screen | How many real pixels wide each pixel is, from 1 to 8 |
-| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The next three can't be inside it |
+| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The next three and the file with your keys can't be inside it |
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | The Lua apps |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
@@ -19,12 +19,14 @@
 
 | Flag | |
 | :-- | :-- |
-| `--brain none` | No agent. This is the default |
+| `--brain settings` | The agent that you [chose in Settings](../get-started/models.md). This is the default |
+| `--brain none` | No agent |
 | `--brain demo` | A demo that knows a few requests. `mock` is its older name |
 | `--brain http` | A model over HTTP. See the variables below |
 | `--brain stdio` | [A program](../agents/programs.md) answers on stdin. Needs `--headless` |
 | `--brain replay:<PATH>` | The recorded answers of an earlier run |
 | `--record-brain <PATH>` | Write everything that the model sees and says to this file |
+| `--keys <FILE>` | Keep the keys for models in this file, and not in the keyring of the computer |
 | `--no-suggestions` | The model doesn't look at what you do. It works only when you ask |
 
 `--brain http` reads these environment variables:

@@ -54,6 +54,7 @@ fn with_secrets(desk: &mut TestDesk) -> Kept {
     let safe = kept.clone();
     desk.os.secrets = Some(Secrets {
         names: Vec::new(),
+        place: "a safe".into(),
         keep: Arc::new(move |name, key| {
             if key == "wrong" {
                 return Err(OsError::Store("the safe is locked".into()));

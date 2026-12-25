@@ -24,6 +24,7 @@ use os_core::{Actor, OsError};
 use os_engine::effects::Workspace;
 use os_engine::runtime::Runtime;
 
+use crate::brains::AgentParts;
 use crate::options::{BrainChoice, Options};
 use crate::sharing::Sharing;
 use crate::{brains, start};
@@ -43,9 +44,9 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
 
     let (sender, inputs) = channel();
     let (answers, brain_answers) = channel();
-    let brain = brains::connect(options, brain_answers)?;
+    let agent = brains::connect(options, brain_answers)?;
     let _lock = start::lock_data(options)?;
-    let mut headless = Headless::start(options, brain)?;
+    let mut headless = Headless::start(options, agent)?;
     headless.runtime.on_wake(input::waker(&sender));
     if let Some(sharing) = &headless.sharing {
         headless.print(&sharing.invitation())?;
@@ -105,10 +106,10 @@ struct Headless {
 }
 
 impl Headless {
-    fn start(options: &Options, brain: Option<Box<dyn os_core::Brain>>) -> Result<Self, OsError> {
+    fn start(options: &Options, agent: AgentParts) -> Result<Self, OsError> {
         let themes = start::load_themes(options)?;
         let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
-        let mut runtime = start::start_runtime(options, &themes, brain)?;
+        let mut runtime = start::start_runtime(options, &themes, agent)?;
         let (width, height) = start::DESKTOP_SIZE;
         start::fit_to_screen(&mut runtime, &themes, (width, height));
         let json_lines = options.brain == BrainChoice::Stdio;

@@ -125,8 +125,9 @@ impl Keys {
     fn load(&self) -> Result<Contents, OsError> {
         match fs::read_to_string(&self.path) {
             // The error of the JSON reader could repeat a part of a key.
-            Ok(text) => serde_json::from_str(&text)
-                .map_err(|_| file_error(&self.path, "it is damaged. Delete it and enter the keys again")),
+            Ok(text) => serde_json::from_str(&text).map_err(|_| {
+                file_error(&self.path, "it is damaged. Delete it and enter the keys again")
+            }),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(Contents::default()),
             Err(error) => Err(file_error(&self.path, error)),
         }

@@ -140,8 +140,6 @@ pub(super) fn without_signature(calls: &[Call]) -> Vec<Call> {
 }
 
 pub(super) fn result_messages(results: &[(String, ToolResult)]) -> Vec<Value> {
-    let message = |(id, result): &(String, ToolResult)| {
-        json!({ "role": "tool", "tool_call_id": id, "content": marked_text(result) })
-    };
+    let message = |(id, result): &(String, ToolResult)| json!({ "role": "tool", "tool_call_id": id, "content": marked_text(result) });
     results.iter().map(message).collect()
 }

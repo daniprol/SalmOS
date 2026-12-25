@@ -103,8 +103,6 @@ pub(super) fn call_messages(calls: &[Call]) -> Vec<Value> {
 }
 
 pub(super) fn result_messages(results: &[(String, ToolResult)]) -> Vec<Value> {
-    let item = |(id, result): &(String, ToolResult)| {
-        json!({ "type": "function_call_output", "call_id": id, "output": marked_text(result) })
-    };
+    let item = |(id, result): &(String, ToolResult)| json!({ "type": "function_call_output", "call_id": id, "output": marked_text(result) });
     results.iter().map(item).collect()
 }

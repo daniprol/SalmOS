@@ -71,6 +71,16 @@ impl Provider {
         }
     }
 
+    /// Where people get a key. An own server usually needs none.
+    pub fn key_page(self) -> &'static str {
+        match self {
+            Provider::Anthropic => "platform.claude.com/settings/keys",
+            Provider::OpenAi => "platform.openai.com/api-keys",
+            Provider::Gemini => "aistudio.google.com/api-keys",
+            Provider::OwnServer => "",
+        }
+    }
+
     /// Where the provider is. For an own server, the usual address of Ollama.
     pub fn base_url(self) -> &'static str {
         match self {

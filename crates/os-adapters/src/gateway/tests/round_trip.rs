@@ -216,7 +216,11 @@ fn every_call_is_counted_also_when_it_fails() {
     let price = Some(0.006);
     assert_eq!(
         seen,
-        [(CallStatus::Ok, 1000, price), (CallStatus::Error, 1000, price), (CallStatus::Error, 0, Some(0.0))]
+        [
+            (CallStatus::Ok, 1000, price),
+            (CallStatus::Error, 1000, price),
+            (CallStatus::Error, 0, Some(0.0))
+        ]
     );
     assert_eq!((usage[0].provider.as_str(), usage[0].tier), ("anthropic", Tier::Architect));
     assert_eq!(brain.take_usage(), []);
@@ -248,6 +252,7 @@ fn a_task_with_a_small_budget_gets_the_small_model() {
 fn a_check_asks_for_the_model_and_names_the_problem() {
     let (url, server) = serve(vec![
         ("200 OK", json!({ "id": "large" })),
+        ("200 OK", json!({ "id": "small" })),
         ("401 Unauthorized", json!({ "error": { "message": "bad key sk-secret" } })),
     ]);
     let mut brain = brain(Provider::Anthropic, url);
@@ -255,5 +260,6 @@ fn a_check_asks_for_the_model_and_names_the_problem() {
     assert_eq!(brain.check(), Err(OsError::Brain("HTTP 401: bad key (hidden)".into())));
     let seen = server.join().unwrap();
     assert!(seen[0].head.starts_with("get /v1/models/large "), "{}", seen[0].head);
+    assert!(seen[1].head.starts_with("get /v1/models/small "), "{}", seen[1].head);
     assert_eq!(brain.take_usage(), [], "a check costs nothing");
 }

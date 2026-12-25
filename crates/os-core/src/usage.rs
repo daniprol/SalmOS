@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Usage {
     pub tier: Tier,
-    /// Such as `anthropic`, or `local` for a model on this computer.
+    /// The `id` of the [`crate::Provider`].
     pub provider: String,
     pub model: String,
     /// All tokens that went in, also the cached ones.
@@ -16,7 +16,8 @@ pub struct Usage {
     /// The part of `input_tokens` that the provider keeps for the next time, which can cost more.
     pub cache_write_tokens: u64,
     pub output_tokens: u64,
-    /// `None` when nobody knows the price, such as for a model on a server of one's own.
+    /// `None` when nobody knows the price, such as for a model on a server of one's
+    /// own. A model on this computer costs nothing.
     pub cost_usd: Option<f64>,
     /// From the question to the first word. `None` when the answer came in one piece.
     pub first_token_ms: Option<u64>,

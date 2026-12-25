@@ -33,6 +33,11 @@ impl Computer {
         let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
         let mut command = Command::new(env!("CARGO_BIN_EXE_salmos"));
         command.current_dir(self.folder.path()).arg("--headless").arg("--apps").arg(apps);
+        // The tests must not find or change the keys of whoever runs them.
+        command.arg("--keys").arg(self.path("keys.json"));
+        for name in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "SALMOS_BRAIN_KEY"] {
+            command.env_remove(name);
+        }
         command.args(flags);
         command
     }

@@ -21,7 +21,7 @@ cargo run --release -- --brain demo     # a demo agent, no key needed
 Write a few words in Notes, wait for the dotted button and press <kbd>Tab</kbd>. Then press
 <kbd>Ctrl</kbd>+<kbd>K</kbd> and type `make a timer`.
 
-For Claude, set `ANTHROPIC_API_KEY` and use `--brain http`. Models on your own computer
+For Claude, OpenAI or Gemini, choose the agent in Settings and paste your key there. Models on your own computer
 [work too](docs/get-started/models.md).
 
 ## Learn more

@@ -70,7 +70,9 @@ person, agent, remote viewer, timer
   an app that goes in circles is stopped on its own.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network.
-- **No LLM call in the loop.** The brain runs on a background thread.
+- **No LLM call in the loop.** The brain runs on a background thread. Only the gateway
+  (`os-adapters/src/gateway.rs`) speaks to providers and reads keys. The person chooses it in Settings,
+  and `harness/connection.rs` puts it in the place of the old brain without a restart.
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 
 ## Where to start reading

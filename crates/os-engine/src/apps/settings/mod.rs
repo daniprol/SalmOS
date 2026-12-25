@@ -37,6 +37,8 @@ pub struct Settings {
 struct Model {
     /// The open page.
     tab: usize,
+    /// What the person is writing on the page about the agent.
+    agent: agent::Draft,
 }
 
 impl App for Settings {
@@ -66,7 +68,7 @@ impl App for Settings {
                 let id = msg.text("arg").or_else(|| msg.text("id"));
                 return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
             }
-            _ => {}
+            _ => return agent::update(&mut self.model.agent, &self.system, &msg),
         }
         Vec::new()
     }
@@ -100,7 +102,7 @@ impl Settings {
     fn default_view(&self) -> UiNode {
         let tab = self.model.tab.min(PAGES.len() - 1);
         let content = match tab {
-            AGENT => agent::view(&self.system),
+            AGENT => agent::view(&self.model.agent, &self.system),
             ABOUT => about::view(),
             _ => appearance::view(&self.system),
         };

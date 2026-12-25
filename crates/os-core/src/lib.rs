@@ -31,7 +31,9 @@ pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Tim
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
-pub use settings::{KeepSecret, Secrets, Settings};
+pub use settings::{
+    AgentSettings, AgentSetup, Connection, KeepSecret, Provider, Secrets, Settings,
+};
 pub use ui::{
     AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, TextAlign, TextStyle,
     UiNode,
