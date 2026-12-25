@@ -70,8 +70,8 @@ otherwise install an app that you trust. SalmOS refuses to start then, and says 
 
 ## Lua code
 
-App code runs in a sandbox. It has no access to files, the network or the clock. One call may use 64 MB
-of memory and run for at most one second.
+App code runs in a sandbox. It has no access to files or the network. It can read the clock and nothing
+else of the system. One call may use 64 MB of memory and run for at most one second.
 
 ## The limits, honestly
 
