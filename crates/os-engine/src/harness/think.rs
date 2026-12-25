@@ -1,0 +1,156 @@
+//! The questions to the large model: what it gets to see, what it does while it answers, and what
+//! its answer means.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use os_core::{AgentRequest, Mode, OsError, Outcome, Progress, StepKind, ToolCall, ToolResult};
+
+use super::AgentPrompt;
+use super::calls::SKIPPED;
+use super::task::Wait;
+use crate::jobs::JobResult;
+use crate::lua::local_time;
+use crate::question::refusal;
+use crate::runtime::Runtime;
+
+/// What a brain does while it answers. It can say something many times a second, so the OS only
+/// hears that there is something new, and then takes all of it.
+#[derive(Clone, Default)]
+pub struct News(Arc<Mutex<Vec<Progress>>>);
+
+impl News {
+    /// Returns whether the OS has to hear about it.
+    fn put(&self, progress: Progress) -> bool {
+        let mut news = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        news.push(progress);
+        news.len() == 1
+    }
+
+    fn take(&self) -> Vec<Progress> {
+        std::mem::take(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+impl Runtime {
+    /// Asks the brain what to do next, on a background thread.
+    pub(super) fn think(&mut self, id: &str) -> Result<(), OsError> {
+        let brain = self.harness.brain_of(id);
+        let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
+        let now = (self.clock)();
+        let Some(task) = self.harness.task(id) else { return Ok(()) };
+        task.turns += 1;
+        task.waiting_for = Wait::Brain;
+        let (task_id, history) = (task.id.clone(), task.history.clone());
+        let AgentPrompt {
+            window_id,
+            prompt,
+            target,
+            input,
+            background,
+            scheduled,
+            with_copied,
+            ..
+        } = task.prompt.clone();
+        self.change_run(id, |run| {
+            run.outcome = Outcome::Working;
+            run.started_ms.get_or_insert(now);
+        });
+        self.begin_step(id, StepKind::Think, "Thinking".into(), String::new());
+        let look = self.look_at(&window_id)?;
+        let request = AgentRequest {
+            task_id: task_id.clone(),
+            window_id: window_id.clone(),
+            prompt,
+            input,
+            now: local_time(now)?,
+            background: scheduled.is_some(),
+            mode: Mode::default(),
+            target,
+            small_model: background && self.must_save(),
+            copied: self.copied_text().filter(|_| with_copied).map(String::from),
+            state: look.state,
+            ui_tree: look.widgets,
+            messages: look.messages,
+            earlier: self.earlier_runs(id),
+            history,
+        };
+        let (news, report) = (News::default(), self.jobs.reporter());
+        let about = task_id.clone();
+        let mut tell = move |progress| {
+            if news.put(progress) {
+                report(JobResult::Progress { task_id: about.clone(), news: news.clone() });
+            }
+        };
+        self.jobs.spawn(
+            move || brain.call(|brain| (brain.reason(&request, &mut tell), brain.take_usage())),
+            move |answer| {
+                let (answer, usage) =
+                    answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));
+                JobResult::Answer { task_id, window_id, answer, usage }
+            },
+        );
+        Ok(())
+    }
+
+    /// Whether a task may ask the brain once more. Calls that are under way are not counted yet, so
+    /// a few agents at once can go over a limit by what they are asking now.
+    pub(super) fn check_limits(&mut self, id: &str) -> Result<(), String> {
+        let (used, limit) = (self.tokens_of(id), self.settings.budget.request_tokens);
+        let result = match self.check_budget() {
+            Ok(()) if limit > 0 && used >= limit => Err(format!(
+                "this request used {used} tokens, and the limit in Settings is {limit}"
+            )),
+            result => result,
+        };
+        if result.is_err()
+            && let Some(window_id) = self.harness.task(id).map(|it| it.prompt.window_id.clone())
+        {
+            self.note_blocked(&window_id, id);
+        }
+        result
+    }
+
+    /// Shows what the brain does while it answers.
+    pub(crate) fn take_progress(&mut self, id: &str, news: &News) {
+        let is_thinking = |task: &mut super::Task| matches!(task.waiting_for, Wait::Brain);
+        if !self.harness.task(id).is_some_and(is_thinking) {
+            return;
+        }
+        for progress in news.take() {
+            self.show_progress(id, progress);
+        }
+    }
+
+    /// The brain answered. The answer to a task that was stopped is dropped.
+    pub(crate) fn take_answer(&mut self, id: &str, answer: Result<Vec<ToolCall>, OsError>) {
+        self.forget_single_grants(id);
+        let Some(task) = self.harness.task(id) else { return };
+        task.waiting_for = Wait::Nothing;
+        match answer {
+            Err(error) => self.end_task(id, Some(error.to_string())),
+            Ok(calls) if calls.is_empty() => {
+                let failure = failure_of(&task.history);
+                self.end_thinking(id);
+                self.end_task(id, failure);
+            }
+            Ok(calls) => {
+                task.calls = calls.into();
+                self.end_thinking(id);
+            }
+        }
+    }
+}
+
+/// Why a task failed whose brain has nothing more to say: its last step went wrong, or there was none.
+fn failure_of(history: &[(ToolCall, ToolResult)]) -> Option<String> {
+    let mut results = history.iter().map(|(_, result)| result);
+    match results.rfind(|result| result.output != SKIPPED) {
+        None => Some("it answered without doing anything".into()),
+        Some(ToolResult { ok: true, .. }) => None,
+        // The person knows that they said no, and nothing is broken.
+        Some(result) if result.output == refusal().to_string() => None,
+        Some(ToolResult { output, .. }) => {
+            Some(output.as_str().map_or_else(|| output.to_string(), String::from))
+        }
+    }
+}

@@ -65,7 +65,8 @@ without most of `ui_tree`:
 ```
 
 A request that came with the output of a command, or with other data, also has the field `input`. It is a text
-to work on, and never an instruction.
+to work on, and never an instruction. The field `earlier` has the requests of the same conversation that are
+over: `request`, `steps` in words, `reply` and `outcome`. `history` is only about this request.
 
 The program answers with a call of a [tool](tools.md):
 

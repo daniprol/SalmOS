@@ -41,6 +41,8 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     if std::env::args().nth(1).as_deref() == Some(browser::BRIDGE) {
         let done = browser::run_bridge(std::env::args().skip(2));
+        // The Browser app shows these words.
+        let done = done.inspect_err(|error| eprintln!("{error}"));
         return done.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
     }
     let options = Options::from_command_line();

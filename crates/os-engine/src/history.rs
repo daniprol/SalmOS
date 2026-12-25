@@ -19,6 +19,7 @@ use os_core::{
     Actor, AppState, Change, ChangeInfo, ChangeKind, EventRecord, EventStore, Message, OsError,
 };
 
+use crate::harness::agent;
 pub(crate) use labels::{closed_label, file_label, patch_label};
 pub(crate) use travel::{HISTORY_CHANGED, in_the_past};
 
@@ -26,6 +27,27 @@ pub(crate) use travel::{HISTORY_CHANGED, in_the_past};
 pub(crate) const TYPING_PAUSE_MS: u64 = 1500;
 /// Every change holds the texts from before and after it, so there must be an end.
 const MAX_CHANGES: usize = 1000;
+
+/// Who does something, and for which run if it is the agent.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Author {
+    pub actor: Actor,
+    pub run: Option<String>,
+}
+
+impl Author {
+    /// The agent, while it works on this run.
+    pub(crate) fn run(id: &str) -> Self {
+        Author { actor: agent(), run: Some(id.into()) }
+    }
+}
+
+/// Everybody who does something for no run.
+impl From<Actor> for Author {
+    fn from(actor: Actor) -> Self {
+        Author { actor, run: None }
+    }
+}
 
 /// One thing that somebody did, with everything that came from it. A click that opens a file is
 /// one step, although the text arrives later in a message of its own.

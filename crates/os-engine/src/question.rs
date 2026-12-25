@@ -116,7 +116,7 @@ impl Runtime {
         }
         let mut paths = vec![path.clone()];
         let mut writes = Vec::new();
-        for command in self.next_file_writes() {
+        for command in self.next_file_writes(request.run()) {
             let Command::WriteFile { path, content } = &command else { break };
             // A second text for the same file is a new question.
             if paths.contains(path) {
@@ -146,13 +146,7 @@ impl Runtime {
                 Some(Until::EndOfTask(_)) => "Allow for this request",
                 None => "",
             };
-            question.view(
-                &self.windows,
-                &self.schedule,
-                &shortcuts,
-                lasting,
-                self.run_of(&question.request.actor),
-            )
+            question.view(&self.windows, &self.schedule, &shortcuts, lasting)
         };
         self.questions.iter().map(view).collect()
     }
@@ -197,7 +191,6 @@ impl Question {
         schedule: &Schedule,
         shortcuts: &Shortcuts,
         lasting: &str,
-        run: Option<String>,
     ) -> UiNode {
         let (what, detail) = self.what_and_detail(windows, schedule, shortcuts);
         let actor = self.request.acting_as();
@@ -207,7 +200,7 @@ impl Question {
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let (lasting, because) = (lasting.into(), String::new());
-        let run = run.unwrap_or_default();
+        let run = self.request.run().unwrap_or_default().into();
         UiNode::Permission { id, actor, run, action, because, detail, lasting, diff }
     }
 
@@ -358,8 +351,7 @@ mod tests {
             };
             let question =
                 Question { id: 1, request, also: Vec::new(), before: Vec::new(), diff: Vec::new() };
-            let view =
-                question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "", None);
+            let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

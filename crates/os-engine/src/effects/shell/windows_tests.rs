@@ -162,6 +162,6 @@ fn stop_ends_a_program_in_a_terminal() {
 fn a_program_hears_about_a_new_size() {
     let command = "echo ready; while ([Console]::WindowWidth -eq 60) { Start-Sleep -m 20 }
         [Console]::WindowWidth";
-    let result = run_in_terminal(command, "ready", json!({ "cols": 100, "rows": 30 }));
+    let result = run_in_terminal(command, "ready", json!({ "text": "", "cols": 100, "rows": 30 }));
     assert!(text(&result).ends_with("100"), "{result}");
 }

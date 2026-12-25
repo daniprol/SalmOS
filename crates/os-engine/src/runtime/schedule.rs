@@ -68,7 +68,10 @@ impl Runtime {
                     task.next_ms = if on { Some(next_time(now, &task.plan)?) } else { None };
                 }
             }
-            Change::Remove { id } => self.schedule.tasks.retain(|task| task.id != id),
+            Change::Remove { id } => {
+                self.schedule.tasks.retain(|task| task.id != id);
+                self.forget_conversation(&format!("{SCHEDULED}{id}"));
+            }
             Change::Run { id } => self.start_scheduled(id)?,
         }
         self.save_schedule()
@@ -117,17 +120,15 @@ impl Runtime {
         let prompt = task.plan.prompt.clone();
         let details = json!({ "id": id, "prompt": prompt });
         self.log(Message::new(Actor::System, DESKTOP_ID, "os.scheduled", details))?;
-        let window_id = DESKTOP_ID.into();
         let prompt = AgentPrompt {
-            window_id,
+            window_id: DESKTOP_ID.into(),
+            conversation: Some(format!("{SCHEDULED}{id}")),
             prompt,
-            target: None,
-            input: None,
             background: true,
             scheduled: Some(id),
-            with_copied: false,
+            ..AgentPrompt::default()
         };
-        self.ask_agent(prompt, false)
+        self.ask_agent(prompt, false).map(|_| ())
     }
 
     /// Notes how a task went. Requests that a person typed have no id.
@@ -140,6 +141,9 @@ impl Runtime {
         }
     }
 }
+
+/// The conversation of a scheduled task is this and its number.
+pub(crate) const SCHEDULED: &str = "schedule:";
 
 /// A message about tasks, once it is clear that it can work.
 enum Change {
