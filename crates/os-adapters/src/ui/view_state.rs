@@ -98,7 +98,7 @@ pub struct ViewState {
     pub pointed: Option<WidgetKey>,
     /// Such as `18:42`. Empty where nobody looks at the time.
     pub clock: String,
-    /// Counts up while the agent works, so that something moves.
+    /// Where the turning sign is while the agent works, below `os_look::widgets::TURNS`.
     pub beat: u8,
     /// The button whose tip is showing.
     pub tip: Option<WidgetKey>,
@@ -116,6 +116,8 @@ pub struct BoxState {
     pub about_desktop: bool,
     /// The next click points at a widget.
     pub is_pointing: bool,
+    /// The box shows the whole conversation about the window, not only the last answer.
+    pub is_grown: bool,
     /// The id of the exchange whose answer is showing.
     pub answer: Option<String>,
     /// This screen can search. A guest's can't: the files are on another computer.

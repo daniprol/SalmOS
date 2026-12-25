@@ -11,6 +11,7 @@ mod scrolling;
 mod secret;
 mod sliding;
 mod stray;
+mod talking;
 mod terminal;
 mod tips;
 mod typing;

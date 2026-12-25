@@ -6,7 +6,7 @@ use os_look::theme::State;
 use os_look::widgets::{Task, bar_boxes};
 
 use super::Painter;
-use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, WIDGET, WINDOW};
+use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, WIDGET, WINDOW};
 use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{ASK_KEY, Placed, is_window_button};
 
@@ -65,6 +65,7 @@ impl Painter<'_> {
                 self.ui.ask(placed.rect.into(), label, key, state);
             }
             WINDOW | WIDGET => self.chip(placed),
+            GROW => self.grow_button(placed),
             id if id == ASK_ROW || id.starts_with(FOUND) => self.found_row(placed),
             _ => self.button(placed),
         }

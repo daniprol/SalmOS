@@ -3,13 +3,13 @@
 use os_core::{ButtonKind, UiNode};
 use os_look::canvas::rect;
 use os_look::icons;
-use os_look::widgets::SMALL_ICON;
+use os_look::widgets::{SMALL_ICON, Stage};
 
 use super::Painter;
 use crate::ui::agent_box::FOUND;
 use crate::ui::font::text_width;
 use crate::ui::icons::app_picture;
-use crate::ui::layout::{BoxPart, Placed};
+use crate::ui::layout::{BoxPart, Placed, TalkPart};
 use crate::ui::rect::Rect;
 
 impl Painter<'_> {
@@ -21,6 +21,10 @@ impl Painter<'_> {
                 if *failed { ("triangle-alert", theme.warn) } else { ("sparkles", theme.agent) };
             self.ui.icon(icon, (*spark).into(), ink);
         }
+        if let Some((sign, stage)) = part.work {
+            self.ui.stage(sign.into(), stage, theme.agent_box.ink);
+        }
+        self.talk(&part.talk);
         if let Some(line) = part.line {
             self.ui.rule(line.x as f32, line.y as f32, line.w as f32);
         }
@@ -33,6 +37,31 @@ impl Painter<'_> {
             let word = Rect { x: key.x - 6, w: 0, ..key };
             self.ui.c.label(word.into(), part.enter, theme.small, theme.dim, 1.0);
         }
+    }
+
+    /// Behind the texts of the conversation, which come later as widgets.
+    fn talk(&mut self, talk: &TalkPart) {
+        let theme = self.ui.t;
+        let bubble_look = theme.said();
+        self.ui.c.clip(talk.clip.into(), [0.0; 4]);
+        for bubble in &talk.bubbles {
+            self.ui.c.skin((*bubble).into(), &bubble_look);
+        }
+        for (sign, stage) in &talk.signs {
+            let ink = if *stage == Stage::Failed { theme.warn } else { theme.dim };
+            self.ui.stage((*sign).into(), *stage, ink);
+        }
+        self.ui.c.unclip();
+    }
+
+    /// Opens the conversation upwards, or closes it.
+    pub(super) fn grow_button(&mut self, placed: &Placed) {
+        let theme = self.ui.t;
+        let state = self.state(placed, false, false);
+        let look = theme.tool.get(state);
+        self.ui.c.skin(placed.rect.into(), look);
+        let icon = if self.view.agent_box.is_grown { "chevron-down" } else { "chevron-up" };
+        self.ui.icon(icon, placed.rect.into(), theme.agent_box.ink);
     }
 
     /// A result of the search, or the row that asks the agent.
