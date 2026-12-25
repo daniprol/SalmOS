@@ -8,6 +8,7 @@ use serde_json::json;
 use super::key::keys;
 use super::{Controller, Key, Mods, Scene, os_message};
 use crate::ui::agent_box::STOP;
+use crate::ui::card::BOX_STOP;
 use crate::ui::view_state::DESKTOP;
 
 impl Controller {
@@ -38,7 +39,10 @@ impl Controller {
                 self.toggle_box(scene.desktop);
                 None
             }
-            "stop_agent" => self.press_in_box(STOP, scene),
+            // Also a request that waits for an answer.
+            "stop_agent" => {
+                self.press_in_box(STOP, scene).or_else(|| self.press_in_box(BOX_STOP, scene))
+            }
             "menu" => {
                 self.open_menu_bar(scene);
                 None

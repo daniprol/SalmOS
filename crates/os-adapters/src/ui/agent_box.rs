@@ -3,9 +3,9 @@
 //!
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
-use os_core::ui::Stage;
+use os_core::ui::{AgentStatus, Stage};
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
-use os_core::{Outcome, Run};
+use os_core::{Outcome, Run, StepKind};
 
 use super::card::{Card, covering, is_waiting, question};
 use super::talk::{Said, talk};
@@ -21,6 +21,9 @@ pub const UNDO: &str = "box.undo";
 pub const SAVE: &str = "box.save";
 pub const RETRY: &str = "box.retry";
 pub const STOP: &str = "box.stop";
+/// Shows every step in the app Agents: of the answer, or of the work that goes on.
+pub const STEPS: &str = "box.steps";
+pub const WORK_STEPS: &str = "box.work_steps";
 pub const RESUME: &str = "box.resume";
 pub const SETUP: &str = "box.setup";
 /// What the next request is about. A click drops it, or takes the window back.
@@ -40,6 +43,8 @@ pub const ANSWER: &str = "box.answer";
 /// The suggestion at the corner of a window.
 pub const ACCEPT_SUGGESTION: &str = "os.accept_ghost";
 
+/// The steps of a request with more than this are worth a look.
+const MANY_STEPS: usize = 4;
 /// An answer with more lines than this is worth keeping.
 const LONG_ANSWER: usize = 3;
 const MAX_NAME: usize = 24;
@@ -69,6 +74,8 @@ pub struct BoxContent {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answer {
     pub text: String,
+    /// The agent still writes it.
+    pub is_growing: bool,
     pub failed: bool,
     pub buttons: Vec<UiNode>,
     /// Only for an answer with more than a few lines.
@@ -77,7 +84,8 @@ pub struct Answer {
 
 impl Answer {
     pub fn buttons(&self, lines: usize) -> Vec<UiNode> {
-        let save = (lines > LONG_ANSWER && !self.failed).then(|| self.save.clone());
+        let save =
+            (lines > LONG_ANSWER && !self.failed && !self.is_growing).then(|| self.save.clone());
         self.buttons.iter().cloned().chain(save).collect()
     }
 }
@@ -111,7 +119,7 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let agent = &desktop.agent;
     let is_grown = view.agent_box.is_grown;
     let mut content = BoxContent {
-        answer: shown(desktop, view).and_then(answer),
+        answer: shown(desktop, view).and_then(|run| answer(run, agent)),
         talk: if is_grown { talk(conversation(desktop, view)) } else { Vec::new() },
         can_grow: conversation(desktop, view).next().is_some(),
         work: work_line(desktop),
@@ -125,6 +133,9 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     if view.agent_box.found.is_empty() {
         content.card = question(desktop);
         content.answer.take_if(|_| content.card.is_some());
+    }
+    if content.answer.is_none() && content.card.is_none() && !is_grown {
+        content.answer = conversation(desktop, view).find_map(growing_answer);
     }
     if !agent.connected && view.agent_box.can_search {
         content.answer = None;
@@ -202,8 +213,16 @@ pub fn suggestion_of(window: &UiNode) -> Option<&str> {
     }
 }
 
+/// What the agent wrote so far.
+fn growing_answer(run: &Run) -> Option<Answer> {
+    let is_growing = run.outcome == Outcome::Working && !run.reply.is_empty();
+    let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
+    let text = run.reply.trim_end().into();
+    is_growing.then(|| Answer { text, is_growing, failed: false, buttons: Vec::new(), save })
+}
+
 /// `None` while the agent still works on it.
-fn answer(run: &Run) -> Option<Answer> {
+fn answer(run: &Run, agent: &AgentStatus) -> Option<Answer> {
     let (text, failed) = match &run.outcome {
         Outcome::Waiting | Outcome::Working => return None,
         Outcome::Failed(problem) => (problem.clone(), true),
@@ -220,29 +239,49 @@ fn answer(run: &Run) -> Option<Answer> {
     if run.can_undo {
         buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
     }
+    let has_helpers = agent.runs.iter().any(|it| it.parent.as_ref() == Some(&run.id));
+    if has_helpers || run.steps.len() > MANY_STEPS {
+        buttons.push(UiNode::button(STEPS, "Steps", ButtonKind::Normal));
+    }
     let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
-    Some(Answer { text: text.trim_end().into(), failed, buttons, save })
+    Some(Answer { text: text.trim_end().into(), is_growing: false, failed, buttons, save })
+}
+
+/// The request that an agent works on now. Those that ask something have a card.
+pub fn working(desktop: &Desktop) -> Option<&Run> {
+    at_work(desktop).next()
+}
+
+fn at_work(desktop: &Desktop) -> impl Iterator<Item = &Run> {
+    desktop.agent.runs.iter().filter(|run| {
+        let is_working = run.outcome == Outcome::Working && !run.paused;
+        is_working && run.parent.is_none() && !is_waiting(run, desktop)
+    })
 }
 
 /// What the agent does now, and how much waits. `None` when it has nothing to do.
 fn work_line(desktop: &Desktop) -> Option<(Stage, String)> {
     let agent = &desktop.agent;
-    let is_working = |run: &&Run| run.outcome == Outcome::Working && !run.paused;
-    let mut working = agent.runs.iter().filter(is_working);
-    // Those that ask have a card.
-    let working = working.find(|run| !is_waiting(run, desktop));
-    let (stage, mut line) = match (&agent.paused, working) {
+    let (stage, mut line) = match (&agent.paused, working(desktop)) {
         (Some(reason), _) => (Stage::Paused, reason.clone()),
         (None, Some(working)) => {
-            let line = match (working.steps.last(), &working.window_title) {
-                (Some(step), _) => step.label.clone(),
-                (None, title) if title.is_empty() => "Working".into(),
-                (None, title) => format!("Working on {title}"),
+            let line = match (working.steps.as_slice(), &working.window_title) {
+                // While it thinks, what it did before says more.
+                ([.., before, now], _) if now.kind == StepKind::Think => {
+                    format!("{}, thinking", before.label)
+                }
+                ([.., step], _) => step.label.clone(),
+                ([], title) if title.is_empty() => "Working".into(),
+                ([], title) => format!("Working on {title}"),
             };
             (Stage::Working, line)
         }
         (None, None) => return None,
     };
+    let others = at_work(desktop).count().saturating_sub(1);
+    if stage == Stage::Working && others > 0 {
+        line += &format!(", {others} more at work");
+    }
     let is_waiting = |it: &&Run| match agent.paused {
         Some(_) => it.outcome.is_open(),
         None => it.outcome == Outcome::Waiting,

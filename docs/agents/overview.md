@@ -19,7 +19,9 @@ agent sees the data and the widgets of this window, as they are now.
 - ++up++ in the empty box brings back earlier requests.
 - ++escape++ or ++ctrl+k++ closes the box. What you wrote is still there the next time.
 
-While the agent works, the box says what it does and has a **Stop** button. You can close the box and go
+While the agent works, the box says what it does, and **Stop** ends it. **Steps** opens the app
+[Agents](../get-started/apps.md#agents), which shows everything that it did so far. Its answer appears while it
+writes it. You can close the box and go
 on. The button in the taskbar then says *Working*, and more requests wait for their turn. To make it wait, use **Pause** in [Activity](../get-started/apps.md#activity).
 
 ## The answer

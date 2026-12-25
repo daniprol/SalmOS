@@ -165,6 +165,7 @@ fn shortcuts_work_while_a_question_waits_and_none_answers_it() {
     person.opens_the_box();
     person.waits();
     assert_sent(&person.holds("alt+left"), &[r#"notes os.snap {"side":"left"}"#]);
+    assert_sent(&person.holds("ctrl+shift+x"), &[r#"desktop os.cancel {"id":"1"}"#]);
     for shortcut in person.desktop.shortcuts.0.clone() {
         for keys in shortcut.keys {
             let sent = person.holds(&keys.to_string());
