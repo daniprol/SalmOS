@@ -30,6 +30,7 @@ impl Controller {
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
         self.follow_question(desktop, now_ms);
         self.follow_front_window(desktop);
+        self.follow_conversation(desktop, now_ms);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
@@ -60,7 +61,7 @@ impl Controller {
 
     /// A window that comes to the front gets the keyboard, where a person most likely wants to
     /// write: in the first empty input, at the start of the text editor, or in the first input. Not
-    /// when the person is pointing at something in it: then the space bar leads to the magic bar.
+    /// while the person writes to the agent.
     fn follow_front_window(&mut self, desktop: &Desktop) {
         if self.question.is_some() || self.view.is_asking() || self.front == desktop.focused {
             return;
@@ -69,7 +70,7 @@ impl Controller {
         let Some(window) = find::front_window(desktop) else { return };
         let id = window.id().unwrap_or_default();
         let is_in_use = |key: &Option<WidgetKey>| key.as_ref().is_some_and(|key| key.window == id);
-        if is_in_use(&self.view.focus) || is_in_use(&self.view.pointed) {
+        if is_in_use(&self.view.focus) {
             return;
         }
         let empty = find::input_where(window, &|value, _| value.is_empty());
@@ -91,7 +92,7 @@ impl Controller {
         ] {
             key.take_if(|key| {
                 question != Some(&key.window)
-                    && *key != WidgetKey::desktop_bar()
+                    && key.window != DESKTOP
                     && find::node(desktop, key).is_none()
             });
         }
@@ -104,7 +105,6 @@ impl Controller {
                 || find::window(desktop, id).is_some()
                 || self.minimized.contains_key(id)
         };
-        view.drafts.retain(|window, _| is_open(window));
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
         view.dragging.take_if(|(window, _)| !is_open(window));
     }

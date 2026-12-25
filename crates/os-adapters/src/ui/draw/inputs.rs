@@ -1,20 +1,17 @@
-//! Inputs, the magic bar, selects and menus.
+//! Inputs, selects and menus.
 
-use os_core::Theme;
 use os_core::theme::{Bevel, Glyph};
+use os_core::{Theme, UiNode};
 
-use super::buttons::key_cap;
-use super::overlay::floating_box;
 use super::shapes::{field, field_outline, mark_in, outlined, raised, scroll_bar};
 use super::smooth::{hover_patch, input_glow};
-use super::{is_focused, is_hovered};
+use super::{is_focused, is_hovered, taskbar};
 use crate::ui::canvas::Canvas;
 use crate::ui::font::{LETTER, shorten, text_length};
-use crate::ui::icons::MARK_SIZE;
-use crate::ui::layout::{Parts, Placed, TextArea, magic_bar_boxes, magic_bar_key};
-use crate::ui::rect::{FineRect, Rect, centered};
+use crate::ui::layout::{Parts, Placed, TextArea};
+use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
-use crate::ui::view_state::{DESKTOP, ViewState};
+use crate::ui::view_state::ViewState;
 
 pub fn input(
     canvas: &mut Canvas,
@@ -23,8 +20,13 @@ pub fn input(
     placed: &Placed,
     placeholder: &str,
 ) {
-    let Parts::TextArea(area) = &placed.parts else { return };
-    text_field(canvas, theme, view, placed, placed.rect);
+    let (Parts::TextArea(area), UiNode::Input { plain, .. }) = (&placed.parts, &*placed.node)
+    else {
+        return;
+    };
+    if !plain {
+        text_field(canvas, theme, view, placed, placed.rect);
+    }
     text_area(canvas, theme, area, placeholder);
     if let Some(scroll) = &area.scroll {
         scroll_bar(canvas, theme, scroll);
@@ -83,38 +85,6 @@ fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str) {
     canvas.set_clip(clip);
 }
 
-pub fn magic_bar(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    view: &ViewState,
-    placed: &Placed,
-    hint: &str,
-    busy: bool,
-) {
-    let Parts::TextArea(area) = &placed.parts else { return };
-    let colors = &theme.colors;
-    let Rect { x, y, w, h } = placed.rect;
-    let key_name = magic_bar_key(placed.window, busy, view);
-    let (input, key) = magic_bar_boxes(placed.rect, theme, key_name);
-    let spark_y = input.y + centered(input.h, MARK_SIZE);
-    if placed.window == DESKTOP {
-        let line = if view.is_asking() { colors.agent } else { colors.frame };
-        floating_box(canvas, theme, placed.rect, line);
-        canvas.spark((input.x - 12) as f32, spark_y as f32, colors.agent);
-    } else if is_smooth(theme) {
-        canvas.rect(FineRect { h: 1.5, ..placed.rect.into() }, colors.agent);
-        canvas.spark((x + 8) as f32, spark_y as f32, colors.agent);
-    } else {
-        canvas.rect(placed.rect, colors.face);
-        canvas.rect(Rect::new(x, y, w, 2), colors.agent);
-        canvas.spark((x + 5) as f32, (y + 1 + centered(h, MARK_SIZE)) as f32, colors.agent);
-    }
-    text_field(canvas, theme, view, placed, input);
-    text_area(canvas, theme, area, hint);
-    let (pad, text_y) = (if is_smooth(theme) { 3 } else { 4 }, input.y + centered(input.h, LETTER));
-    key_cap(canvas, theme, key, key_name, pad, text_y);
-}
-
 pub fn select(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed, chosen: &str) {
     let colors = &theme.colors;
     let rect = placed.rect;
@@ -145,6 +115,9 @@ pub fn select(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Pla
 }
 
 pub fn menu(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed, label: &str) {
+    if taskbar::is_start_menu(placed) {
+        return taskbar::start_menu(canvas, theme, view, placed, label);
+    }
     let colors = &theme.colors;
     let Rect { x, y, w, h } = placed.rect;
     let mut color = colors.menu_text;

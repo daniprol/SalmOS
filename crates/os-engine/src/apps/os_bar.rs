@@ -1,25 +1,23 @@
-//! The menu bar at the top of the desktop.
-//!
-//! [`OsBar::menus`] is the only place that knows what is in the menus. The view shows the
-//! labels, and `update` runs the commands of the item that was chosen.
+//! The taskbar: the SalmOS menu, a button for each window, undo and redo. The Ask button and the
+//! clock at its end are not part of the app, so that no patch can remove or fake them.
 
-use os_core::ui::ASK_THE_AGENT;
 use os_core::{
-    App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, WindowInfo,
+    App, AppInfo, AppState, ButtonKind, Capability, Command, IconName, Message, OsError,
+    SystemInfo, UiNode, WindowInfo,
 };
 use serde_json::{Value, json};
 
 use super::history::{Moment, moments};
 use super::settings::ABOUT;
-use super::widgets::{dim, row, send_to, shorten, window};
+use super::widgets::{row, send_to, shorten, window};
 use super::{HISTORY_ID, SETTINGS_ID, patches_only};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::lua::LuaHooks;
 
-/// The themes that start a new part of the Theme menu: the old computers after the modern
-/// looks, and then the one for people who need more contrast.
-const THEME_GROUPS: [&str; 2] = ["win95", "high_contrast"];
-const MAX_LABEL: usize = 32;
+/// The most of a change's name that a tooltip shows.
+const MAX_LABEL: usize = 40;
+/// These come after a line in the menu, because they are about the desktop itself.
+const SYSTEM_APPS: [&str; 2] = [SETTINGS_ID, HISTORY_ID];
 
 #[derive(Default)]
 pub struct OsBar {
@@ -27,15 +25,9 @@ pub struct OsBar {
     hooks: LuaHooks,
 }
 
-struct Menu {
-    id: &'static str,
-    label: &'static str,
-    items: Vec<Item>,
-}
-
 struct Item {
     label: String,
-    /// Empty for a dividing line, and for text that only informs.
+    /// Empty for the dividing line.
     commands: Vec<Command>,
 }
 
@@ -45,7 +37,7 @@ impl App for OsBar {
     }
 
     fn title(&self) -> &str {
-        "Menu bar"
+        "Taskbar"
     }
 
     fn state_json(&self) -> Value {
@@ -53,18 +45,29 @@ impl App for OsBar {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.menus().iter().map(|menu| menu.id.to_string()).collect()
+        ["salmos", "window", "undo", "redo"].map(String::from).to_vec()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
         }
-        let menu = self.menus().into_iter().find(|menu| menu.id == msg.msg_type);
-        let item = menu
-            .zip(msg.index("index"))
-            .and_then(|(menu, index)| menu.items.into_iter().nth(index));
-        item.map(|item| item.commands).unwrap_or_default()
+        // The front window gets undo and redo, so that it shows the error if this fails.
+        let front = self.front().map_or(DESKTOP_ID, |window| &window.id);
+        match msg.msg_type.as_str() {
+            "salmos" => {
+                let item = msg.index("index").and_then(|index| self.menu().into_iter().nth(index));
+                item.map(|item| item.commands).unwrap_or_default()
+            }
+            "window" => {
+                let id = msg.text("arg").or_else(|| msg.text("id")).unwrap_or_default();
+                let action = if id == front { "os.minimize" } else { "os.focus" };
+                vec![send_to(id, action, json!({}))]
+            }
+            "undo" => vec![send_to(front, "os.undo", json!({}))],
+            "redo" => vec![send_to(front, "os.redo", json!({}))],
+            _ => Vec::new(),
+        }
     }
 
     fn view(&self) -> UiNode {
@@ -94,86 +97,32 @@ impl App for OsBar {
 
 impl OsBar {
     fn default_view(&self) -> UiNode {
-        let as_widget = |menu: Menu| UiNode::Menu {
-            id: menu.id.into(),
-            label: menu.label.into(),
-            items: menu.items.into_iter().map(|item| item.label).collect(),
-        };
-        let mut children: Vec<UiNode> = self.menus().into_iter().map(as_widget).collect();
-        children.push(dim(self.front().map_or("Desktop", |window| &window.title)));
-        window("Menu bar", 0, 0, vec![row(children)])
-    }
-
-    fn menus(&self) -> Vec<Menu> {
-        vec![
-            Menu { id: "salmos", label: "SalmOS", items: self.salmos_items() },
-            Menu { id: "apps", label: "Apps", items: self.app_items() },
-            Menu { id: "windows", label: "Windows", items: self.window_items() },
-            Menu { id: "edit", label: "Edit", items: self.edit_items() },
-            Menu { id: "theme", label: "Theme", items: self.theme_items() },
-        ]
-    }
-
-    fn salmos_items(&self) -> Vec<Item> {
-        vec![
-            item("About SalmOS", show(SETTINGS_ID, ABOUT)),
-            item(ASK_THE_AGENT, Vec::new()),
-            divider(),
-            item("Settings", show(SETTINGS_ID, 0)),
-            item("History", show(HISTORY_ID, 0)),
-        ]
-    }
-
-    fn app_items(&self) -> Vec<Item> {
-        let open = |id: &str| vec![send_to(DESKTOP_ID, "os.open", json!({ "app": id }))];
-        self.system.apps.iter().map(|app| item(&app.title, open(&app.id))).collect()
-    }
-
-    /// `Close window` comes first, so that it stays in its place when windows come and go.
-    fn window_items(&self) -> Vec<Item> {
-        let mut items = Vec::new();
-        if let Some(front) = self.front() {
-            items.push(item("Close window", vec![send_to(&front.id, "os.close", json!({}))]));
-            items.push(divider());
-        }
+        let items = self.menu().into_iter().map(|item| item.label).collect();
+        let menu = UiNode::Menu { id: "salmos".into(), label: "SalmOS".into(), items };
+        let mut children = vec![menu];
         let mut windows: Vec<_> = self.system.windows.iter().collect();
+        // They stay in their places when another one comes to the front.
         windows.sort_by_key(|window| &window.id);
-        for (index, window) in windows.iter().enumerate() {
-            let same = windows[..index].iter().filter(|other| other.title == window.title);
-            items.push(window_item(window, same.count() + 1));
-        }
-        if items.is_empty() {
-            items.push(item("No open windows", Vec::new()));
-        }
-        items
-    }
+        children.extend(windows.into_iter().map(window_button));
 
-    /// The front window gets the message, so that it shows the error if this fails.
-    fn edit_items(&self) -> Vec<Item> {
-        let target = self.front().map_or(DESKTOP_ID, |window| &window.id);
         let (moments, position) = (moments(&self.system), self.system.position);
         // A moment has the label of the step before it.
         let undone = moments.iter().find(|moment| position > 0 && moment.position >= position);
         let redone = moments.iter().find(|moment| moment.position > position);
-        let choice = |name: &str, action: &str, moment: Option<&Moment>| match moment {
-            Some(moment) => {
-                let command = send_to(target, &format!("os.{action}"), json!({}));
-                item(&format!("{name} {}", shorten(&moment.label, MAX_LABEL)), vec![command])
-            }
-            None => item(&format!("Nothing to {action}"), Vec::new()),
-        };
-        vec![choice("Undo", "undo", undone), choice("Redo", "redo", redone)]
+        children.push(step_button("undo", IconName::Undo, undone));
+        children.push(step_button("redo", IconName::Redo, redone));
+        window("Taskbar", 0, 0, vec![row(children)])
     }
 
-    fn theme_items(&self) -> Vec<Item> {
-        let mut items = Vec::new();
-        for (id, name) in &self.system.themes {
-            if THEME_GROUPS.contains(&id.as_str()) && !items.is_empty() {
-                items.push(divider());
-            }
-            let switch = send_to(DESKTOP_ID, "os.theme", json!({ "id": id }));
-            items.push(item(&marked(name, *id == self.system.theme), vec![switch]));
-        }
+    fn menu(&self) -> Vec<Item> {
+        let is_system = |app: &&AppInfo| SYSTEM_APPS.contains(&app.id.as_str());
+        let apps = self.system.apps.iter().filter(|app| !is_system(app));
+        let open = |app: &AppInfo| vec![send_to(DESKTOP_ID, "os.open", json!({ "app": app.id }))];
+        let mut items: Vec<Item> = apps.map(|app| item(&app.title, open(app))).collect();
+        items.push(item("-", Vec::new()));
+        items.push(item("Settings", show(SETTINGS_ID, 0)));
+        items.push(item("History", show(HISTORY_ID, 0)));
+        items.push(item("About SalmOS", show(SETTINGS_ID, ABOUT)));
         items
     }
 
@@ -189,27 +138,27 @@ fn show(app_id: &str, tab: usize) -> Vec<Command> {
     vec![send_to(DESKTOP_ID, "os.open", payload)]
 }
 
-/// The second of the open Notes windows is called `Notes 2`, whatever its id is.
-fn window_item(window: &WindowInfo, number: usize) -> Item {
-    let mut label = window.title.clone();
-    if number > 1 {
-        label = format!("{label} {number}");
+fn window_button(window: &WindowInfo) -> UiNode {
+    let kind = if window.minimized { ButtonKind::Plain } else { ButtonKind::Normal };
+    let mut button = UiNode::button(&format!("window:{}", window.id), &window.title, kind);
+    if let UiNode::Button { icon, tip, active, .. } = &mut button {
+        *icon = Some(window.icon);
+        *tip = window.title.clone();
+        *active = window.focused;
     }
-    if window.minimized {
-        label.push_str(" (hidden)");
-    }
-    let focus = send_to(&window.id, "os.focus", json!({}));
-    item(&marked(&label, window.focused), vec![focus])
+    button
 }
 
-fn marked(label: &str, is_current: bool) -> String {
-    if is_current { format!("• {label}") } else { format!("  {label}") }
+/// Undo or redo. The tip says what it would change.
+fn step_button(action: &str, icon: IconName, moment: Option<&Moment>) -> UiNode {
+    let name = if action == "undo" { "Undo" } else { "Redo" };
+    let tip = match moment {
+        Some(moment) => format!("{name} {}", shorten(&moment.label, MAX_LABEL)),
+        None => format!("Nothing to {action}"),
+    };
+    UiNode::icon_button(action, icon, &tip, moment.is_some())
 }
 
 fn item(label: &str, commands: Vec<Command>) -> Item {
     Item { label: label.into(), commands }
-}
-
-fn divider() -> Item {
-    item("-", Vec::new())
 }

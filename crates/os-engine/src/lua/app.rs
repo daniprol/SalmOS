@@ -111,6 +111,10 @@ impl LuaApp {
 }
 
 impl App for LuaApp {
+    fn icon(&self) -> IconName {
+        self.info.icon
+    }
+
     fn id(&self) -> &str {
         &self.info.id
     }
@@ -152,6 +156,7 @@ impl App for LuaApp {
             w: 0,
             h: 0,
             modal: false,
+            flush: false,
             children: vec![error_text(&error)],
         })
     }
@@ -191,7 +196,7 @@ impl App for LuaApp {
 }
 
 pub fn error_text(error: &OsError) -> UiNode {
-    UiNode::Text { content: error.to_string(), style: TextStyle::Error }
+    UiNode::text(error.to_string(), TextStyle::Error)
 }
 
 fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {

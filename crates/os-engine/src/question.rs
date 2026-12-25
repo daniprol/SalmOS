@@ -17,14 +17,23 @@ pub struct Question {
     pub request: Request,
 }
 
-/// The person said that a window may go on overwriting one file, so that saving in an app that an
-/// agent changed doesn't ask every time. It only counts for what the person does there, and only
-/// while the window has the code that they agreed to.
+/// The person said that a window may go on overwriting one file, so that nobody asks them again
+/// and again about what they agreed to.
 #[derive(Debug, PartialEq)]
 pub struct Grant {
     window_id: String,
     path: String,
-    code: Vec<String>,
+    until: Until,
+}
+
+/// When a [`Grant`] ends.
+#[derive(Debug, PartialEq)]
+enum Until {
+    /// For what the person does in an app that an agent changed: when its code is not this
+    /// anymore. The person has not seen what other code does.
+    OtherCode(Vec<String>),
+    /// For what the agent does: when it is done with this task.
+    EndOfTask(String),
 }
 
 /// What whoever asked gets to hear when the person says no.
@@ -58,11 +67,17 @@ impl Runtime {
     /// What "always" would mean for this request. Most requests are too dangerous for it.
     fn lasting_grant(&self, request: &Request) -> Option<Grant> {
         let Command::WriteFile { path, .. } = &request.command else { return None };
-        let is_click = request.actor == Actor::Human && request.ticket.is_none();
-        let window = self.windows.get(&request.window_id).filter(|_| is_click)?;
-        let mut code = window.app.snapshot().patches;
-        code.extend(window.source.clone());
-        Some(Grant { window_id: window.id.clone(), path: path.clone(), code })
+        let until = match &request.actor {
+            Actor::Human => {
+                let window = self.windows.get(&request.window_id)?;
+                let mut code = window.app.snapshot().patches;
+                code.extend(window.source.clone());
+                Until::OtherCode(code)
+            }
+            actor if *actor == agent() => Until::EndOfTask(self.current_task()?),
+            _ => return None,
+        };
+        Some(Grant { window_id: request.window_id.clone(), path: path.clone(), until })
     }
 
     pub(crate) fn is_granted(&self, request: &Request) -> bool {
@@ -72,7 +87,12 @@ impl Runtime {
     /// The question on the screen.
     pub(crate) fn question_view(&self) -> Option<UiNode> {
         let question = self.questions.front()?;
-        Some(question.view(&self.windows, self.lasting_grant(&question.request).is_some()))
+        let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
+            Some(Until::OtherCode(_)) => "Always for this file",
+            Some(Until::EndOfTask(_)) => "Allow for this request",
+            None => "",
+        };
+        Some(question.view(&self.windows, lasting))
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,
@@ -109,7 +129,7 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
-    fn view(&self, windows: &Windows, can_last: bool) -> UiNode {
+    fn view(&self, windows: &Windows, lasting: &str) -> UiNode {
         let (what, detail) = self.what_and_detail(windows);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
@@ -117,7 +137,7 @@ impl Question {
             None => format!("{}?", capitalized(&what)),
         };
         let (id, actor) = (self.id.to_string(), actor.to_string());
-        UiNode::Permission { id, actor, action, detail, can_last }
+        UiNode::Permission { id, actor, action, detail, lasting: lasting.into() }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -199,7 +219,7 @@ mod tests {
                 step: None,
                 ticket: None,
             };
-            let view = Question { id: 1, request }.view(&desk.os.windows, false);
+            let view = Question { id: 1, request }.view(&desk.os.windows, "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

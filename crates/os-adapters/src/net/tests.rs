@@ -6,7 +6,9 @@ use std::net::TcpStream;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use os_core::{Actor, Desktop, Message, NetPacket, OsError, PatchOp, TextStyle, Transport, UiNode};
+use os_core::{
+    Actor, Desktop, Message, NetPacket, OsError, PatchOp, TextAlign, TextStyle, Transport, UiNode,
+};
 use serde_json::json;
 
 use super::{DesktopServer, LocalChannelTransport, RemoteDesktop, Wake, WebSocketTransport};
@@ -15,7 +17,8 @@ const VIEWER: &str = "viewer-token";
 const EDITOR: &str = "editor-token";
 
 fn desktop(text: &str) -> Desktop {
-    let content = UiNode::Text { content: text.into(), style: TextStyle::Normal };
+    let content =
+        UiNode::Text { content: text.into(), style: TextStyle::Normal, align: TextAlign::Left };
     let window = UiNode::Window {
         id: "notes".into(),
         title: "Notes".into(),
@@ -24,6 +27,7 @@ fn desktop(text: &str) -> Desktop {
         w: 300,
         h: 200,
         modal: false,
+        flush: false,
         children: vec![content, UiNode::Progress { value: 0.1, max: 1.0 }],
     };
     Desktop { theme: "win95".into(), windows: vec![window], ..Desktop::default() }
@@ -220,6 +224,7 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
         actor: "agent:salmos".into(),
         action: "The agent wants to delete a.txt".into(),
         detail: String::new(),
+        lasting: String::new(),
     };
     host.server.publish(&Desktop { permission: Some(question("7")), ..desktop("one") }).unwrap();
     let guest = host.join("ana", EDITOR);

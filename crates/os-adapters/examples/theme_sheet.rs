@@ -108,8 +108,7 @@ fn desktop(asks_permission: bool) -> Result<Desktop, serde_json::Error> {
             { "type": "row", "children": [
                 { "type": "button", "id": "save", "label": "Save", "kind": "primary" },
                 { "type": "button", "id": "sum", "label": "Summarize", "kind": "ghost" }
-            ] },
-            { "type": "magic_bar", "value": "", "hint": "Ask or edit...", "busy": false }
+            ] }
         ]
     });
     let terminal = json!({
@@ -199,8 +198,7 @@ fn widgets() -> Result<Desktop, serde_json::Error> {
                 { "type": "text", "content": "clock.lua", "style": "mono" },
                 { "type": "text", "content": "$ cargo test", "style": "mono" },
                 { "type": "text", "content": "42 passed", "style": "mono" }
-            ] },
-            { "type": "magic_bar", "value": "", "hint": "Ask or edit...", "busy": true }
+            ] }
         ]
     });
     Ok(Desktop {

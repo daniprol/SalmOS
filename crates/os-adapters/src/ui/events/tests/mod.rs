@@ -9,7 +9,7 @@ mod sliding;
 mod stray;
 mod typing;
 
-use os_core::{Desktop, Message, UiNode};
+use os_core::{AgentStatus, Desktop, Message, UiNode};
 use serde_json::{Value, json};
 
 use super::*;
@@ -38,7 +38,7 @@ fn window(id: &str, rect: [i32; 4], children: Value) -> UiNode {
 fn person(windows: Vec<UiNode>) -> Person {
     let bar = json!({ "type": "row", "children": [
         { "type": "menu", "id": "system", "label": "System",
-          "items": ["About", "-", "Quit", "Ask the agent"] },
+          "items": ["About", "-", "Quit"] },
         { "type": "menu", "id": "theme", "label": "Theme", "items": ["Win95", "BeOS"] }
     ] });
     let icon = |app: &str| {
@@ -52,7 +52,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         focused: windows.last().and_then(UiNode::id).map(String::from),
         windows,
         permission: None,
-        busy: None,
+        agent: AgentStatus { connected: true, exchanges: Vec::new() },
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }
@@ -62,8 +62,7 @@ fn notes_and_files() -> Person {
     let names: Vec<String> = (0..30).map(|i| format!("file {i}")).collect();
     let files = json!([
         { "type": "list", "id": "files", "items": names, "selected_index": 0 },
-        { "type": "button", "id": "delete:3", "label": "Delete" },
-        { "type": "magic_bar", "value": "", "hint": "Ask", "busy": false }
+        { "type": "button", "id": "delete:3", "label": "Delete" }
     ]);
     let notes = json!([
         { "type": "input", "id": "title", "value": "Salmon" },
@@ -71,8 +70,7 @@ fn notes_and_files() -> Person {
         { "type": "checkbox", "id": "pinned", "label": "Pinned", "checked": true },
         { "type": "select", "id": "size", "options": ["Small", "Large"] },
         { "type": "tabs", "id": "tabs", "labels": ["One", "Two"] },
-        { "type": "button", "id": "save", "label": "Save" },
-        { "type": "magic_bar", "value": "", "hint": "Ask", "busy": false }
+        { "type": "button", "id": "save", "label": "Save" }
     ]);
     person(vec![
         window("files", [60, 40, 200, 180], files),
@@ -110,6 +108,12 @@ impl Person {
 
     fn middle_of(&mut self, window: &str, widget: &str) -> (i32, i32) {
         let rect = self.rect(window, widget);
+        (rect.x + rect.w / 2, rect.y + rect.h / 2)
+    }
+
+    /// The middle of an item of the open menu.
+    fn popup_item(&mut self, index: usize) -> (i32, i32) {
+        let rect = self.see(|_, _, layout| layout.popup.as_ref().unwrap().items[index].rect);
         (rect.x + rect.w / 2, rect.y + rect.h / 2)
     }
 

@@ -297,6 +297,35 @@ fn a_model_plays_both_sides_over_one_pipe() {
 }
 
 #[test]
+fn a_model_learns_how_to_answer_and_can_correct_itself() {
+    let computer = Computer::new();
+    let film = computer.path("film");
+    let flags = ["--brain", "stdio", "--film", film.to_str().unwrap()];
+    let mut pipes = Pipes::open(computer.salmos(&flags));
+    pipes.write("instructions");
+    let instructions = pipes.output();
+    for part in ["patch_window", "define_widget(\"Button\"", "SHOW_GHOST_HINT", "\"tools\": []"] {
+        assert!(instructions.contains(part), "{part} is missing");
+    }
+
+    pipes.write("ask notes write a title");
+    assert_eq!(pipes.read_json()["id"], 1);
+    pipes.write(r#"{"id": 1, "tools": [{"tool": "type", "text": "Ideas"}]}"#);
+    let correction = pipes.read_json();
+    assert_eq!(correction["id"], 1);
+    assert!(correction["error"].as_str().unwrap().contains("unknown variant `type`"));
+
+    let call = json!({ "tool": "send_message", "window_id": "notes", "msg_type": "title",
+        "payload": { "value": "Ideas" } });
+    pipes.write(format!("{:#}", json!({ "id": 1, "tools": [call] })));
+    let question = pipes.read_json();
+    assert_eq!(question["request"]["state"]["title"], "Ideas");
+    pipes.write(json!({ "id": 2, "tools": [] }));
+    assert_eq!(pipes.output(), "ok\nagent: Done. Used Notes.");
+    assert!(fs::read_dir(film).unwrap().count() > 1, "a picture before and after");
+}
+
+#[test]
 fn with_allow_permit_the_pipe_speaks_for_the_person() {
     let computer = Computer::new();
     let mut pipes = Pipes::open(computer.salmos(&["--brain", "stdio", "--allow-permit"]));
@@ -310,7 +339,7 @@ fn with_allow_permit_the_pipe_speaks_for_the_person() {
     let question = pipes.read_json();
     assert_eq!(question["request"]["history"][0][1]["ok"], true);
     pipes.write(json!({ "id": question["id"], "tools": [] }));
-    assert_eq!(pipes.output(), "ok");
+    assert_eq!(pipes.output(), "ok\nagent: Done. Deleted notes/Welcome.txt.");
     assert!(!computer.path("workspace/notes/Welcome.txt").exists());
     pipes.write("undo");
     assert_eq!(pipes.output(), "ok");

@@ -41,6 +41,7 @@ pub fn is_wide(node: &UiNode) -> bool {
         | UiNode::Menu { .. }
         | UiNode::Icon { .. }
         | UiNode::BitmapBox { .. }
+        | UiNode::Preview { .. }
         | UiNode::Permission { .. } => false,
         _ => true,
     }
@@ -52,7 +53,8 @@ pub fn is_tall(node: &UiNode) -> bool {
         UiNode::List { .. }
         | UiNode::Table { .. }
         | UiNode::Scroll { .. }
-        | UiNode::SplitPane { .. } => true,
+        | UiNode::SplitPane { .. }
+        | UiNode::Terminal { .. } => true,
         UiNode::Input { rows, .. } => *rows > 1,
         UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
@@ -104,11 +106,6 @@ pub fn tab_key_width(theme: &Theme) -> i32 {
     text_width(key_face(theme), "Tab") + if is_smooth(theme) { 3 } else { 2 }
 }
 
-/// Rounded windows need more air around the magic bar.
-pub fn magic_bar_pad(theme: &Theme) -> i32 {
-    if is_smooth(theme) { 6 } else { 0 }
-}
-
 /// Where the content of a `Group` starts. Smooth themes have the label above the frame.
 pub fn group_top(theme: &Theme) -> i32 {
     12 + if is_smooth(theme) { i32::from(theme.pad) + 2 } else { 0 }
@@ -150,7 +147,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
     let full_width = |h| Size { w: width, h };
     let stacked = |children, width| total(&heights(children, width, theme), i32::from(theme.gap));
     match node {
-        UiNode::Text { content, style } => {
+        UiNode::Text { content, style, .. } => {
             let (_, scale) = text_look(theme, *style);
             let lines = text_lines(theme, content, *style, width).len() as i32;
             // Without the space below the last line.
@@ -202,7 +199,17 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
         }
         UiNode::Separator => full_width(3),
-        UiNode::MagicBar { .. } => full_width(control_h + 7 + magic_bar_pad(theme)),
+        UiNode::Terminal { .. } => full_width(48),
+        UiNode::Preview { .. } => Size { w: 116, h: 64 },
+        UiNode::Grid { cols, gap, children } => {
+            let gap = gap_or_default(*gap, theme);
+            let (cell_w, cell_h) = grid_cell(children, *cols, width, gap, theme);
+            let rows = children.len().div_ceil(usize::from(*cols).max(1));
+            Size {
+                w: cell_w * i32::from(*cols) + gap * (i32::from(*cols) - 1).max(0),
+                h: total(&vec![cell_h; rows], gap),
+            }
+        }
         UiNode::SplitPane { ratio, left, right } => {
             let (left_w, right_w) = split_widths(width, *ratio, theme);
             let left_h = natural_size(left, left_w, theme).h;
@@ -223,4 +230,18 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Permission { .. } => Size { w: 0, h: 0 },
     }
+}
+
+/// The size of every cell in a grid of this width: as high as the highest child.
+pub fn grid_cell(
+    children: &[UiNode],
+    cols: u16,
+    width: i32,
+    gap: i32,
+    theme: &Theme,
+) -> (i32, i32) {
+    let cols = i32::from(cols.max(1));
+    let cell_w = ((width - gap * (cols - 1)) / cols).max(0);
+    let heights = children.iter().map(|child| natural_size(child, cell_w, theme).h);
+    (cell_w, heights.max().unwrap_or(0))
 }

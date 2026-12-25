@@ -1,4 +1,5 @@
-//! The 16x16 icons and the 7x7 marks from `assets/icons.json`, as pixels and as lines.
+//! The 16x16 icons, the 9x9 toolbar pictures and the 7x7 marks from `assets/icons.json`, as pixels
+//! and as lines.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -8,6 +9,7 @@ use os_core::theme::Glyph;
 use serde::Deserialize;
 
 pub const ICON_SIZE: i32 = 16;
+pub const TOOL_SIZE: i32 = 9;
 pub const MARK_SIZE: i32 = 7;
 
 /// A point on the grid of a picture. Lines go through several.
@@ -23,6 +25,7 @@ pub struct Picture {
 
 struct Pictures {
     icons: HashMap<String, Picture>,
+    tools: HashMap<String, Picture>,
     marks: HashMap<String, Picture>,
     symbols: HashMap<char, Vec<Line>>,
 }
@@ -31,12 +34,14 @@ fn pictures() -> &'static Pictures {
     #[derive(Deserialize)]
     struct IconFile {
         icons: HashMap<String, Vec<String>>,
+        tools: HashMap<String, Vec<String>>,
         marks: HashMap<String, Vec<String>>,
         smooth: Lines,
     }
     #[derive(Deserialize)]
     struct Lines {
         icons: HashMap<String, Vec<Line>>,
+        tools: HashMap<String, Vec<Line>>,
         marks: HashMap<String, Vec<Line>>,
         symbols: HashMap<char, Vec<Line>>,
     }
@@ -53,14 +58,26 @@ fn pictures() -> &'static Pictures {
             .expect("icons.json is built in");
         Pictures {
             icons: both(file.icons, file.smooth.icons),
+            tools: both(file.tools, file.smooth.tools),
             marks: both(file.marks, file.smooth.marks),
             symbols: file.smooth.symbols,
         }
     })
 }
 
-pub fn icon(name: IconName) -> &'static Picture {
-    &pictures().icons[icon_name(name)]
+/// `None` for what only exists as a toolbar picture, such as `Plus`.
+pub fn icon(name: IconName) -> Option<&'static Picture> {
+    pictures().icons.get(icon_name(name))
+}
+
+/// The picture for toolbars and rows: small, and in one color. Apps without one look like a file.
+pub fn tool(name: IconName) -> &'static Picture {
+    let name = match name {
+        IconName::Folder => "dir",
+        name => icon_name(name),
+    };
+    let tools = &pictures().tools;
+    tools.get(name).unwrap_or(&tools["doc"])
 }
 
 pub fn mark(glyph: Glyph) -> &'static Picture {
@@ -95,6 +112,16 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Info => "info",
         IconName::Warning => "warning",
         IconName::Question => "question",
+        IconName::Calculator => "calculator",
+        IconName::Todo => "todo",
+        IconName::Clock => "clock",
+        IconName::Plus => "plus",
+        IconName::Up => "up",
+        IconName::Undo => "undo",
+        IconName::Redo => "redo",
+        IconName::Target => "target",
+        IconName::Stop => "stop",
+        IconName::Close => "close",
     }
 }
 
@@ -124,11 +151,14 @@ mod tests {
         use IconName::*;
         for name in [
             Folder, File, Notes, Terminal, Globe, Gear, Trash, Computer, Agent, Info, Warning,
-            Question,
+            Question, Calculator, Todo, Clock,
         ] {
-            assert_is_square(icon(name), ICON_SIZE);
+            assert_is_square(icon(name).expect("an icon"), ICON_SIZE);
         }
-        for glyph in [Cross, Tick, Dash, Low, Square, Nested, Shade, Dot, Up, Down] {
+        for name in [Folder, File, Trash, Plus, IconName::Up, Undo, Redo, Target, Stop, Close] {
+            assert_is_square(tool(name), TOOL_SIZE);
+        }
+        for glyph in [Cross, Tick, Dash, Low, Square, Nested, Shade, Dot, Glyph::Up, Down] {
             assert_is_square(mark(glyph), MARK_SIZE);
         }
         assert_is_square(spark(), MARK_SIZE);

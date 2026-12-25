@@ -106,8 +106,7 @@ impl Runtime {
         let window = self.restore_window(saved);
         self.windows.add(window);
         // The desktop may be smaller than it was then.
-        let (w, h) = self.windows.screen();
-        self.windows.set_screen(w, h);
+        self.windows.set_area(self.windows.area());
         for timer in timers {
             self.store.add_timer(timer.due_ms, &timer.message)?;
         }

@@ -273,6 +273,7 @@ impl Model {
     fn table(&self) -> UiNode {
         let selected = self.selected.as_deref();
         UiNode::Table {
+            icons: Vec::new(),
             id: "pick".into(),
             headers: vec!["Name".into(), "Size".into()],
             rows: self.entries.iter().map(|e| vec![e.name.clone(), size_text(e)]).collect(),

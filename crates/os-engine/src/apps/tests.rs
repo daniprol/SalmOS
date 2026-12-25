@@ -352,21 +352,24 @@ fn notes_and_todo_load_when_they_open_and_follow_their_files() {
 }
 
 #[test]
-fn the_bar_switches_themes_and_windows() {
+fn the_taskbar_has_a_button_for_each_window() {
     let mut desk = desk(&[]);
-    desk.choose(BAR_ID, "theme", "Windows 95");
-    assert_eq!(desk.os.desktop().theme, "win95");
-    let themes = ["  Salmon", "  Studio", "-", "• Windows 95"];
-    assert_eq!(desk.items(BAR_ID, "theme"), themes);
-
-    desk.choose(BAR_ID, "apps", "Notes");
-    desk.choose(BAR_ID, "apps", "Notes");
-    assert_eq!(desk.items(BAR_ID, "windows"), ["Close window", "-", "  Notes", "• Notes 2"]);
-    desk.choose(BAR_ID, "windows", "Notes");
-    assert_eq!(desk.os.desktop().focused.as_deref(), Some("notes"));
-    desk.choose(BAR_ID, "windows", "Close window");
-    desk.choose(BAR_ID, "windows", "Close window");
-    assert_eq!(desk.items(BAR_ID, "windows"), ["No open windows"]);
+    desk.choose(BAR_ID, "salmos", "Notes");
+    desk.choose(BAR_ID, "salmos", "To-do");
+    let front = |desk: &mut Desk| {
+        let bar = desk.window(BAR_ID);
+        let mut buttons = bar.children();
+        buttons.retain(|button| matches!(button, UiNode::Button { active: true, .. }));
+        buttons.iter().filter_map(|button| button.id()).map(String::from).collect::<Vec<_>>()
+    };
+    assert_eq!(front(&mut desk), ["window:todo"]);
+    desk.click(BAR_ID, "window:notes");
+    assert_eq!(front(&mut desk), ["window:notes"]);
+    desk.click(BAR_ID, "window:notes");
+    assert_eq!(front(&mut desk), ["window:todo"], "a click on the front one puts it away");
+    assert_eq!(desk.os.desktop().windows.len(), 1);
+    desk.click(BAR_ID, "window:notes");
+    assert_eq!(desk.os.desktop().windows.len(), 2);
 }
 
 #[test]
@@ -382,28 +385,27 @@ fn the_bar_opens_a_system_app_only_once() {
 }
 
 #[test]
-fn the_bar_says_what_undo_and_redo_do() {
+fn the_taskbar_says_what_undo_and_redo_do() {
     let mut desk = desk(&[]);
-    assert_eq!(desk.items(BAR_ID, "edit"), ["Nothing to undo", "Nothing to redo"]);
-    desk.act(BAR_ID, "edit", Interaction::Pick(0));
-    desk.open("notes");
-    desk.write("notes", "title", "ideas");
-    desk.click("notes", "save");
-    let save = "Notes: save, created notes/idea…";
-    assert_eq!(desk.items(BAR_ID, "edit"), [&format!("Undo {save}"), "Nothing to redo"]);
-    desk.act(BAR_ID, "edit", Interaction::Pick(0));
-    assert_eq!(desk.file("notes/ideas.txt"), None);
-    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo Notes: typed in title", &format!("Redo {save}")]);
-    desk.act(BAR_ID, "edit", Interaction::Pick(1));
-    assert!(desk.file("notes/ideas.txt").is_some());
-
-    desk.os("os.open", json!({ "app": "todo" }));
+    let tips = |desk: &mut Desk| {
+        let bar = desk.window(BAR_ID);
+        let tip = |id| match bar.find(id) {
+            Some(UiNode::Button { tip, disabled, .. }) => (tip.clone(), *disabled),
+            other => panic!("no button: {other:?}"),
+        };
+        [tip("undo"), tip("redo")].map(|(tip, off)| if off { format!("({tip})") } else { tip })
+    };
+    assert_eq!(tips(&mut desk), ["(Nothing to undo)", "(Nothing to redo)"]);
+    desk.open("todo");
     desk.act("todo", "draft", Interaction::Type("milk".into()));
-    desk.choose(BAR_ID, "windows", "Close window");
-    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo Closed To-do", "Nothing to redo"]);
-    desk.act(BAR_ID, "edit", Interaction::Pick(0));
+    assert_eq!(tips(&mut desk), ["Undo To-do: typed in draft", "(Nothing to redo)"]);
+    desk.os.dispatch(Message::new(Actor::Human, "todo", "os.close", json!({}))).unwrap();
+    assert_eq!(tips(&mut desk), ["Undo Closed To-do", "(Nothing to redo)"]);
+    desk.click(BAR_ID, "undo");
     assert_eq!(desk.model("todo")["draft"], "milk");
-    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo To-do: typed in draft", "Redo Closed To-do"]);
+    assert_eq!(tips(&mut desk), ["Undo To-do: typed in draft", "Redo Closed To-do"]);
+    desk.click(BAR_ID, "redo");
+    assert!(desk.os.desktop().windows.is_empty());
 }
 
 #[test]
@@ -495,7 +497,7 @@ fn an_agent_can_patch_every_built_in_app() {
 }
 
 #[test]
-fn an_agent_can_patch_the_menu_bar() {
+fn an_agent_can_patch_the_taskbar() {
     let mut desk = desk(&[]);
     let patch = |target: &str| {
         format!(
@@ -513,17 +515,16 @@ fn an_agent_can_patch_the_menu_bar() {
     desk.os.patch_app(agent, BAR_ID, &patch("children[1].children")).unwrap();
     assert!(desk.window(BAR_ID).find("hello").is_some());
 
-    // The code behind the menus could be the agent's now, so a person has to agree.
-    desk.choose(BAR_ID, "apps", "Notes");
-    desk.choose(BAR_ID, "windows", "Close window");
+    // The code behind the buttons could be the agent's now, so a person has to agree.
+    desk.click(BAR_ID, "undo");
     desk.answer("os.deny");
-    assert_eq!(desk.os.desktop().windows.len(), 1);
-    desk.choose(BAR_ID, "edit", "Undo Menu bar: changed by the agent");
+    assert!(desk.window(BAR_ID).find("hello").is_some());
+    desk.click(BAR_ID, "undo");
     desk.answer("os.permit");
     assert!(desk.window(BAR_ID).find("hello").is_none());
-    desk.choose(BAR_ID, "edit", "Redo Menu bar: changed by the agent");
+    desk.click(BAR_ID, "redo");
     assert!(desk.window(BAR_ID).find("hello").is_some());
     desk.os("os.undo", json!({}));
-    desk.choose(BAR_ID, "windows", "Close window");
-    assert_eq!(desk.os.desktop().windows.len(), 0, "the original bar needs no permission");
+    desk.click(BAR_ID, "redo");
+    assert!(desk.window(BAR_ID).find("hello").is_some(), "the original bar needs no permission");
 }

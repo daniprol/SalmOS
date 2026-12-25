@@ -82,7 +82,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Tabs { id, labels, selected_index, .. } => {
             format!("tabs #{id} {}", choices(labels, *selected_index))
         }
-        UiNode::Text { content, style } => match style {
+        UiNode::Text { content, style, .. } => match style {
             TextStyle::Error => format!("error {}", quote(content)),
             TextStyle::Heading => format!("heading {}", quote(content)),
             _ => format!("text {}", quote(content)),
@@ -93,15 +93,20 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Progress { value, max } => format!("progress {value}/{max}"),
         UiNode::Separator => "separator".into(),
         UiNode::BitmapBox { w, h, .. } => format!("bitmap {w}x{h}"),
-        UiNode::Button { id, label, kind, disabled } => {
+        UiNode::Button { id, label, kind, disabled, icon, tip, active } => {
             let kind = match kind {
                 ButtonKind::Normal => "",
                 ButtonKind::Primary => " primary",
                 ButtonKind::Ghost => " ghost",
                 ButtonKind::Fix => " fix",
+                ButtonKind::Plain => " plain",
+                ButtonKind::Accent => " accent",
             };
+            let label = if label.is_empty() { tip } else { label };
+            let icon = icon.map(|icon| format!(" {}", icon_name(icon))).unwrap_or_default();
+            let active = if *active { " active" } else { "" };
             let disabled = if *disabled { " disabled" } else { "" };
-            format!("button #{id} {}{kind}{disabled}", quote(label))
+            format!("button #{id} {}{icon}{kind}{active}{disabled}", quote(label))
         }
         UiNode::Input { id, value, placeholder, .. } => {
             let hint = if value.is_empty() && !placeholder.is_empty() {
@@ -111,7 +116,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             };
             format!("input #{id} {}{hint}", quote(value))
         }
-        UiNode::Checkbox { id, label, checked } => {
+        UiNode::Checkbox { id, label, checked, .. } => {
             format!("checkbox #{id} {} {}", quote(label), if *checked { "on" } else { "off" })
         }
         UiNode::Slider { id, value, min, max, .. } => {
@@ -128,8 +133,16 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         }
         UiNode::List { id, items, .. } => format!("list #{id} {} items", items.len()),
         UiNode::Table { id, rows, .. } => format!("table #{id} {} rows", rows.len()),
-        UiNode::MagicBar { value, busy, .. } => {
-            format!("magic_bar {}{}", quote(value), if *busy { " busy" } else { "" })
+        UiNode::Grid { .. } => return None,
+        UiNode::Preview { id, theme, selected, .. } => {
+            format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })
+        }
+        UiNode::Terminal { id, lines, prompt, value, busy, fix } => {
+            let output: Vec<_> = lines.iter().map(|line| line.text.as_str()).collect();
+            let state = if *busy { " busy" } else { "" };
+            let fix = if *fix { " fix" } else { "" };
+            let line = format!("{prompt} {value}");
+            format!("terminal #{id} {}{state}{fix} {}", quote(&line), quote(&output.join("\n")))
         }
         UiNode::Permission { id, action, detail, .. } => {
             format!("permission #{id} {} {}", quote(action), quote(detail))

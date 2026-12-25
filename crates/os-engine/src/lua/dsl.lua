@@ -111,14 +111,14 @@ define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, the
 
 -- Controls
 define_widget("Button", "button", { "id", "label" }, { id = text },
-  { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain" }, ghost = flag,
+  { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent" }, ghost = flag,
     disabled = flag, icon = one_of(icons), tip = text, active = flag },
   function(button) -- `ghost = true` is short for `kind = "ghost"`
     if button.ghost then button.kind = "ghost" end
     button.ghost = nil
     button.label = button.label or ""
     if button.label == "" and not button.icon then
-      error("a Button needs a `label` or an `icon`", 0)
+      error(("Button %q needs the field `label` or `icon`"):format(button.id), 0)
     end
   end) -- only an icon makes a toolbar button. Say what it does in `tip`
 define_widget("Input", "input", { "id", "value" }, { id = text },

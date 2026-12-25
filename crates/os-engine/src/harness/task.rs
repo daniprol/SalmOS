@@ -37,6 +37,8 @@ pub(super) struct Task {
     history: Vec<(ToolCall, ToolResult)>,
     earlier: usize,
     turns: usize,
+    /// The position in the history when the agent began.
+    from: usize,
     /// The calls of the latest answer that did not run yet.
     calls: VecDeque<ToolCall>,
     waiting_for: Wait,
@@ -50,6 +52,8 @@ enum Wait {
         ticket: u64,
         step: JournalStep,
     },
+    /// Everything that follows from the message of this step.
+    Followed(JournalStep),
 }
 
 impl Runtime {
@@ -79,6 +83,7 @@ impl Runtime {
             history: Vec::new(),
             earlier: 0,
             turns: 0,
+            from: 0,
             calls: VecDeque::new(),
             waiting_for: Wait::Nothing,
         });
@@ -110,6 +115,12 @@ impl Runtime {
                 };
                 self.finish_step(step, result);
             }
+            Wait::Followed(step) => {
+                let step = step.clone();
+                let Some(result) = self.followed_result() else { return false };
+                let result = result.map_or_else(ToolResult::error, ToolResult::ok);
+                self.finish_step(step, result);
+            }
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(),
             Wait::Nothing if task.turns == MAX_TURNS => {
                 self.end_task(Some(format!("it was not done after {MAX_TURNS} turns")));
@@ -134,6 +145,7 @@ impl Runtime {
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
             task.earlier = task.history.len();
+            task.from = self.history.position();
         }
         task.turns += 1;
         task.waiting_for = Wait::Brain;
@@ -193,11 +205,14 @@ impl Runtime {
         match self.run_tool(&window_id, &step.call) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
             Err(problem) => self.finish_step(step, ToolResult::error(problem)),
-            Ok(Ran::Later(ticket)) => {
-                if let Some(task) = self.harness.tasks.front_mut() {
-                    task.waiting_for = Wait::Result { ticket, step };
-                }
-            }
+            Ok(Ran::Later(ticket)) => self.wait_for(Wait::Result { ticket, step }),
+            Ok(Ran::Followed) => self.wait_for(Wait::Followed(step)),
+        }
+    }
+
+    fn wait_for(&mut self, result: Wait) {
+        if let Some(task) = self.harness.tasks.front_mut() {
+            task.waiting_for = result;
         }
     }
 
@@ -249,6 +264,7 @@ impl Runtime {
         let Some(task) = self.harness.tasks.pop_front() else { return };
         let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
         self.change_exchange(&task.id, |exchange| exchange.outcome = outcome);
+        self.harness.last_task = Some((task.id.clone(), task.from));
         self.harness.remember(task);
         self.tasks_changed();
     }
@@ -257,20 +273,30 @@ impl Runtime {
     /// that is running already ends on its own, and nobody hears about it.
     pub(crate) fn cancel_tasks(&mut self, window_id: &str) {
         let is_for_it = |task: &Task| task.prompt.window_id == window_id;
-        let stopped: Vec<String> = self
-            .harness
-            .tasks
-            .iter()
-            .filter(|task| is_for_it(task))
-            .map(|task| task.id.clone())
-            .collect();
+        let ids = self.harness.tasks.iter().filter(|task| is_for_it(task));
+        let ids: Vec<String> = ids.map(|task| task.id.clone()).collect();
         let running = self.harness.tasks.pop_front_if(|task| is_for_it(task));
-        if let Some(Task { waiting_for: Wait::Result { ticket, step }, .. }) = running {
-            self.questions.retain(|question| question.request.ticket != Some(ticket));
+        if let Some(task) = running.as_ref().filter(|task| task.turns > 0) {
+            self.harness.last_task = Some((task.id.clone(), task.from));
+        }
+        let stopped = match running.map(|task| task.waiting_for) {
+            Some(Wait::Result { ticket, step }) => {
+                self.questions.retain(|question| question.request.ticket != Some(ticket));
+                Some(step)
+            }
+            Some(Wait::Followed(step)) => {
+                if let Some(followed) = self.harness.followed.take() {
+                    self.questions.retain(|it| !it.request.belongs_to(followed.seq));
+                }
+                Some(step)
+            }
+            _ => None,
+        };
+        if let Some(step) = stopped {
             self.finish_step(step, ToolResult::error("the person stopped the agent"));
         }
         self.harness.tasks.retain(|task| !is_for_it(task));
-        for id in stopped {
+        for id in ids {
             self.change_exchange(&id, |exchange| exchange.outcome = Outcome::Stopped);
         }
         self.tasks_changed();
@@ -281,6 +307,11 @@ impl Runtime {
         self.cancel_tasks(window_id);
         self.harness.threads.remove(window_id);
         self.harness.noticed.take_if(|(_, event)| event.message.window_id == window_id);
+    }
+
+    /// The id of the task that the agent works on.
+    pub(crate) fn current_task(&self) -> Option<String> {
+        self.harness.tasks.front().map(|task| task.id.clone())
     }
 
     /// Whether anybody answers when a person asks.

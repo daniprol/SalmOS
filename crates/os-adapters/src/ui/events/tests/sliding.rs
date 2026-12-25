@@ -6,8 +6,7 @@ use crate::ui::layout::Parts;
 /// A slider from 0 to 100 at 40, in a window that cannot scroll.
 fn volume() -> Person {
     let slider = json!([
-        { "type": "slider", "id": "volume", "value": 40, "step": 5 },
-        { "type": "magic_bar", "value": "", "hint": "Ask", "busy": false }
+        { "type": "slider", "id": "volume", "value": 40, "step": 5 }
     ]);
     person(vec![window("sound", [100, 100, 240, 100], slider)])
 }

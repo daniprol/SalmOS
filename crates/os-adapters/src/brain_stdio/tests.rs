@@ -42,10 +42,15 @@ fn request() -> AgentRequest {
     .unwrap()
 }
 
-fn reason_with(answer: Value) -> Result<Vec<ToolCall>, OsError> {
-    let (mut brain, _, answers) = brain();
+/// Sends an answer that is no use and then a good one. Returns what the model hears in between.
+fn correction_of(answer: impl ToString) -> String {
+    let (mut brain, writes, answers) = brain();
     answers.send(answer.to_string()).unwrap();
-    brain.reason(&request())
+    answers.send(json!({ "id": 1, "tools": [] }).to_string()).unwrap();
+    assert_eq!(brain.reason(&request()), Ok(vec![]));
+    let correction: Value = serde_json::from_str(&writes.0.lock().unwrap()[2]).unwrap();
+    assert_eq!(correction["id"], 1);
+    correction["error"].as_str().unwrap().into()
 }
 
 #[test]
@@ -78,35 +83,37 @@ fn a_question_is_one_flushed_line_and_the_ids_count_up() {
 }
 
 #[test]
-fn late_and_unrelated_lines_are_skipped() {
+fn late_answers_are_skipped() {
     let (mut brain, _, answers) = brain();
     brain.bouncer_timeout = Duration::ZERO;
     assert_eq!(brain.classify_event(&event(), &json!({})), BouncerDecision::Ignore);
 
     answers.send(json!({ "id": 1, "decision": "IGNORE" }).to_string()).unwrap();
-    answers.send("not json".into()).unwrap();
-    answers.send(json!({ "id": 9, "tools": [{ "tool": "inspect_ui" }] }).to_string()).unwrap();
     answers.send(json!({ "id": 2, "tools": [] }).to_string()).unwrap();
     assert_eq!(brain.reason(&request()), Ok(vec![]));
 }
 
 #[test]
-fn a_malformed_answer_says_what_is_wrong() {
-    let error = reason_with(json!({
+fn after_a_malformed_answer_the_model_can_try_again() {
+    let text = correction_of(json!({
         "id": 1, "tools": [{ "tool": "inspect_ui" }, { "tool": "open_door" }]
     }));
-    let text = error.unwrap_err().to_string();
     assert!(text.contains("tool call 2: unknown variant `open_door`"), "{text}");
     assert!(text.contains("`patch_window`"), "{text}");
 
-    let text = reason_with(json!({ "id": 1, "tool": "inspect_ui" })).unwrap_err().to_string();
-    assert!(text.contains("needs `tools`"), "{text}");
+    assert!(correction_of(json!({ "id": 1, "tool": "inspect_ui" })).contains("needs `tools`"));
+    assert!(correction_of(json!({ "tools": [] })).contains("the `id` must be 1"));
+    assert!(correction_of(json!({ "id": 7, "tools": [] })).contains("the `id` must be 1"));
+    assert!(correction_of("{ tools }").contains("not JSON"));
 }
 
 #[test]
 fn the_model_can_give_up() {
-    let answer = reason_with(json!({ "id": 1, "error": "I can't see the window" }));
-    assert_eq!(answer, Err(OsError::Brain("I can't see the window".into())));
+    let (mut brain, _, answers) = brain();
+    let answer = json!({ "id": 1, "error": "I can't see the window" });
+    answers.send(answer.to_string()).unwrap();
+    let error = OsError::Brain("I can't see the window".into());
+    assert_eq!(brain.reason(&request()), Err(error));
 }
 
 #[test]
@@ -125,13 +132,19 @@ fn silence_ends_the_task() {
 fn a_bad_bouncer_answer_means_ignore() {
     let (mut brain, _, answers) = brain();
     answers.send(json!({ "id": 1, "decision": "SHOW_GHOST_HINT" }).to_string()).unwrap();
+    drop(answers);
     assert_eq!(brain.classify_event(&event(), &json!({})), BouncerDecision::Ignore);
 }
 
 #[test]
-fn only_objects_with_an_id_are_answers() {
-    assert!(is_answer(r#" {"id":1,"tools":[]} "#));
-    for line in ["click ok", "42", "[1]", r#"{"tools":[]}"#, r#"{"id":1"#, ""] {
+fn an_answer_can_have_many_lines() {
+    for line in [r#" {"id":1,"tools":[]} "#, r#"{"tools":[]}"#, "{"] {
+        assert!(is_answer(line), "{line}");
+    }
+    for line in ["click ok", "42", "[1]", ""] {
         assert!(!is_answer(line), "{line}");
+    }
+    for (text, unfinished) in [("{", true), ("{\"id\":1,\n", true), ("{}", false), ("{ x", false)] {
+        assert_eq!(is_unfinished(text), unfinished, "{text}");
     }
 }

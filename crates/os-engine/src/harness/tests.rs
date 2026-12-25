@@ -221,27 +221,70 @@ fn errors_name_what_would_have_worked() {
 
 #[test]
 fn the_agent_uses_apps_and_the_desktop() {
-    let answers = vec![
-        vec![
-            send("pad", "body", json!({ "value": "written" })),
-            send("desktop", "os.open", json!({ "app": "one" })),
-            ToolCall::InspectUi { window_id: None },
-        ],
-        vec![send("pad", "trash", Value::Null)],
-    ];
+    let answers = vec![vec![
+        send("pad", "body", json!({ "value": "written" })),
+        send("desktop", "os.open", json!({ "app": "one" })),
+        ToolCall::InspectUi { window_id: None },
+    ]];
     let (mut desk, seen) = desk(answers);
-    desk.write("a.txt", "keep me");
     desk.ask("pad", "work");
     desk.wait();
     assert_eq!(desk.model("pad")["body"], "written");
-    let history = requests(&seen)[2].history.clone();
+    let history = requests(&seen)[1].history.clone();
     assert_eq!(history[0].1.output, json!({ "state": { "body": "written" } }));
     assert_eq!(history[1].1.output, json!({ "opened": "one" }));
     let desktop = &history[2].1.output["state"];
     assert_eq!(desktop["windows"][1]["focused"], true);
     assert_eq!(desktop["apps"], json!(["one", "two", "weak"]));
-    assert!(history[3].1.output.as_str().unwrap().contains("until the person allows it"));
-    assert_eq!(desk.question().unwrap().2, "The agent wants to delete a.txt");
+}
+
+#[test]
+fn the_agent_waits_for_what_an_app_does_with_its_message() {
+    for (answer, file) in [("os.permit", None), ("os.deny", Some("keep me"))] {
+        let (mut desk, seen) = desk(vec![vec![send("pad", "trash", Value::Null)]]);
+        desk.write("a.txt", "keep me");
+        desk.ask("pad", "clean up");
+        desk.wait();
+        let (id, _, action) = desk.question().unwrap();
+        assert_eq!(action, "The agent wants to delete a.txt");
+        assert_eq!(requests(&seen).len(), 1, "the brain waits too");
+
+        desk.person("desktop", answer, json!({ "arg": id }));
+        desk.wait();
+        assert_eq!(desk.read("a.txt").as_deref(), file);
+        let result = last_result(&seen);
+        assert_eq!(result.ok, answer == "os.permit");
+        if !result.ok {
+            assert_eq!(result.output, "not allowed: the person said no");
+        }
+        assert_eq!((desk.busy("pad"), desk.failure()), (None, None));
+    }
+}
+
+#[test]
+fn the_agent_waits_for_a_program_that_an_app_started() {
+    let run = json!({ "commands": [{ "cmd": "run_shell", "command": "echo hi" }] });
+    let (mut desk, seen) = desk(vec![vec![send("one", "run", run)]]);
+    desk.open("one");
+    desk.ask("pad", "say hi");
+    desk.wait();
+    let (id, ..) = desk.question().unwrap();
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    assert_eq!(requests(&seen).len(), 1, "the program is running");
+    desk.wait();
+    assert_eq!(last_result(&seen).output["state"]["result"]["payload"]["stdout"], "hi\n");
+}
+
+#[test]
+fn cancel_also_takes_back_the_question_of_an_app() {
+    let (mut desk, seen) = desk(vec![vec![send("pad", "trash", Value::Null)]]);
+    desk.write("a.txt", "keep me");
+    desk.ask("pad", "clean up");
+    desk.wait();
+    desk.person("pad", "os.cancel", json!({}));
+    assert_eq!(desk.question(), None);
+    desk.wait();
+    assert_eq!((requests(&seen).len(), desk.busy("pad")), (1, None));
 }
 
 #[test]

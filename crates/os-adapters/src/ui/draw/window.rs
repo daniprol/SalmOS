@@ -8,7 +8,8 @@ use super::smooth::{hover_patch, tint};
 use crate::ui::canvas::Canvas;
 use crate::ui::canvas::color::Fill;
 use crate::ui::font::LETTER;
-use crate::ui::layout::{Parts, Placed, WindowPart};
+use crate::ui::icons::MARK_SIZE;
+use crate::ui::layout::{Parts, Placed, ScreenLayout, WindowPart};
 use crate::ui::rect::{FineRect, Rect, centered};
 use crate::ui::themes::is_smooth;
 use crate::ui::view_state::ViewState;
@@ -39,6 +40,30 @@ pub fn window(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Pla
     }
     if let Some(area) = &part.scroll {
         scroll_bar(canvas, theme, area);
+    }
+}
+
+/// The outline of the window that a request is about, and the spark of the one that the agent works
+/// on.
+pub fn agent_marks(canvas: &mut Canvas, theme: &Theme, layout: &ScreenLayout, frame: &Placed) {
+    let Parts::Window(part) = &frame.parts else { return };
+    let agent = theme.colors.agent;
+    canvas.set_clip(frame.clip);
+    if layout.asked_about == Some(frame.window) {
+        if is_smooth(theme) {
+            let radius = f32::from(theme.window_radius);
+            canvas.ring(part.body, radius, 2.0, agent, 1.0);
+        } else {
+            canvas.edge(part.body, agent, agent);
+            canvas.edge(part.body.inset(1), agent, agent);
+        }
+    }
+    if layout.worked_on == Some(frame.window) {
+        let x = part.title_x + part.title_w + 6;
+        let y = part.title_bar.y + centered(part.title_bar.h, MARK_SIZE);
+        if x + MARK_SIZE < part.between_buttons.1 {
+            canvas.spark(x as f32, y as f32, agent);
+        }
     }
 }
 

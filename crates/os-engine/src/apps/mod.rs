@@ -39,12 +39,12 @@ pub(crate) const SETTINGS_ID: &str = "settings";
 pub fn add_built_in(registry: &mut Registry) {
     add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
-    add(registry, HISTORY_ID, "History", IconName::Info, || Box::new(History::default()));
+    add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
-    add(registry, BAR_ID, "Menu bar", IconName::Computer, || Box::new(OsBar::default()));
+    add(registry, BAR_ID, "Taskbar", IconName::Computer, || Box::new(OsBar::default()));
 }
 
-/// The menu bar has no icon, because it is always there.
+/// The taskbar has no icon, because it is always there.
 fn add(registry: &mut Registry, id: &str, title: &str, icon: IconName, make: fn() -> Box<dyn App>) {
     let info = AppInfo { id: id.into(), title: title.into(), icon };
     registry.add(info, Box::new(move || Ok(make())), id == BAR_ID);

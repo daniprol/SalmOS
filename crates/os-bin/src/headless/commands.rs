@@ -3,8 +3,10 @@
 
 use std::time::{Duration, Instant};
 
-use os_core::{Desktop, Interaction, Message, Renderer, TextStyle, UiNode, WindowInfo};
+use os_core::ui::Outcome;
+use os_core::{Desktop, Interaction, Message, Renderer, UiNode, WindowInfo};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
+use os_engine::harness::prompt;
 use serde_json::{Value, json};
 
 use super::Headless;
@@ -32,6 +34,7 @@ Use. <window> is an id from `tree`, `os_bar` for the menu bar or `desktop` for t
 Agent
   ask <window> <request>             write into the magic bar. `desktop` is about all windows
   patch <window> <file.lua>          change a running app with Lua code
+  instructions                       what a model has to know to answer as --brain stdio
   permit, deny                       answer the question on the screen
 Time
   undo, redo                         one step in the history of the whole desktop
@@ -113,6 +116,7 @@ impl Headless {
                 let (window_id, prompt) = first_word(rest);
                 self.send(window_id, "os.ask", json!({ "prompt": prompt }))
             }
+            "instructions" => Ok(prompt::program_prompt()),
             "patch" => self.patch(rest),
             "permit" | "deny" => self.answer(command),
             "undo" | "redo" => self.send(DESKTOP_ID, &format!("os.{command}"), json!({})),
@@ -147,18 +151,17 @@ impl Headless {
     }
 
     fn deliver(&mut self, message: Message) -> Answer {
-        let errors = shown_errors(&self.runtime.desktop());
+        let known = news(&self.runtime.desktop());
         self.runtime.dispatch(message).map_err(text)?;
-        self.outcome(&errors)
+        self.outcome(&known)
     }
 
     /// Waits, and then says what a person would notice at once: new errors, and a question.
-    fn outcome(&mut self, known_errors: &[String]) -> Answer {
+    fn outcome(&mut self, known: &[String]) -> Answer {
         self.settle().map_err(text)?;
         let desktop = self.runtime.desktop();
         let mut lines = vec!["ok".to_string()];
-        let errors = shown_errors(&desktop);
-        lines.extend(errors.into_iter().filter(|error| !known_errors.contains(error)));
+        lines.extend(news(&desktop).into_iter().filter(|line| !known.contains(line)));
         if let Some(UiNode::Permission { action, detail, .. }) = &desktop.permission {
             lines.push(format!("question: {action}"));
             lines.extend((!detail.is_empty()).then(|| detail.clone()));
@@ -283,22 +286,25 @@ fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
     if index < length { Ok(index) } else { Err(format!("there are only {length} entries")) }
 }
 
-/// The errors on all windows that the OS put there: they come with a `Dismiss` button.
-fn shown_errors(desktop: &Desktop) -> Vec<String> {
-    let mut errors = Vec::new();
+/// The errors on all windows that the OS put there: a row with a button to dismiss it. And what the
+/// agent answered.
+fn news(desktop: &Desktop) -> Vec<String> {
+    let mut lines = Vec::new();
     for window in &desktop.windows {
-        let children = window.children();
-        for pair in children.windows(2) {
-            if let UiNode::Text { content, style: TextStyle::Error } = pair[0]
-                && can_be_dismissed(pair[1])
+        for row in window.children() {
+            let parts = row.children();
+            if let [UiNode::Text { content, .. }, .., last] = parts[..]
+                && last.id() == Some("os.dismiss_error")
             {
-                errors.push(format!("{} shows: {content}", window.id().unwrap_or_default()));
+                lines.push(format!("{} shows: {content}", window.id().unwrap_or_default()));
             }
         }
     }
-    errors
-}
-
-fn can_be_dismissed(node: &UiNode) -> bool {
-    node.children().iter().any(|child| child.id() == Some("os.dismiss_error"))
+    lines.extend(desktop.agent.exchanges.iter().filter_map(|exchange| match &exchange.outcome {
+        Outcome::Done => Some(format!("agent: {}", exchange.said())),
+        Outcome::Stopped => Some("agent: stopped".into()),
+        Outcome::Failed(problem) => Some(format!("agent failed: {problem}")),
+        Outcome::Waiting | Outcome::Working => None,
+    }));
+    lines
 }

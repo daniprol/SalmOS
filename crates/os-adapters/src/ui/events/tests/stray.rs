@@ -1,5 +1,4 @@
 use super::*;
-use crate::ui::view_state::MAGIC_BAR;
 
 #[test]
 fn a_letter_goes_to_the_first_empty_input() {
@@ -18,8 +17,7 @@ fn calculator() -> Person {
     let keys = json!([
         { "type": "button", "id": "digit:7", "label": " 7 " },
         { "type": "button", "id": "digit:8", "label": " 8 ", "disabled": true },
-        { "type": "button", "id": "equals", "label": " = ", "kind": "primary" },
-        { "type": "magic_bar", "value": "", "hint": "Ask", "busy": false }
+        { "type": "button", "id": "equals", "label": " = ", "kind": "primary" }
     ]);
     person(vec![window("calculator", [50, 50, 200, 200], keys)])
 }
@@ -33,7 +31,7 @@ fn a_letter_presses_the_button_with_that_label_and_enter_the_main_one() {
         &[r#"calculator digit {"arg":"7"}"#, "calculator equals {}"],
     );
     assert_sent(&person.presses(Key::Enter), &["calculator equals {}"]);
-    person.clicks("calculator", MAGIC_BAR);
+    person.presses_ctrl(Key::Char('k'));
     assert_sent(&person.types("7"), &[]);
 }
 

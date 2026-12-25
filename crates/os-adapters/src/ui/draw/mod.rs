@@ -5,8 +5,10 @@
 //! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`]: one small function
 //!   per widget.
 //! - [`smooth`]: what Smooth themes draw differently.
+//! - [`taskbar`], [`agent_box`]: what only the OS shows.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
 
+mod agent_box;
 mod buttons;
 mod containers;
 mod content;
@@ -16,16 +18,20 @@ mod rows;
 mod shapes;
 mod slider;
 mod smooth;
+mod taskbar;
 mod window;
 
 pub use content::progress_share;
 use os_core::theme::Color;
 use os_core::{Desktop, Theme, UiNode};
 
+use super::agent_box::{ASK, WIDGET, WINDOW};
 use super::canvas::Canvas;
-use super::layout::{ALLOW, DENY, Placed, ScreenLayout, Surface, layout_desktop};
+use super::layout::{
+    ALLOW, ALWAYS, DENY, Placed, ScreenLayout, Surface, is_window_button, layout_desktop,
+};
 use super::themes::is_smooth;
-use super::view_state::{ViewState, WidgetKey};
+use super::view_state::{DESKTOP, ViewState, WidgetKey};
 
 /// Draws a desktop from scratch, filling the whole canvas.
 pub fn paint(desktop: &Desktop, theme: &Theme, view: &ViewState, canvas: &mut Canvas) {
@@ -45,9 +51,15 @@ pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canv
             canvas.dim(screen);
         }
         draw_all(canvas, theme, view, boxes, layout.focused == Some(frame.window));
+        window::agent_marks(canvas, theme, layout, frame);
+    }
+    if let Some(suggestion) = layout.suggestion.first() {
+        canvas.set_clip(suggestion.clip);
+        agent_box::suggestion_ground(canvas, theme, suggestion.rect);
+        draw_all(canvas, theme, view, &layout.suggestion, false);
     }
     draw_all(canvas, theme, view, &layout.bar, false);
-    draw_all(canvas, theme, view, &layout.asking, false);
+    draw_all(canvas, &Theme { glass: 100, ..theme.clone() }, view, &layout.agent_box, false);
     if !layout.permission.is_empty() {
         canvas.set_clip(screen);
         canvas.dim(screen);
@@ -70,7 +82,7 @@ pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canv
 fn with_answer_focused(view: &ViewState, layout: &ScreenLayout) -> ViewState {
     let question = layout.permission.first().map_or("", |frame| frame.window);
     let mut view = view.clone();
-    if !view.is_focused(question, ALLOW) {
+    if !view.is_focused(question, ALLOW) && !view.is_focused(question, ALWAYS) {
         view.focus = Some(WidgetKey::new(question, DENY));
     }
     view
@@ -111,6 +123,7 @@ fn draw_widget(
 ) {
     match &*placed.node {
         UiNode::Window { .. } => window::window(canvas, theme, view, placed, active),
+        UiNode::Row { .. } if placed.window.is_empty() => taskbar::ground(canvas, theme, placed),
         UiNode::Row { .. } => containers::menu_bar(canvas, theme, placed),
         UiNode::SplitPane { .. } => containers::split_pane(canvas, theme, placed),
         UiNode::Group { label, .. } => containers::group(canvas, theme, placed, label),
@@ -119,7 +132,9 @@ fn draw_widget(
             containers::tabs(canvas, theme, view, placed, labels, *selected_index);
         }
 
-        UiNode::Text { content, style } => content::text(canvas, theme, placed, content, *style),
+        UiNode::Text { content, style, .. } => {
+            content::text(canvas, theme, placed, content, *style)
+        }
         UiNode::Icon { name, label, .. } => {
             content::icon(canvas, theme, view, placed, *name, label);
         }
@@ -131,14 +146,18 @@ fn draw_widget(
             content::bitmap(canvas, theme, placed.rect, *w, pixels);
         }
 
-        UiNode::Button { label, kind, disabled, .. } => {
-            buttons::button(canvas, theme, view, placed, label, *kind, *disabled);
-        }
+        UiNode::Button { id, .. } => match id.as_str() {
+            ASK if placed.window == DESKTOP => taskbar::ask_button(canvas, theme, view, placed),
+            WINDOW | WIDGET if placed.window == DESKTOP => {
+                agent_box::chip(canvas, theme, view, placed);
+            }
+            _ if placed.window.is_empty() && is_window_button(&placed.node) => {
+                taskbar::window_button(canvas, theme, view, placed);
+            }
+            _ => buttons::button(canvas, theme, view, placed),
+        },
         UiNode::Input { placeholder, .. } => {
             inputs::input(canvas, theme, view, placed, placeholder);
-        }
-        UiNode::MagicBar { hint, busy, .. } => {
-            inputs::magic_bar(canvas, theme, view, placed, hint, *busy);
         }
         UiNode::Checkbox { label, checked, .. } => {
             buttons::checkbox(canvas, theme, view, placed, label, *checked);
@@ -158,7 +177,10 @@ fn draw_widget(
         UiNode::Table { headers, rows, selected_index, .. } => {
             rows::table(canvas, theme, view, placed, headers, rows, *selected_index);
         }
-        UiNode::Column { .. } | UiNode::Permission { .. } => {}
+        UiNode::Column { .. } => agent_box::ground(canvas, theme, view, placed),
+        // Drawn by the workers' parts.
+        UiNode::Terminal { .. } | UiNode::Preview { .. } => {}
+        UiNode::Grid { .. } | UiNode::Permission { .. } => {}
     }
 }
 

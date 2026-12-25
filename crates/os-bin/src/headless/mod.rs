@@ -3,11 +3,13 @@
 //!
 //! - [`input`]: reads stdin on its own thread and decides what each line is.
 //! - [`commands`]: what the commands do.
+//! - [`film`]: pictures of a whole session.
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
 //! result. A question for a person is no work: the command ends, and the next one can answer.
 
 mod commands;
+mod film;
 mod input;
 
 use std::io::{IsTerminal, Write};
@@ -23,6 +25,7 @@ use os_engine::runtime::Runtime;
 use crate::options::{BrainChoice, Options};
 use crate::sharing::Sharing;
 use crate::{brains, start};
+use film::Film;
 use input::Input;
 
 /// How often to look at the timers while nobody types a command.
@@ -94,6 +97,7 @@ struct Headless {
     /// Whether stdout is only for JSON, because the stdio brain asks its questions there.
     json_lines: bool,
     screenshot_scale: u32,
+    film: Option<Film>,
     /// Whether a command failed.
     failed: bool,
 }
@@ -104,11 +108,13 @@ impl Headless {
         let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
         let mut runtime = start::start_runtime(options, &themes, brain)?;
         let (width, height) = start::DESKTOP_SIZE;
-        runtime.set_screen(width, height);
+        start::fit_to_screen(&mut runtime, &themes, (width, height));
         let json_lines = options.brain == BrainChoice::Stdio;
         // Whoever answers as the model also types the commands, so they are not the person.
         let is_guest = json_lines && !options.allow_permit;
         let guest_files = is_guest.then(|| Workspace::open(&options.workspace)).transpose()?;
+        let scale = options.scale.unwrap_or(DEFAULT_SCREENSHOT_SCALE);
+        let film = options.film.clone().map(|folder| Film::new(folder, scale)).transpose()?;
         Ok(Headless {
             runtime,
             renderer: HeadlessRenderer::new(themes, width, height),
@@ -116,7 +122,8 @@ impl Headless {
             actor: if is_guest { Actor::Remote("stdio".into()) } else { Actor::Human },
             guest_files,
             json_lines,
-            screenshot_scale: options.scale.unwrap_or(DEFAULT_SCREENSHOT_SCALE),
+            screenshot_scale: scale,
+            film,
             failed: false,
         })
     }
@@ -144,6 +151,10 @@ impl Headless {
     fn settle(&mut self) -> Result<(), OsError> {
         loop {
             let is_idle = self.runtime.run_until_idle(NEWS);
+            start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
+            if let Some(film) = &mut self.film {
+                film.look(&mut self.runtime, &mut self.renderer)?;
+            }
             let got_messages = self.share()?;
             if is_idle && !got_messages {
                 return Ok(());

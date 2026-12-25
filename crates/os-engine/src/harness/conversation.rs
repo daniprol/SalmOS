@@ -7,6 +7,7 @@ use os_core::{ToolCall, ToolResult};
 
 use super::AgentPrompt;
 use crate::desktop::DESKTOP_ID;
+use crate::permissions::is_from_person;
 use crate::runtime::Runtime;
 
 /// How many requests the box remembers.
@@ -15,10 +16,25 @@ const MAX_COMMAND: usize = 40;
 
 impl Runtime {
     pub(crate) fn agent_status(&self) -> AgentStatus {
-        AgentStatus {
-            connected: self.has_agent(),
-            exchanges: self.harness.exchanges.iter().cloned().collect(),
+        let mut exchanges: Vec<_> = self.harness.exchanges.iter().cloned().collect();
+        if let Some((id, from)) = &self.harness.last_task
+            && self.can_undo_task(*from)
+            && let Some(exchange) = exchanges.iter_mut().find(|exchange| exchange.id == *id)
+        {
+            exchange.undo_to = Some(*from);
         }
+        AgentStatus { connected: self.has_agent(), exchanges }
+    }
+
+    /// Whether going back to `from` takes back what the agent did, and nothing that a person did.
+    fn can_undo_task(&self, from: usize) -> bool {
+        let by_person = |seq| {
+            let event = self.events.iter().rfind(|event| event.seq == seq);
+            event.is_some_and(|event| is_from_person(&event.message.actor))
+        };
+        let changes = self.history.labels();
+        let since = changes.get(from..self.history.position()).unwrap_or_default();
+        !since.is_empty() && !since.iter().any(|(seq, _)| by_person(*seq))
     }
 
     pub(super) fn add_exchange(&mut self, id: &str, prompt: &AgentPrompt, outcome: Outcome) {
@@ -31,6 +47,7 @@ impl Runtime {
             steps: Vec::new(),
             reply: String::new(),
             outcome,
+            undo_to: None,
         });
         if self.harness.exchanges.len() > MAX_EXCHANGES {
             self.harness.exchanges.pop_front();

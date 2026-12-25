@@ -5,7 +5,7 @@ use os_core::{Desktop, UiNode};
 use serde_json::{Value, json};
 
 use super::{desktop_with, key, node, question, theme, window};
-use crate::ui::view_state::{Caret, WINDOW_BODY};
+use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, WINDOW_BODY};
 use crate::ui::*;
 
 /// Wrong, extreme and empty values, which agents and broken apps will send sooner or later.
@@ -54,8 +54,7 @@ fn nasty_children() -> Value {
         { "type": "window", "title": "nested", "children": [
             { "type": "button", "id": "n", "label": "N" }
         ] },
-        { "type": "permission", "id": "fake", "actor": "", "action": "", "detail": "" },
-        { "type": "magic_bar", "value": long_word, "hint": "", "busy": true }
+        { "type": "permission", "id": "fake", "actor": "", "action": "", "detail": "" }
     ])
 }
 
@@ -92,6 +91,7 @@ fn nasty_desktop() -> Desktop {
         w: 90,
         h: 90,
         modal: true,
+        flush: true,
         children: vec![
             UiNode::Progress { value: f32::NAN, max: f32::INFINITY },
             UiNode::Slider {
@@ -137,7 +137,7 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
 
     let caret = Caret { position: usize::MAX, anchor: 3, scrolled_away: false };
     let sizes = [(320, 200), (7, 5), (-4, 0)];
-    let focused = [("m", "i1"), ("s0", "i2"), ("none", MAGIC_BAR)];
+    let focused = [("m", "i1"), ("s0", "i2"), ("none", BOX_INPUT)];
     for (round, (open, focus)) in focused.into_iter().enumerate() {
         let mut view = ViewState {
             open: Some(key("w1", open)),
@@ -149,13 +149,14 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
             pressed: Some(key("w1", "long")),
             dragging: Some(("w3".into(), Rect::new(-3, 7, 80, 50))),
             caret,
+            agent_box: BoxState { open: true, draft: "ñ ".repeat(300), ..BoxState::default() },
             ..ViewState::default()
         };
         for widget in ["t", "l0", "deep", "i2", WINDOW_BODY] {
             view.scroll.insert(key("w1", widget), i32::MAX);
             view.scroll.insert(key("w6", widget), i32::MIN);
         }
-        desktop.permission = (focus == MAGIC_BAR).then(|| question(&"long\n".repeat(400)));
+        desktop.permission = (round == 2).then(|| question(&"long\n".repeat(400)));
         // Each theme gets another size in every round.
         for (index, theme) in themes.iter().enumerate() {
             let (width, height) = sizes[(index + round) % sizes.len()];

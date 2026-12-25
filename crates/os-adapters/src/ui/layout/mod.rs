@@ -4,9 +4,12 @@
 //! - [`place`]: gives every widget its box.
 //! - [`window`]: the title bar and the content of a window.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
+//! - [`taskbar`], [`agent_box`], [`permission`]: what only the OS shows.
 //! - [`screen`]: the whole desktop.
 
+mod agent_box;
 mod fit;
+mod permission;
 mod place;
 pub mod popup;
 pub mod rows;
@@ -14,6 +17,7 @@ mod screen;
 pub mod scroll;
 mod size;
 pub mod slider;
+mod taskbar;
 pub mod text_area;
 pub mod window;
 
@@ -22,13 +26,15 @@ use std::ops::Range;
 
 use os_core::UiNode;
 
-pub use place::{magic_bar_boxes, magic_bar_key};
+pub use agent_box::BoxPart;
+pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
 pub use rows::RowsPart;
-pub use screen::{ALLOW, DENY, PERMISSION_DETAIL, ScreenLayout, layout_desktop};
+pub use screen::{ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use size::{bar_height, key_face, line_height, tab_height, tab_key_width, text_look};
 pub use slider::SliderPart;
+pub use taskbar::{ASK_KEY, ask_key_width, is_window_button, work_area};
 pub use text_area::TextArea;
 pub use window::{TitleButton, WindowPart};
 
@@ -37,7 +43,8 @@ use super::rect::Rect;
 /// A widget and the box it got.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placed<'a> {
-    /// Borrowed from the desktop, except in the permission question, which the OS writes.
+    /// Borrowed from the desktop, except for what the OS writes: the Ask button, the agent box and
+    /// the permission question.
     pub node: Cow<'a, UiNode>,
     pub rect: Rect,
     /// The part of the screen where this widget shows. A scrolled widget can be outside of it.
@@ -72,20 +79,24 @@ pub enum Parts {
     Rows(RowsPart),
     /// One box per tab or radio option.
     Options(Vec<Rect>),
-    /// `Input` and `MagicBar`.
     TextArea(TextArea),
     Slider(SliderPart),
     /// The dividing line of a `SplitPane`.
     Divider(Rect),
+    /// The ground of the agent box.
+    AgentBox(BoxPart),
+}
+
+/// A widget that is not in the desktop, because the OS made it for this picture.
+fn owned<'a>(placed: Placed, window: &'a str) -> Placed<'a> {
+    let Placed { node, rect, clip, surface, parts, .. } = placed;
+    Placed { node: Cow::Owned(node.into_owned()), rect, clip, window, surface, parts }
 }
 
 impl Placed<'_> {
-    /// The name of the widget on its window. The magic bar has one too.
+    /// The name of the widget on its window.
     pub fn id(&self) -> Option<&str> {
-        match &*self.node {
-            UiNode::MagicBar { .. } => Some(super::view_state::MAGIC_BAR),
-            node => node.id(),
-        }
+        self.node.id()
     }
 
     /// The scrolling part, if there is one and there is something to scroll.
@@ -95,6 +106,7 @@ impl Placed<'_> {
             Parts::Scroll(area) => Some(area),
             Parts::Rows(rows) => rows.scroll.as_ref(),
             Parts::TextArea(text) => text.scroll.as_ref(),
+            Parts::AgentBox(part) => part.scroll.as_ref(),
             _ => None,
         }
     }

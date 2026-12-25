@@ -5,7 +5,7 @@ use os_core::{App, OsError, WindowInfo};
 use serde_json::{Map, Value, json};
 
 use super::cut;
-use crate::desktop::{BAR_HEIGHT, DESKTOP_ID};
+use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
 /// How much of something is shown.
@@ -80,7 +80,7 @@ impl Runtime {
     fn describe_desktop(&self) -> Value {
         let system = self.system_info();
         let windows = system.windows.iter().zip(self.windows.iter()).map(|(info, window)| {
-            let WindowInfo { id, title, focused, minimized } = info;
+            let WindowInfo { id, title, focused, minimized, .. } = info;
             let mut description = json!({ "id": id, "title": title, "place": window.rect });
             for (name, value) in [("focused", focused), ("minimized", minimized)] {
                 if *value {
@@ -89,10 +89,9 @@ impl Runtime {
             }
             description
         });
-        let (w, h) = self.windows.screen();
         json!({
             "windows": windows.collect::<Vec<_>>(),
-            "free_space": { "x": 0, "y": BAR_HEIGHT, "w": w, "h": h - BAR_HEIGHT },
+            "free_space": self.windows.area(),
             "apps": system.apps.iter().map(|app| &app.id).collect::<Vec<_>>(),
             "theme": system.theme,
             "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
@@ -124,7 +123,10 @@ fn without_defaults(node: Value) -> Value {
 fn is_default(name: &str, value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => true,
-        Value::String(text) => text.is_empty() || (text == "normal" && name != "content"),
+        Value::String(text) => match name {
+            "content" => text.is_empty(),
+            _ => ["", "normal", "left"].contains(&text.as_str()),
+        },
         Value::Array(items) => items.is_empty() || name == "pixels",
         Value::Number(number) => match name {
             "x" | "y" => true,

@@ -6,9 +6,9 @@
 //! | 2, intuition | `ambient` | A small model sees what somebody did and may suggest something |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
-//! Start reading in `task`. The rest supports it: `tools` carries out the seven tools,
-//! `conversation` is what the person sees of the work, `inspect` describes windows in few words,
-//! `journal` remembers every step, and [`prompt`] is the text
+//! Start reading in `task`. The rest supports it: `tools` carries out the seven tools, `follow`
+//! waits for what an app does with a message, `conversation` is what the person sees of the work,
+//! `inspect` describes windows in few words, `journal` remembers every step, and [`prompt`] is the text
 //! that teaches a model this OS. [`brains`] and [`demo`] are brains that need no network.
 //!
 //! The brain only runs on background threads, one call at a time. The agent has no way around
@@ -19,6 +19,7 @@ mod ambient;
 pub mod brains;
 mod conversation;
 pub mod demo;
+mod follow;
 mod inspect;
 mod journal;
 pub mod prompt;
@@ -38,6 +39,7 @@ pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
 pub(crate) use inspect::brief;
 
+use follow::Followed;
 use task::Task;
 
 /// The agent appears in the history and in questions as `agent:salmos`.
@@ -69,10 +71,14 @@ pub(crate) struct Harness {
     ambient: bool,
     /// The agent works on the first one. The others wait, whatever window they are for.
     tasks: VecDeque<Task>,
+    /// The agent's message to an app whose consequences it waits for.
+    followed: Option<Followed>,
     /// What the agent did for earlier tasks, by window.
     threads: BTreeMap<String, Vec<(ToolCall, ToolResult)>>,
     /// What the agent box shows, oldest first.
     exchanges: VecDeque<Exchange>,
+    /// The last task that is over, and the position in the history when it began.
+    last_task: Option<(String, usize)>,
     /// The latest thing a person did that tier 2 has not looked at, and when it may.
     noticed: Option<(u64, EventRecord)>,
 }
@@ -83,8 +89,10 @@ impl Harness {
             brain: brain.map(|brain| SharedBrain(Arc::new(Mutex::new(brain)))),
             ambient,
             tasks: VecDeque::new(),
+            followed: None,
             threads: BTreeMap::new(),
             exchanges: VecDeque::new(),
+            last_task: None,
             noticed: None,
         }
     }

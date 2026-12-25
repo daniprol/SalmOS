@@ -4,16 +4,14 @@
 use os_core::UiNode;
 use os_core::theme::WindowAction;
 
-use super::layout::{ALLOW, DENY};
-use super::layout::{Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
-use super::view_state::{ViewState, WINDOW_BODY, WidgetKey};
+use super::agent_box::ANSWER;
+use super::layout::{ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
+use super::view_state::{DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Hit {
     /// An answer to the permission question.
-    Answer {
-        allow: bool,
-    },
+    Answer(&'static str),
     /// An item of the open menu or select.
     PopupItem {
         owner: WidgetKey,
@@ -44,7 +42,7 @@ pub enum Hit {
         index: usize,
     },
     Slider(WidgetKey),
-    /// An input or a magic bar, and the caret position closest to the mouse.
+    /// An input, and the caret position closest to the mouse.
     Input {
         key: WidgetKey,
         position: usize,
@@ -91,7 +89,9 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
         );
     }
     let Some((frame, part)) = window_of(layer) else {
-        return found.filter_map(|placed| hit_widget(placed, x, y)).next();
+        let in_box = matches!(layer.first(), Some(Placed { parts: Parts::AgentBox(_), .. }));
+        let widget = found.filter_map(|placed| hit_widget(placed, x, y)).next();
+        return widget.or(in_box.then_some(Hit::Blocked));
     };
     let window = frame.window.to_string();
     if !part.contains(x, y) && !part.grip.contains(x, y) {
@@ -124,10 +124,9 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. }) => {
             Some(key.clone())
         }
-        Some(Hit::Answer { allow }) => layout
-            .permission
-            .first()
-            .map(|frame| WidgetKey::new(frame.window, if *allow { ALLOW } else { DENY })),
+        Some(Hit::Answer(answer)) => {
+            layout.permission.first().map(|frame| WidgetKey::new(frame.window, *answer))
+        }
         _ => None,
     };
     view.hovered_item = match hit {
@@ -166,11 +165,14 @@ fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l 
     if !layout.permission.is_empty() {
         return Some(&layout.permission);
     }
-    if layout.asking.iter().any(|bar| bar.rect.contains(x, y)) {
-        return Some(&layout.asking);
+    if layout.agent_box.first().is_some_and(|ground| ground.rect.contains(x, y)) {
+        return Some(&layout.agent_box);
     }
     if layout.bar.first().is_some_and(|bar| bar.rect.contains(x, y)) {
         return Some(&layout.bar);
+    }
+    if layout.suggestion.first().is_some_and(|it| it.rect.contains(x, y)) {
+        return Some(&layout.suggestion);
     }
     let window = layout.windows.iter().rev().find(|window| {
         window_of(window).is_some_and(|(frame, part)| {
@@ -201,14 +203,16 @@ fn key(placed: &Placed) -> WidgetKey {
 fn scroll_key(placed: &Placed) -> WidgetKey {
     match placed.parts {
         Parts::Window(_) => WidgetKey::new(placed.window, WINDOW_BODY),
+        Parts::AgentBox(_) => WidgetKey::new(DESKTOP, ANSWER),
         _ => key(placed),
     }
 }
 
 fn answer(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
     match hit_widget(placed, x, y)? {
-        Hit::Button(key) if key.widget == ALLOW => Some(Hit::Answer { allow: true }),
-        Hit::Button(key) if key.widget == DENY => Some(Hit::Answer { allow: false }),
+        Hit::Button(key) => {
+            [DENY, ALLOW, ALWAYS].into_iter().find(|it| key.widget == *it).map(Hit::Answer)
+        }
         bar @ Hit::ScrollBar { .. } => Some(bar),
         _ => None,
     }

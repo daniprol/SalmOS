@@ -2,7 +2,7 @@
 
 use os_core::Theme;
 use os_core::UiNode;
-use os_core::theme::{Bevel, Color};
+use os_core::theme::Bevel;
 
 use super::shapes::raised;
 use crate::ui::canvas::Canvas;
@@ -14,7 +14,7 @@ use crate::ui::themes::is_smooth;
 
 /// The items of an open menu or select.
 pub fn popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
-    floating_box(canvas, theme, popup.rect, theme.colors.frame);
+    floating_box(canvas, theme, popup.rect);
     if is_smooth(theme) {
         smooth_popup(canvas, theme, popup);
     } else {
@@ -22,8 +22,8 @@ pub fn popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
     }
 }
 
-/// The ground of something that floats above the desktop. Smooth themes have a `line` around it.
-pub fn floating_box(canvas: &mut Canvas, theme: &Theme, rect: Rect, line: Color) {
+/// The ground of something that floats above the desktop.
+pub fn floating_box(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
     let colors = &theme.colors;
     let shadow = Rect { x: rect.x + 2, y: rect.y + 2, ..rect };
     if is_smooth(theme) {
@@ -37,7 +37,7 @@ pub fn floating_box(canvas: &mut Canvas, theme: &Theme, rect: Rect, line: Color)
         let radius = f32::from(radius);
         canvas.fill_round(rect, radius, Fill { glass, ..Fill::solid(colors.menu) });
         let width = canvas.hair(f32::from(theme.line.max(1)));
-        canvas.ring(rect, radius, width, line, 1.0);
+        canvas.ring(rect, radius, width, colors.frame, 1.0);
         return;
     }
     if theme.shadow > 0 || theme.bevel == Bevel::Flat {

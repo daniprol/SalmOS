@@ -6,7 +6,6 @@ use os_core::theme::Bevel;
 use super::shapes::{field, is_flat, panel, raised, scroll_bar};
 use super::{ink, is_focused, smooth};
 use crate::ui::canvas::Canvas;
-use crate::ui::canvas::color::Fill;
 use crate::ui::font::{LETTER, text_width};
 use crate::ui::layout::{Parts, Placed, Surface, tab_height};
 use crate::ui::rect::{FineRect, Rect, centered};
@@ -28,9 +27,6 @@ pub fn menu_bar(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
     };
     if !is_smooth(theme) {
         canvas.rect(placed.rect, colors.menu);
-    } else if placed.window.is_empty() {
-        let fill = Fill { glass: theme.glass, ..Fill::solid(colors.menu) };
-        canvas.fill_round(placed.rect, 0.0, fill);
     } else if colors.menu != colors.face {
         // Up to the thin frame.
         let inset = canvas.hair(f32::from(theme.border)) - f32::from(theme.border);

@@ -158,16 +158,16 @@ fn mistakes_are_explained() {
     for (expression, expected) in [
         (
             "Button { id = 'b', lable = 'B' }",
-            "Button \"b\" has no field `lable`. Its fields are: disabled, ghost, id, kind, label",
+            "Button \"b\" has no field `lable`. Its fields are: active, disabled",
         ),
-        ("Button { id = 'b' }", "test.lua:1: Button \"b\" needs the field `label`"),
+        ("Button { id = 'b' }", "test.lua:1: Button \"b\" needs the field `label` or `icon`"),
         (
             "Button { id = 'b', label = {} }",
             "Button \"b\" is wrong: `label` must be text, not a table",
         ),
         (
             "Button { id = 'b', label = 'B', kind = 'big' }",
-            "`kind` must be one of normal, primary, ghost, fix, not the text \"big\"",
+            "`kind` must be one of normal, primary, ghost, fix, plain, accent, not the text \"big\"",
         ),
         ("Text(nil)", "Text needs the field `content`"),
         ("Text('a', 'dim', 'c')", "Text takes at most 2 values without a name"),

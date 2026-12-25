@@ -241,9 +241,10 @@ pub enum UiNode {
         /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
         detail: String,
-        /// The person can also allow it from now on: `os.permit` with `"always": true`.
+        /// The third answer, such as `Always for this file`: `os.permit` with `"always": true`.
+        /// Empty when a yes only counts once.
         #[serde(default)]
-        can_last: bool,
+        lasting: String,
     },
 }
 
@@ -296,6 +297,8 @@ pub enum ButtonKind {
     Fix,
     /// Text without a frame, for what is seldom needed.
     Plain,
+    /// The label is in the accent color, such as on the operators of a calculator.
+    Accent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -338,6 +341,61 @@ fn one_step() -> f64 {
 }
 
 impl UiNode {
+    /// A window as an app returns it. The OS decides its id and place.
+    pub fn window(title: &str, children: Vec<UiNode>) -> Self {
+        UiNode::Window {
+            id: String::new(),
+            title: title.into(),
+            x: 0,
+            y: 0,
+            w: 0,
+            h: 0,
+            modal: false,
+            flush: false,
+            children,
+        }
+    }
+
+    pub fn text(content: impl Into<String>, style: TextStyle) -> Self {
+        UiNode::Text { content: content.into(), style, align: TextAlign::Left }
+    }
+
+    pub fn button(id: &str, label: &str, kind: ButtonKind) -> Self {
+        UiNode::Button {
+            id: id.into(),
+            label: label.into(),
+            kind,
+            disabled: false,
+            icon: None,
+            tip: String::new(),
+            active: false,
+        }
+    }
+
+    /// A button for toolbars. `tip` says what it does.
+    pub fn icon_button(id: &str, icon: IconName, tip: &str, enabled: bool) -> Self {
+        UiNode::Button {
+            id: id.into(),
+            label: String::new(),
+            kind: ButtonKind::Normal,
+            disabled: !enabled,
+            icon: Some(icon),
+            tip: tip.into(),
+            active: false,
+        }
+    }
+
+    pub fn input(id: &str, value: &str, placeholder: &str) -> Self {
+        UiNode::Input {
+            id: id.into(),
+            value: value.into(),
+            placeholder: placeholder.into(),
+            rows: 1,
+            plain: false,
+            style: TextStyle::Normal,
+        }
+    }
+
     /// The nodes directly inside this one.
     pub fn children(&self) -> Vec<&UiNode> {
         match self {
@@ -435,6 +493,10 @@ pub struct Exchange {
     /// What the agent said.
     pub reply: String,
     pub outcome: Outcome,
+    /// `os.travel` to here takes back everything that the task changed. Only as long as nothing
+    /// else has changed since.
+    #[serde(default)]
+    pub undo_to: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -447,6 +509,27 @@ pub enum Outcome {
     /// The person stopped it, or closed the window.
     Stopped,
     Failed(String),
+}
+
+impl Exchange {
+    /// The agent's words, or else what it did: `Done. Changed Notes, wrote a.txt.`
+    pub fn said(&self) -> String {
+        /// A longer list says how much is missing.
+        const MAX_STEPS: usize = 4;
+        if !self.reply.is_empty() || self.steps.is_empty() {
+            return if self.reply.is_empty() { "Done.".into() } else { self.reply.clone() };
+        }
+        let mut said = String::from("Done. ") + &self.steps[0];
+        for step in &self.steps[1..self.steps.len().min(MAX_STEPS)] {
+            let mut letters = step.chars();
+            let first = letters.next().map(|first| first.to_lowercase().to_string());
+            said += &format!(", {}{}", first.unwrap_or_default(), letters.as_str());
+        }
+        match self.steps.len().saturating_sub(MAX_STEPS) {
+            0 => said + ".",
+            more => format!("{said}, and {more} more."),
+        }
+    }
 }
 
 impl AgentStatus {
@@ -537,7 +620,7 @@ mod tests {
             actor: "human".into(),
             action: "Delete".into(),
             detail: String::new(),
-            can_last: false,
+            lasting: String::new(),
         };
         let tree = UiNode::Group {
             label: "Harmless".into(),

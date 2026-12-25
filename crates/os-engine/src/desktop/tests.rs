@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use os_core::{Actor, Command, InMemoryEventStore, OsError, UiNode};
+use os_core::{Actor, Command, InMemoryEventStore, OsError, Rect, UiNode};
 use serde_json::{Value, json};
 
 use super::Hint;
@@ -48,10 +48,10 @@ fn new_windows_leave_the_title_bars_of_the_others_visible() {
         windows.iter().map(rect).map(|(x, y, ..)| (x, y)).collect()
     };
     // The windows are 200 wide and 100 high. The second one is at the other end of the line.
-    assert_eq!(places(&mut desk), [(96, 32), (304, 82), (200, 57), (148, 44)]);
+    assert_eq!(places(&mut desk), [(96, 12), (304, 62), (200, 37), (148, 24)]);
     desk.person("one", "os.close", json!({}));
     desk.open("one");
-    assert_eq!(places(&mut desk).last(), Some(&(96, 32)), "the free place is used again");
+    assert_eq!(places(&mut desk).last(), Some(&(96, 12)), "the free place is used again");
 }
 
 #[test]
@@ -89,12 +89,12 @@ fn a_window_can_always_be_reached() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.person("one", "os.move", json!({ "x": -5000, "y": -5000 }));
-    assert_eq!(rect(&desk.window("one")), (-160, 20, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (-160, 0, 200, 100));
     desk.person("one", "os.move", json!({ "x": 5000, "y": 5000 }));
-    assert_eq!(rect(&desk.window("one")), (600, 384, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (600, 354, 200, 100));
     desk.person("one", "os.resize", json!({ "w": 1, "h": 1 }));
-    assert_eq!(rect(&desk.window("one")), (600, 384, 120, 80));
-    desk.os.set_screen(320, 200);
+    assert_eq!(rect(&desk.window("one")), (600, 354, 120, 80));
+    desk.os.set_area(Rect { x: 0, y: 0, w: 320, h: 200 });
     assert_eq!(rect(&desk.window("one")), (280, 184, 120, 80));
 }
 
@@ -104,7 +104,7 @@ fn zoom_goes_back_to_the_old_place() {
     desk.open("one");
     let before = rect(&desk.window("one"));
     desk.person("one", "os.zoom", json!({}));
-    assert_eq!(rect(&desk.window("one")), (0, 20, 640, 380));
+    assert_eq!(rect(&desk.window("one")), (0, 0, 640, 370));
     desk.person("one", "os.zoom", json!({}));
     assert_eq!(rect(&desk.window("one")), before);
 }
@@ -142,11 +142,11 @@ fn errors_and_hints_come_after_the_app() {
     let window = serde_json::to_value(desk.window("one")).unwrap();
     let children = window["children"].as_array().unwrap();
     let types: Vec<_> = children.iter().map(|child| child["type"].as_str().unwrap()).collect();
-    assert_eq!(types, ["text", "text", "row"]);
-    assert_eq!(children[1]["content"], "it broke…", "only the first line");
-    let offers = children[2]["children"].as_array().unwrap();
-    let offers: Vec<_> = offers.iter().map(|offer| offer["id"].as_str().unwrap()).collect();
-    assert_eq!(offers, ["os.dismiss_error", "os.accept_ghost"], "nobody is there to fix it");
+    assert_eq!(types, ["text", "row", "button"]);
+    let error = children[1]["children"].as_array().unwrap();
+    assert_eq!(error[0]["content"], "it broke…", "only the first line");
+    assert_eq!(error[1]["id"], "os.dismiss_error", "nobody is there to fix it");
+    assert_eq!(children[2]["id"], "os.accept_ghost");
 }
 
 #[test]

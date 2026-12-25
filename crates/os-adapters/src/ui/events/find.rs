@@ -5,7 +5,7 @@ use os_core::{Desktop, UiNode};
 
 use crate::ui::hit::Hit;
 use crate::ui::layout::{Parts, Placed, ScreenLayout};
-use crate::ui::view_state::{DESKTOP, MAGIC_BAR, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{DESKTOP, WINDOW_BODY, WidgetKey};
 
 pub fn window<'d>(desktop: &'d Desktop, id: &str) -> Option<&'d UiNode> {
     desktop.windows.iter().find(|window| window.id() == Some(id))
@@ -22,11 +22,7 @@ pub fn node<'d>(desktop: &'d Desktop, key: &WidgetKey) -> Option<&'d UiNode> {
         let mut roots = desktop.bar.iter().chain(&desktop.icons);
         return roots.find_map(|root| root.find(&key.widget));
     }
-    let mut children = window(desktop, &key.window)?.children().into_iter();
-    if key.widget == MAGIC_BAR {
-        return children.find(|child| matches!(child, UiNode::MagicBar { .. }));
-    }
-    children.find_map(|child| child.find(&key.widget))
+    window(desktop, &key.window)?.children().into_iter().find_map(|child| child.find(&key.widget))
 }
 
 /// The box of a widget, or of a whole window for [`WINDOW_BODY`].
@@ -47,6 +43,7 @@ pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String>
         UiNode::Window { children, .. }
         | UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
+        | UiNode::Grid { children, .. }
         | UiNode::Group { children, .. }
         | UiNode::Scroll { children, .. }
         | UiNode::Tabs { children, .. } => {

@@ -1,6 +1,7 @@
 //! This computer's desktop in a window, shared with others when `--server` is given.
 
 use os_adapters::net::People;
+use os_adapters::ui::Themes;
 use os_adapters::window::{DesktopWindow, UiEvent, WindowOptions};
 use os_core::{Desktop, Message, OsError};
 use os_engine::runtime::Runtime;
@@ -20,7 +21,8 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let _lock = start::lock_data(options)?;
     let runtime = start::start_runtime(options, &themes, brain)?;
 
-    let mut computer = Computer { runtime, sharing, shown: None };
+    let (size, all) = (start::DESKTOP_SIZE, themes.clone());
+    let mut computer = Computer { runtime, themes: all, size, sharing, shown: None };
     computer.runtime.on_wake(window.waker());
     if let Some(sharing) = &computer.sharing {
         println!("{}", sharing.invitation());
@@ -41,6 +43,9 @@ pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsE
 /// The OS behind the window.
 struct Computer {
     runtime: Runtime,
+    themes: Themes,
+    /// Of the window, in logical pixels.
+    size: (i32, i32),
     sharing: Option<Sharing>,
     /// The version of the desktop that is on the screen, and the remote people there.
     shown: Option<(u64, People)>,
@@ -50,12 +55,13 @@ impl Computer {
     /// Makes one event happen. Returns the desktop when it changed.
     fn step(&mut self, event: UiEvent) -> Result<Option<Desktop>, OsError> {
         match event {
-            UiEvent::Resized { w, h } => self.runtime.set_screen(w, h),
+            UiEvent::Resized { w, h } => self.size = (w, h),
             UiEvent::Message(message) => self.dispatch(message),
             UiEvent::Tick => {
                 self.runtime.tick();
             }
         }
+        start::fit_to_screen(&mut self.runtime, &self.themes, self.size);
         if let Some(sharing) = &mut self.sharing {
             sharing.news().iter().for_each(|line| println!("{line}"));
             let messages = sharing.received();

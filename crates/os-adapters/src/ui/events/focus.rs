@@ -5,8 +5,9 @@ use serde_json::json;
 
 use super::scrolling::area_of;
 use super::{Controller, Key, Scene, find, message, os_message};
+use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::layout::{Parts, Placed};
-use crate::ui::view_state::WidgetKey;
+use crate::ui::view_state::{DESKTOP, WidgetKey};
 
 impl Controller {
     /// Accepts the suggestion of the front window, or moves to the next widget.
@@ -42,15 +43,11 @@ impl Controller {
     }
 
     pub(super) fn escape(&mut self, scene: Scene) -> Option<Message> {
-        if self.view.pointed.take().is_some() {
-            return None;
-        }
-        if self.view.is_asking() {
-            self.stop_asking();
-            return None;
+        if self.view.agent_box.open {
+            return self.escape_box(scene.desktop);
         }
         let front = find::front_window(scene.desktop)?;
-        if last_ghost(front) == Some("os.accept_ghost") {
+        if last_ghost(front) == Some(ACCEPT_SUGGESTION) {
             return Some(os_message(front.id()?, "os.dismiss_ghost", json!({})));
         }
         let left = self.leave_dialog(scene);
@@ -62,6 +59,9 @@ impl Controller {
 
     /// Enter or a click on a widget that does one thing.
     pub(super) fn activate(&mut self, key: &WidgetKey, scene: Scene) -> Option<Message> {
+        if key.window == DESKTOP {
+            return self.press_in_box(&key.widget, scene);
+        }
         let interaction = match find::node(scene.desktop, key)? {
             UiNode::Button { disabled: false, .. } | UiNode::Icon { .. } => Interaction::Click,
             UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
@@ -191,6 +191,6 @@ fn can_focus(placed: &Placed) -> bool {
             | UiNode::Table { .. }
             | UiNode::Tabs { .. }
             | UiNode::Icon { .. }
-            | UiNode::MagicBar { .. }
+            | UiNode::Terminal { .. }
     )
 }

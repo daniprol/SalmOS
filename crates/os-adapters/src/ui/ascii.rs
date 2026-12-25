@@ -6,6 +6,7 @@ use os_core::{ButtonKind, UiNode};
 
 use super::draw::progress_share;
 use super::font::LETTER;
+use super::icons::icon_name;
 use super::layout::{Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart};
 use super::rect::Rect;
 
@@ -19,8 +20,9 @@ pub fn ascii(layout: &ScreenLayout) -> String {
     for boxes in &layout.windows {
         draw_window(&mut grid, boxes, layout.focused);
     }
+    layout.suggestion.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.bar.iter().for_each(|placed| draw_widget(&mut grid, placed));
-    layout.asking.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    layout.agent_box.iter().for_each(|placed| draw_widget(&mut grid, placed));
     draw_window(&mut grid, &layout.permission, None);
     if let Some(popup) = &layout.popup {
         draw_popup(&mut grid, popup);
@@ -178,6 +180,10 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
     let rect = placed.rect;
     let Rect { x, y, .. } = rect;
     match (&*placed.node, &placed.parts) {
+        (UiNode::Column { .. }, Parts::AgentBox(_)) => {
+            grid.fill(rect, ' ');
+            grid.frame(rect, '*');
+        }
         (UiNode::Window { .. } | UiNode::Column { .. } | UiNode::Permission { .. }, _) => {}
         (UiNode::Row { .. }, Parts::MenuBar) => grid.fill(Rect { h: CELL_H, ..rect }, ' '),
         (UiNode::SplitPane { .. }, Parts::Divider(line)) => grid.fill(*line, '|'),
@@ -217,6 +223,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.text(x, middle(rect), &line);
         }
         (UiNode::BitmapBox { .. }, _) => grid.fill(rect, '%'),
+        (UiNode::Button { label, icon: Some(icon), disabled, .. }, _) if label.is_empty() => {
+            let name: String = icon_name(*icon).chars().take(2).collect();
+            let name = if *disabled { format!("({name})") } else { format!("[{name}]") };
+            grid.text(x, middle(rect), &name);
+        }
         (UiNode::Button { label, kind, disabled, .. }, _) => {
             let label = match (kind, disabled) {
                 (ButtonKind::Fix, _) => label.clone(),
@@ -253,12 +264,6 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             }
             grid.clip = placed.clip;
             draw_scroll(grid, area.scroll.as_ref());
-        }
-        (UiNode::MagicBar { hint, busy, .. }, Parts::TextArea(area)) => {
-            let text = if area.text.is_empty() { hint } else { &area.text };
-            let left = if *busy { '~' } else { '*' };
-            grid.fill(rect, ' ');
-            grid.field(rect.inset(CELL_W), left, &format!(" {text}"), '_', '>');
         }
         (UiNode::List { items, selected_index, .. }, Parts::Rows(part)) => {
             grid.sides(rect);

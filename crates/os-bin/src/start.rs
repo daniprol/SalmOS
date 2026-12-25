@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
-use os_adapters::ui::Themes;
-use os_core::{Actor, Brain, Message, OsError};
+use os_adapters::ui::{Themes, work_area};
+use os_core::{Actor, Brain, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -80,6 +80,13 @@ pub fn start_runtime(
         runtime.dispatch(desktop_message("os.theme", json!({ "id": theme })))?;
     }
     Ok(runtime)
+}
+
+/// Tells the desktop how much space its windows have. The taskbar is not the same in every theme,
+/// so this is needed after a change of the theme too.
+pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i32, i32)) {
+    let area = work_area(themes.find(runtime.theme()), width, height);
+    runtime.set_area(Rect { x: area.x, y: area.y, w: area.w, h: area.h });
 }
 
 /// Agents may create files in the workspace without a question. If the apps were in it, an agent

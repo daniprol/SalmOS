@@ -129,6 +129,7 @@ impl Settings {
             selected_index: self.model.sample_choice,
         };
         let check = UiNode::Checkbox {
+            done_style: false,
             id: "sample_check".into(),
             label: "With milk".into(),
             checked: self.model.sample_check,
@@ -152,6 +153,7 @@ fn about() -> Vec<UiNode> {
         text(WHAT_IT_IS, TextStyle::Normal),
     ];
     children.push(UiNode::Table {
+        icons: Vec::new(),
         id: "keys".into(),
         headers: vec!["Keys".into(), "What they do".into()],
         rows: KEYS.map(|(keys, action)| vec![keys.into(), action.into()]).to_vec(),

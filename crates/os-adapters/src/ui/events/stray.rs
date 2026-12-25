@@ -62,7 +62,9 @@ fn button_where<'n>(
     is_right: &dyn Fn(&str, ButtonKind) -> bool,
 ) -> Option<&'n str> {
     match node {
-        UiNode::Button { id, label, kind, disabled: false } if is_right(label, *kind) => Some(id),
+        UiNode::Button { id, label, kind, disabled: false, .. } if is_right(label, *kind) => {
+            Some(id)
+        }
         _ => node.children().into_iter().find_map(|child| button_where(child, is_right)),
     }
 }

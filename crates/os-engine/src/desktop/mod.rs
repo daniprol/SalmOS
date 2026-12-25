@@ -50,16 +50,22 @@ pub(crate) use windows::{Window, Windows, was_patched};
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
-/// The space kept free for the menu bar, enough for the tallest one of any theme.
-pub const BAR_HEIGHT: i32 = 20;
 
 const DEFAULT_THEME: &str = "aurora";
 
 impl Runtime {
-    /// Tells the OS how large the desktop is, in logical pixels.
-    pub fn set_screen(&mut self, w: i32, h: i32) {
-        self.windows.set_screen(w, h);
-        self.version += 1;
+    /// Tells the OS which part of the screen is for windows, in logical pixels: all of it but the
+    /// taskbar.
+    pub fn set_area(&mut self, area: Rect) {
+        if self.windows.area() != area {
+            self.windows.set_area(area);
+            self.version += 1;
+        }
+    }
+
+    /// The id of the theme.
+    pub fn theme(&self) -> &str {
+        &self.theme
     }
 
     /// Offers the person a suggestion from the agent, as a dotted button.

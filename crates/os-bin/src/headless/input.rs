@@ -4,7 +4,7 @@
 use std::io::BufRead;
 use std::sync::mpsc::Sender;
 
-use os_adapters::brain_stdio::is_answer;
+use os_adapters::brain_stdio::{is_answer, is_unfinished};
 
 /// What the main thread waits for.
 pub enum Input {
@@ -15,13 +15,21 @@ pub enum Input {
     End,
 }
 
-/// Sends each line to the brain that asked, if it is an answer, and to the main thread if not.
-/// When stdin closes, the brain's channel closes too, so no question waits forever.
+/// Sends each answer to the brain that asked, and every other line to the main thread. When stdin
+/// closes, the brain's channel closes too, so no question waits forever.
 pub fn read_stdin(commands: Sender<Input>, brain: Option<Sender<String>>) {
     std::thread::spawn(move || {
+        let mut answer = String::new();
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
             let sent = match &brain {
-                Some(brain) if is_answer(&line) => brain.send(line).is_ok(),
+                Some(brain) if !answer.is_empty() || is_answer(&line) => {
+                    answer.push_str(&line);
+                    answer.push('\n');
+                    if is_unfinished(&answer) {
+                        continue;
+                    }
+                    brain.send(std::mem::take(&mut answer)).is_ok()
+                }
                 _ => commands.send(Input::Command(line)).is_ok(),
             };
             if !sent {

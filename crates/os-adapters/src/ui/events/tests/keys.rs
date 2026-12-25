@@ -1,6 +1,5 @@
 use super::*;
 use crate::ui::layout::ALLOW;
-use crate::ui::view_state::MAGIC_BAR;
 
 #[test]
 fn shortcuts_work_everywhere() {
@@ -15,7 +14,7 @@ fn shortcuts_work_everywhere() {
     assert_sent(&person.presses_ctrl(Key::Tab), &["files os.focus {}"]);
     assert_sent(&person.presses(Key::F6), &["files os.focus {}"]);
     assert_sent(&person.presses_ctrl(Key::Char('k')), &[]);
-    assert_eq!(person.view().focus, Some(key("notes", MAGIC_BAR)));
+    assert!(person.view().is_asking());
 }
 
 #[test]
@@ -23,11 +22,11 @@ fn tab_visits_every_widget_and_shift_tab_goes_back() {
     let mut person = notes_and_files();
     person.clicks("notes", "save");
     let mut visited = Vec::new();
-    for _ in 0..7 {
+    for _ in 0..6 {
         person.presses(Key::Tab);
         visited.push(person.view().focus.clone().unwrap().widget);
     }
-    assert_eq!(visited, [MAGIC_BAR, "title", "body", "pinned", "size", "tabs", "save"]);
+    assert_eq!(visited, ["title", "body", "pinned", "size", "tabs", "save"]);
     person.presses_shift(Key::Tab);
     assert_eq!(person.view().focus, Some(key("notes", "tabs")));
 }

@@ -133,6 +133,7 @@ impl History {
         };
         vec![
             UiNode::Table {
+                icons: Vec::new(),
                 id: "event".into(),
                 headers: ["#", "Who", "Window", "Message", "Details"].map(String::from).to_vec(),
                 rows: newest_first().map(event_row).collect(),

@@ -82,7 +82,8 @@ fn anthropic_waits_when_busy_and_then_finishes_a_task() {
     let results = [ToolResult::ok("A"), ToolResult::error("gone")];
     let mut second = request(calls.into_iter().zip(results).collect());
     second.state = json!({ "text": "changed meanwhile" });
-    assert_eq!(brain.reason(&second), Ok(vec![]));
+    let reply = ToolCall::Reply { text: "Done.".into() };
+    assert_eq!(brain.reason(&second), Ok(vec![reply]));
 
     let seen = server.join().unwrap();
     assert!(seen[0].head.starts_with("post /v1/messages "), "{}", seen[0].head);
