@@ -37,6 +37,17 @@ the box.
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
 
+### The conversation
+
+When you ask again after an answer, the box grows upwards and shows the conversation: what you asked, what the
+agent did for it, and what it said. The buttons below it belong to the last answer.
+
+![The agent box with two questions about a trip, what the agent read, and its answers](../images/talk.png)
+
+- Every window has a conversation of its own, and so has the whole desktop.
+- The arrow at the right shows the conversation, or hides it. While it is there, the box doesn't search.
+- It keeps your last 20 requests.
+
 ## Point at a widget
 
 Hold ++alt++ and click on a widget, or click on the target in the box and then on the widget. The box now

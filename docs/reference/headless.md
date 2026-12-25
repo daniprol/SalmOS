@@ -62,7 +62,7 @@ box, open menus and tips. `screenshot` and `ascii` show it.
 | `mouse-click <place>` | Move there and click |
 
 A place is `<window> <widget>` or `<x> <y>`. The widgets of the agent box are in the window `desktop`:
-`box.ask` (the button in the taskbar), `box.input`, `box.window`, `box.point`, `box.close`, `box.undo`,
+`box.ask` (the button in the taskbar), `box.input`, `box.window`, `box.point`, `box.grow`, `box.close`, `box.undo`,
 `box.save`, `box.retry` and `box.stop`.
 
 ```bash
