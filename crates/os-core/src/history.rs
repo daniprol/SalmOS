@@ -82,6 +82,10 @@ pub struct FileVersion {
     pub size: u64,
     /// In nanoseconds since 1970. Together with the size it tells whether a file is still the same.
     pub modified: u64,
+    /// A number for the content. It tells the same about a file that undo or redo has written again,
+    /// which gets a new time. `None` in older histories, and when the file could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<u64>,
     /// The place in the trash where the file is while this version is not in use.
     pub kept: String,
 }

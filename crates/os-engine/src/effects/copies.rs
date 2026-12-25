@@ -2,16 +2,19 @@
 //!
 //! Nobody knows what a command will do. So every file gets a copy in the trash before it runs, and
 //! only the copies of the files that changed are kept. This is for commands that the person did not
-//! write, and it works on a background thread.
+//! write, and it works on a background thread. `swap` is the undo and redo.
+
+mod swap;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, Metadata};
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use os_core::{ChangeKind, FileSwap, FileVersion, OsError};
+use os_core::{ChangeKind, FileSwap, FileVersion};
 
-use super::workspace::{TRASH, Workspace, is_present, is_trash};
+use super::workspace::{TRASH, is_trash};
 
 /// With more files than this in the workspace, nothing is copied.
 const MAX_FILES: usize = 100_000;
@@ -97,12 +100,16 @@ impl Copies {
                 continue;
             }
             let before = is_kept.then(|| fs::metadata(self.root.join(&old)).ok()).flatten();
+            let version = |details: &Metadata, is_at: &str, kept: String| FileVersion {
+                size: details.len(),
+                modified: modified(details),
+                content: number_of(&self.root.join(is_at)),
+                kept,
+            };
+            let before = before.map(|details| version(&details, &old, old.clone()));
             let after = now.files.get(path);
-            files.push(FileSwap {
-                path: path.clone(),
-                before: before.map(|details| version(&details, old)),
-                after: after.map(|details| version(details, format!("{kept}/after/{path}"))),
-            });
+            let after = after.map(|details| version(details, path, format!("{kept}/after/{path}")));
+            files.push(FileSwap { path: path.clone(), before, after });
         }
         let made_folders = now.folders.difference(&before.folders).cloned().collect();
         let gone_folders = before.folders.difference(&now.folders).cloned().collect();
@@ -151,87 +158,6 @@ impl Look {
             }
         }
         (self.files.len() + self.folders.len() <= MAX_FILES).then_some(())
-    }
-}
-
-impl Workspace {
-    /// Exchanges what a command left for what was there before, or the other way round. Does
-    /// nothing at all when something else has changed one of the files since.
-    pub(super) fn swap(&self, change: &ChangeKind, back: bool) -> Result<(), OsError> {
-        let ChangeKind::FilesChanged { files, missed, made_folders, gone_folders } = change else {
-            return Ok(());
-        };
-        if back && *change == no_copies() {
-            let text = "there are no copies of what the command changed, so it stays as it is";
-            return Err(OsError::File(text.into()));
-        }
-        let sides = |file: &FileSwap| {
-            let (before, after) = (file.before.clone(), file.after.clone());
-            if back { (after, before) } else { (before, after) }
-        };
-        let (new, old) =
-            if back { (made_folders, gone_folders) } else { (gone_folders, made_folders) };
-        for file in files {
-            let (from, to) = sides(file);
-            let in_the_way = self.inside(&file.path)?.is_dir() && !new.contains(&file.path);
-            if in_the_way || self.version_at(&file.path)? != from.map(|it| (it.size, it.modified)) {
-                let text = format!("`{}` was changed by something else", file.path);
-                return Err(OsError::File(text));
-            }
-            if to.is_some_and(|to| !is_present(&self.root().join(to.kept))) {
-                return Err(OsError::File(format!("the copy of `{}` is gone", file.path)));
-            }
-        }
-        for file in files {
-            if let (Some(from), _) = sides(file) {
-                self.move_to(&file.path, &from.kept)?;
-            }
-        }
-        // The inner folders are after the outer ones. One with something else in it stays.
-        for folder in new.iter().rev() {
-            let _ = fs::remove_dir(self.inside(folder)?);
-        }
-        for folder in old {
-            let full = self.inside(folder)?;
-            fs::create_dir_all(full)
-                .map_err(|error| OsError::File(format!("can't make `{folder}`: {error}")))?;
-        }
-        for file in files {
-            if let (_, Some(to)) = sides(file) {
-                self.move_to(&to.kept, &file.path)?;
-            }
-        }
-        if back && !missed.is_empty() {
-            let text = format!("there is no copy of {}, so it stays as it is", missed.join(", "));
-            return Err(OsError::File(text));
-        }
-        Ok(())
-    }
-
-    /// The text of one side of a [`FileSwap`], wherever it is now. `None` when it is not a text
-    /// or not there any more.
-    pub fn text_of(&self, path: &str, version: Option<&FileVersion>) -> Option<String> {
-        let Some(version) = version else { return Some(String::new()) };
-        let is_it = |path: &&str| {
-            self.version_at(path).is_ok_and(|now| now == Some((version.size, version.modified)))
-        };
-        self.text_at([path, &version.kept].into_iter().find(is_it)?).ok().flatten()
-    }
-
-    /// The size and time of a file. `None` when there is no file, but nothing or a folder.
-    fn version_at(&self, path: &str) -> Result<Option<(u64, u64)>, OsError> {
-        let details = fs::symlink_metadata(self.inside(path)?).ok().filter(|it| !it.is_dir());
-        Ok(details.map(|details| (details.len(), modified(&details))))
-    }
-
-    /// Removes the copies that were made for a command when SalmOS crashed.
-    pub(super) fn clean_up(&self) {
-        let entries = fs::read_dir(self.root().join(TRASH)).into_iter().flatten().flatten();
-        for entry in entries {
-            if entry.file_name().to_string_lossy().starts_with(&format!("{RUNNING}-")) {
-                let _ = fs::remove_dir_all(entry.path());
-            }
-        }
     }
 }
 
@@ -295,14 +221,28 @@ fn move_file(from: &Path, to: &Path) -> bool {
     folder.and_then(|()| fs::rename(from, to)).is_ok()
 }
 
-fn version(details: &Metadata, kept: String) -> FileVersion {
-    FileVersion { size: details.len(), modified: modified(details), kept }
-}
-
 /// Nanoseconds since 1970. 0 on a disk that does not know.
 fn modified(details: &Metadata) -> u64 {
     let since = details.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok());
     since.and_then(|since| u64::try_from(since.as_nanos()).ok()).unwrap_or(0)
+}
+
+/// A number for what is in a file (FNV-1a). It stays the same in every version of SalmOS, because
+/// the history stores it. `None` for a file that can't be read.
+fn number_of(path: &Path) -> Option<u64> {
+    let mut file = BufReader::new(File::open(path).ok()?);
+    let mut number = 0xcbf2_9ce4_8422_2325_u64;
+    loop {
+        let bytes = file.fill_buf().ok()?;
+        if bytes.is_empty() {
+            return Some(number);
+        }
+        for byte in bytes {
+            number = (number ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+        let read = bytes.len();
+        file.consume(read);
+    }
 }
 
 #[cfg(test)]
