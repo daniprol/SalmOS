@@ -9,6 +9,8 @@ SalmOS is a desktop in Rust and Lua where every window is live data, for people 
 - Never weaken `crates/os-engine/src/permissions.rs` to make something work.
 - Changing a widget or command means changing `lua/dsl.lua` too. The model learns the language from it.
 - Tests are deterministic and never sleep. Use `MockBrain` and `HeadlessRenderer`.
+- Tests also run on Windows. For shell commands in them use `os-engine/src/effects/test_shell.rs`, and
+  `effects/links.rs` for links.
 - Check: `prek run --all-files` and `cargo test --workspace --no-default-features` (needs no display).
 - See your change: `cargo run --no-default-features -- --headless --run 'open notes' --run tree`, or
   `--run 'screenshot shot.png'`.

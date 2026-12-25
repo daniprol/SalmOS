@@ -14,13 +14,31 @@ pub fn in_folder(command: &str, folder: &str) -> String {
     if folder == ROOT {
         return command.into();
     }
+    if cfg!(windows) { in_folder_ps(command, folder) } else { in_folder_sh(command, folder) }
+}
+
+fn in_folder_sh(command: &str, folder: &str) -> String {
     let quoted = folder.replace('\'', r"'\''");
     format!("cd './{quoted}' || exit 1\n{command}")
+}
+
+/// For PowerShell, which takes the quotes of printed text for quotes too.
+fn in_folder_ps(command: &str, folder: &str) -> String {
+    let mut quoted = String::new();
+    for letter in folder.chars() {
+        quoted.push(letter);
+        if matches!(letter, '\'' | '‘' | '’' | '‚' | '‛') {
+            quoted.push(letter);
+        }
+    }
+    format!("Set-Location -LiteralPath './{quoted}' -ErrorAction Stop\n{command}")
 }
 
 /// Where a plain `cd` leads. `None` for everything else, also for `cd` as a part of a longer
 /// command: the shell runs that, and it counts only until the command ends.
 pub fn after_cd(command: &str, folder: &str) -> Option<String> {
+    // A person on Windows writes `cd docs\old`.
+    let command = if cfg!(windows) { command.replace('\\', "/") } else { command.into() };
     let rest = command.strip_prefix("cd")?;
     if !rest.is_empty() && !rest.starts_with(' ') {
         return None;
@@ -57,6 +75,13 @@ pub fn after_cd(command: &str, folder: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_of_a_folder_is_never_a_command() {
+        assert_eq!(in_folder_sh("ls", "it's"), "cd './it'\\''s' || exit 1\nls");
+        let expected = "Set-Location -LiteralPath './a''’’;b' -ErrorAction Stop\nls";
+        assert_eq!(in_folder_ps("ls", "a'’;b"), expected);
+    }
 
     #[test]
     fn a_plain_cd_moves_and_anything_else_is_for_the_shell() {

@@ -54,9 +54,13 @@ fn disk_of(folder: &Path) -> Option<(u64, u64)> {
     Some((total.saturating_sub(disk.f_bavail.saturating_mul(disk.f_frsize)), total))
 }
 
-#[cfg(not(unix))]
-fn disk_of(_: &Path) -> Option<(u64, u64)> {
-    None
+#[cfg(windows)]
+fn disk_of(folder: &Path) -> Option<(u64, u64)> {
+    let folder = std::path::absolute(folder).ok()?;
+    let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
+    let holds_it = disks.iter().filter(|disk| folder.starts_with(disk.mount_point()));
+    let disk = holds_it.max_by_key(|disk| disk.mount_point().as_os_str().len())?;
+    Some((disk.total_space().saturating_sub(disk.available_space()), disk.total_space()))
 }
 
 #[cfg(test)]

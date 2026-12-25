@@ -188,6 +188,8 @@ fn a_lost_answer_may_have_cost_something() {
     assert_eq!(brain.take_usage()[0].cost_usd, None);
 
     drop(listener);
+    // Windows tries for two seconds.
+    brain.config.timeout = Duration::from_secs(20);
     brain.reason(&request(vec![]), &mut |_| {}).unwrap_err();
     assert_eq!(brain.take_usage()[0].cost_usd, Some(0.0), "nobody was there");
 }

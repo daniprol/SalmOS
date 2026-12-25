@@ -1,22 +1,18 @@
 //! A command in a terminal of its own, a PTY. The program believes that a person sits in front of it:
 //! it uses colors, shows progress, asks questions, and can take the whole screen.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use os_core::OsError;
-use pty_process::Size;
-use pty_process::blocking::{Command, Pty, open};
 use serde_json::{Value, json};
 
 use super::screen::Emulator;
-use super::{
-    Event, GRACE, Screen, Shell, environment, exit_code, forward, outcome_code, signal_group,
-};
+use super::system::Terminal;
+use super::{Event, GRACE, Screen, Shell, forward, outcome_code};
 
 /// How often the screen is shown while a program writes.
 const FRAME: Duration = Duration::from_millis(50);
@@ -28,23 +24,9 @@ const SILENCE: Duration = Duration::from_millis(300);
 /// How long the last output may take to arrive after the shell has ended. Only a program that goes on
 /// in the background makes us wait.
 const LAST_OUTPUT: Duration = Duration::from_secs(1);
-/// Programs look here for what the terminal can do.
-const KIND: [(&str, &str); 2] = [("TERM", "xterm-256color"), ("CLICOLOR", "1")];
-/// Runs before the command. On Linux a shell gets colors in lists only this way, on a Mac `CLICOLOR` is
-/// enough.
-const SETUP: &str = if cfg!(target_os = "linux") { "alias ls='ls --color=auto'\n" } else { "" };
-
-/// One end of the PTY, for the thread that reads and for the one that writes.
-struct End(Arc<Pty>);
-
-impl Read for End {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        (&*self.0).read(buffer)
-    }
-}
-
+const CTRL_C: u8 = 3;
 impl Shell {
-    /// Runs `command` with `sh` in `folder`, in a terminal with `cols` columns and `rows` rows. Calls
+    /// Runs `command` with the shell in `folder`, in a terminal with `cols` columns and `rows` rows. Calls
     /// `show` whenever there is something new to see, and returns the payload of `shell_done`.
     ///
     /// After `limit`, or when a person stops it, everything that the command started is stopped.
@@ -57,24 +39,16 @@ impl Shell {
         show: impl Fn(Screen),
     ) -> Result<Value, OsError> {
         let failed = |error| OsError::Invalid(format!("can't start a terminal: {error}"));
-        let (pty, program_end) = open().map_err(failed)?;
-        pty.resize(Size::new(rows, cols)).map_err(failed)?;
-        let mut child = Command::new("sh")
-            .args(["-c", &format!("{SETUP}{command}")])
-            .current_dir(folder)
-            .env_clear()
-            .envs(environment())
-            .envs(KIND)
-            .spawn(program_end)
-            .map_err(failed)?;
-        let group = self.started(child.id());
+        let terminal = Terminal::start(command, folder, (cols, rows)).map_err(failed)?;
+        let family = self.started(terminal.family);
         let (started, mut size) = (Instant::now(), (cols, rows));
 
-        let pty = Arc::new(pty);
-        let keyboard = keyboard(pty.clone());
-        forward(End(pty.clone()), Event::Stdout, self.sender.clone());
-        let sender = self.sender;
-        thread::spawn(move || sender.send(Event::Exited(child.wait().ok())));
+        let keyboard = keyboard(terminal.keyboard);
+        forward(terminal.output, Event::Stdout, self.sender.clone());
+        let (sender, mut program) = (self.sender, terminal.program);
+        thread::spawn(move || {
+            let _ = sender.send(Event::Exited(program.wait()));
+        });
 
         let mut emulator = Emulator::new(cols, rows);
         let mut deadline = started + limit;
@@ -94,14 +68,19 @@ impl Shell {
                 }
                 Ok(Event::Closed) => is_reading = false,
                 Ok(Event::Exited(status)) => {
-                    code = status.map_or(code, exit_code);
+                    code = status.unwrap_or(code);
                     has_exited = true;
                     deadline = deadline.min(Instant::now() + LAST_OUTPUT);
                 }
                 Ok(Event::Stop) => {
                     let grace = if stopped { Duration::ZERO } else { GRACE };
                     deadline = deadline.min(Instant::now() + grace);
-                    signal_group(group, "INT");
+                    if cfg!(windows) {
+                        // This key is the only way to ask a program there.
+                        let _ = keyboard.send(vec![CTRL_C]);
+                    } else {
+                        family.interrupt();
+                    }
                     stopped = true;
                 }
                 Ok(Event::Type(typed)) => {
@@ -109,7 +88,7 @@ impl Shell {
                     if let Some(new) = typed.size.filter(|new| *new != size) {
                         size = new;
                         emulator.resize(new.0, new.1);
-                        let _ = pty.resize(Size::new(new.1, new.0));
+                        terminal.size.resize(new);
                     }
                     let (application_keys, marks_paste) = emulator.switches();
                     let _ = keyboard.send(typed.bytes(application_keys, marks_paste));
@@ -126,7 +105,9 @@ impl Shell {
         }
         let timed_out = !has_exited && !stopped;
         if stopped || timed_out {
-            signal_group(group, "KILL");
+            family.kill();
+        } else {
+            family.let_go();
         }
         let mut result = json!({
             "command": command,
@@ -143,11 +124,11 @@ impl Shell {
 
 /// Writes what the person types, on a thread of its own. A program that doesn't read would make us
 /// wait otherwise.
-fn keyboard(pty: Arc<Pty>) -> Sender<Vec<u8>> {
+fn keyboard(mut program: impl Write + Send + 'static) -> Sender<Vec<u8>> {
     let (sender, typed) = channel::<Vec<u8>>();
     thread::spawn(move || {
         for bytes in typed {
-            if (&*pty).write_all(&bytes).is_err() {
+            if program.write_all(&bytes).and_then(|()| program.flush()).is_err() {
                 return;
             }
         }
@@ -155,5 +136,5 @@ fn keyboard(pty: Arc<Pty>) -> Sender<Vec<u8>> {
     sender
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;

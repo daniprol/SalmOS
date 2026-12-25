@@ -1,6 +1,5 @@
-use std::os::unix::fs::symlink;
-
 use super::*;
+use crate::effects::links::{link_file, link_folder};
 
 fn workspace() -> (tempfile::TempDir, Workspace) {
     let folder = tempfile::tempdir().unwrap();
@@ -12,8 +11,8 @@ fn workspace() -> (tempfile::TempDir, Workspace) {
 fn paths_cannot_leave_the_workspace() {
     let (folder, workspace) = workspace();
     fs::write(folder.path().join("secret.txt"), "secret").unwrap();
-    symlink(folder.path(), workspace.root().join("up")).unwrap();
-    symlink(folder.path().join("new.txt"), workspace.root().join("dangling")).unwrap();
+    link_folder(folder.path(), workspace.root().join("up")).unwrap();
+    link_file(folder.path().join("new.txt"), workspace.root().join("dangling")).unwrap();
 
     for path in ["../secret.txt", "/etc/passwd", "a/../../secret.txt", "up/secret.txt"] {
         assert!(matches!(workspace.read(path), Err(OsError::Denied(_))), "{path}");
@@ -93,4 +92,39 @@ fn files_that_are_not_text_are_left_alone() {
     assert!(workspace.write("photo.png", "text").is_err());
     assert_eq!(fs::read(workspace.root().join("photo.png")).unwrap(), [0x89, 0xff, 0x00]);
     assert!(workspace.delete(".").is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_path_that_means_something_else_on_windows_is_refused() {
+    let (folder, workspace) = workspace();
+    fs::write(folder.path().join("secret.txt"), "secret").unwrap();
+    workspace.write("old.txt", "text").unwrap();
+    workspace.delete("old.txt").unwrap();
+    let full = folder.path().join("secret.txt").display().to_string();
+    for path in [
+        &*full,
+        &full.replace('\\', "/"),
+        r"..\secret.txt",
+        r"\\localhost\C$\Windows\win.ini",
+        "C:secret.txt",
+        "a.txt:hidden",
+        "NUL",
+        ".trash./deleted-1-old.txt",
+        "TRASH~1/deleted-1-old.txt",
+    ] {
+        assert!(workspace.read(path).is_err(), "{path}");
+        assert!(matches!(workspace.write(path, "x"), Err(OsError::Denied(_))), "{path}");
+    }
+    assert_eq!(fs::read_to_string(folder.path().join("secret.txt")).unwrap(), "secret");
+}
+
+#[test]
+fn paths_always_have_slashes() {
+    let (_folder, workspace) = workspace();
+    let change = workspace.write("a/b/c.txt", "x").unwrap().unwrap();
+    let ChangeKind::FileWritten { made_folder, .. } = change else { panic!("{change:?}") };
+    assert_eq!(made_folder.as_deref(), Some("a"));
+    assert_eq!(workspace.real("a/b/new/d.txt").as_deref(), Some("a/b/new/d.txt"));
+    assert!(!workspace.root().to_string_lossy().starts_with(r"\\?\"));
 }

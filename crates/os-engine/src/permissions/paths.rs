@@ -2,8 +2,9 @@
 //! never complete. In a command it catches only what is written there, so it helps against mistakes and
 //! not against tricks.
 
-/// Folders and files with keys, passwords or a history of what was typed.
-const PRIVATE: [&str; 29] = [
+/// Folders and files with keys, passwords or a history of what was typed. Those of Windows have no
+/// dot in front.
+const PRIVATE: [&str; 40] = [
     ".aws",
     ".azure",
     ".bash_history",
@@ -16,6 +17,7 @@ const PRIVATE: [&str; 29] = [
     ".gnupg",
     ".kube",
     ".local/share/keyrings",
+    ".local/share/salmos",
     ".config/gcloud",
     ".config/gh",
     ".mozilla",
@@ -27,11 +29,21 @@ const PRIVATE: [&str; 29] = [
     ".salmos",
     ".ssh",
     ".zsh_history",
+    "_netrc",
+    "appdata/local/salmos",
+    "consolehost_history.txt",
     "credentials.json",
+    "google/chrome",
     "id_ecdsa",
     "id_ed25519",
     "id_rsa",
     "keychains",
+    "localappdata/salmos",
+    "microsoft/credentials",
+    "microsoft/edge",
+    "microsoft/protect",
+    "microsoft/vault",
+    "roaming/gnupg",
     "shadow",
 ];
 const PRIVATE_ENDINGS: [&str; 7] = [".env", ".kdbx", ".key", ".keystore", ".p12", ".pem", ".pfx"];
@@ -77,6 +89,9 @@ mod tests {
             ".config/gh/hosts.yml",
             ".salmos/salmos.db",
             "Library/Keychains/login",
+            r"C:\Users\ana\AppData\Roaming\Microsoft\Credentials\1",
+            r"C:\Users\ana\AppData\Local\SalmOS\salmos.db",
+            r"C:\x\PSReadLine\ConsoleHost_history.txt",
         ] {
             assert!(is_private(path), "{path}");
         }
@@ -94,6 +109,8 @@ mod tests {
             "A=.env; cat $A",
             "python3 -c \"open('/home/dani/.netrc')\"",
             "scp me@a:.ssh/x .",
+            r"cat $env:APPDATA\Microsoft\Protect\key",
+            r"cat $env:LOCALAPPDATA\SalmOS\salmos.db",
         ] {
             assert!(names_private(command), "{command}");
         }
