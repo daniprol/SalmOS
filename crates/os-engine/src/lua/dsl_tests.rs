@@ -76,6 +76,14 @@ fn every_widget_can_be_built() {
         json!({ "type": "diff", "lines": [{ "kind": "added", "text": "a", "number": 3 }] }),
     );
     assert_widget(
+        "Steps { id = 's', selected_index = 2, follow = true, items = {
+            { stage = 'done', label = 'Read a.txt', detail = '2 s' },
+            { stage = 'working', label = 'Tests', depth = 1 } } }",
+        json!({ "type": "steps", "id": "s", "selected_index": 1, "follow": true, "items": [
+            { "stage": "done", "label": "Read a.txt", "detail": "2 s" },
+            { "stage": "working", "label": "Tests", "depth": 1 }] }),
+    );
+    assert_widget(
         "BitmapBox { w = 2, h = 1, pixels = { 0, 0xFFFFFF } }",
         json!({ "type": "bitmap_box", "w": 2, "h": 1, "pixels": [0, 0xFFFFFF] }),
     );
@@ -191,6 +199,15 @@ fn mistakes_are_explained() {
         (
             "List { id = 'l', items = {}, selected_index = 0 }",
             "`selected_index` must be a whole number from 1 up, not 0",
+        ),
+        (
+            "Steps { id = 's', items = { { stage = 'ready', label = 'a' } } }",
+            "Steps \"s\" is wrong: `items` has a wrong item 1: it has the field `stage`, which must be \
+             one of waiting, working, paused, asking, done, stopped, failed, not the text \"ready\"",
+        ),
+        (
+            "Steps { id = 's', items = { { label = 'a' } } }",
+            "Steps \"s\" is wrong: `items` has a wrong item 1: it needs the field `stage`",
         ),
         ("Row { 'hi' }", "Row is wrong: its children must be widgets, not the text \"hi\""),
         ("Row { Separator }", "not a function (are the brackets missing?)"),

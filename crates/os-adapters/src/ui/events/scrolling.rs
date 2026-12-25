@@ -7,7 +7,7 @@ use super::terminal::part_of;
 use super::{Controller, Key, Scene, find};
 use crate::ui::hit::{BarPart, scroll_at};
 use crate::ui::layout::{Parts, Placed, ScrollArea};
-use crate::ui::view_state::{SCROLL_END, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{SCROLL_END, ViewState, WINDOW_BODY, WidgetKey};
 
 /// How far one press of an arrow goes.
 const STEP: i32 = 22;
@@ -26,8 +26,10 @@ impl Controller {
             self.view.scroll.remove(&find::placed_key(placed));
         }
         let Some(focus) = &self.view.focus else { return };
-        // A terminal follows its end until somebody scrolls.
-        if part_of(scene, focus).is_some() {
+        // A terminal follows its end until somebody scrolls, and so do steps.
+        let is_steps =
+            matches!(find::node(scene.desktop, focus), Some(UiNode::Steps { follow: true, .. }));
+        if is_steps || part_of(scene, focus).is_some() {
             return;
         }
         let area = area_of(scene, focus);
@@ -53,11 +55,7 @@ impl Controller {
         if self.view.focus.as_ref() == Some(&key) {
             self.view.caret.scrolled_away = true;
         }
-        let can_follow = match placed.parts {
-            Parts::Scroll(_) | Parts::Terminal(_) => true,
-            Parts::AgentBox(_) => self.view.agent_box.is_grown,
-            _ => false,
-        };
+        let can_follow = follows_end(placed) || is_talk(placed, &self.view);
         let follows = can_follow && offset >= area.max;
         let offset = if follows { SCROLL_END } else { offset.clamp(0, area.max) };
         self.view.scroll.insert(key, offset);
@@ -120,6 +118,16 @@ impl Controller {
         };
         self.scroll_to(body, offset, scene);
     }
+}
+
+/// Whether it stays at its end when its content grows.
+fn follows_end(placed: &Placed) -> bool {
+    matches!(placed.parts, Parts::Scroll(_) | Parts::Terminal(_))
+        || matches!(*placed.node, UiNode::Steps { follow: true, .. })
+}
+
+fn is_talk(placed: &Placed, view: &ViewState) -> bool {
+    matches!(placed.parts, Parts::AgentBox(_)) && view.agent_box.is_grown
 }
 
 pub(super) fn area_of<'s>(scene: Scene<'s>, key: &WidgetKey) -> Option<&'s ScrollArea> {

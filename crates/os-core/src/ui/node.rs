@@ -93,6 +93,7 @@ impl UiNode {
             | UiNode::Menu { id, .. }
             | UiNode::List { id, .. }
             | UiNode::Table { id, .. }
+            | UiNode::Steps { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
             _ => None,
         }
