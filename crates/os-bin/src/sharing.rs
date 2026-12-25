@@ -1,11 +1,10 @@
 //! `--server`: lets people on other computers see or use this desktop.
 
-use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
-use os_adapters::net::{DesktopServer, Wake};
+use os_adapters::net::{DesktopServer, People, Wake};
 use os_core::{Desktop, Message, OsError};
 
 pub struct Sharing {
@@ -13,7 +12,7 @@ pub struct Sharing {
     viewer_token: String,
     editor_token: String,
     /// Who was here the last time that somebody asked for [`Sharing::news`].
-    names: BTreeSet<String>,
+    people: People,
 }
 
 impl Sharing {
@@ -21,7 +20,7 @@ impl Sharing {
     pub fn start(address: &str) -> Result<Self, OsError> {
         let (viewer_token, editor_token) = (random_token()?, random_token()?);
         let server = DesktopServer::start(address, &viewer_token, &editor_token)?;
-        Ok(Sharing { server, viewer_token, editor_token, names: BTreeSet::new() })
+        Ok(Sharing { server, viewer_token, editor_token, people: People::new() })
     }
 
     /// The two links, with an explanation. Whoever has one can use it, so show them only here.
@@ -51,12 +50,19 @@ impl Sharing {
 
     /// One line for everybody who came or left since the last time.
     pub fn news(&mut self) -> Vec<String> {
-        let names: BTreeSet<String> = self.server.people().into_keys().collect();
-        let came = names.difference(&self.names).map(|name| format!("{name} is here"));
-        let left = self.names.difference(&names).map(|name| format!("{name} left"));
-        let news = came.chain(left).collect();
-        self.names = names;
+        let people = self.server.people();
+        let came = people.keys().filter(|name| !self.people.contains_key(*name));
+        let left = self.people.keys().filter(|name| !people.contains_key(*name));
+        let news = came.map(|name| format!("{name} is here"));
+        let news = news.chain(left.map(|name| format!("{name} left"))).collect();
+        self.people = people;
         news
+    }
+
+    /// The remote people, and the window that each of them looks at, as of the last news.
+    #[cfg(feature = "gui")]
+    pub fn people(&self) -> &People {
+        &self.people
     }
 }
 

@@ -1,10 +1,12 @@
 //! This computer's desktop in a window, shared with others when `--server` is given.
 
+use os_adapters::net::People;
 use os_adapters::window::{DesktopWindow, UiEvent, WindowOptions};
 use os_core::{Desktop, Message, OsError};
 use os_engine::runtime::Runtime;
 
 use crate::options::Options;
+use crate::people::show_people;
 use crate::sharing::Sharing;
 use crate::{brains, start};
 
@@ -18,7 +20,7 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let _lock = start::lock_data(options)?;
     let runtime = start::start_runtime(options, &themes, brain)?;
 
-    let mut computer = Computer { runtime, sharing, shown_version: None };
+    let mut computer = Computer { runtime, sharing, shown: None };
     computer.runtime.on_wake(window.waker());
     if let Some(sharing) = &computer.sharing {
         println!("{}", sharing.invitation());
@@ -27,7 +29,7 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     window.run(themes, move |event| computer.step(event))
 }
 
-/// A window with the usual size.
+/// A window that is as large as the screen suggests.
 pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsError> {
     let (width, height) = start::DESKTOP_SIZE;
     let (width, height, scale) = (width as u32, height as u32, options.scale);
@@ -40,8 +42,8 @@ pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsE
 struct Computer {
     runtime: Runtime,
     sharing: Option<Sharing>,
-    /// The version of the desktop that is on the screen.
-    shown_version: Option<u64>,
+    /// The version of the desktop that is on the screen, and the remote people there.
+    shown: Option<(u64, People)>,
 }
 
 impl Computer {
@@ -59,13 +61,16 @@ impl Computer {
             let messages = sharing.received();
             messages.into_iter().for_each(|message| self.dispatch(message));
         }
-        if self.shown_version == Some(self.runtime.version()) {
+        let people = self.sharing.as_ref().map(|it| it.people().clone()).unwrap_or_default();
+        let now = Some((self.runtime.version(), people));
+        if self.shown == now {
             return Ok(None);
         }
-        let desktop = self.runtime.desktop();
-        self.shown_version = Some(self.runtime.version());
+        self.shown = now;
+        let mut desktop = self.runtime.desktop();
         if let Some(sharing) = &mut self.sharing {
             sharing.publish(&desktop)?;
+            show_people(&mut desktop, sharing.people());
         }
         Ok(Some(desktop))
     }

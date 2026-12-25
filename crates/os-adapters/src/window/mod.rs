@@ -25,7 +25,8 @@ use screen::Screen;
 
 pub struct WindowOptions {
     pub title: String,
-    /// The size of the desktop in logical pixels. A smaller screen makes it smaller.
+    /// The least size of the desktop in logical pixels. The window opens on most of the screen,
+    /// so it is larger there, and only smaller when the screen is.
     pub width: u32,
     pub height: u32,
     /// How many real pixels wide a logical pixel is. `None` chooses what suits the screen.

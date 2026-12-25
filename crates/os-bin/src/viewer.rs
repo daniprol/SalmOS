@@ -6,6 +6,7 @@ use os_adapters::window::UiEvent;
 use os_core::OsError;
 
 use crate::options::Options;
+use crate::people::show_people;
 use crate::{local, start};
 
 pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
@@ -31,6 +32,7 @@ pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
             looking_at = desktop.focused.clone();
             remote.look_at(looking_at.clone())?;
         }
+        show_people(&mut desktop, remote.people());
         if let Some(theme) = &theme {
             desktop.theme = theme.clone();
         }
