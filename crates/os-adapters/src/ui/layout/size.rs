@@ -5,15 +5,12 @@ use std::ops::Range;
 use os_core::theme::Primary;
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
+use super::fit::{heights, row_sizes, split_widths, total};
 use super::window::window_height;
 use crate::ui::font::{Face, text_width, wrap};
 use crate::ui::rect::Rect;
 use crate::ui::themes::is_smooth;
 
-/// A widget that grows is never less high than this, however little space there is.
-const MIN_TALL: i32 = 20;
-/// The least width for a widget that takes the space the others leave.
-const MIN_WIDE: i32 = 24;
 /// Pictures and gaps larger than this are mistakes.
 const MAX_PICTURE: u32 = 4096;
 const MAX_GAP: u16 = 256;
@@ -127,6 +124,12 @@ pub fn tab_page(tabs: Rect, theme: &Theme) -> Rect {
     }
 }
 
+/// The width of a page when the tabs have `width`, and the height that is not for the page.
+pub fn tab_page_space(width: i32, theme: &Theme) -> (i32, i32) {
+    let page = tab_page(Rect::new(0, 0, width, 0), theme);
+    (page.w, page.y + if is_smooth(theme) { 0 } else { i32::from(theme.pad) })
+}
+
 pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) -> Vec<Range<usize>> {
     let (face, scale) = text_look(theme, style);
     let margin = if style == TextStyle::Error { 8 } else { 0 };
@@ -183,9 +186,8 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             Size { w: widest(face, options) + control_h + 12, h: control_h }
         }
         UiNode::Tabs { children, .. } => {
-            let page = tab_page(Rect::new(0, 0, width, 0), theme);
-            let below = if is_smooth(theme) { 0 } else { pad };
-            full_width(page.y + below + stacked(children, page.w))
+            let (page_w, around) = tab_page_space(width, theme);
+            full_width(around + stacked(children, page_w))
         }
         UiNode::Group { children, .. } => {
             full_width(group_top(theme) + stacked(children, width - pad * 2) + pad + 1)
@@ -219,65 +221,4 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Permission { .. } => Size { w: 0, h: 0 },
     }
-}
-
-/// The lengths of things in a line, with a gap between them.
-pub fn total(lengths: &[i32], gap: i32) -> i32 {
-    lengths.iter().sum::<i32>() + gap * (lengths.len() as i32 - 1).max(0)
-}
-
-/// The natural heights of stacked widgets.
-pub fn heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> {
-    children.iter().map(|child| natural_size(child, width, theme).h).collect()
-}
-
-/// The heights of stacked widgets in a space of `available` pixels: tall widgets share what is
-/// left over, or give it up when space is short.
-pub fn fitted_heights(
-    children: &[UiNode],
-    width: i32,
-    available: i32,
-    gap: i32,
-    theme: &Theme,
-) -> Vec<i32> {
-    let mut heights = heights(children, width, theme);
-    let tall = children.iter().filter(|child| is_tall(child)).count() as i32;
-    if tall > 0 {
-        let extra = (available - total(&heights, gap)) / tall;
-        for (height, _) in heights.iter_mut().zip(children).filter(|(_, child)| is_tall(child)) {
-            *height = (*height + extra).max(MIN_TALL);
-        }
-    }
-    heights
-}
-
-/// The sizes of the widgets in a row. Narrow ones keep their natural width, wide ones share
-/// what is left.
-pub fn row_sizes(children: &[UiNode], width: i32, gap: i32, theme: &Theme) -> Vec<Size> {
-    let narrow: Vec<Option<Size>> = children
-        .iter()
-        .map(|child| (!is_wide(child)).then(|| natural_size(child, width, theme)))
-        .collect();
-    let widths: Vec<_> = narrow.iter().map(|size| size.map_or(0, |size| size.w)).collect();
-    let wide = narrow.iter().filter(|size| size.is_none()).count() as i32;
-    let share = ((width - total(&widths, gap)) / wide.max(1)).max(MIN_WIDE);
-    let wide_size = |child| Size { w: share, ..natural_size(child, share, theme) };
-    children
-        .iter()
-        .zip(narrow)
-        .map(|(child, size)| size.unwrap_or_else(|| wide_size(child)))
-        .collect()
-}
-
-/// The space between the two sides of a `SplitPane`, with a line in its middle.
-pub fn split_gap(theme: &Theme) -> i32 {
-    if is_smooth(theme) { i32::from(theme.gap) * 2 + 1 } else { 5 }
-}
-
-/// The widths of the two sides of a `SplitPane`.
-pub fn split_widths(width: i32, ratio: f32, theme: &Theme) -> (i32, i32) {
-    let ratio = if ratio.is_finite() { ratio.clamp(0.0, 1.0) } else { 0.5 };
-    let room = (width - split_gap(theme)).max(0);
-    let left = (room as f32 * ratio).round() as i32;
-    (left, room - left)
 }

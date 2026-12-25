@@ -7,7 +7,7 @@ use super::shapes::{field, is_flat, outlined, raised};
 use super::smooth::{self, focus_ring, state_color};
 use super::{ink, is_focused, is_hovered, is_pressed};
 use crate::ui::canvas::Canvas;
-use crate::ui::canvas::color::Fill;
+use crate::ui::canvas::color::{Fill, mix};
 use crate::ui::font::{Face, LETTER, shorten, text_width};
 use crate::ui::layout::{Parts, Placed, key_face, tab_key_width};
 use crate::ui::rect::{Rect, centered};
@@ -47,7 +47,9 @@ pub fn button(
         }
     }
     if disabled {
-        (fill, color) = (colors.button, colors.dim);
+        // `dim` is for text on the window, and can be the color of the button itself.
+        let faded = mix(colors.button.0, colors.button_text.0, 128);
+        (fill, color) = (colors.button, Color(faded));
     }
     let pressed = !disabled && is_pressed(view, placed);
     if pressed && is_flat(theme) {
@@ -148,7 +150,9 @@ fn ghost_button(
     } else {
         canvas.dotted(placed.rect, colors.agent);
     }
-    canvas.text(x + 7, text_y, label, theme.control_font.into(), ink(theme, placed.surface));
+    let face = theme.control_font.into();
+    let label = shorten(face, label, key.x - x - 9);
+    canvas.text(x + 7, text_y, &label, face, ink(theme, placed.surface));
     key.y = y + centered(h, key.h);
     key_cap(canvas, theme, key, "Tab", 2, text_y);
 }
@@ -199,7 +203,8 @@ pub fn checkbox(
         let (mark_x, mark_y) = ((x + 3) as f32, (y + 3 - lift) as f32);
         canvas.mark(mark_x, mark_y, theme.check, theme.colors.field_text);
     }
-    canvas.text(x + 17, y + 2, label, theme.control_font.into(), color);
+    let face = theme.control_font.into();
+    canvas.text(x + 17, y + 2, &shorten(face, label, w - 17), face, color);
     if is_focused(view, placed) {
         canvas.dotted(Rect::new(x + 14, y, w - 13, h), color);
     }

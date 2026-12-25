@@ -6,6 +6,7 @@
 //! - [`rows`], [`text_area`], [`scroll`], [`popup`]: the clickable parts inside widgets.
 //! - [`screen`]: the whole desktop.
 
+mod fit;
 mod place;
 pub mod popup;
 pub mod rows;

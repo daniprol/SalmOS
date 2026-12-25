@@ -7,7 +7,7 @@ use os_core::theme::{Color, Glyph};
 use super::{is_focused, is_hovered};
 use crate::ui::canvas::Canvas;
 use crate::ui::canvas::color::{Fill, mix};
-use crate::ui::font::{Face, LETTER, text_width};
+use crate::ui::font::{Face, LETTER, shorten, text_width};
 use crate::ui::layout::{Parts, Placed};
 use crate::ui::rect::{FineRect, Rect, centered};
 use crate::ui::view_state::ViewState;
@@ -93,7 +93,8 @@ pub fn checkbox(
     if !checked || theme.line > 1 {
         box_outline(canvas, theme, square, radius, hovered);
     }
-    canvas.text(x + 17, y + 2, label, theme.body_font.into(), ink);
+    let face = theme.body_font.into();
+    canvas.text(x + 17, y + 2, &shorten(face, label, placed.rect.w - 17), face, ink);
     if is_focused(view, placed) {
         focus_ring(canvas, theme, square, radius);
     }
