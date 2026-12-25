@@ -25,6 +25,9 @@ every time.
 | `events` | The latest events |
 | `screenshot <file.png> [scale]` | A picture of the screen |
 
+With `--brain stdio` and without `--allow-permit`, the commands are a guest's. Then `screenshot` makes
+new files in the workspace only, and `patch` reads its file from there.
+
 ## Use
 
 | Command | |
