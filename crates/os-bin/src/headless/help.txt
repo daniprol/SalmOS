@@ -30,7 +30,7 @@ Agent
   ask <window> <request>             ask the agent. `desktop` is about all windows
   patch <window> <file.lua>          change a running app with Lua code
   instructions                       what a model has to know to answer as --brain stdio
-  permit [always], deny              answer the question on the screen
+  permit [always|trust], deny        answer the question on the screen
 Time
   undo, redo                         one step in the history of the whole desktop
   wait [seconds]                     until all work is done, or that long for timers,

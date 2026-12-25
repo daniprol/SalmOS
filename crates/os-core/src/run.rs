@@ -21,9 +21,12 @@ pub struct Conversation {
     /// What the person said is fine to read.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trusted: Vec<Source>,
-    /// The position in the history when YOLO began.
+    /// The number of the last event before YOLO began, also when it is over again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub yolo_from: Option<usize>,
+    pub yolo_from: Option<u64>,
+    /// Whether `os.undo_run` with this `conversation` can take back everything that its agents changed since then.
+    #[serde(default)]
+    pub can_undo_yolo: bool,
 }
 
 /// One request to an agent, and everything that came of it.

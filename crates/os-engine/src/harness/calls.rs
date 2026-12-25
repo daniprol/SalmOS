@@ -45,8 +45,14 @@ impl Runtime {
     /// rest of the answer doesn't run, because it was written for a world in which the call worked.
     /// The brain still gets a result for each call.
     pub(super) fn finish_step(&mut self, step: JournalStep, mut result: ToolResult) {
-        result.output = shorten_output(&result.output);
         let (id, call) = (step.task_id.clone(), step.call.clone());
+        let read = self.foreign_from(&call, &mut result);
+        if read.iter().any(|source| !self.harness.trusts(Some(&id), source)) {
+            // The person agreed before the agent read this, and it may want something else now.
+            self.forget_grants(&id);
+        }
+        self.learn(&id, read);
+        result.output = shorten_output(&result.output);
         let failed = !result.ok;
         let is_open = self.harness.task(&id).is_some_and(|task| {
             task.history.push((call.clone(), result.clone()));

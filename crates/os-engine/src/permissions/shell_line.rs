@@ -1,6 +1,9 @@
 //! Takes a command for `sh` apart, as far as that is possible without running it. Everything that could
 //! mean something else than it says, such as a variable or a substitution, makes the answer `None`.
 
+/// Whether the last program worked, as a number.
+const LAST_CODE: &str = "$?";
+
 /// A command as `sh` would see it.
 #[derive(Debug, Default, PartialEq)]
 pub struct Line {
@@ -30,12 +33,16 @@ impl Line {
                 ' ' | '\t' => line.end_word(&mut word),
                 '\'' | '"' => {
                     let end = rest[1..].find(letter)?;
-                    let text = &rest[1..=end];
-                    let is_plain = letter == '\'' || is_plain(text);
+                    let mut text = rest[1..=end].to_string();
+                    if letter == '"' && text.contains(LAST_CODE) {
+                        text = text.replace(LAST_CODE, "0");
+                        line.is_vague = true;
+                    }
+                    let is_plain = letter == '\'' || is_plain(&text);
                     if !is_plain || text.contains(char::is_control) {
                         return None;
                     }
-                    word.get_or_insert_default().push_str(text);
+                    word.get_or_insert_default().push_str(&text);
                     used = end + 2;
                 }
                 '|' | ';' | '&' => {
@@ -62,6 +69,16 @@ impl Line {
                     line.is_vague = true;
                 }
                 '*' | '?' | '[' | ']' => {
+                    word.get_or_insert_default().push(letter);
+                    line.is_vague = true;
+                }
+                '$' if rest.starts_with(LAST_CODE) => {
+                    word.get_or_insert_default().push('0');
+                    line.is_vague = true;
+                    used = LAST_CODE.len();
+                }
+                // Such as `HEAD~1`. At the start of a word it is the folder of somebody.
+                '~' | '^' if word.as_ref().is_some_and(|it| it.ends_with(is_letter)) => {
                     word.get_or_insert_default().push(letter);
                     line.is_vague = true;
                 }
@@ -106,6 +123,10 @@ impl Line {
         }
         format!("{}/{word}", self.folder)
     }
+}
+
+fn is_letter(letter: char) -> bool {
+    letter.is_ascii_alphanumeric()
 }
 
 /// Whether the shell takes a text in double quotes as it is.

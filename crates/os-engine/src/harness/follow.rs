@@ -6,6 +6,7 @@ use os_core::{Message, OsError};
 use serde_json::{Value, json};
 
 use super::brief;
+use super::inspect::private_note;
 use super::tools::Ran;
 use crate::effects::Request;
 use crate::runtime::Runtime;
@@ -74,6 +75,9 @@ impl Runtime {
         }
         if let Some(failure) = failure {
             return Err(failure);
+        }
+        if let Some(private) = self.private_in(&window_id) {
+            return Ok(json!({ "left_out": private_note(private) }));
         }
         let state = self.app(&window_id).map(|app| app.state_json());
         Ok(json!({ "state": state.map(|state| brief(&state)) }))

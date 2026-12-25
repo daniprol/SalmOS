@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, Command, DiffKind, DiffLine, Message, OsError, PageAction, Shortcuts, UiNode,
+    Actor, Command, DiffKind, DiffLine, Message, OsError, PageAction, Shortcuts, Source, UiNode,
 };
 
 use self::grants::Until;
@@ -32,6 +32,10 @@ pub struct Question {
     before: Vec<Option<String>>,
     /// What the person sees of the files.
     diff: Vec<DiffLine>,
+    /// What the agent has read that is not from the person.
+    foreign: Vec<Source>,
+    /// It asks only because of that.
+    is_reason: bool,
 }
 
 impl Question {
@@ -41,6 +45,8 @@ impl Question {
     }
 }
 
+/// How many things that the agent has read are in a question by name.
+const MAX_NAMED: usize = 12;
 const PRIVATE: &str = "Its name looks private. The company of your model could see what is in it.";
 
 /// What whoever asked gets to hear when the person says no.
@@ -60,7 +66,8 @@ impl Runtime {
         if message.msg_type == "os.permit" {
             // The person may have edited a file while the question was open.
             if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
-                let question = self.question(question.request, question.also);
+                let Question { request, also, foreign, is_reason, .. } = question;
+                let question = self.question(request, also, foreign, is_reason);
                 self.questions.push_front(question);
                 return Ok(());
             }
@@ -70,6 +77,12 @@ impl Runtime {
                 question.also.iter().filter_map(|it| self.single_grant(it)).collect()
             };
             self.grants.extend(grants);
+            if message.payload["trust"] == true
+                && question.can_be_trusted()
+                && let Some(run) = question.request.run()
+            {
+                self.trust(run, &question.foreign)?;
+            }
             // Now the person knows what would happen, so it is their own decision.
             question.request.actor = Actor::Human;
             question.request.code_was_patched = false;
@@ -86,15 +99,24 @@ impl Runtime {
 
     /// Puts a request before the person. An answer of the agent can overwrite several files. The
     /// person sees them all at once, and is asked once.
-    pub(crate) fn ask_person(&mut self, request: Request) {
-        let also = self.next_writes(&request);
-        let question = self.question(request, also);
+    ///
+    /// `foreign` is what the agent has read, and whether that is the only reason to ask.
+    pub(crate) fn ask_person(&mut self, request: Request, foreign: Vec<Source>, is_reason: bool) {
+        let also = self.next_writes(&request, is_reason);
+        let question = self.question(request, also, foreign, is_reason);
         self.questions.push_back(question);
     }
 
-    fn question(&mut self, request: Request, also: Vec<Request>) -> Question {
+    fn question(
+        &mut self,
+        request: Request,
+        also: Vec<Request>,
+        foreign: Vec<Source>,
+        is_reason: bool,
+    ) -> Question {
         let id = self.next_id();
-        let mut question = Question { id, request, also, before: Vec::new(), diff: Vec::new() };
+        let (before, diff) = (Vec::new(), Vec::new());
+        let mut question = Question { id, request, also, before, diff, foreign, is_reason };
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
         for (request, before) in question.requests().zip(&question.before) {
@@ -108,8 +130,9 @@ impl Runtime {
         question
     }
 
-    /// The files that the agent's answer overwrites right after `request`, as requests.
-    fn next_writes(&self, request: &Request) -> Vec<Request> {
+    /// The files that the agent's answer overwrites right after `request`, as requests. Usually a new
+    /// file needs no question, so it is not one of them.
+    fn next_writes(&self, request: &Request, with_new: bool) -> Vec<Request> {
         let Command::WriteFile { path, .. } = &request.command else { return Vec::new() };
         if request.ticket.is_none() || request.actor != agent() {
             return Vec::new();
@@ -123,8 +146,8 @@ impl Runtime {
                 break;
             }
             paths.push(path.clone());
-            // A new file needs no question.
-            if self.workspace.read(path).is_ok_and(|before| before != *content) {
+            let before = self.workspace.read(path);
+            if before.as_ref().map_or(with_new, |before| before != content) {
                 writes.push(Request { command, ..request.clone() });
             }
         }
@@ -199,9 +222,41 @@ impl Question {
             None => format!("{}?", capitalized(&what)),
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
-        let (lasting, because) = (lasting.into(), String::new());
         let run = self.request.run().unwrap_or_default().into();
-        UiNode::Permission { id, actor, run, action, because, detail, lasting, diff }
+        let read = self.what_was_read();
+        let trust = match self.foreign.as_slice() {
+            _ if !self.can_be_trusted() => String::new(),
+            [source] => format!("Allow, and trust {source} here"),
+            _ => "Allow, and trust all of these here".into(),
+        };
+        let because = match self.foreign.is_empty() {
+            true => String::new(),
+            false if self.is_reason => format!("It has read {read}, so it asks first."),
+            false => format!("It has read {read}."),
+        };
+        // A yes to everything from there is more than one to this file.
+        let lasting = if trust.is_empty() { lasting.into() } else { String::new() };
+        UiNode::Permission { id, actor, run, action, because, detail, lasting, trust, diff }
+    }
+
+    /// Only an agent has a conversation to trust something in, and the person has to see all of it.
+    fn can_be_trusted(&self) -> bool {
+        self.is_reason
+            && self.request.run().is_some()
+            && (1..=MAX_NAMED).contains(&self.foreign.len())
+    }
+
+    /// `a.example, b.example and notes.md`.
+    fn what_was_read(&self) -> String {
+        let mut names: Vec<String> = self.foreign.iter().map(Source::to_string).collect();
+        names.dedup();
+        if names.len() > MAX_NAMED {
+            let more = names.len() - 1;
+            names.truncate(1);
+            names.push(format!("{more} other things that are not from you"));
+        }
+        let last = names.pop().unwrap_or_default();
+        if names.is_empty() { last } else { format!("{} and {last}", names.join(", ")) }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -234,7 +289,9 @@ impl Question {
                 (format!("delete {path}"), "It goes to the trash. Undo brings it back.".into())
             }
             Command::WriteFile { .. } if !self.also.is_empty() => {
-                let what = format!("overwrite {} files", self.also.len() + 1);
+                let is_new = self.before.iter().any(Option::is_none);
+                let verb = if is_new { "write" } else { "overwrite" };
+                let what = format!("{verb} {} files", self.also.len() + 1);
                 (what, "Undo brings the old versions back.".into())
             }
             Command::WriteFile { path, .. } if self.before == [None] => {
@@ -349,8 +406,16 @@ mod tests {
                 step: None,
                 ticket: None,
             };
-            let question =
-                Question { id: 1, request, also: Vec::new(), before: Vec::new(), diff: Vec::new() };
+            let (also, before, diff) = (Vec::new(), Vec::new(), Vec::new());
+            let question = Question {
+                id: 1,
+                request,
+                also,
+                before,
+                diff,
+                foreign: Vec::new(),
+                is_reason: true,
+            };
             let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);

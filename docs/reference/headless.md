@@ -80,7 +80,7 @@ salmos --headless --brain demo --run 'key ctrl+k' --run 'write make a timer' --r
 | `ask <window> <request>` | Ask the agent. `desktop` is about all windows |
 | `patch <window> <file.lua>` | [Change a running app](../apps/patches.md) with Lua code |
 | `instructions` | What a model has to know to [answer for `--brain stdio`](../agents/programs.md#as-the-model) |
-| `permit`, `permit always`, `deny` | Answer the question on the screen. `always` is its third button |
+| `permit`, `permit always`, `permit trust`, `deny` | Answer the question on the screen. `always` and `trust` are its other buttons |
 
 ## Time
 

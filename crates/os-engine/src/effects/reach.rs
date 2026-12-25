@@ -1,14 +1,18 @@
 //! Which files a command is about, for the rules in [`crate::permissions`]. This looks at the disk,
 //! because a link can give a private file a harmless name.
 
-use os_core::Command;
+use os_core::{Change, Command, OsError};
+use serde_json::json;
 
-use super::Request;
 use super::workspace::Workspace;
+use super::{Request, copies};
 use crate::permissions::Reach;
 use crate::permissions::commands::{Place, only_reads};
 use crate::permissions::paths::{is_hidden, is_private, names_private};
 use crate::runtime::Runtime;
+
+/// The name of `opened_private` among the store's values.
+const OPENED: &str = "opened_private";
 
 impl Workspace {
     pub fn reach(&self, command: &Command) -> Reach {
@@ -65,12 +69,76 @@ impl Runtime {
         })
     }
 
+    /// A window gets something private. Nobody but the person sees more of it than they allow.
     pub(super) fn remember_private(&mut self, request: &Request) {
-        if request.ticket.is_none()
-            && let Some(path) = private_read(&self.workspace, &request.command)
-        {
-            self.opened_private.insert((request.window_id.clone(), path.into()));
+        let private = match &request.command {
+            _ if request.ticket.is_some() => return,
+            Command::RunShell { command, .. } if names_private(command) => command,
+            command => match private_read(&self.workspace, command) {
+                Some(path) => path,
+                None => return,
+            },
+        };
+        let is_new = self.opened_private.insert((request.window_id.clone(), private.into()));
+        if is_new {
+            self.save_opened();
         }
+    }
+
+    pub(crate) fn load_opened(&mut self) -> Result<(), OsError> {
+        let saved = self.store.value(OPENED)?;
+        self.opened_private =
+            saved.and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
+        Ok(())
+    }
+
+    fn save_opened(&mut self) {
+        if let Err(error) = self.store.set_value(OPENED, &json!(self.opened_private)) {
+            self.show_error("", error.to_string());
+        }
+    }
+
+    /// A new window has the id of an older one.
+    pub(crate) fn forget_opened(&mut self, window_id: &str) {
+        let before = self.opened_private.len();
+        self.opened_private.retain(|(id, _)| id != window_id);
+        if self.opened_private.len() < before {
+            self.save_opened();
+        }
+    }
+
+    /// The private file that a window shows, or the command that named it. The window is about
+    /// something else when neither of them is in it any more.
+    pub(crate) fn private_in(&self, window_id: &str) -> Option<&str> {
+        let mut opened = self.opened_private.iter().filter(|(id, _)| id == window_id).peekable();
+        opened.peek()?;
+        let state = self.app(window_id)?.state_json().to_string();
+        let is_there = |(_, private): &&(String, String)| {
+            state.contains(json!(private).to_string().trim_matches('"'))
+        };
+        opened.find(is_there).map(|(_, private)| private.as_str())
+    }
+
+    /// The changes of a part of the history that whoever asks may read.
+    pub(super) fn without_private(
+        &mut self,
+        request: &Request,
+        changes: Vec<Change>,
+    ) -> Vec<Change> {
+        let is_private_change = |change: &Change| {
+            let paths = copies::paths(&change.kind);
+            paths.iter().any(|path| is_private(path))
+        };
+        if request.is_for_person() != Some(true) {
+            return changes.into_iter().filter(|change| !is_private_change(change)).collect();
+        }
+        for path in changes.iter().flat_map(|change| copies::paths(&change.kind)) {
+            if is_private(path) {
+                self.opened_private.insert((request.window_id.clone(), path.clone()));
+            }
+        }
+        self.save_opened();
+        changes
     }
 }
 
