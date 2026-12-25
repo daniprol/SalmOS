@@ -36,6 +36,14 @@ pub const APPS: [&str; 9] = [
     "showcase",
 ];
 
+/// The other pictures.
+const THINGS: [&str; 7] = ["salmon", "folder", "document", "picture", "trash", "info", "warning"];
+
+/// True for the names that have a picture with colors, and not only lines.
+pub fn is_picture(name: &str) -> bool {
+    APPS.contains(&name) || THINGS.contains(&name)
+}
+
 fn layers(name: &str) -> &'static [Layer] {
     match name {
         "files" | "folder" => &[

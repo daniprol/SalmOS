@@ -2,26 +2,35 @@
 
 use std::ops::Range;
 
-use os_core::theme::Primary;
-use os_core::{ButtonKind, TextStyle, Theme, UiNode};
+use os_core::{ButtonKind, TextStyle, UiNode};
+use os_look::Theme;
+use os_look::widgets::{DESK_ICON_H, DESK_ICON_W, tab_boxes};
 
 use super::content::window_height;
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
 use super::grid::grid_cell;
 use super::preview::preview_size;
+use super::rows::{list_edge, radio_pitch};
 use super::slider::SLIDER_H;
-use crate::ui::font::{Face, text_width, wrap};
-use crate::ui::rect::Rect;
-use crate::ui::themes::is_smooth;
+use super::text_area::Lettering;
+use crate::ui::font::{Font, text_width, wrap};
+use crate::ui::rect::{Rect, px};
 
 /// Pictures and gaps larger than this are mistakes.
 const MAX_PICTURE: u32 = 4096;
 const MAX_GAP: u16 = 256;
-/// Buttons with a picture instead of a label.
-const ICON_BUTTON_W: i32 = 20;
-/// Beside the label of a button without a frame.
-pub const PLAIN_MARGIN: i32 = 4;
+/// Before and after the label of a plain button.
+pub const PLAIN_MARGIN: i32 = 8;
+/// Around the words of an error.
+const ERROR_MARGIN: (i32, i32) = (12, 7);
+/// The picture of an `Icon` without a name.
+const LOGO: i32 = 48;
+/// The least height of a log, and of a terminal.
+const SCROLL_H: i32 = 96;
+const TERMINAL_H: i32 = 160;
+/// A height with room for everything, to measure frames.
+const ANY_H: i32 = 4000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
@@ -75,157 +84,134 @@ pub fn is_tall(node: &UiNode) -> bool {
     }
 }
 
-pub fn tab_height(theme: &Theme) -> i32 {
-    i32::from(theme.row_h) + 5
-}
-
+/// The bar with the menus of a window.
 pub fn bar_height(theme: &Theme) -> i32 {
-    i32::from(theme.row_h) + 4
+    px(theme.control_h.max(24.0))
 }
 
 /// The height of one row in a list or table. Never 0, so that it can divide.
 pub fn row_height(theme: &Theme) -> i32 {
-    i32::from(theme.row_h).max(1)
-}
-
-/// The height of one line of text. Never 0 either.
-pub fn line_height(theme: &Theme) -> i32 {
-    i32::from(theme.line_h).max(1)
+    px(theme.row_h).max(1)
 }
 
 pub fn gap_or_default(gap: Option<u16>, theme: &Theme) -> i32 {
-    gap.map_or(i32::from(theme.gap), |gap| i32::from(gap.min(MAX_GAP)))
+    gap.map_or(px(theme.gap), |gap| i32::from(gap.min(MAX_GAP)))
 }
 
-/// The font of a text style, and how many times larger it is drawn.
-pub fn text_look(theme: &Theme, style: TextStyle) -> (Face, i32) {
-    match (style, is_smooth(theme)) {
-        (TextStyle::Heading, false) => (Face::Strong, 2),
-        (TextStyle::Heading, true) => (Face::SansBold, 2),
-        (TextStyle::Mono, false) => (Face::Mono, 1),
-        (TextStyle::Mono, true) => (Face::SansMono, 1),
-        _ => (theme.body_font.into(), 1),
+pub fn text_font(theme: &Theme, style: TextStyle) -> Font {
+    match style {
+        TextStyle::Heading => theme.heading,
+        TextStyle::Mono => theme.mono,
+        TextStyle::Normal | TextStyle::Dim | TextStyle::Error => theme.body,
     }
 }
 
-/// The font on keys, such as `Tab` on a suggestion.
-pub fn key_face(theme: &Theme) -> Face {
-    if is_smooth(theme) { Face::SansBold } else { Face::Thin }
+/// The height of one line of text. Never 0 either.
+pub fn line_height(theme: &Theme, style: TextStyle) -> i32 {
+    px(theme.line_of(text_font(theme, style))).max(1)
 }
 
-/// The width of the `Tab` key on a suggestion.
-pub fn tab_key_width(theme: &Theme) -> i32 {
-    text_width(key_face(theme), "Tab") + if is_smooth(theme) { 3 } else { 2 }
+/// The words of an error are in a box. The others have nothing around them.
+pub fn text_margin(style: TextStyle) -> (i32, i32) {
+    if style == TextStyle::Error { ERROR_MARGIN } else { (0, 0) }
 }
 
-/// Where the content of a `Group` starts. Smooth themes have the label above the frame.
-pub fn group_top(theme: &Theme) -> i32 {
-    12 + if is_smooth(theme) { i32::from(theme.pad) + 2 } else { 0 }
+pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) -> Vec<Range<usize>> {
+    wrap(text_font(theme, style), content, width - text_margin(style).0 * 2)
 }
 
-/// The page below the tabs. Smooth themes have no frame around it.
-pub fn tab_page(tabs: Rect, theme: &Theme) -> Rect {
-    let (tab_h, pad) = (tab_height(theme), i32::from(theme.pad));
-    let Rect { x, y, w, h } = tabs;
-    if is_smooth(theme) {
-        Rect::new(x, y + tab_h + pad, w, h - tab_h - pad)
-    } else {
-        Rect::new(x, y + tab_h, w, h - tab_h).inset(pad)
-    }
+/// The room inside of a `Group`.
+pub fn group_inside(group: Rect, theme: &Theme) -> Rect {
+    theme.group_inside(group.into()).into()
+}
+
+/// The labels of tabs, and the room for their page.
+pub fn tab_parts(tabs: Rect, labels: &[String], theme: &Theme) -> (Vec<Rect>, Rect) {
+    let (boxes, page) = tab_boxes(theme, tabs.into(), labels);
+    (boxes.into_iter().map(Rect::from).collect(), page.into())
 }
 
 /// The width of a page when the tabs have `width`, and the height that is not for the page.
 pub fn tab_page_space(width: i32, theme: &Theme) -> (i32, i32) {
-    let page = tab_page(Rect::new(0, 0, width, 0), theme);
-    (page.w, page.y + if is_smooth(theme) { 0 } else { i32::from(theme.pad) })
+    let (_, page) = tab_parts(Rect::new(0, 0, width, ANY_H), &["A".into()], theme);
+    (page.w, ANY_H - page.h)
 }
 
-pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) -> Vec<Range<usize>> {
-    let (face, scale) = text_look(theme, style);
-    let margin = if style == TextStyle::Error { 8 } else { 0 };
-    wrap(face, content, (width - margin) / scale)
-}
-
-fn widest(face: Face, texts: &[String]) -> i32 {
-    texts.iter().map(|text| text_width(face, text)).max().unwrap_or(0)
+fn widest(font: Font, texts: &[String]) -> i32 {
+    texts.iter().map(|text| text_width(font, text)).max().unwrap_or(0)
 }
 
 /// The size of a widget when `width` pixels are available.
 pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
-    let face = Face::from(theme.control_font);
-    let control_h = i32::from(theme.control_h);
-    let pad = i32::from(theme.pad);
-    let (row_h, line_h) = (row_height(theme), line_height(theme));
+    let control_h = px(theme.control_h);
     let full_width = |h| Size { w: width, h };
-    let stacked = |children, width| total(&heights(children, width, theme), i32::from(theme.gap));
+    let stacked = |children, width| total(&heights(children, width, theme), px(theme.gap));
     match node {
         UiNode::Text { content, style, .. } => {
-            let (_, scale) = text_look(theme, *style);
             let lines = text_lines(theme, content, *style, width).len() as i32;
-            // Without the space below the last line.
-            full_width(lines * line_h * scale - (scale + 1) - (line_h - 11))
+            full_width(lines * line_height(theme, *style) + text_margin(*style).1 * 2)
         }
         UiNode::Flow { children } => full_width(flow(children, width, theme).height),
         UiNode::Link { .. } => {
             let flowed = flow(std::slice::from_ref(node), width, theme);
             Size { w: flowed.width, h: flowed.height }
         }
-        UiNode::Button { label, icon: Some(_), .. } if label.is_empty() => {
-            Size { w: ICON_BUTTON_W, h: control_h }
+        UiNode::Button { label, icon, kind, .. } => button_size(label, icon.is_some(), *kind, theme),
+        UiNode::Input { rows, plain, style, .. } if *rows > 1 || *plain => {
+            let look = Lettering::of_input(theme, *style, *plain);
+            full_width(look.height(i32::from(*rows).max(1)))
         }
-        UiNode::Button { label, kind, .. } => {
-            let label_w = text_width(face, label);
-            match kind {
-                ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
-                ButtonKind::Fix => Size { w: label_w + 11, h: 13 },
-                ButtonKind::Ghost => Size { w: label_w + 18 + tab_key_width(theme), h: control_h },
-                _ => {
-                    let has_ring = *kind == ButtonKind::Primary && theme.primary == Primary::Ring;
-                    let ring = if has_ring { 6 } else { 0 };
-                    Size { w: (label_w + 18).max(38) + ring, h: control_h + ring }
-                }
-            }
-        }
-        UiNode::Input { rows, style, .. } if *rows > 1 => {
-            full_width(i32::from(*rows) * line_h * text_look(theme, *style).1 + 7)
-        }
-        // Room for the larger letters.
-        UiNode::Input { style: TextStyle::Heading, .. } => full_width(control_h.max(22)),
         UiNode::Input { .. } => full_width(control_h),
-        UiNode::Checkbox { label, .. } => Size { w: 17 + text_width(face, label), h: 12 },
+        UiNode::Checkbox { label, .. } => Size {
+            w: px(theme.check_w(label)) + 1,
+            h: px(theme.check).max(line_height(theme, TextStyle::Normal)),
+        },
         UiNode::Radio { options, .. } => {
-            Size { w: 17 + widest(face, options), h: (options.len() as i32 * 14 - 2).max(0) }
+            let widths = options.iter().map(|option| px(theme.check_w(option)) + 1);
+            let line_h = px(theme.check).max(line_height(theme, TextStyle::Normal));
+            let pitch = radio_pitch(theme);
+            let h = (options.len() as i32 * pitch - (pitch - line_h)).max(0);
+            Size { w: widths.max().unwrap_or(0), h }
         }
-        UiNode::List { items, .. } => full_width(items.len() as i32 * row_h + 4),
-        UiNode::Table { rows, .. } => full_width((rows.len() as i32 + 1) * row_h + 7),
+        UiNode::List { items, .. } => {
+            full_width(items.len() as i32 * row_height(theme) + list_edge(theme) * 2)
+        }
+        UiNode::Table { rows, .. } => {
+            let rows_h = rows.len() as i32 * row_height(theme);
+            full_width(px(theme.head_h()) + rows_h + list_edge(theme) * 2)
+        }
         UiNode::Slider { .. } => full_width(SLIDER_H),
-        UiNode::Progress { .. } => full_width(12),
+        UiNode::Progress { .. } => full_width(px(theme.progress_h())),
         UiNode::BitmapBox { w, h, .. } => {
-            Size { w: (*w).min(MAX_PICTURE) as i32 + 4, h: (*h).min(MAX_PICTURE) as i32 + 4 }
+            Size { w: (*w).min(MAX_PICTURE) as i32 + 2, h: (*h).min(MAX_PICTURE) as i32 + 2 }
         }
         UiNode::Menu { label, .. } => {
-            Size { w: text_width(face, label) + 12, h: bar_height(theme) }
+            Size { w: text_width(theme.body, label) + 20, h: bar_height(theme) }
         }
         UiNode::Select { options, .. } => {
-            Size { w: widest(face, options) + control_h + 12, h: control_h }
+            let longest = options.iter().map(|option| px(theme.select_w(option)));
+            Size { w: longest.max().unwrap_or(0).max(64), h: control_h }
         }
         UiNode::Tabs { children, .. } => {
             let (page_w, around) = tab_page_space(width, theme);
             full_width(around + stacked(children, page_w))
         }
         UiNode::Group { children, .. } => {
-            full_width(group_top(theme) + stacked(children, width - pad * 2) + pad + 1)
+            let inside = group_inside(Rect::new(0, 0, width, ANY_H), theme);
+            full_width(ANY_H - inside.h + stacked(children, inside.w))
         }
-        UiNode::Scroll { .. } => full_width(48),
+        UiNode::Scroll { .. } => full_width(SCROLL_H),
+        UiNode::Icon { label, .. } if label.is_empty() => Size { w: LOGO, h: LOGO },
         UiNode::Icon { label, .. } => {
-            Size { w: (text_width(theme.body_font.into(), label) + 6).max(34), h: 29 }
+            let w = widest(theme.body, std::slice::from_ref(label)) + 12;
+            Size { w: w.clamp(px(DESK_ICON_W), 160), h: px(DESK_ICON_H) }
         }
         UiNode::Window { h, .. } => {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
         }
-        UiNode::Separator => full_width(3),
-        UiNode::Terminal { .. } => full_width(48),
-        UiNode::Preview { label, .. } => preview_size(label, theme),
+        UiNode::Separator => full_width(px(theme.line_w()).max(2)),
+        UiNode::Terminal { .. } => full_width(TERMINAL_H),
+        UiNode::Preview { label, .. } => preview_size(label, width, theme),
         UiNode::Grid { cols, gap, children } => {
             let gap = gap_or_default(*gap, theme);
             let (cell_w, cell_h) = grid_cell(children, *cols, width, gap, theme);
@@ -254,5 +240,24 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             Size { w, h: sizes.iter().map(|size| size.h).max().unwrap_or(0) }
         }
         UiNode::Permission { .. } => Size { w: 0, h: 0 },
+    }
+}
+
+fn button_size(label: &str, has_icon: bool, kind: ButtonKind, theme: &Theme) -> Size {
+    let control_h = px(theme.control_h);
+    let icon_w = if has_icon { theme.icon + 6.0 } else { 0.0 };
+    let label_w = text_width(theme.control, &theme.caps(label)) + px(icon_w);
+    match kind {
+        ButtonKind::Fix => Size { w: px(theme.fix_w(label)), h: px(theme.fix_h()) },
+        _ if label.is_empty() && has_icon => {
+            let side = px(theme.tool_size());
+            Size { w: side, h: side }
+        }
+        ButtonKind::Ghost => {
+            let key_w = px(theme.key_w("Tab"));
+            Size { w: label_w + 22 + 24 + key_w, h: control_h }
+        }
+        ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
+        _ => Size { w: px(theme.button_w(label, has_icon)), h: control_h },
     }
 }

@@ -1,7 +1,10 @@
 //! The layout of the whole desktop: icons, windows, the taskbar, the agent box and the permission
 //! question.
 
-use os_core::{Desktop, Theme, UiNode};
+use os_core::{Desktop, UiNode};
+use os_look::Theme;
+use os_look::theme::Bar;
+use os_look::widgets::{DESK_ICON_H, DESK_ICON_W};
 
 use super::agent_box::agent_box;
 use super::content::window_height;
@@ -9,16 +12,16 @@ use super::permission::permission;
 use super::place::{Inside, Placer};
 use super::popup::{Popup, popup_of};
 use super::size::natural_size;
-use super::taskbar::{taskbar, work_area};
+use super::taskbar::{dock, taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
 use super::window::split_content;
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
-use crate::ui::rect::{Rect, centered};
+use crate::ui::rect::{Rect, px};
 use crate::ui::view_state::ViewState;
 
 /// For a window that does not say how wide it is.
-const WINDOW_W: i32 = 320;
+const WINDOW_W: i32 = 480;
 /// Coordinates beyond this are mistakes, and would overflow.
 const FAR: i32 = 20_000;
 
@@ -34,6 +37,8 @@ pub struct ScreenLayout<'a> {
     pub suggestion: Vec<Placed<'a>>,
     /// The taskbar. The first box is the bar itself.
     pub bar: Vec<Placed<'a>>,
+    /// The apps at the bottom, in themes that have a dock. The first box is its ground.
+    pub dock: Vec<Placed<'a>>,
     /// The first box is the ground of the agent box. Empty while it is closed.
     pub agent_box: Vec<Placed<'a>>,
     /// The permission question, when there is one: a window too. It blocks everything else.
@@ -56,6 +61,7 @@ impl<'a> ScreenLayout<'a> {
             .chain(windows)
             .chain(&self.suggestion)
             .chain(&self.bar)
+            .chain(&self.dock)
             .chain(&self.agent_box)
             .chain(&self.permission)
     }
@@ -86,6 +92,7 @@ pub fn layout_desktop<'a>(
         suggestion: suggestion(desktop, &windows, theme, view, area),
         windows,
         bar: taskbar(desktop, theme, view, screen),
+        dock: dock(desktop, theme, view, screen),
         agent_box: agent_box(desktop, theme, view, screen, area),
         permission: Vec::new(),
         popup: None,
@@ -127,30 +134,32 @@ fn suggestion<'a>(
     };
     let size = natural_size(node, area.w, theme);
     let w = size.w.min(area.w);
-    let x = (frame.rect.right() - w - 10).clamp(0, area.w - w);
-    let y = (frame.rect.bottom() - size.h / 2).min(area.bottom() - size.h - 3);
+    let x = (frame.rect.right() - w - 16).clamp(0, area.w - w);
+    let y = (frame.rect.bottom() - size.h / 2).min(area.bottom() - size.h - 6);
     let mut placer = Placer::new(theme, view);
     let inside = Inside { window: id, clip: area, surface: Surface::Face };
     placer.place(node, Rect::new(x, y, w, size.h), inside);
     placer.placed
 }
 
-/// Icons fill the screen in columns from the top left.
+/// Icons fill the screen in columns from the top left. In themes with a dock they are there.
 fn icons<'a>(icons: &'a [UiNode], theme: &Theme, view: &ViewState, area: Rect) -> Vec<Placed<'a>> {
-    const TOP: i32 = 12;
-    const STEP: i32 = 42;
+    const EDGE: (i32, i32) = (10, 14);
+    if theme.bar_style == Bar::Dock {
+        return Vec::new();
+    }
     let mut placer = Placer::new(theme, view);
     let on_desktop = Inside { window: "", clip: area, surface: Surface::Desktop };
-    let sizes: Vec<_> = icons.iter().map(|icon| natural_size(icon, area.w, theme)).collect();
-    // An even width, so that all icons share the same middle.
-    let widest = sizes.iter().map(|size| size.w).max().unwrap_or(0).max(44);
-    let column_w = (widest + 1) & !1;
-    let left = (6 + centered(44, column_w)).max(1);
-    let per_column = ((area.h - TOP) / STEP).max(1);
-    for ((icon, size), index) in icons.iter().zip(sizes).zip(0..) {
-        let x = left + index / per_column * (column_w + 6) + centered(column_w, size.w);
-        let y = area.y + TOP + index % per_column * STEP;
-        placer.place(icon, Rect::new(x, y, size.w, size.h), on_desktop);
+    let (w, h) = (px(DESK_ICON_W), px(DESK_ICON_H));
+    // A little closer together when that saves a column.
+    let count = icons.len().max(1) as i32;
+    let room = area.h - EDGE.1;
+    let step = if room / count >= h - 8 { (room / count).min(h + 4) } else { h + 4 };
+    let per_column = (room / step).max(1);
+    for (icon, index) in icons.iter().zip(0..) {
+        let x = EDGE.0 + index / per_column * w;
+        let y = area.y + EDGE.1 + index % per_column * step;
+        placer.place(icon, Rect::new(x, y, w, h.min(step)), on_desktop);
     }
     placer.placed
 }
@@ -181,7 +190,7 @@ fn window_rect(node: &UiNode, theme: &Theme, view: &ViewState, area: Rect) -> Re
     let h = if wanted.h > 0 {
         wanted.h.min(FAR)
     } else {
-        window_height(node, w, theme).min((area.h - 4).max(1))
+        window_height(node, w, theme).min((area.h - 8).max(1))
     };
     Rect::new(wanted.x.clamp(-FAR, FAR), wanted.y.clamp(-FAR, FAR), w, h)
 }

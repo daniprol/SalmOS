@@ -1,13 +1,14 @@
 //! The one window that an app can't draw: the question that a person must answer.
 
-use os_core::{ButtonKind, TextStyle, Theme, UiNode};
+use os_core::{ButtonKind, IconName, TextStyle, UiNode};
+use os_look::Theme;
 
-use super::content::window_height;
 use super::place::{Inside, Placer};
-use super::size::text_lines;
-use super::text_area::editor_text_width;
-use super::{Placed, Surface, owned};
-use crate::ui::rect::{Rect, centered};
+use super::size::{line_height, natural_size, text_lines};
+use super::text_area::{Lettering, editor_text_width};
+use super::window::WindowPart;
+use super::{Parts, Placed, Surface, owned};
+use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::ViewState;
 
 /// The widget ids inside the permission question. The window id is the id of the question.
@@ -17,11 +18,19 @@ pub const ALLOW: &str = "allow";
 pub const ALWAYS: &str = "always";
 pub const PERMISSION_DETAIL: &str = "detail";
 
-const PERMISSION_W: i32 = 250;
+const PERMISSION_W: i32 = 460;
+/// Between the content and the edges, and between its parts.
+const PAD: i32 = 18;
+const GAP: i32 = 10;
+const PICTURE: i32 = 40;
+/// The stripes below the title.
+const BAND_H: i32 = 8;
+/// A longer detail scrolls.
+const MAX_DETAIL_LINES: i32 = 12;
 
-/// The separator at the top keeps the place of the hazard band. The detail, for example a long
-/// command, is shown in full or scrolls. A question without an id is for somebody at another
-/// computer, so it has no buttons.
+/// The separator at the top keeps the place of the stripes. The detail, for example a long command,
+/// is shown in full or scrolls. A question without an id is for somebody at another computer, so
+/// it has no buttons.
 pub fn permission<'a>(
     question: &'a UiNode,
     theme: &Theme,
@@ -31,38 +40,96 @@ pub fn permission<'a>(
     let UiNode::Permission { id, action, detail, lasting, .. } = question else {
         return Vec::new();
     };
-    let w = PERMISSION_W.min(screen.w - 14);
-    let inner_w = w - (i32::from(theme.border) + i32::from(theme.pad)) * 2;
-    let text_w = editor_text_width(inner_w, theme);
-    let detail_lines = text_lines(theme, detail, TextStyle::Normal, text_w).len();
-    let mut children = vec![UiNode::Separator, UiNode::text(action.clone(), TextStyle::Normal)];
+    // What is in the window, with places that count from the corner of its content.
+    let w = PERMISSION_W.min(screen.w - 16);
+    let content = WindowPart::new(Rect::new(0, 0, w, 1000), true, theme).content;
+    let mut parts = vec![(UiNode::Separator, Rect::new(0, 0, content.w, BAND_H))];
+    let mut y = BAND_H + PAD;
+    let picture = UiNode::Icon {
+        id: "picture".into(),
+        name: IconName::Warning,
+        label: String::new(),
+    };
+    parts.push((picture, Rect::new(PAD, y, PICTURE, PICTURE)));
+    let x = PAD + PICTURE + 16;
+    let room = content.w - x - PAD;
+    let mut add_text = |text: &str, style, y: &mut i32| {
+        let lines = text_lines(theme, text, style, room).len() as i32;
+        let h = lines * line_height(theme, style);
+        parts.push((UiNode::text(text, style), Rect::new(x, *y, room, h)));
+        *y += h;
+    };
+    add_text(action, TextStyle::Normal, &mut y);
+    let note = if id.is_empty() {
+        "The person at that computer is being asked."
+    } else {
+        "Only a person can answer this."
+    };
+    add_text(note, TextStyle::Dim, &mut y);
+    y = y.max(BAND_H + PAD + PICTURE) + GAP;
     if !detail.is_empty() {
+        let text_w = editor_text_width(room, theme);
+        let lines = text_lines(theme, detail, TextStyle::Normal, text_w).len() as i32;
         let mut shown = UiNode::input(PERMISSION_DETAIL, detail, "");
         if let UiNode::Input { rows, .. } = &mut shown {
-            *rows = detail_lines.min(1000) as u16;
+            *rows = lines.clamp(2, MAX_DETAIL_LINES) as u16;
         }
-        children.push(shown);
+        let look = Lettering::in_box(theme, TextStyle::Normal);
+        let h = look.height(lines.min(MAX_DETAIL_LINES));
+        parts.push((shown, Rect::new(x, y, room, h)));
+        y += h;
     }
-    if id.is_empty() {
-        let note = "The person at that computer is being asked.";
-        children.push(UiNode::text(note, TextStyle::Dim));
-    } else {
-        let deny = UiNode::button(DENY, "Deny", ButtonKind::Primary);
-        let allow = UiNode::button(ALLOW, "Allow once", ButtonKind::Normal);
-        children.push(UiNode::Row { gap: None, children: vec![deny, allow] });
-        if !lasting.is_empty() {
-            children.push(UiNode::button(ALWAYS, lasting, ButtonKind::Normal));
-        }
-        children.push(UiNode::text("Only a person can answer this.", TextStyle::Dim));
+    if !id.is_empty() {
+        y = answers(&mut parts, lasting, Rect::new(PAD, y + PAD, content.w - PAD * 2, 0), theme);
     }
-    let mut node = UiNode::window("Permission needed", children);
-    if let UiNode::Window { id: window_id, modal, .. } = &mut node {
+    y += PAD - 4;
+
+    // Moved to the middle of the screen, and cut when the screen is too small.
+    let h = (y + 1000 - content.h).min((screen.h - 8).max(1));
+    let rect = Rect::new(centered(screen.w, w), centered(screen.h, h).max(4), w, h);
+    let frame = WindowPart::new(rect, true, theme);
+    let inside = Inside { window: id, clip: frame.content, surface: Surface::Face };
+    let mut window = UiNode::window("Permission needed", Vec::new());
+    if let UiNode::Window { id: window_id, modal, .. } = &mut window {
         (*window_id, *modal) = (id.clone(), true);
     }
-    let h = window_height(&node, w, theme).min((screen.h - 8).max(1));
-    let rect = Rect::new(centered(screen.w, w), centered(screen.h, h).max(4), w, h);
-    let mut placer = Placer::new(theme, view);
-    let inside = Inside { window: id, clip: screen, surface: Surface::Face };
-    placer.place_window(&node, rect, inside, true);
-    placer.placed.into_iter().map(|placed| owned(placed, id)).collect()
+    let corner = (frame.content.x, frame.content.y);
+    let mut frame_placer = Placer::new(theme, view);
+    frame_placer.add(&window, rect, Inside { clip: screen, ..inside }, Parts::Window(frame));
+    let mut placed: Vec<_> = frame_placer.placed.into_iter().map(|it| owned(it, id)).collect();
+    for (node, rect) in parts {
+        let mut placer = Placer::new(theme, view);
+        let moved = Rect { x: rect.x + corner.0, y: rect.y + corner.1, ..rect };
+        placer.place(&node, moved, inside);
+        placed.extend(placer.placed.into_iter().map(|it| owned(it, id)));
+    }
+    placed
+}
+
+/// The buttons, from the right. The ones that don't fit are above the others. Returns where they
+/// end.
+fn answers(parts: &mut Vec<(UiNode, Rect)>, lasting: &str, row: Rect, theme: &Theme) -> i32 {
+    let mut buttons = vec![
+        UiNode::button(DENY, "Deny", ButtonKind::Primary),
+        UiNode::button(ALLOW, "Allow once", ButtonKind::Normal),
+    ];
+    if !lasting.is_empty() {
+        buttons.push(UiNode::button(ALWAYS, lasting, ButtonKind::Normal));
+    }
+    let h = px(theme.control_h);
+    let widths: Vec<i32> =
+        buttons.iter().map(|button| natural_size(button, row.w, theme).w.min(row.w)).collect();
+    let fits = widths.iter().sum::<i32>() + GAP * (widths.len() as i32 - 1) <= row.w;
+    let mut y = row.y;
+    if !fits && let (Some(long), Some(w)) = (buttons.pop(), widths.last()) {
+        parts.push((long, Rect::new(row.right() - w, y, *w, h)));
+        y += h + GAP;
+    }
+    let mut right = row.right();
+    for (button, w) in buttons.into_iter().zip(widths) {
+        right -= w;
+        parts.push((button, Rect::new(right, y, w, h)));
+        right -= GAP;
+    }
+    y + h
 }

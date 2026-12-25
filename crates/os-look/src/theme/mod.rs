@@ -266,8 +266,8 @@ pub struct Theme {
 /// Every built-in theme, in the order of the settings.
 pub fn all() -> Vec<Theme> {
     vec![
-        mac::theme(),
         shadcn::theme(),
+        mac::theme(),
         material::theme(),
         breeze::theme(),
         xfce::theme(),

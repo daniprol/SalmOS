@@ -19,3 +19,7 @@ pub mod widgets;
 
 mod lucide;
 mod pixels;
+
+pub use canvas::{Canvas, Rect};
+pub use theme::Theme;
+pub use widgets::Ui;

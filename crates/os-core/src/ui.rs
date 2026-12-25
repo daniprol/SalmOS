@@ -229,6 +229,9 @@ pub enum UiNode {
     List {
         id: String,
         items: Vec<String>,
+        /// One per item, or none at all.
+        #[serde(default)]
+        icons: Vec<IconName>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
     },
@@ -342,6 +345,26 @@ pub enum IconName {
     Target,
     Stop,
     Close,
+    Back,
+    Forward,
+    Reload,
+    Home,
+    Star,
+    Search,
+    Save,
+    Pencil,
+    Check,
+    Copy,
+    Menu,
+    Picture,
+    Shapes,
+    Palette,
+    Bell,
+    Lock,
+    Play,
+    Pause,
+    Sun,
+    Moon,
 }
 
 fn one() -> u16 {

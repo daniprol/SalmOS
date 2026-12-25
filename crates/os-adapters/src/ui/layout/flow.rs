@@ -3,11 +3,12 @@
 
 use std::ops::Range;
 
-use os_core::{TextStyle, Theme, UiNode};
+use os_core::{TextStyle, UiNode};
+use os_look::Theme;
 
-use super::size::{Size, line_height, natural_size, text_look};
-use crate::ui::font::{Face, text_length, wrap};
-use crate::ui::rect::{Rect, centered};
+use super::size::{Size, line_height, natural_size, text_font};
+use crate::ui::font::{Font, text_length, wrap};
+use crate::ui::rect::{Rect, centered, px};
 
 /// A part of a widget that is on one line.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,18 +43,20 @@ pub fn is_words(node: &UiNode) -> bool {
 }
 
 pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
-    let (line_h, gap) = (line_height(theme), i32::from(theme.gap));
-    let mut pen = Pen { width: width.max(1), below: line_h - 9, ..Pen::default() };
+    let gap = px(theme.gap);
+    let mut pen = Pen { width: width.max(1), ..Pen::default() };
     for (index, child) in children.iter().enumerate() {
         pen.flowed.pieces.push(Vec::new());
         match words_of(child) {
-            Some((text, style)) => pen.write(index, text, text_look(theme, style), line_h),
+            Some((text, style)) => {
+                pen.write(index, text, text_font(theme, style), line_height(theme, style));
+            },
             None => pen.put_box(index, natural_size(child, width, theme), gap),
         }
     }
     pen.end_line();
-    // Like a `Text`: without the space below the letters of the last line.
-    pen.flowed.height = pen.y - if pen.last_is_text { pen.below } else { gap };
+    // There is a gap below every line that has more than text.
+    pen.flowed.height = pen.y - if pen.last_is_text { 0 } else { gap };
     pen.flowed
 }
 
@@ -61,8 +64,6 @@ pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
 #[derive(Default)]
 struct Pen {
     width: i32,
-    /// The space below the letters of a line.
-    below: i32,
     x: f32,
     y: i32,
     /// The child and the fragment of everything on the current line.
@@ -74,9 +75,8 @@ struct Pen {
 }
 
 impl Pen {
-    fn write(&mut self, child: usize, text: &str, (face, scale): (Face, i32), line_h: i32) {
-        let line_h = line_h * scale;
-        let length = |text: &str| text_length(face, text) * scale as f32;
+    fn write(&mut self, child: usize, text: &str, font: Font, line_h: i32) {
+        let length = |text: &str| text_length(font, text);
         let mut start = 0;
         for word in text.split_inclusive([' ', '\n']) {
             let letters = word.trim_end_matches([' ', '\n']);
@@ -88,7 +88,7 @@ impl Pen {
                 self.end_line();
             }
             // Only a word that is too long for a whole line has more than one piece.
-            for piece in wrap(face, letters, self.width / scale) {
+            for piece in wrap(font, letters, self.width) {
                 if piece.start > 0 {
                     self.end_line();
                 }
@@ -145,8 +145,7 @@ impl Pen {
             .line
             .iter()
             .map(|(child, piece)| {
-                let Fragment { rect, range } = &self.flowed.pieces[*child][*piece];
-                if range.is_empty() { rect.h } else { rect.h - self.below }
+                self.flowed.pieces[*child][*piece].rect.h
             })
             .collect();
         let highest = heights.iter().copied().max().unwrap_or(0);

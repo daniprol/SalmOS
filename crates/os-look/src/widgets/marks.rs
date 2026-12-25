@@ -149,15 +149,4 @@ impl Ui<'_> {
             self.c.skin(rect(q.x, q.y, w.max(q.h), q.h), &t.bar_fill)
         }
     }
-
-    /// How thick a progress bar is.
-    pub fn progress_h(&self) -> f32 {
-        match self.t.family {
-            Family::Mac | Family::Breeze => 7.,
-            Family::Shadcn => 8.,
-            Family::Material => 4.,
-            Family::Win95 | Family::Xp => 17.,
-            _ => 16.,
-        }
-    }
 }

@@ -1,139 +1,67 @@
 //! The parts of a window: its frame, its title bar and buttons, and the space for its content.
 
-use os_core::theme::{Frame, Glyph, TitleButtons, WindowAction};
-use os_core::{Theme, UiNode};
+use os_core::UiNode;
+use os_look::Theme;
+use os_look::widgets::{Act, WindowBoxes, window_boxes};
 
 use super::scroll::ScrollArea;
 use super::size::{is_menu_bar, natural_size};
 use crate::ui::agent_box::ACCEPT_SUGGESTION;
-use crate::ui::font::{Face, shorten, text_width};
-use crate::ui::rect::{Rect, centered};
-use crate::ui::themes::is_smooth;
+use crate::ui::rect::{Rect, px};
 
-const GRIP: i32 = 9;
+const GRIP: i32 = 12;
+/// What can be clicked of a title button is a little more than what is drawn.
+const AROUND_BUTTON: i32 = 3;
+/// Between the error of a window and its lower edge.
+pub const BELOW_ERROR: i32 = 10;
 const DISMISS_ERROR: &str = "os.dismiss_error";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowPart {
-    /// The frame. In themes with a title tab, the tab is above it.
-    pub body: Rect,
-    pub tab: Option<Rect>,
+    pub frame: Rect,
     /// Drag here to move the window.
     pub title_bar: Rect,
-    /// The title, shortened to the space there is, and its left edge and width.
-    pub title: String,
-    pub title_x: i32,
-    pub title_w: i32,
-    /// The left and right end of the space between the buttons.
-    pub between_buttons: (i32, i32),
-    pub buttons: Vec<TitleButton>,
+    /// What a button does, and where it can be clicked.
+    pub buttons: Vec<(Act, Rect)>,
+    pub content: Rect,
     /// Drag here to change the size.
     pub grip: Rect,
     /// Set when the content is too tall for the window.
     pub scroll: Option<ScrollArea>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TitleButton {
-    pub action: WindowAction,
-    pub glyph: Glyph,
-    /// What is drawn.
-    pub face: Rect,
-    /// What can be clicked: a little more.
-    pub target: Rect,
+    /// The same boxes for drawing.
+    pub boxes: WindowBoxes,
 }
 
 impl WindowPart {
     /// `plain` windows have no buttons.
-    pub fn new(rect: Rect, title: &str, plain: bool, theme: &Theme) -> Self {
-        let (border, h) = (i32::from(theme.border), i32::from(theme.title.h));
-        let grip = Rect::new(rect.right() - GRIP, rect.bottom() - GRIP, GRIP + 2, GRIP + 2);
-        let mut part = if theme.title.tab {
-            let button_count = (theme.title.left.len() + theme.title.right.len()) as i32;
-            let title_w = text_width(theme.title_font.into(), title);
-            let tab_w = (title_w + (h - 2) * button_count + 24).min(rect.w);
-            let above = h + border;
-            let body = Rect::new(rect.x, rect.y + above, rect.w, rect.h - above);
-            let title_bar = Rect::new(rect.x + 2, rect.y + 2, tab_w - 4, h);
-            let tab = Some(Rect::new(rect.x, rect.y, tab_w, above));
-            WindowPart { tab, ..title_parts(title_bar, title, plain, body, theme) }
-        } else {
-            let title_bar = Rect::new(rect.x + border, rect.y + border, rect.w - border * 2, h);
-            title_parts(title_bar, title, plain, rect, theme)
+    pub fn new(frame: Rect, plain: bool, theme: &Theme) -> Self {
+        let boxes = window_boxes(theme, frame.into(), plain);
+        let title_bar = Rect::from(boxes.title);
+        let target = |button: os_look::Rect| {
+            let button = Rect::from(button);
+            let wide =
+                Rect::new(button.x - AROUND_BUTTON, title_bar.y, button.w + AROUND_BUTTON * 2, title_bar.h);
+            // Buttons that touch keep their edges.
+            if boxes.buttons.windows(2).any(|two| (two[0].1.x - two[1].1.right()).abs() < 5.0) {
+                Rect { x: button.x - 1, w: button.w + 2, ..wide }
+            } else {
+                wide
+            }
         };
-        part.grip = grip;
-        part
+        WindowPart {
+            frame,
+            title_bar,
+            buttons: boxes.buttons.iter().map(|(act, button)| (*act, target(*button))).collect(),
+            content: boxes.content.into(),
+            grip: Rect::new(frame.right() - GRIP + 2, frame.bottom() - GRIP + 2, GRIP, GRIP),
+            scroll: None,
+            boxes,
+        }
     }
 
-    /// True on the visible part of the window. Beside a title tab there is nothing.
     pub fn contains(&self, x: i32, y: i32) -> bool {
-        self.body.contains(x, y) || self.tab.is_some_and(|tab| tab.contains(x, y))
+        self.frame.contains(x, y)
     }
-}
-
-fn title_parts(bar: Rect, title: &str, plain: bool, body: Rect, theme: &Theme) -> WindowPart {
-    let (size, margin, between) = match theme.title.buttons {
-        TitleButtons::Dots => (8, 9, 5),
-        // An even size puts the marks at the height of the title's letters.
-        _ if is_smooth(theme) => ((bar.h - 4) & !1, 3, 2),
-        _ => (bar.h - 4, 3, 2),
-    };
-    let button_y = bar.y + centered(bar.h, size);
-    let (mut left, mut right) = (bar.x + margin, bar.right() - margin);
-    let mut buttons = Vec::new();
-    let mut add = |x: i32, (action, glyph): (WindowAction, Glyph)| {
-        buttons.push(TitleButton {
-            action,
-            glyph,
-            face: Rect::new(x, button_y, size, size),
-            target: Rect::new(x - 1, bar.y, size + 2, bar.h),
-        });
-    };
-    if !plain {
-        for button in &theme.title.left {
-            add(left, *button);
-            left += size + between;
-        }
-        for button in theme.title.right.iter().rev() {
-            right -= size;
-            add(right, *button);
-            right -= between;
-        }
-    }
-    let face = Face::from(theme.title_font);
-    // In line with the content below.
-    let inset = if is_smooth(theme) && !theme.title.center { i32::from(theme.pad) - 3 } else { 3 };
-    let title = shorten(face, title, right - left - inset - 3).into_owned();
-    let title_w = text_width(face, &title);
-    let mut title_x = left + inset;
-    if theme.title.center {
-        let middle = bar.x + centered(bar.w, title_w);
-        title_x = middle.min(right - 3 - title_w).max(title_x);
-    }
-    WindowPart {
-        body,
-        tab: None,
-        title_bar: bar,
-        title,
-        title_x,
-        title_w,
-        between_buttons: (left, right),
-        buttons,
-        grip: Rect::default(),
-        scroll: None,
-    }
-}
-
-/// Distance from the window's top edge to its content: the frame, the title bar, and then a
-/// thin line or, below a title tab, the frame again.
-pub fn content_top(theme: &Theme) -> i32 {
-    let border = i32::from(theme.border);
-    let below_title = match (theme.title.tab, theme.frame) {
-        (true, _) => border,
-        (false, Frame::Raised) => 0,
-        (false, _) => 1,
-    };
-    border + i32::from(theme.title.h) + below_title
 }
 
 /// The parts of a window's content that have a place of their own.
@@ -175,10 +103,10 @@ fn is_error_line(node: &UiNode) -> bool {
 /// The height of the error below the content, with the space around it. 0 without one.
 pub fn error_height(error: Option<&UiNode>, width: i32, theme: &Theme) -> i32 {
     let text_w = width - error_inset(theme) * 2;
-    error.map_or(0, |error| natural_size(error, text_w, theme).h + 5)
+    error.map_or(0, |error| natural_size(error, text_w, theme).h + BELOW_ERROR)
 }
 
 /// The space on both sides of the error.
 pub fn error_inset(theme: &Theme) -> i32 {
-    i32::from(theme.pad).max(4)
+    px(theme.pad).max(8)
 }

@@ -5,21 +5,20 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use os_core::{ButtonKind, TextStyle, Theme, UiNode};
+use os_core::{ButtonKind, TextStyle, UiNode};
+use os_look::Theme;
 
 use super::place::{Inside, Placer};
 use super::scroll::ScrollArea;
-use super::size::{line_height, natural_size, text_look};
+use super::size::{line_height, natural_size, text_font};
 use super::terminal_rows::{TerminalRow, Text};
 use super::{Parts, Placed};
-use crate::ui::font::{Face, advance, text_length};
-use crate::ui::rect::{FineRect, Rect};
-use crate::ui::themes::is_smooth;
+use crate::ui::font::{Font, closest_letter, text_length};
+use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{FIX, SCROLL_END, ViewState, WidgetKey};
 
 /// The space between the edge and the letters.
-const PAD: i32 = 8;
-const CARET_H: i32 = 10;
+const PAD: i32 = 12;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerminalPart {
@@ -28,7 +27,7 @@ pub struct TerminalPart {
     pub rows: Vec<TerminalRow>,
     /// The indexes of the rows that show. A row shows as a whole or not at all.
     pub shown: Range<usize>,
-    pub face: Face,
+    pub font: Font,
     /// The top left corner of the first row that shows.
     pub x: i32,
     pub y: i32,
@@ -36,7 +35,7 @@ pub struct TerminalPart {
     /// Where in `text` the typed part starts.
     pub typed_at: usize,
     /// The letter under the caret. `None` when its row doesn't show.
-    pub caret: Option<FineRect>,
+    pub caret: Option<Rect>,
     /// The selected bytes of `text`. Empty when nothing is selected.
     pub selection: Range<usize>,
     pub scroll: Option<ScrollArea>,
@@ -45,7 +44,7 @@ pub struct TerminalPart {
 }
 
 impl TerminalPart {
-    /// The rows that show, with the height where their letters start.
+    /// The rows that show, with the top of each.
     pub fn shown_rows(&self) -> impl Iterator<Item = (&TerminalRow, i32)> {
         let ys = (0..).map(|row| self.y + row * self.line_h);
         self.rows[self.shown.clone()].iter().zip(ys)
@@ -54,23 +53,16 @@ impl TerminalPart {
     /// Where a letter of a row starts.
     pub fn x_of(&self, row: &TerminalRow, at: usize) -> f32 {
         let before = self.text.get(row.range.start..at).unwrap_or_default();
-        self.x as f32 + text_length(self.face, before)
+        self.x as f32 + text_length(self.font, before)
     }
 
     /// The place in the text that is closest to a point.
     pub fn position_at(&self, x: i32, y: i32) -> usize {
         let last = self.shown.len() as i32 - 1;
-        let row = (y - self.y + 2).div_euclid(self.line_h).clamp(0, last.max(0)) as usize;
+        let row = (y - self.y).div_euclid(self.line_h).clamp(0, last.max(0)) as usize;
         let Some(row) = self.rows.get(self.shown.start + row) else { return 0 };
-        let mut letter_x = self.x as f32;
-        for (at, ch) in self.text[row.range.clone()].char_indices() {
-            let letter_w = advance(self.face, ch);
-            if (x as f32) < letter_x + letter_w / 2.0 {
-                return row.range.start + at;
-            }
-            letter_x += letter_w;
-        }
-        row.range.end
+        let row_x = (x - self.x) as f32;
+        row.range.start + closest_letter(self.font, &self.text[row.range.clone()], row_x)
     }
 
     /// The word at a place: everything between two spaces, such as a path.
@@ -92,18 +84,14 @@ impl<'a> Placer<'a, '_> {
         let size = natural_size(&button, rect.w, theme);
         let fix_w = fix.then_some(size.w);
         let fills_window = rect.x <= inside.clip.x && rect.right() >= inside.clip.right();
-        let bar = if fills_window {
-            bar_of_window(rect, theme)
-        } else {
-            ScrollArea::bar_at_edge(rect, 2, theme)
-        };
+        let bar = ScrollArea::bar_at_edge(rect, if fills_window { 0 } else { 2 }, theme);
         let (mut part, corner) = terminal(node, &key, (rect, bar), fix_w, self.view, theme);
         part.fills_window = fills_window;
         self.add(node, rect, inside, Parts::Terminal(part));
         let Some((x, y)) = corner else { return };
         self.placed.push(Placed {
             node: Cow::Owned(button),
-            rect: Rect::new(x, y - 3, size.w, size.h),
+            rect: Rect::new(x, y + centered(px(theme.line_of(theme.mono)), size.h), size.w, size.h),
             clip: rect.intersect(inside.clip),
             window: inside.window,
             surface: inside.surface,
@@ -127,16 +115,15 @@ fn terminal(
         }
         _ => (&[][..], "", "", false),
     };
-    let (face, _) = text_look(theme, TextStyle::Mono);
-    let smooth = is_smooth(theme);
-    let line_h = line_height(theme) + i32::from(smooth);
-    let visible = ((rect.h - PAD * 2 + line_h - CARET_H) / line_h).max(1) as usize;
+    let font = text_font(theme, TextStyle::Mono);
+    let line_h = line_height(theme, TextStyle::Mono);
+    let visible = ((rect.h - PAD * 2) / line_h).max(1) as usize;
 
-    let mut text = Text::new(face, rect.w - PAD * 2, fix_w);
+    let mut text = Text::new(font, rect.w - PAD * 2, fix_w);
     text.write_all(lines, prompt, value, busy);
     if text.rows.len() > visible {
-        let right = PAD.max(rect.right() - bar.x + if smooth { 0 } else { 4 });
-        text = Text::new(face, rect.w - PAD - right, fix_w);
+        let right = PAD.max(rect.right() - bar.x + 4);
+        text = Text::new(font, rect.w - PAD - right, fix_w);
         text.write_all(lines, prompt, value, busy);
     }
     let Text { text, rows, typed_at, fix, .. } = text;
@@ -164,7 +151,7 @@ fn terminal(
         shown: first..(first + visible).min(rows.len()),
         text,
         rows,
-        face,
+        font,
         x: rect.x + PAD,
         y: rect.y + PAD,
         line_h,
@@ -182,24 +169,13 @@ fn terminal(
     }
     let y_of = |row: usize| part.y + (row - part.shown.start) as i32 * line_h;
     if part.shown.contains(&caret_row) {
-        part.caret = Some(FineRect {
-            x: part.x_of(&part.rows[caret_row], caret_at),
-            y: (y_of(caret_row) - 1) as f32,
-            w: advance(face, ' '),
-            h: CARET_H as f32,
-        });
+        let x = px(part.x_of(&part.rows[caret_row], caret_at));
+        let w = px(text_length(font, " "));
+        part.caret = Some(Rect::new(x, y_of(caret_row) + 1, w, line_h - 2));
     }
     let fix = fix.filter(|(row, _)| part.shown.contains(row));
     let corner = fix.map(|(row, x)| (part.x + x, y_of(row)));
     (part, corner)
-}
-
-/// Smooth themes have a thin bar in the empty space at the edge, above the round corner. The
-/// others have a wide one from top to bottom.
-fn bar_of_window(rect: Rect, theme: &Theme) -> Rect {
-    let w = i32::from(theme.scrollbar.w);
-    let (above, below) = if is_smooth(theme) { (2, 6) } else { (0, 0) };
-    Rect::new(rect.right() - w, rect.y + above, w, rect.h - above - below)
 }
 
 /// The closest place that is not in the middle of a letter.

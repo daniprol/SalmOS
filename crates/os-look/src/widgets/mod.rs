@@ -1,14 +1,22 @@
 //! How each widget looks. A painter gets a box, a theme and a state, and nothing else.
 
+mod bar;
 mod buttons;
+mod desk;
 mod fields;
 mod marks;
 mod panels;
+mod panes;
+mod sizes;
 mod tabs;
 mod window;
 
+pub use bar::{BarBoxes, Task, bar_boxes, dock_box, dock_item};
+pub use desk::{DESK_ICON_H, DESK_ICON_W};
+pub use panes::RowsRoom;
+pub use sizes::{MENU_RULE, SMALL_ICON};
 pub use tabs::tab_boxes;
-pub use window::{Act, WindowBoxes, window_boxes};
+pub use window::{Act, Title, WindowBoxes, window_boxes};
 
 use vello_cpu::kurbo::{Circle, Shape};
 

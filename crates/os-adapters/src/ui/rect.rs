@@ -43,33 +43,23 @@ impl Rect {
     }
 }
 
-/// A box that can start and end between two logical pixels, for the fine lines and shapes of
-/// Smooth themes.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FineRect {
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
-    pub h: f32,
-}
-
-impl From<Rect> for FineRect {
+impl From<Rect> for os_look::Rect {
     fn from(rect: Rect) -> Self {
-        FineRect { x: rect.x as f32, y: rect.y as f32, w: rect.w as f32, h: rect.h as f32 }
+        os_look::canvas::rect(rect.x as f32, rect.y as f32, rect.w as f32, rect.h as f32)
     }
 }
 
-impl FineRect {
-    pub fn inset(self, by: f32) -> FineRect {
-        FineRect { x: self.x + by, y: self.y + by, w: self.w - by * 2.0, h: self.h - by * 2.0 }
+impl From<os_look::Rect> for Rect {
+    /// To the closest whole pixels, so that boxes that touch still do.
+    fn from(rect: os_look::Rect) -> Self {
+        let (x, y) = (px(rect.x), px(rect.y));
+        Rect::new(x, y, px(rect.right()) - x, px(rect.bottom()) - y)
     }
+}
 
-    /// The box in screen pixels, with `scale` of them per logical pixel.
-    pub fn to_pixels(self, scale: i32) -> Rect {
-        let place = |at: f32| (at * scale as f32).round() as i32;
-        let (x, y) = (place(self.x), place(self.y));
-        Rect::new(x, y, place(self.x + self.w) - x, place(self.y + self.h) - y)
-    }
+/// A length of a theme in whole pixels.
+pub fn px(length: f32) -> i32 {
+    length.round() as i32
 }
 
 /// The offset that centers something `inner` pixels long in `outer` pixels.
@@ -89,9 +79,9 @@ mod tests {
     }
 
     #[test]
-    fn neighbors_share_their_edge_in_screen_pixels() {
-        let left = FineRect { x: 0.0, y: 0.0, w: 3.3, h: 1.0 }.to_pixels(2);
-        let right = FineRect { x: 3.3, y: 0.0, w: 2.0, h: 1.0 }.to_pixels(2);
-        assert_eq!(left.right(), right.x);
+    fn neighbors_share_their_edge() {
+        let left = Rect::from(os_look::canvas::rect(0.0, 0.0, 3.3, 1.0));
+        let right = Rect::from(os_look::canvas::rect(3.3, 0.0, 2.3, 1.0));
+        assert_eq!((left.right(), right.x, right.w), (3, 3, 3));
     }
 }

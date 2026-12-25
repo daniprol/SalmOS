@@ -18,7 +18,6 @@ pub mod history;
 pub mod memory_store;
 pub mod page;
 pub mod ports;
-pub mod theme;
 pub mod ui;
 
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
@@ -29,7 +28,6 @@ pub use history::{Change, ChangeKind, JournalStep, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
-pub use theme::Theme;
 pub use ui::{
     AgentStatus, ButtonKind, Desktop, IconName, Interaction, TextAlign, TextStyle, UiNode,
 };

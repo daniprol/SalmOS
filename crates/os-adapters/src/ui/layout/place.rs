@@ -2,22 +2,23 @@
 
 use std::borrow::Cow;
 
-use os_core::{Theme, UiNode};
+use os_core::UiNode;
+use os_look::Theme;
 
 use super::fit::{fitted_heights, heights, row_sizes, split_gap, split_widths, total};
 use super::flow::{Fragment, flow, is_words};
-use super::flush::{PAGE_TOP, text_margin};
-use super::rows::{list_rows, radio_boxes, tab_boxes, table_rows};
+use super::flush::{page_top, text_margin};
+use super::rows::{list_edge, radio_boxes, rows_in_box};
 use super::scroll::ScrollArea;
 use super::size::{
-    gap_or_default, group_top, is_menu_bar, is_tall, is_wide, natural_size, tab_page, text_lines,
+    gap_or_default, group_inside, is_menu_bar, is_tall, is_wide, line_height, natural_size,
+    tab_parts, text_lines,
 };
 use super::slider::{SliderPart, SliderRange};
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
-use crate::ui::font::{LETTER, text_width};
-use crate::ui::rect::{Rect, centered};
-use crate::ui::themes::is_smooth;
+use crate::ui::font::text_width;
+use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{SCROLL_END, ViewState, WidgetKey};
 
 /// What the widgets inside a container have in common.
@@ -48,7 +49,6 @@ impl<'a, 'v> Placer<'a, 'v> {
     /// Places a widget and everything in it.
     pub fn place(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         let theme = self.theme;
-        let pad = i32::from(theme.pad);
         let Rect { x, y, w, h } = rect;
         match node {
             UiNode::Window { .. } => self.place_window(node, rect, inside, true),
@@ -56,18 +56,7 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::Row { gap, children } => {
                 self.add(node, rect, inside, Parts::None);
                 let gap = gap_or_default(*gap, theme);
-                let mut child_x = x;
-                for (child, size) in children.iter().zip(row_sizes(children, w, gap, theme)) {
-                    let child_h = if is_tall(child) { h } else { size.h };
-                    // The height of a text is without the space below its letters. This puts them
-                    // on the same line as the label of a button.
-                    let below = i32::from(matches!(child, UiNode::Text { .. }));
-                    // Columns start at the top, so that a table made of them has straight lines.
-                    let is_column = matches!(child, UiNode::Column { .. });
-                    let child_y = if is_column { y } else { y + centered(h + below, child_h) };
-                    self.place(child, Rect::new(child_x, child_y, size.w, child_h), inside);
-                    child_x += size.w + gap;
-                }
+                self.place_row(children, rect, gap, inside);
             }
             UiNode::Column { gap, children } => {
                 self.add(node, rect, inside, Parts::None);
@@ -92,16 +81,14 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.place(right, Rect::new(x + left_w + gap, y, right_w, h), inside);
             }
             UiNode::Tabs { labels, children, .. } => {
-                self.add(node, rect, inside, Parts::Options(tab_boxes(rect, labels, theme)));
-                let page = tab_page(rect, theme);
+                let (labels, page) = tab_parts(rect, labels, theme);
+                self.add(node, rect, inside, Parts::Options(labels));
                 let on_page = Inside { surface: Surface::Face, ..inside };
-                self.place_column(children, page, i32::from(theme.gap), on_page);
+                self.place_column(children, page, px(theme.gap), on_page);
             }
             UiNode::Group { children, .. } => {
                 self.add(node, rect, inside, Parts::None);
-                let top = group_top(theme);
-                let content = Rect::new(x + pad, y + top, w - pad * 2, h - top - pad + 1);
-                self.place_column(children, content, i32::from(theme.gap), inside);
+                self.place_column(children, group_inside(rect, theme), px(theme.gap), inside);
             }
             UiNode::Scroll { id, follow, children } => {
                 let offset = self.scroll_start(inside.window, id, *follow);
@@ -110,7 +97,8 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::Terminal { .. } => self.place_terminal(node, rect, inside),
             UiNode::Preview { .. } => {
                 // A cell of a grid can be wider than the picture.
-                let rect = Rect { w: w.min(natural_size(node, w, theme).w), ..rect };
+                let shown_w = w.min(natural_size(node, w, theme).w);
+                let rect = Rect { x: x + centered(w, shown_w), w: shown_w, ..rect };
                 self.add(node, rect, inside, Parts::None);
             }
             UiNode::Link { .. } => {
@@ -121,6 +109,19 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let parts = self.leaf_parts(node, rect, inside.window);
                 self.add(node, rect, inside, parts);
             }
+        }
+    }
+
+    /// Places widgets next to each other, in the middle of the row's height.
+    pub fn place_row(&mut self, children: &'a [UiNode], row: Rect, gap: i32, inside: Inside<'a>) {
+        let mut x = row.x;
+        for (child, size) in children.iter().zip(row_sizes(children, row.w, gap, self.theme)) {
+            let h = if is_tall(child) { row.h } else { size.h };
+            // Columns start at the top, so that a table made of them has straight lines.
+            let is_column = matches!(child, UiNode::Column { .. });
+            let y = if is_column { row.y } else { row.y + centered(row.h, h) };
+            self.place(child, Rect::new(x, y, size.w, h), inside);
+            x += size.w + gap;
         }
     }
 
@@ -157,20 +158,13 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::Text { content, style, .. } => {
                 Parts::Lines(text_lines(theme, content, *style, rect.w))
             }
-            UiNode::List { id, items, .. } => {
-                Parts::Rows(list_rows(rect, items.len(), view.scroll_offset(window, id), theme))
+            UiNode::List { id, .. } | UiNode::Table { id, .. } => {
+                Parts::Rows(rows_in_box(rect, node, view.scroll_offset(window, id), theme))
             }
-            UiNode::Table { id, .. } => {
-                Parts::Rows(table_rows(rect, node, view.scroll_offset(window, id), theme))
-            }
-            UiNode::Radio { options, .. } => Parts::Options(radio_boxes(rect, options.len())),
+            UiNode::Radio { options, .. } => Parts::Options(radio_boxes(rect, options.len(), theme)),
             UiNode::Input { id, value, rows, plain, style, .. } => {
                 let caret = view.is_focused(window, id).then_some(view.caret);
-                let look = if *plain {
-                    Lettering::plain(theme, *style, (0, 0))
-                } else {
-                    Lettering::in_box(theme, *style)
-                };
+                let look = Lettering::of_input(theme, *style, *plain);
                 Parts::TextArea(if *rows > 1 {
                     let offset = view.scroll_offset(window, id);
                     TextArea::with_lines(value, rect, offset, caret, look, theme)
@@ -192,17 +186,16 @@ impl<'a, 'v> Placer<'a, 'v> {
     pub fn place_menu_bar(&mut self, bar: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         self.add(bar, rect, inside, Parts::MenuBar);
         let on_bar = Inside { surface: Surface::MenuBar, ..inside };
-        // Every menu has 6 pixels before its label, which then lines up with what is below.
-        let pad = i32::from(self.theme.pad);
-        let margins = if is_smooth(self.theme) { (pad - 6, pad) } else { (2, 5) };
-        let (mut left, mut right) = (rect.x + margins.0, rect.right() - margins.1);
+        // Every menu has space before its label, which then lines up with what is below.
+        let pad = px(self.theme.pad);
+        let (mut left, mut right) = (rect.x + (pad - 10).max(2), rect.right() - pad);
         for child in bar.children() {
-            if let UiNode::Text { content, .. } = child {
-                let text_w = text_width(self.theme.body_font.into(), content);
+            if let UiNode::Text { content, style, .. } = child {
+                let text_w = text_width(self.theme.body, content) + 1;
                 right -= text_w;
-                let y = rect.y + centered(rect.h, LETTER);
-                self.place(child, Rect::new(right, y, text_w + 2, LETTER), on_bar);
-                right -= 10;
+                let h = line_height(self.theme, *style);
+                self.place(child, Rect::new(right, rect.y + centered(rect.h, h), text_w, h), on_bar);
+                right -= 16;
             } else {
                 let size = natural_size(child, rect.w, self.theme);
                 // Menus touch each other. Anything else was put there by an app or an agent.
@@ -251,12 +244,13 @@ impl<'a, 'v> Placer<'a, 'v> {
         offset: i32,
     ) {
         let theme = self.theme;
-        let gap = i32::from(theme.gap);
+        let gap = px(theme.gap);
         let on_page = inside.surface == Surface::Page;
-        let (edge, (inset_x, inset_y)) = match (on_page, is_smooth(theme)) {
-            (true, _) => (0, (text_margin(theme), PAGE_TOP)),
-            (false, true) => (2, (8, 6)),
-            (false, false) => (2, (4, 4)),
+        let (edge, (inset_x, inset_y)) = if on_page {
+            (0, (text_margin(theme), page_top(theme)))
+        } else {
+            let edge = list_edge(theme).min(2);
+            (edge, (edge + px(theme.field_pad), edge + 6))
         };
         let visible_h = rect.h - inset_y * 2;
         let full_w = rect.w - inset_x * 2;

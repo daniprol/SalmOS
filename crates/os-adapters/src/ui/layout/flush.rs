@@ -1,107 +1,146 @@
-//! Windows from edge to edge: toolbars, lists and pages without a box around them and without
-//! space between them. They keep only the distance to the edge that text needs.
+//! Windows from edge to edge. The first `Row` is the toolbar, a `Text` at the end says how things
+//! are, and between them are lists and pages without a box around them.
 
-use os_core::{ButtonKind, Theme, UiNode};
+use os_core::{ButtonKind, TextStyle, UiNode};
+use os_look::Theme;
 
 use super::fit::fitted;
 use super::place::{Inside, Placer};
-use super::rows::{ROWS_MARGIN, header_height, list_page, page_row_height, table_page};
+use super::rows::{page_rows_height, rows_on_page};
 use super::size::{
-    PLAIN_MARGIN, gap_or_default, is_tall, is_wide, line_height, natural_size, text_look,
+    PLAIN_MARGIN, gap_or_default, is_tall, is_wide, natural_size, text_lines, line_height,
 };
 use super::text_area::{Lettering, TextArea};
-use super::{Parts, Surface};
-use crate::ui::rect::Rect;
-use crate::ui::themes::is_smooth;
+use super::{Parts, Strip, Surface};
+use crate::ui::rect::{Rect, px};
 
-/// A list beside something else is a sidebar, and never gets wider than this.
-const SIDEBAR: i32 = 130;
+/// A list beside something else is at the side, and never gets wider than this.
+const SIDE_W: i32 = 220;
 /// What stands beside a table is left out in a window that is narrower than this.
-const ROOM_FOR_TWO: i32 = 420;
+const ROOM_FOR_TWO: i32 = 560;
 /// The least height of a list, a log or an editor.
-const LEAST: i32 = 36;
-/// Above the first line of an editor and of a scrolling page.
-pub const PAGE_TOP: i32 = 6;
-/// The space for a title, with 6 pixels above it.
-const TITLE_H: i32 = 26;
-/// Above and below a line of text.
-const LINE_ABOVE: i32 = 4;
+const LEAST: i32 = 72;
+/// The space between the buttons of a toolbar.
+const TOOL_GAP: i32 = 2;
 
 /// Between the edge and a text.
 pub fn text_margin(theme: &Theme) -> i32 {
-    if is_smooth(theme) { 12 } else { 8 }
+    px(theme.page_pad())
 }
 
-/// The height of a toolbar with one row of buttons.
-fn toolbar_height(theme: &Theme) -> i32 {
-    if is_smooth(theme) { 26 } else { 22 }
+/// Above the first line of an editor and of a scrolling page.
+pub fn page_top(theme: &Theme) -> i32 {
+    px(theme.page_pad() * 0.8)
 }
 
 /// Buttons without a frame have their own space around the picture or the label.
-fn edge_of(node: Option<&UiNode>, theme: &Theme) -> i32 {
+fn edge_of(node: Option<&UiNode>, is_tools: bool, theme: &Theme) -> i32 {
     match node {
-        Some(UiNode::Button { label, icon: Some(_), .. }) if label.is_empty() => 6,
+        _ if is_tools => px(theme.toolbar_pad()),
         Some(UiNode::Button { kind: ButtonKind::Plain, .. }) => text_margin(theme) - PLAIN_MARGIN,
         _ => text_margin(theme),
     }
 }
 
-/// The widths of the two sides of a `SplitPane`, with a line of one pixel between them. The right
-/// one is 0 when there is no room for it.
-fn sides(width: i32, ratio: f32, left: &UiNode, theme: &Theme) -> (i32, i32) {
+/// What each child of a window or a column is.
+fn strips(children: &[UiNode], is_window: bool) -> Vec<Option<Strip>> {
+    let last = children.len().saturating_sub(1);
+    let strip = |(index, node): (usize, &UiNode)| match node {
+        UiNode::Row { .. } if index == 0 && is_window => Some(Strip::Tools),
+        UiNode::Text { .. } if index == last && index > 0 && is_window => Some(Strip::Status),
+        _ => None,
+    };
+    children.iter().enumerate().map(strip).collect()
+}
+
+/// The widths of the two sides of a `SplitPane`, and whether the left one is a list that leads to
+/// what is on the right. The right one is 0 when there is no room for it.
+fn sides(width: i32, ratio: f32, left: &UiNode) -> (i32, i32, bool) {
     let has = |wanted: fn(&UiNode) -> bool| wanted(left) || left.children().into_iter().any(wanted);
     if width < ROOM_FOR_TWO && has(|node| matches!(node, UiNode::Table { .. })) {
-        return (width, 0);
+        return (width, 0, false);
     }
-    let (left_w, _) = super::fit::split_widths(width, ratio, theme);
-    let is_sidebar = has(|node| matches!(node, UiNode::List { .. }));
-    let left_w = if is_sidebar { left_w.min(SIDEBAR) } else { left_w };
-    (left_w, (width - left_w - 1).max(0))
+    let ratio = if ratio.is_finite() { ratio.clamp(0.0, 1.0) } else { 0.5 };
+    let left_w = px(width as f32 * ratio);
+    let is_side = has(|node| matches!(node, UiNode::List { .. }));
+    let left_w = if is_side { left_w.min(SIDE_W) } else { left_w };
+    (left_w, (width - left_w).max(0), is_side)
 }
 
 /// The height that a widget wants in a window from edge to edge.
-pub fn natural_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
-    let text_w = width - text_margin(theme) * 2;
+fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -> i32 {
+    let margin = text_margin(theme);
+    let text_w = width - margin * 2;
     match node {
-        UiNode::Row { .. } => toolbar_height(theme).max(natural_size(node, text_w, theme).h + 6),
+        UiNode::Row { .. } => natural_size(node, text_w, theme).h + px(theme.gap),
         UiNode::Column { gap, children } => {
             let gaps = (children.len() as i32 - 1).max(0) * column_gap(*gap, theme);
-            children.iter().map(|child| natural_height(child, width, theme)).sum::<i32>() + gaps
+            let heights = children.iter().map(|it| natural_height(it, width, at_side, theme));
+            heights.sum::<i32>() + gaps
         }
         UiNode::SplitPane { ratio, left, right } => {
-            let (left_w, right_w) = sides(width, *ratio, left, theme);
-            natural_height(left, left_w, theme).max(natural_height(right, right_w, theme))
+            let (left_w, right_w, is_side) = sides(width, *ratio, left);
+            let left_h = natural_height(left, left_w, is_side, theme);
+            left_h.max(natural_height(right, right_w, false, theme))
         }
         UiNode::Separator => 1,
-        UiNode::List { items, .. } => items.len() as i32 * page_row_height(theme) + ROWS_MARGIN * 2,
-        UiNode::Table { rows, icons, .. } => {
-            let header_h = header_height(!icons.is_empty(), theme);
-            header_h + rows.len() as i32 * page_row_height(theme) + ROWS_MARGIN * 2
+        UiNode::List { .. } | UiNode::Table { .. } => page_rows_height(node, at_side, theme),
+        UiNode::Input { plain: true, rows, style, .. } if *rows > 1 => {
+            page_look(theme, *style).height(i32::from(*rows))
         }
-        UiNode::Input { plain: true, rows: 0..=1, .. } => TITLE_H,
-        UiNode::Input { plain: true, rows, style, .. } => {
-            let line_h = line_height(theme) * text_look(theme, *style).1;
-            i32::from(*rows) * line_h + PAGE_TOP + PAGE_TOP / 2
+        UiNode::Input { plain: true, style, .. } => title_height(theme, *style),
+        UiNode::Text { style, content, .. } => {
+            let lines = text_lines(theme, content, *style, text_w).len() as i32;
+            lines * line_height(theme, *style) + above_text(theme) * 2
         }
-        UiNode::Text { .. } => natural_size(node, text_w, theme).h + LINE_ABOVE * 2,
         UiNode::Scroll { .. } | UiNode::Terminal { .. } => natural_size(node, width, theme).h,
-        _ => natural_size(node, text_w, theme).h + i32::from(theme.pad),
+        _ => natural_size(node, text_w, theme).h + px(theme.gap),
+    }
+}
+
+/// Above and below a text among other things.
+fn above_text(theme: &Theme) -> i32 {
+    px(theme.gap / 2.0)
+}
+
+/// An input for the title of a page, with some space above it.
+fn title_height(theme: &Theme, style: TextStyle) -> i32 {
+    page_top(theme) + line_height(theme, style)
+}
+
+fn page_look(theme: &Theme, style: TextStyle) -> Lettering {
+    Lettering::plain(theme, style, (text_margin(theme), px(theme.gap / 2.0)))
+}
+
+/// The natural heights of the parts of a window.
+pub fn natural_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> {
+    let heights = children.iter().zip(strips(children, true)).map(|(child, strip)| match strip {
+        Some(strip) => strip_height(strip, theme),
+        None => natural_height(child, width, false, theme),
+    });
+    heights.collect()
+}
+
+fn strip_height(strip: Strip, theme: &Theme) -> i32 {
+    match strip {
+        Strip::Tools => px(theme.toolbar_h),
+        Strip::Status => px(theme.status_h()),
     }
 }
 
 /// The height that is left of a widget when space is short.
 pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
     match node {
-        _ if !is_tall(node) => natural_height(node, width, theme),
+        _ if !is_tall(node) => natural_height(node, width, false, theme),
         UiNode::Column { gap, children } => {
             let gaps = (children.len() as i32 - 1).max(0) * column_gap(*gap, theme);
             children.iter().map(|child| least_height(child, width, theme)).sum::<i32>() + gaps
         }
         UiNode::SplitPane { ratio, left, right } => {
-            let (left_w, right_w) = sides(width, *ratio, left, theme);
+            let (left_w, right_w, _) = sides(width, *ratio, left);
             least_height(left, left_w, theme).max(least_height(right, right_w, theme))
         }
-        _ => natural_height(node, width, theme).min(LEAST),
+        _ => natural_height(node, width, false, theme).min(LEAST),
     }
 }
 
@@ -110,80 +149,135 @@ fn column_gap(gap: Option<u16>, theme: &Theme) -> i32 {
     gap.map_or(0, |gap| gap_or_default(Some(gap), theme))
 }
 
-/// The heights of stacked widgets in a space of `available` pixels.
-pub fn page_heights(
-    children: &[UiNode],
-    width: i32,
-    available: i32,
-    gap: i32,
-    theme: &Theme,
-) -> Vec<i32> {
-    let heights = children.iter().map(|child| natural_height(child, width, theme)).collect();
-    fitted(children, heights, available, gap, |child| least_height(child, width, theme))
+/// The heights of the parts of a window in a space of `available` pixels.
+pub fn page_heights(children: &[UiNode], width: i32, available: i32, theme: &Theme) -> Vec<i32> {
+    let heights = natural_heights(children, width, theme);
+    fitted(children, heights, available, 0, |child| least_height(child, width, theme))
 }
 
 impl<'a> Placer<'a, '_> {
+    /// Places the parts of a window from top to bottom.
+    pub fn place_pages(
+        &mut self,
+        window: &'a UiNode,
+        children: &'a [UiNode],
+        heights: &[i32],
+        column: Rect,
+        inside: Inside<'a>,
+    ) {
+        let mut rect = column;
+        let is_paper = |(child, strip): (&UiNode, Option<Strip>)| {
+            strip.is_none() && !matches!(child, UiNode::SplitPane { .. })
+        };
+        let papers = children.iter().zip(strips(children, true)).map(is_paper);
+        let mut paper: Option<Rect> = None;
+        let mut top = column.y;
+        for (is_paper, h) in papers.zip(heights) {
+            let part = Rect::new(column.x, top, column.w, *h);
+            if is_paper {
+                paper = Some(paper.map_or(part, |paper| paper.union(part)));
+            }
+            top += h;
+        }
+        if let Some(paper) = paper {
+            self.add(window, paper, inside, Parts::Page);
+        }
+        for ((child, strip), h) in children.iter().zip(strips(children, true)).zip(heights) {
+            rect.h = *h;
+            match strip {
+                Some(Strip::Tools) => self.place_tools(child, rect, inside),
+                Some(Strip::Status) => {
+                    self.add(child, rect, inside, Parts::Strip(Strip::Status));
+                }
+                None => self.place_on_page(child, rect, inside),
+            }
+            rect.y += h;
+        }
+    }
+
+    /// The buttons at the top of a window.
+    fn place_tools(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>) {
+        let UiNode::Row { gap, children } = node else { return };
+        self.add(node, rect, inside, Parts::Strip(Strip::Tools));
+        let left = edge_of(children.first(), true, self.theme);
+        let room = Rect::new(rect.x + left, rect.y, rect.w - left * 2, rect.h - 1);
+        let gap = gap.map_or(TOOL_GAP, i32::from);
+        let inside = Inside { surface: Surface::Tools, ..inside };
+        self.place_row(children, room, gap, inside);
+    }
+
     /// Places a widget that touches the edges of its window.
-    pub fn place_on_page(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>) {
+    fn place_on_page(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         let theme = self.theme;
         let Rect { x, y, w, h } = rect;
         let margin = text_margin(theme);
-        let on_page = Inside { surface: Surface::Page, ..inside };
+        let at_side = inside.surface == Surface::Side;
+        let on_page = Inside { surface: if at_side { Surface::Side } else { Surface::Page }, ..inside };
         match node {
             UiNode::Column { gap, children } => {
                 self.add(node, rect, inside, Parts::None);
                 let gap = column_gap(*gap, theme);
+                let natural = children.iter().map(|it| natural_height(it, w, at_side, theme));
+                let heights =
+                    fitted(children, natural.collect(), h, gap, |it| least_height(it, w, theme));
                 let mut top = y;
-                for (child, h) in children.iter().zip(page_heights(children, w, h, gap, theme)) {
+                for (child, h) in children.iter().zip(heights) {
                     self.place_on_page(child, Rect::new(x, top, w, h), inside);
                     top += h + gap;
                 }
             }
             UiNode::SplitPane { ratio, left, right } => {
-                let (left_w, right_w) = sides(w, *ratio, left, theme);
-                let divider = Rect::new(x + left_w, y, 1, h);
-                let has_two = right_w > 0;
-                let parts = if has_two { Parts::Divider(divider) } else { Parts::None };
-                self.add(node, rect, inside, parts);
-                self.place_on_page(left, Rect::new(x, y, left_w, h), inside);
-                if has_two {
-                    self.place_on_page(right, Rect::new(x + left_w + 1, y, right_w, h), inside);
+                let (left_w, right_w, is_side) = sides(w, *ratio, left);
+                let left_rect = Rect::new(x, y, left_w, h);
+                let line = Rect::new(x + left_w - 1, y, 1, h);
+                let parts = if is_side { Parts::Side(left_rect) } else { Parts::Divider(line) };
+                self.add(node, rect, inside, if right_w > 0 { parts } else { Parts::None });
+                let surface = if is_side { Surface::Side } else { inside.surface };
+                let within = |rect: Rect, surface| {
+                    Inside { clip: rect.intersect(inside.clip), surface, ..inside }
+                };
+                if !is_side {
+                    self.add(node, left_rect, inside, Parts::Page);
+                }
+                self.place_on_page(left, left_rect, within(left_rect, surface));
+                if right_w > 0 {
+                    let right_rect = Rect::new(x + left_w, y, right_w, h);
+                    self.add(node, right_rect, inside, Parts::Page);
+                    self.place_on_page(right, right_rect, within(right_rect, Surface::Page));
                 }
             }
-            UiNode::Row { children, .. } => {
-                let left = edge_of(children.first(), theme);
-                let right = edge_of(children.last(), theme);
-                self.place(node, Rect::new(x + left, y, w - left - right, h), inside);
+            UiNode::Row { gap, children } => {
+                self.add(node, rect, inside, Parts::None);
+                let left = edge_of(children.first(), false, theme);
+                let right = edge_of(children.last(), false, theme);
+                let room = Rect::new(x + left, y, w - left - right, h);
+                self.place_row(children, room, gap_or_default(*gap, theme), inside);
             }
-            // Its line is one pixel below its top.
-            UiNode::Separator => self.place(node, Rect::new(x, y - 1, w, 3), inside),
-            UiNode::List { id, items, .. } => {
+            UiNode::Separator => self.add(node, rect, inside, Parts::None),
+            UiNode::List { id, .. } | UiNode::Table { id, .. } => {
                 let offset = self.view.scroll_offset(inside.window, id);
-                let part = list_page(rect, items.len(), offset, theme);
-                self.add(node, rect, on_page, Parts::Rows(part));
-            }
-            UiNode::Table { id, .. } => {
-                let offset = self.view.scroll_offset(inside.window, id);
-                let part = table_page(rect, node, offset, theme);
+                let part = rows_on_page(rect, node, offset, at_side, theme);
                 self.add(node, rect, on_page, Parts::Rows(part));
             }
             UiNode::Input { id, value, rows, plain: true, style, .. } => {
                 let view = self.view;
                 let caret = view.is_focused(inside.window, id).then_some(view.caret);
-                let look = Lettering::plain(theme, *style, (margin, PAGE_TOP));
+                let look = page_look(theme, *style);
                 let area = if *rows > 1 {
                     let offset = view.scroll_offset(inside.window, id);
                     TextArea::with_lines(value, rect, offset, caret, look, theme)
                 } else {
-                    let line = Rect::new(x, y + 6, w - margin, h - 6);
+                    let top = page_top(theme);
+                    let line = Rect::new(x, y + top, w - margin, h - top);
                     TextArea::with_one_line(value, rect, line, caret, look)
                 };
                 self.add(node, rect, on_page, Parts::TextArea(area));
             }
             UiNode::Text { .. } => {
-                let lines =
-                    Rect::new(x + margin, y + LINE_ABOVE, w - margin * 2, h - LINE_ABOVE * 2);
-                self.place(node, lines, inside);
+                let above = above_text(theme);
+                let margin = if at_side { px(theme.rows_room(true).side) + 10 } else { margin };
+                let lines = Rect::new(x + margin, y + above, w - margin * 2, h - above * 2);
+                self.place(node, lines, on_page);
             }
             UiNode::Scroll { id, follow, children } => {
                 let offset = self.scroll_start(inside.window, id, *follow);
@@ -191,11 +285,11 @@ impl<'a> Placer<'a, '_> {
             }
             UiNode::Terminal { .. } => self.place(node, rect, inside),
             _ => {
-                let above = i32::from(theme.pad) / 2;
+                let above = px(theme.gap / 2.0);
                 let room = w - margin * 2;
                 let w = if is_wide(node) { room } else { natural_size(node, room, theme).w };
-                let h = h - i32::from(theme.pad);
-                self.place(node, Rect::new(x + margin, y + above, w.min(room), h), inside);
+                let h = h - px(theme.gap);
+                self.place(node, Rect::new(x + margin, y + above, w.min(room), h), on_page);
             }
         }
     }

@@ -1844,6 +1844,7 @@ version = "0.1.0"
 dependencies = [
  "harfrust",
  "serde",
+ "serde_json",
  "vello_cpu",
 ]
 

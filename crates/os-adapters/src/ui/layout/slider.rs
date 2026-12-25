@@ -2,9 +2,9 @@
 
 use crate::ui::rect::{Rect, centered};
 
-pub const SLIDER_H: i32 = 14;
-const THUMB_W: i32 = 12;
-const GROOVE_H: i32 = 4;
+pub const SLIDER_H: i32 = 24;
+const THUMB_W: i32 = 20;
+const GROOVE_H: i32 = 6;
 
 /// The numbers as an app wrote them.
 #[derive(Debug, Clone, Copy, PartialEq)]
