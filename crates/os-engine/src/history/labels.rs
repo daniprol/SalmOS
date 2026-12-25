@@ -7,6 +7,9 @@ use os_core::{ChangeKind, Message};
 /// How much of a text that somebody entered is shown.
 const MAX_ENTERED: usize = 24;
 
+/// How the label of a change begins that takes back another one.
+pub const TOOK_BACK: &str = "Took back: ";
+
 /// What `message` did in the app with this title. Who did it is not in here.
 ///
 /// [`super::History`] compares these to find out whether somebody still types in the same place,
@@ -40,6 +43,10 @@ pub fn closed_label(title: &str) -> String {
     format!("Closed {title}")
 }
 
+pub fn took_back_label(label: &str) -> String {
+    format!("{TOOK_BACK}{label}")
+}
+
 /// The label of a file that was written or deleted.
 pub fn file_label(kind: &ChangeKind) -> String {
     match kind {
@@ -61,6 +68,7 @@ pub fn file_label(kind: &ChangeKind) -> String {
                 _ => format!("A command changed {what}. Undo has no copy of {}", missed.join(", ")),
             }
         }
+        ChangeKind::Reverted { change, .. } => took_back_label(&file_label(change)),
         _ => "A change".into(),
     }
 }

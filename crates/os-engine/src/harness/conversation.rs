@@ -35,7 +35,7 @@ impl Runtime {
             let is_open = *id == DESKTOP_ID || id.contains(':') || self.windows.get(id).is_some();
             if is_open && conversations.iter().all(|known| known.id != *id) {
                 let mut conversation = self.conversation(id);
-                conversation.can_undo_yolo = self.yolo_start(&conversation).is_some();
+                conversation.can_undo_yolo = self.can_undo_yolo(&conversation);
                 conversations.push(conversation);
             }
         }
@@ -101,12 +101,15 @@ impl Runtime {
         })
     }
 
-    pub(super) fn add_run(&mut self, id: &str, prompt: &AgentPrompt, by_app: bool) {
+    /// A run that nobody works on yet.
+    pub(super) fn new_run(&mut self, prompt: &AgentPrompt, by_app: bool) -> Run {
+        let id = format!("task-{}-{}", self.last_seq(), self.next_id());
         let window = self.windows.get(&prompt.window_id);
         let conversation = prompt.conversation.clone();
-        self.harness.runs.push_back(Run {
-            id: id.into(),
-            conversation: conversation.unwrap_or_else(|| prompt.window_id.clone()),
+        let conversation = conversation.unwrap_or_else(|| prompt.window_id.clone());
+        Run {
+            id,
+            conversation,
             window_id: prompt.window_id.clone(),
             window_title: self.title_of(&prompt.window_id),
             request: prompt.prompt.clone(),
@@ -114,10 +117,15 @@ impl Runtime {
             mode: (!prompt.by_person).then_some(Mode::Ask),
             foreign: prompt.foreign.clone(),
             ..Run::default()
-        });
+        }
+    }
+
+    pub(super) fn add_run(&mut self, run: Run) {
+        let id = run.id.clone();
+        self.harness.runs.push_back(run);
         self.version += 1;
         self.forget_old_runs();
-        self.store_run(id);
+        self.store_run(&id);
     }
 
     pub(super) fn change_run(&mut self, id: &str, change: impl FnOnce(&mut Run)) {

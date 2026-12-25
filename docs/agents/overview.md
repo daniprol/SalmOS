@@ -39,13 +39,42 @@ Up to four agents can wait for their model at the same time, and the others wait
 answer. The limits in **Settings**, **Agent** count for all of them together. A question that is under way when
 a limit is reached still ends, so a day can cost a little more than its limit.
 
+One of the four places is only for what a person asked for, so helpers and scheduled tasks never use up all of
+them.
+
+### Helpers
+
+For a long job, an agent can start helpers, which each do a part of it at the same time. You see them in the app
+[Agents](../get-started/apps.md#agents) below the agent that started them, each with its goal, its steps and
+what it cost. There you can pause or stop one of them. The others go on, and the agent that started it hears
+that you stopped it. When you pause, stop or undo a request, that counts for its helpers too.
+
+- A helper may do without asking only what the agent that started it may do.
+- A helper can't start others. One call starts up to 6, and one request up to 12.
+- What helpers use counts for the token limit of the request, and for your limits for a day and a month.
+- An agent can show a plan for a long job, and mark what is done.
+
+### When two agents want the same thing
+
+Nothing is locked, and no agent waits for another one. Each agent remembers the files that it read or wrote,
+and the code of the windows. When it wants to write or delete a file that somebody else has changed since
+then, this step fails, and the agent hears who it was: you, another agent, or somebody else, such as your
+editor. The same goes for a change to the code of a window. The agent then looks again and goes on with what
+is there now. Its request doesn't fail, and you see the step in the conversation.
+
+What you type in a window, or what a timer changes there, doesn't stop an agent that changes the code of this
+window. SalmOS can't check what a shell command is going to write, so there you decide: the agent has to ask
+you first.
+
 ## The answer
 
 The answer appears in the box, also when you had closed it. It never takes the keyboard away from you.
 
 - An answer in words stays until you close it. **Save as note** keeps a long one.
 - "Done" goes away after a few seconds. Until then, **Undo** takes back everything that the request changed,
-  not only the last step.
+  not only the last step. What you or another agent did since then stays. If something of the request has to
+  stay because of that, the front window names it. See
+  [Take back one request](../how-it-works/history.md#take-back-one-request).
 - When something went wrong, the box says why, and **Try again** sends the request once more.
 
 The answer to a question that you asked [in the terminal](../get-started/terminal.md) with `| ?` is there, and not in
@@ -109,7 +138,7 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 | :-- | :-- | :-- | :-- |
 | 1. Reflexes | The app's own code | Always, at once | Whatever `update` does |
 | 2. Intuition | A small, fast model | After you did something and paused | Only offer a dotted button |
-| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [seven tools](tools.md) |
+| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [nine tools](tools.md) |
 
 The small model can also say "this is work for the large one". You still get a button first. An agent
 never starts to work in your windows without your request.

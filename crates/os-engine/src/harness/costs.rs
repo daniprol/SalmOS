@@ -58,7 +58,11 @@ impl Runtime {
         self.make_report();
         if let Some(id) = task_id {
             let calls = self.harness.ledger.calls.iter().map(|(_, call)| call);
-            let calls = calls.filter(|call| call.task_id.as_deref() == Some(id));
+            let is_ours = |call: &&LlmCall| {
+                call.task_id.as_deref() == Some(id)
+                    && call.usage.status != CallStatus::BudgetBlocked
+            };
+            let calls = calls.filter(is_ours);
             let used = report::add_up(&calls.collect::<Vec<_>>());
             self.change_run(id, |run| run.used = used);
         }
