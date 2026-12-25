@@ -241,7 +241,7 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
                 *flush = (index + round) % 2 == 0;
             }
         }
-        desktop.permission = (round == 2).then(|| question(&"long\n".repeat(400)));
+        desktop.questions = Vec::from_iter((round == 2).then(|| question(&"long\n".repeat(400))));
         // Each theme gets another size in every round.
         for (index, theme) in themes.all().iter().enumerate() {
             let (width, height) = sizes[(index + round) % sizes.len()];

@@ -51,6 +51,13 @@ pub struct Report {
     pub about: Option<About>,
 }
 
+impl Report {
+    /// The app could not even be started.
+    pub fn crashed(problem: String) -> Self {
+        Report { passed: 0, problems: vec![problem], printed: Vec::new(), about: None }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct About {
     pub title: String,

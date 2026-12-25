@@ -75,7 +75,7 @@ fn a_question_with_changes_shows_them_and_keeps_its_answers() {
         if let UiNode::Permission { diff, .. } = &mut question {
             *diff = lines;
         }
-        let desktop = Desktop { permission: Some(question), ..Desktop::default() };
+        let desktop = Desktop { questions: vec![question], ..Desktop::default() };
         for theme in Themes::built_in().all() {
             let layout = layout_desktop(&desktop, theme, &ViewState::default(), 1280, 720);
             let area = layout.find("q", "diff").unwrap().scroll_area().unwrap();

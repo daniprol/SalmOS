@@ -86,7 +86,8 @@ fn a_patched_window_asks_before_it_makes_a_task() {
     desk.os.patch_app(crate::harness::agent(), "schedule", patch).unwrap();
     desk.add_task("Tidy up");
     assert_eq!(desk.tasks(), []);
-    let Some(UiNode::Permission { detail, .. }) = desk.os.desktop().permission else {
+    let Some(UiNode::Permission { detail, .. }) = desk.os.desktop().questions.into_iter().next()
+    else {
         panic!("no question")
     };
     assert!(detail.contains("Every day at 08:00: Tidy up"), "{detail}");

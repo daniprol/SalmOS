@@ -248,16 +248,16 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
         let question = |id: &str| UiNode::Permission {
             id: id.into(),
             actor: "agent:salmos".into(),
+            run: String::new(),
             action: "The agent wants to delete a.txt".into(),
+            because: String::new(),
             detail: String::new(),
             lasting: String::new(),
             diff: Vec::new(),
         };
-        host.server
-            .publish(&Desktop { permission: Some(question("7")), ..desktop("one") })
-            .unwrap();
+        host.server.publish(&Desktop { questions: vec![question("7")], ..desktop("one") }).unwrap();
         let guest = host.join("ana", EDITOR);
-        assert_eq!(guest.remote.desktop().permission, Some(question("")));
+        assert_eq!(guest.remote.desktop().questions, [question("")]);
     }
 }
 

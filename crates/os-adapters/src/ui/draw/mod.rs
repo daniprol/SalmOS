@@ -312,6 +312,7 @@ impl Painter<'_> {
         match placed.surface {
             Surface::Desktop => theme.desk_text,
             Surface::MenuBar => theme.bar.ink,
+            Surface::Said => theme.said().ink,
             _ if placed.window == DESKTOP => theme.agent_box.ink,
             _ => theme.text,
         }

@@ -74,7 +74,7 @@ fn passed() -> Report {
         capabilities: ALL.to_vec(),
         view: os_core::UiNode::window("Diary", Vec::new()),
     };
-    Report { passed: 2, problems: Vec::new(), about: Some(about) }
+    Report { passed: 2, problems: Vec::new(), printed: Vec::new(), about: Some(about) }
 }
 
 impl TestDesk {

@@ -132,8 +132,7 @@ impl Runtime {
         self.jobs.spawn(
             move || check_app(&name, &files, &folder, fits.as_ref()),
             move |report| {
-                let crashed = |crash| Report { passed: 0, problems: vec![crash], about: None };
-                let report = report.unwrap_or_else(crashed);
+                let report = report.unwrap_or_else(Report::crashed);
                 JobResult::BuildChecked { build: id, version, report }
             },
         );

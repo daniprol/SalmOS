@@ -11,6 +11,7 @@ mod scrolling;
 mod secret;
 mod sliding;
 mod stray;
+mod talking;
 mod terminal;
 mod tips;
 mod typing;
@@ -58,7 +59,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         icons: vec![icon("notes"), icon("files")],
         focused: windows.last().and_then(UiNode::id).map(String::from),
         windows,
-        permission: None,
+        questions: Vec::new(),
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
@@ -206,10 +207,10 @@ impl Person {
     }
 
     fn asked(&mut self, id: &str) {
-        self.desktop.permission = Some(node(json!({
+        self.desktop.questions = vec![node(json!({
             "type": "permission", "id": id, "actor": "agent:files", "action": "delete a file",
             "detail": "a.txt"
-        })));
+        }))];
         self.see(|_, _, _| ());
     }
 }

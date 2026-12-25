@@ -25,6 +25,7 @@ pub mod view_state;
 
 mod ascii;
 mod outline;
+mod talk;
 #[cfg(test)]
 mod tests;
 

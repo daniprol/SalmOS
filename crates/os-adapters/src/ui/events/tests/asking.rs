@@ -1,6 +1,6 @@
 //! The agent box and the Ask button.
 
-use os_core::ui::{Exchange, Outcome};
+use os_core::{Outcome, Run};
 
 use super::*;
 use crate::ui::agent_box::{
@@ -9,28 +9,27 @@ use crate::ui::agent_box::{
 };
 use crate::ui::view_state::{BOX_INPUT, DESKTOP};
 
-fn exchange(id: &str, reply: &str, outcome: Outcome) -> Exchange {
-    Exchange {
+pub(super) fn run(id: &str, reply: &str, outcome: Outcome) -> Run {
+    Run {
         id: id.into(),
+        conversation: "notes".into(),
         window_id: "notes".into(),
         window_title: "Notes".into(),
         request: format!("request {id}"),
-        steps: Vec::new(),
         reply: reply.into(),
         outcome,
-        shown_in_window: false,
-        undo_to: Some(4),
-        compare_to: None,
+        can_undo: true,
+        ..Run::default()
     }
 }
 
 impl Person {
-    fn opens_the_box(&mut self) {
+    pub(super) fn opens_the_box(&mut self) {
         assert_sent(&self.presses_ctrl(Key::Char('k')), &[]);
         assert!(self.view().is_asking());
     }
 
-    fn box_is_open(&mut self) -> bool {
+    pub(super) fn box_is_open(&mut self) -> bool {
         self.view().agent_box.open
     }
 
@@ -39,14 +38,14 @@ impl Person {
     }
 
     /// The conversation changes, and this screen sees it.
-    fn agent_says(&mut self, exchange: Exchange) {
+    pub(super) fn agent_says(&mut self, run: Run) {
         self.view();
-        self.desktop.agent.exchanges.retain(|it| it.id != exchange.id);
-        self.desktop.agent.exchanges.push(exchange);
+        self.desktop.agent.runs.retain(|it| it.id != run.id);
+        self.desktop.agent.runs.push(run);
         self.view();
     }
 
-    fn has(&mut self, button: &str) -> bool {
+    pub(super) fn has(&mut self, button: &str) -> bool {
         self.see(|_, _, layout| layout.find(DESKTOP, button).is_some())
     }
 }
@@ -159,8 +158,8 @@ fn the_target_button_points_with_the_next_click() {
 #[test]
 fn up_and_down_bring_back_earlier_requests() {
     let mut person = notes_and_files();
-    person.agent_says(exchange("1", "", Outcome::Done));
-    person.agent_says(exchange("2", "", Outcome::Done));
+    person.agent_says(run("1", "", Outcome::Done));
+    person.agent_says(run("2", "", Outcome::Done));
     person.opens_the_box();
     person.presses(Key::Up);
     assert_eq!(person.draft(), "request 2");
@@ -175,7 +174,7 @@ fn up_and_down_bring_back_earlier_requests() {
 #[test]
 fn an_answer_opens_the_box_without_taking_the_keyboard() {
     let mut person = notes_and_files();
-    person.agent_says(exchange("1", "You owe Eva 12 euros.", Outcome::Done));
+    person.agent_says(run("1", "You owe Eva 12 euros.", Outcome::Done));
     assert!(person.box_is_open());
     assert_eq!(person.view().focus, Some(key("notes", "body")));
     person.now_ms += 60_000;
@@ -187,11 +186,11 @@ fn an_answer_opens_the_box_without_taking_the_keyboard() {
 #[test]
 fn done_goes_away_by_itself_and_can_be_undone_until_then() {
     let mut person = notes_and_files();
-    person.agent_says(exchange("1", "", Outcome::Done));
+    person.agent_says(run("1", "", Outcome::Done));
     let sent = person.clicks(DESKTOP, UNDO);
-    assert_sent(&sent, &[r#"desktop os.travel {"position":4}"#]);
+    assert_sent(&sent, &[r#"desktop os.undo_run {"arg":"1"}"#]);
     assert!(!person.box_is_open());
-    person.agent_says(exchange("2", "", Outcome::Done));
+    person.agent_says(run("2", "", Outcome::Done));
     assert!(person.box_is_open());
     person.now_ms += 60_000;
     assert!(!person.box_is_open());
@@ -200,12 +199,12 @@ fn done_goes_away_by_itself_and_can_be_undone_until_then() {
 #[test]
 fn what_the_agent_changed_can_be_looked_at_before_undo() {
     let mut person = notes_and_files();
-    person.agent_says(exchange("1", "Done.", Outcome::Done));
+    person.agent_says(run("1", "Done.", Outcome::Done));
     assert!(!person.has(SHOW_CHANGES), "there is no text to compare");
-    let changed = Exchange { compare_to: Some(6), ..exchange("2", "Done.", Outcome::Done) };
+    let changed = Run { changed: Some((4, 6)), ..run("2", "Done.", Outcome::Done) };
     person.agent_says(changed);
     let sent = person.clicks(DESKTOP, SHOW_CHANGES);
-    let show = r#"{"msg_type":"show","payload":{"from":4,"to":6}}"#;
+    let show = r#"{"msg_type":"show","payload":{"from":4,"run":"2","to":6}}"#;
     let open = format!(r#"desktop os.open {{"app":"history","message":{show},"reuse":true}}"#);
     assert_sent(&sent, &[&open]);
     assert!(person.has(UNDO), "the answer stays, so that undo is still there");
@@ -214,13 +213,13 @@ fn what_the_agent_changed_can_be_looked_at_before_undo() {
 #[test]
 fn a_failed_request_can_be_tried_again_and_a_long_answer_kept() {
     let mut person = notes_and_files();
-    person.agent_says(exchange("1", "", Outcome::Failed("No connection.".into())));
+    person.agent_says(run("1", "", Outcome::Failed("No connection.".into())));
     let sent = person.clicks(DESKTOP, RETRY);
     assert_sent(&sent, &[r#"notes os.ask {"prompt":"request 1"}"#]);
 
-    person.agent_says(exchange("2", "a\nb", Outcome::Done));
+    person.agent_says(run("2", "a\nb", Outcome::Done));
     assert!(!person.has(SAVE));
-    person.agent_says(exchange("3", "a\nb\nc\nd", Outcome::Done));
+    person.agent_says(run("3", "a\nb\nc\nd", Outcome::Done));
     let sent = person.clicks(DESKTOP, SAVE);
     let note = r#"{"body":"a\nb\nc\nd","title":"request 3"}"#;
     let open = format!(
@@ -232,7 +231,7 @@ fn a_failed_request_can_be_tried_again_and_a_long_answer_kept() {
 #[test]
 fn work_can_be_stopped_with_the_button_or_with_escape() {
     let mut person = notes_and_files();
-    person.agent_says(exchange("1", "", Outcome::Working));
+    person.agent_says(run("1", "", Outcome::Working));
     assert!(!person.box_is_open(), "work does not open the box");
     person.opens_the_box();
     assert_sent(&person.clicks(DESKTOP, STOP), &["notes os.cancel {}"]);
@@ -289,7 +288,7 @@ fn opening_an_app_puts_an_empty_box_away() {
     assert!(!person.box_is_open());
 
     person.opens_the_box();
-    person.agent_says(exchange("1", "", Outcome::Working));
+    person.agent_says(run("1", "", Outcome::Working));
     person.desktop.windows.push(new("made by the agent"));
     assert!(person.box_is_open());
     assert!(person.controller.is_waiting(), "the dots move");
@@ -298,13 +297,13 @@ fn opening_an_app_puts_an_empty_box_away() {
 #[test]
 fn an_answer_in_the_terminal_does_not_open_the_box() {
     let mut person = notes_and_files();
-    let shown = |id: &str, undo_to| Exchange {
+    let shown = |id: &str, can_undo| Run {
         shown_in_window: true,
-        undo_to,
-        ..exchange(id, "Two files.", Outcome::Done)
+        can_undo,
+        ..run(id, "Two files.", Outcome::Done)
     };
-    person.agent_says(shown("1", None));
+    person.agent_says(shown("1", false));
     assert!(!person.box_is_open());
-    person.agent_says(shown("2", Some(3)));
+    person.agent_says(shown("2", true));
     assert!(person.box_is_open() && person.has(UNDO), "what changed can be undone here");
 }

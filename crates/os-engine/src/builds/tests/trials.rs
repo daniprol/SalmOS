@@ -82,7 +82,7 @@ fn a_new_version_takes_over_the_open_trial_with_its_data() {
 
     // A version that doesn't start leaves the trial alone.
     desk.change_main(&id, "function init()", "function init(");
-    desk.check(&id, Report { passed: 0, problems: vec!["broken".into()], about: None });
+    desk.check(&id, Report::crashed("broken".into()));
     assert!(trial_text(&mut desk).contains("title: \"Journal\""));
     let build = json!({ "build": id });
     let error = desk.send(Actor::Human, "desktop", "os.try_build", build.clone()).unwrap_err();

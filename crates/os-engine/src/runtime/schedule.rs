@@ -4,7 +4,7 @@
 //! that still waits is not started a second time. Only a person makes, changes and starts tasks. An
 //! agent can ask for it, and then the question shows all of it.
 
-use os_core::ui::Outcome;
+use os_core::Outcome;
 use os_core::{Actor, Command, LastRun, Message, OsError, Plan, Repeat, ScheduledTask};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

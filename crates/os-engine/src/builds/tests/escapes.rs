@@ -118,7 +118,7 @@ fn commands_without_a_word_in_lua_do_not_get_out_either() {
     desk.try_it(&id);
     for command in [
         Command::ReadBuild { build: id.clone() },
-        Command::ReadChanges { from: 0, to: 1 },
+        Command::ReadChanges { from: 0, to: 1, run: None },
         Command::OpenPicture { path: "a.png".into(), page: 0 },
         Command::Browse { action: PageAction::Back, ask_first: false },
         Command::Send {

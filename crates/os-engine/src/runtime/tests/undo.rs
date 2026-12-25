@@ -273,8 +273,8 @@ fn undo_in_the_agent_box_takes_back_a_whole_new_desk() {
     assert!(desk.os.run_until_idle(super::LONG));
     assert_eq!(desk.model("timer")["n"], 1);
 
-    let request = desk.os.desktop().agent.exchanges.pop().unwrap();
-    desk.person("desktop", "os.travel", json!({ "position": request.undo_to.unwrap() }));
+    let request = desk.os.desktop().agent.runs.pop().unwrap();
+    desk.person("desktop", "os.undo_run", json!({ "arg": request.id }));
     let after = desk.os.desktop();
     assert_eq!((after.theme, after.windows), (before.theme, before.windows));
 }

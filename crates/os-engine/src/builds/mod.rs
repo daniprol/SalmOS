@@ -24,6 +24,5 @@ mod tests;
 pub mod trial;
 
 pub use checks::Report;
-pub use code::Files;
 pub use projects::{Project, Projects};
 pub use room::Trial;

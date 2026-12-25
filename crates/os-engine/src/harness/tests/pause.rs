@@ -18,7 +18,7 @@ fn a_paused_agent_keeps_its_requests_and_starts_nothing() {
     assert_eq!(requests(&seen).len(), 1);
     let status = desk.os.agent_status();
     assert!(status.paused.is_some() && status.working().is_none());
-    assert_eq!(status.exchanges.len(), 2);
+    assert_eq!(status.runs.len(), 2);
 
     desk.person("desktop", "os.resume_agent", json!({}));
     desk.wait();
@@ -56,10 +56,9 @@ fn one_request_is_stopped_and_the_others_stay() {
     desk.ask("pad", "say hi");
     desk.ask("pad", "say more");
     desk.wait();
-    let id = desk.os.agent_status().exchanges[1].id.clone();
+    let id = desk.os.agent_status().runs[1].id.clone();
     desk.person("desktop", "os.cancel", json!({ "id": id }));
-    let outcomes: Vec<_> =
-        desk.os.agent_status().exchanges.into_iter().map(|it| it.outcome).collect();
+    let outcomes: Vec<_> = desk.os.agent_status().runs.into_iter().map(|it| it.outcome).collect();
     assert_eq!(outcomes, [Outcome::Working, Outcome::Stopped]);
     assert!(desk.question().is_some());
 }

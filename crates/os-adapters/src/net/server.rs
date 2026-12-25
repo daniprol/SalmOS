@@ -193,12 +193,14 @@ impl Drop for DesktopServer {
     }
 }
 
-/// Guests see the permission question, but only the person at this computer can answer. Without
-/// its id, the question has no buttons.
+/// Guests see the permission questions, but only the person at this computer can answer. Without
+/// its id, a question has no buttons.
 fn for_guests(desktop: &Desktop) -> Desktop {
     let mut desktop = desktop.clone();
-    if let Some(UiNode::Permission { id, .. }) = &mut desktop.permission {
-        id.clear();
+    for question in &mut desktop.questions {
+        if let UiNode::Permission { id, .. } = question {
+            id.clear();
+        }
     }
     desktop
 }

@@ -163,7 +163,7 @@ fn an_agent_deletes_a_file_only_with_permission_and_undo_brings_it_back() {
     std::fs::write(&file, "world domination").unwrap();
 
     desk.person("desktop", "os.ask", json!({ "prompt": "delete my plans" }));
-    let id = desk.os.desktop().permission.unwrap().id().unwrap().to_string();
+    let id = desk.os.desktop().questions.remove(0).id().unwrap().to_string();
     assert!(file.exists(), "nobody agreed yet");
     desk.person("desktop", "os.permit", json!({ "arg": id }));
     assert!(!file.exists());
@@ -171,7 +171,7 @@ fn an_agent_deletes_a_file_only_with_permission_and_undo_brings_it_back() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "world domination");
 
     desk.person("desktop", "os.ask", json!({ "prompt": "delete my plans" }));
-    let id = desk.os.desktop().permission.unwrap().id().unwrap().to_string();
+    let id = desk.os.desktop().questions.remove(0).id().unwrap().to_string();
     desk.person("desktop", "os.deny", json!({ "arg": id }));
     assert!(file.exists());
 }
@@ -209,11 +209,11 @@ fn one_answer_is_enough_for_five_tasks_but_not_for_the_next_request() {
     let mut desk = Desk::with_haiku("../../apps", "shopping_to_todo.jsonl");
     desk.open("notes");
     let answer = |desk: &mut Desk, always: bool| {
-        let question = desk.os.desktop().permission.unwrap();
+        let question = desk.os.desktop().questions.remove(0);
         assert!(format!("{question:?}").contains("wants to overwrite todo.txt"));
         let id = question.id().unwrap();
         desk.person("desktop", "os.permit", json!({ "arg": id, "always": always }));
-        assert_eq!(desk.os.desktop().permission, None);
+        assert_eq!(desk.os.desktop().questions, []);
     };
     let tasks = |desk: &Desk| {
         let list = std::fs::read_to_string(desk.folder.path().join("workspace/todo.txt"));
@@ -252,11 +252,11 @@ fn haiku_accepts_a_no() {
     }
     desk.open("files");
     desk.person("files", "os.ask", json!({ "prompt": "delete the welcome note" }));
-    let question = desk.os.desktop().permission.unwrap();
+    let question = desk.os.desktop().questions.remove(0);
     assert!(format!("{question:?}").contains("wants to delete notes/Welcome.txt"));
     desk.person("desktop", "os.deny", json!({ "arg": question.id().unwrap() }));
     assert!(notes.join("Welcome.txt").exists());
-    assert_eq!(desk.os.desktop().permission, None, "it doesn't ask again");
+    assert_eq!(desk.os.desktop().questions, [], "it doesn't ask again");
     assert!(!desk.has_error());
 }
 

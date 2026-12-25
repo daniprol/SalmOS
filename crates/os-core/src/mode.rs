@@ -1,0 +1,139 @@
+//! How much the agent may do without a question, and what it has read that is not from the person.
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+/// Belongs to one conversation or one of its agents, never to the whole OS. Only the person at this
+/// computer changes it, with `os.mode`. `os-engine/src/permissions.rs` has the rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    #[default]
+    Ask,
+    Auto,
+    /// Ends with the conversation, and is not kept over a restart.
+    Yolo,
+}
+
+impl Mode {
+    pub const ALL: [Mode; 3] = [Mode::Ask, Mode::Auto, Mode::Yolo];
+
+    /// For people.
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Ask => "Ask",
+            Mode::Auto => "Auto",
+            Mode::Yolo => "YOLO",
+        }
+    }
+
+    /// What it means, in one line.
+    pub fn about(self) -> &'static str {
+        match self {
+            Mode::Ask => "Asks before it changes your files, runs a command or sends something",
+            Mode::Auto => "Edits files and runs commands that only read. Asks about the rest",
+            Mode::Yolo => "Does everything without asking, also commands of any kind",
+        }
+    }
+}
+
+/// What the person must read before YOLO begins. Every place that offers it shows these sentences.
+pub const YOLO_WARNING: [&str; 4] = [
+    "Commands are not kept in your SalmOS folder. They can read, change and delete every file that \
+     you can, and use the network.",
+    "Undo brings back files in your SalmOS folder, except very large ones. It can't bring back files \
+     anywhere else, and nothing that was sent or uploaded.",
+    "It still asks after it has read something that is not from you, such as a web page, and about \
+     private files that it recognises. That helps against mistakes, but it is no wall.",
+    "It is only for this conversation and the agents that it starts. It ends when you clear the \
+     conversation, close its window or restart SalmOS.",
+];
+
+/// Content that did not come from the person at this computer, so it may try to give orders. An
+/// agent that has read some asks before it changes files or sends something, in every mode.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "from", rename_all = "snake_case")]
+pub enum Source {
+    Page {
+        address: String,
+    },
+    /// The output of a command that may have used the network, or that nobody knows.
+    Command {
+        command: String,
+    },
+    /// A file that such content went into.
+    File {
+        path: String,
+    },
+    /// The same for a window.
+    Window {
+        title: String,
+    },
+    /// What a request was about, such as the output that `| ?` passed on.
+    Input,
+    Clipboard,
+    /// Somebody at another computer.
+    Guest {
+        name: String,
+    },
+    /// The agent's own suggestion that the person accepted. They saw only its label.
+    Suggestion,
+}
+
+/// In words that go after `It has read`.
+impl fmt::Display for Source {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Source::Page { address } => write!(f, "{}", short(address)),
+            Source::Command { command } => write!(f, "the output of {}", short(command)),
+            Source::File { path } => write!(f, "{}", short(path)),
+            Source::Window { title } => write!(f, "the window {}", short(title)),
+            Source::Input => write!(f, "what you passed on"),
+            Source::Clipboard => write!(f, "what you copied"),
+            Source::Guest { name } => write!(f, "the words of {}", short(name)),
+            Source::Suggestion => write!(f, "a suggestion"),
+        }
+    }
+}
+
+/// One line that fits in a question. Somebody else may have chosen the text.
+fn short(text: &str) -> String {
+    const MAX: usize = 40;
+    let text = text.trim_start_matches("https://").trim_end_matches('/');
+    let mut line: String = text
+        .chars()
+        .map(|letter| if letter.is_control() { ' ' } else { letter })
+        .take(MAX)
+        .collect();
+    if text.chars().nth(MAX).is_some() {
+        line.push('…');
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_mode_is_one_word() {
+        assert_eq!(json!(Mode::ALL), json!(["ask", "auto", "yolo"]));
+        assert_eq!(Mode::default(), Mode::Ask);
+    }
+
+    #[test]
+    fn a_source_fits_in_a_sentence() {
+        let page = Source::Page { address: "https://a.example/".into() };
+        assert_eq!(page.to_string(), "a.example");
+        let command = Source::Command { command: format!("curl a.example\n{}", "x".repeat(99)) };
+        let words = command.to_string();
+        assert!(words.starts_with("the output of curl a.example xxx") && words.ends_with('…'));
+        assert!(!words.contains('\n'));
+        let stored = json!(page);
+        assert_eq!(stored, json!({ "from": "page", "address": "https://a.example/" }));
+        assert_eq!(serde_json::from_value::<Source>(stored).unwrap(), page);
+    }
+}

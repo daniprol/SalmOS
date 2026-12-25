@@ -183,7 +183,7 @@ fn the_mouse_highlights_rows_title_buttons_and_answers() {
     assert_eq!(view.hovered, None);
     assert_eq!(view.hovered_title, Some(("notes".into(), Act::Close)));
 
-    desktop.permission = Some(question("a.txt"));
+    desktop.questions = vec![question("a.txt")];
     let layout = layout_desktop(&desktop, &theme("win95"), &view, W, H);
     let allow = hit_center(&layout, layout.find("q", "allow").unwrap());
     hover(&mut view, &layout, allow.as_ref());
@@ -234,7 +234,7 @@ fn question(detail: &str) -> UiNode {
 #[test]
 fn the_permission_question_blocks_everything_but_its_answers() {
     let mut desktop = desktop_with(vec![window("w", [0, 0, W, H], json!([]))]);
-    desktop.permission = Some(question("a.txt"));
+    desktop.questions = vec![question("a.txt")];
     for theme in Themes::built_in().all() {
         let view = ViewState { open: Some(key("w", "none")), ..ViewState::default() };
         let layout = layout_desktop(&desktop, theme, &view, W, H);
@@ -252,7 +252,7 @@ fn a_guest_sees_the_question_without_buttons() {
     if let UiNode::Permission { id, .. } = &mut question {
         id.clear();
     }
-    let desktop = Desktop { permission: Some(question), ..Desktop::default() };
+    let desktop = Desktop { questions: vec![question], ..Desktop::default() };
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
     let texts: Vec<_> =
         layout.permission.iter().map(|placed| format!("{:?}", placed.node)).collect();
@@ -263,7 +263,7 @@ fn a_guest_sees_the_question_without_buttons() {
 #[test]
 fn a_long_permission_detail_can_be_read_to_the_end() {
     let command = "rm -rf everything; ".repeat(200);
-    let desktop = Desktop { permission: Some(question(&command)), ..Desktop::default() };
+    let desktop = Desktop { questions: vec![question(&command)], ..Desktop::default() };
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
     let detail = layout.find("q", "detail").unwrap();
     assert!(detail.scroll_area().unwrap().max > 0);
@@ -276,7 +276,7 @@ fn a_long_permission_detail_can_be_read_to_the_end() {
 #[test]
 fn the_question_dims_the_desktop_and_has_a_hazard_band() {
     let view = ViewState::default();
-    let desktop = Desktop { permission: Some(question("a.txt")), ..Desktop::default() };
+    let desktop = Desktop { questions: vec![question("a.txt")], ..Desktop::default() };
     for theme in Themes::built_in().all() {
         let picture = Picture::new(&desktop, &theme.id, &view, (W, H), 1);
         let before = Picture::new(&Desktop::default(), &theme.id, &view, (W, H), 1);
@@ -380,7 +380,7 @@ fn the_outline_has_ids_texts_and_state() {
     let mut renderer = HeadlessRenderer::new(Themes::built_in(), W, H);
     let mut desktop = desktop_with(vec![notes()]);
     desktop.theme = "win95".into();
-    desktop.permission = Some(question("a.txt\nb.txt"));
+    desktop.questions = vec![question("a.txt\nb.txt")];
     renderer.render(&desktop).unwrap();
     let expected = r##"desktop theme=win95
 permission #q "The agent wants to delete 1 file" "a.txt\nb.txt"

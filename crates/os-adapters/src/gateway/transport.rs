@@ -1,15 +1,17 @@
-//! Sends one request and returns the JSON of the answer. Tries again when the server is busy.
+//! Sends one request and returns the JSON of the answer. Tries again when the server is busy, but not
+//! after the person has seen the beginning of an answer.
 
-use std::io::ErrorKind;
+use std::io::BufReader;
 use std::thread;
 use std::time::Duration;
 
-use os_core::OsError;
 use serde_json::Value;
 use ureq::http::{Response, Uri};
 use ureq::tls::{RootCerts, TlsConfig};
 use ureq::{Agent, Body, RequestBuilder};
 
+use super::failure::{Failure, cut_off, error_message, no_answer, presentable};
+use super::stream::{self, Listener};
 use super::{GatewayConfig, Provider};
 
 const MAX_RETRIES: u32 = 3;
@@ -23,31 +25,16 @@ const LONGEST_PAUSE: Duration = Duration::from_secs(60);
 /// Somebody looks at the settings and waits for this one.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// A proxy may answer with a whole web page.
-const MAX_ERROR_CHARS: usize = 400;
+/// Nobody writes such a long answer. A stream has much around each word.
+const MAX_STREAM_BYTES: u64 = 64 * 1024 * 1024;
 
 pub(super) struct Transport {
     http: Agent,
     provider: Provider,
     base_url: String,
     pub first_pause: Duration,
-}
-
-/// Why there is no answer.
-#[derive(Debug)]
-pub(super) struct Failure {
-    pub text: String,
-    /// The server got the question and may have worked on it, so it may cost something.
-    pub maybe_billed: bool,
-    can_retry: bool,
-    /// The pause that the server asked for.
-    retry_after: Option<Duration>,
-}
-
-impl From<Failure> for OsError {
-    fn from(failure: Failure) -> Self {
-        OsError::Brain(failure.text)
-    }
+    /// Whether to ask for answers piece by piece. Not every server can do that.
+    streams: bool,
 }
 
 impl Transport {
@@ -67,30 +54,44 @@ impl Transport {
             provider: config.provider,
             base_url: config.base_url.clone(),
             first_pause: FIRST_PAUSE,
+            streams: true,
         }
     }
 
-    pub fn post_once(
-        &self,
+    /// Asks for the answer piece by piece, and tells the listener about each one. Some servers reject
+    /// that, or want to know first who the person is. Then the answer comes in one piece, and also
+    /// the next ones.
+    pub fn post(
+        &mut self,
         key: Option<&str>,
         body: &Value,
         timeout: Duration,
+        listener: &mut Listener,
     ) -> Result<Value, Failure> {
-        let url = self.provider.url(&self.base_url);
-        let request = self.http.post(&url).config().timeout_global(Some(timeout)).build();
-        let response = self.with_headers(request, key).send_json(body);
-        read(response, &url).map_err(|failure| presentable(failure, key))
+        if self.streams {
+            let streamed = self.provider.streamed(body);
+            match self.post_patiently(key, &streamed, timeout, Some(listener)) {
+                Err(failure) if failure.refuses_stream => {}
+                result => return result,
+            }
+        }
+        let result = self.post_patiently(key, body, timeout, None);
+        if result.is_ok() {
+            self.streams = false;
+        }
+        result
     }
 
-    pub fn post(
+    fn post_patiently(
         &self,
         key: Option<&str>,
         body: &Value,
         timeout: Duration,
+        mut listener: Option<&mut Listener>,
     ) -> Result<Value, Failure> {
         let mut retries = 0;
         loop {
-            let failure = match self.post_once(key, body, timeout) {
+            let failure = match self.post_once(key, body, timeout, listener.as_deref_mut()) {
                 Ok(answer) => return Ok(answer),
                 Err(failure) => failure,
             };
@@ -101,6 +102,49 @@ impl Transport {
             thread::sleep(pause);
             retries += 1;
         }
+    }
+
+    /// Without a listener, the body must not ask for a stream.
+    pub fn post_once(
+        &self,
+        key: Option<&str>,
+        body: &Value,
+        timeout: Duration,
+        listener: Option<&mut Listener>,
+    ) -> Result<Value, Failure> {
+        let url = self.provider.url(&self.base_url);
+        let mut settings = self.http.post(&url).config().timeout_global(Some(timeout));
+        if listener.is_some() {
+            settings = settings.timeout_per_read(self.provider.longest_silence());
+        }
+        let mut request = self.with_headers(settings.build(), key);
+        if listener.is_some() {
+            // Compression could hold the pieces back.
+            request = request.header("accept-encoding", "identity");
+        }
+        let response = request.send_json(body);
+        let answer = match listener {
+            Some(listener) => self.read_stream(response, &url, listener),
+            None => read(response, &url),
+        };
+        answer.map_err(|failure| presentable(failure, key))
+    }
+
+    /// A server that doesn't know streams just answers in one piece, and an error is never a stream.
+    fn read_stream(
+        &self,
+        response: Result<Response<Body>, ureq::Error>,
+        url: &str,
+        listener: &mut Listener,
+    ) -> Result<Value, Failure> {
+        let mut response = response.map_err(|error| no_answer(url, &error))?;
+        let is_stream = |kind: &str| kind.trim().eq_ignore_ascii_case("text/event-stream");
+        if !response.status().is_success() || !response.body().mime_type().is_some_and(is_stream) {
+            return read(Ok(response), url);
+        }
+        let body = response.body_mut().with_config().limit(MAX_STREAM_BYTES).reader();
+        stream::collect(self.provider, BufReader::new(body), listener)
+            .map_err(|broken| cut_off(url, broken, listener.first.is_some()))
     }
 
     /// Whether the server is there, accepts the key and has the model. Costs nothing.
@@ -138,6 +182,7 @@ fn read(response: Result<Response<Body>, ureq::Error>, url: &str) -> Result<Valu
             text: format!("HTTP {status}: {}", error_message(&text)),
             maybe_billed: false,
             can_retry: status == 429 || status >= 500,
+            refuses_stream: matches!(status, 400 | 422) && text.contains("stream"),
             retry_after,
         });
     }
@@ -145,46 +190,9 @@ fn read(response: Result<Response<Body>, ureq::Error>, url: &str) -> Result<Valu
         text: format!("{url} did not answer with JSON: {error}"),
         maybe_billed: true,
         can_retry: false,
+        refuses_stream: false,
         retry_after: None,
     })
-}
-
-/// Removes the key first, because some servers repeat it, and then makes the text short.
-fn presentable(failure: Failure, key: Option<&str>) -> Failure {
-    let text = match key {
-        Some(key) => failure.text.replace(key, "(hidden)"),
-        None => failure.text,
-    };
-    Failure { text: text.chars().take(MAX_ERROR_CHARS).collect(), ..failure }
-}
-
-/// After a timeout, trying again would only double the wait.
-fn no_answer(url: &str, error: &ureq::Error) -> Failure {
-    let uri = url.parse::<Uri>().unwrap_or_default();
-    let server = uri.authority().map_or(url, |server| server.as_str());
-    let text = match error {
-        ureq::Error::HostNotFound => format!("{server} was not found. Is this computer online?"),
-        error if is_refused(error) => format!("nothing answers at {server}. Is it running?"),
-        error => format!("no answer from {url}: {error}"),
-    };
-    Failure {
-        text,
-        maybe_billed: !matches!(error, ureq::Error::HostNotFound | ureq::Error::ConnectionFailed)
-            && !is_refused(error),
-        can_retry: matches!(error, ureq::Error::Io(_)),
-        retry_after: None,
-    }
-}
-
-/// Nobody listens at that address, so nobody got the question.
-fn is_refused(error: &ureq::Error) -> bool {
-    matches!(error, ureq::Error::Io(error) if error.kind() == ErrorKind::ConnectionRefused)
-}
-
-/// All providers put the explanation in `error.message`.
-fn error_message(body: &str) -> String {
-    let json: Value = serde_json::from_str(body).unwrap_or_default();
-    json["error"]["message"].as_str().unwrap_or(body).to_string()
 }
 
 /// A model on this computer is not reachable through the proxy of the company.
@@ -205,15 +213,5 @@ mod tests {
         for url in ["https://api.anthropic.com", "http://localhost.evil.com", "not a url"] {
             assert!(!is_this_computer(url), "{url}");
         }
-    }
-
-    #[test]
-    fn a_server_that_is_not_there_is_named_without_jargon() {
-        let refused = ureq::Error::Io(ErrorKind::ConnectionRefused.into());
-        let failure = no_answer("http://127.0.0.1:1/v1/models", &refused);
-        assert_eq!(failure.text, "nothing answers at 127.0.0.1:1. Is it running?");
-        let failure = no_answer("https://a.example/v1/models", &ureq::Error::HostNotFound);
-        assert_eq!(failure.text, "a.example was not found. Is this computer online?");
-        assert!(!failure.maybe_billed);
     }
 }

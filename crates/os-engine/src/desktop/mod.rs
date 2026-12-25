@@ -17,7 +17,8 @@
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
-//! | `os.permit`, `os.deny` | `arg`: id of the question on the screen, `always?` | Only [`Actor::Human`] |
+//! | `os.undo_run` | `arg`: id of the run | Takes back what an agent changed for one request. Only a person, here or remote |
+//! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
@@ -64,7 +65,7 @@ use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
 pub use windows::Hint;
-pub(crate) use windows::{Window, Windows, is_reserved, was_patched};
+pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};
 
 /// How long a suggestion stays.
 const HINT_MS: u64 = 20_000;
@@ -191,7 +192,13 @@ impl Runtime {
             "os.travel" => {
                 let position = message.index("position");
                 let position = position.or_else(|| message.text("arg")?.parse().ok());
-                self.travel(position.ok_or_else(|| missing("position"))?)?;
+                let was_front = self.windows.front().is_some_and(|front| front.id == *id);
+                let result = self.travel(position.ok_or_else(|| missing("position"))?);
+                // A window that comes back must not cover the slider under the person's mouse.
+                if was_front && self.windows.get(id).is_some() {
+                    self.windows.focus(id)?;
+                }
+                result?;
             }
             "os.permit" | "os.deny" => self.answer(message)?,
             "os.accept_ghost" => {
@@ -247,6 +254,7 @@ impl Runtime {
                 Some(program) => self.stop_program(program)?,
                 None => self.stop_programs(id),
             },
+            "os.undo_run" => self.undo_run(text(message, "arg")?)?,
             "os.pause_agent" => self.pause_agent(Some(BY_PERSON))?,
             "os.resume_agent" => self.pause_agent(None)?,
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,

@@ -9,7 +9,7 @@ mod draft;
 
 use std::collections::BTreeMap;
 
-use os_core::ui::Outcome;
+use os_core::Outcome;
 use os_core::{
     App, AppState, ButtonKind, Capability, Command, IconName, Message, OsError, Plan, Repeat,
     ScheduledTask, SystemInfo, TextStyle, UiNode,

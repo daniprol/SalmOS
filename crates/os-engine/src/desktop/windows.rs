@@ -309,7 +309,7 @@ impl Windows {
 
 /// The size that an app asks for. One without a height is as high as its content, or has the usual
 /// height when it contains a list or a page.
-fn first_size(view: &UiNode) -> (i32, i32) {
+pub fn first_size(view: &UiNode) -> (i32, i32) {
     let UiNode::Window { w, h, flush, .. } = view else { return DEFAULT_SIZE };
     let (least_w, least_h) = room_for(view);
     let w = if *w > 0 { *w } else { DEFAULT_SIZE.0 };

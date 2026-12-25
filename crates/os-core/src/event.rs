@@ -162,10 +162,16 @@ pub enum Command {
     /// `=> path_renamed { path, new_path }`
     RenamePath { path: String, new_path: String },
     /// Compares what a part of the history changed: texts, the code of apps and their data. `from`
-    /// and `to` are positions, as in `os.travel`. Lua has no word for it.
+    /// and `to` are positions, as in `os.travel`. With `run`, only what this run of an agent and its
+    /// helpers changed. Lua has no word for it.
     ///
     /// `=> changes_read { from, to, lines }`, for a [`crate::UiNode::Diff`]
-    ReadChanges { from: usize, to: usize },
+    ReadChanges {
+        from: usize,
+        to: usize,
+        #[serde(default)]
+        run: Option<String>,
+    },
     /// Reads an app that an agent is making. Lua has no word for it.
     ///
     /// `=> build_read { build, version, files: [{ name, text }], lines }`, where `lines` compare the

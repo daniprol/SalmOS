@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 
 use os_core::{FitCheck, UiNode};
 
+use crate::desktop::first_size;
+
 /// The most characters of one problem.
 const MAX_CHARS: usize = 1_200;
 /// How many different views are laid out.
@@ -50,21 +52,34 @@ pub struct Fits<'a> {
     pub check: Option<&'a FitCheck>,
     pub problems: Problems,
     seen: Vec<UiNode>,
+    /// How large the window opens. It grows with its content, and never shrinks.
+    opens: Option<(i32, i32)>,
 }
 
 impl<'a> Fits<'a> {
     pub fn new(check: Option<&'a FitCheck>, limit: usize) -> Fits<'a> {
-        Fits { check, problems: Problems::new(limit), seen: Vec::new() }
+        Fits { check, problems: Problems::new(limit), seen: Vec::new(), opens: None }
     }
 
     pub fn look(&mut self, when: &str, views: Vec<UiNode>) {
         let Some(check) = self.check else { return };
         for view in views {
             if self.seen.len() < MAX_VIEWS && !self.seen.contains(&view) {
+                self.seen.push(view.clone());
+                let view = self.in_its_window(view);
                 check(&view).iter().for_each(|problem| self.problems.add(when, problem));
-                self.seen.push(view);
             }
         }
+    }
+
+    /// The view with the size that its window has on the desktop.
+    fn in_its_window(&mut self, mut view: UiNode) -> UiNode {
+        let wanted = first_size(&view);
+        let opens = *self.opens.get_or_insert(wanted);
+        if let UiNode::Window { w, h, .. } = &mut view {
+            (*w, *h) = (wanted.0.max(opens.0), wanted.1.max(opens.1));
+        }
+        view
     }
 }
 

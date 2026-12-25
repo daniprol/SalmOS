@@ -29,6 +29,7 @@ mod screen;
 pub mod scroll;
 mod size;
 pub mod slider;
+mod talk;
 mod taskbar;
 mod terminal;
 mod terminal_rows;
@@ -41,7 +42,7 @@ use std::ops::Range;
 
 use os_core::UiNode;
 
-pub use agent_box::BoxPart;
+pub use agent_box::{BoxPart, TalkPart};
 pub use diff::DiffPart;
 pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
@@ -92,6 +93,8 @@ pub enum Surface {
     Side,
     /// The buttons at the top of a window.
     Tools,
+    /// The bubble behind what the person said in the agent box.
+    Said,
 }
 
 /// The parts of a window that go from its left edge to the right one.

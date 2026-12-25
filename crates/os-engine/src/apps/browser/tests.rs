@@ -163,14 +163,15 @@ impl Desk {
 
     /// The question on the screen: the sentence and the detail.
     fn question(&mut self) -> Option<(String, String)> {
-        match self.os.desktop().permission? {
+        match self.os.desktop().questions.into_iter().next()? {
             UiNode::Permission { action, detail, .. } => Some((action, detail)),
             other => panic!("{other:?}"),
         }
     }
 
     fn answer(&mut self, msg_type: &str) {
-        let Some(UiNode::Permission { id, .. }) = self.os.desktop().permission else {
+        let Some(UiNode::Permission { id, .. }) = self.os.desktop().questions.into_iter().next()
+        else {
             panic!("there is no question")
         };
         self.send(Actor::Human, msg_type, json!({ "arg": id }));

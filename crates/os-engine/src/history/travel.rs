@@ -150,9 +150,9 @@ impl Runtime {
         label: String,
         kind: ChangeKind,
     ) -> Result<(), OsError> {
-        let (at_ms, why) = ((self.clock)(), self.why(actor));
+        let (at_ms, why, run) = ((self.clock)(), self.why(actor), self.run_of(actor));
         let (actor, window_id) = (actor.clone(), window_id.into());
-        let change = Change { actor, seq, at_ms, window_id, label, why, kind };
+        let change = Change { actor, seq, at_ms, window_id, label, why, run, kind };
         self.history.push(self.store.as_mut(), change)
     }
 

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
 use crate::terminal::Cursor;
-pub use desktop::{AgentStatus, Desktop, Exchange, Outcome};
+pub use desktop::{AgentStatus, Desktop};
 pub use interaction::Interaction;
 pub use style::{
     ButtonKind, ChartKind, IconName, LineStyle, PictureFit, TerminalLine, TextAlign, TextStyle,
@@ -306,8 +306,14 @@ pub enum UiNode {
         id: String,
         /// Who asks, written like [`Actor`].
         actor: String,
+        /// The [`crate::Run`] that it is a part of, or empty.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        run: String,
         /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
+        /// Why it asks although its mode is Auto or YOLO, in a sentence. Usually empty.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        because: String,
         detail: String,
         /// The third answer, such as `Always for this file`: `os.permit` with `"always": true`.
         /// Empty when a yes only counts once.
