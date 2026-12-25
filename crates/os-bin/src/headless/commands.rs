@@ -21,7 +21,7 @@ Look
   screenshot <file.png> [scale]      a picture of the screen
 Use. <window> is an id from `tree`, `os_bar` for the menu bar or `desktop` for the icons
   open <app>                         open an app
-  click <window> <widget>            press a button or icon
+  click <window> <widget>            press a button, link or icon
   type <window> <widget> <text>      replace the text of an input. \\n starts a new line
   submit <window> <widget> <text>    type into an input and press Enter
   toggle <window> <widget>           switch a checkbox
@@ -75,8 +75,10 @@ impl Headless {
             }
             "click" => self.interact(rest, |node, _| match node {
                 UiNode::Button { disabled: true, .. } => Err("the button is disabled".into()),
-                UiNode::Button { .. } | UiNode::Icon { .. } => Ok(Interaction::Click),
-                _ => Err("only buttons and icons can be clicked".into()),
+                UiNode::Button { .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
+                    Ok(Interaction::Click)
+                }
+                _ => Err("only buttons, links and icons can be clicked".into()),
             }),
             "type" => self.interact(rest, |node, text| match node {
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),

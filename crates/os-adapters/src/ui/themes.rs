@@ -8,7 +8,7 @@ use os_core::theme::{Color, Colors, Look, WallpaperKind};
 use super::canvas::color::{mix, percent};
 
 /// Text needs at least this much contrast with its background (the WCAG AA level).
-const MIN_CONTRAST: f64 = 4.5;
+pub const MIN_CONTRAST: f64 = 4.5;
 /// The label of a disabled button may be faint, but not invisible.
 const MIN_FADED_CONTRAST: f64 = 2.0;
 
