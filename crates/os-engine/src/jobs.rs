@@ -5,14 +5,18 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
 
-use os_core::OsError;
+use os_core::{BouncerDecision, OsError, ToolCall};
 
 use crate::effects::{Outcome, Request};
 
 /// What a finished job hands to the runtime.
 pub enum JobResult {
     /// A command that an app or an agent asked for.
-    Command { request: Request, result: Result<Outcome, OsError> },
+    Command { request: Box<Request>, result: Result<Outcome, OsError> },
+    /// The next tool calls of the large model.
+    Answer { task_id: String, answer: Result<Vec<ToolCall>, OsError> },
+    /// What the small model says about an event in a window.
+    Decision { window_id: String, decision: BouncerDecision },
 }
 
 pub struct Jobs {

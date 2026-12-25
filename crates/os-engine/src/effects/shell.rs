@@ -1,5 +1,6 @@
 //! Runs one shell command to its end. Called on a background thread.
 
+use std::env;
 use std::io::Read;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
@@ -13,6 +14,8 @@ use serde_json::{Value, json};
 
 /// More output than this per stream is thrown away.
 const MAX_OUTPUT_BYTES: usize = 64 * 1024;
+/// All that a command gets of the OS's own environment. API keys and other secrets stay here.
+const ENVIRONMENT: [&str; 6] = ["PATH", "HOME", "LANG", "TERM", "USER", "TMPDIR"];
 /// The exit code of a command that took too long, as in the `timeout` program.
 const TIMED_OUT: i32 = 124;
 
@@ -30,6 +33,8 @@ pub fn run(command: &str, folder: &Path, timeout: Duration) -> Result<Value, OsE
     let mut child = Command::new("sh")
         .args(["-c", command])
         .current_dir(folder)
+        .env_clear()
+        .envs(ENVIRONMENT.into_iter().filter_map(|name| Some((name, env::var_os(name)?))))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -126,6 +131,19 @@ mod tests {
         assert_eq!(result["stdout"], "out\n");
         assert_eq!(result["stderr"], "err\n");
         assert_eq!(result["code"], 3);
+    }
+
+    #[test]
+    fn a_command_does_not_see_the_environment_of_the_os() {
+        assert!(env::var_os("CARGO_MANIFEST_DIR").is_some(), "cargo sets this for tests");
+        let folder = tempfile::tempdir().unwrap();
+        let result = run("env", folder.path(), LONG).unwrap();
+        let names = result["stdout"].as_str().unwrap().lines().filter_map(|l| l.split('=').next());
+        // The shell itself sets these.
+        let from_the_shell = ["PWD", "OLDPWD", "SHLVL", "_"];
+        for name in names {
+            assert!(ENVIRONMENT.contains(&name) || from_the_shell.contains(&name), "{name}");
+        }
     }
 
     #[test]

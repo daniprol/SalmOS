@@ -1,0 +1,236 @@
+//! Brains for tests and experiments: one with scripted answers, one that writes down what
+//! another brain says, and one that says it again.
+
+use std::collections::VecDeque;
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, ToolCall};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+/// Gives scripted answers in order. After the last one it has nothing more to say: tier 2
+/// ignores everything, and tier 3 is done.
+#[derive(Default)]
+pub struct MockBrain {
+    answers: VecDeque<Vec<ToolCall>>,
+    decisions: VecDeque<BouncerDecision>,
+    seen: Arc<Mutex<Seen>>,
+}
+
+/// What a [`MockBrain`] was asked.
+#[derive(Debug, Default)]
+pub struct Seen {
+    pub requests: Vec<AgentRequest>,
+    pub events: Vec<(EventRecord, Value)>,
+}
+
+impl MockBrain {
+    pub fn new(answers: Vec<Vec<ToolCall>>) -> Self {
+        MockBrain { answers: answers.into(), ..MockBrain::default() }
+    }
+
+    /// Sets what tier 2 says.
+    pub fn with_decisions(mut self, decisions: Vec<BouncerDecision>) -> Self {
+        self.decisions = decisions.into();
+        self
+    }
+
+    /// Keep this to look at the requests after the runtime took the brain.
+    pub fn seen(&self) -> Arc<Mutex<Seen>> {
+        self.seen.clone()
+    }
+}
+
+impl Brain for MockBrain {
+    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.events.push((event.clone(), state.clone()));
+        self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
+    }
+
+    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.requests.push(request.clone());
+        Ok(self.answers.pop_front().unwrap_or_default())
+    }
+}
+
+/// One line of a trace file.
+#[derive(Serialize, Deserialize)]
+struct Line {
+    tier: Tier,
+    /// `{ event, state }` for the bouncer, an [`AgentRequest`] for the architect.
+    request: Value,
+    /// A [`BouncerDecision`], or the architect's [`Answer`].
+    response: Value,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Tier {
+    Bouncer,
+    Architect,
+}
+
+/// The architect's response: a list of tool calls, or `{ "error": "..." }`.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Answer {
+    Calls(Vec<ToolCall>),
+    Failed { error: String },
+}
+
+/// Passes every call to another brain and writes it to a file, one JSON object per line. The
+/// file has everything that the brain saw, so it may contain private text.
+pub struct RecordingBrain {
+    inner: Box<dyn Brain>,
+    file: File,
+}
+
+impl RecordingBrain {
+    /// Starts a new trace. An old one at the same path is replaced.
+    pub fn new(inner: Box<dyn Brain>, path: &Path) -> Result<Self, OsError> {
+        let file = File::create(path).map_err(|error| trace_error(path, error))?;
+        Ok(RecordingBrain { inner, file })
+    }
+
+    fn write(&mut self, tier: Tier, request: Value, response: Value) -> Result<(), OsError> {
+        let line = serde_json::to_string(&Line { tier, request, response })?;
+        writeln!(self.file, "{line}")
+            .map_err(|error| OsError::Brain(format!("can't write the trace: {error}")))
+    }
+}
+
+impl Brain for RecordingBrain {
+    /// A decision that can't be written is not used: the trace must tell the whole story.
+    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
+        let decision = self.inner.classify_event(event, state);
+        let request = json!({ "event": event, "state": state });
+        match self.write(Tier::Bouncer, request, json!(decision)) {
+            Ok(()) => decision,
+            Err(_) => BouncerDecision::Ignore,
+        }
+    }
+
+    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+        let result = self.inner.reason(request);
+        let answer = match &result {
+            Ok(calls) => Answer::Calls(calls.clone()),
+            Err(OsError::Brain(error)) => Answer::Failed { error: error.clone() },
+            Err(error) => Answer::Failed { error: error.to_string() },
+        };
+        self.write(Tier::Architect, json!(request), json!(answer))?;
+        result
+    }
+}
+
+/// Gives the answers of a recorded trace again, in order, without looking at the requests.
+pub struct ReplayBrain {
+    decisions: VecDeque<BouncerDecision>,
+    answers: VecDeque<Answer>,
+}
+
+impl ReplayBrain {
+    pub fn from_file(path: &Path) -> Result<Self, OsError> {
+        let text = fs::read_to_string(path).map_err(|error| trace_error(path, error))?;
+        let mut brain = ReplayBrain { decisions: VecDeque::new(), answers: VecDeque::new() };
+        for (number, line) in (1..).zip(text.lines()).filter(|(_, line)| !line.trim().is_empty()) {
+            brain
+                .add(line)
+                .map_err(|error| trace_error(path, format!("line {number}: {error}")))?;
+        }
+        Ok(brain)
+    }
+
+    fn add(&mut self, line: &str) -> Result<(), OsError> {
+        let Line { tier, response, .. } = serde_json::from_str(line)?;
+        match tier {
+            Tier::Bouncer => self.decisions.push_back(serde_json::from_value(response)?),
+            Tier::Architect => self.answers.push_back(serde_json::from_value(response)?),
+        }
+        Ok(())
+    }
+}
+
+impl Brain for ReplayBrain {
+    fn classify_event(&mut self, _event: &EventRecord, _state: &Value) -> BouncerDecision {
+        self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
+    }
+
+    fn reason(&mut self, _request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+        match self.answers.pop_front() {
+            Some(Answer::Calls(calls)) => Ok(calls),
+            Some(Answer::Failed { error }) => Err(OsError::Brain(error)),
+            None => Err(OsError::Brain("the recorded trace has no more answers".into())),
+        }
+    }
+}
+
+fn trace_error(path: &Path, error: impl ToString) -> OsError {
+    OsError::Brain(format!("trace {}: {}", path.display(), error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use os_core::{Actor, Message};
+
+    use super::*;
+
+    fn request() -> AgentRequest {
+        AgentRequest {
+            task_id: "task-1".into(),
+            window_id: "notes".into(),
+            prompt: "help".into(),
+            target: None,
+            state: json!({}),
+            ui_tree: json!({}),
+            messages: vec![],
+            history: vec![],
+        }
+    }
+
+    #[test]
+    fn a_trace_repeats_both_tiers_and_the_errors() {
+        let folder = tempfile::tempdir().unwrap();
+        let (first, second) = (folder.path().join("1.jsonl"), folder.path().join("2.jsonl"));
+        let call = ToolCall::RunCommand { command: "ls".into() };
+        let decision = BouncerDecision::WakeLlm { prompt: "tidy up".into() };
+        let message = Message::new(Actor::Human, "notes", "save", json!({}));
+        let event = EventRecord { seq: 1, at_ms: 1, message };
+
+        let mock = MockBrain::new(vec![vec![call.clone()]]).with_decisions(vec![decision.clone()]);
+        let mut brain: Box<dyn Brain> =
+            Box::new(RecordingBrain::new(Box::new(mock), &first).unwrap());
+        for path in [None, Some(&first), Some(&second)] {
+            if let Some(path) = path {
+                brain = Box::new(ReplayBrain::from_file(path).unwrap());
+            }
+            if path == Some(&first) {
+                brain = Box::new(RecordingBrain::new(brain, &second).unwrap());
+            }
+            assert_eq!(brain.classify_event(&event, &json!({})), decision);
+            assert_eq!(brain.reason(&request()), Ok(vec![call.clone()]));
+            match path {
+                None => assert_eq!(brain.reason(&request()), Ok(vec![])),
+                Some(_) => {
+                    assert_eq!(brain.reason(&request()), Ok(vec![]));
+                    let error = brain.reason(&request()).unwrap_err().to_string();
+                    assert_eq!(error, "brain error: the recorded trace has no more answers");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_broken_trace_names_the_line() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("trace.jsonl");
+        fs::write(&path, "\n{ \"tier\": \"poet\" }\n").unwrap();
+        let error = ReplayBrain::from_file(&path).err().unwrap().to_string();
+        assert!(error.contains("trace.jsonl: line 2"), "{error}");
+        assert!(ReplayBrain::from_file(Path::new("/nowhere")).is_err());
+    }
+}

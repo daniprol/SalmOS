@@ -1,14 +1,15 @@
 //! A small app for tests: a counter that returns whatever commands a test asks for.
 
 use os_core::{
-    App, AppInfo, AppState, Capability, Command, IconName, InMemoryEventStore, Message, OsError,
-    SystemInfo, UiNode,
+    App, AppInfo, AppState, Brain, Capability, Change, Command, EventRecord, EventStore, IconName,
+    InMemoryEventStore, JournalStep, Message, OsError, SystemInfo, Timer, UiNode,
 };
 use serde_json::{Value, json};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::{Runtime, RuntimeConfig};
+use crate::lua;
 use crate::registry::Registry;
 
 /// `add` counts, `type` sets the text, `run { commands }` returns commands, `echo { to }` keeps
@@ -119,6 +120,26 @@ impl App for TestApp {
     }
 }
 
+/// A text editor in Lua. `trash` deletes the file `a.txt`.
+const PAD: &str = r#"
+app = { title = "Pad", capabilities = { "fs_delete", "ask_agent" } }
+function init() return { body = "" } end
+function update(m, msg)
+  if msg.type == "body" then m.body = msg.value end
+  if msg.type == "clear" then m.body = "" end
+  if msg.type == "trash" then return m, { cmd.delete("a.txt") } end
+  if msg.type == "help" then return m, { cmd.ask("help me") } end
+  return m
+end
+function view(m)
+  return Window("Pad", {
+    Input { id = "body", value = m.body, rows = 4 },
+    Button { id = "clear", label = "Clear" },
+    Button { id = "trash", label = "Trash" },
+    Button { id = "help", label = "Help" },
+  })
+end"#;
+
 /// A runtime with a clock that a test can turn, in its own workspace folder.
 pub struct TestDesk {
     pub os: Runtime,
@@ -142,7 +163,12 @@ impl TestDesk {
         Self::with_store(Box::new(InMemoryEventStore::default()))
     }
 
-    pub fn with_store(store: Box<dyn os_core::EventStore>) -> Self {
+    pub fn with_store(store: Box<dyn EventStore>) -> Self {
+        Self::with_brain(store, None)
+    }
+
+    /// Also has the Lua app `pad`.
+    pub fn with_brain(store: Box<dyn EventStore>, brain: Option<Box<dyn Brain>>) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let now = Rc::new(Cell::new(1_000_000));
         let clock = now.clone();
@@ -158,17 +184,25 @@ impl TestDesk {
         add("weak", &[], false);
         add("dialog", &[], true);
         add(super::BAR_ID, &ALL, true);
+        let info = AppInfo { id: "pad".into(), title: "Pad".into(), icon: IconName::Notes };
+        registry.add(info, Box::new(|| Ok(Box::new(lua::load("pad", PAD)?))), true);
         let os = Runtime::new(RuntimeConfig {
             store,
             workspace: folder.path().join("home"),
             registry,
+            // JSON makes a TestApp, everything else is Lua.
             from_source: |id, source| {
+                if !source.starts_with('{') {
+                    return Ok(Box::new(lua::load(id, source)?));
+                }
                 let mut app = TestApp::new(id, ALL.to_vec());
                 app.source.push(source.into());
                 Ok(Box::new(app))
             },
             themes: vec![("salmon".into(), "Salmon".into()), ("win95".into(), "95".into())],
             clock: Box::new(move || clock.get()),
+            brain,
+            ambient: true,
         })
         .unwrap();
         TestDesk { os, now, folder }
@@ -227,5 +261,48 @@ impl TestDesk {
 
     pub fn read(&self, path: &str) -> Option<String> {
         std::fs::read_to_string(self.folder.path().join("home").join(path)).ok()
+    }
+}
+
+/// A store that outlives the runtime, like a database file.
+#[derive(Clone, Default)]
+pub struct SharedStore(Rc<RefCell<InMemoryEventStore>>);
+
+impl EventStore for SharedStore {
+    fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError> {
+        self.0.borrow_mut().append(at_ms, message)
+    }
+    fn events_since(&self, seq: u64) -> Result<Vec<EventRecord>, OsError> {
+        self.0.borrow().events_since(seq)
+    }
+    fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
+        self.0.borrow_mut().push_change(change)
+    }
+    fn truncate_changes(&mut self, len: usize) -> Result<(), OsError> {
+        self.0.borrow_mut().truncate_changes(len)
+    }
+    fn changes(&self) -> Result<Vec<Change>, OsError> {
+        self.0.borrow().changes()
+    }
+    fn put_step(&mut self, step: &JournalStep) -> Result<(), OsError> {
+        self.0.borrow_mut().put_step(step)
+    }
+    fn steps(&self, task_id: &str) -> Result<Vec<JournalStep>, OsError> {
+        self.0.borrow().steps(task_id)
+    }
+    fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError> {
+        self.0.borrow().unfinished_steps()
+    }
+    fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError> {
+        self.0.borrow_mut().add_timer(due_ms, message)
+    }
+    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError> {
+        self.0.borrow_mut().take_due_timers(now_ms)
+    }
+    fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
+        self.0.borrow_mut().set_value(key, value)
+    }
+    fn value(&self, key: &str) -> Result<Option<Value>, OsError> {
+        self.0.borrow().value(key)
     }
 }

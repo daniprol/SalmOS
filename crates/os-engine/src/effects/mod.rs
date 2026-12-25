@@ -13,10 +13,11 @@ use std::time::Duration;
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
+use crate::harness::AgentPrompt;
 use crate::history::Step;
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Question, Verdict, check};
-use crate::runtime::{AgentPrompt, Origin, Runtime};
+use crate::runtime::{Origin, Runtime};
 
 pub use workspace::Workspace;
 
@@ -102,7 +103,7 @@ impl Runtime {
                         files_changed: true,
                         ..Outcome::default()
                     });
-                    JobResult::Command { request, result }
+                    JobResult::Command { request: Box::new(request), result }
                 });
                 return;
             }
@@ -156,11 +157,8 @@ impl Runtime {
                 self.store.add_timer(due_ms, &message)?;
             }
             Command::AskAgent { prompt } => {
-                self.prompts.push_back(AgentPrompt {
-                    window_id: window_id.clone(),
-                    prompt,
-                    target: None,
-                });
+                let window_id = window_id.clone();
+                self.ask_agent(AgentPrompt { window_id, prompt, target: None })?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
@@ -231,7 +229,9 @@ impl Runtime {
     /// Takes in what a background job brought back.
     pub(crate) fn finish_job(&mut self, job: JobResult) {
         match job {
-            JobResult::Command { request, result } => self.finish(request, result),
+            JobResult::Command { request, result } => self.finish(*request, result),
+            JobResult::Answer { task_id, answer } => self.take_answer(&task_id, answer),
+            JobResult::Decision { window_id, decision } => self.take_decision(&window_id, decision),
         }
     }
 

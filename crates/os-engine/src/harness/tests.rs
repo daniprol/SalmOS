@@ -1,0 +1,390 @@
+//! The harness from the outside: a person at a desktop, and a brain with scripted answers.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use os_core::agent::FsOp;
+use os_core::{
+    AgentRequest, Brain, EventStore, InMemoryEventStore, JournalStep, ToolCall, ToolResult,
+};
+use serde_json::{Value, json};
+
+use super::MockBrain;
+use super::brains::Seen;
+use crate::runtime::test_app::{SharedStore, TestDesk};
+
+mod suggestions;
+
+const WORD_COUNT: &str = "local old = view
+function view(m, default)
+  local window = old(m, default)
+  table.insert(window.children, Button { id = 'count', label = 'Count' })
+  return window
+end";
+
+fn patch(window_id: &str, lua: &str) -> ToolCall {
+    ToolCall::PatchWindow { window_id: window_id.into(), lua: lua.into(), new_window: false }
+}
+
+fn send(window_id: &str, msg_type: &str, payload: Value) -> ToolCall {
+    ToolCall::SendMessage { window_id: window_id.into(), msg_type: msg_type.into(), payload }
+}
+
+fn shell(command: &str) -> ToolCall {
+    ToolCall::RunCommand { command: command.into() }
+}
+
+fn desk_with(brain: impl Brain + 'static) -> TestDesk {
+    let store = Box::new(InMemoryEventStore::default());
+    let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
+    desk.open("pad");
+    desk
+}
+
+/// A desk with the app `pad`, and what the brain sees.
+fn desk(answers: Vec<Vec<ToolCall>>) -> (TestDesk, Arc<Mutex<Seen>>) {
+    let brain = MockBrain::new(answers);
+    let seen = brain.seen();
+    (desk_with(brain), seen)
+}
+
+impl TestDesk {
+    fn wait(&mut self) {
+        assert!(self.os.run_until_idle(Duration::from_secs(20)));
+    }
+
+    fn ask(&mut self, window_id: &str, prompt: &str) {
+        self.person(window_id, "os.ask", json!({ "prompt": prompt }));
+    }
+
+    fn error(&self, window_id: &str) -> Option<String> {
+        self.os.windows.get(window_id).unwrap().error.clone()
+    }
+
+    fn hint(&self, window_id: &str) -> Option<String> {
+        self.os.windows.get(window_id).unwrap().hint.as_ref().map(|hint| hint.label.clone())
+    }
+
+    fn busy(&self, window_id: &str) -> Option<String> {
+        self.os.windows.get(window_id).unwrap().busy.clone()
+    }
+}
+
+fn requests(seen: &Mutex<Seen>) -> Vec<AgentRequest> {
+    seen.lock().unwrap().requests.clone()
+}
+
+/// The result of the agent's last step, as its next request shows it.
+#[track_caller]
+fn last_result(seen: &Mutex<Seen>) -> ToolResult {
+    requests(seen).last().unwrap().history.last().unwrap().1.clone()
+}
+
+#[test]
+fn a_request_becomes_a_patch_that_can_be_undone() {
+    let (mut desk, seen) = desk(vec![vec![patch("pad", WORD_COUNT)]]);
+    desk.person("pad", "body", json!({ "value": "hello" }));
+    desk.ask("pad", "count the words");
+    assert_eq!(desk.busy("pad").as_deref(), Some("count the words"));
+    desk.wait();
+    assert!(desk.window("pad").find("count").is_some());
+    assert_eq!((desk.busy("pad"), desk.error("pad")), (None, None));
+
+    let requests = requests(&seen);
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].state, json!({ "body": "hello" }));
+    assert_eq!(requests[0].messages, ["body", "clear", "help", "trash"]);
+    assert!(!requests[0].ui_tree.to_string().contains("magic_bar"));
+    assert!(requests[1].ui_tree.to_string().contains("Count"), "each turn sees the live window");
+
+    desk.person("desktop", "os.undo", json!({}));
+    assert!(desk.window("pad").find("count").is_none());
+    assert_eq!(desk.model("pad")["body"], "hello");
+}
+
+#[test]
+fn a_failed_patch_is_reported_and_corrected() {
+    let broken = "function view(m)\n  local button = Button { id = 'count' }\nend";
+    let answers = vec![vec![patch("pad", broken), shell("true")], vec![patch("pad", WORD_COUNT)]];
+    let (mut desk, seen) = desk(answers);
+    desk.ask("pad", "count the words");
+    desk.wait();
+
+    let requests = requests(&seen);
+    let result = &requests[1].history[0].1;
+    let text = result.output.as_str().unwrap();
+    assert!(
+        !result.ok && text.contains(":2:") && text.contains("needs the field `label`"),
+        "{text}"
+    );
+    let (skipped, result) = &requests[1].history[1];
+    assert_eq!(skipped, &shell("true"));
+    assert!(!result.ok && result.output.as_str().unwrap().starts_with("did not run"));
+    assert_eq!(desk.question(), None, "the command after the failure was dropped");
+    assert!(desk.window("pad").find("count").is_some());
+    assert_eq!(desk.error("pad"), None);
+}
+
+#[test]
+fn a_command_waits_for_the_person_and_both_answers_reach_the_brain() {
+    for (answer, expected) in [("os.permit", json!("hi\n")), ("os.deny", Value::Null)] {
+        let (mut desk, seen) = desk(vec![vec![shell("echo hi")]]);
+        desk.ask("pad", "say hi");
+        desk.wait();
+        let (id, actor, _) = desk.question().unwrap();
+        assert_eq!(actor, "agent:salmos");
+        assert_eq!(requests(&seen).len(), 1, "the brain waits too");
+        assert!(desk.busy("pad").is_some());
+
+        desk.person("desktop", answer, json!({ "arg": id }));
+        desk.wait();
+        let result = last_result(&seen);
+        assert_eq!(result.output["stdout"], expected);
+        assert_eq!(result.ok, answer == "os.permit");
+        assert_eq!(desk.busy("pad"), None);
+        assert_eq!(desk.error("pad").is_some(), answer == "os.deny");
+    }
+}
+
+#[test]
+fn files_go_through_the_same_gate() {
+    let ops = |op, path: &str| ToolCall::FsOps { op, path: path.into(), content: "new".into() };
+    let answers = vec![
+        vec![ops(FsOp::Write, "b.txt"), ops(FsOp::Read, "b.txt"), ops(FsOp::List, ".")],
+        vec![ops(FsOp::Delete, "a.txt")],
+    ];
+    let (mut desk, seen) = desk(answers);
+    desk.write("a.txt", "keep me");
+    desk.ask("desktop", "clean up");
+    desk.wait();
+    assert_eq!(desk.question().unwrap().2, "Delete a.txt");
+    let history = requests(&seen)[1].history.clone();
+    assert!(history.iter().all(|(_, result)| result.ok));
+    assert_eq!(history[1].1.output["content"], "new");
+    assert_eq!(desk.read("a.txt").unwrap(), "keep me");
+}
+
+#[test]
+fn errors_name_what_would_have_worked() {
+    let inspect = ToolCall::InspectUi { window_id: Some("nope".into()) };
+    let schedule = |msg_type: &str| ToolCall::ScheduleEvent {
+        window_id: "pad".into(),
+        delay_ms: 10,
+        msg_type: msg_type.into(),
+        payload: Value::Null,
+    };
+    let cases = [
+        (inspect, "no window called `nope`. The open windows are: pad"),
+        (patch("nope", ""), "The open windows are: pad"),
+        (send("pad", "save", json!({})), "Its messages are: body, clear, help, trash"),
+        (send("pad", "body", json!("text")), "must be an object"),
+        (send("desktop", "os.open", json!({ "app": "x" })), "The apps are: one, two, weak"),
+        (send("desktop", "os.theme", json!({ "id": "x" })), "only salmon, win95"),
+        (send("desktop", "os.undo", json!({})), "only a person"),
+        (send("pad", "os.ask", json!({ "prompt": "more" })), "only a person"),
+        (send("pad", "help", json!({})), "the agent can't ask itself"),
+        (schedule("save"), "Its messages are"),
+        (schedule("os.permit"), "only a person"),
+    ];
+    let calls = cases.iter().map(|(call, _)| vec![call.clone()]).collect();
+    let (mut desk, seen) = desk(calls);
+    desk.ask("pad", "try everything");
+    desk.wait();
+    let history = requests(&seen).last().unwrap().history.clone();
+    assert_eq!(history.len(), cases.len());
+    for ((_, result), (call, expected)) in history.iter().zip(&cases) {
+        let text = result.output.as_str().unwrap();
+        assert!(!result.ok && text.contains(expected), "{call:?}: {text}");
+    }
+}
+
+#[test]
+fn the_agent_uses_apps_and_the_desktop() {
+    let answers = vec![
+        vec![
+            send("pad", "body", json!({ "value": "written" })),
+            send("desktop", "os.open", json!({ "app": "one" })),
+            ToolCall::InspectUi { window_id: None },
+        ],
+        vec![send("pad", "trash", Value::Null)],
+    ];
+    let (mut desk, seen) = desk(answers);
+    desk.write("a.txt", "keep me");
+    desk.ask("pad", "work");
+    desk.wait();
+    assert_eq!(desk.model("pad")["body"], "written");
+    let history = requests(&seen)[2].history.clone();
+    assert_eq!(history[0].1.output, json!({ "state": { "body": "written" } }));
+    assert_eq!(history[1].1.output, json!({ "opened": "one" }));
+    let desktop = &history[2].1.output["state"];
+    assert_eq!(desktop["windows"][1]["focused"], true);
+    assert_eq!(desktop["apps"], json!(["one", "two", "weak"]));
+    assert!(history[3].1.output.as_str().unwrap().contains("until the person allows it"));
+    assert_eq!(desk.question().unwrap().2, "Delete a.txt");
+}
+
+#[test]
+fn a_scheduled_message_arrives_later() {
+    let schedule = ToolCall::ScheduleEvent {
+        window_id: "pad".into(),
+        delay_ms: 5000,
+        msg_type: "body".into(),
+        payload: json!({ "value": "later" }),
+    };
+    let (mut desk, _) = desk(vec![vec![schedule]]);
+    desk.ask("pad", "remind me");
+    desk.wait();
+    assert_eq!(desk.model("pad")["body"], "");
+    desk.now.set(desk.now.get() + 5000);
+    desk.wait();
+    assert_eq!(desk.model("pad")["body"], "later");
+}
+
+#[test]
+fn the_agent_gives_up_after_too_many_turns() {
+    let answers = vec![vec![ToolCall::InspectUi { window_id: None }]; 50];
+    let (mut desk, seen) = desk(answers);
+    desk.ask("pad", "think forever");
+    desk.wait();
+    assert_eq!(requests(&seen).len(), 12);
+    let error = desk.error("pad").unwrap();
+    assert_eq!(
+        error,
+        "The agent could not finish \"think forever\": it was not done after 12 turns"
+    );
+    assert_eq!(desk.busy("pad"), None);
+}
+
+#[test]
+fn an_empty_answer_is_not_a_success() {
+    let (mut desk, _) = desk(vec![]);
+    desk.ask("pad", "help");
+    desk.wait();
+    assert!(desk.error("pad").unwrap().contains("without doing anything"));
+}
+
+#[test]
+fn cancel_stops_everything_for_the_window() {
+    let (mut desk, seen) = desk(vec![vec![shell("echo hi"), patch("pad", WORD_COUNT)]]);
+    desk.ask("pad", "first");
+    desk.ask("pad", "second");
+    desk.wait();
+    assert!(desk.question().is_some());
+    desk.person("pad", "os.cancel", json!({}));
+    assert_eq!(desk.question(), None, "nobody needs the answer anymore");
+    desk.wait();
+    assert_eq!(requests(&seen).len(), 1);
+    assert_eq!((desk.busy("pad"), desk.error("pad")), (None, None));
+    assert!(desk.window("pad").find("count").is_none());
+    assert_eq!(desk.os.store().unfinished_steps(), Ok(vec![]));
+}
+
+#[test]
+fn an_answer_that_comes_after_the_cancel_is_dropped() {
+    let (mut desk, _) = desk(vec![vec![patch("pad", WORD_COUNT)], vec![patch("one", "{}")]]);
+    desk.open("one");
+    desk.ask("pad", "count");
+    desk.person("pad", "os.close", json!({}));
+    desk.open("pad");
+    desk.wait();
+    desk.ask("one", "something else");
+    desk.wait();
+    assert!(desk.window("pad").find("count").is_none());
+    assert_eq!(desk.busy("pad"), None);
+    assert!(desk.error("one").is_some(), "the next task got the next answer");
+}
+
+#[test]
+fn requests_queue_up_and_know_the_earlier_ones() {
+    let answers =
+        vec![vec![patch("pad", WORD_COUNT)], vec![], vec![send("pad", "clear", json!({}))]];
+    let (mut desk, seen) = desk(answers);
+    desk.ask("pad", "first");
+    desk.ask("pad", "second");
+    desk.ask("pad", "second");
+    desk.wait();
+    let requests = requests(&seen);
+    let prompts: Vec<_> = requests.iter().map(|request| request.prompt.as_str()).collect();
+    assert_eq!(prompts, ["first", "first", "second", "second"], "the same request runs once");
+    let (call, result) = &requests[2].history[0];
+    assert_eq!(call, &patch("pad", WORD_COUNT));
+    assert_eq!(result.output, json!({ "earlier_request": "first", "output": "patched" }));
+    assert_ne!(requests[1].task_id, requests[2].task_id);
+}
+
+#[test]
+fn an_endless_conversation_stays_short() {
+    let answers = (0..60).map(|turn| match turn % 2 {
+        0 => vec![send("pad", "body", json!({ "value": "x".repeat(3000) }))],
+        _ => vec![],
+    });
+    let (mut desk, seen) = desk(answers.collect());
+    for number in 0..30 {
+        desk.ask("pad", &format!("request {number}"));
+        desk.wait();
+    }
+    let history = requests(&seen).last().unwrap().history.clone();
+    assert!(history.len() <= 4, "{} steps", history.len());
+    assert_eq!(history[history.len() - 2].1.output["earlier_request"], "request 28");
+}
+
+#[test]
+fn a_new_app_opens_and_survives_a_restart() {
+    let source = "app = { title = 'Counter' }
+        function init() return { count = 0 } end
+        function update(m, msg) if msg.type == 'add' then m.count = m.count + 1 end return m end
+        function view(m) return Window('Counter', { Button { id = 'add', label = m.count } }) end";
+    let call =
+        ToolCall::PatchWindow { window_id: "counter".into(), lua: source.into(), new_window: true };
+    let brain = MockBrain::new(vec![vec![call]]);
+    let seen = brain.seen();
+    let store = SharedStore::default();
+    let mut desk = TestDesk::with_brain(Box::new(store.clone()), Some(Box::new(brain)));
+    desk.ask("desktop", "make a counter");
+    desk.wait();
+    assert_eq!(last_result(&seen).output, json!({ "opened": "counter" }));
+    desk.person("counter", "add", json!({}));
+
+    let mut later = TestDesk::with_store(Box::new(store));
+    later.person("counter", "add", json!({}));
+    assert_eq!(later.model("counter")["count"], 2);
+    assert!(later.window("counter").find("add").is_some());
+}
+
+#[test]
+fn a_crash_is_reported_once_and_nothing_runs_again() {
+    let store = SharedStore::default();
+    let brain = MockBrain::new(vec![vec![shell("echo hi")]]);
+    let mut desk = TestDesk::with_brain(Box::new(store.clone()), Some(Box::new(brain)));
+    desk.open("pad");
+    desk.ask("pad", "say hi");
+    desk.wait();
+    let unfinished = store.unfinished_steps().unwrap();
+    let [JournalStep { task_id, call, .. }] = &unfinished[..] else { panic!("{unfinished:?}") };
+    assert_eq!(call, &shell("echo hi"));
+    drop(desk); // while the question is on the screen
+
+    let brain = MockBrain::new(vec![]);
+    let seen = brain.seen();
+    let mut later = TestDesk::with_brain(Box::new(store.clone()), Some(Box::new(brain)));
+    later.wait();
+    let error = later.error("pad").unwrap();
+    assert!(error.contains("restart interrupted the agent") && error.contains("say hi"), "{error}");
+    assert_eq!((later.question(), later.busy("pad")), (None, None));
+    assert!(requests(&seen).is_empty());
+    let result = store.steps(task_id).unwrap()[0].result.clone().unwrap();
+    assert!(!result.ok && result.output.as_str().unwrap().contains("restart"));
+
+    later.person("pad", "os.dismiss_error", json!({}));
+    drop(later);
+    assert_eq!(TestDesk::with_store(Box::new(store)).error("pad"), None);
+}
+
+#[test]
+fn without_a_brain_the_window_says_so() {
+    let mut desk = TestDesk::new();
+    desk.open("pad");
+    desk.ask("pad", "help");
+    assert!(desk.error("pad").unwrap().starts_with("No brain is connected"));
+    assert_eq!(desk.busy("pad"), None);
+}

@@ -13,13 +13,14 @@
 //! | `os.move` | `x`, `y` | |
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
-//! | `os.undo`, `os.redo` | | One step in the history |
-//! | `os.travel` | `position` or `arg` | Goes to the moment after that many changes |
+//! | `os.undo`, `os.redo` | | One step in the history. Not for agents |
+//! | `os.travel` | `position` or `arg` | The moment after that many changes. Not for agents |
 //! | `os.permit`, `os.deny` | `arg`: id of the question on the screen | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
-//! | `os.fix` | | Asks the agent to repair the window's error |
+//! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
+//! | `os.cancel` | | Stops everything that the agent is doing for the window |
 //! | `os.dismiss_error` | | Removes the error |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
@@ -33,8 +34,9 @@ use os_core::{Actor, App, Message, OsError};
 use serde_json::Value;
 
 use crate::effects::files_changed;
+use crate::harness::AgentPrompt;
 use crate::permissions::may_send;
-use crate::runtime::{AgentPrompt, Origin, Runtime};
+use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::check_view;
 pub use windows::{Hint, Rect};
@@ -71,6 +73,13 @@ impl Runtime {
         self.change_window(window_id, |window| window.error = error);
     }
 
+    /// Shows an error on the front window when its own window is gone.
+    pub(crate) fn show_error(&mut self, window_id: &str, error: String) {
+        let front = self.windows.front().map(|window| window.id.clone()).unwrap_or_default();
+        let is_open = self.windows.get(window_id).is_some();
+        self.set_error(if is_open { window_id } else { &front }, Some(error));
+    }
+
     fn change_window(&mut self, window_id: &str, change: impl FnOnce(&mut Window)) {
         if let Some(window) = self.windows.get_mut(window_id) {
             change(window);
@@ -91,6 +100,7 @@ impl Runtime {
                 self.questions.retain(|question| {
                     question.request.ticket.is_some() || question.request.window_id != *id
                 });
+                self.forget_window(id);
             }
             "os.focus" => self.windows.focus(id)?,
             "os.minimize" => self.windows.find_mut(id)?.minimized = true,
@@ -104,7 +114,11 @@ impl Runtime {
             "os.theme" => {
                 let theme = text(message, "id")?;
                 if !self.themes.iter().any(|(id, _)| id == theme) {
-                    return Err(OsError::Invalid(format!("no theme called `{theme}`")));
+                    let known: Vec<_> = self.themes.iter().map(|(id, _)| id.as_str()).collect();
+                    let known = known.join(", ");
+                    return Err(OsError::Invalid(format!(
+                        "no theme called `{theme}`, only {known}"
+                    )));
                 }
                 self.theme = theme.into();
             }
@@ -129,13 +143,16 @@ impl Runtime {
                 let prompt = message.text("prompt").or_else(|| message.text("value"));
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
-                self.ask_agent(id, prompt, message.text("target").map(String::from))?;
+                let target = message.text("target").map(String::from);
+                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target })?;
             }
             "os.fix" => {
-                let error = self.windows.find_mut(id)?.error.clone();
+                let error = self.windows.find_mut(id)?.error.take();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
-                self.ask_agent(id, format!("Fix this error: {error}"), None)?;
+                let prompt = format!("Fix this error: {error}");
+                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target: None })?;
             }
+            "os.cancel" => self.cancel_tasks(id),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),
         }
@@ -193,19 +210,6 @@ impl Runtime {
             let refused = OsError::Denied("the person said no".into());
             self.report_failure(&question.request, &refused);
         }
-        Ok(())
-    }
-
-    fn ask_agent(
-        &mut self,
-        window_id: &str,
-        prompt: String,
-        target: Option<String>,
-    ) -> Result<(), OsError> {
-        if window_id != DESKTOP_ID {
-            self.windows.find_mut(window_id)?;
-        }
-        self.prompts.push_back(AgentPrompt { window_id: window_id.into(), prompt, target });
         Ok(())
     }
 }
