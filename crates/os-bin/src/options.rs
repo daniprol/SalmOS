@@ -85,7 +85,7 @@ pub struct Options {
     #[arg(long, requires = "connect", default_value = "guest")]
     pub name: String,
 
-    /// A theme, such as salmon or win95. With --connect only you see it
+    /// A theme, such as macos or win95. With --connect only you see it
     #[arg(long, value_name = "ID")]
     pub theme: Option<String>,
 

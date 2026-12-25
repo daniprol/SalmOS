@@ -148,7 +148,7 @@ impl Ui<'_> {
             Family::Material | Family::Manga | Family::Contrast => {
                 self.sign(title.icon, x, y, ICON, look.ink, back)
             }
-            _ => picture(self.c, t, title.icon, x, y, ICON),
+            _ => self.small_picture(title.icon, x, y, ICON, Some(look)),
         }
         let first = buttons.iter().map(|b| b.1.x).fold(bar.right(), f32::min);
         let last = buttons.iter().map(|b| b.1.right()).fold(bar.x, f32::max);

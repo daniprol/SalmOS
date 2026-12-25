@@ -38,8 +38,8 @@ These messages control the desktop itself. Send them to the window they are abou
 | `os.open` | `{ "app": "notes" }`, returns the id of the new window. With `"reuse": true` it uses one that is open |
 | `os.focus`, `os.minimize`, `os.zoom` | `{}` |
 | `os.close` | `{}`. Only for apps that you made with `new_window`. The others belong to the person, so only they close them |
-| `os.move` | `{ "x": 0, "y": 16 }` |
-| `os.resize` | `{ "w": 320, "h": 200 }` |
+| `os.move` | `{ "x": 120, "y": 40 }` |
+| `os.resize` | `{ "w": 480, "h": 340 }` |
 | `os.theme` | `{ "id": "win95" }` |
 
 # Patches
@@ -78,7 +78,7 @@ end
 
 - Put a new widget where a person looks for it. A new button belongs in a row of buttons that is there already, not below everything: if WIDGETS shows a row as the first child, `table.insert(window.children[1].children, Button { ... })`.
 - What you show has to stay right while the person goes on working. Let `view` work it out from `m` every time, also the numbers that you can read there now. What you wrote about one document belongs to that document only: `if m.path == "notes/plan.txt" then`.
-- Texts can have the letters of western European languages and `→ ← ✓ ✗`, but no emoji: they would be empty boxes. For coloured shapes use `BitmapBox(w, h, pixels)`, where `pixels` is a list of `w * h` numbers such as `0xff8800`.
+- Texts can have the letters of western European languages and signs such as `→ ✓ ✗ ★ ☆ ● ○ ■ □ ▲ ▼ ♥ ♪ ☐ ☑ ▁▃▅▇`, but no emoji: they would be empty boxes. For coloured shapes use `BitmapBox(w, h, pixels)`, where `pixels` is a list of `w * h` numbers such as `0xff8800`.
 - Always write `view(m, default)` and call the old function with both arguments, as above.
 - `view` must only describe the window: never change the model in it.
 - Work that takes time is a command. `update` returns it, and its result comes back as a message: `return m, { cmd.read_file("a.txt") }`, and later `msg.type == "file_read"`.
@@ -109,7 +109,7 @@ end
 function view(m)
   local tip = (tonumber(m.bill) or 0) * m.percent / 100
   return Window("Tip", {
-    w = 220, h = 190,
+    w = 280,
     Input { id = "bill", value = m.bill, placeholder = "Bill" },
     Radio { id = "percent", options = { "5%", "10%", "15%" }, selected_index = m.percent // 5 },
     Text(string.format("Tip: %.2f", tip), "heading"),
@@ -117,6 +117,6 @@ function view(m)
 end
 ```
 
-An app may need `capabilities`: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop`. Screens are small, so think of windows about 320 by 240 pixels.
+An app may need `capabilities`: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop`. The desktop is at least 1280 by 680 pixels. Give a window a width, from 280 for a small tool to 640 for a table. Leave out `h`: then it is as high as its content. Only a window with a list, a table or a page needs an `h`, such as 400.
 
 # The widget language

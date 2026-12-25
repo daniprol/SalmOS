@@ -101,6 +101,7 @@ pub fn gap_or_default(gap: Option<u16>, theme: &Theme) -> i32 {
 pub fn text_font(theme: &Theme, style: TextStyle) -> Font {
     match style {
         TextStyle::Heading => theme.heading,
+        TextStyle::Strong => theme.strong,
         TextStyle::Mono => theme.mono,
         TextStyle::Normal | TextStyle::Dim | TextStyle::Error => theme.body,
     }

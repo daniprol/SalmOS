@@ -41,7 +41,7 @@ Press ++ctrl+k++, or click on **Ask** in the taskbar. The agent box opens. Try t
 The picture shows the question for a delete. **Deny** is chosen until you move, so pressing
 ++enter++ by accident only says no. No app and no agent can answer this question for you.
 
-The output of the command is in **History**, on the tab *Events*: choose `os.result`. The demo
+The output of the command is in **History**, in the list of events: choose `os.result`. The demo
 knows only these few sentences. A real model understands your own words, and answers questions in the box.
 
 The box shows which window you ask about. Read more about it in [Working with the
@@ -49,12 +49,12 @@ agent](../agents/overview.md).
 
 ## 4. Travel in time
 
-Open **History**. The first tab lists every change, with the newest at the top: when it was, who did it
-and what it was. Click one, and the desktop goes back to that moment. The second tab lists every event.
+Open **History**. The button at the right of its toolbar shows every event. At first it lists every change, with the newest at the top: when it was, who did it
+and what it was. Click one, and the desktop goes back to that moment.
 
 ## 5. Change the look
 
-Open **Settings**. It shows a small picture of each of the 17 looks. Click on one, and the whole desktop
+Open **Settings**. It shows a small picture of each of the ten themes. Click on one, and the whole desktop
 changes at once.
 
 ## Close it

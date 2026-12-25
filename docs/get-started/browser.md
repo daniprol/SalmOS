@@ -2,7 +2,7 @@
 
 Open **Browser** from the desktop or the **SalmOS** menu, write an address and press ++enter++.
 
-![The Browser app shows a page of crates.io with buttons, links and fields of the Aurora theme](../images/browser.png)
+![The Browser app shows a page of crates.io with buttons, links and fields of the first theme](../images/browser.png)
 
 What you see is not a picture of the page. A real Chromium that nobody sees loads the page and runs its
 code. SalmOS reads what Chromium would tell a screen reader, and shows it with its own widgets in your
@@ -21,7 +21,7 @@ with `--browser /path/to/chrome`.
 | Follow a link | Click on it. In a table, double click on the row to open its first link |
 | Use the menu of a site | It is a menu bar in the page |
 | Read a long page | It comes in parts. **Next** is at the end of each |
-| See what the page really looks like | **Raw view** shows a picture of its start |
+| See what the page really looks like | The last button of the toolbar shows a picture of its start |
 
 ## Forms
 
@@ -51,6 +51,6 @@ a search. They are at the end of the page, with a button for each. This needs a 
 - **Log in**, because it has no fields for passwords. Each window also starts without cookies, and
   forgets everything when you close it.
 - **Download or upload** files.
-- **Show pictures, videos and maps** as widgets. Pictures appear as their description, and Raw view shows
-  how the page starts.
+- **Show pictures, videos and maps** as widgets. Pictures appear as their description, and the last button of the
+  toolbar shows how the page starts.
 - **Go everywhere.** Some websites turn away a Chromium without a window, or ask whether you are human.

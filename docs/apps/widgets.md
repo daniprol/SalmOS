@@ -39,7 +39,7 @@ The root of every view.
 | Field | |
 | :-- | :-- |
 | `title` | Required |
-| `w`, `h` | The size when it opens, in logical pixels. The desktop is at least 640 by 400 at first |
+| `w`, `h` | The size when it opens, in logical pixels. The desktop has about 1280 by 680 of them. Without `h`, a window is as high as its content, or 340 with a list or a page in it. It is never too small for its content |
 | `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
 | `modal` | `true` for a dialog: it dims everything behind it. ++escape++ presses its button with the id `cancel`, or closes it |
 
@@ -73,7 +73,8 @@ is 0.5. For more than one widget on a side, use a `Column`.
 
 ### `Group(label, { ... })`
 
-A frame with a label around its children.
+A frame with a label around its children. With the label `""` it is a plain box, such as the display of
+the calculator.
 
 ### `Scroll(id, { ... })`
 
@@ -93,13 +94,15 @@ Sends `msg.index`.
 
 ### `Text(content, style)`
 
-`style` is `"normal"`, `"heading"`, `"dim"`, `"mono"` or `"error"`. `align = "right"` puts the text at the
+`style` is `"normal"`, `"heading"`, `"strong"`, `"dim"`, `"mono"` or `"error"`. `align = "right"` puts the text at the
 right end of its space, for a number or a short note.
 
 ### `Icon(id, name, label)`
 
 `name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
-`info`, `warning`, `question`, `calculator`, `todo` and `clock`. `label` is optional. A click sends the message without fields.
+`info`, `warning`, `question`, `calculator`, `todo`, `clock`, `home`, `star`, `search`, `save`, `pencil`,
+`check`, `copy`, `menu`, `picture`, `shapes`, `palette`, `bell`, `lock`, `play`, `pause`, `sun`, `moon`, `plus`, `up`, `undo`,
+`redo`, `target`, `stop`, `close`, `back`, `forward` and `reload`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 
@@ -122,11 +125,11 @@ draws a frame around it. A click sends the message without fields, so put the th
 ```lua
 Grid(3, {
   Preview { id = "theme:win95", theme = "win95", label = "Windows 95" },
-  Preview { id = "theme:dos", theme = "dos", label = "DOS", selected = true },
+  Preview { id = "theme:manga", theme = "manga", label = "Manga", selected = true },
 })
 ```
 
-The picture is always 116 by 64 pixels. The arrow keys move from one preview to the next.
+The picture is as wide as its space, and half as high. The arrow keys move from one preview to the next.
 
 ## Controls
 
@@ -140,8 +143,8 @@ The picture is always 116 by 64 pixels. The arrow keys move from one preview to 
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
-| `Menu(id, label, items)` | The item `"-"` is a dividing line | `msg.index`. Lines count too |
-| `List(id, items)` | `selected_index` | `msg.index`. A double click adds `msg.open == true` |
+| `Menu(id, label, items)` | The item `"-"` is a dividing line. `icons`: one name for each item, also for the lines | `msg.index`. Lines count too |
+| `List(id, items)` | `selected_index`. `icons`: one name for each item | `msg.index`. A double click adds `msg.open == true` |
 | `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
 
 The fields in the brackets are required, except `value` of `Input`.
@@ -153,14 +156,13 @@ The fields in the brackets are required, except `value` of `Input`.
 - Three more kinds: `accent` has a colored label, as the operators of the calculator. `plain` has no frame,
   for something that is not often needed. `quiet` shows only while the mouse is in its `Row` or the
   keyboard is on it, for something that every row of a list can do.
-- A button with an `icon` and without a `label` is for toolbars. More icons are there for them: `plus`,
-  `up`, `undo`, `redo`, `target`, `stop` and `close`. `active = true` shows that something is switched on.
+- A button with an `icon` and without a `label` is for toolbars. `active = true` shows that something is switched on.
 - ++enter++ presses the first `primary` button of the window, unless the keyboard is on a widget that needs
   the key itself. So give a window at most one.
 - In a window without an input, typing the label of a button presses it, and ++backspace++ presses the one
   with the id `back`. That is how the calculator gets its keys.
-- The last column of a `Table` is at the right when it holds only numbers, or when the rows have `icons`.
-  Then the first column takes the free space.
+- The last column of a `Table` is at the right when it holds only numbers, also with a unit such as `2 KB`.
+  With `icons`, the first column then takes the free space.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough. A `Grid` with buttons takes the free height too.
@@ -170,21 +172,21 @@ The fields in the brackets are required, except `value` of `Input`.
 `flush = true` is for apps that are mostly one list or one page, such as Notes and Files:
 
 ```lua
-Window { title = "Letters", w = 440, h = 270, flush = true,
-  Row { gap = 2, Button { id = "new", icon = "plus", tip = "New letter" } },
-  Separator(),
+Window { title = "Letters", w = 620, h = 400, flush = true,
+  Row { Button { id = "new", icon = "plus", tip = "New letter" } },
   SplitPane { ratio = 0.3,
     List { id = "pick", items = m.names },
     Input { id = "body", value = m.body, plain = true, rows = 8 },
   },
+  Text(#m.names .. " letters", "dim"),
 }
 ```
 
-- The widgets touch each other and the edges of the window. A `Row` becomes a toolbar, and texts keep a
-  distance to the edge.
-- `List`, `Table`, `Scroll` and a `plain` input have no box. A table with `icons` has no headers there.
-- A `List` at the left of a `SplitPane` is never wider than 130 pixels. What stands beside a `Table` is left
-  out while the window is narrower than 420.
+- The widgets touch each other and the edges of the window. A `Row` at the top is the toolbar, and a `Text`
+  at the end is the line at the bottom that says how things are.
+- `List`, `Table`, `Scroll` and a `plain` input have no box.
+- A `List` at the left of a `SplitPane` is a sidebar, never wider than 220 pixels. What stands beside a `Table`
+  is left out while there is less than 560 pixels for both.
 - Any other widget gets the usual space around it.
 
 ### A terminal

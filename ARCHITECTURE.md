@@ -4,18 +4,20 @@ SalmOS is a desktop where every window is live data. An app is a model, an `upda
 that returns a tree of widgets. People see the tree drawn in a theme. AI agents read the same tree
 and send the same messages.
 
-## Four crates, one direction
+## Five crates, one direction
 
 ```text
 os-bin ──► os-engine ──► os-core
    └─────► os-adapters ──► os-core
+                  └──────► os-look
 ```
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
-| `os-core` | The contracts: widgets, messages, commands, themes, five traits | serde only |
+| `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua |
-| `os-adapters` | The plumbing: layout and drawing, SQLite, WebSockets, LLM clients, Chromium | `os-core` |
+| `os-adapters` | The plumbing: layout and drawing, SQLite, WebSockets, LLM clients, Chromium | `os-core`, `os-look` |
+| `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 
 `os-engine` and `os-adapters` never depend on each other. The five traits are `App`, `Renderer`,

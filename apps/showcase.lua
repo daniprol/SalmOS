@@ -69,7 +69,7 @@ function view(m)
     buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
   }
   return Window("Showcase", {
-    w = 600, h = 500,
+    w = 600, h = 530,
     Row { -- a row that starts with a menu is a menu bar
       Menu { id = "menu", label = "File", items = { "New", "Open", "-", "Reset" } },
       Menu { id = "help", label = "Help", items = { "About" } },
@@ -83,7 +83,7 @@ end
 -- with the id `cancel`.
 function dialog()
   return Window("Showcase", {
-    w = 600, h = 500, modal = true,
+    w = 600, h = 530, modal = true,
     Text("Start again?", "heading"),
     Text("Everything that you changed in this window goes back to how it was."),
     Row {

@@ -45,7 +45,7 @@ end
 
 function view(m)
   return Window("Timer", {
-    w = 210, h = 140,
+    w = 280,
     Text(string.format("%02d:%02d", m.seconds // 60, m.seconds % 60), "heading"),
     Row {
       Button { id = "start", label = "Start", kind = "primary", disabled = m.running },

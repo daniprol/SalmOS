@@ -28,6 +28,7 @@
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents.
 
+mod room;
 mod screen;
 mod session;
 mod stand_in;

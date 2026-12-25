@@ -56,7 +56,7 @@ pub fn permission<'a>(
         parts.push((UiNode::text(text, style), Rect::new(x, *y, room, h)));
         *y += h;
     };
-    add_text(action, TextStyle::Normal, &mut y);
+    add_text(action, TextStyle::Strong, &mut y);
     let note = if id.is_empty() {
         "The person at that computer is being asked."
     } else {

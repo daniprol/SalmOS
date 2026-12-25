@@ -273,6 +273,8 @@ pub enum TextStyle {
     #[default]
     Normal,
     Heading,
+    /// For the most important words among others.
+    Strong,
     Dim,
     Mono,
     Error,

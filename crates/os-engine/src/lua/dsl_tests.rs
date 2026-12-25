@@ -112,7 +112,7 @@ fn every_widget_can_be_built() {
 
 #[test]
 fn every_style_kind_and_icon_is_known_to_rust() {
-    for style in ["normal", "heading", "dim", "mono", "error"] {
+    for style in ["normal", "heading", "strong", "dim", "mono", "error"] {
         widget(&format!("Text('hi', '{style}')")).unwrap();
     }
     for kind in ["normal", "primary", "ghost", "fix"] {

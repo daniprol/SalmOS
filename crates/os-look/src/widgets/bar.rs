@@ -202,7 +202,7 @@ impl Ui<'_> {
         if t.family == Family::Contrast {
             self.sign(task.icon, x, y, SMALL_ICON, s.ink, BLACK);
         } else {
-            picture(self.c, t, task.icon, x, y, SMALL_ICON);
+            self.small_picture(task.icon, x, y, SMALL_ICON, Some(&s));
         }
         if has_title {
             let font = if task.front && t.family == Family::Win95 { t.strong } else { t.body };

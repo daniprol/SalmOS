@@ -99,11 +99,12 @@ impl Ui<'_> {
         }
     }
 
-    /// A small picture on a ground that may be the color of the picture in High Contrast. There it
-    /// is a sign in the color of the text.
+    /// A small picture. On a ground with a color of its own, lines have the color of the text there.
     pub fn small_picture(&mut self, name: &str, x: f32, y: f32, size: f32, on: Option<&Skin>) {
         match on {
-            Some(look) if self.is(Family::Contrast) => {
+            Some(look)
+                if matches!(self.t.icons, Icons::Contrast | Icons::Line) || !is_picture(name) =>
+            {
                 self.sign(name, x, y, size, look.ink, bar::behind(&look.fill));
             }
             _ => picture(self.c, self.t, name, x, y, size),

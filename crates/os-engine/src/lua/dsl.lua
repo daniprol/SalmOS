@@ -103,7 +103,7 @@ define_widget("Tabs", "tabs", { "id" }, { id = text, labels = texts },
 
 -- Content
 define_widget("Text", "text", { "content", "style" }, { content = text },
-  { style = one_of { "normal", "heading", "dim", "mono", "error" },
+  { style = one_of { "normal", "heading", "strong", "dim", "mono", "error" },
     align = one_of { "left", "right" } })
 define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
   { label = text })
@@ -117,7 +117,7 @@ define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, the
 
 -- Controls
 define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = text },
-  { style = one_of { "normal", "heading", "dim", "mono", "error" } }) -- words to click, in a Flow
+  { style = one_of { "normal", "heading", "strong", "dim", "mono", "error" } }) -- words to click, in a Flow
 define_widget("Button", "button", { "id", "label" }, { id = text },
   { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
       "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag },
