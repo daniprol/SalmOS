@@ -13,6 +13,7 @@ mod panels;
 mod panes;
 mod preview;
 mod sizes;
+mod switcher;
 mod tabs;
 mod window;
 
@@ -25,6 +26,7 @@ pub use dock::{dock_box, dock_item};
 pub use panes::RowsRoom;
 pub use preview::preview;
 pub use sizes::{MENU_RULE, SMALL_ICON};
+pub use switcher::switcher_boxes;
 pub use tabs::tab_boxes;
 pub use window::{Act, Title, WindowBoxes, window_boxes};
 
