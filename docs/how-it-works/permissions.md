@@ -92,7 +92,7 @@ and they don't see environment variables such as your API key. This is not a san
   agent chooses.
 - **Reading is not asked.** An agent can read every text file in the workspace, and what it reads
   goes to your model's provider. Don't put secrets there.
-- **Sharing is not encrypted.** The connection is plain `ws://`. See
+- **Sharing is encrypted only with `quic://`.** Without it, the connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
   the text that you typed and the text of the web pages that you opened.

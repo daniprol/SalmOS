@@ -40,11 +40,41 @@ as `With Ana (Notes)`.
 
 ## Keep it safe
 
-!!! warning "The connection is not encrypted"
+There are two ways to connect. What people see and may do is the same with both.
+
+| | `--server 0.0.0.0:7070` | `--server quic://0.0.0.0:7070` |
+| :-- | :-- | :-- |
+| Protocol | WebSocket, over TCP | QUIC, over UDP |
+| Encrypted | No | Always |
+| Works through an SSH tunnel | Yes | No |
+
+### Encrypted, with QUIC
+
+```bash
+salmos --server quic://0.0.0.0:7070
+```
+
+The other person opens the link in the same way as before. It is longer now, because it ends with the
+fingerprint of your certificate:
+
+```bash
+salmos --connect 'quic://192.168.1.20:7070/?token=...#cert=...' --name Ana
+```
+
+There is nothing to set up. SalmOS makes a new certificate each time you start to share, and the other
+SalmOS connects only to the computer that has it. Send the link in a way that only the other person can
+read, such as an encrypted chat.
+
+A firewall must let **UDP** through on that port. SalmOS doesn't open a way through your router: over
+the internet, use a VPN, or forward the port yourself.
+
+### With WebSocket
+
+!!! warning "Without `quic://`, the connection is not encrypted"
     It is plain `ws://`. Anybody on the way can read your desktop and the link. Use it only in a network
     that you trust.
 
-Over the internet, use an SSH tunnel. Share only with your own computer:
+An SSH tunnel makes it safe over the internet. Share only with your own computer:
 
 ```bash
 salmos --server 127.0.0.1:7070
@@ -56,6 +86,8 @@ On the other computer, open the tunnel and then the link exactly as SalmOS print
 ssh -L 7070:localhost:7070 you@your-computer
 salmos --connect 'ws://127.0.0.1:7070/?token=...'
 ```
+
+### With both
 
 - Whoever has a link can use it. New links are made at every start, and the old ones stop working.
 - Up to 16 people can be connected.
