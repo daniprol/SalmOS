@@ -1,9 +1,19 @@
 //! Who may do what. [`check`] decides about every command of every app and agent, and is a pure
 //! function, so the rules can be read and tested in one place.
+//!
+//! 1. An app can do only what its capabilities list.
+//! 2. `usual` decides who has to ask. That is all there is in the mode Ask.
+//! 3. Private files, hidden files and content from somebody else make more commands ask.
+//! 4. The modes Auto and YOLO let the agent do some of the rest without a question.
 
-use os_core::{Actor, Capability, Command};
+pub mod commands;
+pub mod paths;
+mod shell_line;
+
+use os_core::{Actor, Capability, Command, Mode};
 use serde_json::Value;
 
+use crate::harness::agent;
 use crate::runtime::schedule::changes_schedule;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
@@ -22,6 +32,24 @@ pub struct Attempt<'a> {
     pub code_was_patched: bool,
     /// The command is a `WriteFile` to a file that already exists.
     pub overwrites: bool,
+    /// The mode of the agent that does this now, and Ask for everybody else.
+    pub mode: Mode,
+    /// The agent that wants this, or the window with its code, has got something that is not from
+    /// the person, and they did not say that it is fine.
+    pub has_foreign: bool,
+    pub reach: Reach,
+}
+
+/// What is known about the files that a command is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Reach {
+    /// A file that probably has keys or passwords, see [`paths::is_private`].
+    pub is_private: bool,
+    /// A file that is hidden, see [`paths::is_hidden`].
+    pub is_hidden: bool,
+    /// A shell command that does nothing but read ordinary files of the workspace, see
+    /// [`commands::only_reads`].
+    pub only_reads: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +64,60 @@ pub enum Verdict {
 /// an agent could have patched `Save` to delete files. Everybody else, including the OS when
 /// it delivers a result, has to ask before anything destructive.
 pub fn check(attempt: &Attempt) -> Verdict {
+    let usual = usual(attempt);
+    let is_trusted = *attempt.actor == Actor::Human && !attempt.code_was_patched;
+    match usual {
+        Verdict::Deny(_) => usual,
+        _ if is_trusted => usual,
+        _ if must_ask(attempt) => Verdict::Ask,
+        Verdict::Ask if mode_allows(attempt) => Verdict::Allow,
+        _ => usual,
+    }
+}
+
+/// What asks in every mode.
+fn must_ask(attempt: &Attempt) -> bool {
+    let Attempt { reach, has_foreign, mode, .. } = *attempt;
+    let changes_file = matches!(
+        attempt.command,
+        Command::WriteFile { .. } | Command::DeletePath { .. } | Command::RenamePath { .. }
+    );
+    let does_more = match attempt.command {
+        Command::RunShell { .. } => !reach.only_reads,
+        Command::Browse { action, .. } => !action.only_looks(),
+        _ => changes_file,
+    };
+    // An original app that reads a file again after a change does what the person opened it for.
+    let is_app = *attempt.actor == Actor::System && !attempt.code_was_patched;
+    reach.is_private && !is_app
+        // Whoever wrote that content may have given the agent this idea.
+        || has_foreign && does_more
+        // Settings of other programs, which can make them run something.
+        || reach.is_hidden && changes_file && mode != Mode::Yolo
+}
+
+/// What the agent may do in its mode although it would usually ask. Only the agent itself has a
+/// mode: code that it wrote stays when its work is done.
+///
+/// Auto has a list of what is safe: Undo brings a file back, and a command that only reads changes
+/// nothing. No language model has a say in it.
+fn mode_allows(attempt: &Attempt) -> bool {
+    if *attempt.actor != agent() || attempt.code_was_patched {
+        return false;
+    }
+    match (attempt.mode, attempt.command) {
+        (Mode::Ask, _) => false,
+        (Mode::Auto | Mode::Yolo, Command::WriteFile { .. } | Command::RenamePath { .. }) => true,
+        (Mode::Auto, Command::RunShell { .. }) => attempt.reach.only_reads,
+        (Mode::Yolo, Command::RunShell { .. }) => true,
+        (Mode::Yolo, Command::DeletePath { .. } | Command::Browse { .. }) => true,
+        // Such as scheduled tasks, settings and the app drawer, which last longer than the mode.
+        _ => false,
+    }
+}
+
+/// The rules of the mode Ask.
+fn usual(attempt: &Attempt) -> Verdict {
     let Attempt { actor, window_id, code_was_patched, .. } = *attempt;
     if let Some(needed) = needed_capability(attempt)
         && !attempt.capabilities.contains(&needed)
@@ -75,6 +157,7 @@ pub fn check(attempt: &Attempt) -> Verdict {
             match msg_type.as_str() {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
+                "os.mode" => Verdict::Deny("only the person can change a mode".into()),
                 "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
@@ -102,12 +185,14 @@ pub fn is_from_person(actor: &Actor) -> bool {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions, changes settings, makes scheduled tasks, enters keys and types into a running
-/// program. Agents and apps can't move through the history: undoing a person's work and then
+/// questions, changes settings and modes, makes scheduled tasks, enters keys and types into a
+/// running program. Agents and apps can't move through the history: undoing a person's work and then
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.setting" | "os.secret" | "os.type" => *actor == Actor::Human,
+        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type" => {
+            *actor == Actor::Human
+        }
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) => *actor == Actor::Human,
@@ -167,235 +252,4 @@ fn capability_name(capability: Capability) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use os_core::page::PageLink;
-    use os_core::{PageAction, ShellMode};
-
-    use super::*;
-    use crate::harness::agent;
-
-    const EVERYTHING: [Capability; 7] = [
-        Capability::FsRead,
-        Capability::FsWrite,
-        Capability::FsDelete,
-        Capability::Shell,
-        Capability::AskAgent,
-        Capability::Desktop,
-        Capability::Web,
-    ];
-
-    fn attempt<'a>(actor: &'a Actor, command: &'a Command) -> Attempt<'a> {
-        Attempt {
-            actor,
-            window_id: "notes",
-            command,
-            capabilities: &EVERYTHING,
-            code_was_patched: false,
-            overwrites: false,
-        }
-    }
-
-    fn send(window_id: Option<&str>, msg_type: &str) -> Command {
-        Command::Send {
-            window_id: window_id.map(String::from),
-            msg_type: msg_type.into(),
-            payload: Value::Null,
-        }
-    }
-
-    #[test]
-    fn deleting_always_asks() {
-        let delete = Command::DeletePath { path: "a.txt".into() };
-        for actor in [Actor::Human, Actor::System, Actor::Agent("claude".into())] {
-            assert_eq!(check(&attempt(&actor, &delete)), Verdict::Ask);
-        }
-    }
-
-    #[test]
-    fn the_shell_is_free_only_for_a_person_in_original_code() {
-        let shell =
-            Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick };
-        let human = attempt(&Actor::Human, &shell);
-        assert_eq!(check(&human), Verdict::Allow);
-        assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
-        let foreign =
-            Command::RunShell { command: "ls".into(), ask_first: true, mode: ShellMode::Quick };
-        assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
-        for actor in [Actor::System, Actor::Agent("claude".into()), Actor::Remote("dani".into())] {
-            assert_eq!(check(&attempt(&actor, &shell)), Verdict::Ask);
-        }
-    }
-
-    #[test]
-    fn an_agent_may_create_a_file_but_asks_to_overwrite_one() {
-        let write = Command::WriteFile { path: "a.txt".into(), content: String::new() };
-        let agent = Actor::Agent("claude".into());
-        let creates = attempt(&agent, &write);
-        assert_eq!(check(&creates), Verdict::Allow);
-        assert_eq!(check(&Attempt { overwrites: true, ..creates }), Verdict::Ask);
-        let human = Attempt { overwrites: true, ..attempt(&Actor::Human, &write) };
-        assert_eq!(check(&human), Verdict::Allow);
-        assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
-    }
-
-    #[test]
-    fn only_a_person_in_original_code_renames_without_a_question() {
-        let rename = Command::RenamePath { path: "a.txt".into(), new_path: "b.txt".into() };
-        let human = attempt(&Actor::Human, &rename);
-        assert_eq!(check(&human), Verdict::Allow);
-        assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
-        for actor in [Actor::System, agent(), Actor::Remote("ana".into())] {
-            assert_eq!(check(&attempt(&actor, &rename)), Verdict::Ask);
-        }
-        let verdict = check(&Attempt { capabilities: &[], ..human });
-        assert!(matches!(verdict, Verdict::Deny(reason) if reason.contains("fs_write")));
-    }
-
-    #[test]
-    fn only_the_persons_own_hands_send_something_to_a_website() {
-        let browse = |action, ask_first| Command::Browse { action, ask_first };
-        let link = PageLink { node: 1, url: "https://a.example/".into() };
-        let others = [Actor::System, agent(), Actor::Remote("ana".into())];
-        for looks in
-            [PageAction::Back, PageAction::Look, PageAction::Follow { visit: "v".into(), link }]
-        {
-            for actor in others.iter().chain([&Actor::Human]) {
-                let command = browse(looks.clone(), true);
-                assert_eq!(check(&attempt(actor, &command)), Verdict::Allow, "{looks:?}");
-            }
-        }
-        let open = PageAction::Open { url: "https://a.example/?q=secret".into() };
-        let (visit, site) = (String::from("v"), String::from("a.example"));
-        let fill = PageAction::Fill {
-            visit: visit.clone(),
-            site: site.clone(),
-            fields: Vec::new(),
-            button: None,
-            enter: None,
-        };
-        let tool = PageAction::UseTool { visit, site, name: "buy".into(), input: Value::Null };
-        for sends in [open, fill, tool] {
-            let command = browse(sends.clone(), false);
-            let human = attempt(&Actor::Human, &command);
-            assert_eq!(check(&human), Verdict::Allow);
-            assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
-            for actor in &others {
-                assert_eq!(check(&attempt(actor, &command)), Verdict::Ask, "{sends:?} {actor}");
-            }
-            let foreign = browse(sends, true);
-            assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
-        }
-    }
-
-    #[test]
-    fn a_missing_capability_is_named() {
-        let read = Command::ReadFile { path: "a.txt".into() };
-        let verdict = check(&Attempt { capabilities: &[], ..attempt(&Actor::Human, &read) });
-        assert!(matches!(verdict, Verdict::Deny(reason) if reason.contains("fs_read")));
-    }
-
-    #[test]
-    fn only_the_desktop_capability_reaches_other_windows() {
-        let allowed = |command: &Command| {
-            let bare = Attempt { capabilities: &[], ..attempt(&Actor::Human, command) };
-            check(&bare) == Verdict::Allow
-        };
-        assert!(allowed(&send(None, "save")));
-        assert!(allowed(&send(Some("notes"), "save")));
-        assert!(!allowed(&send(Some("terminal"), "line")));
-        assert!(!allowed(&send(None, "os.close")));
-    }
-
-    #[test]
-    fn no_app_can_answer_a_question_now_or_later() {
-        for msg_type in ["os.permit", "os.deny", "os.accept_ghost"] {
-            let later =
-                Command::Schedule { delay_ms: 1, msg_type: msg_type.into(), payload: Value::Null };
-            for command in [send(None, msg_type), later] {
-                let verdict = check(&attempt(&Actor::Human, &command));
-                assert!(matches!(verdict, Verdict::Deny(_)));
-            }
-        }
-        assert!(may_send(&Actor::Human, "os.permit"));
-        assert!(!may_send(&Actor::Remote("dani".into()), "os.permit"));
-        assert!(!may_send(&Actor::System, "os.permit"));
-    }
-
-    #[test]
-    fn agents_leave_the_history_of_a_person_alone() {
-        for msg_type in ["os.undo", "os.redo", "os.travel"] {
-            assert!(may_send(&Actor::Human, msg_type));
-            assert!(may_send(&Actor::Remote("dani".into()), msg_type));
-            assert!(!may_send(&Actor::Agent("hint".into()), msg_type));
-            assert!(!may_send(&Actor::System, msg_type));
-        }
-    }
-
-    #[test]
-    fn only_the_person_here_changes_the_drawer() {
-        for msg_type in
-            ["os.save_app", "os.tag_app", "os.export_app", "os.import_app", "os.remove_app"]
-        {
-            assert!(may_send(&Actor::Human, msg_type));
-            for actor in [Actor::Remote("dani".into()), Actor::Agent("hint".into()), agent()] {
-                assert!(!may_send(&actor, msg_type), "{actor} {msg_type}");
-            }
-            let command = send(Some("desktop"), msg_type);
-            let original = attempt(&Actor::Human, &command);
-            assert_eq!(check(&original), Verdict::Allow);
-            assert_eq!(check(&Attempt { code_was_patched: true, ..original }), Verdict::Ask);
-        }
-    }
-
-    #[test]
-    fn only_people_stop_a_running_command() {
-        assert!(may_send(&Actor::Human, "os.stop"));
-        assert!(may_send(&Actor::Remote("dani".into()), "os.stop"));
-        assert!(!may_send(&agent(), "os.stop"));
-    }
-
-    #[test]
-    fn code_of_an_agent_and_apps_by_themselves_ask_before_they_disturb_other_work() {
-        for (command, verdict) in [
-            (send(Some("desktop"), "os.undo"), Verdict::Ask),
-            (send(None, "os.travel"), Verdict::Ask),
-            (send(None, "os.stop"), Verdict::Ask),
-            (send(None, "os.pause_agent"), Verdict::Ask),
-            (send(None, "os.resume_agent"), Verdict::Ask),
-            (send(Some("todo"), "os.close"), Verdict::Ask),
-            (send(Some("notes"), "os.close"), Verdict::Allow),
-            (send(Some("desktop"), "os.theme"), Verdict::Allow),
-            (send(Some("desktop"), "os.schedule"), Verdict::Ask),
-            (send(None, "os.run_scheduled"), Verdict::Ask),
-        ] {
-            let original = attempt(&Actor::Human, &command);
-            assert_eq!(check(&original), Verdict::Allow);
-            assert_eq!(check(&Attempt { actor: &Actor::System, ..original }), verdict);
-            for actor in [Actor::Human, Actor::System, Actor::Remote("ana".into()), agent()] {
-                let patched = Attempt { actor: &actor, code_was_patched: true, ..original };
-                assert_eq!(check(&patched), verdict, "{actor}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_agent_cannot_ask_itself() {
-        let ask = Command::AskAgent { prompt: "again".into(), input: None };
-        let salmos = agent();
-        assert!(matches!(check(&attempt(&salmos, &ask)), Verdict::Deny(_)));
-        assert!(!may_send(&salmos, "os.ask"));
-        let hint = Actor::Agent("hint".into());
-        assert!(may_send(&hint, "os.ask"), "a person accepted a hint");
-        for person in [Actor::Human, Actor::Remote("ana".into()), hint] {
-            let original = attempt(&person, &ask);
-            assert_eq!(check(&original), Verdict::Allow);
-            assert_eq!(check(&Attempt { code_was_patched: true, ..original }), Verdict::Allow);
-        }
-        // Code of an agent acts under the name of its window, or goes on after a result.
-        let code = Actor::Agent("clock".into());
-        assert!(!may_send(&code, "os.ask"));
-        assert!(matches!(check(&attempt(&code, &ask)), Verdict::Deny(_)));
-        let result = Attempt { code_was_patched: true, ..attempt(&Actor::System, &ask) };
-        assert!(matches!(check(&result), Verdict::Deny(_)));
-    }
-}
+mod tests;

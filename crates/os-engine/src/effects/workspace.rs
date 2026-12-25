@@ -287,6 +287,15 @@ impl Workspace {
         Ok(full)
     }
 
+    /// Where something really is after following links, from the workspace. `None` for what is out of
+    /// reach.
+    pub(super) fn real(&self, path: &str) -> Option<String> {
+        let full = self.resolve(path).ok()?;
+        let exists = full.ancestors().find(|part| is_present(part))?;
+        let real = deepest_real_path(&full)?.join(full.strip_prefix(exists).ok()?);
+        Some(real.strip_prefix(&self.root).ok()?.to_string_lossy().into_owned())
+    }
+
     /// The full path of something in the workspace, which may not exist yet.
     pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));

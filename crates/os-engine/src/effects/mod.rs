@@ -8,12 +8,13 @@
 mod copies;
 mod picture;
 mod programs;
+mod reach;
 mod safe_write;
 mod shell;
 mod web;
 mod workspace;
 
-use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
+use os_core::{Actor, Capability, ChangeKind, Command, Message, Mode, OsError, ToolResult};
 use serde_json::{Value, json};
 
 use crate::compare::compare_changes;
@@ -98,6 +99,9 @@ impl Runtime {
             capabilities,
             code_was_patched: request.code_was_patched,
             overwrites,
+            mode: Mode::Ask,
+            has_foreign: false,
+            reach: self.workspace.reach(&request.command),
         });
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
