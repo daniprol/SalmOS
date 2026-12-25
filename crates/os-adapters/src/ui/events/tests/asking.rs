@@ -33,7 +33,7 @@ impl Person {
         self.view().agent_box.open
     }
 
-    fn draft(&mut self) -> String {
+    pub(super) fn draft(&mut self) -> String {
         self.view().agent_box.draft.clone()
     }
 

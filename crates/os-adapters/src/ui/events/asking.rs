@@ -85,6 +85,7 @@ impl Controller {
             return None;
         }
         if self.view.agent_box.choosing.take().is_some() {
+            self.focus_on(WidgetKey::box_input());
             return None;
         }
         let is_untouched = self.view.agent_box.draft.is_empty() && self.card.is_none();
