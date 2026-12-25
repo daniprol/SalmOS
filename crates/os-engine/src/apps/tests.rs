@@ -1,7 +1,9 @@
 //! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
 //! would: only through widgets that are on the screen.
 
+mod activity;
 mod notes;
+mod scheduled;
 mod system_apps;
 mod terminal;
 mod viewer;
@@ -14,7 +16,7 @@ use std::time::Duration;
 
 use os_core::{
     Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, Message, OpenedPicture,
-    OsError, Picture, UiNode,
+    OsError, Picture, Reading, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -23,6 +25,15 @@ use crate::desktop::BAR_ID;
 use crate::lua::{find_apps, load};
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
+
+const BUSY: Reading = Reading {
+    processor: 42.0,
+    processors: 8,
+    memory_used: 6_100_000_000,
+    memory_total: 16_000_000_000,
+    disk_used: 0,
+    disk_total: 0,
+};
 
 struct Desk {
     os: Runtime,
@@ -65,6 +76,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         browser: None,
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
+        gauge: Some(Box::new(|| Some(BUSY))),
     })
     .unwrap();
     Desk { os, now, home }
@@ -130,6 +142,7 @@ impl Desk {
     fn items(&mut self, window: &str, widget: &str) -> Vec<String> {
         match self.window(window).find(widget) {
             Some(UiNode::Menu { items, .. } | UiNode::List { items, .. }) => items.clone(),
+            Some(UiNode::Select { options, .. }) => options.clone(),
             Some(UiNode::Table { rows, .. }) => rows.iter().map(|row| row[0].clone()).collect(),
             other => panic!("`{widget}` has no items: {other:?}"),
         }

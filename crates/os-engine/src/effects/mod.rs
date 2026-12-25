@@ -22,9 +22,8 @@ use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check};
 use crate::question::{Question, refusal};
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
-use shell::Shell;
+use shell::{Shell, Stopper};
 
-pub(crate) use shell::Stopper;
 pub use workspace::Workspace;
 
 /// How long a shell command may run.
@@ -64,6 +63,14 @@ impl Request {
     }
 }
 
+/// A shell command that has not ended.
+pub(crate) struct RunningShell {
+    pub id: u64,
+    pub since_ms: u64,
+    pub request: Request,
+    stopper: Stopper,
+}
+
 /// What a command that worked has to say.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Outcome {
@@ -101,7 +108,11 @@ impl Runtime {
             Verdict::Ask if self.is_refused(&request) => {
                 self.report_failure(&request, &refusal());
             }
-            Verdict::Ask => match self.workspace.check(&request.command) {
+            Verdict::Ask => match self
+                .workspace
+                .check(&request.command)
+                .and_then(|()| self.check_schedule(&request.command))
+            {
                 Ok(()) => {
                     let id = self.next_id();
                     self.questions.push_back(Question { id, request });
@@ -130,7 +141,9 @@ impl Runtime {
             Command::RunShell { command, .. } => {
                 let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
                 let shell = Shell::new();
-                self.shells.push((request.clone(), shell.stopper()));
+                let (id, since_ms) = (self.next_id(), (self.clock)());
+                let (request_copy, stopper) = (request.clone(), shell.stopper());
+                self.shells.push(RunningShell { id, since_ms, request: request_copy, stopper });
                 return self.run_in_background(request, move || {
                     shell.run(&command, &folder, SHELL_TIMEOUT).map(|payload| Outcome {
                         msg_type: "shell_done",
@@ -193,8 +206,16 @@ impl Runtime {
     pub(crate) fn stop_shells(&self, window_id: &str) {
         let is_ours =
             |request: &Request| request.window_id == window_id && request.ticket.is_none();
-        let ours = self.shells.iter().filter(|(request, _)| is_ours(request));
-        ours.for_each(|(_, stopper)| stopper.stop());
+        let ours = self.shells.iter().filter(|shell| is_ours(&shell.request));
+        ours.for_each(|shell| shell.stopper.stop());
+    }
+
+    /// Stops one shell command, whoever started it. An agent that waits for it gets the result.
+    pub(crate) fn stop_shell(&self, id: &str) -> Result<(), OsError> {
+        let shell = self.shells.iter().find(|shell| shell.id.to_string() == id);
+        let shell = shell.ok_or_else(|| OsError::Invalid("this command has ended".into()))?;
+        shell.stopper.stop();
+        Ok(())
     }
 
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
@@ -234,7 +255,7 @@ impl Runtime {
             }
             Command::AskAgent { prompt } => {
                 let window_id = window_id.clone();
-                self.ask_agent(AgentPrompt { window_id, prompt, target: None })?;
+                self.ask_agent(AgentPrompt { window_id, prompt, target: None, scheduled: None })?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
@@ -318,7 +339,7 @@ impl Runtime {
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
                 }
-                if let Some(index) = self.shells.iter().position(|(ran, _)| *ran == *request) {
+                if let Some(index) = self.shells.iter().position(|it| it.request == *request) {
                     self.shells.swap_remove(index);
                 }
                 self.finish(*request, result);

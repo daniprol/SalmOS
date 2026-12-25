@@ -19,7 +19,7 @@ agent sees the data and the widgets of this window, as they are now.
 - ++escape++ or ++ctrl+k++ closes the box. What you wrote is still there the next time.
 
 While the agent works, the box says what it does and has a **Stop** button. You can close the box and go
-on. The button in the taskbar then says *Working*, and more requests wait for their turn.
+on. The button in the taskbar then says *Working*, and more requests wait for their turn. To make it wait, use **Pause** in [Activity](../get-started/apps.md#activity).
 
 ## The answer
 
@@ -65,6 +65,8 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 
 The small model can also say "this is work for the large one". You still get a button first. An agent
 never starts to work in your windows without your request.
+
+For something that it should do later, or every day, see [Scheduled](../get-started/apps.md#scheduled).
 
 ## Who did what
 

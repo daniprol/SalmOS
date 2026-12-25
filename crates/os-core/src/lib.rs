@@ -8,10 +8,13 @@
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
-//! 8. [`settings`]: what a person can set, and where keys go.
-//! 9. [`usage`]: what the language models cost.
-//! 10. [`ports`]: the traits that connect the engine to the outside world.
+//! 8. [`schedule`]: what the agent does at a certain time.
+//! 9. [`settings`]: what a person can set, and where keys go.
+//! 10. [`usage`]: what the language models cost.
+//! 11. [`activity`]: what the computer and the agent are busy with.
+//! 12. [`ports`]: the traits that connect the engine to the outside world.
 
+pub mod activity;
 pub mod agent;
 pub mod app;
 pub mod diff;
@@ -22,10 +25,12 @@ pub mod memory_store;
 pub mod page;
 pub mod picture;
 pub mod ports;
+pub mod schedule;
 pub mod settings;
 pub mod ui;
 pub mod usage;
 
+pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
 pub use diff::{DiffKind, DiffLine};
@@ -36,6 +41,7 @@ pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
+pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use settings::{KeepSecret, Secrets, Settings};
 pub use ui::{
     AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, PictureFit, TextAlign,

@@ -15,6 +15,8 @@ use super::MockBrain;
 use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
+mod pause;
+mod scheduled;
 mod suggestions;
 
 const WORD_COUNT: &str = "local old = view

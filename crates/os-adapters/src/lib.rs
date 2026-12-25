@@ -6,11 +6,13 @@
 //! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
+//! - [`gauge`]: how busy the computer is.
 //! - [`brain_stdio`], [`brain_http`]: connections to language models.
 
 pub mod brain_http;
 pub mod brain_stdio;
 pub mod browser;
+pub mod gauge;
 pub mod net;
 pub mod picture;
 pub mod store_sqlite;

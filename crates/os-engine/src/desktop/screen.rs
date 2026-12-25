@@ -77,6 +77,9 @@ impl Runtime {
             position: self.history.position(),
             settings: self.settings.clone(),
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
+            schedule: self.schedule.tasks.clone(),
+            work: self.work(),
+            readings: self.readings.iter().copied().collect(),
         }
     }
 

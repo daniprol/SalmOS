@@ -7,8 +7,8 @@ use serde_json::json;
 
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, STOP, SUGGESTION, UNDO,
-    WIDGET, WINDOW, asked_about,
+    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RESUME, RETRY, SAVE, SETUP, STOP, SUGGESTION,
+    UNDO, WIDGET, WINDOW, asked_about,
 };
 use crate::ui::hit::widget_at;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
@@ -171,6 +171,7 @@ impl Controller {
                 let working = desktop.agent.working()?;
                 return Some(os_message(&working.window_id, "os.cancel", json!({})));
             }
+            RESUME => return Some(os_message(DESKTOP, "os.resume_agent", json!({}))),
             RETRY => {
                 let Exchange { window_id, request, .. } = answer?;
                 self.view.agent_box.answer = None;

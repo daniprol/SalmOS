@@ -29,6 +29,7 @@ app is agent code, so the second part applies.
 | Follow a link, go back, reload, look at a page | Runs | Runs |
 | Open an address, send a form, press a button of a page | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
+| Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
 You can't know what a button does after somebody rewrote it, so your click is not a yes. The question
@@ -42,7 +43,7 @@ A command in Terminal is yours only if you typed or pasted it. When an agent or 
 the line and you press ++enter++, SalmOS asks, until the line was empty once. Pasted lines never run by
 themselves: they wait for ++enter++ too.
 
-Only you and your guests can stop a command that is running. Code from an agent has to ask.
+Only you and your guests can stop a command that is running, pause the agent or let it go on. Code from an agent has to ask.
 
 An address or a form in the Browser works like the line in Terminal: one word of somebody else in it is
 enough for a question, which shows all that would be sent.

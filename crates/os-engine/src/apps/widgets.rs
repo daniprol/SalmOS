@@ -1,6 +1,6 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
-use os_core::{ButtonKind, Command, IconName, Picture, PictureFit, TextStyle, UiNode};
+use os_core::{ButtonKind, Command, IconName, Picture, PictureFit, TextAlign, TextStyle, UiNode};
 use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
@@ -66,6 +66,27 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
 pub fn bitmap(picture: Picture, fit: PictureFit) -> UiNode {
     let Picture { w, h, pixels } = picture;
     UiNode::BitmapBox { w, h, pixels, fit }
+}
+
+/// Quiet words at the right end of a row, such as in a toolbar.
+pub fn note(content: impl Into<String>) -> UiNode {
+    UiNode::Text { content: content.into(), style: TextStyle::Dim, align: TextAlign::Right }
+}
+
+pub fn table(
+    id: &str,
+    headers: &[&str],
+    rows: Vec<Vec<String>>,
+    icons: Vec<IconName>,
+    selected: Option<usize>,
+) -> UiNode {
+    UiNode::Table {
+        id: id.into(),
+        headers: headers.iter().map(|header| header.to_string()).collect(),
+        rows,
+        icons,
+        selected_index: selected,
+    }
 }
 
 /// A message to this window. `os.` messages control the desktop.

@@ -39,7 +39,7 @@ impl Runtime {
     /// Asks the small model about the latest event once the person paused, and when no job is
     /// running: the state should include the results, and the brain may be busy with a task.
     pub(super) fn look_at_noticed(&mut self) {
-        if !self.harness.tasks.is_empty() {
+        if !self.harness.tasks.is_empty() || self.harness.paused.is_some() {
             self.harness.noticed = None;
         }
         if self.jobs.pending() > 0 {

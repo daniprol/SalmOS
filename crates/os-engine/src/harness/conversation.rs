@@ -23,7 +23,7 @@ impl Runtime {
         {
             exchange.undo_to = Some(*from);
         }
-        AgentStatus { connected: self.has_agent(), exchanges }
+        AgentStatus { connected: self.has_agent(), paused: self.harness.paused.clone(), exchanges }
     }
 
     /// Whether going back to `from` takes back what the agent did, and nothing that a person did.
@@ -66,9 +66,7 @@ impl Runtime {
     /// Removes everything from the box that is over. The agent forgets its earlier steps too, so
     /// that the next request starts fresh.
     pub(crate) fn clear_conversation(&mut self) {
-        let is_open =
-            |exchange: &Exchange| matches!(exchange.outcome, Outcome::Waiting | Outcome::Working);
-        self.harness.exchanges.retain(is_open);
+        self.harness.exchanges.retain(|exchange| exchange.outcome.is_open());
         self.harness.threads.clear();
         self.version += 1;
     }

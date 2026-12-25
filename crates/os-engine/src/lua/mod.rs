@@ -11,7 +11,8 @@
 use std::fs;
 use std::path::Path;
 
-use os_core::{App, AppInfo, OsError};
+use os_core::{App, AppInfo, OsError, Plan};
+use serde_json::{Value, json};
 
 pub mod app;
 mod data;
@@ -43,6 +44,54 @@ pub fn local_times(at_ms: &[u64]) -> Result<Vec<String>, OsError> {
                 return times";
     let seconds: Vec<u64> = at_ms.iter().map(|at_ms| at_ms / 1000).collect();
     sandbox::Sandbox::new()?.run("clock", code, seconds)
+}
+
+/// Moments in as few words as possible, seen from `now_ms`: `15:00` today, `Tomorrow, 08:00`,
+/// `Yesterday, 08:00`, `Fri, 17:00` within a week, and else `2026-12-25, 08:00`.
+pub fn short_times(at_ms: &[u64], now_ms: u64) -> Result<Vec<String>, OsError> {
+    let code = "local moments, now = ...
+                local today = os.date('*t', now)
+                local function day(offset)
+                  return os.date('%Y-%m-%d', os.time({ year = today.year, month = today.month,
+                    day = today.day + offset, hour = 12 }))
+                end
+                local names = {}
+                for offset = -6, 6 do names[day(offset)] = '%a, ' end
+                names[day(-1)], names[day(0)], names[day(1)] = 'Yesterday, ', '', 'Tomorrow, '
+                local times = {}
+                for i, at in ipairs(moments) do
+                  local name = names[os.date('%Y-%m-%d', at)] or '%Y-%m-%d, '
+                  times[i] = os.date(name .. '%H:%M', at)
+                end
+                return times";
+    let seconds: Vec<u64> = at_ms.iter().map(|at_ms| at_ms / 1000).collect();
+    sandbox::Sandbox::new()?.run("clock", code, (seconds, now_ms / 1000))
+}
+
+/// The next moment after `after_ms` that a plan is for, where the person is. Days without that time,
+/// because the clocks change, get the one that comes closest.
+pub fn next_time(after_ms: u64, plan: &Plan) -> Result<u64, OsError> {
+    let code = "local after, repeats, day, hour, minute = ...
+                local now = os.date('*t', after)
+                if repeats == 'hourly' then
+                  local this_hour = after - now.min * 60 - now.sec + minute * 60
+                  return this_hour > after and this_hour or this_hour + 3600
+                end
+                for days = 0, 8 do
+                  local at = os.time({ year = now.year, month = now.month, day = now.day + days,
+                    hour = hour, min = minute, sec = 0 })
+                  local name = os.date('%A', at):lower()
+                  local is_weekend = name == 'saturday' or name == 'sunday'
+                  local fits = (repeats == 'daily' or repeats == 'weekdays' or not day or name == day)
+                    and (repeats ~= 'weekdays' or not is_weekend)
+                  if at > after and fits then return at end
+                end";
+    let (hour, minute) = plan.clock_time().unwrap_or_default();
+    let name = |value: Value| value.as_str().map(String::from);
+    let (repeat, day) = (name(json!(plan.repeat)), name(json!(plan.day)));
+    let arguments = (after_ms / 1000, repeat, day, hour, minute);
+    let next: u64 = sandbox::Sandbox::new()?.run("clock", code, arguments)?;
+    Ok(next * 1000)
 }
 
 /// Opens a new, fresh copy of an app.
@@ -110,6 +159,47 @@ mod tests {
         assert_eq!(apps[0].1().unwrap().id(), "good");
         assert_eq!(problems.len(), 1);
         assert!(problems[0].to_string().contains("broken.lua:1:"));
+    }
+
+    #[test]
+    fn a_plan_finds_its_next_day_and_hour() {
+        let plan = |repeat: &str, time: &str, day: Option<&str>| -> Plan {
+            let plan = json!({ "prompt": "", "repeat": repeat, "time": time, "day": day });
+            serde_json::from_value(plan).unwrap()
+        };
+        // A Friday, at whatever time it is here.
+        let friday = 1_782_475_200_000;
+        for (plan, expected) in [
+            (plan("weekly", "09:05", Some("tuesday")), "Tuesday 2026-06-30 09:05"),
+            (plan("once", "09:05", Some("sunday")), "Sunday 2026-06-28 09:05"),
+        ] {
+            assert_eq!(local_time(next_time(friday, &plan).unwrap()).unwrap(), expected);
+        }
+        let mut at_ms = friday;
+        let mut days = Vec::new();
+        for _ in 0..6 {
+            at_ms = next_time(at_ms, &plan("weekdays", "23:00", None)).unwrap();
+            days.push(local_time(at_ms).unwrap().split(' ').next().unwrap().to_string());
+        }
+        assert!(days.iter().all(|day| !day.starts_with('S')), "{days:?}");
+        assert_eq!(days[0], days[5], "five days, and then the first again");
+        let hourly = plan("hourly", "00:15", None);
+        let first = next_time(friday, &hourly).unwrap();
+        assert!(local_time(first).unwrap().ends_with(":15"));
+        assert_eq!(next_time(first, &hourly).unwrap(), first + 60 * 60 * 1000);
+    }
+
+    #[test]
+    fn a_moment_is_told_as_a_person_would() {
+        const HOUR: u64 = 60 * 60 * 1000;
+        let noon = 1_782_475_200_000;
+        let at = [0, 24, 48, 24 * 9].map(|hours| noon + hours * HOUR);
+        let times = short_times(&[&at[..], &[noon - 24 * HOUR]].concat(), noon).unwrap();
+        let time = &times[0];
+        assert_eq!(times[1], format!("Tomorrow, {time}"));
+        assert_eq!(times[2], format!("Sun, {time}"));
+        assert_eq!(times[3], format!("2026-07-05, {time}"));
+        assert_eq!(times[4], format!("Yesterday, {time}"));
     }
 
     #[test]

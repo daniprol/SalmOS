@@ -41,6 +41,11 @@ These messages control the desktop itself. Send them to the window they are abou
 | `os.move` | `{ "x": 120, "y": 40 }` |
 | `os.resize` | `{ "w": 480, "h": 340 }` |
 | `os.theme` | `{ "id": "win95" }` |
+| `os.schedule` | `{ "prompt": "Sum up the new notes", "repeat": "daily", "time": "08:00" }` gives you a task for later. `repeat` is `once`, `hourly`, `daily`, `weekdays`, or `weekly` with `"day": "monday"`. With the `id` of a task it changes that one |
+| `os.schedule_switch` | `{ "id": 1, "checked": false }` turns a task off or on |
+| `os.unschedule`, `os.run_scheduled` | `{ "id": 1 }` deletes a task, or starts it now |
+
+Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks.
 
 # Patches
 
@@ -82,7 +87,7 @@ end
 - Always write `view(m, default)` and call the old function with both arguments, as above.
 - `view` must only describe the window: never change the model in it.
 - Work that takes time is a command. `update` returns it, and its result comes back as a message: `return m, { cmd.read_file("a.txt") }`, and later `msg.type == "file_read"`.
-- Only `files`, `browser`, `terminal`, `history`, `settings` and `os_bar` are written in Rust. There the model is read-only, and `update` returns only a list of commands, or nil to let the app handle the message: `if msg.type == "count" then return { cmd.shell("ls | wc -l") } end`. In every other app, also `notes`, `todo` and `calculator`, `update` changes the model and returns it first: `if msg.type == "clear" then m.body = "" return m end`.
+- Only `files`, `viewer`, `browser`, `terminal`, `schedule`, `activity`, `history`, `settings` and `os_bar` are written in Rust. There the model is read-only, and `update` returns only a list of commands, or nil to let the app handle the message: `if msg.type == "count" then return { cmd.shell("ls | wc -l") } end`. In every other app, also `notes`, `todo` and `calculator`, `update` changes the model and returns it first: `if msg.type == "clear" then m.body = "" return m end`.
 - Widgets in different rows don't line up. For a grid, such as a calendar, put `Column`s into one `Row`: a column for each day of the week, with its name on top and all cells of one size, also the empty ones.
 - The taskbar at the edge of the screen is the window `os_bar`. It shows one row, so add to that. The Ask button and the clock are not in it, they belong to the OS: `table.insert(window.children[1].children, Text("Hello"))`.
 - The model is plain data, like JSON: texts, numbers, booleans, and tables with text keys or without gaps. For one entry per day write `m.days[tostring(day)] = "good"`, because `m.days[25]` alone would be a list with gaps, which is an error.

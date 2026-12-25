@@ -8,8 +8,10 @@
 //!
 //! Timers and finished background jobs come in through [`Runtime::tick`].
 
+mod activity;
 mod agent_api;
 mod queue;
+pub(crate) mod schedule;
 mod settings;
 #[cfg(test)]
 pub(crate) mod test_app;
@@ -22,13 +24,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsError, PictureReader, Secrets,
-    Settings, ToolResult,
+    Actor, App, Brain, Browser, EventRecord, EventStore, Gauge, Message, OsError, PictureReader,
+    Reading, Secrets, Settings, ToolResult,
 };
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
-use crate::effects::{Request, Stopper, Workspace};
+use crate::effects::{Request, RunningShell, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
@@ -36,6 +38,7 @@ use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use queue::Queued;
+use schedule::Schedule;
 
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
@@ -71,6 +74,8 @@ pub struct RuntimeConfig {
     pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
+    /// Measures how busy the computer is.
+    pub gauge: Option<Gauge>,
 }
 
 /// Where a message comes from. The history needs this to know what belongs together.
@@ -95,9 +100,11 @@ pub struct Runtime {
     pub(crate) browser: Option<Browser>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
+    gauge: Option<Gauge>,
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
+    pub(crate) schedule: Schedule,
     pub(crate) windows: Windows,
     /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,
@@ -119,7 +126,10 @@ pub struct Runtime {
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
     /// The shell commands that run now, and how to stop them.
-    pub(crate) shells: Vec<(Request, Stopper)>,
+    pub(crate) shells: Vec<RunningShell>,
+    /// How busy the computer was, oldest first.
+    pub(crate) readings: VecDeque<Reading>,
+    next_reading_ms: u64,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -144,8 +154,12 @@ impl Runtime {
             browser: config.browser,
             pictures: config.pictures,
             secrets: config.secrets,
+            gauge: config.gauge,
+            readings: VecDeque::new(),
+            next_reading_ms: 0,
             theme: String::new(),
             settings: Settings::default(),
+            schedule: Schedule::default(),
             windows: Windows::default(),
             history,
             events: VecDeque::new(),
@@ -165,6 +179,8 @@ impl Runtime {
         };
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
+        runtime.load_schedule()?;
+        runtime.load_pause()?;
         runtime.restore_session()?;
         runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
@@ -214,6 +230,8 @@ impl Runtime {
             due.into_iter().for_each(|timer| self.enqueue(timer.message, Origin::Timer));
             self.settle_and_show_errors();
         }
+        self.run_due_tasks();
+        self.take_reading();
         self.end_old_hints();
         self.drive_agent();
         self.version != version

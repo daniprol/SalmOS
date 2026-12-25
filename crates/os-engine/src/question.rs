@@ -11,6 +11,7 @@ use crate::effects::{Request, command_name};
 use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
+use crate::runtime::schedule::{Schedule, changes_schedule};
 
 /// A command that waits for a person's answer.
 pub struct Question {
@@ -94,7 +95,7 @@ impl Runtime {
             Some(Until::EndOfTask(_)) => "Allow for this request",
             None => "",
         };
-        Some(question.view(&self.windows, lasting))
+        Some(question.view(&self.windows, &self.schedule, lasting))
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,
@@ -131,8 +132,8 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
-    fn view(&self, windows: &Windows, lasting: &str) -> UiNode {
-        let (what, detail) = self.what_and_detail(windows);
+    fn view(&self, windows: &Windows, schedule: &Schedule, lasting: &str) -> UiNode {
+        let (what, detail) = self.what_and_detail(windows, schedule);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
             Some(who) => format!("{who} wants to {what}"),
@@ -161,7 +162,7 @@ impl Question {
     }
 
     /// What would happen, to go after `wants to`, and more about it.
-    fn what_and_detail(&self, windows: &Windows) -> (String, String) {
+    fn what_and_detail(&self, windows: &Windows, schedule: &Schedule) -> (String, String) {
         match &self.request.command {
             Command::DeletePath { path } => {
                 (format!("delete {path}"), "It goes to the trash. Undo brings it back.".into())
@@ -180,7 +181,10 @@ impl Question {
                     let what = format!("close {}", title(windows, id));
                     (what, "Undo opens it again, with everything in it.".into())
                 }
+                name if changes_schedule(name) => schedule.in_words(name, payload),
                 "os.undo" => ("undo the last change".into(), String::new()),
+                "os.pause_agent" => ("pause the agent".into(), String::new()),
+                "os.resume_agent" => ("let the agent go on".into(), String::new()),
                 "os.stop" => ("stop the running command".into(), String::new()),
                 "os.setting" => ("change a setting".into(), payload.to_string()),
                 "os.redo" => ("redo what was undone".into(), String::new()),
@@ -227,7 +231,7 @@ fn title(windows: &Windows, id: &str) -> String {
     windows.get(id).map_or(id, |window| window.app.title()).into()
 }
 
-fn capitalized(text: &str) -> String {
+pub(crate) fn capitalized(text: &str) -> String {
     let mut letters = text.chars();
     let first = letters.next().map(|letter| letter.to_uppercase().to_string());
     first.unwrap_or_default() + letters.as_str()
@@ -258,7 +262,7 @@ mod tests {
                 step: None,
                 ticket: None,
             };
-            let view = Question { id: 1, request }.view(&desk.os.windows, "");
+            let view = Question { id: 1, request }.view(&desk.os.windows, &desk.os.schedule, "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

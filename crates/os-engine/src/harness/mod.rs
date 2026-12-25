@@ -7,9 +7,10 @@
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
 //! Start reading in `task`. The rest supports it: `tools` carries out the seven tools, `follow`
-//! waits for what an app does with a message, `conversation` is what the person sees of the work,
-//! `inspect` describes windows in few words, `journal` remembers every step, and [`prompt`] is the text
-//! that teaches a model this OS, `costs` stores what the model calls cost. [`brains`] and [`demo`] are brains that need no network.
+//! waits for what an app does with a message, `queue` and `pause` stop requests or let them wait,
+//! `conversation` is what the person sees of the work, `inspect` describes windows in few words,
+//! `journal` remembers every step, `costs` stores what the model calls cost, and [`prompt`] is the
+//! text that teaches a model this OS. [`brains`] and [`demo`] are brains that need no network.
 //!
 //! The brain only runs on background threads, one call at a time. The agent has no way around
 //! the OS: it sends messages and commands like everybody else, as [`AGENT_NAME`], and
@@ -23,7 +24,9 @@ pub mod demo;
 mod follow;
 mod inspect;
 mod journal;
+mod pause;
 pub mod prompt;
+mod queue;
 mod task;
 #[cfg(test)]
 mod tests;
@@ -39,6 +42,7 @@ use serde::{Deserialize, Serialize};
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
 pub(crate) use inspect::brief;
+pub(crate) use pause::BY_PERSON;
 
 use follow::Followed;
 use task::Task;
@@ -63,6 +67,9 @@ pub struct AgentPrompt {
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
+    /// The number of the scheduled task, when no person typed this just now.
+    #[serde(default)]
+    pub scheduled: Option<u64>,
 }
 
 /// The state of the harness.
@@ -71,6 +78,8 @@ pub(crate) struct Harness {
     brain_name: Option<String>,
     /// Whether tier 2 may look at what the person does.
     ambient: bool,
+    /// Why the agent is paused.
+    paused: Option<String>,
     /// The agent works on the first one. The others wait, whatever window they are for.
     tasks: VecDeque<Task>,
     /// The agent's message to an app whose consequences it waits for.
@@ -91,6 +100,7 @@ impl Harness {
             brain_name: brain.as_ref().map(|brain| brain.name()),
             brain: brain.map(|brain| SharedBrain(Arc::new(Mutex::new(brain)))),
             ambient,
+            paused: None,
             tasks: VecDeque::new(),
             followed: None,
             threads: BTreeMap::new(),

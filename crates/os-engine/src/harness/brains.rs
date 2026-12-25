@@ -205,6 +205,7 @@ mod tests {
             window_id: "notes".into(),
             prompt: "help".into(),
             now: String::new(),
+            background: false,
             target: None,
             state: json!({}),
             ui_tree: json!({}),

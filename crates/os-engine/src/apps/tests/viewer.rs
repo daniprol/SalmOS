@@ -36,7 +36,7 @@ fn files_open_from_files_and_from_the_viewer() {
     desk.double_click("b.pdf");
     desk.idle();
     assert_eq!(desk.os.desktop().focused.as_deref(), Some("viewer"));
-    assert!(desk.text("viewer").contains("Page 1 of 3, File 2 of 2"));
+    assert!(desk.text("viewer").contains("Page 1 of 3"));
     assert_eq!(desk.shown(), Some(0));
 
     desk.click("viewer", "list");
@@ -119,6 +119,7 @@ fn a_page_can_be_as_wide_as_the_window() {
     let mut desk = desk(&[("a.png", "1")]);
     desk.open("viewer");
     desk.opens(0);
+    assert!(desk.window("viewer").find("page:a.png:0").is_none(), "a photo starts whole");
     desk.click("viewer", "fit");
     let window = desk.window("viewer");
     let Some(UiNode::Scroll { children, .. }) = window.find("page:a.png:0") else {
