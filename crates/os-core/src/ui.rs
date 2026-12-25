@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::diff::DiffLine;
 use crate::event::{Actor, Message};
 
 /// One widget. `id` is the name of the message that the widget sends (see [`Interaction`]).
@@ -121,6 +122,11 @@ pub enum UiNode {
         /// A dashed line at this value, such as a budget.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<f64>,
+    },
+    /// Old and new lines, side by side where there is room. As high as its content, so it belongs
+    /// in a `Scroll`.
+    Diff {
+        lines: Vec<DiffLine>,
     },
     Separator,
     /// Raw 0x00RRGGBB pixels, for content that has no widgets, such as a picture.
@@ -278,6 +284,9 @@ pub enum UiNode {
         /// Empty when a yes only counts once.
         #[serde(default)]
         lasting: String,
+        /// What changes in the files that this is about.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        diff: Vec<DiffLine>,
     },
 }
 
@@ -701,6 +710,7 @@ mod tests {
             action: "Delete".into(),
             detail: String::new(),
             lasting: String::new(),
+            diff: Vec::new(),
         };
         let tree = UiNode::Group {
             label: "Harmless".into(),

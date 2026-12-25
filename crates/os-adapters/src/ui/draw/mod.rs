@@ -11,6 +11,7 @@ mod agent_box;
 mod bar;
 mod containers;
 mod controls;
+mod diff;
 mod inputs;
 mod overlay;
 mod rows;
@@ -234,6 +235,7 @@ impl Painter<'_> {
                     self.ui.chart(placed.rect.into(), &chart);
                 }
             }
+            (UiNode::Diff { .. }, Parts::Diff(part)) => self.diff(placed, part),
             (UiNode::Separator, _) => {
                 let line = placed.rect;
                 self.ui.rule(line.x as f32, (line.y + line.h / 2) as f32, line.w as f32);

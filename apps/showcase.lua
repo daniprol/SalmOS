@@ -61,13 +61,13 @@ function describe(msg)
   return text
 end
 
-tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures", "Charts" }
+tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures", "Charts", "Changes" }
 
 function view(m)
   if m.asking then return dialog() end
   local pages = {
     buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
-    charts_page,
+    charts_page, changes_page,
   }
   return Window("Showcase", {
     w = 600, h = 530,
@@ -190,6 +190,22 @@ function grids_page(m)
       Preview { id = "theme:shadcn", theme = "shadcn", label = "shadcn", selected = true },
       Preview { id = "theme:win95", theme = "win95", label = "Windows 95" },
     },
+  }
+end
+
+function changes_page()
+  local lines = {
+    { kind = "file", text = "notes/shopping.txt" },
+    { kind = "skipped", text = "3 lines" },
+    { kind = "same", number = 4, text = "Bread" },
+    { kind = "removed", number = 5, text = "2 apples" },
+    { kind = "added", number = 5, text = "6 apples" },
+    { kind = "added", number = 6, text = "Cinnamon" },
+    { kind = "same", number = 7, text = "Butter" },
+  }
+  return {
+    Text("What a text was and what it becomes", "strong"),
+    Scroll { id = "changes", Diff { lines = lines } },
   }
 end
 

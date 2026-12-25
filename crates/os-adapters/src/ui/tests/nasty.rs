@@ -1,6 +1,6 @@
 //! Whatever an app or an agent sends, the UI must keep working.
 
-use os_core::{ChartKind, Desktop, UiNode};
+use os_core::{ChartKind, Desktop, DiffKind, DiffLine, UiNode};
 use os_look::Theme;
 use os_look::widgets::Act;
 use serde_json::{Value, json};
@@ -167,6 +167,7 @@ fn nasty_desktop() -> Desktop {
                 max: Some(0.0),
                 limit: Some(1e300),
             },
+            UiNode::Diff { lines: nasty_changes() },
             UiNode::SplitPane {
                 ratio: f32::NAN,
                 left: Box::new(UiNode::Separator),
@@ -182,6 +183,14 @@ fn nasty_desktop() -> Desktop {
     ];
     let bar = Some(node(json!({ "type": "text", "content": "not a row" })));
     Desktop { bar, icons, ..desktop_with(windows) }
+}
+
+/// Too many lines, and one that is too long.
+fn nasty_changes() -> Vec<DiffLine> {
+    let line = |text: String| DiffLine { kind: DiffKind::Removed, text, number: Some(u32::MAX) };
+    let mut lines = vec![line("\t鮭\r\n".into()); 3000];
+    lines[1] = line("x".repeat(100_000));
+    lines
 }
 
 /// A theme whose sizes are all the same wrong number.

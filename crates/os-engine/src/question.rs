@@ -139,7 +139,7 @@ impl Question {
             None => format!("{}?", capitalized(&what)),
         };
         let (id, actor) = (self.id.to_string(), actor.to_string());
-        UiNode::Permission { id, actor, action, detail, lasting: lasting.into() }
+        UiNode::Permission { id, actor, action, detail, lasting: lasting.into(), diff: Vec::new() }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
