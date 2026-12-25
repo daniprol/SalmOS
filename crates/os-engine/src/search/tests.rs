@@ -29,7 +29,6 @@ fn it_finds_windows_apps_files_and_texts() {
         names(&found),
         [
             ("Test", "Open window"),
-            ("weak", "App"),
             ("weak points.txt", "File"),
             ("list.txt", "the weak one"),
         ]
@@ -47,6 +46,7 @@ fn each_result_opens_what_it_names() {
     let window = desk.searches("two").into_iter().find(|it| it.detail == "Open window").unwrap();
     desk.os.dispatch(window.message).unwrap();
     assert_eq!(desk.os.desktop().focused.as_deref(), Some("two"));
+    assert!(desk.searches("two").iter().all(|it| it.detail != "App"), "once is enough");
     let first = desk.searches("weak").remove(0);
     desk.os.dispatch(first.message).unwrap();
     assert_eq!(desk.os.desktop().focused.as_deref(), Some("weak"));

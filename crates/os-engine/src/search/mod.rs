@@ -53,7 +53,8 @@ impl Default for Search {
             is_listing: false,
             lines: Vec::new(),
             latest: Arc::default(),
-            news: None,
+            // Tells the screen that there is a search.
+            news: Some(Vec::new()),
         }
     }
 }
@@ -158,9 +159,20 @@ impl Runtime {
     }
 
     fn found_apps(&mut self) -> Vec<Named> {
-        let apps = self.registry.infos().into_iter().filter_map(|app| {
+        // An app that is open is found as its window.
+        let is_open = |id: &str, code| self.windows.latest_of(id, code).is_some();
+        let installed = self.registry.infos().into_iter().filter(|app| !is_open(&app.id, None));
+        let installed = installed.map(|app| (app, "App".to_string()));
+        let saved = self.drawer.apps();
+        let saved = saved.filter(|app| !is_open(&app.info.id, self.drawer.code(&app.info.id)));
+        let saved = saved.map(|app| {
+            let tags = app.tags.iter().map(|tag| format!(", {tag}")).collect::<String>();
+            (app.info.clone(), format!("Your app{tags}"))
+        });
+        let apps = installed.chain(saved).collect::<Vec<_>>().into_iter();
+        let apps = apps.filter_map(|(app, detail)| {
             let message = to_desktop("os.open", json!({ "app": app.id }));
-            named(&mut self.search.words, [app.title, app.id], app.icon, "App".into(), message)
+            named(&mut self.search.words, [app.title, app.id], app.icon, detail, message)
         });
         apps.collect()
     }
@@ -171,7 +183,11 @@ impl Runtime {
             let found = Found {
                 icon: file_icon(file.name(), file.is_dir),
                 title: file.name().into(),
-                detail: file.folder().map_or("File".into(), |folder| format!("in {folder}")),
+                detail: match file.folder() {
+                    _ if file.is_dir => "Folder".into(),
+                    Some(folder) => format!("in {folder}"),
+                    None => "File".into(),
+                },
                 by_name,
                 message: message_to_open(&file.path, file.is_dir),
             };

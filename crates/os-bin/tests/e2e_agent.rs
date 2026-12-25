@@ -63,6 +63,7 @@ impl Desk {
         let os = Runtime::new(RuntimeConfig {
             store: Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap()),
             workspace: folder.path().join("workspace"),
+            drawer: folder.path().join("drawer"),
             registry,
             from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
             themes: vec![("salmon".into(), "Salmon".into())],

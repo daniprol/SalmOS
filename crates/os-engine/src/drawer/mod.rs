@@ -1,0 +1,155 @@
+//! The app drawer: apps that an agent made and that the person kept, or got from somebody else.
+//!
+//! They stay an agent's code wherever they come from. They run in the same sandbox, with
+//! [`crate::desktop::Window::source`] set, so the person is asked like for every app of an agent.
+//! Only the person at this computer can change what is in the drawer, and each change is a step in
+//! the history.
+//!
+//! The files are outside of the workspace, where no app and no agent can reach them.
+
+mod shelf;
+#[cfg(test)]
+mod tests;
+
+use os_core::{ChangeKind, Command, Message, OsError, SavedApp};
+
+use crate::desktop::{Window, check_view, is_reserved, text};
+use crate::effects::Request;
+use crate::runtime::Runtime;
+pub use shelf::Shelf;
+use shelf::{one_file, read, slug, with_tags};
+
+/// Where exported apps go in the workspace.
+const EXPORTS: &str = "apps";
+
+impl Runtime {
+    /// `os.save_app`: keeps the app of a window as it is now, with everything that was changed in it.
+    /// An app that came from the drawer is replaced there.
+    pub(crate) fn save_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let window = self.windows.find_mut(&message.window_id)?;
+        let (title, app_id) = (window.app.title().to_string(), window.app_id.clone());
+        let Some(source) = window.source.clone() else {
+            return Err(OsError::Invalid(format!(
+                "{title} is installed already. The drawer is for apps that the agent made"
+            )));
+        };
+        let patches = window.app.snapshot().patches;
+        let code = one_file(&source, &patches);
+        let earlier = (0..=patches.len())
+            .rev()
+            .find_map(|count| self.drawer.with_code(&one_file(&source, &patches[..count])));
+        let id = earlier.map_or_else(|| self.free_app_id(&app_id), String::from);
+        let tags = self.drawer.text(&id).map(|text| read(text).0).unwrap_or_default();
+        self.check_app(&id, &code)?;
+        self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))
+    }
+
+    /// `os.import_app`: keeps an app that the person has looked at. The message carries the code
+    /// itself, because a file could be another one by now.
+    pub(crate) fn import_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let (name, source) = (text(message, "name")?, text(message, "source")?);
+        let (tags, code) = read(source);
+        if let Some(id) = self.drawer.with_code(code) {
+            return Err(OsError::Invalid(format!("the drawer has this app already, as `{id}`")));
+        }
+        let id = self.free_app_id(name);
+        let title = self.check_app(&id, code)?;
+        self.put_in_drawer(message, &id, Some(with_tags(&tags, code)), format!("Imported {title}"))
+    }
+
+    /// `os.tag_app`: gives an app other tags.
+    pub(crate) fn tag_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let (id, title) = self.saved_app(message)?;
+        let tags = message.text("tags").unwrap_or_default();
+        let new = self.drawer.code(&id).map(|code| with_tags(tags, code));
+        if new.as_deref() == self.drawer.text(&id) {
+            return Ok(());
+        }
+        self.put_in_drawer(message, &id, new, format!("Tagged {title}"))
+    }
+
+    /// `os.remove_app`: takes an app out of the drawer. Its open windows stay.
+    pub(crate) fn remove_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let (id, title) = self.saved_app(message)?;
+        self.put_in_drawer(message, &id, None, format!("Removed {title}"))
+    }
+
+    /// `os.export_app`: writes the file of an app to the workspace, as if the window had done it.
+    pub(crate) fn export_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let (id, _) = self.saved_app(message)?;
+        let content = self.drawer.text(&id).unwrap_or_default().to_string();
+        let path = format!("{EXPORTS}/{id}.lua");
+        self.submit(
+            Request {
+                actor: message.actor.clone(),
+                window_id: message.window_id.clone(),
+                command: Command::WriteFile { path, content },
+                code_was_patched: false,
+                step: None,
+                ticket: None,
+            },
+            &[os_core::Capability::FsWrite],
+        );
+        Ok(())
+    }
+
+    /// The code of a saved app that `os.open` names. An installed app with the same name wins.
+    pub(crate) fn saved_code(&self, app_id: &str) -> Option<String> {
+        let code = self.drawer.code(app_id).filter(|_| !self.registry.has(app_id));
+        code.map(String::from)
+    }
+
+    pub(crate) fn saved_apps(&self) -> Vec<SavedApp> {
+        self.drawer.apps().cloned().collect()
+    }
+
+    /// Everything that `os.open` can open, for the agent.
+    pub(crate) fn app_ids(&self) -> Vec<String> {
+        let installed = self.registry.infos().into_iter().map(|app| app.id);
+        installed.chain(self.drawer.apps().map(|app| app.info.id.clone())).collect()
+    }
+
+    /// Whether the window has an app of an agent that the drawer doesn't have like this.
+    pub(crate) fn is_unsaved(&self, window: &Window) -> bool {
+        window.source.as_ref().is_some_and(|source| {
+            self.drawer.with_code(&one_file(source, &window.app.snapshot().patches)).is_none()
+        })
+    }
+
+    /// The id and the title of the app that a message names.
+    fn saved_app(&self, message: &Message) -> Result<(String, String), OsError> {
+        let id = text(message, "app")?;
+        let app = self.drawer.apps().find(|app| app.info.id == id);
+        let app = app.ok_or_else(|| OsError::UnknownApp(id.into()))?;
+        Ok((app.info.id.clone(), app.info.title.clone()))
+    }
+
+    /// Starts the app once, so that only what works gets into the drawer. Returns its title.
+    fn check_app(&self, id: &str, code: &str) -> Result<String, OsError> {
+        let app = (self.from_source)(id, code)?;
+        check_view(&app.view(), id, &app.capabilities(), true)?;
+        Ok(app.title().into())
+    }
+
+    fn free_app_id(&self, name: &str) -> String {
+        let id = slug(name);
+        let is_free = |id: &String| {
+            !is_reserved(id) && !self.registry.has(id) && self.drawer.text(id).is_none()
+        };
+        let numbered = (2..).map(|number| format!("{id}-{number}"));
+        std::iter::once(id.clone()).chain(numbered).find(is_free).unwrap_or(id)
+    }
+
+    fn put_in_drawer(
+        &mut self,
+        message: &Message,
+        id: &str,
+        after: Option<String>,
+        label: String,
+    ) -> Result<(), OsError> {
+        let before = self.drawer.text(id).map(String::from);
+        self.drawer.put(id, after.as_deref())?;
+        let kind = ChangeKind::DrawerChanged { app: id.into(), before, after };
+        self.record(self.last_seq(), &message.actor, &message.window_id, label, kind)
+    }
+}

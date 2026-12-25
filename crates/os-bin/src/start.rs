@@ -70,6 +70,7 @@ pub fn start_runtime(
     let mut runtime = Runtime::new(RuntimeConfig {
         store: Box::new(SqliteEventStore::open(&options.data)?),
         workspace: options.workspace.clone(),
+        drawer: options.drawer.clone(),
         registry: find_apps(options),
         from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
@@ -113,9 +114,12 @@ pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i
 /// could install one that has the trust of the person at the next start.
 fn check_workspace(options: &Options) -> Result<(), OsError> {
     let workspace = real_path(&options.workspace);
-    for (flag, path) in
-        [("--apps", &options.apps), ("--themes", &options.themes), ("--data", &options.data)]
-    {
+    for (flag, path) in [
+        ("--apps", &options.apps),
+        ("--drawer", &options.drawer),
+        ("--themes", &options.themes),
+        ("--data", &options.data),
+    ] {
         if real_path(path).starts_with(&workspace) {
             return Err(OsError::Invalid(format!(
                 "the workspace {} contains {}, and agents can write everywhere in the workspace. \

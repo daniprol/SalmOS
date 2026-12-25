@@ -1,6 +1,7 @@
 //! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
 //! would: only through widgets that are on the screen.
 
+mod drawer;
 mod finding;
 mod notes;
 mod system_apps;
@@ -24,6 +25,7 @@ struct Desk {
     os: Runtime,
     now: Rc<Cell<u64>>,
     home: tempfile::TempDir,
+    _drawer: tempfile::TempDir,
 }
 
 /// Opens the OS on a workspace with these files.
@@ -32,7 +34,7 @@ fn desk(files: &[(&str, &str)]) -> Desk {
 }
 
 fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
-    let home = tempfile::tempdir().unwrap();
+    let (home, drawer) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     for (path, content) in files {
         let path = home.path().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -52,6 +54,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().into(),
+        drawer: drawer.path().into(),
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
@@ -62,7 +65,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         secrets: None,
     })
     .unwrap();
-    Desk { os, now, home }
+    Desk { os, now, home, _drawer: drawer }
 }
 
 impl Desk {

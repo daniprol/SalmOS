@@ -94,6 +94,7 @@ fn desk_with(brain: MockBrain) -> Desk {
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().into(),
+        drawer: home.path().join(".drawer"),
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: vec![("salmon".into(), "Salmon".into())],

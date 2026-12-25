@@ -8,6 +8,7 @@
 //! moving the selection, and a click on a file or a tab never ends the undone future.
 
 mod browser;
+mod drawer;
 mod file_kinds;
 mod file_manager;
 mod history;
@@ -27,6 +28,7 @@ use crate::lua::LuaHooks;
 use crate::registry::Registry;
 
 use browser::Browser;
+use drawer::Drawer;
 pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
 use history::History;
@@ -36,6 +38,7 @@ use terminal::Terminal;
 
 const FILES_ID: &str = "files";
 const BROWSER_ID: &str = "browser";
+const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
 pub(crate) const HISTORY_ID: &str = "history";
 pub(crate) const SETTINGS_ID: &str = "settings";
@@ -45,6 +48,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
+    add(registry, DRAWER_ID, "App drawer", IconName::Shapes, || Box::new(Drawer::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
     add(registry, BAR_ID, "Taskbar", IconName::Computer, || Box::new(OsBar::default()));

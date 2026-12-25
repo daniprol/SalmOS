@@ -65,12 +65,14 @@ impl Runtime {
             icon: self.icon_of(window),
             focused: front == Some(&window.id),
             minimized: window.place.minimized,
+            unsaved: self.is_unsaved(window),
         });
         SystemInfo {
             theme: self.theme.clone(),
             agent: self.brain_name(),
             themes: self.themes.clone(),
             apps: self.registry.infos(),
+            saved_apps: self.saved_apps(),
             windows: windows.collect(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),

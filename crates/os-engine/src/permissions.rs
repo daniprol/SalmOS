@@ -72,6 +72,7 @@ pub fn check(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting" => Verdict::Ask,
+                changes if changes_drawer(changes) => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -101,12 +102,21 @@ pub fn is_from_person(actor: &Actor) -> bool {
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" | "os.setting" | "os.secret" => *actor == Actor::Human,
+        changes if changes_drawer(changes) => *actor == Actor::Human,
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
         "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),
         _ => true,
     }
+}
+
+/// What is in the drawer is the person's choice, because it stays there and is easy to open.
+fn changes_drawer(msg_type: &str) -> bool {
+    matches!(
+        msg_type,
+        "os.save_app" | "os.tag_app" | "os.export_app" | "os.import_app" | "os.remove_app"
+    )
 }
 
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
@@ -304,6 +314,22 @@ mod tests {
             assert!(may_send(&Actor::Remote("dani".into()), msg_type));
             assert!(!may_send(&Actor::Agent("hint".into()), msg_type));
             assert!(!may_send(&Actor::System, msg_type));
+        }
+    }
+
+    #[test]
+    fn only_the_person_here_changes_the_drawer() {
+        for msg_type in
+            ["os.save_app", "os.tag_app", "os.export_app", "os.import_app", "os.remove_app"]
+        {
+            assert!(may_send(&Actor::Human, msg_type));
+            for actor in [Actor::Remote("dani".into()), Actor::Agent("hint".into()), agent()] {
+                assert!(!may_send(&actor, msg_type), "{actor} {msg_type}");
+            }
+            let command = send(Some("desktop"), msg_type);
+            let original = attempt(&Actor::Human, &command);
+            assert_eq!(check(&original), Verdict::Allow);
+            assert_eq!(check(&Attempt { code_was_patched: true, ..original }), Verdict::Ask);
         }
     }
 

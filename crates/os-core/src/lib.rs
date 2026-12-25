@@ -26,7 +26,7 @@ pub mod ui;
 pub mod usage;
 
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
-pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
+pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
 pub use found::Found;

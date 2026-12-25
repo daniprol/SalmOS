@@ -20,6 +20,10 @@ const STEPS: i32 = 8;
 /// Names that no window can have, because they mean something else as a window or as an actor.
 const RESERVED: [&str; 4] = [BAR_ID, DESKTOP_ID, AGENT_NAME, HINT_NAME];
 
+pub fn is_reserved(id: &str) -> bool {
+    RESERVED.contains(&id)
+}
+
 /// A suggestion from the agent. Pressing it sends `msg_type` to the window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hint {
@@ -104,15 +108,16 @@ impl Windows {
         self.list.iter().rfind(|window| !window.place.minimized)
     }
 
-    /// The window of an installed app that was in front last.
-    pub fn latest_of(&self, app_id: &str) -> Option<String> {
-        let is_open = |window: &&Window| window.app_id == app_id && window.source.is_none();
+    /// The window of an app that was in front last. A saved app has a `source`.
+    pub fn latest_of(&self, app_id: &str, source: Option<&str>) -> Option<String> {
+        let is_open =
+            |window: &&Window| window.app_id == app_id && window.source.as_deref() == source;
         self.list.iter().rfind(is_open).map(|window| window.id.clone())
     }
 
     /// `notes`, or `notes-2` when there is one already or `was_used` knows one.
     fn free_id(&self, app_id: &str, was_used: impl Fn(&str) -> bool) -> String {
-        let is_free = |id: &str| !RESERVED.contains(&id) && self.get(id).is_none() && !was_used(id);
+        let is_free = |id: &str| !is_reserved(id) && self.get(id).is_none() && !was_used(id);
         if is_free(app_id) {
             return app_id.into();
         }

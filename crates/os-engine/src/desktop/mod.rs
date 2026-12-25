@@ -26,6 +26,11 @@
 //! | `os.stop` | | Stops the shell commands that the window runs. Only a person, here or remote |
 //! | `os.clear_chat` | | Empties the agent box, and the agent forgets its earlier steps. Only a person, here or remote |
 //! | `os.dismiss_error` | | Removes the error |
+//! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
+//! | `os.import_app` | `name`, `source` | Keeps an app that the person has looked at in the drawer |
+//! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
+//! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
+//! | `os.remove_app` | `app` | Takes an app out of the drawer |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents.
@@ -49,7 +54,7 @@ use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
 pub use windows::Hint;
-pub(crate) use windows::{Window, Windows, was_patched};
+pub(crate) use windows::{Window, Windows, is_reserved, was_patched};
 
 /// How long a suggestion stays.
 const HINT_MS: u64 = 20_000;
@@ -159,6 +164,11 @@ impl Runtime {
                 }
                 self.theme = theme.into();
             }
+            "os.save_app" => self.save_app(message)?,
+            "os.import_app" => self.import_app(message)?,
+            "os.tag_app" => self.tag_app(message)?,
+            "os.export_app" => self.export_app(message)?,
+            "os.remove_app" => self.remove_app(message)?,
             "os.setting" => self.change_setting(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
@@ -212,12 +222,20 @@ impl Runtime {
             }
         };
         let may_reuse = message.payload["reuse"] == true;
-        let window_id = match self.windows.latest_of(app_id).filter(|_| may_reuse) {
+        let source = self.saved_code(app_id);
+        let latest = self.windows.latest_of(app_id, source.as_deref());
+        let window_id = match latest.filter(|_| may_reuse) {
             Some(id) => {
                 self.windows.focus(&id)?;
                 id
             }
-            None => self.open_window(app_id, self.registry.open(app_id)?, None),
+            None => {
+                let app = match &source {
+                    Some(source) => (self.from_source)(app_id, source)?,
+                    None => self.registry.open(app_id)?,
+                };
+                self.open_window(app_id, app, source)
+            }
         };
         if let Some((msg_type, payload)) = first_message {
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
