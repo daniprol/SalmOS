@@ -112,6 +112,9 @@ define_widget("Progress", "progress", { "value", "max" }, { value = number, max 
 define_widget("Chart", "chart", { "kind", "values" },
   { kind = one_of { "line", "bars" }, values = list_of(number) },
   { labels = texts, max = number, limit = number }) -- `limit` is a dashed line, such as a budget
+define_widget("Diff", "diff", {}, { lines = check.list }, {}) -- what a text was and what
+-- it becomes, in a `Scroll`. A line is `{ kind = "added", text = "a", number = 3 }`, or the kind
+-- "same", "removed", "skipped" (the text says how many) or "file" (the text is the path)
 define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
   { w = size, h = size, pixels = check.list }, {}) -- too many to look at each

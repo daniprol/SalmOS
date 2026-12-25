@@ -15,6 +15,7 @@
 
 mod agent_box;
 mod content;
+pub mod diff;
 mod fit;
 pub mod flow;
 mod flush;
@@ -41,6 +42,7 @@ use std::ops::Range;
 use os_core::UiNode;
 
 pub use agent_box::BoxPart;
+pub use diff::DiffPart;
 pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
@@ -121,6 +123,7 @@ pub enum Parts {
     TextArea(TextArea),
     Terminal(TerminalPart),
     Slider(SliderPart),
+    Diff(DiffPart),
     /// The dividing line of a `SplitPane`.
     Divider(Rect),
     /// The left part of a `SplitPane` with a list on it, which has a ground of its own.
