@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
+use crate::settings::Settings;
 use crate::ui::{IconName, UiNode};
 
 /// An app follows the Elm architecture: a model, an `update` that changes it, and a `view`
@@ -84,6 +85,9 @@ pub struct SystemInfo {
     pub changes: Vec<ChangeInfo>,
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
+    pub settings: Settings,
+    /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
+    pub secrets: Vec<String>,
 }
 
 /// A [`crate::Change`] without what changed.

@@ -6,6 +6,7 @@ mod keys;
 mod mouse;
 mod previews;
 mod scrolling;
+mod secret;
 mod sliding;
 mod stray;
 mod terminal;

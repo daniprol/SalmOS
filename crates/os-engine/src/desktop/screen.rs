@@ -75,6 +75,8 @@ impl Runtime {
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
             position: self.history.position(),
+            settings: self.settings.clone(),
+            secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
         }
     }
 
@@ -114,6 +116,7 @@ pub(crate) fn check_view(
     if view.contains_os_only() {
         return Err(OsError::Denied("only the OS can show this widget".into()));
     }
+    check_secrets(view)?;
     let mut ids = Vec::new();
     collect_os_ids(view, &mut ids);
     for id in ids {
@@ -141,6 +144,19 @@ pub(crate) fn check_view(
         }
     }
     Ok(())
+}
+
+/// A key only ever goes to the OS, and an input for one always shows stars. So no app can ask for a
+/// password and get it.
+fn check_secrets(node: &UiNode) -> Result<(), OsError> {
+    let is_for_key = node.id().is_some_and(|id| id.starts_with("os.secret:"));
+    if let UiNode::Input { secret, rows, .. } = node
+        && (*secret != is_for_key || (*secret && *rows > 1))
+    {
+        let text = "an input with `secret` has one line and the id `os.secret:<name>`";
+        return Err(OsError::Denied(text.into()));
+    }
+    node.children().into_iter().try_for_each(check_secrets)
 }
 
 fn collect_os_ids<'a>(node: &'a UiNode, ids: &mut Vec<&'a str>) {
