@@ -72,6 +72,13 @@ impl Controller {
             }
             return Vec::new();
         }
+        self.view.recording = None;
+        if self.view.switcher.is_some() {
+            return self.press_in_switcher(&hit);
+        }
+        if std::mem::take(&mut self.view.shows_shortcuts) {
+            return Vec::new();
+        }
         let is_in_box = scene.layout.agent_box.first().is_some_and(|it| it.rect.contains(x, y));
         if !is_in_box && (mods.alt || self.view.agent_box.is_pointing) {
             return self.point_at_widget(&hit, scene);
@@ -153,7 +160,7 @@ impl Controller {
             Hit::Window { window } => {
                 self.view.focus.take_if(|focus| focus.window != window);
             }
-            Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Blocked => {}
+            Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Tile(_) | Hit::Blocked => {}
         }
         None
     }
@@ -305,6 +312,9 @@ impl Controller {
 
     fn hover(&mut self, scene: Scene) {
         let hit = hit(scene.layout, self.mouse.0, self.mouse.1);
+        if let (Some(Hit::Tile(index)), Some(switcher)) = (&hit, &mut self.view.switcher) {
+            switcher.chosen = *index;
+        }
         hover(&mut self.view, scene.layout, hit.as_ref());
         self.view.near = quiet_at(scene.layout, self.mouse.0, self.mouse.1);
         let Some(open) = &self.view.open else { return };

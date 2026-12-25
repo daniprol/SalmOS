@@ -33,6 +33,7 @@ impl Controller {
         self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_terminal(desktop);
+        self.follow_switcher(desktop);
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
         self.follow_tip(now_ms);
@@ -58,6 +59,8 @@ impl Controller {
         self.view.pressed = None;
         self.view.dragging = None;
         self.press = None;
+        (self.view.switcher, self.view.recording) = (None, None);
+        self.view.shows_shortcuts = false;
         self.close_popup();
     }
 
@@ -91,6 +94,7 @@ impl Controller {
             &mut view.pressed,
             &mut view.open,
             &mut view.pointed,
+            &mut view.recording,
         ] {
             key.take_if(|key| {
                 question != Some(&key.window)

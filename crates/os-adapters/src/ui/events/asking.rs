@@ -8,8 +8,9 @@ use serde_json::json;
 
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, POINT, RESUME, RETRY, SAVE,
-    SETUP, SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about, shown,
+    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN, POINT,
+    RESUME, RETRY, SAVE, SETUP, SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about,
+    shown,
 };
 use crate::ui::hit::widget_at;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
@@ -43,7 +44,7 @@ impl Conversation {
 }
 
 impl Controller {
-    /// `Ctrl+K` and the Ask button.
+    /// The shortcut for the agent, and the Ask button.
     pub(super) fn toggle_box(&mut self, desktop: &Desktop) {
         if self.view.is_asking() || (self.view.agent_box.open && !self.has_input(desktop)) {
             self.close_box();
@@ -146,6 +147,21 @@ impl Controller {
         true
     }
 
+    /// A request that the person saved with a shortcut goes the same way as one that they type, and
+    /// is about the same window. The words that are in the box already stay there.
+    pub(super) fn send_saved_request(
+        &mut self,
+        request: &str,
+        desktop: &Desktop,
+    ) -> Option<Message> {
+        self.open_box(desktop);
+        let draft = std::mem::replace(&mut self.view.agent_box.draft, request.into());
+        let message = self.send_request(desktop);
+        self.view.agent_box.draft = draft;
+        self.view.caret = super::typing::caret_at_end();
+        message
+    }
+
     /// Enter in the box.
     pub(super) fn send_request(&mut self, desktop: &Desktop) -> Option<Message> {
         let request = self.view.agent_box.draft.trim().to_string();
@@ -177,6 +193,7 @@ impl Controller {
         let answer = shown(desktop, &self.view);
         match button {
             ASK => self.toggle_box(desktop),
+            LEAVE_FULL_SCREEN => self.view.full_screen = false,
             CLOSE_ANSWER => {
                 self.view.agent_box.answer = None;
                 self.talk.until_ms = None;

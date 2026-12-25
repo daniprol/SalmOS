@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::diff::DiffLine;
 use crate::terminal::Cursor;
 pub use desktop::{AgentStatus, Desktop};
-pub use interaction::Interaction;
+pub use interaction::{Interaction, RECORD_KEYS};
 pub use steps::{Stage, StepItem};
 pub use style::{
     ButtonKind, ChartKind, IconName, LineStyle, PictureFit, TerminalLine, TextAlign, TextStyle,

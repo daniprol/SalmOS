@@ -1,6 +1,8 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
-use os_core::{ButtonKind, Command, IconName, Picture, PictureFit, TextAlign, TextStyle, UiNode};
+use os_core::{
+    ButtonKind, Command, IconName, Picture, PictureFit, SystemInfo, TextAlign, TextStyle, UiNode,
+};
 use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
@@ -106,6 +108,14 @@ pub fn send(msg_type: &str, payload: Value) -> Command {
 
 pub fn send_to(window_id: &str, msg_type: &str, payload: Value) -> Command {
     Command::Send { window_id: Some(window_id.into()), msg_type: msg_type.into(), payload }
+}
+
+/// How to reach the agent, such as `Press Ctrl+K`.
+pub fn press_to_ask(system: &SystemInfo) -> String {
+    match system.shortcuts.hint("ask") {
+        Some(keys) => format!("Press {keys}"),
+        None => "Click on Ask".into(),
+    }
 }
 
 /// At most `max` characters of a text.

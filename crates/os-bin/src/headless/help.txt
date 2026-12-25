@@ -19,6 +19,9 @@ Use. <window> is an id from `tree`, `os_bar` for the taskbar or `desktop` for th
   send <window> <msg_type> [json]    send any message, such as `send notes os.close`
 With the keyboard and the mouse, as in the window. <place> is `<window> <widget>` or `<x> <y>`
   key <key>                          such as enter, up, ctrl+k or shift+tab
+  hold <key>                         the same, but Ctrl and Alt stay down, for the window
+                                     switcher: `hold alt+tab`
+  release                            let go of them
   write <text>                       letter by letter, to where the cursor is
   mouse <place>                      move the mouse there
   mouse-click <place>                move there and click. The agent box has the window `desktop`

@@ -9,7 +9,7 @@ use super::{Controller, Key, Mods, Scene, find, os_message};
 use crate::ui::view_state::WidgetKey;
 
 impl Controller {
-    /// `None` when no program has the keyboard, and for the keys that always belong to SalmOS.
+    /// `None` when no program has the keyboard, and for the keys that belong to the terminal itself.
     pub(super) fn program_key(
         &mut self,
         key: Key,
@@ -20,8 +20,6 @@ impl Controller {
         let part = part_of(scene, &terminal)?;
         let selected = &part.text[part.selection.clone()];
         let name = match key {
-            Key::F6 | Key::F10 => return None,
-            Key::Char('k') | Key::Tab if mods.ctrl => return None,
             // It shows more than its own screen, so these go through the earlier output.
             Key::PageUp | Key::PageDown if part.scroll.is_some() => return None,
             Key::Char('c') if mods.ctrl && (mods.shift || !selected.is_empty()) => return None,
@@ -29,21 +27,13 @@ impl Controller {
                 let paste = json!({ "paste": self.clipboard });
                 return Some(vec![self.typed(&terminal, paste, scene)]);
             }
-            Key::Char(letter) => format!("ctrl+{letter}"),
+            Key::Char(letter) if mods.ctrl => format!("ctrl+{letter}"),
+            Key::Char(letter) if mods.alt => format!("alt+{letter}"),
+            Key::Char(_) => return Some(Vec::new()),
             Key::Tab if mods.shift => "back_tab".into(),
-            Key::Enter => "enter".into(),
-            Key::Escape => "escape".into(),
-            Key::Tab => "tab".into(),
-            Key::Backspace => "backspace".into(),
-            Key::Delete => "delete".into(),
-            Key::Left => "left".into(),
-            Key::Right => "right".into(),
-            Key::Up => "up".into(),
-            Key::Down => "down".into(),
-            Key::Home => "home".into(),
-            Key::End => "end".into(),
             Key::PageUp => "page_up".into(),
             Key::PageDown => "page_down".into(),
+            other => other.name(),
         };
         Some(vec![self.typed(&terminal, json!({ "key": name }), scene)])
     }
@@ -79,6 +69,10 @@ impl Controller {
         let mut message = os_message(&terminal.window, "os.type", payload);
         self.add_size(&mut message, terminal, scene);
         message
+    }
+
+    pub(super) fn is_in_program(&self, scene: Scene) -> bool {
+        self.program(scene).is_some()
     }
 
     /// The focused terminal, if a program in it waits for keys.

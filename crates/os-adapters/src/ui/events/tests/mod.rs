@@ -9,6 +9,7 @@ mod previews;
 mod program;
 mod scrolling;
 mod secret;
+mod shortcuts;
 mod sliding;
 mod stray;
 mod talking;
@@ -171,6 +172,15 @@ impl Person {
 
     fn presses_shift(&mut self, key: Key) -> Vec<Message> {
         self.does(Input::Key { key, mods: Mods { shift: true, ..Mods::default() } })
+    }
+
+    /// Such as `ctrl+shift+d`. The person holds on to Ctrl and Alt.
+    fn holds(&mut self, keys: &str) -> Vec<Message> {
+        self.does(press(&keys.parse().unwrap()).unwrap())
+    }
+
+    fn lets_go(&mut self) -> Vec<Message> {
+        self.does(Input::Mods(Mods::default()))
     }
 
     /// One letter at a time.

@@ -8,7 +8,7 @@ use os_core::{
 };
 use serde_json::{Value, json};
 
-use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
+use crate::apps::widgets::{button, dim, input, press_to_ask, row, section, send, spaced, text};
 
 /// What the person wrote in a field, by its name, until it is saved.
 pub type Drafts = BTreeMap<String, String>;
@@ -144,7 +144,7 @@ fn choice(drafts: &Drafts, system: &SystemInfo, setup: &AgentSetup) -> Vec<UiNod
         (_, None) => "Not connected yet",
         (Connection::Trying, _) => "Connecting…",
         (Connection::Failed(_), _) => "Not connected",
-        _ => "Ready. Press Ctrl+K and say what to do.",
+        _ => &format!("Ready. {} and say what to do.", press_to_ask(system)),
     };
     let mut first = vec![row(vec![who, dim(words)])];
     let Some(provider) = chosen else {

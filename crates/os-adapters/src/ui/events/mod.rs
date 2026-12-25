@@ -11,7 +11,11 @@
 //!
 //! - [`mouse`]: clicks and drags.
 //! - [`windows`]: moving and resizing windows.
-//! - [`keys`]: shortcuts, menus and the permission question.
+//! - [`key`]: the keys and their names.
+//! - [`keys`]: where a key goes, menus and the permission question.
+//! - [`shortcuts`]: what each shortcut does.
+//! - [`switching`]: the window switcher.
+//! - [`recording`]: new keys for a shortcut.
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
 //! - [`previews`]: the arrow keys on a page of themes.
 //! - [`tips`]: the label of a button that the mouse rests on.
@@ -31,14 +35,18 @@ mod find;
 mod finding;
 mod focus;
 mod follow;
+mod key;
 mod keys;
 mod mouse;
 mod previews;
 mod program;
+mod recording;
 mod scrolling;
 mod secret;
+mod shortcuts;
 mod sliding;
 mod stray;
+mod switching;
 mod terminal;
 #[cfg(test)]
 mod tests;
@@ -57,6 +65,7 @@ use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use asking::Conversation;
 use finding::Finder;
 use follow::{Dropped, Question};
+pub use key::{Key, Mods, press};
 use mouse::{Click, Press};
 use sliding::Slid;
 use tips::Rest;
@@ -94,37 +103,10 @@ pub enum Input {
         key: Key,
         mods: Mods,
     },
+    /// Other keys are held down now, such as Ctrl.
+    Mods(Mods),
     /// Typed characters, after the keyboard layout. A space is text too.
     Text(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Key {
-    Enter,
-    Escape,
-    Tab,
-    Backspace,
-    Delete,
-    Left,
-    Right,
-    Up,
-    Down,
-    Home,
-    End,
-    PageUp,
-    PageDown,
-    F6,
-    F10,
-    /// A letter pressed together with Ctrl.
-    Char(char),
-}
-
-/// The keys that are held down. `ctrl` is also Cmd on a Mac.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Mods {
-    pub ctrl: bool,
-    pub shift: bool,
-    pub alt: bool,
 }
 
 /// One person at one screen.
@@ -147,6 +129,10 @@ pub struct Controller {
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions are kept.
     minimized: HashMap<String, u64>,
+    /// The windows that the shortcut for the desktop minimized, back to front.
+    put_away: Vec<String>,
+    /// What the person holds down while they choose in the window switcher.
+    hold: Mods,
     talk: Conversation,
     finder: Finder,
     /// The draft that undo took out of the agent box.
@@ -208,6 +194,7 @@ impl Controller {
                 Vec::new()
             }
             Input::Key { key, mods } => self.key(key, mods, scene),
+            Input::Mods(mods) => self.hold_keys(mods),
             Input::Text(text) => self.text(&text, scene),
         };
         messages.extend(self.tell_size(scene));
