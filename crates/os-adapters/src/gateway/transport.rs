@@ -7,6 +7,7 @@ use std::time::Duration;
 use os_core::OsError;
 use serde_json::Value;
 use ureq::http::{Response, Uri};
+use ureq::tls::{RootCerts, TlsConfig};
 use ureq::{Agent, Body, RequestBuilder};
 
 use super::{GatewayConfig, Provider};
@@ -51,7 +52,10 @@ impl From<Failure> for OsError {
 
 impl Transport {
     pub fn new(config: &GatewayConfig) -> Self {
+        // The certificates of the computer, because a company can have its own.
+        let certificates = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
         let mut settings = Agent::config_builder()
+            .tls_config(certificates)
             .http_status_as_error(false)
             // A redirect could send the key to somebody else.
             .max_redirects(0);
