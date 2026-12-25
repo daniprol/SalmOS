@@ -80,7 +80,7 @@ impl App for Browser {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        MESSAGES.map(String::from).to_vec()
+        self.hooks.messages(&MESSAGES, &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

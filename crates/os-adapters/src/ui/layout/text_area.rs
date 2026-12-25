@@ -2,10 +2,10 @@
 
 use std::ops::Range;
 
-use os_core::Theme;
+use os_core::{TextStyle, Theme};
 
 use super::scroll::ScrollArea;
-use super::size::line_height;
+use super::size::{line_height, text_look};
 use crate::ui::font::{Face, LETTER, advance, text_length, wrap};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
@@ -13,10 +13,46 @@ use crate::ui::view_state::Caret;
 
 const CARET_H: i32 = 10;
 
+/// How the text of an input looks, and how far it is from the edges.
+#[derive(Debug, Clone, Copy)]
+pub struct Lettering {
+    face: Face,
+    scale: i32,
+    line_h: i32,
+    /// Before the first letter and above the first line.
+    inset: (i32, i32),
+    /// Below the last line.
+    below: i32,
+    /// The width of the frame, which no text covers.
+    pub edge: i32,
+}
+
+impl Lettering {
+    /// In the box of an input.
+    pub fn in_box(theme: &Theme, style: TextStyle) -> Self {
+        let inset = if is_smooth(theme) { (7, 6) } else { (5, 5) };
+        Lettering { below: 7 - inset.1, edge: 2, ..Lettering::plain(theme, style, inset) }
+    }
+
+    /// Without a box.
+    pub fn plain(theme: &Theme, style: TextStyle, inset: (i32, i32)) -> Self {
+        let (face, scale) = text_look(theme, style);
+        let line_h = line_height(theme) * scale;
+        Lettering { face, scale, line_h, inset, below: inset.1 / 2, edge: 0 }
+    }
+
+    /// The width of the lines in an editor that is `width` pixels wide and does not scroll.
+    fn text_width(&self, width: i32) -> i32 {
+        width - self.inset.0 * 2 - 2
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextArea {
     pub text: String,
     pub face: Face,
+    /// How many times larger than usual the letters are.
+    pub scale: i32,
     /// Nothing of the text shows outside of this box.
     pub view: Rect,
     /// The top left corner of the first line, after scrolling.
@@ -42,14 +78,27 @@ impl TextArea {
         caret: Option<Caret>,
         theme: &Theme,
     ) -> Self {
+        let look = Lettering::in_box(theme, TextStyle::Normal);
+        TextArea::with_one_line(text, field, view, caret, look)
+    }
+
+    /// Like [`TextArea::single_line`], with other letters or without the box.
+    pub fn with_one_line(
+        text: &str,
+        field: Rect,
+        view: Rect,
+        caret: Option<Caret>,
+        look: Lettering,
+    ) -> Self {
         let whole = 0..text.len();
         let mut area = TextArea {
             text: text.to_string(),
-            face: theme.body_font.into(),
+            face: look.face,
+            scale: look.scale,
             view,
-            x: field.x + text_inset(theme).0,
-            y: view.y + centered(view.h, LETTER),
-            line_h: line_height(theme),
+            x: field.x + look.inset.0,
+            y: view.y + centered(view.h, LETTER * look.scale),
+            line_h: look.line_h,
             lines: vec![whole],
             caret: None,
             selection: 0..0,
@@ -73,16 +122,28 @@ impl TextArea {
         caret: Option<Caret>,
         theme: &Theme,
     ) -> Self {
-        let (face, line_h) = (Face::from(theme.body_font), line_height(theme));
-        let (inset_x, inset_y) = text_inset(theme);
-        let visible_h = field.h - 7;
-        let text_w = editor_text_width(field.w, theme);
-        let mut view = field.inset(2);
-        let mut lines = wrap(face, text, text_w);
+        let look = Lettering::in_box(theme, TextStyle::Normal);
+        TextArea::with_lines(text, field, offset, caret, look, theme)
+    }
+
+    /// Like [`TextArea::editor`], with other letters or without the box.
+    pub fn with_lines(
+        text: &str,
+        field: Rect,
+        offset: i32,
+        caret: Option<Caret>,
+        look: Lettering,
+        theme: &Theme,
+    ) -> Self {
+        let Lettering { face, scale, line_h, inset, .. } = look;
+        let visible_h = field.h - inset.1 - look.below;
+        let text_w = look.text_width(field.w);
+        let mut view = field.inset(look.edge);
+        let mut lines = wrap(face, text, text_w / scale);
         let mut bar = None;
         if lines.len() as i32 * line_h > visible_h {
-            let place = ScrollArea::bar_in_field(field, theme);
-            lines = wrap(face, text, text_w - place.w);
+            let place = ScrollArea::bar_at_edge(field, look.edge, theme);
+            lines = wrap(face, text, (text_w - place.w) / scale);
             view.w = (view.w - place.w).max(0);
             bar = Some(place);
         }
@@ -90,9 +151,10 @@ impl TextArea {
         let mut area = TextArea {
             text: text.to_string(),
             face,
+            scale,
             view,
-            x: field.x + inset_x,
-            y: field.y + inset_y,
+            x: field.x + inset.0,
+            y: field.y + inset.1,
             line_h,
             lines,
             caret: None,
@@ -138,11 +200,16 @@ impl TextArea {
             }
         };
         self.caret = Some(Rect::new(
-            self.x + text_length(self.face, before).round() as i32 + nudge,
+            self.x + self.length(before) + nudge,
             self.y + row as i32 * self.line_h - 1,
             1,
-            CARET_H,
+            (CARET_H - 2) * self.scale + 2,
         ));
+    }
+
+    /// The width of a text as it is drawn here.
+    pub fn length(&self, text: &str) -> i32 {
+        (text_length(self.face, text) * self.scale as f32).round() as i32
     }
 
     fn byte_at(&self, position: usize) -> usize {
@@ -158,7 +225,7 @@ impl TextArea {
         let mut letter_x = self.x as f32;
         let mut position = self.text[..line.start].chars().count();
         for ch in self.text[line.clone()].chars() {
-            let advance = advance(self.face, ch);
+            let advance = advance(self.face, ch) * self.scale as f32;
             if (x as f32) < letter_x + advance / 2.0 {
                 break;
             }
@@ -169,14 +236,9 @@ impl TextArea {
     }
 }
 
-/// The width of the lines in an editor that is `width` pixels wide and does not scroll.
+/// The width of the lines in an editor in a box that does not scroll.
 pub fn editor_text_width(width: i32, theme: &Theme) -> i32 {
-    width - text_inset(theme).0 * 2 - 2
-}
-
-/// The space between the edge of an input and its text.
-fn text_inset(theme: &Theme) -> (i32, i32) {
-    if is_smooth(theme) { (7, 6) } else { (5, 5) }
+    Lettering::in_box(theme, TextStyle::Normal).text_width(width)
 }
 
 #[cfg(test)]
@@ -222,7 +284,7 @@ mod tests {
             let end = line(99);
             assert!(end.x < 0);
             assert!(end.view.contains(end.caret.unwrap().x, 5));
-            assert_eq!(line(0).x, text_inset(&theme).0);
+            assert_eq!(line(0).x, Lettering::in_box(&theme, TextStyle::Normal).inset.0);
         }
     }
 

@@ -106,6 +106,16 @@ fn the_first_start_shows_a_welcome() {
     assert!(screen.contains("This is your desktop."));
 }
 
+/// Settings knows the built-in themes by their id. This one fails when it does not know a new one.
+#[test]
+fn a_preview_changes_the_theme_and_no_built_in_theme_counts_as_your_own() {
+    let computer = Computer::new();
+    let commands = ["open settings", "tree", "click settings theme:win95", "tree"];
+    let screen = computer.run_ok(&[], &commands);
+    assert!(screen.contains("theme=win95"), "{screen}");
+    assert!(screen.contains("The 80s and 90s") && !screen.contains("Your own"), "{screen}");
+}
+
 #[test]
 fn a_restart_brings_back_windows_theme_text_and_undo() {
     let computer = Computer::new();
@@ -115,8 +125,8 @@ fn a_restart_brings_back_windows_theme_text_and_undo() {
             "click notes new",
             "type notes title Groceries",
             "type notes body salmon\\ndill",
-            "click notes save",
-            "assert notes/Groceries.txt",
+            "send notes save",
+            "assert Saved",
             "send notes os.move {\"x\":200,\"y\":60}",
             "open terminal",
         ],
@@ -131,7 +141,7 @@ fn a_restart_brings_back_windows_theme_text_and_undo() {
     assert!(screen.contains("dill"));
 
     // The save and its file are one step, and the text is another.
-    computer.run_ok(&[], &["undo", "assert Not saved yet"]);
+    computer.run_ok(&[], &["undo", "assert dill"]);
     assert!(!computer.path("workspace/notes/Groceries.txt").exists());
     let screen = computer.run_ok(&[], &["undo", "tree"]);
     assert!(!screen.contains("dill"), "{screen}");
@@ -157,8 +167,9 @@ fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
     );
     let screen = computer.run_ok(&[], &["windows", "tree", "redo", "state notes"]);
     assert!(screen.starts_with("notes \"Notes\" minimized\n"), "{screen}");
-    assert!(screen.contains("Files: notes") && screen.contains("Welcome.txt"), "{screen}");
-    assert!(screen.contains("workspace/notes") && screen.contains("$((6 * 7))\\n42"), "{screen}");
+    assert!(screen.contains("\"workspace/notes\"") && screen.contains("Welcome.txt"), "{screen}");
+    assert!(screen.contains("terminal #line \"~/notes $\"\n"), "{screen}");
+    assert!(screen.contains("| ~/notes $ echo $((6 * 7))\n") && screen.contains("| 42\n"));
     assert!(screen.contains("something to redo"), "a start is not a change");
 }
 
@@ -177,11 +188,11 @@ fn a_script_with_an_error_fails_and_explains_it() {
     for (command, reason) in [
         ("assert flying pigs", "`flying pigs` is not on the desktop"),
         ("click notes fly", "has no widget `fly`"),
-        ("click notes save", "the button is disabled"),
+        ("click todo clear_done", "the button is disabled"),
         ("pick notes pick 7", "there are only 1 entries"),
         ("fly", "unknown command `fly`"),
     ] {
-        let output = computer.run(&[], &[command, "assert Notes"]);
+        let output = computer.run(&[], &["open todo", command, "assert Notes"]);
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         assert_eq!(output.status.code(), Some(1), "{command}");
         assert!(text.contains(reason) && text.ends_with("ok\n"), "{text}");

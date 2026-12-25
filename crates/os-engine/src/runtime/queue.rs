@@ -25,6 +25,15 @@ impl Runtime {
         self.queue.push_back(Queued { message, origin, depth: self.depth + 1 });
     }
 
+    /// Makes a message happen with everything that follows from it, while another one is still
+    /// being handled.
+    pub(crate) fn finish_now(&mut self, message: Message) -> Result<(), OsError> {
+        let depth = self.depth;
+        let result = self.handle(message, Origin::Timer).and(self.empty_queue());
+        self.depth = depth;
+        result
+    }
+
     /// Handles the queue until it is empty and then saves the session, so that a crash loses
     /// nothing.
     pub(crate) fn settle(&mut self) -> Result<(), OsError> {

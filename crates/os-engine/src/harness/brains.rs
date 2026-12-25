@@ -105,6 +105,10 @@ impl RecordingBrain {
 }
 
 impl Brain for RecordingBrain {
+    fn name(&self) -> String {
+        self.inner.name()
+    }
+
     /// A decision that can't be written is not used: the trace must tell the whole story.
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
         let decision = self.inner.classify_event(event, state);
@@ -156,6 +160,10 @@ impl ReplayBrain {
 }
 
 impl Brain for ReplayBrain {
+    fn name(&self) -> String {
+        "a recording".into()
+    }
+
     fn classify_event(&mut self, _event: &EventRecord, _state: &Value) -> BouncerDecision {
         self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
     }

@@ -1,8 +1,8 @@
 //! What is under the mouse. It looks only at the boxes from the layout, so it always agrees
 //! with what is drawn.
 
-use os_core::UiNode;
 use os_core::theme::WindowAction;
+use os_core::{ButtonKind, UiNode};
 
 use super::agent_box::ANSWER;
 use super::layout::{ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
@@ -28,7 +28,7 @@ pub enum Hit {
     ResizeCorner {
         window: String,
     },
-    /// A button or a link.
+    /// A button, a link or a preview of a theme.
     Button(WidgetKey),
     Icon(WidgetKey),
     /// The closed menu or select.
@@ -47,6 +47,11 @@ pub enum Hit {
     Input {
         key: WidgetKey,
         position: usize,
+    },
+    /// A terminal, and the place in its text that is closest to the mouse.
+    Terminal {
+        key: WidgetKey,
+        at: usize,
     },
     ScrollBar {
         key: WidgetKey,
@@ -122,22 +127,41 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key)) => {
             Some(key.clone())
         }
-        Some(Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. }) => {
-            Some(key.clone())
-        }
+        Some(
+            Hit::Checkbox { key, .. }
+            | Hit::Item { key, .. }
+            | Hit::Input { key, .. }
+            | Hit::Terminal { key, .. },
+        ) => Some(key.clone()),
         Some(Hit::Answer(answer)) => {
             layout.permission.first().map(|frame| WidgetKey::new(frame.window, *answer))
         }
         _ => None,
     };
     view.hovered_item = match hit {
-        Some(Hit::Item { index, .. }) => Some(*index),
+        Some(Hit::Item { index, .. } | Hit::PopupItem { index, .. }) => Some(*index),
         _ => None,
     };
     view.hovered_title = match hit {
         Some(Hit::TitleButton { window, action }) => Some((window.clone(), *action)),
         _ => None,
     };
+}
+
+/// The quiet buttons in the rows under the mouse.
+pub fn quiet_at(layout: &ScreenLayout, x: i32, y: i32) -> Vec<WidgetKey> {
+    let rows = layer_at(layout, x, y)
+        .unwrap_or_default()
+        .iter()
+        .filter(|placed| shows_at(placed, x, y) && matches!(&*placed.node, UiNode::Row { .. }));
+    let buttons = rows.flat_map(|row| {
+        let quiet = row.node.children().into_iter().filter_map(|child| match child {
+            UiNode::Button { id, kind: ButtonKind::Quiet, .. } => Some(id.clone()),
+            _ => None,
+        });
+        quiet.map(|id| WidgetKey::new(row.window, id)).collect::<Vec<_>>()
+    });
+    buttons.collect()
 }
 
 /// The innermost part under the mouse that the wheel can scroll.
@@ -232,6 +256,7 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         (UiNode::Button { disabled: false, .. }, _) => Some(Hit::Button(key(placed))),
         (UiNode::Icon { .. }, _) => Some(Hit::Icon(key(placed))),
+        (UiNode::Preview { .. }, _) => Some(Hit::Button(key(placed))),
         (UiNode::Menu { .. } | UiNode::Select { .. }, _) => Some(Hit::Opener(key(placed))),
         (UiNode::Checkbox { checked, .. }, _) => {
             Some(Hit::Checkbox { key: key(placed), checked: *checked })
@@ -239,6 +264,9 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         (UiNode::Slider { .. }, _) => Some(Hit::Slider(key(placed))),
         (_, Parts::TextArea(text)) => {
             Some(Hit::Input { key: key(placed), position: text.position_at(x, y) })
+        }
+        (_, Parts::Terminal(part)) => {
+            Some(Hit::Terminal { key: key(placed), at: part.position_at(x, y) })
         }
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
             part.rows.iter().find(|(_, row)| row.contains(x, y)).map(|(index, _)| item(*index))

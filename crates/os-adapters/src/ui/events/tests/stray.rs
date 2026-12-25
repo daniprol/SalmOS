@@ -17,6 +17,8 @@ fn calculator() -> Person {
     let keys = json!([
         { "type": "button", "id": "digit:7", "label": " 7 " },
         { "type": "button", "id": "digit:8", "label": " 8 ", "disabled": true },
+        { "type": "button", "id": "clear", "label": "C" },
+        { "type": "button", "id": "back", "label": "Del" },
         { "type": "button", "id": "equals", "label": " = ", "kind": "primary" }
     ]);
     person(vec![window("calculator", [50, 50, 200, 200], keys)])
@@ -30,6 +32,8 @@ fn a_letter_presses_the_button_with_that_label_and_enter_the_main_one() {
         &person.types("78x="),
         &[r#"calculator digit {"arg":"7"}"#, "calculator equals {}"],
     );
+    assert_sent(&person.types("c"), &["calculator clear {}"]);
+    assert_sent(&person.presses(Key::Backspace), &["calculator back {}"]);
     assert_sent(&person.presses(Key::Enter), &["calculator equals {}"]);
     person.presses_ctrl(Key::Char('k'));
     assert_sent(&person.types("7"), &[]);

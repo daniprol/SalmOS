@@ -5,7 +5,7 @@ use os_core::{Desktop, UiNode};
 
 use crate::ui::hit::Hit;
 use crate::ui::layout::{Parts, Placed, ScreenLayout};
-use crate::ui::view_state::{DESKTOP, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{DESKTOP, FIX, WINDOW_BODY, WidgetKey};
 
 pub fn window<'d>(desktop: &'d Desktop, id: &str) -> Option<&'d UiNode> {
     desktop.windows.iter().find(|window| window.id() == Some(id))
@@ -16,13 +16,30 @@ pub fn front_window(desktop: &Desktop) -> Option<&UiNode> {
 }
 
 /// A widget of a window, of the menu bar, or a desktop icon. A window itself is not a widget,
-/// not even when it has the same id as one.
+/// not even when it has the same id as one. The Fix button of a terminal is a part of it.
 pub fn node<'d>(desktop: &'d Desktop, key: &WidgetKey) -> Option<&'d UiNode> {
     if key.window.is_empty() {
         let mut roots = desktop.bar.iter().chain(&desktop.icons);
         return roots.find_map(|root| root.find(&key.widget));
     }
-    window(desktop, &key.window)?.children().into_iter().find_map(|child| child.find(&key.widget))
+    let window = window(desktop, &key.window)?;
+    let found = window.children().into_iter().find_map(|child| child.find(&key.widget));
+    found.or_else(|| fixable(window).filter(|_| key.widget == FIX))
+}
+
+fn fixable(node: &UiNode) -> Option<&UiNode> {
+    match node {
+        UiNode::Terminal { fix: true, .. } => Some(node),
+        _ => node.children().into_iter().find_map(fixable),
+    }
+}
+
+/// The first terminal in a window.
+pub fn terminal(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Terminal { id, .. } => Some(id),
+        _ => node.children().into_iter().find_map(terminal),
+    }
 }
 
 /// The box of a widget, or of a whole window for [`WINDOW_BODY`].
@@ -36,10 +53,14 @@ pub fn placed<'l, 'd>(layout: &'l ScreenLayout<'d>, key: &WidgetKey) -> Option<&
     })
 }
 
-/// The value of an input inside `node`, for writing.
+/// The value of an input or a terminal inside `node`, for writing.
 pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String> {
     match node {
-        UiNode::Input { id: found, value, .. } if found == id => Some(value),
+        UiNode::Input { id: found, value, .. } | UiNode::Terminal { id: found, value, .. }
+            if found == id =>
+        {
+            Some(value)
+        }
         UiNode::Window { children, .. }
         | UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
@@ -69,7 +90,10 @@ pub fn input_where<'n>(node: &'n UiNode, is_right: &dyn Fn(&str, u16) -> bool) -
 pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
     match hit {
         Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key) => Some(key),
-        Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. } => Some(key),
+        Hit::Checkbox { key, .. }
+        | Hit::Item { key, .. }
+        | Hit::Input { key, .. }
+        | Hit::Terminal { key, .. } => Some(key),
         _ => None,
     }
 }

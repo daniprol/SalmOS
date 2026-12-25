@@ -3,9 +3,8 @@
 use os_core::theme::{Frame, Glyph, TitleButtons, WindowAction};
 use os_core::{Theme, UiNode};
 
-use super::fit::{heights, total};
 use super::scroll::ScrollArea;
-use super::size::{bar_height, is_menu_bar, natural_size};
+use super::size::{is_menu_bar, natural_size};
 use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::font::{Face, shorten, text_width};
 use crate::ui::rect::{Rect, centered};
@@ -182,16 +181,4 @@ pub fn error_height(error: Option<&UiNode>, width: i32, theme: &Theme) -> i32 {
 /// The space on both sides of the error.
 pub fn error_inset(theme: &Theme) -> i32 {
     i32::from(theme.pad).max(4)
-}
-
-/// The height that a window needs to show all of its content.
-pub fn window_height(window: &UiNode, width: i32, theme: &Theme) -> i32 {
-    let UiNode::Window { children, flush, .. } = window else { return 0 };
-    let content = split_content(children);
-    let (border, pad) = (i32::from(theme.border), if *flush { 0 } else { i32::from(theme.pad) });
-    let menu_h = if content.menu_bar.is_some() { bar_height(theme) } else { 0 };
-    let error_h = error_height(content.error, width - border * 2, theme);
-    let content_h =
-        total(&heights(content.children, width - (border + pad) * 2, theme), i32::from(theme.gap));
-    content_top(theme) + menu_h + pad + content_h + pad + error_h + border
 }

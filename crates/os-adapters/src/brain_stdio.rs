@@ -141,6 +141,10 @@ impl StdioBrain {
 }
 
 impl Brain for StdioBrain {
+    fn name(&self) -> String {
+        "a program on this computer".into()
+    }
+
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
         self.ask_bouncer(event, state).unwrap_or(BouncerDecision::Ignore)
     }

@@ -9,9 +9,12 @@ use crate::ui::layout::{ALLOW, DENY, Parts, Placed};
 use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
+mod flush;
 mod nasty;
+mod previews;
 mod scale;
 mod space;
+mod terminal;
 
 const W: i32 = 400;
 const H: i32 = 300;

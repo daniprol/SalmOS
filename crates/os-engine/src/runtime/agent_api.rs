@@ -60,10 +60,11 @@ impl Runtime {
             return Err(error);
         }
         let after = app.snapshot();
-        let label = patch_label(app.title(), &actor);
+        let label = patch_label(app.title());
         self.set_hint(window_id, None);
-        let event = self.log(Message::new(actor, window_id, "os.patch", json!({ "lua": lua })))?;
-        self.record(event.seq, window_id, label, ChangeKind::App { before, after })?;
+        let patch = json!({ "lua": lua });
+        let event = self.log(Message::new(actor.clone(), window_id, "os.patch", patch))?;
+        self.record(event.seq, &actor, window_id, label, ChangeKind::App { before, after })?;
         self.settle()
     }
 

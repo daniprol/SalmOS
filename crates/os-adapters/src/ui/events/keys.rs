@@ -25,12 +25,16 @@ impl Controller {
         if let Some(messages) = self.shortcut(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.terminal_key(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.text_key(key, mods, scene) {
             return messages;
         }
         let message = match key {
             Key::Tab => self.tab(mods.shift, scene),
             Key::Escape => self.escape(scene),
+            Key::Backspace => self.press_back(scene),
             _ => self.widget_key(key, scene),
         };
         message.into_iter().collect()

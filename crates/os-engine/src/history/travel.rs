@@ -87,12 +87,13 @@ impl Runtime {
     pub(crate) fn record(
         &mut self,
         seq: u64,
+        actor: &Actor,
         window_id: &str,
         label: String,
         kind: ChangeKind,
     ) -> Result<(), OsError> {
-        let (at_ms, window_id) = ((self.clock)(), window_id.into());
-        let change = Change { seq, at_ms, window_id, label, kind };
+        let (at_ms, actor, window_id) = ((self.clock)(), actor.clone(), window_id.into());
+        let change = Change { actor, seq, at_ms, window_id, label, kind };
         self.history.push(self.store.as_mut(), change)
     }
 
@@ -102,8 +103,8 @@ impl Runtime {
         kind: ChangeKind,
     ) -> Result<(), OsError> {
         let seq = request.step.as_ref().map_or(self.last_seq(), |step| step.seq);
-        let label = file_label(&kind, &request.acting_as());
-        self.record(seq, &request.window_id, label, kind)
+        let label = file_label(&kind);
+        self.record(seq, &request.acting_as(), &request.window_id, label, kind)
     }
 
     /// Refuses a change by an agent that would end the undone future.

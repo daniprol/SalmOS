@@ -6,9 +6,10 @@
 app = {
   id = "todo",
   title = "To-do",
-  icon = "file",
+  icon = "todo",
   capabilities = { "fs_read", "fs_write" },
-  messages = { "files_changed" }, -- also sent when the app opens
+  -- `files_changed` is also sent when the app opens. `add` is for agents, with { value = "a task" }.
+  messages = { "files_changed", "add" },
 }
 
 function init()
@@ -34,7 +35,6 @@ function update(m, msg)
     m.draft = msg.value
     if msg.submit then return add(m, m.draft) end -- Enter was pressed
   elseif msg.type == "add" then
-    -- The button sends no value. An agent can send `add` with { value = "call Ana" }.
     return add(m, msg.value or m.draft)
 
   elseif msg.type == "toggle" or msg.type == "remove" then
@@ -91,17 +91,15 @@ function open_tasks(m)
 end
 
 function view(m)
-  local left = #open_tasks(m)
+  local done = #m.tasks - #open_tasks(m)
+  local summary = #m.tasks == 0 and "Nothing to do" or done .. " of " .. #m.tasks .. " done"
   return Window("To-do", {
-    w = 320, h = 250,
+    w = 260, h = 260, flush = true,
+    Input { id = "draft", value = m.draft, placeholder = "Add a task" }, -- Enter adds it
+    Scroll { id = "tasks", Column { gap = 2, task_rows(m) } },
     Row {
-      Input { id = "draft", value = m.draft, placeholder = "What needs doing?" },
-      Button { id = "add", label = "Add", kind = "primary" },
-    },
-    Scroll { id = "tasks", task_rows(m) },
-    Row {
-      Text(#m.tasks == 0 and "Nothing to do" or left .. " of " .. #m.tasks .. " left", "dim"),
-      Button { id = "clear_done", label = "Clear done", disabled = left == #m.tasks },
+      Text(summary, "dim"),
+      Button { id = "clear_done", label = "Clear done", kind = "plain", disabled = done == 0 },
     },
   })
 end
@@ -110,9 +108,11 @@ function task_rows(m)
   local rows = {}
   for i, task in ipairs(m.tasks) do
     rows[i] = Row {
-      Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done },
+      gap = 0,
+      Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done, done_style = true },
       Text(""), -- a text takes all the free space, so the button is at the right
-      Button { id = "remove:" .. i, label = "x" },
+      -- A quiet button shows only while the mouse is on its row.
+      Button { id = "remove:" .. i, icon = "close", tip = "Remove", kind = "quiet" },
     }
   end
   return rows

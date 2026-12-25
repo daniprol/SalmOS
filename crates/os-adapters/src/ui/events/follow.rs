@@ -32,8 +32,10 @@ impl Controller {
         self.follow_front_window(desktop);
         self.follow_conversation(desktop, now_ms);
         self.forget_what_is_gone(desktop, now_ms);
+        self.follow_terminal(desktop);
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
+        self.follow_tip(now_ms);
         self.with_typed_text(desktop, now_ms)
     }
 

@@ -18,7 +18,10 @@ pub const DESKTOP: &str = "desktop";
 /// The widget id of a window's content, when it is too tall for the window and scrolls.
 pub const WINDOW_BODY: &str = "os.body";
 
-/// The offset of a `Scroll` that stays at its end when its content grows.
+/// The widget id of the Fix button, on a window or in a terminal.
+pub const FIX: &str = "os.fix";
+
+/// The offset of a `Scroll` or a `Terminal` that stays at its end when its content grows.
 pub const SCROLL_END: i32 = i32::MAX;
 
 /// Points at one widget on the screen.
@@ -55,17 +58,29 @@ pub struct Caret {
     pub scrolled_away: bool,
 }
 
+/// What is selected in a terminal: bytes of its whole text, from where the mouse went down to
+/// where it is. What is selected in the line that is being typed is in the [`Caret`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Selected {
+    pub key: WidgetKey,
+    pub from: usize,
+    pub to: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ViewState {
     pub hovered: Option<WidgetKey>,
     /// The row, tab or option of the hovered widget that is under the mouse.
     pub hovered_item: Option<usize>,
+    /// The quiet buttons in the row under the mouse.
+    pub near: Vec<WidgetKey>,
     /// The title button under the mouse, with the id of its window.
     pub hovered_title: Option<(String, WindowAction)>,
     /// The button that the mouse is holding down.
     pub pressed: Option<WidgetKey>,
     pub focus: Option<WidgetKey>,
     pub caret: Caret,
+    pub selected: Option<Selected>,
     /// How far each scrolling widget is scrolled, in pixels. Layout limits it to what exists.
     pub scroll: HashMap<WidgetKey, i32>,
     /// The menu or select whose items are showing.
@@ -81,6 +96,8 @@ pub struct ViewState {
     pub clock: String,
     /// Counts up while the agent works, so that something moves.
     pub beat: u8,
+    /// The button whose tip is showing.
+    pub tip: Option<WidgetKey>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
 }
@@ -115,6 +132,11 @@ impl ViewState {
 
     pub fn is_hovered(&self, window: &str, widget: &str) -> bool {
         is_key(&self.hovered, window, widget)
+    }
+
+    /// Whether a quiet button shows: the mouse is in its row, or the keyboard is on it.
+    pub fn is_near(&self, window: &str, widget: &str) -> bool {
+        self.is_focused(window, widget) || self.near.iter().any(|key| key.is(window, widget))
     }
 
     pub fn is_open(&self, window: &str, widget: &str) -> bool {

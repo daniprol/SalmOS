@@ -24,7 +24,7 @@ use os_core::{Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsEr
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
-use crate::effects::{Request, Workspace};
+use crate::effects::{Request, Stopper, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
@@ -107,6 +107,8 @@ pub struct Runtime {
     pub(crate) harness: Harness,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
+    /// The shell commands that run now, and how to stop them.
+    pub(crate) shells: Vec<(Request, Stopper)>,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -141,6 +143,7 @@ impl Runtime {
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             running: Vec::new(),
+            shells: Vec::new(),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
@@ -272,12 +275,13 @@ impl Runtime {
             self.check_moment(&message.actor)?;
         }
         let code_was_patched = self.runs_agent_code(&message.window_id);
-        let app = self.app_mut(&message.window_id)?;
+        let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
-            Origin::Action => Some(Step::new(&event, app.title(), false)),
-            Origin::Timer => Some(Step::new(&event, app.title(), true)),
+            Origin::Action => Some(Step::new(&event, title, false)),
+            Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
+        let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
         let before = app.snapshot();
         let mut received = message.clone();

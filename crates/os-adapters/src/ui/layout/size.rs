@@ -5,10 +5,12 @@ use std::ops::Range;
 use os_core::theme::Primary;
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
+use super::content::window_height;
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
+use super::grid::grid_cell;
+use super::preview::preview_size;
 use super::slider::SLIDER_H;
-use super::window::window_height;
 use crate::ui::font::{Face, text_width, wrap};
 use crate::ui::rect::Rect;
 use crate::ui::themes::is_smooth;
@@ -16,6 +18,10 @@ use crate::ui::themes::is_smooth;
 /// Pictures and gaps larger than this are mistakes.
 const MAX_PICTURE: u32 = 4096;
 const MAX_GAP: u16 = 256;
+/// Buttons with a picture instead of a label.
+const ICON_BUTTON_W: i32 = 20;
+/// Beside the label of a button without a frame.
+pub const PLAIN_MARGIN: i32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
@@ -61,6 +67,10 @@ pub fn is_tall(node: &UiNode) -> bool {
         UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
         | UiNode::Tabs { children, .. } => children.iter().any(is_tall),
+        // A keypad grows with its window. Pictures keep their size.
+        UiNode::Grid { children, .. } => {
+            children.iter().any(|child| is_tall(child) || matches!(child, UiNode::Button { .. }))
+        }
         _ => false,
     }
 }
@@ -160,9 +170,13 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let flowed = flow(std::slice::from_ref(node), width, theme);
             Size { w: flowed.width, h: flowed.height }
         }
+        UiNode::Button { label, icon: Some(_), .. } if label.is_empty() => {
+            Size { w: ICON_BUTTON_W, h: control_h }
+        }
         UiNode::Button { label, kind, .. } => {
             let label_w = text_width(face, label);
             match kind {
+                ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
                 ButtonKind::Fix => Size { w: label_w + 11, h: 13 },
                 ButtonKind::Ghost => Size { w: label_w + 18 + tab_key_width(theme), h: control_h },
                 _ => {
@@ -172,7 +186,11 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
                 }
             }
         }
-        UiNode::Input { rows, .. } if *rows > 1 => full_width(i32::from(*rows) * line_h + 7),
+        UiNode::Input { rows, style, .. } if *rows > 1 => {
+            full_width(i32::from(*rows) * line_h * text_look(theme, *style).1 + 7)
+        }
+        // Room for the larger letters.
+        UiNode::Input { style: TextStyle::Heading, .. } => full_width(control_h.max(22)),
         UiNode::Input { .. } => full_width(control_h),
         UiNode::Checkbox { label, .. } => Size { w: 17 + text_width(face, label), h: 12 },
         UiNode::Radio { options, .. } => {
@@ -207,7 +225,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Separator => full_width(3),
         UiNode::Terminal { .. } => full_width(48),
-        UiNode::Preview { .. } => Size { w: 116, h: 64 },
+        UiNode::Preview { label, .. } => preview_size(label, theme),
         UiNode::Grid { cols, gap, children } => {
             let gap = gap_or_default(*gap, theme);
             let (cell_w, cell_h) = grid_cell(children, *cols, width, gap, theme);
@@ -237,18 +255,4 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Permission { .. } => Size { w: 0, h: 0 },
     }
-}
-
-/// The size of every cell in a grid of this width: as high as the highest child.
-pub fn grid_cell(
-    children: &[UiNode],
-    cols: u16,
-    width: i32,
-    gap: i32,
-    theme: &Theme,
-) -> (i32, i32) {
-    let cols = i32::from(cols.max(1));
-    let cell_w = ((width - gap * (cols - 1)) / cols).max(0);
-    let heights = children.iter().map(|child| natural_size(child, cell_w, theme).h);
-    (cell_w, heights.max().unwrap_or(0))
 }

@@ -21,7 +21,9 @@ use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check};
 use crate::question::{Question, refusal};
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
+use shell::Shell;
 
+pub(crate) use shell::Stopper;
 pub use workspace::Workspace;
 
 /// How long a shell command may run.
@@ -112,8 +114,10 @@ impl Runtime {
     /// Whether a file would change although no person did anything new, while they look at the
     /// past.
     fn would_end_future(&self, request: &Request) -> bool {
-        let changes_file =
-            matches!(request.command, Command::WriteFile { .. } | Command::DeletePath { .. });
+        let changes_file = matches!(
+            request.command,
+            Command::WriteFile { .. } | Command::DeletePath { .. } | Command::RenamePath { .. }
+        );
         let is_by_itself = request.step.as_ref().is_none_or(|step| step.from_timer)
             || self.check_moment(&request.acting_as()).is_err();
         changes_file && is_by_itself && self.history.keeps_future()
@@ -124,8 +128,10 @@ impl Runtime {
         let result = match &request.command {
             Command::RunShell { command, .. } => {
                 let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
+                let shell = Shell::new();
+                self.shells.push((request.clone(), shell.stopper()));
                 return self.run_in_background(request, move || {
-                    shell::run(&command, &folder, SHELL_TIMEOUT).map(|payload| Outcome {
+                    shell.run(&command, &folder, SHELL_TIMEOUT).map(|payload| Outcome {
                         msg_type: "shell_done",
                         payload,
                         files_changed: true,
@@ -161,12 +167,29 @@ impl Runtime {
                 files_changed: true,
                 change: Some(change),
             }),
+            Command::RenamePath { path, new_path } => {
+                self.workspace.rename(path, new_path).map(|change| Outcome {
+                    msg_type: "path_renamed",
+                    payload: json!({ "path": path, "new_path": new_path }),
+                    files_changed: true,
+                    change: Some(change),
+                })
+            }
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
         };
         self.finish(request, result);
+    }
+
+    /// Stops the shell commands that a window runs. Their results come as always, with
+    /// `stopped`. What an agent's tool runs for the window goes on.
+    pub(crate) fn stop_shells(&self, window_id: &str) {
+        let is_ours =
+            |request: &Request| request.window_id == window_id && request.ticket.is_none();
+        let ours = self.shells.iter().filter(|(request, _)| is_ours(request));
+        ours.for_each(|(_, stopper)| stopper.stop());
     }
 
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
@@ -289,6 +312,9 @@ impl Runtime {
                 let mut running = self.running.iter();
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
+                }
+                if let Some(index) = self.shells.iter().position(|(ran, _)| *ran == *request) {
+                    self.shells.swap_remove(index);
                 }
                 self.finish(*request, result);
             }

@@ -76,18 +76,23 @@ impl Headless {
             }
             "click" => self.interact(rest, |node, _| match node {
                 UiNode::Button { disabled: true, .. } => Err("the button is disabled".into()),
-                UiNode::Button { .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
-                    Ok(Interaction::Click)
-                }
-                _ => Err("only buttons, links and icons can be clicked".into()),
+                UiNode::Button { .. }
+                | UiNode::Link { .. }
+                | UiNode::Icon { .. }
+                | UiNode::Preview { .. } => Ok(Interaction::Click),
+                _ => Err("only buttons, links, icons and previews can be clicked".into()),
             }),
             "type" => self.interact(rest, |node, text| match node {
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),
-                _ => Err("this is not an input".into()),
+                // In a command, `\n` belongs to the command.
+                UiNode::Terminal { .. } => Ok(Interaction::Type(text.into())),
+                _ => Err("this is not an input or a terminal".into()),
             }),
             "submit" => self.interact(rest, |node, text| match node {
-                UiNode::Input { .. } => Ok(Interaction::Submit(text.into())),
-                _ => Err("this is not an input".into()),
+                UiNode::Input { .. } | UiNode::Terminal { .. } => {
+                    Ok(Interaction::Submit(text.into()))
+                }
+                _ => Err("this is not an input or a terminal".into()),
             }),
             "toggle" => self.interact(rest, |node, _| match node {
                 UiNode::Checkbox { checked, .. } => Ok(Interaction::Toggle(!checked)),

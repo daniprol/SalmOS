@@ -45,6 +45,16 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
             let rows = rows.iter().map(|row| one_line(&row.join(" | ")));
             write_rows(out, &indent, *selected_index, rows);
         }
+        UiNode::Terminal { lines, .. } => {
+            // The last ones matter most.
+            let earlier = lines.len().saturating_sub(MAX_ROWS);
+            if earlier > 0 {
+                let _ = writeln!(out, "{indent}  … {earlier} earlier");
+            }
+            for line in &lines[earlier..] {
+                let _ = writeln!(out, "{indent}  | {}", one_line(&line.text));
+            }
+        }
         _ => {}
     }
     if !matches!(node, UiNode::Flow { .. }) {
@@ -115,6 +125,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
                 ButtonKind::Fix => " fix",
                 ButtonKind::Plain => " plain",
                 ButtonKind::Accent => " accent",
+                ButtonKind::Quiet => " quiet",
             };
             let label = if label.is_empty() { tip } else { label };
             let icon = icon.map(|icon| format!(" {}", icon_name(icon))).unwrap_or_default();
@@ -151,12 +162,10 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Preview { id, theme, selected, .. } => {
             format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })
         }
-        UiNode::Terminal { id, lines, prompt, value, busy, fix } => {
-            let output: Vec<_> = lines.iter().map(|line| line.text.as_str()).collect();
+        UiNode::Terminal { id, prompt, value, busy, fix, .. } => {
             let state = if *busy { " busy" } else { "" };
             let fix = if *fix { " fix" } else { "" };
-            let line = format!("{prompt} {value}");
-            format!("terminal #{id} {}{state}{fix} {}", quote(&line), quote(&output.join("\n")))
+            format!("terminal #{id} {}{state}{fix}", quote(format!("{prompt} {value}").trim_end()))
         }
         UiNode::Permission { id, action, detail, .. } => {
             format!("permission #{id} {} {}", quote(action), quote(detail))

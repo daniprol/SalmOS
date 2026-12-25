@@ -33,9 +33,9 @@ new files in the workspace only, and `patch` reads its file from there.
 | Command | |
 | :-- | :-- |
 | `open <app>` | Open an app |
-| `click <window> <widget>` | Press a button or icon |
-| `type <window> <widget> <text>` | Replace the text of an input. `\n` starts a new line |
-| `submit <window> <widget> <text>` | Type into an input and press ++enter++ |
+| `click <window> <widget>` | Press a button, link, icon or preview |
+| `type <window> <widget> <text>` | Replace the text of an input, or the line in a terminal. In an input, `\n` starts a new line |
+| `submit <window> <widget> <text>` | Type into an input or a terminal and press ++enter++ |
 | `toggle <window> <widget>` | Switch a checkbox |
 | `slide <window> <widget> <value>` | Move a slider |
 | `pick <window> <widget> <n>` | Choose an entry of a list, table, menu, select, radio or tabs. The first is 0 |

@@ -32,9 +32,9 @@ impl Runtime {
             let event = self.events.iter().rfind(|event| event.seq == seq);
             event.is_some_and(|event| is_from_person(&event.message.actor))
         };
-        let changes = self.history.labels();
+        let changes = self.history.infos();
         let since = changes.get(from..self.history.position()).unwrap_or_default();
-        !since.is_empty() && !since.iter().any(|(seq, _)| by_person(*seq))
+        !since.is_empty() && !since.iter().any(|change| by_person(change.seq))
     }
 
     pub(super) fn add_exchange(&mut self, id: &str, prompt: &AgentPrompt, outcome: Outcome) {

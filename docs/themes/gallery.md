@@ -2,7 +2,10 @@
 
 ![The same desktop in all 17 themes](../images/themes.png)
 
-Choose one in the menu **Theme**, in **Settings**, or when you start: `--theme win95`.
+Open **Settings**. Its first page shows a small picture of every theme, and a click changes the desktop at
+once. You can also ask the agent for one, or choose it when you start: `--theme win95`.
+
+In Settings, High Contrast is with the modern themes, and [your own](make-your-own.md) are at the end.
 
 ## Modern
 

@@ -60,6 +60,8 @@ pub fn check(attempt: &Attempt) -> Verdict {
             Verdict::Ask
         }
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
+        // Whoever looks for the file under its old name doesn't find it anymore.
+        Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
         Command::Send { window_id: target, msg_type, .. }
@@ -67,7 +69,7 @@ pub fn check(attempt: &Attempt) -> Verdict {
         {
             let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
             match msg_type.as_str() {
-                "os.undo" | "os.redo" | "os.travel" => Verdict::Ask,
+                "os.undo" | "os.redo" | "os.travel" | "os.stop" => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -100,7 +102,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
-        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" => is_from_person(actor),
+        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),
         _ => true,
     }
 }
@@ -114,7 +116,7 @@ pub fn is_personal(msg_type: &str) -> bool {
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {
     match attempt.command {
         Command::ListDir { .. } | Command::ReadFile { .. } => Some(Capability::FsRead),
-        Command::WriteFile { .. } => Some(Capability::FsWrite),
+        Command::WriteFile { .. } | Command::RenamePath { .. } => Some(Capability::FsWrite),
         Command::DeletePath { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
@@ -209,6 +211,19 @@ mod tests {
     }
 
     #[test]
+    fn only_a_person_in_original_code_renames_without_a_question() {
+        let rename = Command::RenamePath { path: "a.txt".into(), new_path: "b.txt".into() };
+        let human = attempt(&Actor::Human, &rename);
+        assert_eq!(check(&human), Verdict::Allow);
+        assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+        for actor in [Actor::System, agent(), Actor::Remote("ana".into())] {
+            assert_eq!(check(&attempt(&actor, &rename)), Verdict::Ask);
+        }
+        let verdict = check(&Attempt { capabilities: &[], ..human });
+        assert!(matches!(verdict, Verdict::Deny(reason) if reason.contains("fs_write")));
+    }
+
+    #[test]
     fn only_the_persons_own_hands_send_something_to_a_website() {
         let browse = |action, ask_first| Command::Browse { action, ask_first };
         let link = PageLink { node: 1, url: "https://a.example/".into() };
@@ -289,10 +304,18 @@ mod tests {
     }
 
     #[test]
+    fn only_people_stop_a_running_command() {
+        assert!(may_send(&Actor::Human, "os.stop"));
+        assert!(may_send(&Actor::Remote("dani".into()), "os.stop"));
+        assert!(!may_send(&agent(), "os.stop"));
+    }
+
+    #[test]
     fn code_of_an_agent_and_apps_by_themselves_ask_before_they_disturb_other_work() {
         for (command, verdict) in [
             (send(Some("desktop"), "os.undo"), Verdict::Ask),
             (send(None, "os.travel"), Verdict::Ask),
+            (send(None, "os.stop"), Verdict::Ask),
             (send(Some("todo"), "os.close"), Verdict::Ask),
             (send(Some("notes"), "os.close"), Verdict::Allow),
             (send(Some("desktop"), "os.theme"), Verdict::Allow),

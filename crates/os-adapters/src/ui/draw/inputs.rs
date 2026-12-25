@@ -1,13 +1,13 @@
 //! Inputs, selects and menus.
 
-use os_core::theme::{Bevel, Glyph};
+use os_core::theme::{Bevel, Color, Glyph};
 use os_core::{Theme, UiNode};
 
 use super::shapes::{field, field_outline, mark_in, outlined, raised, scroll_bar};
 use super::smooth::{hover_patch, input_glow};
-use super::{is_focused, is_hovered, taskbar};
+use super::{ink, is_focused, is_hovered, taskbar};
 use crate::ui::canvas::Canvas;
-use crate::ui::font::{LETTER, shorten, text_length};
+use crate::ui::font::{LETTER, shorten};
 use crate::ui::layout::{Parts, Placed, TextArea};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
@@ -27,7 +27,8 @@ pub fn input(
     if !plain {
         text_field(canvas, theme, view, placed, placed.rect);
     }
-    text_area(canvas, theme, area, placeholder);
+    let color = if *plain { ink(theme, placed.surface) } else { theme.colors.field_text };
+    text_area(canvas, theme, area, placeholder, color);
     if let Some(scroll) = &area.scroll {
         scroll_bar(canvas, theme, scroll);
     }
@@ -46,7 +47,7 @@ fn text_field(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Pla
 }
 
 /// The text of an input with its selection and caret, or the hint when there is no text.
-fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str) {
+fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str, ink: Color) {
     let colors = &theme.colors;
     let clip = canvas.clip();
     let shown = area.view.intersect(clip);
@@ -54,33 +55,31 @@ fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str) {
     if area.text.is_empty() {
         // Dim text is only readable on the window's face. In text mode the field is far from it.
         let on_other_color = theme.bevel == Bevel::Drop && !is_smooth(theme);
-        let color = if on_other_color { colors.field_text } else { colors.dim };
-        let hint = shorten(area.face, hint, area.view.right() - area.x);
-        canvas.text(area.x, area.y, &hint, area.face, color);
+        let color = if on_other_color && ink == colors.field_text { ink } else { colors.dim };
+        let hint = shorten(area.face, hint, (area.view.right() - area.x) / area.scale);
+        canvas.scaled_text(area.x, area.y, &hint, area.face, color, area.scale);
     }
     let visible = area.view.y - area.line_h..area.view.bottom();
     let rows = area.lines.iter().zip(0..).map(|(line, row)| (line, area.y + row * area.line_h));
     for (line, y) in rows.filter(|(_, y)| visible.contains(y)) {
         let text = &area.text[line.clone()];
-        canvas.text(area.x, y, text, area.face, colors.field_text);
+        canvas.scaled_text(area.x, y, text, area.face, ink, area.scale);
         let start = area.selection.start.max(line.start);
         let end = area.selection.end.min(line.end);
         if start < end {
             // The whole line again, but only where it is selected, so that no letter moves.
-            let x_at = |at: usize| {
-                area.x + text_length(area.face, &area.text[line.start..at]).round() as i32
-            };
-            let above = (area.line_h - 9) / 2;
+            let x_at = |at: usize| area.x + area.length(&area.text[line.start..at]);
+            let above = (area.line_h - 9 * area.scale) / 2;
             let left = x_at(start) - 1;
             let ground = Rect::new(left, y - above, x_at(end) - left, area.line_h);
             canvas.set_clip(ground.intersect(shown));
             canvas.rect(ground, colors.select);
-            canvas.text(area.x, y, text, area.face, colors.select_text);
+            canvas.scaled_text(area.x, y, text, area.face, colors.select_text, area.scale);
             canvas.set_clip(shown);
         }
     }
     if let Some(caret) = area.caret {
-        canvas.rule(caret, colors.field_text);
+        canvas.rule(caret, ink);
     }
     canvas.set_clip(clip);
 }
