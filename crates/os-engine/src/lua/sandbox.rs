@@ -1,57 +1,33 @@
 //! A locked-down Lua state. Code in it can only compute: it can't reach files, the network or
 //! the clock, it can't run for long, and it can't use much memory.
 
-use std::cell::Cell;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use mlua::chunk::ChunkMode;
+use mlua::debug::DebugEvent;
 use mlua::{
     Error, FromLuaMulti, Function, HookTriggers, IntoLuaMulti, Lua, LuaOptions, MultiValue, StdLib,
     Value, VmState,
 };
 use os_core::OsError;
 
-/// One call into Lua may run this many instructions. A normal `view` needs a few thousand.
-const MAX_INSTRUCTIONS: u32 = 10_000_000;
-/// The backstop for code with few but slow instructions, such as copying huge strings.
-const MAX_TIME: Duration = Duration::from_secs(1);
-const MAX_MEMORY: usize = 64 * 1024 * 1024;
+use super::meter::Meter;
+use super::{string_lib, table_lib};
+
+pub const MAX_MEMORY: usize = 64 * 1024 * 1024;
 /// How many instructions pass between two looks at the limits.
 const CHECK_EVERY: u32 = 100;
-
-const TOO_LONG: &str = "stopped because it ran too long (is there an endless loop?)";
 
 pub struct Sandbox {
     lua: Lua,
     meter: Rc<Meter>,
 }
 
-/// What the current call has used so far.
-struct Meter {
-    instructions: Cell<u32>,
-    started: Cell<Instant>,
-}
-
-impl Meter {
-    fn reset(&self) {
-        self.instructions.set(0);
-        self.started.set(Instant::now());
-    }
-
-    fn check(&self) -> mlua::Result<()> {
-        if self.instructions.get() > MAX_INSTRUCTIONS || self.started.get().elapsed() > MAX_TIME {
-            return Err(Error::runtime(TOO_LONG));
-        }
-        Ok(())
-    }
-}
-
 impl Sandbox {
     pub fn new() -> Result<Sandbox, OsError> {
         let libraries = StdLib::STRING | StdLib::TABLE | StdLib::MATH | StdLib::UTF8;
         let lua = Lua::new_with(libraries, LuaOptions::new()).map_err(readable)?;
-        let meter = Rc::new(Meter { instructions: Cell::new(0), started: Instant::now().into() });
+        let meter = Rc::new(Meter::default());
         let sandbox = Sandbox { lua, meter };
         sandbox.lock_down().map_err(readable)?;
         Ok(sandbox)
@@ -59,18 +35,28 @@ impl Sandbox {
 
     fn lock_down(&self) -> mlua::Result<()> {
         self.lua.set_memory_limit(MAX_MEMORY)?;
+        string_lib::install(&self.lua, &self.meter)?;
+        table_lib::install(&self.lua)?;
 
         let meter = self.meter.clone();
-        let still_running = self.lua.create_function(move |_, values: MultiValue| {
+        let after_pcall = self.lua.create_function(move |lua, results: MultiValue| {
             meter.check()?;
-            Ok(values)
+            results
+                .into_iter()
+                .map(|result| error_as_text(lua, result))
+                .collect::<mlua::Result<MultiValue>>()
         })?;
-        self.lua.load(include_str!("sandbox.lua")).call::<()>(still_running)?;
+        // Only errors of `table.sort` in this file ever show its name.
+        let setup = self.lua.load(include_str!("sandbox.lua")).set_name("=table.sort");
+        setup.call::<()>(after_pcall)?;
 
+        // The time is also checked at every call, because library functions that work on huge
+        // texts are the slowest thing that one instruction can do.
         let meter = self.meter.clone();
-        let every = HookTriggers::new().every_nth_instruction(CHECK_EVERY);
-        self.lua.set_hook(every, move |_, _| {
-            meter.instructions.set(meter.instructions.get().saturating_add(CHECK_EVERY));
+        let triggers = HookTriggers::new().every_nth_instruction(CHECK_EVERY).on_calls();
+        self.lua.set_hook(triggers, move |_, debug| {
+            let is_count = debug.event() == DebugEvent::Count;
+            meter.spend(if is_count { CHECK_EVERY as usize } else { 1 })?;
             meter.check()?;
             Ok(VmState::Continue)
         })
@@ -84,9 +70,11 @@ impl Sandbox {
         source: &str,
         arguments: impl IntoLuaMulti,
     ) -> Result<R, OsError> {
-        self.meter.reset();
         let chunk = self.lua.load(source).set_name(format!("={name}")).set_mode(ChunkMode::Text);
-        chunk.call(arguments).map_err(readable)
+        self.meter.start_call();
+        let results = chunk.call(arguments);
+        self.meter.end_call();
+        results.map_err(readable)
     }
 
     pub fn call<R: FromLuaMulti>(
@@ -94,8 +82,10 @@ impl Sandbox {
         function: &Function,
         arguments: impl IntoLuaMulti,
     ) -> Result<R, OsError> {
-        self.meter.reset();
-        function.call(arguments).map_err(readable)
+        self.meter.start_call();
+        let results = function.call(arguments);
+        self.meter.end_call();
+        results.map_err(readable)
     }
 
     /// The function that the app defined under this name, if any.
@@ -112,18 +102,29 @@ impl Sandbox {
     }
 }
 
-/// Reduces a Lua error to the one line that says what is wrong and where.
+/// Errors from functions written in Rust are objects. Lua code expects text.
+fn error_as_text(lua: &Lua, value: Value) -> mlua::Result<Value> {
+    match value {
+        Value::Error(error) => lua.create_string(message_of(*error)).map(Value::String),
+        other => Ok(other),
+    }
+}
+
 pub fn readable(error: Error) -> OsError {
+    OsError::Lua(message_of(error))
+}
+
+/// Reduces a Lua error to the one line that says what is wrong and where.
+fn message_of(error: Error) -> String {
     let message = match error {
-        Error::CallbackError { cause, .. } => return readable((*cause).clone()),
+        Error::CallbackError { cause, .. } => return message_of((*cause).clone()),
         Error::RuntimeError(message) | Error::SyntaxError { message, .. } => message,
         Error::MemoryError(_) => {
             format!("used too much memory (the limit is {} MB)", MAX_MEMORY / 1024 / 1024)
         }
         other => other.to_string(),
     };
-    let first_part = message.split("\nstack traceback:").next().unwrap_or_default();
-    OsError::Lua(first_part.trim().to_string())
+    message.split("\nstack traceback:").next().unwrap_or_default().trim().to_string()
 }
 
 #[cfg(test)]
@@ -207,6 +208,9 @@ mod tests {
     #[test]
     fn errors_are_one_line_with_a_position() {
         assert_eq!(run("\nerror('no')").unwrap_err(), "Lua error: test:2: no");
+        let caught = "local _, problem = pcall(function() return ('x'):find('[') end)
+            return problem .. type(problem)";
+        assert_eq!(run(caught).unwrap(), "test:1: malformed pattern (missing ']')string");
         assert!(run("x = = 1").unwrap_err().starts_with("Lua error: test:1: "));
     }
 }

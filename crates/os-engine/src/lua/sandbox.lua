@@ -1,7 +1,7 @@
--- Runs once in every new sandbox, before any app code. It receives `still_running`, a Rust
--- function that raises the "ran too long" error once the time is up and otherwise returns its
--- arguments.
-local still_running = ...
+-- Runs once in every new sandbox, before any app code. It receives `after_pcall`, a Rust
+-- function that raises the "ran too long" error once the limit is used up. Otherwise it returns
+-- its arguments, with errors from Rust turned into text.
+local after_pcall = ...
 
 -- Everything an app may use. All other globals are removed: `load` and friends run unchecked
 -- code, `print` would write into the OS's own output, and coroutines and metatables can hide
@@ -16,17 +16,20 @@ for name in pairs(_G) do
   if not allowed[name] then _G[name] = nil end
 end
 string.dump = nil
-
--- These two can loop for hours inside C, where the instruction limit can't reach.
-table.move = nil
-local rep = string.rep
-function string.rep(text, count, separator)
-  if #text == 0 and #(separator or "") == 0 then return "" end
-  return rep(text, count, separator)
-end
+table.move = nil -- it can loop for hours inside C, where the limits can't reach
 
 -- An app may catch its own errors, but not the "ran too long" error.
 local original_pcall = pcall
 function pcall(action, ...)
-  return still_running(original_pcall(action, ...))
+  return after_pcall(original_pcall(action, ...))
+end
+
+-- Without a function, the original compares inside C, which takes hours for many huge texts.
+local sort, error, type = table.sort, error, type
+local function is_less(a, b) return a < b end
+function table.sort(list, comes_first)
+  if type(list) ~= "table" then
+    error("bad argument #1 to 'sort' (table expected, got " .. type(list) .. ")", 2)
+  end
+  sort(list, comes_first or is_less)
 end

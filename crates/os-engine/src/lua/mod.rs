@@ -4,7 +4,10 @@
 //! - [`hooks`]: Lua patches for the built-in Rust apps.
 //! - `dsl.lua`: the widgets and commands that Lua code can use; `check.lua` explains mistakes.
 //! - `script`: a sandbox with an app's code loaded, shared by the first two.
-//! - `sandbox`: the locked-down Lua state and its limits.
+//! - `sandbox`: the locked-down Lua state and its limits, which `meter` counts.
+//! - `string_lib`, `gsub`, `table_lib`: library functions that respect those limits, unlike the
+//!   originals. `pattern` (with `byte_class`) is the matcher behind them, and `arguments` reads what
+//!   they are called with.
 //! - `data`: moves models, widgets, messages and commands between Rust and Lua.
 
 use std::fs;
@@ -13,10 +16,17 @@ use std::path::Path;
 use os_core::{App, AppInfo, OsError};
 
 pub mod app;
+mod arguments;
+mod byte_class;
 mod data;
+mod gsub;
 pub mod hooks;
+mod meter;
+mod pattern;
 mod sandbox;
 mod script;
+mod string_lib;
+mod table_lib;
 
 pub use app::{LuaApp, load};
 pub use hooks::LuaHooks;
@@ -61,6 +71,10 @@ mod app_tests;
 mod bundled_tests;
 #[cfg(test)]
 mod dsl_tests;
+#[cfg(test)]
+mod library_tests;
+#[cfg(test)]
+mod limit_tests;
 
 #[cfg(test)]
 mod tests {
