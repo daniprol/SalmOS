@@ -51,7 +51,7 @@ pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
 };
 pub use memory_store::InMemoryEventStore;
-pub use mode::{Mode, Source, YOLO_WARNING};
+pub use mode::{Mode, Source, yolo_warning};
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};

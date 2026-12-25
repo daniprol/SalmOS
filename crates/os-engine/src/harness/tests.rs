@@ -15,6 +15,7 @@ use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
+mod confined;
 mod foreign;
 mod helpers;
 mod lasting;
@@ -44,7 +45,7 @@ fn send(window_id: &str, msg_type: &str, payload: Value) -> ToolCall {
 }
 
 fn shell(command: &str) -> ToolCall {
-    ToolCall::RunCommand { command: command.into() }
+    ToolCall::RunCommand { command: command.into(), network: false }
 }
 
 fn desk_with(brain: impl Brain + 'static) -> TestDesk {

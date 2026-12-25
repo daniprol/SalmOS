@@ -178,7 +178,7 @@ mod tests {
         assert!(read("b.txt").is_private && read(".env").is_private);
         let shell = |command: &str| {
             let (command, mode) = (command.into(), ShellMode::Quick);
-            workspace.reach(&Command::RunShell { command, ask_first: false, mode })
+            workspace.reach(&Command::RunShell { command, ask_first: false, network: false, mode })
         };
         assert!(shell("cat a.txt").only_reads && shell("ls").only_reads);
         let full = format!("cat {}/a.txt", workspace.root().display());

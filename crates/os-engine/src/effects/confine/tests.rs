@@ -1,0 +1,193 @@
+//! Commands that try to get out. They run with the real shell and the real limits of the system.
+
+use std::fs;
+use std::net::TcpListener;
+use std::os::unix::fs::symlink;
+use std::os::unix::net::UnixListener;
+use std::path::Path;
+use std::time::Duration;
+
+use serde_json::Value;
+use tempfile::TempDir;
+
+use super::super::shell::Shell;
+use super::{Confinement, is_possible};
+
+const LIMIT: Duration = Duration::from_secs(20);
+
+/// A workspace, and next to it a folder with a secret.
+struct Place {
+    all: TempDir,
+}
+
+impl Place {
+    /// `None` on a computer that can't confine anything. Where our checks run, that is a failure.
+    fn new() -> Option<Self> {
+        if !is_possible() {
+            assert!(std::env::var_os("CI").is_none(), "this Linux can't confine commands");
+            eprintln!("SKIPPED: this Linux can't confine commands");
+            return None;
+        }
+        let all = tempfile::tempdir().unwrap();
+        fs::create_dir(all.path().join("work")).unwrap();
+        fs::create_dir(all.path().join("outside")).unwrap();
+        fs::write(all.path().join("work/a.txt"), "inside").unwrap();
+        fs::write(all.path().join("outside/key"), "secret").unwrap();
+        Some(Place { all })
+    }
+
+    fn run(&self, command: &str, network: bool) -> Value {
+        let work = self.all.path().join("work");
+        let limits = Confinement::new(&work, network).unwrap();
+        Shell::new().run(command, &work, Some(&limits), LIMIT).unwrap()
+    }
+
+    fn key(&self) -> String {
+        fs::read_to_string(self.all.path().join("outside/key")).unwrap()
+    }
+}
+
+fn is_denied(result: &Value) -> bool {
+    result["code"] != 0 && result["stderr"].as_str().unwrap().contains("ermission denied")
+}
+
+#[test]
+fn a_command_works_in_the_workspace_and_in_a_folder_of_its_own() {
+    let Some(place) = Place::new() else { return };
+    let result = place.run(
+        "mkdir b && mv a.txt b/c.txt && cat b/c.txt && chmod +x b/c.txt && rm -r b \
+         && echo x > new.txt && echo y > /dev/null && echo $HOME > home.txt \
+         && file=$(mktemp) && echo z > $file && touch ~/.settings",
+        false,
+    );
+    assert_eq!((&result["stdout"], &result["code"]), (&"inside".into(), &0.into()), "{result}");
+    let work = place.all.path().join("work");
+    assert_eq!(fs::read_to_string(work.join("new.txt")).unwrap(), "x\n");
+    let home = fs::read_to_string(work.join("home.txt")).unwrap();
+    assert!(home.contains("salmos-") && !Path::new(home.trim()).exists(), "{home}");
+}
+
+#[test]
+fn nothing_outside_can_be_read_or_changed() {
+    let Some(place) = Place::new() else { return };
+    let outside = place.all.path().join("outside");
+    symlink(&outside, place.all.path().join("work/link")).unwrap();
+    let outside = outside.display();
+    for command in [
+        format!("cat {outside}/key"),
+        "cat ../outside/key".into(),
+        "cat link/key".into(),
+        format!("ls {outside}"),
+        format!("cp {outside}/key mine"),
+        format!("echo x > {outside}/key"),
+        format!("echo x >> {outside}/key"),
+        format!("truncate -s 0 {outside}/key"),
+        format!("rm {outside}/key"),
+        format!("mv {outside}/key mine"),
+        format!("touch {outside}/new"),
+        format!("mv a.txt {outside}/a.txt"),
+        format!("ln -s {outside}/key ~/key && cat ~/key"),
+        // A new shell and a program in the background have the same limits.
+        format!("setsid sh -c 'cat {outside}/key'"),
+    ] {
+        let result = place.run(&command, true);
+        assert!(is_denied(&result), "{command}: {result}");
+        assert_eq!(place.key(), "secret", "{command}");
+    }
+}
+
+#[test]
+fn the_home_of_the_person_is_out_of_reach() {
+    let Some(place) = Place::new() else { return };
+    let home = std::env::home_dir().unwrap();
+    let result = place.run(&format!("ls {}", home.display()), false);
+    assert!(is_denied(&result), "{result}");
+}
+
+/// The keys of SalmOS are in the environment and the memory of other processes.
+#[test]
+fn other_programs_of_the_person_are_out_of_reach() {
+    let Some(place) = Place::new() else { return };
+    let ours = std::process::id();
+    for command in [format!("cat /proc/{ours}/environ"), format!("ls /proc/{ours}/root/")] {
+        // Nobody needs to see the environment in the output of a test.
+        assert!(is_denied(&place.run(&command, true)), "{command}");
+    }
+    let rights = place.run("grep CapPrm /proc/self/status", true);
+    assert_eq!(rights["stdout"], "CapPrm:\t0000000000000000\n", "also for root");
+}
+
+/// Linux has another answer for this one.
+#[test]
+fn no_second_name_for_a_file_outside() {
+    let Some(place) = Place::new() else { return };
+    let result = place.run("ln ../outside/key mine; cat mine", false);
+    assert!(result["code"] != 0 && result["stdout"] == "", "{result}");
+}
+
+#[test]
+fn there_is_a_network_only_when_it_is_allowed() {
+    let Some(place) = Place::new() else { return };
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = server.local_addr().unwrap().port();
+    let connect = format!("exec 3<>/dev/tcp/127.0.0.1/{port} && echo connected");
+    let connect = format!("bash -c '{connect}'");
+    let without = place.run(&connect, false);
+    assert!(is_denied(&without) && without["stdout"] == "", "{without}");
+    let with = place.run(&connect, true);
+    assert_eq!(with["stdout"], "connected\n", "{with}");
+}
+
+/// Docker, systemd and the desktop listen on such sockets, and would do anything for a command.
+#[test]
+fn other_programs_can_not_be_asked_for_help() {
+    let Some(place) = Place::new() else { return };
+    let path = place.all.path().join("work/socket");
+    let _server = UnixListener::bind(&path).unwrap();
+    // Perl is a part of all the Linux systems that our checks run on.
+    let connect = "perl -MSocket -e 'socket(S, PF_UNIX, SOCK_STREAM, 0) or die \"$!\\n\"; \
+                   connect(S, sockaddr_un(\"socket\")) or die \"$!\\n\"; print \"connected\"'";
+    for network in [false, true] {
+        let result = place.run(connect, network);
+        assert!(is_denied(&result) && result["stdout"] == "", "{result}");
+    }
+    let work = place.all.path().join("work");
+    let free = Shell::new().run(connect, &work, None, LIMIT).unwrap();
+    assert_eq!(free["stdout"], "connected", "the test itself works: {free}");
+}
+
+#[test]
+fn a_command_in_a_terminal_is_confined_too() {
+    let Some(place) = Place::new() else { return };
+    let work = place.all.path().join("work");
+    let limits = Confinement::new(&work, false).unwrap();
+    let command = "cat a.txt; echo; cat ../outside/key";
+    let result = Shell::new()
+        .run_in_terminal(command, &work, Some(&limits), (80, 24), LIMIT, |_| {})
+        .unwrap();
+    let lines = result["lines"].to_string();
+    assert!(lines.contains("inside") && lines.contains("denied"), "{lines}");
+    assert!(!lines.contains("secret"), "{lines}");
+}
+
+/// The limits belong to the thread that starts the command, and must not stay with SalmOS.
+#[test]
+fn salmos_itself_is_not_confined() {
+    let Some(place) = Place::new() else { return };
+    place.run("true", false);
+    assert_eq!(place.key(), "secret");
+    assert!(TcpListener::bind("127.0.0.1:0").is_ok());
+}
+
+#[test]
+fn what_can_not_be_confined_does_not_start() {
+    /// Linux refuses to put more than 16 limits on one thread.
+    fn start(limits: &Confinement, times: usize) -> std::io::Result<usize> {
+        let deeper = || if times == 0 { Ok(0) } else { Ok(start(limits, times - 1)? + 1) };
+        limits.start(deeper)
+    }
+    let Some(place) = Place::new() else { return };
+    let limits = Confinement::new(place.all.path(), false).unwrap();
+    assert_eq!(start(&limits, 3).unwrap(), 3);
+    assert!(start(&limits, 20).is_err());
+}

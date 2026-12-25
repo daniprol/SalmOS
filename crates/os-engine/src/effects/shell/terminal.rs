@@ -1,7 +1,7 @@
 //! A command in a terminal of its own, a PTY. The program believes that a person sits in front of it:
 //! it uses colors, shows progress, asks questions, and can take the whole screen.
 
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 
 use super::screen::Emulator;
 use super::{
-    Event, GRACE, Screen, Shell, environment, exit_code, forward, outcome_code, signal_group,
+    Confinement, Event, GRACE, Screen, Shell, environment, exit_code, forward, outcome_code,
+    signal_group, start,
 };
 
 /// How often the screen is shown while a program writes.
@@ -38,7 +39,7 @@ const SETUP: &str = if cfg!(target_os = "linux") { "alias ls='ls --color=auto'\n
 struct End(Arc<Pty>);
 
 impl Read for End {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         (&*self.0).read(buffer)
     }
 }
@@ -52,6 +53,7 @@ impl Shell {
         self,
         command: &str,
         folder: &Path,
+        limits: Option<&Confinement>,
         (cols, rows): (u16, u16),
         limit: Duration,
         show: impl Fn(Screen),
@@ -59,14 +61,15 @@ impl Shell {
         let failed = |error| OsError::Invalid(format!("can't start a terminal: {error}"));
         let (pty, program_end) = open().map_err(failed)?;
         pty.resize(Size::new(rows, cols)).map_err(failed)?;
-        let mut child = Command::new("sh")
+        let shell = Command::new("sh")
             .args(["-c", &format!("{SETUP}{command}")])
             .current_dir(folder)
             .env_clear()
-            .envs(environment())
-            .envs(KIND)
-            .spawn(program_end)
-            .map_err(failed)?;
+            .envs(environment(limits))
+            .envs(KIND);
+        let spawn = || shell.spawn(program_end).map_err(io::Error::other);
+        let mut child =
+            start(limits, spawn).map_err(|error| failed(pty_process::Error::Io(error)))?;
         let group = self.started(child.id());
         let (started, mut size) = (Instant::now(), (cols, rows));
 

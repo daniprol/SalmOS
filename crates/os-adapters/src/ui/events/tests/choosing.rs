@@ -1,6 +1,6 @@
 //! Changing the mode of a conversation in the agent box.
 
-use os_core::{Conversation, Mode, Outcome, YOLO_WARNING};
+use os_core::{Conversation, Mode, Outcome, yolo_warning};
 
 use super::asking::run;
 use super::*;
@@ -45,7 +45,7 @@ fn yolo_begins_only_after_the_whole_warning() {
     let mut person = person_with_modes();
     person.clicks(DESKTOP, MODE);
     assert_sent(&person.clicks(DESKTOP, YOLO), &[]);
-    for sentence in YOLO_WARNING {
+    for sentence in yolo_warning(false) {
         assert!(person.finds(sentence).is_some_and(|(_, shows)| shows), "{sentence}");
     }
     assert_sent(&person.clicks(DESKTOP, BOX_START_YOLO), &[]);

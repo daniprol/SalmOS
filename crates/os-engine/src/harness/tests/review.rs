@@ -171,7 +171,7 @@ fn a_command_that_the_person_wrote_is_not_in_the_history() {
     let before = desk.os.system_info().changes.len();
     let command = "echo hi > a.txt".into();
     let mode = os_core::ShellMode::Quick;
-    desk.run("one", Command::RunShell { command, ask_first: false, mode });
+    desk.run("one", Command::RunShell { command, ask_first: false, network: false, mode });
     desk.wait();
     assert_eq!(desk.read("a.txt").unwrap(), "hi\n");
     let changes = desk.os.system_info().changes;

@@ -131,6 +131,10 @@ pub enum Command {
         command: String,
         #[serde(default)]
         ask_first: bool,
+        /// A command that the person did not write is confined to the workspace, and has no network
+        /// without this.
+        #[serde(default)]
+        network: bool,
         #[serde(default)]
         mode: ShellMode,
     },

@@ -13,7 +13,7 @@ mod terminal;
 
 use std::env;
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{self, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -23,6 +23,8 @@ use std::time::Duration;
 
 pub use keys::Typed;
 pub use screen::Screen;
+
+use super::confine::Confinement;
 
 /// All that a command gets of the OS's own environment. API keys and other secrets stay here.
 const ENVIRONMENT: [&str; 6] = ["PATH", "HOME", "LANG", "TERM", "USER", "TMPDIR"];
@@ -96,8 +98,22 @@ impl Shell {
     }
 }
 
-fn environment() -> impl Iterator<Item = (&'static str, OsString)> {
-    ENVIRONMENT.into_iter().filter_map(|name| Some((name, env::var_os(name)?)))
+/// A confined command has some variables of its own.
+fn environment(limits: Option<&Confinement>) -> Vec<(&'static str, OsString)> {
+    let ours = ENVIRONMENT.into_iter().filter_map(|name| Some((name, env::var_os(name)?)));
+    let own = limits.into_iter().flat_map(Confinement::environment);
+    ours.chain(own.map(|(name, value)| (name, value.into()))).collect()
+}
+
+/// Starts a program with these limits, or without any.
+fn start<T: Send>(
+    limits: Option<&Confinement>,
+    start: impl FnOnce() -> io::Result<T> + Send,
+) -> io::Result<T> {
+    match limits {
+        Some(limits) => limits.start(start),
+        None => start(),
+    }
 }
 
 /// Sends everything from `stream` as events, until it closes or nobody listens anymore.

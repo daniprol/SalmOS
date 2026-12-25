@@ -42,7 +42,7 @@ impl TestDesk {
 #[test]
 fn every_agent_has_the_mode_of_its_own_conversation() {
     let steps = |path: &str| {
-        let list = ToolCall::RunCommand { command: "ls".into() };
+        let list = ToolCall::RunCommand { command: "ls".into(), network: false };
         vec![vec![list, write(path, "new"), shell(&format!("touch {path}.x"))]]
     };
     let (mut desk, _) =

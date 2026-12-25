@@ -64,7 +64,7 @@ fn the_gateway_waits_as_long_as_the_server_asks() {
     // Our own pause would be too long to try again at all.
     brain.transport.first_pause = Duration::from_secs(3600);
     let calls = brain.reason(&request(vec![]), &mut |_| {}).unwrap();
-    assert_eq!(calls, [ToolCall::RunCommand { command: "ls".into() }]);
+    assert_eq!(calls, [ToolCall::RunCommand { command: "ls".into(), network: false }]);
 
     let seen = server.join().unwrap();
     assert!(seen[1].head.starts_with("post /chat/completions "), "{}", seen[1].head);

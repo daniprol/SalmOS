@@ -106,7 +106,7 @@ impl Brain for DemoBrain {
             };
             (theme, "Welcome back to 1995.")
         } else if let Some(command) = request.prompt.strip_prefix("run ") {
-            (ToolCall::RunCommand { command: command.into() }, "It ran.")
+            (ToolCall::RunCommand { command: command.into(), network: false }, "It ran.")
         } else {
             return Err(OsError::Brain(HELP.into()));
         };

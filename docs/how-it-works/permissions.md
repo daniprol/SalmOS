@@ -106,6 +106,36 @@ Photos and PDFs are read by a separate process that has none of your keys and li
 The workspace can't contain the folder with the apps, the app drawer, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
 
+## Shell commands
+
+A command that you did not write yourself is confined to the workspace. That is every command of an agent, in each
+of its [modes](../agents/modes.md), and also those of a guest, a scheduled task, an accepted suggestion, and an app whose
+code is from an agent or from somebody else. Your yes doesn't change that. What you type into Terminal is free, and
+so is the button of an original app: they can do what you can do.
+
+| A confined command can | It can't |
+| :-- | :-- |
+| Read and change files in the workspace | Read or change other files of yours, such as `~/.ssh`, your documents or the keys and the history of SalmOS |
+| Use the programs of the system, and tools in your home such as Rust, Node or `uv` | Use `sudo`, or ask other programs such as Docker for help |
+| Use a home of its own, which is empty and gone afterwards | Find your settings there, such as `~/.gitconfig` |
+| Use the network, when it asked for it and you or the mode allowed it | Use the network otherwise |
+
+The question before it runs says which of the two it is:
+
+> The agent wants to run a shell command
+>
+> The command is confined to your SalmOS folder and has no network.
+
+A line that somebody else wrote in Terminal can always use the network after your yes, because a line can't say
+whether it needs it.
+
+The Linux kernel enforces this, with [Landlock](https://docs.kernel.org/userspace-api/landlock.html) for the files and
+seccomp for the network, so there is nothing to install. If a command can't be confined although this computer could do it
+at the start, it doesn't run.
+
+All commands but your own in Terminal stop after 30 seconds. None sees the environment variables of SalmOS, such
+as an API key.
+
 ## Lua code
 
 App code runs in a sandbox. It has no access to files or the network. It can read the clock and nothing
@@ -113,15 +143,19 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 
 ## The limits, honestly
 
-!!! warning "A shell command that you allow can do what you can do"
-    It runs with `sh` as your user. It *starts* in the workspace, but it can read and change every
-    file that you can, and use the network. Read the command before you press **Allow once**. Undo
-    only [brings back files in the workspace](history.md#files-that-a-command-changed).
+!!! warning "Not every computer can confine a command"
+    On macOS, Windows and a Linux before 6.2, a shell command that you allow can read and change every file that
+    you can, and use the network. The question says so: *This computer can't confine the command*. Read the
+    command before you press **Allow once**. Undo only
+    [brings back files in the workspace](history.md#files-that-a-command-changed).
 
-SalmOS makes commands a little safer: they don't see environment variables such as your API key, all but
-your own in Terminal stop after 30 seconds, and of a long output only a part is kept. This is not a
-sandbox.
-
+- **A confined command can still do harm in the workspace.** It can delete everything there, and also the copies
+  in `.trash` that Undo needs. It can also write a script or a hook of git that *you* run later.
+- **What it can send, it can send anywhere.** With the network, a command can upload any file of the workspace and
+  reach programs that listen on this computer or in your home network.
+- **It can see that a file exists** outside of the workspace, how large it is, and which programs run. If a file is
+  yours, it can change who may open it. It can't read or change what is in it.
+- **It can stop your other programs** on a Linux before 6.12.
 - **Text can try to fool the agent.** A file or web text can contain instructions. The agent is told
   to ignore them, and models sometimes fail at that. The questions above are what protects you.
   Agents follow links without a question, so a page could learn a little from *which* of its links an

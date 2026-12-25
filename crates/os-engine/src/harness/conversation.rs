@@ -40,7 +40,8 @@ impl Runtime {
             }
         }
         let paused = self.harness.paused.clone();
-        AgentStatus { connected: self.has_agent(), paused, conversations, runs }
+        let (connected, confined) = (self.has_agent(), self.confines);
+        AgentStatus { connected, confined, paused, conversations, runs }
     }
 
     /// A conversation with everything that the person chose for it.

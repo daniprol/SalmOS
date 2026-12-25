@@ -13,7 +13,7 @@ use super::bus::KEPT_EVENTS;
 use super::schedule::Schedule;
 use crate::desktop::{BAR_ID, Windows};
 use crate::drawer::Shelf;
-use crate::effects::Workspace;
+use crate::effects::{Workspace, confine};
 use crate::harness::Harness;
 use crate::history::History;
 use crate::jobs::Jobs;
@@ -103,6 +103,7 @@ impl Runtime {
             search: Search::default(),
             drawer: Shelf::open(config.drawer, config.from_source),
             running: Vec::new(),
+            confines: confine::is_possible(),
             programs: Vec::new(),
             results: VecDeque::new(),
             version: 1,

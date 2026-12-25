@@ -9,7 +9,10 @@ use std::time::{Duration, Instant};
 use os_core::OsError;
 use serde_json::{Value, json};
 
-use super::{Event, GRACE, Shell, environment, exit_code, forward, outcome_code, signal_group};
+use super::{
+    Confinement, Event, GRACE, Shell, environment, exit_code, forward, outcome_code, signal_group,
+    start,
+};
 
 /// More output than this per stream is cut out of its middle, because the end of a long output often
 /// says what went wrong.
@@ -21,17 +24,24 @@ impl Shell {
     ///
     /// The command ends when everything that it started has ended. After `timeout`, all of it is
     /// stopped and the code is 124. When a person stops it, the code is 130.
-    pub fn run(self, command: &str, folder: &Path, timeout: Duration) -> Result<Value, OsError> {
-        let mut child = Command::new("sh")
+    pub fn run(
+        self,
+        command: &str,
+        folder: &Path,
+        limits: Option<&Confinement>,
+        timeout: Duration,
+    ) -> Result<Value, OsError> {
+        let mut shell = Command::new("sh");
+        shell
             .args(["-c", command])
             .current_dir(folder)
             .env_clear()
-            .envs(environment())
+            .envs(environment(limits))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .process_group(0)
-            .spawn()
+            .process_group(0);
+        let mut child = start(limits, || shell.spawn())
             .map_err(|error| OsError::Invalid(format!("can't start a shell: {error}")))?;
         let group = self.started(child.id());
         let mut deadline = Instant::now() + timeout;
@@ -134,7 +144,7 @@ mod tests {
     const LONG: Duration = Duration::from_secs(20);
 
     fn run(command: &str, folder: &Path, timeout: Duration) -> Result<Value, OsError> {
-        Shell::new().run(command, folder, timeout)
+        Shell::new().run(command, folder, None, timeout)
     }
 
     /// Runs a command that writes to a named pipe for a long time, and stops it as soon as it has
@@ -153,7 +163,7 @@ mod tests {
             pipe.read_to_end(&mut Vec::new()).unwrap();
         });
         let started = Instant::now();
-        let result = shell.run(command, folder.path(), Duration::from_secs(60)).unwrap();
+        let result = shell.run(command, folder.path(), None, Duration::from_secs(60)).unwrap();
         stopped.join().unwrap();
         assert!(started.elapsed() < Duration::from_secs(30));
         result
@@ -223,7 +233,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let shell = Shell::new();
         let stopper = shell.handle();
-        assert_eq!(shell.run("true", folder.path(), LONG).unwrap()["stopped"], false);
+        assert_eq!(shell.run("true", folder.path(), None, LONG).unwrap()["stopped"], false);
         stopper.stop();
     }
 
