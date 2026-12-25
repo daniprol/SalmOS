@@ -13,24 +13,32 @@
 //! - [`windows`]: moving and resizing windows.
 //! - [`keys`]: shortcuts, menus and the permission question.
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
+//! - [`previews`]: the arrow keys on a page of themes.
+//! - [`tips`]: the label of a button that the mouse rests on.
 //! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
 //! - [`sliding`]: the mouse and the keys on a slider.
-//! - [`typing`]: keys for inputs and the magic bar, and the text that is not in the desktop yet.
+//! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
+//! - [`terminal`]: what only a terminal does.
+//! - [`asking`]: the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
 
+mod asking;
 mod find;
 mod focus;
 mod follow;
 mod keys;
 mod mouse;
+mod previews;
 mod scrolling;
 mod sliding;
 mod stray;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod text;
+mod tips;
 mod typing;
 mod windows;
 
@@ -41,12 +49,14 @@ use serde_json::Value;
 
 use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
+use asking::Conversation;
 use follow::{Dropped, Question};
 use mouse::{Click, Press};
 use sliding::Slid;
+use tips::Rest;
 use typing::Typed;
 
-/// The `window_id` of messages from the menu bar.
+/// The `window_id` of messages from the taskbar.
 const BAR_ID: &str = "os_bar";
 /// How long our own view of something wins over the desktop's, while we wait for a host far away
 /// to agree.
@@ -103,7 +113,7 @@ pub enum Key {
     Char(char),
 }
 
-/// The keys that are held down. `ctrl` is Cmd on a Mac.
+/// The keys that are held down. `ctrl` is also Cmd on a Mac.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Mods {
     pub ctrl: bool,
@@ -124,11 +134,14 @@ pub struct Controller {
     /// Where a slider was let go, until the desktop has the new value.
     slid: Option<Slid>,
     typed: Option<Typed>,
+    /// The button that the mouse is on, if it has a tip.
+    rest: Option<Rest>,
     /// The windows that this person minimized, and when. They will come back, so their scroll
-    /// positions and the drafts in their magic bars are kept.
+    /// positions are kept.
     minimized: HashMap<String, u64>,
-    /// The window of a magic bar and the draft that undo took out of it.
-    cleared_draft: Option<(String, String)>,
+    talk: Conversation,
+    /// The draft that undo took out of the agent box.
+    cleared_draft: Option<String>,
     /// Shared by all inputs of this screen. The clipboard of the computer comes later.
     clipboard: String,
     /// The column that the up and down keys try to stay in.
@@ -161,12 +174,21 @@ impl Controller {
         if !matches!(input, Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. }) {
             self.column_x = None;
         }
+        if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. }) {
+            self.hide_tip();
+        }
         match input {
-            Input::MouseMove { x, y } => self.mouse_move(x, y, scene),
+            Input::MouseMove { x, y } => {
+                let messages = self.mouse_move(x, y, scene);
+                self.rest_on_button(scene);
+                messages
+            }
             Input::MouseDown { x, y, mods } => self.mouse_down(x, y, mods, scene),
             Input::MouseUp { x, y } => self.mouse_up(x, y, scene),
             Input::MouseLeave => {
                 self.view.hovered = None;
+                self.rest = None;
+                self.view.near.clear();
                 Vec::new()
             }
             Input::Wheel { dy } => {
@@ -186,18 +208,16 @@ impl Controller {
     /// True while the screen shows something that the desktop does not say yet. It ends by
     /// itself after a moment, so the screen has to be drawn again then.
     pub fn is_waiting(&self) -> bool {
-        self.typed.is_some() || self.dropped.is_some() || self.slid.is_some()
+        self.typed.is_some()
+            || self.dropped.is_some()
+            || self.slid.is_some()
+            || self.tip_due_ms().is_some()
+            || self.talk.is_moving()
     }
 
     fn focus_on(&mut self, key: WidgetKey) {
         self.view.focus = Some(key);
         self.view.caret = typing::caret_at_end();
-    }
-
-    /// Closes the magic bar of the desktop. The front window gets the keyboard as if it was new.
-    fn stop_asking(&mut self) {
-        self.view.focus = None;
-        self.front = None;
     }
 
     fn close_popup(&mut self) {
@@ -221,4 +241,9 @@ fn message(desktop: &Desktop, key: &WidgetKey, interaction: Interaction) -> Mess
 /// A message to the OS itself.
 fn os_message(window_id: &str, msg_type: &str, payload: Value) -> Message {
     Message::new(Actor::Human, window_id, msg_type, payload)
+}
+
+/// A click on one of the OS's own widgets on a window.
+fn message_to_window(window_id: &str, widget: &str) -> Message {
+    Interaction::Click.into_message(Actor::Human, window_id, widget)
 }

@@ -54,6 +54,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#171a2b",
+   "text": "#e9ecf8",
+   "prompt": "#9db4ff",
+   "error": "#ff9db0",
+   "dim": "#9ca3bf"
+  },
   "colors": {
    "desktop": "#a9b6ff",
    "desktop_text": "#14161f",
@@ -142,6 +149,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#2a1a1c",
+   "text": "#fbedea",
+   "prompt": "#ffa08f",
+   "error": "#ffc94d",
+   "dim": "#bca3a3"
+  },
   "colors": {
    "desktop": "#ffd9cf",
    "desktop_text": "#2b1b1d",
@@ -230,6 +244,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#120d0e",
+   "text": "#f7ecea",
+   "prompt": "#67d6cc",
+   "error": "#ff9c8a",
+   "dim": "#a89595"
+  },
   "colors": {
    "desktop": "#2a171b",
    "desktop_text": "#fbedea",
@@ -316,6 +337,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#18181b",
+   "text": "#f4f4f5",
+   "prompt": "#a5a5ff",
+   "error": "#fca5a5",
+   "dim": "#a1a1aa"
+  },
   "colors": {
    "desktop": "#ecedf1",
    "desktop_text": "#18181b",
@@ -404,6 +432,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#0c0d11",
+   "text": "#eeeff2",
+   "prompt": "#7ee0d2",
+   "error": "#ff9aa2",
+   "dim": "#8f93a3"
+  },
   "colors": {
    "desktop": "#0e1020",
    "desktop_text": "#f1f2f6",
@@ -492,6 +527,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#1b2116",
+   "text": "#eaf2df",
+   "prompt": "#b2d58f",
+   "error": "#ffb4a9",
+   "dim": "#a3ae97"
+  },
   "colors": {
    "desktop": "#d7ebc6",
    "desktop_text": "#191d17",
@@ -577,6 +619,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#000000",
+   "text": "#ffffff",
+   "prompt": "#ffd23f",
+   "error": "#ff8a65",
+   "dim": "#b8b8b8"
+  },
   "colors": {
    "desktop": "#ffd23f",
    "desktop_text": "#000000",
@@ -665,6 +714,13 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
+  "terminal": {
+   "bg": "#11111b",
+   "text": "#cdd6f4",
+   "prompt": "#94e2d5",
+   "error": "#f38ba8",
+   "dim": "#9399b2"
+  },
   "colors": {
    "desktop": "#181825",
    "desktop_text": "#cdd6f4",
@@ -750,6 +806,13 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "terminal": {
+   "bg": "#000000",
+   "text": "#c0c0c0",
+   "prompt": "#ffffff",
+   "error": "#ffff55",
+   "dim": "#9a9a9a"
+  },
   "colors": {
    "desktop": "#008080",
    "desktop_text": "#ffffff",
@@ -836,6 +899,13 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "terminal": {
+   "bg": "#000000",
+   "text": "#c0c0c0",
+   "prompt": "#ffffff",
+   "error": "#ffff55",
+   "dim": "#9a9a9a"
+  },
   "colors": {
    "desktop": "#c0c0c0",
    "desktop_text": "#000000",
@@ -922,6 +992,14 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "bar": "Top",
+  "terminal": {
+   "bg": "#000000",
+   "text": "#ffffff",
+   "prompt": "#ffffff",
+   "error": "#ffffff",
+   "dim": "#bbbbbb"
+  },
   "colors": {
    "desktop": "#ffffff",
    "desktop_text": "#000000",
@@ -1008,6 +1086,14 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "bar": "Top",
+  "terminal": {
+   "bg": "#1e1e28",
+   "text": "#e6e6f0",
+   "prompt": "#aab4ff",
+   "error": "#ffb0a0",
+   "dim": "#9c9cac"
+  },
   "colors": {
    "desktop": "#5f6ea0",
    "desktop_text": "#ffffff",
@@ -1093,6 +1179,13 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "terminal": {
+   "bg": "#111111",
+   "text": "#dddddd",
+   "prompt": "#ffffff",
+   "error": "#ffc0c0",
+   "dim": "#999999"
+  },
   "colors": {
    "desktop": "#555555",
    "desktop_text": "#ffffff",
@@ -1179,6 +1272,14 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "bar": "Top",
+  "terminal": {
+   "bg": "#000022",
+   "text": "#ffffff",
+   "prompt": "#ff8800",
+   "error": "#ffcc66",
+   "dim": "#99aacc"
+  },
   "colors": {
    "desktop": "#0055aa",
    "desktop_text": "#ffffff",
@@ -1264,6 +1365,13 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "terminal": {
+   "bg": "#14181c",
+   "text": "#e4e8ec",
+   "prompt": "#ffcb00",
+   "error": "#ff9a9a",
+   "dim": "#98a0a8"
+  },
   "colors": {
    "desktop": "#336698",
    "desktop_text": "#ffffff",
@@ -1350,6 +1458,13 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "terminal": {
+   "bg": "#000000",
+   "text": "#aaaaaa",
+   "prompt": "#55ffff",
+   "error": "#ff7777",
+   "dim": "#8a8a8a"
+  },
   "colors": {
    "desktop": "#0000aa",
    "desktop_text": "#ffffff",
@@ -1435,6 +1550,13 @@
   "rowH": 14,
   "pad": 8,
   "gap": 7,
+  "terminal": {
+   "bg": "#000000",
+   "text": "#ffffff",
+   "prompt": "#ffff00",
+   "error": "#ffff00",
+   "dim": "#ffffff"
+  },
   "colors": {
    "desktop": "#000000",
    "desktop_text": "#ffffff",

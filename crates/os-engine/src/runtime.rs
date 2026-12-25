@@ -24,12 +24,12 @@ use os_core::{Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsEr
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
-use crate::effects::{Request, Workspace};
+use crate::effects::{Request, Stopper, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
 use crate::permissions::is_personal;
-use crate::question::Question;
+use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use queue::Queued;
 
@@ -57,7 +57,7 @@ pub struct RuntimeConfig {
     pub themes: Vec<(String, String)>,
     /// Milliseconds since 1970.
     pub clock: Box<dyn Fn() -> u64>,
-    /// The AI. Without one, the magic bar only says that it is missing.
+    /// The AI. Without one, the agent box only says that it is missing.
     pub brain: Option<Box<dyn Brain>>,
     /// Whether the brain may look at what the person does, to offer suggestions.
     pub ambient: bool,
@@ -88,7 +88,7 @@ pub struct Runtime {
 
     pub(crate) theme: String,
     pub(crate) windows: Windows,
-    /// The app that draws the menu bar. It gets messages, but has no window.
+    /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,
     pub(crate) history: History,
     /// The latest events, oldest first.
@@ -102,9 +102,13 @@ pub struct Runtime {
     pub(crate) questions: VecDeque<Question>,
     /// The windows whose question got a no. They can't ask again until the person uses them.
     pub(crate) refused: BTreeSet<String>,
+    /// What windows may do without asking again.
+    pub(crate) grants: Vec<Grant>,
     pub(crate) harness: Harness,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
+    /// The shell commands that run now, and how to stop them.
+    pub(crate) shells: Vec<(Request, Stopper)>,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -136,8 +140,10 @@ impl Runtime {
             jobs: Jobs::default(),
             questions: VecDeque::new(),
             refused: BTreeSet::new(),
+            grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             running: Vec::new(),
+            shells: Vec::new(),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
@@ -193,6 +199,7 @@ impl Runtime {
             due.into_iter().for_each(|timer| self.enqueue(timer.message, Origin::Timer));
             self.settle_and_show_errors();
         }
+        self.end_old_hints();
         self.drive_agent();
         self.version != version
     }
@@ -220,7 +227,7 @@ impl Runtime {
         self.version
     }
 
-    /// The app in a window or in the menu bar, for example to read its model.
+    /// The app in a window or in the taskbar, for example to read its model.
     pub fn app(&self, window_id: &str) -> Option<&dyn App> {
         if window_id == BAR_ID {
             return self.bar.as_deref();
@@ -269,12 +276,13 @@ impl Runtime {
             self.check_moment(&message.actor)?;
         }
         let code_was_patched = self.runs_agent_code(&message.window_id);
-        let app = self.app_mut(&message.window_id)?;
+        let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
-            Origin::Action => Some(Step::new(&event, app.title(), false)),
-            Origin::Timer => Some(Step::new(&event, app.title(), true)),
+            Origin::Action => Some(Step::new(&event, title, false)),
+            Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
+        let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
         let before = app.snapshot();
         let mut received = message.clone();

@@ -19,6 +19,7 @@
 //! - `update` may change `m` and return nothing.
 //! - The model is plain data that Rust keeps and hands to each call. Anything the app stores in
 //!   a global variable is not saved, not undone and not seen by agents.
+//! - An app that got a new field in `init` finds it in its old windows too.
 //! - Helper functions should be global too, because a patch can't reach a `local` of the file.
 
 use std::collections::BTreeSet;
@@ -37,6 +38,10 @@ pub struct LuaApp {
     source: String,
     patches: Vec<String>,
     script: Script,
+    /// The model of a new window. It says which fields there are.
+    first: Value,
+    /// A field that the app took out of the model is `null` in here. In Lua the two are the same,
+    /// but a field that is not here at all was not known when the model was saved.
     model: Value,
 }
 
@@ -68,6 +73,7 @@ pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
         source: source.into(),
         patches: Vec::new(),
         script,
+        first: model.clone(),
         model,
     })
 }
@@ -82,6 +88,14 @@ pub fn manifest(script: &Script) -> Result<Manifest, OsError> {
         return Err(OsError::Lua("the app needs a table `app = { title = \"...\" }`".into()));
     }
     serde_json::from_value(table).map_err(|error| OsError::Lua(format!("the `app` table: {error}")))
+}
+
+/// Adds the fields that only `from` has, each with the value that `value_of` makes of it.
+fn add_missing(model: &mut Value, from: &Value, value_of: impl Fn(&Value) -> Value) {
+    let (Value::Object(model), Value::Object(from)) = (model, from) else { return };
+    for (name, value) in from {
+        model.entry(name.as_str()).or_insert_with(|| value_of(value));
+    }
 }
 
 impl LuaApp {
@@ -111,6 +125,10 @@ impl LuaApp {
 }
 
 impl App for LuaApp {
+    fn icon(&self) -> IconName {
+        self.info.icon
+    }
+
     fn id(&self) -> &str {
         &self.info.id
     }
@@ -120,7 +138,11 @@ impl App for LuaApp {
     }
 
     fn state_json(&self) -> Value {
-        self.model.clone()
+        let mut model = self.model.clone();
+        if let Value::Object(fields) = &mut model {
+            fields.retain(|_, value| !value.is_null());
+        }
+        model
     }
 
     /// The widgets that are visible now, plus the optional list `app.messages`.
@@ -135,7 +157,8 @@ impl App for LuaApp {
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         match self.script.update_app(&self.model, &msg) {
-            Ok((model, commands)) => {
+            Ok((mut model, commands)) => {
+                add_missing(&mut model, &self.first, |_| Value::Null);
                 self.model = model;
                 commands
             }
@@ -152,6 +175,7 @@ impl App for LuaApp {
             w: 0,
             h: 0,
             modal: false,
+            flush: false,
             children: vec![error_text(&error)],
         })
     }
@@ -166,6 +190,7 @@ impl App for LuaApp {
         manifest(&script)?;
         let model = self.model_for(&script)?;
         script.view(&model, None)?;
+        self.first = script.init()?;
         self.script = script;
         self.patches = patches;
         self.model = model;
@@ -178,10 +203,13 @@ impl App for LuaApp {
 
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
         if state.patches != self.patches {
-            self.script = self.build(&state.patches)?;
+            let script = self.build(&state.patches)?;
+            self.first = script.init()?;
+            self.script = script;
             self.patches = state.patches.clone();
         }
         self.model = state.model.clone();
+        add_missing(&mut self.model, &self.first, Value::clone);
         Ok(())
     }
 
@@ -191,7 +219,7 @@ impl App for LuaApp {
 }
 
 pub fn error_text(error: &OsError) -> UiNode {
-    UiNode::Text { content: error.to_string(), style: TextStyle::Error }
+    UiNode::text(error.to_string(), TextStyle::Error)
 }
 
 /// The names of the messages that the widgets send.

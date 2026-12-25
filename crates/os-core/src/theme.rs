@@ -46,6 +46,10 @@ pub struct Theme {
     pub check: Glyph,
     pub wallpaper: Wallpaper,
     pub scrollbar: ScrollBar,
+    #[serde(default)]
+    pub bar: BarPlace,
+    #[serde(default)]
+    pub terminal: TerminalColors,
 
     // Sizes in pixels
     pub control_h: u8,
@@ -73,6 +77,36 @@ pub enum Look {
     Pixel,
     /// Antialiased corners and outline fonts.
     Smooth,
+}
+
+/// The edge of the screen that the taskbar is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum BarPlace {
+    Top,
+    #[default]
+    Bottom,
+}
+
+/// A terminal is dark in every theme.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TerminalColors {
+    pub bg: Color,
+    pub text: Color,
+    pub prompt: Color,
+    pub error: Color,
+    pub dim: Color,
+}
+
+impl Default for TerminalColors {
+    fn default() -> Self {
+        TerminalColors {
+            bg: Color(0x15171c),
+            text: Color(0xe6e6e6),
+            prompt: Color(0x7ee0b8),
+            error: Color(0xff8a80),
+            dim: Color(0x9aa0aa),
+        }
+    }
 }
 
 /// A blurred shadow in `colors.dark`. `opacity` is in percent, 0 for none.

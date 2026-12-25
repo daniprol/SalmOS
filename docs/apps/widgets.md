@@ -1,6 +1,6 @@
 # Widgets
 
-`view` returns a `Window` with widgets in it. There are 23 of them. The app Showcase has them all in
+`view` returns a `Window` with widgets in it. There are 26 of them. The app Showcase has nearly all in
 one place, and `apps/showcase.lua` is good to copy from.
 
 ![Four pages of the app Showcase](../images/widgets.png)
@@ -40,7 +40,8 @@ The root of every view.
 | :-- | :-- |
 | `title` | Required |
 | `w`, `h` | The size when it opens, in logical pixels. The desktop is at least 640 by 400 at first |
-| `modal` | `true` for a dialog: it dims everything behind it and has no magic bar. ++escape++ presses its button with the id `cancel`, or closes it |
+| `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
+| `modal` | `true` for a dialog: it dims everything behind it. ++escape++ presses its button with the id `cancel`, or closes it |
 
 `id`, `x` and `y` exist as well, but SalmOS decides them.
 
@@ -60,6 +61,10 @@ gets links in it, and how a row of many buttons fits in a narrow window:
 ```lua
 Flow { Text("Read "), Link { id = "help", label = "the guide" }, Text(" first.") }
 ```
+
+### `Grid(cols, { ... })`
+
+Children in rows of `cols`, in cells of the same size that fill the width. `gap` is the space between them.
 
 ### `SplitPane { left, right }`
 
@@ -88,12 +93,13 @@ Sends `msg.index`.
 
 ### `Text(content, style)`
 
-`style` is `"normal"`, `"heading"`, `"dim"`, `"mono"` or `"error"`.
+`style` is `"normal"`, `"heading"`, `"dim"`, `"mono"` or `"error"`. `align = "right"` puts the text at the
+right end of its space, for a number or a short note.
 
 ### `Icon(id, name, label)`
 
 `name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
-`info`, `warning` and `question`. `label` is optional. A click sends the message without fields.
+`info`, `warning`, `question`, `calculator`, `todo` and `clock`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 
@@ -108,34 +114,106 @@ A thin line.
 A picture, for content that no widget can show. `pixels` is a list of `w * h` numbers like
 `0xff8800`, row by row. Agents don't get the pixels, so don't put anything important there.
 
+### `Preview(id, theme, label)`
+
+A small picture of a desktop in another theme, with `label` below. `theme` is the id of the theme. `selected`
+draws a frame around it. A click sends the message without fields, so put the theme into the id:
+
+```lua
+Grid(3, {
+  Preview { id = "theme:win95", theme = "win95", label = "Windows 95" },
+  Preview { id = "theme:dos", theme = "dos", label = "DOS", selected = true },
+})
+```
+
+The picture is always 116 by 64 pixels. The arrow keys move from one preview to the next.
+
 ## Controls
 
 | Widget | Fields | Sends |
 | :-- | :-- | :-- |
-| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
+| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled`. `icon`: a name, as in `Icon`. `tip` | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
-| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
-| `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
+| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
+| `Terminal(id)` | `lines`, `prompt`, `value`, `busy`. See [below](#a-terminal) | `msg.value` with each change, and `msg.submit == true` with ++enter++. For other keys only `msg.key` |
+| `Checkbox(id, label)` | `checked`. `done_style`: when checked, the label is dim and struck through | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line | `msg.index`. Lines count too |
 | `List(id, items)` | `selected_index` | `msg.index`. A double click adds `msg.open == true` |
-| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts | Like `List` |
+| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
 
 The fields in the brackets are required, except `value` of `Input`.
 
 - `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
   dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
+- `tip` is a short text that appears below the button when the mouse rests on it for a moment. A button can
+  have an `icon` and no `label`. Then say in the `tip` what it does.
+- Three more kinds: `accent` has a colored label, as the operators of the calculator. `plain` has no frame,
+  for something that is not often needed. `quiet` shows only while the mouse is in its `Row` or the
+  keyboard is on it, for something that every row of a list can do.
+- A button with an `icon` and without a `label` is for toolbars. More icons are there for them: `plus`,
+  `up`, `undo`, `redo`, `target`, `stop` and `close`. `active = true` shows that something is switched on.
 - ++enter++ presses the first `primary` button of the window, unless the keyboard is on a widget that needs
   the key itself. So give a window at most one.
-- In a window without an input, typing the label of a button presses it. That is how the calculator gets
-  its keys.
+- In a window without an input, typing the label of a button presses it, and ++backspace++ presses the one
+  with the id `back`. That is how the calculator gets its keys.
+- The last column of a `Table` is at the right when it holds only numbers, or when the rows have `icons`.
+  Then the first column takes the free space.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
-  when there is not enough.
+  when there is not enough. A `Grid` with buttons takes the free height too.
+
+## From edge to edge
+
+`flush = true` is for apps that are mostly one list or one page, such as Notes and Files:
+
+```lua
+Window { title = "Letters", w = 440, h = 270, flush = true,
+  Row { gap = 2, Button { id = "new", icon = "plus", tip = "New letter" } },
+  Separator(),
+  SplitPane { ratio = 0.3,
+    List { id = "pick", items = m.names },
+    Input { id = "body", value = m.body, plain = true, rows = 8 },
+  },
+}
+```
+
+- The widgets touch each other and the edges of the window. A `Row` becomes a toolbar, and texts keep a
+  distance to the edge.
+- `List`, `Table`, `Scroll` and a `plain` input have no box. A table with `icons` has no headers there.
+- A `List` at the left of a `SplitPane` is never wider than 130 pixels. What stands beside a `Table` is left
+  out while the window is narrower than 420.
+- Any other widget gets the usual space around it.
+
+### A terminal
+
+`Terminal` shows output and takes commands in one place, in letters of the same width. Give it a window
+of its own: `Window { title = "Build", flush = true, Terminal { ... } }`.
+
+```lua
+Terminal {
+  id = "line", prompt = "$", value = m.draft, busy = m.running,
+  lines = {
+    { text = "$ make", style = "command" },
+    { text = "no rule to make target", style = "error" },
+    { text = "failed with code 2", style = "dim" },
+  },
+}
+```
+
+- `lines` is the output, oldest first. The styles are `"output"`, `"command"`, `"error"` and `"dim"`.
+  Without one it is `"output"`. Long lines go on in the next row. Keep only the last few hundred.
+- `value` is what the person has typed. Store `msg.value` in the model, as with `Input`. When
+  `msg.submit` is true, add the command to `lines` and make `value` empty.
+- `busy` means that a command runs. The prompt is hidden, and the person can already write the next line.
+- `msg.key` is `"up"` or `"down"` for an earlier or a later command, `"clear"` for ++ctrl+l++ and
+  `"stop"` for ++ctrl+c++.
+- The value can have several lines, when a person pasted them. They arrive together, with one ++enter++.
+- When your app reports an error with `cmd.error`, SalmOS puts the **Fix** button behind the last line.
 
 ## What SalmOS adds
 
-SalmOS draws the frame around your window, the magic bar at the bottom, suggestions, errors with
-their **Fix** button, and the permission question. An app can't create the magic bar or the question.
+SalmOS draws the frame around your window, the taskbar with its **Ask** button, the agent box, suggestions,
+errors with their **Fix** button, and the permission question. An app can't create any of these.

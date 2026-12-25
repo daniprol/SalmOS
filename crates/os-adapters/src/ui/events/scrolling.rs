@@ -3,6 +3,7 @@
 use os_core::UiNode;
 
 use super::mouse::Grab;
+use super::terminal::part_of;
 use super::{Controller, Key, Scene, find};
 use crate::ui::hit::{BarPart, scroll_at};
 use crate::ui::layout::{Parts, Placed, ScrollArea};
@@ -13,15 +14,22 @@ const STEP: i32 = 22;
 
 impl Controller {
     /// The layout scrolls an input so that its caret shows. This makes that the starting point
-    /// for whatever happens next. A `Scroll` that shows everything starts again, so that a log
-    /// follows its end after it was cleared.
+    /// for whatever happens next. A `Scroll` or a terminal that shows everything starts again, so
+    /// that a log follows its end after it was cleared.
     pub(super) fn remember_scroll(&mut self, scene: Scene) {
-        let shows_all =
-            |placed: &&Placed| matches!(&placed.parts, Parts::Scroll(area) if area.max == 0);
+        let shows_all = |placed: &&Placed| match &placed.parts {
+            Parts::Scroll(area) => area.max == 0,
+            Parts::Terminal(part) => part.scroll.is_none(),
+            _ => false,
+        };
         for placed in scene.layout.all().filter(shows_all) {
             self.view.scroll.remove(&find::placed_key(placed));
         }
         let Some(focus) = &self.view.focus else { return };
+        // A terminal follows its end until somebody scrolls.
+        if part_of(scene, focus).is_some() {
+            return;
+        }
         let area = area_of(scene, focus);
         if let Some(area) = area.filter(|area| area.max > 0) {
             self.view.scroll.insert(focus.clone(), area.offset);
@@ -37,7 +45,7 @@ impl Controller {
         }
     }
 
-    /// Scrolls as far as there is something to see. A `Scroll` at its end stays there when its
+    /// Scrolls as far as there is something to see. A `Scroll` or a terminal at its end stays there when its
     /// content grows.
     pub(super) fn scroll_to(&mut self, key: WidgetKey, offset: i32, scene: Scene) {
         let Some(placed) = find::placed(scene.layout, &key) else { return };
@@ -45,7 +53,8 @@ impl Controller {
         if self.view.focus.as_ref() == Some(&key) {
             self.view.caret.scrolled_away = true;
         }
-        let follows = matches!(placed.parts, Parts::Scroll(_)) && offset >= area.max;
+        let follows =
+            matches!(placed.parts, Parts::Scroll(_) | Parts::Terminal(_)) && offset >= area.max;
         let offset = if follows { SCROLL_END } else { offset.clamp(0, area.max) };
         self.view.scroll.insert(key, offset);
     }

@@ -5,7 +5,16 @@ use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
     let (id, title) = (String::new(), title.into());
-    UiNode::Window { id, title, x: 0, y: 0, w, h, modal: false, children }
+    UiNode::Window { id, title, x: 0, y: 0, w, h, modal: false, flush: false, children }
+}
+
+/// A window from edge to edge, without space around its content.
+pub fn page(title: &str, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
+    let mut page = window(title, w, h, children);
+    if let UiNode::Window { flush, .. } = &mut page {
+        *flush = true;
+    }
+    page
 }
 
 pub fn row(children: Vec<UiNode>) -> UiNode {
@@ -24,18 +33,13 @@ pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
     UiNode::Scroll { id: id.into(), follow: false, children }
 }
 
-/// Shows its end first, for output that grows.
-pub fn log(id: &str, children: Vec<UiNode>) -> UiNode {
-    UiNode::Scroll { id: id.into(), follow: true, children }
-}
-
 pub fn tabs(labels: &[&str], selected_index: usize, children: Vec<UiNode>) -> UiNode {
     let labels = labels.iter().map(|label| label.to_string()).collect();
     UiNode::Tabs { id: "tab".into(), labels, selected_index, children }
 }
 
 pub fn text(content: impl Into<String>, style: TextStyle) -> UiNode {
-    UiNode::Text { content: content.into(), style }
+    UiNode::text(content, style)
 }
 
 pub fn dim(content: impl Into<String>) -> UiNode {
@@ -43,21 +47,24 @@ pub fn dim(content: impl Into<String>) -> UiNode {
 }
 
 pub fn input(id: &str, value: &str, placeholder: &str) -> UiNode {
-    let (value, placeholder) = (value.into(), placeholder.into());
-    UiNode::Input { id: id.into(), value, placeholder, rows: 1 }
+    UiNode::input(id, value, placeholder)
 }
 
 pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
-    any_button(id, label, ButtonKind::Normal, enabled)
+    let mut button = UiNode::button(id, label, ButtonKind::Normal);
+    if let UiNode::Button { disabled, .. } = &mut button {
+        *disabled = !enabled;
+    }
+    button
 }
 
 /// The button that Enter would press.
 pub fn main_button(id: &str, label: &str, enabled: bool) -> UiNode {
-    any_button(id, label, ButtonKind::Primary, enabled)
-}
-
-fn any_button(id: &str, label: &str, kind: ButtonKind, enabled: bool) -> UiNode {
-    UiNode::Button { id: id.into(), label: label.into(), kind, disabled: !enabled }
+    let mut button = button(id, label, enabled);
+    if let UiNode::Button { kind, .. } = &mut button {
+        *kind = ButtonKind::Primary;
+    }
+    button
 }
 
 /// A message to this window. `os.` messages control the desktop.

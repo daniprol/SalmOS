@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use os_core::{Desktop, OsError};
 use softbuffer::{Context, Surface};
@@ -14,6 +14,7 @@ use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Window, WindowId};
 
 use super::{UiEvent, WindowOptions, input, pixels, screen_error};
+use crate::ui::canvas::previews::Previews;
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Canvas, Hit, Themes, hit, layout_desktop, paint};
 
@@ -34,6 +35,8 @@ pub struct Screen<F> {
     opened_at: Instant,
     next_tick: Instant,
     shown: Option<Shown>,
+    /// The minute that the clock shows.
+    minute: u64,
     pub result: Result<(), OsError>,
 }
 
@@ -68,6 +71,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
             opened_at: Instant::now(),
             next_tick: Instant::now(),
             shown: None,
+            minute: 0,
             result: Ok(()),
         }
     }
@@ -89,7 +93,9 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let context = Context::new(window.clone()).map_err(screen_error)?;
         let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
         let size = window.inner_size();
-        Ok(Shown { window, surface, scale, size, canvas: Canvas::with_scale(0, 0, scale) })
+        let mut canvas = Canvas::with_scale(0, 0, scale);
+        canvas.previews = Previews::new(self.themes.all());
+        Ok(Shown { window, surface, scale, size, canvas })
     }
 
     /// Ends the program's main loop when something can't go on.
@@ -124,10 +130,22 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         if self.shown.is_none() {
             return Ok(());
         }
-        if self.controller.is_waiting() {
+        if self.look_at_clock() || self.controller.is_waiting() {
             self.request_redraw();
         }
         self.tell(UiEvent::Tick)
+    }
+
+    /// Returns whether the clock in the taskbar has to change.
+    fn look_at_clock(&mut self) -> bool {
+        let since_1970 = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let minute = since_1970.as_secs() / 60;
+        if minute == self.minute {
+            return false;
+        }
+        self.minute = minute;
+        self.controller.view.clock = (self.options.clock)();
+        true
     }
 
     fn request_redraw(&self) {
@@ -171,7 +189,9 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let size = (NonZeroU32::new(shown.size.width), NonZeroU32::new(shown.size.height));
         let (Some(width), Some(height)) = size else { return Ok(()) };
         if (shown.canvas.width, shown.canvas.height) != (w, h) {
+            let previews = std::mem::take(&mut shown.canvas.previews);
             shown.canvas = Canvas::with_scale(w, h, shown.scale);
+            shown.canvas.previews = previews;
         }
         let desktop = self.controller.follow(&self.desktop, now_ms);
         let theme = self.themes.find(&desktop.theme);
@@ -259,13 +279,17 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> ApplicationHandler f
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_tick));
+        // A tip that is due does not wait for the next tick.
+        let tip = self.controller.tip_due_ms().filter(|due| *due > self.now_ms());
+        let tip = tip.map(|due| self.opened_at + Duration::from_millis(due));
+        let next = tip.map_or(self.next_tick, |tip| tip.min(self.next_tick));
+        event_loop.set_control_flow(ControlFlow::WaitUntil(next));
     }
 }
 
 fn cursor_for(hit: Option<Hit>) -> CursorIcon {
     match hit {
-        Some(Hit::Input { .. }) => CursorIcon::Text,
+        Some(Hit::Input { .. } | Hit::Terminal { .. }) => CursorIcon::Text,
         Some(Hit::ResizeCorner { .. }) => CursorIcon::NwseResize,
         _ => CursorIcon::Default,
     }

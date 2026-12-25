@@ -1,12 +1,11 @@
 //! Decides where a key goes: to the question, the open menu, a shortcut, a text or a widget.
 
-use os_core::ui::ASK_THE_AGENT;
 use os_core::{Interaction, Message, UiNode};
 use serde_json::json;
 
 use super::{Controller, Key, Mods, Scene, find, message, os_message};
-use crate::ui::layout::{ALLOW, Placed, Popup};
-use crate::ui::view_state::{DESKTOP, MAGIC_BAR, WidgetKey};
+use crate::ui::layout::{ALLOW, ALWAYS, DENY, Placed, Popup};
+use crate::ui::view_state::{DESKTOP, WidgetKey};
 
 /// A question ignores answers for this long, so that nobody answers one that they had no time
 /// to see: they were typing, or clicking on what was there before.
@@ -26,12 +25,16 @@ impl Controller {
         if let Some(messages) = self.shortcut(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.terminal_key(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.text_key(key, mods, scene) {
             return messages;
         }
         let message = match key {
             Key::Tab => self.tab(mods.shift, scene),
             Key::Escape => self.escape(scene),
+            Key::Backspace => self.press_back(scene),
             _ => self.widget_key(key, scene),
         };
         message.into_iter().collect()
@@ -53,10 +56,6 @@ impl Controller {
         if !is_space {
             return self.stray_text(text, scene);
         }
-        if let Some(pointed) = self.view.pointed.clone() {
-            self.focus_magic_bar(&pointed.window, scene.desktop);
-            return Vec::new();
-        }
         let focus = self.view.focus.clone();
         focus.and_then(|key| self.activate(&key, scene)).into_iter().collect()
     }
@@ -65,17 +64,14 @@ impl Controller {
     fn shortcut(&mut self, key: Key, mods: Mods, scene: Scene) -> Option<Vec<Message>> {
         let front = scene.desktop.focused.as_deref();
         let message = match key {
-            Key::Char('z' | 'y') if mods.ctrl && self.undo_draft(scene.desktop) => None,
+            Key::Char('z' | 'y') if mods.ctrl && self.undo_draft() => None,
             Key::Char('z') if mods.ctrl && !mods.shift => {
                 Some(os_message(DESKTOP, "os.undo", json!({})))
             }
             Key::Char('z' | 'y') if mods.ctrl => Some(os_message(DESKTOP, "os.redo", json!({}))),
             Key::Char('w') if mods.ctrl => front.map(|id| os_message(id, "os.close", json!({}))),
             Key::Char('k') if mods.ctrl => {
-                let in_front = front.map(|window| WidgetKey::new(window, MAGIC_BAR));
-                let in_front = in_front.filter(|bar| find::node(scene.desktop, bar).is_some());
-                let bar = in_front.filter(|_| !mods.shift);
-                self.focus_on(bar.unwrap_or_else(WidgetKey::desktop_bar));
+                self.toggle_box(scene.desktop);
                 None
             }
             Key::F6 => next_window(scene),
@@ -92,23 +88,30 @@ impl Controller {
     /// The keyboard is on Deny until the person moves it.
     fn question_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
         let question = self.question.as_ref()?.id.clone();
-        let is_on_allow = self.view.is_focused(&question, ALLOW);
-        match key {
-            Key::Tab | Key::Left | Key::Right => {
-                self.view.focus = (!is_on_allow).then(|| WidgetKey::new(question, ALLOW));
-                None
-            }
-            Key::Enter => self.answer(is_on_allow, scene),
-            Key::Escape => self.answer(false, scene),
-            _ => None,
-        }
+        let has_lasting = scene.layout.find(&question, ALWAYS).is_some();
+        let answers = if has_lasting { &[DENY, ALLOW, ALWAYS][..] } else { &[DENY, ALLOW] };
+        let is_focused = |answer: &&str| self.view.is_focused(&question, answer);
+        let at = answers.iter().position(is_focused).unwrap_or(0);
+        let next = match key {
+            Key::Tab | Key::Right | Key::Down => (at + 1) % answers.len(),
+            Key::Left | Key::Up => (at + answers.len() - 1) % answers.len(),
+            Key::Enter => return self.answer(answers[at], scene),
+            Key::Escape => return self.answer(DENY, scene),
+            _ => return None,
+        };
+        self.view.focus = Some(WidgetKey::new(question, answers[next]));
+        None
     }
 
     /// Answers the question on the screen, unless it has only just appeared.
-    pub(super) fn answer(&self, allow: bool, scene: Scene) -> Option<Message> {
+    pub(super) fn answer(&self, answer: &str, scene: Scene) -> Option<Message> {
         let question = self.question.as_ref().filter(|_| self.can_answer(scene))?;
-        let msg_type = if allow { "os.permit" } else { "os.deny" };
-        Some(os_message(DESKTOP, msg_type, json!({ "arg": question.id })))
+        let msg_type = if answer == DENY { "os.deny" } else { "os.permit" };
+        let mut payload = json!({ "arg": question.id });
+        if answer == ALWAYS {
+            payload["always"] = true.into();
+        }
+        Some(os_message(DESKTOP, msg_type, payload))
     }
 
     /// Never on a guest's screen, where the question has no id.
@@ -130,11 +133,7 @@ impl Controller {
 
     /// An item of the open menu or select was chosen.
     pub(super) fn choose(&mut self, popup: &Popup, index: usize, scene: Scene) -> Option<Message> {
-        let item = popup.items.get(index)?;
-        if popup.owner.window.is_empty() && item.label == ASK_THE_AGENT {
-            self.focus_on(WidgetKey::desktop_bar());
-            return None;
-        }
+        popup.items.get(index)?;
         Some(message(scene.desktop, &popup.owner, Interaction::Pick(index)))
     }
 

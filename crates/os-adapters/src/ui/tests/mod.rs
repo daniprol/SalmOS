@@ -5,13 +5,16 @@ use os_core::{Desktop, Renderer, Theme, UiNode};
 use serde_json::{Value, json};
 
 use crate::ui::hit::BarPart;
-use crate::ui::layout::{Parts, Placed};
+use crate::ui::layout::{ALLOW, DENY, Parts, Placed};
 use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
+mod flush;
 mod nasty;
+mod previews;
 mod scale;
 mod space;
+mod terminal;
 
 const W: i32 = 400;
 const H: i32 = 300;
@@ -54,8 +57,7 @@ fn notes() -> UiNode {
             { "type": "row", "children": [
                 { "type": "button", "id": "save", "label": "Save" },
                 { "type": "text", "content": "Saved" }
-            ] },
-            { "type": "magic_bar", "value": "", "hint": "Ask", "busy": false }
+            ] }
         ]),
     )
 }
@@ -70,13 +72,12 @@ fn a_window_is_laid_out_to_the_pixel() {
     let desktop = desktop_with(vec![notes()]);
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
     let rect = |widget: &str| layout.find("notes", widget).unwrap().rect;
-    // Frame 3, title bar 14, menu bar 15, padding 6, gap 5, magic bar 23.
-    assert_eq!(rect("notes"), Rect::new(40, 30, 220, 3 + 14 + 15 + 6 + 68 + 6 + 23 + 3));
+    // Frame 3, title bar 14, menu bar 15, padding 6, gap 5.
+    assert_eq!(rect("notes"), Rect::new(40, 30, 220, 3 + 14 + 15 + 6 + 68 + 6 + 3));
     assert_eq!(rect("file"), Rect::new(45, 47, 32, 15));
     assert_eq!(rect("title"), Rect::new(49, 68, 202, 16));
     assert_eq!(rect("tags"), Rect::new(49, 89, 202, 26));
     assert_eq!(rect("save"), Rect::new(49, 120, 42, 16));
-    assert_eq!(rect(MAGIC_BAR), Rect::new(43, 142, 214, 23));
 }
 
 #[test]
@@ -122,7 +123,7 @@ fn every_part_of_a_window_can_be_hit() {
         hit(&layout, 250, 38),
         Some(Hit::TitleButton { window: window(), action: WindowAction::Close })
     );
-    assert_eq!(hit(&layout, 258, 166), Some(Hit::ResizeCorner { window: window() }));
+    assert_eq!(hit(&layout, 258, 143), Some(Hit::ResizeCorner { window: window() }));
     assert_eq!(hit(&layout, 46, 100), Some(Hit::Window { window: window() }));
     assert_eq!(hit(&layout, 300, 250), None);
     assert_eq!(widget_at(&layout, 60, 106), Some(key("notes", "tags")));
@@ -217,8 +218,8 @@ fn the_permission_question_blocks_everything_but_its_answers() {
         let view = ViewState { open: Some(key("w", "none")), ..ViewState::default() };
         let layout = layout_desktop(&desktop, theme, &view, W, H);
         let answer = |id: &str| hit_center(&layout, layout.find("q", id).unwrap());
-        assert_eq!(answer("deny"), Some(Hit::Answer { allow: false }));
-        assert_eq!(answer("allow"), Some(Hit::Answer { allow: true }));
+        assert_eq!(answer("deny"), Some(Hit::Answer(DENY)));
+        assert_eq!(answer("allow"), Some(Hit::Answer(ALLOW)));
         assert_eq!(hit(&layout, 5, 5), Some(Hit::Blocked));
         assert_eq!(hit_center(&layout, &layout.permission[0]), Some(Hit::Blocked));
     }
@@ -344,9 +345,9 @@ fn a_small_window_as_text() {
       | |                                | |
       | [Save]  Saved                      |
       |                                    |
-      | * Ask____________________________> |
-      |                                    |
       +====================================+
+
+                                      [Ask]
 ";
     assert_eq!(renderer.ascii().trim_matches('\n'), expected.trim_matches('\n'));
 }
@@ -368,7 +369,6 @@ window #notes "notes" 40,30 220x0 focused
    >1 home
   button #save "Save"
   text "Saved"
-  magic_bar ""
 "##;
     assert_eq!(renderer.tree(), expected);
 }

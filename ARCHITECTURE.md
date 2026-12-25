@@ -33,7 +33,7 @@ person, agent, remote viewer, timer
         │         undo history                                               │
         └──────────────────── result, as another Message ◄───────────────────┘
 
-    app.view() ──► OS adds hints, errors and the magic bar ──► Desktop ──► screen, text, network
+    app.view() ──► OS adds suggestions and errors ──► Desktop ──► screen, text, network
 ```
 
 1. Everything that happens is a `Message` on the event bus, including moving a window (`os.move`).
@@ -54,7 +54,8 @@ person, agent, remote viewer, timer
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
   `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an error.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
-  each closed window is one entry in the history. System apps such as Files and Settings record only
+  each closed window is one entry in the history. A timer right after a change of its window
+  belongs to that change, so an app that saves by itself adds no steps. System apps such as Files and Settings record only
   changes to their code, so that looking around is never a step to undo. The next start still brings
   back the open folder and the lines of the terminal. What a shell command did can't be undone.
 - **Only the person ends the undone future.** After an undo, timers and agents change nothing that

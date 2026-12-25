@@ -48,7 +48,7 @@ pub struct AgentRequest {
     pub history: Vec<(ToolCall, ToolResult)>,
 }
 
-/// The six tools.
+/// The seven tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case")]
 pub enum ToolCall {
@@ -87,6 +87,10 @@ pub enum ToolCall {
         msg_type: String,
         #[serde(default)]
         payload: Value,
+    },
+    /// Says something to the person. As the last call of an answer it ends the request.
+    Reply {
+        text: String,
     },
 }
 

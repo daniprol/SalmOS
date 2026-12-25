@@ -3,6 +3,7 @@
 //!
 //! - [`input`]: reads stdin on its own thread and decides what each line is.
 //! - [`commands`]: what the commands do.
+//! - [`hands`]: the commands that use the keyboard and the mouse.
 //! - [`film`]: pictures of a whole session.
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
@@ -10,6 +11,7 @@
 
 mod commands;
 mod film;
+mod hands;
 mod input;
 
 use std::io::{IsTerminal, Write};
@@ -108,7 +110,7 @@ impl Headless {
         let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
         let mut runtime = start::start_runtime(options, &themes, brain)?;
         let (width, height) = start::DESKTOP_SIZE;
-        runtime.set_screen(width, height);
+        start::fit_to_screen(&mut runtime, &themes, (width, height));
         let json_lines = options.brain == BrainChoice::Stdio;
         // Whoever answers as the model also types the commands, so they are not the person.
         let is_guest = json_lines && !options.allow_permit;
@@ -151,6 +153,7 @@ impl Headless {
     fn settle(&mut self) -> Result<(), OsError> {
         loop {
             let is_idle = self.runtime.run_until_idle(NEWS);
+            start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
             if let Some(film) = &mut self.film {
                 film.look(&mut self.runtime, &mut self.renderer)?;
             }
@@ -158,6 +161,7 @@ impl Headless {
             if is_idle && !got_messages {
                 return Ok(());
             }
+            self.renderer.pass(NEWS);
         }
     }
 

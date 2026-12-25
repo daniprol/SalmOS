@@ -21,7 +21,7 @@ one JSON object:
 
 | Line from SalmOS | Your answer, on one line |
 | :-- | :-- |
-| `{"id":1,"tier":"architect","request":{...}}` | `{"id":1,"tools":[...]}`, with an empty list when the task is done. Or `{"id":1,"error":"..."}` to give up |
+| `{"id":1,"tier":"architect","request":{...}}` | `{"id":1,"tools":[...]}`, with `reply` or an empty list when the task is done. Or `{"id":1,"error":"..."}` to give up |
 | `{"id":2,"tier":"bouncer","event":{...},"state":{...}}` | `{"id":2,"decision":"IGNORE"}`, or a suggestion |
 | `{"id":2,"error":"..."}` | The answer again. This one could not be read, and the text says why |
 | `{"output":"..."}` | None. This is what a command printed |

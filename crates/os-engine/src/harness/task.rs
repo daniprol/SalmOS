@@ -4,18 +4,19 @@
 //! 2. `think` shows the brain the live window and what the agent did so far.
 //! 3. The brain answers with tool calls. They run one by one, and a call that a person has to
 //!    allow waits for the answer.
-//! 4. Back to 2, until the brain answers without calls.
+//! 4. Back to 2, until the brain answers without calls, or with a reply as the last one.
 //!
 //! Nothing here waits. [`Runtime::drive_agent`] goes as far as possible and is called again
 //! after every message and every finished job.
 
 use std::collections::VecDeque;
 
+use os_core::ui::Outcome;
 use os_core::{AgentRequest, JournalStep, OsError, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::tools::Ran;
-use super::{AgentPrompt, Harness, cut};
+use super::{AgentPrompt, Harness};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::jobs::JobResult;
 use crate::lua::local_time;
@@ -37,6 +38,8 @@ pub(super) struct Task {
     history: Vec<(ToolCall, ToolResult)>,
     earlier: usize,
     turns: usize,
+    /// The position in the history when the agent began.
+    from: usize,
     /// The calls of the latest answer that did not run yet.
     calls: VecDeque<ToolCall>,
     waiting_for: Wait,
@@ -55,7 +58,7 @@ enum Wait {
 }
 
 impl Runtime {
-    /// Asks the agent something. When there is no brain, the window says so.
+    /// Asks the agent something. When there is no brain, the answer says so.
     pub(crate) fn ask_agent(&mut self, mut prompt: AgentPrompt) -> Result<(), OsError> {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
@@ -65,7 +68,8 @@ impl Runtime {
             self.windows.find_mut(&window_id)?;
         }
         if self.harness.brain.is_none() {
-            self.show_error(&window_id, NO_BRAIN.into());
+            let id = format!("task-{}", self.next_id());
+            self.add_exchange(&id, &prompt, Outcome::Failed(NO_BRAIN.into()));
             return Ok(());
         }
         // An app that asks again and again must not fill the queue.
@@ -73,17 +77,19 @@ impl Runtime {
             return Ok(());
         }
         let id = format!("task-{}-{}", self.last_seq(), self.next_id());
+        self.add_exchange(&id, &prompt, Outcome::Waiting);
         self.harness.tasks.push_back(Task {
             id,
             prompt,
             history: Vec::new(),
             earlier: 0,
             turns: 0,
+            from: 0,
             calls: VecDeque::new(),
             waiting_for: Wait::Nothing,
         });
         self.history.go_on();
-        self.tasks_changed(&window_id);
+        self.tasks_changed();
         Ok(())
     }
 
@@ -140,10 +146,12 @@ impl Runtime {
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
             task.earlier = task.history.len();
+            task.from = self.history.position();
         }
         task.turns += 1;
         task.waiting_for = Wait::Brain;
         let (task_id, history) = (task.id.clone(), task.history.clone());
+        self.change_exchange(&task_id, |exchange| exchange.outcome = Outcome::Working);
         let look = self.look_at(&window_id)?;
         let request = AgentRequest {
             task_id: task_id.clone(),
@@ -230,35 +238,49 @@ impl Runtime {
             task.history.push((step.call.clone(), result.clone()));
             task.waiting_for = Wait::Nothing;
         }
+        self.show_step(&step.task_id, &step.call, &result);
+        let said = match &step.call {
+            ToolCall::Reply { text } if result.ok => Some(text.trim().to_string()),
+            _ => None,
+        };
+        let task_id = step.task_id.clone();
         let stored = self.store.put_step(&JournalStep { result: Some(result), ..step });
         if !is_current {
             return;
         }
         if let Err(error) = stored {
-            self.end_task(Some(error.to_string()));
+            return self.end_task(Some(error.to_string()));
+        }
+        if let Some(said) = said {
+            self.change_exchange(&task_id, |exchange| exchange.reply = said);
+            if self.harness.tasks.front().is_some_and(|task| task.calls.is_empty()) {
+                self.end_task(None);
+            }
         } else if failed && let Some((_, skipped)) = self.next_step() {
             self.finish_step(skipped, ToolResult::error(SKIPPED));
         }
     }
 
-    /// Ends the first task. A failure is shown on its window, with the request in it, so that
-    /// the `[Fix]` button can try again. Success needs no words: the person sees it.
+    /// Ends the first task.
     fn end_task(&mut self, failure: Option<String>) {
         let Some(task) = self.harness.tasks.pop_front() else { return };
-        let window_id = task.prompt.window_id.clone();
-        if let Some(reason) = failure {
-            let request = cut(&task.prompt.prompt, 120);
-            let text = format!("The agent could not finish \"{request}\": {reason}");
-            self.show_error(&window_id, text);
-        }
+        let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
+        self.change_exchange(&task.id, |exchange| exchange.outcome = outcome);
+        self.harness.last_task = Some((task.id.clone(), task.from));
         self.harness.remember(task);
-        self.tasks_changed(&window_id);
+        self.tasks_changed();
     }
 
     /// Stops the agent's work for a window, also what is still in the queue. A shell command
     /// that is running already ends on its own, and nobody hears about it.
     pub(crate) fn cancel_tasks(&mut self, window_id: &str) {
-        let running = self.harness.tasks.pop_front_if(|task| task.prompt.window_id == window_id);
+        let is_for_it = |task: &Task| task.prompt.window_id == window_id;
+        let ids = self.harness.tasks.iter().filter(|task| is_for_it(task));
+        let ids: Vec<String> = ids.map(|task| task.id.clone()).collect();
+        let running = self.harness.tasks.pop_front_if(|task| is_for_it(task));
+        if let Some(task) = running.as_ref().filter(|task| task.turns > 0) {
+            self.harness.last_task = Some((task.id.clone(), task.from));
+        }
         let stopped = match running.map(|task| task.waiting_for) {
             Some(Wait::Result { ticket, step }) => {
                 self.questions.retain(|question| question.request.ticket != Some(ticket));
@@ -275,8 +297,11 @@ impl Runtime {
         if let Some(step) = stopped {
             self.finish_step(step, ToolResult::error("the person stopped the agent"));
         }
-        self.harness.tasks.retain(|task| task.prompt.window_id != window_id);
-        self.tasks_changed(window_id);
+        self.harness.tasks.retain(|task| !is_for_it(task));
+        for id in ids {
+            self.change_exchange(&id, |exchange| exchange.outcome = Outcome::Stopped);
+        }
+        self.tasks_changed();
     }
 
     /// A window was closed.
@@ -286,26 +311,26 @@ impl Runtime {
         self.harness.noticed.take_if(|(_, event)| event.message.window_id == window_id);
     }
 
+    /// The id of the task that the agent works on.
+    pub(crate) fn current_task(&self) -> Option<String> {
+        self.harness.tasks.front().map(|task| task.id.clone())
+    }
+
     /// Whether anybody answers when a person asks.
     pub(crate) fn has_agent(&self) -> bool {
         self.harness.brain.is_some()
     }
 
-    /// The request about the whole desktop that the agent works on.
-    pub(crate) fn desktop_task(&self) -> Option<String> {
-        let mut tasks = self.harness.tasks.iter();
-        let task = tasks.find(|task| task.prompt.window_id == DESKTOP_ID)?;
-        Some(task.prompt.prompt.clone())
+    /// Who that is, for people.
+    pub(crate) fn brain_name(&self) -> Option<String> {
+        self.harness.brain_name.clone()
     }
 
-    /// Updates the magic bar, and what a restart has to know.
-    fn tasks_changed(&mut self, window_id: &str) {
-        let next = self.harness.tasks.iter().find(|task| task.prompt.window_id == window_id);
-        let prompt = next.map(|task| task.prompt.prompt.clone());
-        self.set_busy(window_id, prompt);
+    /// Remembers what a restart has to know.
+    fn tasks_changed(&mut self) {
         self.version += 1;
         if let Err(error) = self.save_tasks() {
-            self.show_error(window_id, error.to_string());
+            self.show_error("", error.to_string());
         }
     }
 }

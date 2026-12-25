@@ -3,14 +3,15 @@
 use os_core::theme::{Frame, Glyph, TitleButtons, WindowAction};
 use os_core::{Theme, UiNode};
 
-use super::fit::{heights, total};
 use super::scroll::ScrollArea;
-use super::size::{bar_height, is_menu_bar, natural_size};
+use super::size::{is_menu_bar, natural_size};
+use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::font::{Face, shorten, text_width};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
 
 const GRIP: i32 = 9;
+const DISMISS_ERROR: &str = "os.dismiss_error";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowPart {
@@ -135,26 +136,49 @@ pub fn content_top(theme: &Theme) -> i32 {
     border + i32::from(theme.title.h) + below_title
 }
 
-/// The menu bar at the top, the content in the middle, and the magic bar at the bottom.
-pub fn split_content(children: &[UiNode]) -> (Option<&UiNode>, &[UiNode], Option<&UiNode>) {
-    let (menu_bar, rest) = match children {
-        [first, rest @ ..] if is_menu_bar(first) => (Some(first), rest),
-        _ => (None, children),
-    };
-    match rest {
-        [middle @ .., last @ UiNode::MagicBar { .. }] => (menu_bar, middle, Some(last)),
-        _ => (menu_bar, rest, None),
-    }
+/// The parts of a window's content that have a place of their own.
+pub struct WindowContent<'a> {
+    pub menu_bar: Option<&'a UiNode>,
+    pub children: &'a [UiNode],
+    /// What went wrong. The OS puts it below the content.
+    pub error: Option<&'a UiNode>,
+    /// It hangs at the corner of the window.
+    pub suggestion: Option<&'a UiNode>,
 }
 
-/// The height that a window needs to show all of its content.
-pub fn window_height(window: &UiNode, width: i32, theme: &Theme) -> i32 {
-    let UiNode::Window { children, .. } = window else { return 0 };
-    let (menu_bar, content, magic_bar) = split_content(children);
-    let (border, pad) = (i32::from(theme.border), i32::from(theme.pad));
-    let menu_h = if menu_bar.is_some() { bar_height(theme) } else { 0 };
-    let magic_h = magic_bar.map_or(0, |bar| natural_size(bar, width, theme).h);
-    let content_h =
-        total(&heights(content, width - (border + pad) * 2, theme), i32::from(theme.gap));
-    content_top(theme) + menu_h + pad + content_h + pad + magic_h + border
+pub fn split_content(mut children: &[UiNode]) -> WindowContent<'_> {
+    let (mut menu_bar, mut error, mut suggestion) = (None, None, None);
+    if let [first, rest @ ..] = children
+        && is_menu_bar(first)
+    {
+        (menu_bar, children) = (Some(first), rest);
+    }
+    if let [rest @ .., last] = children
+        && last.id() == Some(ACCEPT_SUGGESTION)
+    {
+        (suggestion, children) = (Some(last), rest);
+    }
+    if let [rest @ .., last] = children
+        && is_error_line(last)
+    {
+        (error, children) = (Some(last), rest);
+    }
+    WindowContent { menu_bar, children, error, suggestion }
+}
+
+/// The row that the OS adds when something went wrong.
+fn is_error_line(node: &UiNode) -> bool {
+    let children = node.children();
+    children.last().is_some_and(|last| last.id() == Some(DISMISS_ERROR))
+}
+
+/// The height of the error below the content, with the space around it. 0 without one.
+pub fn error_height(error: Option<&UiNode>, width: i32, theme: &Theme) -> i32 {
+    let text_w = width - error_inset(theme) * 2;
+    error.map_or(0, |error| natural_size(error, text_w, theme).h + 5)
+}
+
+/// The space on both sides of the error.
+pub fn error_inset(theme: &Theme) -> i32 {
+    i32::from(theme.pad).max(4)
 }

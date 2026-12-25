@@ -5,10 +5,12 @@ use std::ops::Range;
 use os_core::theme::Primary;
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
+use super::content::window_height;
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
+use super::grid::grid_cell;
+use super::preview::preview_size;
 use super::slider::SLIDER_H;
-use super::window::window_height;
 use crate::ui::font::{Face, text_width, wrap};
 use crate::ui::rect::Rect;
 use crate::ui::themes::is_smooth;
@@ -16,6 +18,10 @@ use crate::ui::themes::is_smooth;
 /// Pictures and gaps larger than this are mistakes.
 const MAX_PICTURE: u32 = 4096;
 const MAX_GAP: u16 = 256;
+/// Buttons with a picture instead of a label.
+const ICON_BUTTON_W: i32 = 20;
+/// Beside the label of a button without a frame.
+pub const PLAIN_MARGIN: i32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
@@ -43,6 +49,7 @@ pub fn is_wide(node: &UiNode) -> bool {
         | UiNode::Menu { .. }
         | UiNode::Icon { .. }
         | UiNode::BitmapBox { .. }
+        | UiNode::Preview { .. }
         | UiNode::Permission { .. } => false,
         _ => true,
     }
@@ -54,11 +61,16 @@ pub fn is_tall(node: &UiNode) -> bool {
         UiNode::List { .. }
         | UiNode::Table { .. }
         | UiNode::Scroll { .. }
-        | UiNode::SplitPane { .. } => true,
+        | UiNode::SplitPane { .. }
+        | UiNode::Terminal { .. } => true,
         UiNode::Input { rows, .. } => *rows > 1,
         UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
         | UiNode::Tabs { children, .. } => children.iter().any(is_tall),
+        // A keypad grows with its window. Pictures keep their size.
+        UiNode::Grid { children, .. } => {
+            children.iter().any(|child| is_tall(child) || matches!(child, UiNode::Button { .. }))
+        }
         _ => false,
     }
 }
@@ -106,11 +118,6 @@ pub fn tab_key_width(theme: &Theme) -> i32 {
     text_width(key_face(theme), "Tab") + if is_smooth(theme) { 3 } else { 2 }
 }
 
-/// Rounded windows need more air around the magic bar.
-pub fn magic_bar_pad(theme: &Theme) -> i32 {
-    if is_smooth(theme) { 6 } else { 0 }
-}
-
 /// Where the content of a `Group` starts. Smooth themes have the label above the frame.
 pub fn group_top(theme: &Theme) -> i32 {
     12 + if is_smooth(theme) { i32::from(theme.pad) + 2 } else { 0 }
@@ -152,7 +159,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
     let full_width = |h| Size { w: width, h };
     let stacked = |children, width| total(&heights(children, width, theme), i32::from(theme.gap));
     match node {
-        UiNode::Text { content, style } => {
+        UiNode::Text { content, style, .. } => {
             let (_, scale) = text_look(theme, *style);
             let lines = text_lines(theme, content, *style, width).len() as i32;
             // Without the space below the last line.
@@ -163,9 +170,13 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let flowed = flow(std::slice::from_ref(node), width, theme);
             Size { w: flowed.width, h: flowed.height }
         }
+        UiNode::Button { label, icon: Some(_), .. } if label.is_empty() => {
+            Size { w: ICON_BUTTON_W, h: control_h }
+        }
         UiNode::Button { label, kind, .. } => {
             let label_w = text_width(face, label);
             match kind {
+                ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
                 ButtonKind::Fix => Size { w: label_w + 11, h: 13 },
                 ButtonKind::Ghost => Size { w: label_w + 18 + tab_key_width(theme), h: control_h },
                 _ => {
@@ -175,7 +186,11 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
                 }
             }
         }
-        UiNode::Input { rows, .. } if *rows > 1 => full_width(i32::from(*rows) * line_h + 7),
+        UiNode::Input { rows, style, .. } if *rows > 1 => {
+            full_width(i32::from(*rows) * line_h * text_look(theme, *style).1 + 7)
+        }
+        // Room for the larger letters.
+        UiNode::Input { style: TextStyle::Heading, .. } => full_width(control_h.max(22)),
         UiNode::Input { .. } => full_width(control_h),
         UiNode::Checkbox { label, .. } => Size { w: 17 + text_width(face, label), h: 12 },
         UiNode::Radio { options, .. } => {
@@ -209,7 +224,17 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
         }
         UiNode::Separator => full_width(3),
-        UiNode::MagicBar { .. } => full_width(control_h + 7 + magic_bar_pad(theme)),
+        UiNode::Terminal { .. } => full_width(48),
+        UiNode::Preview { label, .. } => preview_size(label, theme),
+        UiNode::Grid { cols, gap, children } => {
+            let gap = gap_or_default(*gap, theme);
+            let (cell_w, cell_h) = grid_cell(children, *cols, width, gap, theme);
+            let rows = children.len().div_ceil(usize::from(*cols).max(1));
+            Size {
+                w: cell_w * i32::from(*cols) + gap * (i32::from(*cols) - 1).max(0),
+                h: total(&vec![cell_h; rows], gap),
+            }
+        }
         UiNode::SplitPane { ratio, left, right } => {
             let (left_w, right_w) = split_widths(width, *ratio, theme);
             let left_h = natural_size(left, left_w, theme).h;

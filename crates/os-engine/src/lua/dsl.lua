@@ -26,6 +26,7 @@
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir and size
 --     cmd.delete(path)                     -> path_deleted { path }
+--     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
 --     cmd.ask(prompt)                      asks the AI agent for help with this window
 --     cmd.send(msg_type, payload, window_id)       to this window without `window_id`
@@ -73,12 +74,14 @@ local texts, whole, size, position = list_of(text), check.whole(), check.whole(0
 
 local icons = {
   "folder", "file", "notes", "terminal", "globe", "gear",
-  "trash", "computer", "agent", "info", "warning", "question",
+  "trash", "computer", "agent", "info", "warning", "question", "calculator", "todo",
+  "clock", "plus", "up", "undo", "redo", "target", "stop", "close",
 }
 
 -- Containers
 define_widget("Window", "window", { "title" }, { title = text }, {
   id = text, x = whole, y = whole, w = size, h = size, modal = flag, children = widgets,
+  flush = flag, -- no space around the content, for a page or a terminal
 })
 define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
 define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
@@ -86,6 +89,8 @@ define_widget("Flow", "flow", {}, {}, { children = widgets }) -- wraps, like wor
 define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, right = widget },
   { ratio = number },
   function(pane) pane.ratio = pane.ratio or 0.5 end)
+define_widget("Grid", "grid", { "cols" }, { cols = position },
+  { gap = size, children = widgets }) -- equal cells that fill the width
 define_widget("Group", "group", { "label" }, { label = text }, { children = widgets })
 define_widget("Scroll", "scroll", { "id" }, { id = text },
   { follow = flag, children = widgets }) -- `follow = true` starts at the end, for logs
@@ -94,7 +99,8 @@ define_widget("Tabs", "tabs", { "id" }, { id = text, labels = texts },
 
 -- Content
 define_widget("Text", "text", { "content", "style" }, { content = text },
-  { style = one_of { "normal", "heading", "dim", "mono", "error" } })
+  { style = one_of { "normal", "heading", "dim", "mono", "error" },
+    align = one_of { "left", "right" } })
 define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
   { label = text })
 define_widget("Progress", "progress", { "value", "max" }, { value = number, max = number }, {})
@@ -102,19 +108,32 @@ define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
   { w = size, h = size, pixels = check.list }, {}) -- too many to look at each
 
+define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, theme = text },
+  { label = text, selected = flag }) -- a small picture of a theme
+
 -- Controls
 define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = text },
   { style = one_of { "normal", "heading", "dim", "mono", "error" } }) -- words to click, in a Flow
-define_widget("Button", "button", { "id", "label" }, { id = text, label = text },
-  { kind = one_of { "normal", "primary", "ghost", "fix" }, ghost = flag, disabled = flag },
+define_widget("Button", "button", { "id", "label" }, { id = text },
+  { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
+      "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag },
   function(button) -- `ghost = true` is short for `kind = "ghost"`
     if button.ghost then button.kind = "ghost" end
     button.ghost = nil
-  end)
+    button.label = button.label or ""
+    if button.label == "" and not button.icon then
+      error(("Button %q needs the field `label` or `icon`"):format(button.id), 0)
+    end
+  end) -- only an icon makes a toolbar button. Say what it does in `tip`
 define_widget("Input", "input", { "id", "value" }, { id = text },
-  { value = text, placeholder = text, rows = position })
+  { value = text, placeholder = text, rows = position,
+    plain = flag, style = one_of { "normal", "heading" } }) -- `plain` has no box
+define_widget("Terminal", "terminal", { "id" }, { id = text },
+  { lines = check.list, prompt = text, value = text, busy = flag,
+    fix = flag }) -- fills a `flush` window. A line is `{ text = "a", style = "output" }`, or the
+-- style "command", "error" or "dim". Only the OS sets `fix`
 define_widget("Checkbox", "checkbox", { "id", "label" }, { id = text, label = text },
-  { checked = flag })
+  { checked = flag, done_style = flag }) -- `done_style` strikes a finished task through
 define_widget("Slider", "slider", { "id", "value" }, { id = text, value = number },
   { min = number, max = number, step = number }) -- 0, 100 and 1 without them
 define_widget("Radio", "radio", { "id", "options" }, { id = text, options = texts },
@@ -126,7 +145,8 @@ define_widget("Menu", "menu", { "id", "label", "items" },
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
   { selected_index = position })
 define_widget("Table", "table", { "id", "headers", "rows" },
-  { id = text, headers = texts, rows = list_of(texts) }, { selected_index = position })
+  { id = text, headers = texts, rows = list_of(texts) },
+  { icons = list_of(one_of(icons)), selected_index = position })
 
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})
@@ -134,6 +154,8 @@ define_command("write_file", "write_file", { "path", "content" },
   { path = text, content = text }, {})
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
 define_command("delete", "delete_path", { "path" }, { path = text }, {})
+define_command("rename", "rename_path", { "path", "new_path" },
+  { path = text, new_path = text }, {})
 define_command("shell", "run_shell", { "command" }, { command = text }, {})
 define_command("ask", "ask_agent", { "prompt" }, { prompt = text }, {})
 define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_type = text },

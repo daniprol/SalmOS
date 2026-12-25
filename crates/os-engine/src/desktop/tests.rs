@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use os_core::{Actor, Command, InMemoryEventStore, OsError, UiNode};
+use os_core::{Actor, Command, InMemoryEventStore, OsError, Rect, UiNode};
 use serde_json::{Value, json};
 
 use super::Hint;
@@ -12,10 +12,6 @@ fn rect(window: &UiNode) -> (i32, i32, i32, i32) {
         UiNode::Window { x, y, w, h, .. } => (*x, *y, *w, *h),
         _ => panic!("not a window"),
     }
-}
-
-fn last_child(window: &UiNode) -> UiNode {
-    window.children().last().copied().cloned().unwrap()
 }
 
 #[test]
@@ -52,10 +48,10 @@ fn new_windows_leave_the_title_bars_of_the_others_visible() {
         windows.iter().map(rect).map(|(x, y, ..)| (x, y)).collect()
     };
     // The windows are 200 wide and 100 high. The second one is at the other end of the line.
-    assert_eq!(places(&mut desk), [(96, 32), (304, 82), (200, 57), (148, 44)]);
+    assert_eq!(places(&mut desk), [(96, 12), (304, 62), (200, 37), (148, 24)]);
     desk.person("one", "os.close", json!({}));
     desk.open("one");
-    assert_eq!(places(&mut desk).last(), Some(&(96, 32)), "the free place is used again");
+    assert_eq!(places(&mut desk).last(), Some(&(96, 12)), "the free place is used again");
 }
 
 #[test]
@@ -93,12 +89,12 @@ fn a_window_can_always_be_reached() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.person("one", "os.move", json!({ "x": -5000, "y": -5000 }));
-    assert_eq!(rect(&desk.window("one")), (-160, 20, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (-160, 0, 200, 100));
     desk.person("one", "os.move", json!({ "x": 5000, "y": 5000 }));
-    assert_eq!(rect(&desk.window("one")), (600, 384, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (600, 354, 200, 100));
     desk.person("one", "os.resize", json!({ "w": 1, "h": 1 }));
-    assert_eq!(rect(&desk.window("one")), (600, 384, 120, 80));
-    desk.os.set_screen(320, 200);
+    assert_eq!(rect(&desk.window("one")), (600, 354, 120, 80));
+    desk.os.set_area(Rect { x: 0, y: 0, w: 320, h: 200 });
     assert_eq!(rect(&desk.window("one")), (280, 184, 120, 80));
 }
 
@@ -108,7 +104,7 @@ fn zoom_goes_back_to_the_old_place() {
     desk.open("one");
     let before = rect(&desk.window("one"));
     desk.person("one", "os.zoom", json!({}));
-    assert_eq!(rect(&desk.window("one")), (0, 20, 640, 380));
+    assert_eq!(rect(&desk.window("one")), (0, 0, 640, 370));
     desk.person("one", "os.zoom", json!({}));
     assert_eq!(rect(&desk.window("one")), before);
 }
@@ -136,26 +132,36 @@ fn the_bar_controls_the_desktop_without_filling_the_history() {
 }
 
 #[test]
-fn errors_hints_and_the_magic_bar_come_after_the_app() {
+fn errors_and_hints_come_after_the_app() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.os.set_error("one", Some("it broke\nin line 7".into()));
     let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
     desk.os.set_hint("one", Some(hint));
-    desk.os.set_busy("one", Some("make it blue".into()));
 
     let window = serde_json::to_value(desk.window("one")).unwrap();
     let children = window["children"].as_array().unwrap();
     let types: Vec<_> = children.iter().map(|child| child["type"].as_str().unwrap()).collect();
-    assert_eq!(types, ["text", "text", "row", "magic_bar"]);
-    assert_eq!(children[1]["content"], "it broke…", "only the first line");
-    let offers = children[2]["children"].as_array().unwrap();
-    let offers: Vec<_> = offers.iter().map(|offer| offer["id"].as_str().unwrap()).collect();
-    assert_eq!(offers, ["os.dismiss_error", "os.accept_ghost"], "nobody is there to fix it");
-    assert_eq!(children[3]["value"], "make it blue");
+    assert_eq!(types, ["text", "row", "button"]);
+    let error = children[1]["children"].as_array().unwrap();
+    assert_eq!(error[0]["content"], "it broke…", "only the first line");
+    assert_eq!(error[1]["id"], "os.dismiss_error", "nobody is there to fix it");
+    assert_eq!(children[2]["id"], "os.accept_ghost");
+}
 
-    desk.open("dialog");
-    assert!(!desk.window("dialog").contains_os_only(), "dialogs have no magic bar");
+#[test]
+fn a_hint_that_nobody_wants_goes_away() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
+    desk.os.set_hint("one", Some(hint));
+    let is_there = |desk: &mut TestDesk| desk.window("one").find("os.accept_ghost").is_some();
+    desk.now.set(desk.now.get() + 19_000);
+    desk.os.tick();
+    assert!(is_there(&mut desk));
+    desk.now.set(desk.now.get() + 1_000);
+    assert!(desk.os.tick(), "the screen has to show it");
+    assert!(!is_there(&mut desk));
 }
 
 #[test]
@@ -176,7 +182,7 @@ fn an_accepted_hint_has_the_rights_of_an_agent() {
 }
 
 #[test]
-fn the_magic_bar_and_the_fix_button_reach_the_agent() {
+fn requests_and_the_fix_button_reach_the_agent() {
     let brain = MockBrain::new(vec![]);
     let seen = brain.seen();
     let store = Box::new(InMemoryEventStore::default());
@@ -218,7 +224,7 @@ fn a_first_message_cannot_smuggle_in_an_answer() {
 fn a_view_with_a_fake_os_widget_is_replaced_by_an_error() {
     let mut desk = TestDesk::new();
     desk.open("one");
-    let fake = json!({ "type": "magic_bar", "value": "", "hint": "", "busy": false });
+    let fake = json!({ "type": "permission", "id": "", "actor": "", "action": "", "detail": "" });
     let state = os_core::AppState {
         model: json!({ "count": 0, "result": Value::Null }),
         patches: vec![fake.to_string()],
@@ -228,8 +234,7 @@ fn a_view_with_a_fake_os_widget_is_replaced_by_an_error() {
     let window = desk.window("one");
     assert!(matches!(window.children()[0], UiNode::Text { content, .. }
         if content.starts_with("This app can't be shown")));
-    assert_eq!(window.children().len(), 2);
-    assert!(matches!(last_child(&window), UiNode::MagicBar { .. }));
+    assert_eq!(window.children().len(), 1);
 }
 
 #[test]

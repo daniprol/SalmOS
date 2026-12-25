@@ -41,10 +41,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (name, mut desktop, view) in screens {
         let tree = serde_json::to_string_pretty(&desktop)?;
         std::fs::write(folder.join(format!("{name}.json")), tree)?;
-        renderer.view = view;
         for theme in themes.all() {
             desktop.theme = theme.id.clone();
             renderer.render(&desktop)?;
+            renderer.controller.view = view.clone();
             renderer.screenshot(&folder.join(format!("{name}-{}.png", theme.id)), scale)?;
         }
     }
@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Text being selected, a button held down, and the mouse over a row and a title button.
+/// Text being selected, a button held down, a tip, and the mouse over a row and a title button.
 fn in_use() -> ViewState {
     ViewState {
         focus: Some(WidgetKey::new("notes", "body")),
@@ -62,6 +62,7 @@ fn in_use() -> ViewState {
         hovered_item: Some(1),
         hovered_title: Some(("files".into(), WindowAction::Close)),
         pointed: Some(WidgetKey::new("term", "tscroll")),
+        tip: Some(WidgetKey::new("notes", "sum")),
         ..ViewState::default()
     }
 }
@@ -107,23 +108,19 @@ fn desktop(asks_permission: bool) -> Result<Desktop, serde_json::Error> {
             { "type": "checkbox", "id": "pinned", "label": "Pinned", "checked": true },
             { "type": "row", "children": [
                 { "type": "button", "id": "save", "label": "Save", "kind": "primary" },
-                { "type": "button", "id": "sum", "label": "Summarize", "kind": "ghost" }
-            ] },
-            { "type": "magic_bar", "value": "", "hint": "Ask or edit...", "busy": false }
+                { "type": "button", "id": "sum", "label": "Summarize", "kind": "ghost", "tip": "Ask the agent for a summary" }
+            ] }
         ]
     });
     let terminal = json!({
         "type": "window", "id": "term", "title": "Terminal", "x": 300, "y": 268, "w": 313, "h": 122,
-        "children": [
-            { "type": "scroll", "id": "tscroll", "children": [
-                { "type": "text", "content": "$ cargo run", "style": "mono" },
-                { "type": "text", "content": "error: no such file: aps/notes.lua", "style": "error" }
-            ] },
-            { "type": "row", "children": [
-                { "type": "text", "content": "Wrong folder name" },
-                { "type": "button", "id": "fix", "label": "[Fix]", "kind": "fix" }
-            ] }
-        ]
+        "flush": true, "children": [{
+            "type": "terminal", "id": "line", "prompt": "~ $", "value": "", "fix": true, "lines": [
+                { "text": "~ $ cargo run", "style": "command" },
+                { "text": "error: no such file: aps/notes.lua", "style": "error" },
+                { "text": "failed with code 101", "style": "dim" }
+            ]
+        }]
     });
     let question = json!({
         "type": "permission", "id": "question", "actor": "agent:salmos",
@@ -199,8 +196,7 @@ fn widgets() -> Result<Desktop, serde_json::Error> {
                 { "type": "text", "content": "clock.lua", "style": "mono" },
                 { "type": "text", "content": "$ cargo test", "style": "mono" },
                 { "type": "text", "content": "42 passed", "style": "mono" }
-            ] },
-            { "type": "magic_bar", "value": "", "hint": "Ask or edit...", "busy": true }
+            ] }
         ]
     });
     Ok(Desktop {

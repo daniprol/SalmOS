@@ -164,16 +164,16 @@ fn mistakes_are_explained() {
     for (expression, expected) in [
         (
             "Button { id = 'b', lable = 'B' }",
-            "Button \"b\" has no field `lable`. Its fields are: disabled, ghost, id, kind, label",
+            "Button \"b\" has no field `lable`. Its fields are: active, disabled",
         ),
-        ("Button { id = 'b' }", "test.lua:1: Button \"b\" needs the field `label`"),
+        ("Button { id = 'b' }", "test.lua:1: Button \"b\" needs the field `label` or `icon`"),
         (
             "Button { id = 'b', label = {} }",
             "Button \"b\" is wrong: `label` must be text, not a table",
         ),
         (
             "Button { id = 'b', label = 'B', kind = 'big' }",
-            "`kind` must be one of normal, primary, ghost, fix, not the text \"big\"",
+            "`kind` must be one of normal, primary, ghost, fix, plain, accent, quiet, not the text",
         ),
         ("Text(nil)", "Text needs the field `content`"),
         ("Text('a', 'dim', 'c')", "Text takes at most 2 values without a name"),
@@ -242,7 +242,7 @@ fn every_command_can_be_built() {
     let built = commands(
         "{
             cmd.read_file('a'), cmd.write_file { path = 'a', content = 'b' }, cmd.list_dir('.'),
-            cmd.delete('a'), cmd.shell('ls'), cmd.ask('help'), false,
+            cmd.rename('a', 'b'), cmd.delete('a'), cmd.shell('ls'), cmd.ask('help'), false,
             cmd.send { msg_type = 'os.open', payload = { app = 'notes' } },
             cmd.schedule { delay_ms = 1.5 * 1000, msg_type = 'tick' },
             cmd.error('oops'),
@@ -255,6 +255,7 @@ fn every_command_can_be_built() {
             Command::ReadFile { path: path() },
             Command::WriteFile { path: path(), content: "b".into() },
             Command::ListDir { path: ".".into() },
+            Command::RenamePath { path: path(), new_path: "b".into() },
             Command::DeletePath { path: path() },
             Command::RunShell { command: "ls".into(), ask_first: false },
             Command::AskAgent { prompt: "help".into() },

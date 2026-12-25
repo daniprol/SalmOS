@@ -1,6 +1,7 @@
 # Connect a model
 
-SalmOS starts without a model. Choose one with `--brain`.
+SalmOS starts without a model. Choose one with `--brain`. The page **Agent** in **Settings** says which one
+is connected, and how to connect one.
 
 ## Without a key
 

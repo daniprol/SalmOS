@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
-use crate::event::{Command, EventRecord, Message};
+use crate::event::{Actor, Command, EventRecord, Message};
 use crate::ui::{IconName, UiNode};
 
 /// An app follows the Elm architecture: a model, an `update` that changes it, and a `view`
@@ -14,6 +14,10 @@ pub trait App {
     /// The app's name in the registry, such as `notes`.
     fn id(&self) -> &str;
     fn title(&self) -> &str;
+    /// For an app that is not in the registry, because an agent wrote it.
+    fn icon(&self) -> IconName {
+        IconName::File
+    }
 
     /// The model, as an agent sees it.
     fn state_json(&self) -> Value;
@@ -63,21 +67,33 @@ pub enum Capability {
     Desktop,
 }
 
-/// What system apps (menu bar, history, settings) can see of the OS.
+/// What system apps (taskbar, history, settings) can see of the OS.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SystemInfo {
     /// The id of the current theme.
     pub theme: String,
+    /// The name of the brain. `None` when no agent is connected.
+    pub agent: Option<String>,
     /// `(id, name)` of every theme that can be chosen.
     pub themes: Vec<(String, String)>,
     pub apps: Vec<AppInfo>,
     pub windows: Vec<WindowInfo>,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,
-    /// `(seq, description)` of every change that can be undone or redone, oldest first.
-    pub changes: Vec<(u64, String)>,
+    /// Every change that can be undone or redone, oldest first.
+    pub changes: Vec<ChangeInfo>,
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
+}
+
+/// A [`crate::Change`] without what changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChangeInfo {
+    /// Changes with the same number are one step.
+    pub seq: u64,
+    pub at_ms: u64,
+    pub actor: Actor,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -91,6 +107,7 @@ pub struct AppInfo {
 pub struct WindowInfo {
     pub id: String,
     pub title: String,
+    pub icon: IconName,
     pub focused: bool,
     pub minimized: bool,
 }

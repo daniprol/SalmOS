@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::{ToolCall, ToolResult};
 use crate::app::AppState;
-use crate::event::Message;
+use crate::event::{Actor, Message};
 
 /// One undoable step. It holds both sides, so it works in either direction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -12,6 +12,8 @@ pub struct Change {
     /// The event that caused it.
     pub seq: u64,
     pub at_ms: u64,
+    /// Who did it.
+    pub actor: Actor,
     pub window_id: String,
     /// What a person reads in the history, such as `Notes: typed in body`.
     pub label: String,
@@ -34,6 +36,8 @@ pub enum ChangeKind {
     },
     /// A file or folder was moved to the trash.
     FileTrashed { path: String, trash_path: String },
+    /// A file or folder got another path.
+    FileRenamed { path: String, new_path: String },
     /// A window was closed, with everything in it and the timers that it was waiting for.
     WindowClosed { window: SavedWindow, timers: Vec<Timer> },
 }

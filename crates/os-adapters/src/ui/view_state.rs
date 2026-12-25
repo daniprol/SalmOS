@@ -8,25 +8,26 @@ use os_core::theme::WindowAction;
 
 use super::rect::Rect;
 
-/// The widget id of the magic bar, which has none of its own. The dot keeps it apart from the
-/// ids that apps choose.
-pub const MAGIC_BAR: &str = "os.magic_bar";
+/// The widget id of the input in the agent box.
+pub const BOX_INPUT: &str = "box.input";
 
-/// The window id of the desktop's own magic bar, which is for requests about no window. While it
-/// has the keyboard it is open: in the middle of the screen, above everything. It is not in the
-/// tree, because every screen has its own.
+/// The window id of the agent box and of the Ask button, and of messages to the whole desktop.
+/// The box is not in the tree, because every screen has its own.
 pub const DESKTOP: &str = "desktop";
 
 /// The widget id of a window's content, when it is too tall for the window and scrolls.
 pub const WINDOW_BODY: &str = "os.body";
 
-/// The offset of a `Scroll` that stays at its end when its content grows.
+/// The widget id of the Fix button, on a window or in a terminal.
+pub const FIX: &str = "os.fix";
+
+/// The offset of a `Scroll` or a `Terminal` that stays at its end when its content grows.
 pub const SCROLL_END: i32 = i32::MAX;
 
 /// Points at one widget on the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct WidgetKey {
-    /// Empty for the menu bar and the desktop icons. For the parts of the permission question it
+    /// Empty for the taskbar and the desktop icons. For the parts of the permission question it
     /// is the id of the question.
     pub window: String,
     pub widget: String,
@@ -37,8 +38,8 @@ impl WidgetKey {
         WidgetKey { window: window.into(), widget: widget.into() }
     }
 
-    pub fn desktop_bar() -> Self {
-        WidgetKey::new(DESKTOP, MAGIC_BAR)
+    pub fn box_input() -> Self {
+        WidgetKey::new(DESKTOP, BOX_INPUT)
     }
 
     pub fn is(&self, window: &str, widget: &str) -> bool {
@@ -57,17 +58,29 @@ pub struct Caret {
     pub scrolled_away: bool,
 }
 
+/// What is selected in a terminal: bytes of its whole text, from where the mouse went down to
+/// where it is. What is selected in the line that is being typed is in the [`Caret`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Selected {
+    pub key: WidgetKey,
+    pub from: usize,
+    pub to: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ViewState {
     pub hovered: Option<WidgetKey>,
     /// The row, tab or option of the hovered widget that is under the mouse.
     pub hovered_item: Option<usize>,
+    /// The quiet buttons in the row under the mouse.
+    pub near: Vec<WidgetKey>,
     /// The title button under the mouse, with the id of its window.
     pub hovered_title: Option<(String, WindowAction)>,
     /// The button that the mouse is holding down.
     pub pressed: Option<WidgetKey>,
     pub focus: Option<WidgetKey>,
     pub caret: Caret,
+    pub selected: Option<Selected>,
     /// How far each scrolling widget is scrolled, in pixels. Layout limits it to what exists.
     pub scroll: HashMap<WidgetKey, i32>,
     /// The menu or select whose items are showing.
@@ -76,12 +89,31 @@ pub struct ViewState {
     pub popup_item: Option<usize>,
     /// A slider that is being moved, and its value for now.
     pub sliding: Option<(WidgetKey, f64)>,
-    /// What is being typed in the magic bar of each window, by window id.
-    pub drafts: HashMap<String, String>,
-    /// The widget chosen with "point at a widget", outlined in the agent's color.
+    pub agent_box: BoxState,
+    /// The widget that the next request is about, outlined in the agent's color.
     pub pointed: Option<WidgetKey>,
+    /// Such as `18:42`. Empty where nobody looks at the time.
+    pub clock: String,
+    /// Counts up while the agent works, so that something moves.
+    pub beat: u8,
+    /// The button whose tip is showing.
+    pub tip: Option<WidgetKey>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
+}
+
+/// The agent box on this screen.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BoxState {
+    pub open: bool,
+    /// The request that is being written.
+    pub draft: String,
+    /// The person dropped the window, so the request is about the whole desktop.
+    pub about_desktop: bool,
+    /// The next click points at a widget.
+    pub is_pointing: bool,
+    /// The id of the exchange whose answer is showing.
+    pub answer: Option<String>,
 }
 
 impl ViewState {
@@ -89,9 +121,9 @@ impl ViewState {
         is_key(&self.focus, window, widget)
     }
 
-    /// The magic bar of the desktop is open.
+    /// The person writes in the agent box.
     pub fn is_asking(&self) -> bool {
-        self.is_focused(DESKTOP, MAGIC_BAR)
+        self.is_focused(DESKTOP, BOX_INPUT)
     }
 
     pub fn is_pressed(&self, window: &str, widget: &str) -> bool {
@@ -100,6 +132,11 @@ impl ViewState {
 
     pub fn is_hovered(&self, window: &str, widget: &str) -> bool {
         is_key(&self.hovered, window, widget)
+    }
+
+    /// Whether a quiet button shows: the mouse is in its row, or the keyboard is on it.
+    pub fn is_near(&self, window: &str, widget: &str) -> bool {
+        self.is_focused(window, widget) || self.near.iter().any(|key| key.is(window, widget))
     }
 
     pub fn is_open(&self, window: &str, widget: &str) -> bool {

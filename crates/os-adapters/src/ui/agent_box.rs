@@ -1,0 +1,189 @@
+//! What the agent box says: the last answer, the work that goes on, what the next request is
+//! about, and the input. `layout::agent_box` decides where all of it goes.
+//!
+//! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
+
+use os_core::ui::{Exchange, Outcome};
+use os_core::{ButtonKind, Desktop, IconName, UiNode};
+
+use super::view_state::{DESKTOP, ViewState};
+
+// The ids of the buttons, on the window `desktop`.
+pub const ASK: &str = "box.ask";
+pub const CLOSE_ANSWER: &str = "box.close";
+pub const UNDO: &str = "box.undo";
+pub const SAVE: &str = "box.save";
+pub const RETRY: &str = "box.retry";
+pub const STOP: &str = "box.stop";
+pub const SETUP: &str = "box.setup";
+/// What the next request is about. A click drops it, or takes the window back.
+pub const WINDOW: &str = "box.window";
+pub const WIDGET: &str = "box.widget";
+pub const POINT: &str = "box.point";
+pub const SUGGESTION: &str = "box.suggestion";
+/// The text of the answer, for scrolling.
+pub const ANSWER: &str = "box.answer";
+
+/// The suggestion at the corner of a window.
+pub const ACCEPT_SUGGESTION: &str = "os.accept_ghost";
+
+/// An answer with more lines than this is worth keeping.
+const LONG_ANSWER: usize = 3;
+const MAX_NAME: usize = 24;
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BoxContent {
+    pub answer: Option<Answer>,
+    /// Such as `Working on Notes, 1 waiting`.
+    pub work: Option<String>,
+    /// Instead of everything below: why nothing can be asked now.
+    pub notice: Option<(String, Option<UiNode>)>,
+    pub chips: Vec<UiNode>,
+    pub hint: String,
+    pub suggestion: Option<UiNode>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answer {
+    pub text: String,
+    pub failed: bool,
+    pub buttons: Vec<UiNode>,
+    /// Only for an answer with more than a few lines.
+    pub save: UiNode,
+}
+
+impl Answer {
+    pub fn buttons(&self, lines: usize) -> Vec<UiNode> {
+        let save = (lines > LONG_ANSWER && !self.failed).then(|| self.save.clone());
+        self.buttons.iter().cloned().chain(save).collect()
+    }
+}
+
+/// The window that a request would be about now. `None` for the whole desktop.
+pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiNode> {
+    let front = desktop.focused.as_deref().filter(|_| !view.agent_box.about_desktop)?;
+    desktop.windows.iter().find(|window| window.id() == Some(front))
+}
+
+pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
+    let agent = &desktop.agent;
+    let shown = view.agent_box.answer.as_ref();
+    let shown = shown.and_then(|id| agent.exchanges.iter().find(|exchange| exchange.id == *id));
+    let mut content = BoxContent {
+        answer: shown.and_then(answer),
+        work: agent.working().map(|working| work_line(working, &agent.exchanges)),
+        ..BoxContent::default()
+    };
+    if desktop.permission.is_some() {
+        content.notice = Some(("Waiting for your answer".into(), None));
+        return content;
+    }
+    if !agent.connected {
+        let setup = UiNode::button(SETUP, "How to connect one", ButtonKind::Normal);
+        content.notice = Some(("No agent is connected.".into(), Some(setup)));
+        content.answer = None;
+        return content;
+    }
+
+    let window = asked_about(desktop, view);
+    let title = window.and_then(title_of);
+    content.chips.push(match &title {
+        Some(title) => chip(WINDOW, title, icon_of(desktop, window)),
+        None => UiNode::button(WINDOW, "Whole desktop", ButtonKind::Plain),
+    });
+    let pointed = view.pointed.as_ref().zip(window);
+    let pointed = pointed.filter(|(key, window)| window.id() == Some(&key.window));
+    if let Some(widget) = pointed.and_then(|(key, window)| window.find(&key.widget)) {
+        content.chips.push(chip(WIDGET, &name_of(widget), None));
+    }
+    content.hint = match title {
+        Some(title) => format!("Ask about {title}, or change it"),
+        None => "Ask anything, or say what to make".into(),
+    };
+    content.suggestion = window.and_then(suggestion_of).map(|label| {
+        // Tab accepts it here too.
+        UiNode::button(SUGGESTION, label, ButtonKind::Ghost)
+    });
+    content
+}
+
+/// The label of the OS's suggestion on a window.
+pub fn suggestion_of(window: &UiNode) -> Option<&str> {
+    match window.children().last()? {
+        UiNode::Button { id, label, .. } if id == ACCEPT_SUGGESTION => Some(label),
+        _ => None,
+    }
+}
+
+/// `None` while the agent still works on it.
+fn answer(exchange: &Exchange) -> Option<Answer> {
+    let (text, failed) = match &exchange.outcome {
+        Outcome::Waiting | Outcome::Working => return None,
+        Outcome::Failed(problem) => (problem.clone(), true),
+        Outcome::Stopped if exchange.reply.is_empty() => ("Stopped.".into(), false),
+        Outcome::Stopped | Outcome::Done => (exchange.said(), false),
+    };
+    let mut buttons = Vec::new();
+    if failed {
+        buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
+    }
+    if exchange.undo_to.is_some() {
+        buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
+    }
+    let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
+    Some(Answer { text: text.trim_end().into(), failed, buttons, save })
+}
+
+fn work_line(working: &Exchange, all: &[Exchange]) -> String {
+    let title = &working.window_title;
+    let mut line = match (working.steps.last(), title.is_empty()) {
+        (Some(step), _) => step.clone(),
+        (None, false) => format!("Working on {title}"),
+        (None, true) => "Working".into(),
+    };
+    let waiting = all.iter().filter(|exchange| exchange.outcome == Outcome::Waiting).count();
+    if waiting > 0 {
+        line += &format!(", {waiting} waiting");
+    }
+    line
+}
+
+fn chip(id: &str, label: &str, icon: Option<IconName>) -> UiNode {
+    let mut chip = UiNode::button(id, label, ButtonKind::Normal);
+    if let UiNode::Button { icon: shown, tip, .. } = &mut chip {
+        *shown = icon;
+        *tip = "Leave this out".into();
+    }
+    chip
+}
+
+fn title_of(window: &UiNode) -> Option<String> {
+    match window {
+        UiNode::Window { title, .. } => Some(title.clone()),
+        _ => None,
+    }
+}
+
+/// The taskbar knows the icons of the windows.
+fn icon_of(desktop: &Desktop, window: Option<&UiNode>) -> Option<IconName> {
+    let id = format!("window:{}", window?.id()?);
+    match desktop.bar.as_ref()?.find(&id)? {
+        UiNode::Button { icon, .. } => *icon,
+        _ => None,
+    }
+}
+
+/// What a person would call a widget, such as `Save button`.
+fn name_of(widget: &UiNode) -> String {
+    let (name, kind) = match widget {
+        UiNode::Button { label, tip, .. } => (if label.is_empty() { tip } else { label }, "button"),
+        UiNode::Input { placeholder, .. } => (placeholder, "text"),
+        UiNode::Checkbox { label, .. } => (label, "checkbox"),
+        UiNode::Menu { label, .. } => (label, "menu"),
+        UiNode::Icon { label, .. } => (label, "icon"),
+        _ => (&String::new(), "part"),
+    };
+    let name = if name.is_empty() { widget.id().unwrap_or(DESKTOP) } else { name };
+    let short: String = name.chars().take(MAX_NAME).collect();
+    format!("{short} {kind}")
+}

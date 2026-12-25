@@ -1,4 +1,4 @@
-//! Typing in inputs and in the magic bar.
+//! Typing in inputs, in terminals and in the agent box.
 //!
 //! What a person types shows at once, and every change is sent to the app. The app may be on
 //! another computer, so its answer can arrive after the next letters. Until it has caught up,
@@ -7,12 +7,12 @@
 use std::borrow::Cow;
 
 use os_core::{Desktop, Interaction, Message, UiNode};
-use serde_json::json;
 
+use super::terminal::takes_line;
 use super::text::TextEdit;
-use super::{Controller, Key, Mods, PATIENCE_MS, Scene, find, message, os_message};
+use super::{Controller, Key, Mods, PATIENCE_MS, Scene, find, message};
 use crate::ui::layout::{Parts, TextArea};
-use crate::ui::view_state::{Caret, DESKTOP, MAGIC_BAR, WidgetKey};
+use crate::ui::view_state::{Caret, WidgetKey};
 
 /// The text of an input that is ahead of the desktop.
 pub struct Typed {
@@ -25,7 +25,7 @@ pub struct Typed {
     at_ms: u64,
 }
 
-/// The focused input or magic bar.
+/// The focused input or terminal, or the one in the agent box.
 pub struct Field {
     key: WidgetKey,
     text: String,
@@ -36,7 +36,8 @@ pub struct Field {
 enum FieldKind {
     Line,
     Editor,
-    MagicBar { busy: bool },
+    Terminal,
+    AgentBox,
 }
 
 /// Positions after the end mean the end.
@@ -54,7 +55,11 @@ impl Controller {
     ) -> Cow<'d, Desktop> {
         let Some(typed) = &mut self.typed else { return Cow::Borrowed(desktop) };
         let value = match find::node(desktop, &typed.key) {
-            Some(UiNode::Input { value, .. }) if now_ms < typed.at_ms + PATIENCE_MS => value,
+            Some(UiNode::Input { value, .. } | UiNode::Terminal { value, .. })
+                if now_ms < typed.at_ms + PATIENCE_MS =>
+            {
+                value
+            }
             _ => {
                 self.typed = None;
                 return Cow::Borrowed(desktop);
@@ -84,26 +89,18 @@ impl Controller {
     /// Where typing goes now. `None` when something else than a text has the focus.
     pub(super) fn focused_field(&self, desktop: &Desktop) -> Option<Field> {
         let key = self.view.focus.clone()?;
-        if key == WidgetKey::desktop_bar() {
-            let text = self.view.drafts.get(DESKTOP).cloned().unwrap_or_default();
-            return Some(Field {
-                key,
-                text,
-                kind: FieldKind::MagicBar { busy: desktop.busy.is_some() },
-            });
+        if key == WidgetKey::box_input() {
+            let text = self.view.agent_box.draft.clone();
+            return Some(Field { key, text, kind: FieldKind::AgentBox });
         }
-        let (text, kind) = match find::node(desktop, &key)? {
-            UiNode::MagicBar { busy, .. } => {
-                let draft = self.view.drafts.get(&key.window).cloned();
-                (draft.unwrap_or_default(), FieldKind::MagicBar { busy: *busy })
-            }
-            UiNode::Input { value, rows, .. } => {
-                let typed = self.typed.as_ref().filter(|typed| typed.key == key);
-                let text = typed.map_or(value, |typed| &typed.text).clone();
-                (text, if *rows > 1 { FieldKind::Editor } else { FieldKind::Line })
-            }
+        let (value, kind) = match find::node(desktop, &key)? {
+            UiNode::Input { value, rows: 0..=1, .. } => (value, FieldKind::Line),
+            UiNode::Input { value, .. } => (value, FieldKind::Editor),
+            UiNode::Terminal { id, value, .. } if *id == key.widget => (value, FieldKind::Terminal),
             _ => return None,
         };
+        let typed = self.typed.as_ref().filter(|typed| typed.key == key);
+        let text = typed.map_or(value, |typed| &typed.text).clone();
         Some(Field { key, text, kind })
     }
 
@@ -115,9 +112,28 @@ impl Controller {
         let selection = edit.selection();
         match key {
             Key::Enter if field.kind == FieldKind::Editor => edit.insert("\n"),
-            Key::Enter => return Some(self.submit(&field, scene)),
-            Key::Escape if field.kind == (FieldKind::MagicBar { busy: true }) => {
-                return Some(vec![os_message(&field.key.window, "os.cancel", json!({}))]);
+            Key::Enter if field.kind == FieldKind::AgentBox && mods.shift => edit.insert("\n"),
+            Key::Enter if field.kind == FieldKind::AgentBox => {
+                return Some(self.send_request(scene.desktop).into_iter().collect());
+            }
+            Key::Enter => {
+                let submit = Interaction::Submit(field.text.clone());
+                let submit = message(scene.desktop, &field.key, submit);
+                if !field.text.is_empty() && takes_line(find::node(scene.desktop, &field.key)) {
+                    // The next letter starts a new line, also before the host has taken this one.
+                    self.get_ahead(field, String::new(), scene.now_ms);
+                }
+                return Some(vec![submit]);
+            }
+            Key::Up | Key::Down
+                if field.kind == FieldKind::AgentBox
+                    && self.recall(key == Key::Up, scene.desktop) =>
+            {
+                return Some(Vec::new());
+            }
+            Key::Backspace if field.kind == FieldKind::AgentBox && field.text.is_empty() => {
+                self.drop_reference();
+                return Some(Vec::new());
             }
             Key::Backspace => edit.delete_to(edit.left(by_word)),
             Key::Delete => edit.delete_to(edit.right(by_word)),
@@ -127,15 +143,17 @@ impl Controller {
             }
             Key::Left => edit.move_to(edit.left(by_word), mods.shift),
             Key::Right => edit.move_to(edit.right(by_word), mods.shift),
-            Key::Home if mods.ctrl => edit.move_to(0, mods.shift),
-            Key::End if mods.ctrl => edit.move_to(edit.len(), mods.shift),
+            Key::Home if mods.ctrl || field.kind == FieldKind::Terminal => {
+                edit.move_to(0, mods.shift)
+            }
+            Key::End if mods.ctrl || field.kind == FieldKind::Terminal => {
+                edit.move_to(edit.len(), mods.shift)
+            }
             Key::Home | Key::End => {
                 let line = line_around(scene, &field.key)?;
                 edit.move_to(if key == Key::Home { line.0 } else { line.1 }, mods.shift);
             }
-            Key::Up | Key::Down | Key::PageUp | Key::PageDown
-                if field.kind == FieldKind::Editor =>
-            {
+            Key::Up | Key::Down | Key::PageUp | Key::PageDown if field.kind != FieldKind::Line => {
                 edit.move_to(self.position_above_or_below(key, scene, &field.key)?, mods.shift);
             }
             Key::Char('a') if mods.ctrl => edit.select(0..edit.len()),
@@ -171,23 +189,19 @@ impl Controller {
         self.view.caret = edit.caret();
     }
 
-    /// Undo in a magic bar is about the request in it, not about the desktop: it clears the draft,
-    /// and once more brings it back. Returns false when there is no draft to clear or bring back.
-    pub(super) fn undo_draft(&mut self, desktop: &Desktop) -> bool {
-        let Some(Field { key, text, kind: FieldKind::MagicBar { .. } }) =
-            self.focused_field(desktop)
-        else {
+    /// Undo in the agent box is about the words in it, not about the desktop: it clears them, and
+    /// once more brings them back. Returns false when there is nothing to clear or bring back.
+    pub(super) fn undo_draft(&mut self) -> bool {
+        if !self.view.is_asking() {
             return false;
-        };
-        let after = if text.is_empty() {
-            let cleared = self.cleared_draft.take_if(|(window, _)| *window == key.window);
-            let Some((_, draft)) = cleared else { return false };
-            draft
+        }
+        let draft = &mut self.view.agent_box.draft;
+        if draft.is_empty() {
+            let Some(cleared) = self.cleared_draft.take() else { return false };
+            *draft = cleared;
         } else {
-            self.cleared_draft = Some((key.window.clone(), text));
-            String::new()
-        };
-        self.view.drafts.insert(key.window, after);
+            self.cleared_draft = Some(std::mem::take(draft));
+        }
         self.view.caret = caret_at_end();
         true
     }
@@ -198,19 +212,29 @@ impl Controller {
         }
     }
 
-    /// Keeps the result of an edit. A changed input tells its app. A draft in the magic bar is
-    /// nobody's business until Enter.
+    /// Keeps the result of an edit. A changed input tells its app. What is in the agent box
+    /// is nobody's business until Enter.
     fn keep(&mut self, field: Field, edit: TextEdit, scene: Scene) -> Vec<Message> {
         self.view.caret = edit.caret();
+        if field.kind == FieldKind::Terminal {
+            self.show_line(&field.key);
+        }
         let text = edit.text();
         if text == field.text {
             return Vec::new();
         }
-        if let FieldKind::MagicBar { .. } = field.kind {
-            self.view.drafts.insert(field.key.window, text);
+        if field.kind == FieldKind::AgentBox {
+            self.view.agent_box.draft = text;
             self.cleared_draft = None;
             return Vec::new();
         }
+        let changed = message(scene.desktop, &field.key, Interaction::Type(text.clone()));
+        self.get_ahead(field, text, scene.now_ms);
+        vec![changed]
+    }
+
+    /// Shows a new text in an input before the desktop has it.
+    fn get_ahead(&mut self, field: Field, text: String, now_ms: u64) {
         let key = field.key;
         let typed = self.typed.take().filter(|typed| typed.key == key);
         let mut typed = typed.unwrap_or_else(|| Typed {
@@ -221,46 +245,9 @@ impl Controller {
             at_ms: 0,
         });
         typed.text = text.clone();
-        typed.waiting.push(text.clone());
-        typed.at_ms = scene.now_ms;
+        typed.waiting.push(text);
+        typed.at_ms = now_ms;
         self.typed = Some(typed);
-        vec![message(scene.desktop, &key, Interaction::Type(text))]
-    }
-
-    /// Enter in a single line. In the magic bar it asks the agent, about the widget that was
-    /// pointed at when there is one in this window.
-    fn submit(&mut self, field: &Field, scene: Scene) -> Vec<Message> {
-        let window = &field.key.window;
-        match field.kind {
-            FieldKind::MagicBar { busy } => {
-                let prompt = field.text.trim();
-                if busy || prompt.is_empty() {
-                    return Vec::new();
-                }
-                let mut payload = json!({ "prompt": prompt });
-                if let Some(target) = self.view.pointed.take_if(|key| key.window == *window) {
-                    payload["target"] = target.widget.into();
-                }
-                self.view.drafts.remove(window);
-                self.cleared_draft = None;
-                self.view.caret = Caret::default();
-                if window == DESKTOP {
-                    self.stop_asking();
-                }
-                vec![os_message(window, "os.ask", payload)]
-            }
-            _ => {
-                let submit = Interaction::Submit(field.text.clone());
-                vec![message(scene.desktop, &field.key, submit)]
-            }
-        }
-    }
-
-    pub(super) fn focus_magic_bar(&mut self, window: &str, desktop: &Desktop) {
-        let key = WidgetKey::new(window, MAGIC_BAR);
-        if find::node(desktop, &key).is_some() {
-            self.focus_on(key);
-        }
     }
 
     /// Moves by one line or by one page. The caret stays in its column, also after passing a
@@ -285,10 +272,15 @@ impl Controller {
     }
 }
 
-/// Without control characters, and in one line where there is only one.
+/// Without control characters, and in one line where there is only one. In a terminal, several
+/// lines stay several lines, and wait for Enter like everything else.
 fn typeable(text: &str, kind: FieldKind) -> String {
     let text = text.replace("\r\n", "\n");
-    let text = if kind == FieldKind::Editor { text } else { text.replace('\n', " ") };
+    let text = match kind {
+        FieldKind::Line => text.replace('\n', " "),
+        FieldKind::Terminal => text.trim_end_matches('\n').replace('\t', "    "),
+        FieldKind::Editor | FieldKind::AgentBox => text,
+    };
     text.chars().filter(|ch| !ch.is_control() || matches!(ch, '\n' | '\t')).collect()
 }
 

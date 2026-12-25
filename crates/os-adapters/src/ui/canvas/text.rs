@@ -107,11 +107,23 @@ impl Canvas {
         }
     }
 
+    /// The picture on a toolbar button, 9 pixels wide and high.
+    pub fn tool(&mut self, x: f32, y: f32, name: IconName, color: Color) {
+        let picture = icons::tool(name);
+        if self.smooth {
+            self.strokes((x, y), &picture.lines, 1.0, ICON_LINE, color);
+        } else {
+            self.pixels(x as i32, y as i32, &picture.pixels, |ch| (ch == '#').then_some(color));
+        }
+    }
+
     /// An icon, 16 pixels wide and high. In Smooth themes it is a line drawing on a tile that
     /// is one pixel larger on each side.
     pub fn icon(&mut self, x: i32, y: i32, name: IconName, theme: &Theme) {
         let colors = &theme.colors;
-        let picture = icons::icon(name);
+        let Some(picture) = icons::icon(name) else {
+            return self.tool((x + 3) as f32, (y + 3) as f32, name, colors.icon_ink);
+        };
         if !self.smooth {
             return self.pixels(x, y, &picture.pixels, |ch| match ch {
                 '#' => Some(colors.icon_ink),

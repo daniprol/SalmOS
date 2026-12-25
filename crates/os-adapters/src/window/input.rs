@@ -8,9 +8,10 @@ use crate::ui::events::{Input, Key, Mods};
 /// How many logical pixels one notch of a mouse wheel scrolls: three lines of text.
 const NOTCH: f64 = 33.0;
 
-/// Cmd does on a Mac what Ctrl does elsewhere.
+/// Cmd does on a Mac what Ctrl does elsewhere. Ctrl does it there too, because everybody stops a
+/// command with Ctrl+C.
 pub fn mods(state: ModifiersState) -> Mods {
-    let ctrl = if cfg!(target_os = "macos") { state.super_key() } else { state.control_key() };
+    let ctrl = state.control_key() || cfg!(target_os = "macos") && state.super_key();
     Mods { ctrl, shift: state.shift_key(), alt: state.alt_key() }
 }
 

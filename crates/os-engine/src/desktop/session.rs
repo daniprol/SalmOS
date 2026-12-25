@@ -1,8 +1,9 @@
 //! Saves the desktop after every step and brings it back at the next start. A closed window is
 //! saved in the same way, so that undo can bring it back.
 
-use os_core::{Actor, AppState, ChangeKind, OsError, SavedWindow, Timer};
+use os_core::{Actor, AppState, ChangeKind, Message, OsError, SavedWindow, Timer};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::stand_in::StandIn;
 use super::{DEFAULT_THEME, Window};
@@ -11,6 +12,8 @@ use crate::runtime::{RECENT_EVENTS, Runtime};
 
 /// The name of the session among the store's values.
 const SESSION: &str = "session";
+/// The message to an app whose window is about to close, for apps that list it in `messages`.
+const CLOSING: &str = "closing";
 
 #[derive(Default, Serialize, Deserialize)]
 struct Session {
@@ -19,7 +22,7 @@ struct Session {
     position: Option<usize>,
     /// The latest event, to find the recent ones without reading the whole bus.
     last_seq: u64,
-    /// The changes that agents made to the menu bar.
+    /// The changes that agents made to the taskbar.
     #[serde(default)]
     bar: Option<AppState>,
     /// Back to front.
@@ -52,7 +55,7 @@ impl Runtime {
         while self.events.len() > RECENT_EVENTS {
             self.events.pop_front();
         }
-        // A menu bar that can't read its old state must not stop the rest.
+        // A taskbar that can't read its old state must not stop the rest.
         if let (Some(bar), Some(state)) = (&mut self.bar, &session.bar) {
             let _ = bar.restore(state);
         }
@@ -72,7 +75,12 @@ impl Runtime {
                  ask them to close it"
             )));
         }
-        let (label, saved) = (closed_label(window.app.title(), actor), window.save());
+        let has_to_know = window.wants(CLOSING) && !window.is_closing;
+        if has_to_know && !self.is_ready_to_close(id, actor)? {
+            return Ok(());
+        }
+        let window = self.windows.find_mut(id)?;
+        let (label, saved) = (closed_label(window.app.title()), window.save());
         // Closing History after a look at the past must not end the undone future.
         let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
             let fresh = self.registry.open(&window.app_id);
@@ -85,9 +93,23 @@ impl Runtime {
         self.remove_window(id)?;
         if is_worth_a_step {
             let closed = ChangeKind::WindowClosed { window: saved, timers };
-            self.record(self.last_seq(), id, label, closed)?;
+            self.record(self.last_seq(), actor, id, label, closed)?;
         }
         Ok(())
+    }
+
+    /// Lets the app do what it still has to do, such as saving a text. What the app writes is part
+    /// of its last change. Returns false when the window is gone already, or has to stay because
+    /// the person must answer a question first.
+    fn is_ready_to_close(&mut self, id: &str, actor: &Actor) -> Result<bool, OsError> {
+        let questions = self.questions.len();
+        self.windows.find_mut(id)?.is_closing = true;
+        // An app that fails now must not keep its window open.
+        let _ = self.finish_now(Message::new(actor.clone(), id, CLOSING, json!({})));
+        let is_asking = self.questions.len() > questions;
+        let Some(window) = self.windows.get_mut(id) else { return Ok(false) };
+        window.is_closing = false;
+        Ok(!is_asking)
     }
 
     /// Takes a window from the desktop, with everything that waits for it.
@@ -107,8 +129,7 @@ impl Runtime {
         let window = self.restore_window(saved);
         self.windows.add(window);
         // The desktop may be smaller than it was then.
-        let (w, h) = self.windows.screen();
-        self.windows.set_screen(w, h);
+        self.windows.set_area(self.windows.area());
         for timer in timers {
             self.store.add_timer(timer.due_ms, &timer.message)?;
         }
@@ -133,13 +154,19 @@ impl Runtime {
             minimized: saved.minimized,
             error: saved.error,
             hint: None,
-            busy: None,
+            hint_ends_ms: 0,
+            is_closing: false,
         }
     }
 }
 
 impl Window {
     pub fn save(&self) -> SavedWindow {
+        // System apps keep their model out of the history, but the next start needs it.
+        let mut state = self.app.snapshot();
+        if state.model == json!({}) {
+            state.model = self.app.state_json();
+        }
         SavedWindow {
             id: self.id.clone(),
             app_id: self.app_id.clone(),
@@ -148,8 +175,7 @@ impl Window {
             unzoomed: self.unzoomed,
             minimized: self.minimized,
             error: self.error.clone(),
-            // System apps keep their model out of the history, but the next start needs it.
-            state: AppState { model: self.app.state_json(), ..self.app.snapshot() },
+            state,
         }
     }
 }

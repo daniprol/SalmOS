@@ -40,7 +40,7 @@ impl App for StandIn {
     }
 
     fn view(&self) -> UiNode {
-        let line = |content: String, style| UiNode::Text { content, style };
+        let line = |content: String, style| UiNode::text(content, style);
         let nothing_lost = "Nothing in this window is lost. It comes back when the app works: \
                             repair the app, and then start SalmOS again.";
         UiNode::Window {
@@ -51,6 +51,7 @@ impl App for StandIn {
             w: 0,
             h: 0,
             modal: false,
+            flush: false,
             children: vec![
                 line(format!("This app can't start: {}", self.problem), TextStyle::Error),
                 line(nothing_lost.into(), TextStyle::Normal),

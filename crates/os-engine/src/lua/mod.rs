@@ -31,6 +31,20 @@ pub fn local_time(at_ms: u64) -> Result<String, OsError> {
     sandbox::Sandbox::new()?.run("clock", format, at_ms / 1000)
 }
 
+/// What the clock on the wall shows, such as `19:30`.
+pub fn wall_clock(at_ms: u64) -> String {
+    local_time(at_ms).ok().and_then(|time| Some(time.split(' ').nth(2)?.into())).unwrap_or_default()
+}
+
+/// The same as `local_time` for many moments at once, such as `2026-12-25 19:30`.
+pub fn local_times(at_ms: &[u64]) -> Result<Vec<String>, OsError> {
+    let code = "local times = {}
+                for i, at in ipairs(...) do times[i] = os.date('%Y-%m-%d %H:%M', at) end
+                return times";
+    let seconds: Vec<u64> = at_ms.iter().map(|at_ms| at_ms / 1000).collect();
+    sandbox::Sandbox::new()?.run("clock", code, seconds)
+}
+
 /// Opens a new, fresh copy of an app.
 pub type AppMaker = Box<dyn Fn() -> Result<Box<dyn App>, OsError>>;
 
@@ -73,6 +87,8 @@ mod bundled_tests;
 mod dsl_tests;
 #[cfg(test)]
 mod limit_tests;
+#[cfg(test)]
+mod notes_tests;
 
 #[cfg(test)]
 mod tests {

@@ -7,12 +7,13 @@ in whichever window.
 
 - Changes to the model of an app: typing, a new task, a pressed button.
 - Changes to the code of an app, made by an agent.
-- Files that were written, and files that were deleted.
+- Files that were written, renamed or deleted.
 - Windows that were closed. Undo opens them again with everything in them: unsaved text, changes by
   the agent, and also a whole app that the agent made.
 
-Changes with the same cause are one step. Saving a note changes the app and writes a file, and one
-undo takes both back. Typing without a pause of 1.5 seconds is one step too.
+Changes with the same cause are one step. A task in To-do changes the app and writes a file, and one undo
+takes both back. What an app does by itself right after a change is part of it too: Notes saves a second
+after the last key, and undo takes back the words and the file together. Typing without a pause of 1.5 seconds is one step too.
 
 The history keeps the last 1000 changes, more or less.
 
@@ -25,14 +26,16 @@ The history keeps the last 1000 changes, more or less.
 
 ## Go to any moment
 
-Open **SalmOS > History**. The first tab shows every step, newest first, such as *Notes: typed in
-body*, *Notes: changed by the agent* or *Deleted notes/a.txt*. Click one, and the whole desktop goes to
-that moment. The steps after it are marked *undone*, and you can go forward again. As soon as you change
+Open **History**. The first tab shows every step, newest first, with the time and who did it: *You*,
+*Agent*, or the name of a guest. A step is, for example, *Notes: typed in body*, *Notes: new code* or
+*Deleted notes/a.txt*. Click one, and the whole desktop goes to that moment. The steps after it are marked *undone*, and you can go forward again. As soon as you change
 something new, the undone steps are gone.
 
 Only you can end them. While you look at the past, a clock goes on ticking without a step in the
 history, and an agent that wants to change something is refused and told why. If you want its help
 from there, ask it: a new request is a new start.
+
+The two arrows in the taskbar undo and redo one step. Rest the mouse on one to read which step that is.
 
 ## When undo refuses
 
@@ -40,7 +43,7 @@ If another program changed a file after SalmOS wrote it, undo leaves the file al
 It never destroys newer work.
 
 Files are replaced as a whole. If the disk is full in the middle of a write, the old file is still
-there, and Notes keeps your text as *not saved*.
+there, and Notes says *Could not save* and keeps your text.
 
 Agents can't use undo and redo. They could undo your work and then change something, and then nobody
 could redo it.

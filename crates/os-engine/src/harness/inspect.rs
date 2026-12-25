@@ -5,7 +5,7 @@ use os_core::{App, OsError, WindowInfo};
 use serde_json::{Map, Value, json};
 
 use super::cut;
-use crate::desktop::{BAR_HEIGHT, DESKTOP_ID};
+use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
 /// How much of something is shown.
@@ -18,6 +18,8 @@ struct Limits {
 const STATE: Limits = Limits { text: 8_000, items: 200 };
 /// For what the agent has seen or can look up. The widgets show the same texts as the state.
 const BRIEF: Limits = Limits { text: 300, items: 60 };
+/// How much of a terminal is in the widgets. The state has the rest.
+const TERMINAL_LINES: usize = 10;
 /// Files and the output of commands.
 const OUTPUT: Limits = Limits { text: 20_000, items: 500 };
 
@@ -92,7 +94,7 @@ impl Runtime {
     fn describe_desktop(&self) -> Value {
         let system = self.system_info();
         let windows = system.windows.iter().zip(self.windows.iter()).map(|(info, window)| {
-            let WindowInfo { id, title, focused, minimized } = info;
+            let WindowInfo { id, title, focused, minimized, .. } = info;
             let mut description = json!({ "id": id, "title": title, "place": window.rect });
             for (name, value) in [("focused", focused), ("minimized", minimized)] {
                 if *value {
@@ -101,10 +103,9 @@ impl Runtime {
             }
             description
         });
-        let (w, h) = self.windows.screen();
         json!({
             "windows": windows.collect::<Vec<_>>(),
-            "free_space": { "x": 0, "y": BAR_HEIGHT, "w": w, "h": h - BAR_HEIGHT },
+            "free_space": self.windows.area(),
             "apps": system.apps.iter().map(|app| &app.id).collect::<Vec<_>>(),
             "theme": system.theme,
             "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
@@ -122,7 +123,12 @@ fn widgets(app: &dyn App) -> Value {
 fn without_defaults(node: Value) -> Value {
     match node {
         Value::Array(nodes) => nodes.into_iter().map(without_defaults).collect(),
-        Value::Object(fields) => {
+        Value::Object(mut fields) => {
+            if fields.get("type").is_some_and(|name| name == "terminal")
+                && let Some(Value::Array(lines)) = fields.get_mut("lines")
+            {
+                lines.drain(..lines.len().saturating_sub(TERMINAL_LINES));
+            }
             let useful = fields.into_iter().filter(|(name, value)| !is_default(name, value));
             useful
                 .map(|(name, value)| (name, without_defaults(value)))
@@ -136,7 +142,11 @@ fn without_defaults(node: Value) -> Value {
 fn is_default(name: &str, value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => true,
-        Value::String(text) => text.is_empty() || (text == "normal" && name != "content"),
+        Value::String(text) => match name {
+            "content" => text.is_empty(),
+            "style" if text == "output" => true,
+            _ => ["", "normal", "left"].contains(&text.as_str()),
+        },
         Value::Array(items) => items.is_empty() || name == "pixels",
         Value::Number(number) => match name {
             "x" | "y" => true,
@@ -203,6 +213,15 @@ mod tests {
         assert_eq!(tree, expected);
         let body = shorten(&tree, BRIEF)["children"][0]["value"].clone();
         assert!(body.as_str().unwrap().ends_with("... (100 more characters)"));
+    }
+
+    #[test]
+    fn a_terminal_is_described_by_its_end() {
+        let lines: Vec<_> =
+            (0..40).map(|n| json!({ "text": n.to_string(), "style": "output" })).collect();
+        let tree = without_defaults(json!({ "type": "terminal", "id": "line", "lines": lines }));
+        let kept = tree["lines"].as_array().unwrap();
+        assert_eq!((kept.len(), &kept[9]), (TERMINAL_LINES, &json!({ "text": "39" })));
     }
 
     #[test]

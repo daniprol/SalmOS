@@ -76,7 +76,7 @@ impl App for TestApp {
     /// A patch is the JSON of one more widget to show.
     fn view(&self) -> UiNode {
         let count = format!("{} of {}", self.model["count"], self.system.windows.len());
-        let mut children = vec![UiNode::Text { content: count, style: Default::default() }];
+        let mut children = vec![UiNode::text(count, Default::default())];
         children.extend(
             self.source.iter().chain(&self.patches).map(|json| serde_json::from_str(json).unwrap()),
         );
@@ -91,6 +91,7 @@ impl App for TestApp {
             w: 200,
             h: 100,
             modal: self.id == "dialog",
+            flush: false,
             children,
         }
     }
@@ -158,7 +159,7 @@ pub const ALL: [Capability; 6] = [
 
 impl TestDesk {
     /// Has the apps `one` and `two` with all capabilities, `weak` with none, a `dialog`, and a
-    /// menu bar.
+    /// taskbar.
     pub fn new() -> Self {
         Self::with_store(Box::new(InMemoryEventStore::default()))
     }

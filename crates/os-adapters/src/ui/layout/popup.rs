@@ -16,6 +16,8 @@ pub struct Popup {
     pub rect: Rect,
     pub items: Vec<PopupItem>,
     pub highlighted: Option<usize>,
+    /// The mouse is on the highlighted item, so a light patch is enough to see it.
+    pub is_pointed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,7 +33,7 @@ impl PopupItem {
     }
 }
 
-/// The popup of `owner`, below it, or higher up when there is no room.
+/// The popup of `owner`: below it, or above it when there is no room, as at the taskbar.
 pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -> Option<Popup> {
     let (labels, min_w, selected) = match &*owner.node {
         UiNode::Menu { items, .. } => (items, 0, None),
@@ -46,7 +48,9 @@ pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -
     let h = labels.len() as i32 * item_h + 6;
     let x = owner.rect.x.min(screen.w - w - 3).max(1);
     let gap = if is_smooth(theme) { 2 } else { 0 };
-    let y = (owner.rect.bottom() + gap).min(screen.h - h - 3).max(1);
+    let (below, above) = (owner.rect.bottom() + gap, owner.rect.y - gap - h);
+    let y = if below + h + 3 > screen.h && above > 0 { above } else { below };
+    let y = y.min(screen.h - h - 3).max(1);
     let items = labels.iter().zip(0..).map(|(label, index)| PopupItem {
         label: label.clone(),
         rect: Rect::new(x, y + 3 + index * item_h, w, item_h),
@@ -56,5 +60,6 @@ pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -
         rect: Rect::new(x, y, w, h),
         items: items.collect(),
         highlighted: view.popup_item.or(selected),
+        is_pointed: view.popup_item.is_some() && view.popup_item == view.hovered_item,
     })
 }

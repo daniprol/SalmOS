@@ -123,6 +123,10 @@ impl HttpBrain {
 }
 
 impl Brain for HttpBrain {
+    fn name(&self) -> String {
+        self.config.architect_model.clone()
+    }
+
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
         self.ask_bouncer(event, state).unwrap_or(BouncerDecision::Ignore)
     }
@@ -152,8 +156,12 @@ impl Brain for HttpBrain {
                 continue;
             }
 
-            let calls: Vec<ToolCall> = calls.into_iter().flatten().collect();
-            if !calls.is_empty() {
+            let mut calls: Vec<ToolCall> = calls.into_iter().flatten().collect();
+            let said = answer.text.trim();
+            if calls.is_empty() && !said.is_empty() {
+                // Some models talk instead of calling the tool for it.
+                calls.push(ToolCall::Reply { text: said.into() });
+            } else if !calls.is_empty() {
                 self.conversation = Some(Conversation {
                     task_id: request.task_id.clone(),
                     messages,

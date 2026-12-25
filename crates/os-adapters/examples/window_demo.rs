@@ -18,7 +18,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut desktop: os_core::Desktop = serde_json::from_value(desktop())?;
     desktop.theme = theme;
 
-    let options = WindowOptions { title: "SalmOS".into(), width: 640, height: 400, scale };
+    let options = WindowOptions {
+        title: "SalmOS".into(),
+        width: 640,
+        height: 400,
+        scale,
+        clock: || "18:42".into(),
+    };
     let window = DesktopWindow::new(options)?;
     let mut first = Some(desktop);
     window.run(Themes::built_in(), move |event| {
@@ -52,8 +58,7 @@ fn desktop() -> serde_json::Value {
                 "type": "window", "id": "files", "title": "Files",
                 "x": 80, "y": 30, "w": 220, "h": 160,
                 "children": [
-                    { "type": "list", "id": "pick", "items": ["a.txt", "b.txt"] },
-                    { "type": "magic_bar", "value": "", "hint": "Ask or edit...", "busy": false }
+                    { "type": "list", "id": "pick", "items": ["a.txt", "b.txt"] }
                 ]
             },
             {
@@ -63,8 +68,7 @@ fn desktop() -> serde_json::Value {
                     { "type": "input", "id": "title", "value": "Groceries" },
                     { "type": "input", "id": "body", "rows": 4, "value": "Salmon, dill, lemons." },
                     { "type": "checkbox", "id": "pinned", "label": "Pinned", "checked": true },
-                    { "type": "button", "id": "save", "label": "Save", "kind": "primary" },
-                    { "type": "magic_bar", "value": "", "hint": "Ask or edit...", "busy": false }
+                    { "type": "button", "id": "save", "label": "Save", "kind": "primary" }
                 ]
             }
         ]

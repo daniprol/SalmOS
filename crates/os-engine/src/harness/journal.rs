@@ -4,10 +4,11 @@
 //! stored as well. After a restart nothing runs again by itself, because nobody knows how far
 //! the last call got: the steps are closed and the person is told.
 
+use os_core::ui::Outcome;
 use os_core::{JournalStep, OsError, ToolResult};
 use serde_json::json;
 
-use super::{AgentPrompt, cut};
+use super::AgentPrompt;
 use crate::runtime::Runtime;
 
 /// The name of the open requests among the store's values.
@@ -21,7 +22,7 @@ impl Runtime {
         self.store.set_value(OPEN_REQUESTS, &json!(open))
     }
 
-    /// Closes what the last session left open, once, and says so on the windows.
+    /// Closes what the last session left open, once, and says so in the agent box.
     pub(crate) fn close_interrupted_tasks(&mut self) -> Result<(), OsError> {
         for step in self.store.unfinished_steps()? {
             let result = Some(ToolResult::error(INTERRUPTED));
@@ -32,10 +33,9 @@ impl Runtime {
         if open.is_empty() {
             return Ok(());
         }
-        for AgentPrompt { window_id, prompt, .. } in open {
-            let request = cut(&prompt, 120);
-            let text = format!("A restart interrupted the agent while it worked on \"{request}\"");
-            self.show_error(&window_id, text);
+        for prompt in open {
+            let id = format!("task-{}", self.next_id());
+            self.add_exchange(&id, &prompt, Outcome::Failed("a restart interrupted this".into()));
         }
         self.save_tasks()
     }

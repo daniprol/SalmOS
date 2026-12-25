@@ -1,6 +1,6 @@
 use super::*;
 use crate::ui::layout::Parts;
-use crate::ui::view_state::{MAGIC_BAR, WINDOW_BODY};
+use crate::ui::view_state::WINDOW_BODY;
 
 #[test]
 fn a_window_in_front_gets_the_keyboard_where_there_is_something_to_write() {
@@ -17,18 +17,16 @@ fn a_window_in_front_gets_the_keyboard_where_there_is_something_to_write() {
 #[test]
 fn a_click_in_a_window_behind_keeps_its_focus_when_the_window_arrives_in_front() {
     let mut person = notes_and_files();
-    person.clicks("files", MAGIC_BAR);
-    assert_eq!(person.view().focus, Some(key("files", MAGIC_BAR)));
+    person.clicks("files", "files");
+    assert_eq!(person.view().focus, Some(key("files", "files")));
     person.desktop.focused = Some("files".into());
-    assert_eq!(person.view().focus, Some(key("files", MAGIC_BAR)));
+    assert_eq!(person.view().focus, Some(key("files", "files")));
 }
 
 #[test]
 fn everything_about_a_closed_window_is_forgotten() {
     let mut person = notes_and_files();
-    person.alt_clicks("notes", "pinned");
-    person.clicks("notes", MAGIC_BAR);
-    person.types("half a thought");
+    person.clicks("notes", "pinned");
     person.presses_mouse(340, 50);
     person.moves(360, 60);
     person.desktop.windows.pop();
@@ -61,22 +59,10 @@ fn a_question_closes_menus_and_gives_the_focus_back() {
 }
 
 #[test]
-fn pointing_at_a_window_behind_leaves_the_keyboard_free_for_the_space_bar() {
-    let mut person = notes_and_files();
-    person.desktop.focused = Some("files".into());
-    person.alt_clicks("notes", "pinned");
-    person.desktop.focused = Some("notes".into());
-    assert_sent(&person.types(" "), &[]);
-    assert_eq!(person.view().focus, Some(key("notes", MAGIC_BAR)));
-}
-
-#[test]
-fn a_minimized_window_comes_back_with_its_draft_and_scroll_position() {
+fn a_minimized_window_comes_back_with_its_scroll_position() {
     let mut person = notes_and_files();
     person.desktop.windows.rotate_left(1);
     person.desktop.focused = Some("files".into());
-    person.clicks("files", MAGIC_BAR);
-    person.types("half a thought");
     let (x, y) = person.middle_of("files", "files");
     person.moves(x, y);
     person.does(Input::Wheel { dy: 33 });
@@ -92,8 +78,7 @@ fn a_minimized_window_comes_back_with_its_draft_and_scroll_position() {
     person.view();
     person.desktop.windows.push(window);
     assert_eq!(person.view().scroll_offset("files", "files"), 33);
-    assert_eq!(person.reads("files", MAGIC_BAR), "half a thought");
 
     person.desktop.windows.pop();
-    assert_eq!(person.view().drafts.get("files"), None, "it was closed, not minimized");
+    assert!(person.view().scroll.is_empty(), "it was closed, not minimized");
 }

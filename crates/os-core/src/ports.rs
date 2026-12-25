@@ -57,6 +57,10 @@ pub trait Brain: Send {
     /// `state` is `{ model, messages }`: the window's model and the message types it understands.
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision;
     fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError>;
+    /// Who answers, such as the name of a model. It stands in the middle of a sentence.
+    fn name(&self) -> String {
+        "an agent".into()
+    }
 }
 
 /// One end of a connection between two SalmOS computers.

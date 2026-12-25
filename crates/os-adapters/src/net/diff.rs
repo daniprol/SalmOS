@@ -144,7 +144,7 @@ fn parent_and_key<'a>(root: &'a mut Value, path: &str) -> Option<(&'a mut Value,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use os_core::{Desktop, UiNode};
+    use os_core::{Desktop, TextStyle, UiNode};
     use serde_json::json;
 
     /// A tiny random number generator (xorshift), so that every run tests the same values.
@@ -268,6 +268,8 @@ mod tests {
                 value: text.into(),
                 placeholder: "Write something".into(),
                 rows: 12,
+                plain: true,
+                style: TextStyle::Normal,
             };
             let items = (0..40).map(|n| format!("Note number {n}")).collect();
             let list = UiNode::List { id: "open".into(), items, selected_index: Some(0) };
@@ -279,6 +281,7 @@ mod tests {
                 w: 400,
                 h: 300,
                 modal: false,
+                flush: false,
                 children: vec![list, input],
             };
             serde_json::to_value(Desktop { windows: vec![window], ..Desktop::default() }).unwrap()

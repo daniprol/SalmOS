@@ -1,20 +1,17 @@
-//! Inputs, the magic bar, selects and menus.
+//! Inputs, selects and menus.
 
-use os_core::Theme;
-use os_core::theme::{Bevel, Glyph};
+use os_core::theme::{Bevel, Color, Glyph};
+use os_core::{Theme, UiNode};
 
-use super::buttons::key_cap;
-use super::overlay::floating_box;
 use super::shapes::{field, field_outline, mark_in, outlined, raised, scroll_bar};
 use super::smooth::{hover_patch, input_glow};
-use super::{is_focused, is_hovered};
+use super::{ink, is_focused, is_hovered, taskbar};
 use crate::ui::canvas::Canvas;
-use crate::ui::font::{LETTER, shorten, text_length};
-use crate::ui::icons::MARK_SIZE;
-use crate::ui::layout::{Parts, Placed, TextArea, magic_bar_boxes, magic_bar_key};
-use crate::ui::rect::{FineRect, Rect, centered};
+use crate::ui::font::{LETTER, shorten};
+use crate::ui::layout::{Parts, Placed, TextArea};
+use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
-use crate::ui::view_state::{DESKTOP, ViewState};
+use crate::ui::view_state::ViewState;
 
 pub fn input(
     canvas: &mut Canvas,
@@ -23,9 +20,15 @@ pub fn input(
     placed: &Placed,
     placeholder: &str,
 ) {
-    let Parts::TextArea(area) = &placed.parts else { return };
-    text_field(canvas, theme, view, placed, placed.rect);
-    text_area(canvas, theme, area, placeholder);
+    let (Parts::TextArea(area), UiNode::Input { plain, .. }) = (&placed.parts, &*placed.node)
+    else {
+        return;
+    };
+    if !plain {
+        text_field(canvas, theme, view, placed, placed.rect);
+    }
+    let color = if *plain { ink(theme, placed.surface) } else { theme.colors.field_text };
+    text_area(canvas, theme, area, placeholder, color);
     if let Some(scroll) = &area.scroll {
         scroll_bar(canvas, theme, scroll);
     }
@@ -44,7 +47,7 @@ fn text_field(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Pla
 }
 
 /// The text of an input with its selection and caret, or the hint when there is no text.
-fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str) {
+fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str, ink: Color) {
     let colors = &theme.colors;
     let clip = canvas.clip();
     let shown = area.view.intersect(clip);
@@ -52,67 +55,33 @@ fn text_area(canvas: &mut Canvas, theme: &Theme, area: &TextArea, hint: &str) {
     if area.text.is_empty() {
         // Dim text is only readable on the window's face. In text mode the field is far from it.
         let on_other_color = theme.bevel == Bevel::Drop && !is_smooth(theme);
-        let color = if on_other_color { colors.field_text } else { colors.dim };
-        let hint = shorten(area.face, hint, area.view.right() - area.x);
-        canvas.text(area.x, area.y, &hint, area.face, color);
+        let color = if on_other_color && ink == colors.field_text { ink } else { colors.dim };
+        let hint = shorten(area.face, hint, (area.view.right() - area.x) / area.scale);
+        canvas.scaled_text(area.x, area.y, &hint, area.face, color, area.scale);
     }
     let visible = area.view.y - area.line_h..area.view.bottom();
     let rows = area.lines.iter().zip(0..).map(|(line, row)| (line, area.y + row * area.line_h));
     for (line, y) in rows.filter(|(_, y)| visible.contains(y)) {
         let text = &area.text[line.clone()];
-        canvas.text(area.x, y, text, area.face, colors.field_text);
+        canvas.scaled_text(area.x, y, text, area.face, ink, area.scale);
         let start = area.selection.start.max(line.start);
         let end = area.selection.end.min(line.end);
         if start < end {
             // The whole line again, but only where it is selected, so that no letter moves.
-            let x_at = |at: usize| {
-                area.x + text_length(area.face, &area.text[line.start..at]).round() as i32
-            };
-            let above = (area.line_h - 9) / 2;
+            let x_at = |at: usize| area.x + area.length(&area.text[line.start..at]);
+            let above = (area.line_h - 9 * area.scale) / 2;
             let left = x_at(start) - 1;
             let ground = Rect::new(left, y - above, x_at(end) - left, area.line_h);
             canvas.set_clip(ground.intersect(shown));
             canvas.rect(ground, colors.select);
-            canvas.text(area.x, y, text, area.face, colors.select_text);
+            canvas.scaled_text(area.x, y, text, area.face, colors.select_text, area.scale);
             canvas.set_clip(shown);
         }
     }
     if let Some(caret) = area.caret {
-        canvas.rule(caret, colors.field_text);
+        canvas.rule(caret, ink);
     }
     canvas.set_clip(clip);
-}
-
-pub fn magic_bar(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    view: &ViewState,
-    placed: &Placed,
-    hint: &str,
-    busy: bool,
-) {
-    let Parts::TextArea(area) = &placed.parts else { return };
-    let colors = &theme.colors;
-    let Rect { x, y, w, h } = placed.rect;
-    let key_name = magic_bar_key(placed.window, busy, view);
-    let (input, key) = magic_bar_boxes(placed.rect, theme, key_name);
-    let spark_y = input.y + centered(input.h, MARK_SIZE);
-    if placed.window == DESKTOP {
-        let line = if view.is_asking() { colors.agent } else { colors.frame };
-        floating_box(canvas, theme, placed.rect, line);
-        canvas.spark((input.x - 12) as f32, spark_y as f32, colors.agent);
-    } else if is_smooth(theme) {
-        canvas.rect(FineRect { h: 1.5, ..placed.rect.into() }, colors.agent);
-        canvas.spark((x + 8) as f32, spark_y as f32, colors.agent);
-    } else {
-        canvas.rect(placed.rect, colors.face);
-        canvas.rect(Rect::new(x, y, w, 2), colors.agent);
-        canvas.spark((x + 5) as f32, (y + 1 + centered(h, MARK_SIZE)) as f32, colors.agent);
-    }
-    text_field(canvas, theme, view, placed, input);
-    text_area(canvas, theme, area, hint);
-    let (pad, text_y) = (if is_smooth(theme) { 3 } else { 4 }, input.y + centered(input.h, LETTER));
-    key_cap(canvas, theme, key, key_name, pad, text_y);
 }
 
 pub fn select(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed, chosen: &str) {
@@ -145,6 +114,9 @@ pub fn select(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Pla
 }
 
 pub fn menu(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed, label: &str) {
+    if taskbar::is_start_menu(placed) {
+        return taskbar::start_menu(canvas, theme, view, placed, label);
+    }
     let colors = &theme.colors;
     let Rect { x, y, w, h } = placed.rect;
     let mut color = colors.menu_text;

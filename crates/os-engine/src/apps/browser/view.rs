@@ -109,6 +109,7 @@ impl Model {
                 headers: headers.clone(),
                 rows: rows.iter().map(|PageRow { cells, .. }| cells.clone()).collect(),
                 selected_index: None,
+                icons: Vec::new(),
             },
             PagePart::Button { node, label, disabled } => {
                 button(&format!("press:{node}"), &shorten(label, SHORT), !disabled)
@@ -123,6 +124,8 @@ impl Model {
                     value: value.clone(),
                     placeholder: label.clone(),
                     rows: if *long { LINES } else { 1 },
+                    plain: false,
+                    style: TextStyle::Normal,
                 };
                 labeled(label, field)
             }
@@ -135,6 +138,7 @@ impl Model {
                         Some(FieldValue::Checked(draft)) => *draft,
                         _ => *checked,
                     },
+                    done_style: false,
                 }
             }
             PagePart::Choice { label, options, selected, open } => {

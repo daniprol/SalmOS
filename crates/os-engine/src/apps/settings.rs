@@ -1,4 +1,4 @@
-//! Settings: the theme, and what SalmOS is.
+//! Settings: the look of the desktop, the agent, and what SalmOS is.
 
 use os_core::{
     App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode,
@@ -6,20 +6,49 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{
-    button, column, dim, input, main_button, row, send, split, tabs, text, window,
-};
+use super::widgets::{column, dim, row, scroll, send, tabs, text, window};
 use super::{SETTINGS_ID, patches_only};
 use crate::lua::LuaHooks;
 
-/// The index of the page that the menu bar opens for `About SalmOS`.
-pub const ABOUT: usize = 1;
+/// The page about the agent. The agent box opens it when no agent is connected.
+const AGENT: usize = 1;
+/// The page that the taskbar opens for `About SalmOS`.
+pub const ABOUT: usize = 2;
+
+/// The built-in themes that look like old computers. Every other one is modern, or the person's own.
+const OLD: [&str; 8] =
+    ["win95", "win31", "classic_mac", "platinum", "nextstep", "workbench", "beos", "dos"];
+const MODERN: [&str; 9] = [
+    "aurora",
+    "salmon",
+    "salmon_dark",
+    "studio",
+    "midnight",
+    "bloom",
+    "pop",
+    "mocha",
+    "high_contrast",
+];
+
+/// What to type in a terminal to start SalmOS with an agent.
+const WAYS_TO_CONNECT: [(&str, &str); 3] = [
+    ("To try it, without a key:", "salmos --brain demo"),
+    (
+        "Claude, with a key for the Anthropic API:",
+        "export ANTHROPIC_API_KEY=...\nsalmos --brain http",
+    ),
+    (
+        "A model on your own computer, for example with Ollama:",
+        "export SALMOS_BRAIN_URL=http://localhost:11434/v1\nexport SALMOS_MODEL=qwen3\n\
+         salmos --brain http",
+    ),
+];
 
 const WHAT_IT_IS: &str = "A desktop where every window is live data. You see widgets, and AI \
-                          agents read and use the same ones. Tell any window what to change in \
-                          the line at its bottom.";
+                          agents read and use the same ones. Press Ctrl+K and tell the agent \
+                          what to change, in any window.";
 const KEYS: [(&str, &str); 6] = [
-    ("Ctrl+K", "Tell the agent what to change"),
+    ("Ctrl+K", "Ask the agent"),
     ("Tab", "Accept a suggestion"),
     ("Ctrl+Z", "Undo anything"),
     ("Ctrl+Shift+Z", "Redo"),
@@ -34,13 +63,10 @@ pub struct Settings {
     hooks: LuaHooks,
 }
 
-/// Which page is open, and the widgets that show what a theme looks like.
 #[derive(Default, Serialize)]
 struct Model {
+    /// The open page.
     tab: usize,
-    sample_text: String,
-    sample_check: bool,
-    sample_choice: usize,
 }
 
 impl App for Settings {
@@ -64,17 +90,12 @@ impl App for Settings {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
         }
-        let index = msg.index("index").unwrap_or(0);
         match msg.msg_type.as_str() {
-            "tab" => self.model.tab = index,
+            "tab" => self.model.tab = msg.index("index").unwrap_or(0),
             "theme" => {
-                let theme = self.system.themes.get(index);
-                let switch = theme.map(|(id, _)| send("os.theme", json!({ "id": id })));
-                return switch.into_iter().collect();
+                let id = msg.text("arg").or_else(|| msg.text("id"));
+                return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
             }
-            "sample_text" => self.model.sample_text = msg.text("value").unwrap_or_default().into(),
-            "sample_check" => self.model.sample_check = msg.payload["checked"] == true,
-            "sample_choice" => self.model.sample_choice = index,
             _ => {}
         }
         Vec::new()
@@ -107,40 +128,69 @@ impl App for Settings {
 
 impl Settings {
     fn default_view(&self) -> UiNode {
-        let page = if self.model.tab == ABOUT { about() } else { self.themes() };
-        window("Settings", 360, 316, vec![tabs(&["Themes", "About"], self.model.tab, page)])
+        let page = match self.model.tab {
+            AGENT => vec![scroll("agent_page", self.agent())],
+            ABOUT => about(),
+            _ => vec![scroll("theme_page", self.themes())],
+        };
+        let labels = ["Themes", "Agent", "About"];
+        window("Settings", 420, 300, vec![tabs(&labels, self.model.tab, page)])
     }
 
+    /// A picture of every theme. A click on one changes the desktop at once.
     fn themes(&self) -> Vec<UiNode> {
-        let themes = &self.system.themes;
-        let list = UiNode::List {
-            id: "theme".into(),
-            items: themes.iter().map(|(_, name)| name.clone()).collect(),
-            selected_index: themes.iter().position(|(id, _)| *id == self.system.theme),
-        };
-        vec![split(0.42, list, self.sample())]
+        let is_own = |id: &str| !MODERN.contains(&id) && !OLD.contains(&id);
+        let groups = [
+            ("Modern", self.previews(&|id| MODERN.contains(&id))),
+            ("The 80s and 90s", self.previews(&|id| OLD.contains(&id))),
+            ("Your own", self.previews(&is_own)),
+        ];
+        let shown = groups.into_iter().filter(|(_, previews)| !previews.is_empty());
+        shown
+            .flat_map(|(title, children)| {
+                [dim(title), UiNode::Grid { cols: 3, gap: None, children }]
+            })
+            .collect()
     }
 
-    /// The most common widgets, to judge a theme by. They work, but do nothing.
-    fn sample(&self) -> UiNode {
-        let choice = UiNode::Radio {
-            id: "sample_choice".into(),
-            options: vec!["Coffee".into(), "Tea".into()],
-            selected_index: self.model.sample_choice,
+    fn previews(&self, belongs: &dyn Fn(&str) -> bool) -> Vec<UiNode> {
+        let themes = self.system.themes.iter().filter(|(id, _)| belongs(id));
+        let preview = |(id, name): &(String, String)| UiNode::Preview {
+            id: format!("theme:{id}"),
+            theme: id.clone(),
+            label: name.clone(),
+            selected: *id == self.system.theme,
         };
-        let check = UiNode::Checkbox {
-            id: "sample_check".into(),
-            label: "With milk".into(),
-            checked: self.model.sample_check,
+        themes.map(preview).collect()
+    }
+
+    /// Whether there is an agent, and how to get one.
+    fn agent(&self) -> Vec<UiNode> {
+        let (title, words, other) = match &self.system.agent {
+            Some(name) => (
+                "The agent is ready",
+                format!("It is {name}. Press Ctrl+K and tell it what to do."),
+                "To use another one, close SalmOS and start it like this in a terminal:",
+            ),
+            None => (
+                "No agent is connected",
+                "The agent is a language model. It can change your apps, make new ones, and work with \
+                 your files. All the rest works without it."
+                    .into(),
+                "To connect one, close SalmOS and start it like this in a terminal:",
+            ),
         };
-        let children = vec![
-            input("sample_text", &self.model.sample_text, "Type here"),
-            choice,
-            check,
-            UiNode::Progress { value: 62.0, max: 100.0 },
-            row(vec![main_button("sample", "Order", true), button("sample", "Cancel", true)]),
+        let mut children = vec![
+            text(title, TextStyle::Heading),
+            text(words, TextStyle::Normal),
+            text(other, TextStyle::Normal),
         ];
-        UiNode::Group { label: "Try it".into(), children }
+        for (when, commands) in WAYS_TO_CONNECT {
+            children.push(UiNode::Separator);
+            children.push(text(when, TextStyle::Normal));
+            children.push(text(commands, TextStyle::Mono));
+        }
+        children
     }
 }
 
@@ -152,6 +202,7 @@ fn about() -> Vec<UiNode> {
         text(WHAT_IT_IS, TextStyle::Normal),
     ];
     children.push(UiNode::Table {
+        icons: Vec::new(),
         id: "keys".into(),
         headers: vec!["Keys".into(), "What they do".into()],
         rows: KEYS.map(|(keys, action)| vec![keys.into(), action.into()]).to_vec(),

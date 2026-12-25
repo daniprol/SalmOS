@@ -15,12 +15,14 @@
 //! | `os.theme` | `id` or `arg` | |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
-//! | `os.permit`, `os.deny` | `arg`: id of the question on the screen | Only [`Actor::Human`] |
+//! | `os.permit`, `os.deny` | `arg`: id of the question on the screen, `always?` | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | | Stops everything that the agent is doing for the window |
+//! | `os.stop` | | Stops the shell commands that the window runs. Only a person, here or remote |
+//! | `os.clear_chat` | | Empties the agent box, and the agent forgets its earlier steps. Only a person, here or remote |
 //! | `os.dismiss_error` | | Removes the error |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
@@ -45,34 +47,51 @@ pub(crate) use screen::{check_bar, check_view};
 pub use windows::Hint;
 pub(crate) use windows::{Window, Windows, was_patched};
 
-/// The registry id of the app that draws the menu bar, and the `window_id` for its messages.
+/// How long a suggestion stays.
+const HINT_MS: u64 = 20_000;
+/// The registry id of the app that draws the taskbar, and the `window_id` for its messages.
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
-/// The space kept free for the menu bar, enough for the tallest one of any theme.
-pub const BAR_HEIGHT: i32 = 20;
 
 const DEFAULT_THEME: &str = "aurora";
 
 impl Runtime {
-    /// Tells the OS how large the desktop is, in logical pixels.
-    pub fn set_screen(&mut self, w: i32, h: i32) {
-        self.windows.set_screen(w, h);
-        self.version += 1;
+    /// Tells the OS which part of the screen is for windows, in logical pixels: all of it but the
+    /// taskbar.
+    pub fn set_area(&mut self, area: Rect) {
+        if self.windows.area() != area {
+            self.windows.set_area(area);
+            self.version += 1;
+        }
     }
 
-    /// What the agent is doing for a window, shown in its magic bar. `None` when it is done.
-    pub fn set_busy(&mut self, window_id: &str, prompt: Option<String>) {
-        self.change_window(window_id, |window| window.busy = prompt);
+    /// The id of the theme.
+    pub fn theme(&self) -> &str {
+        &self.theme
     }
 
-    /// Offers the person a suggestion from the agent, as a dotted button.
+    /// Offers the person a suggestion from the agent for a moment, as a dotted button.
     pub fn set_hint(&mut self, window_id: &str, hint: Option<Hint>) {
-        self.change_window(window_id, |window| window.hint = hint);
+        let ends_ms = (self.clock)() + HINT_MS;
+        self.change_window(window_id, |window| {
+            (window.hint, window.hint_ends_ms) = (hint, ends_ms);
+        });
     }
 
-    /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone. The menu
-    /// bar has no place for one, so the front window shows it.
+    /// Nobody wanted these.
+    pub(crate) fn end_old_hints(&mut self) {
+        let now = (self.clock)();
+        for window in self.windows.iter_mut().filter(|window| window.hint.is_some()) {
+            if now >= window.hint_ends_ms {
+                window.hint = None;
+                self.version += 1;
+            }
+        }
+    }
+
+    /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone. The
+    /// taskbar has no place for one, so the front window shows it.
     pub fn set_error(&mut self, window_id: &str, error: Option<String>) {
         if let (BAR_ID, Some(error)) = (window_id, &error) {
             return self.show_error(window_id, error.clone());
@@ -160,6 +179,8 @@ impl Runtime {
                 self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target: None })?;
             }
             "os.cancel" => self.cancel_tasks(id),
+            "os.stop" => self.stop_shells(id),
+            "os.clear_chat" => self.clear_conversation(),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),
         }

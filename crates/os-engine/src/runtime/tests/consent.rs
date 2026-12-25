@@ -165,3 +165,52 @@ fn a_person_still_does_their_own_things_at_once() {
     desk.run("one", delete("a.txt"));
     assert_eq!(desk.question().unwrap().2, "Delete a.txt?");
 }
+
+#[test]
+fn a_person_can_agree_to_one_file_until_the_code_changes() {
+    let mut desk = TestDesk::new();
+    desk.write("list.txt", "old");
+    desk.write("other.txt", "old");
+    let source = agent_app(
+        "'fs_write', 'fs_delete'",
+        "if msg.type == 'go' or msg.type == 'tick' then
+           m.n = m.n + 1
+           return m, { cmd.write_file(msg.path or 'list.txt', 'new ' .. m.n) }
+         end",
+    );
+    desk.os.open_app_from_source(claude(), "clock", &source).unwrap();
+    desk.person("clock", "go", json!({}));
+    let id = desk.question().unwrap().0;
+    desk.person("desktop", "os.permit", json!({ "arg": id, "always": true }));
+    desk.person("clock", "go", json!({}));
+    assert_eq!((desk.question(), desk.read("list.txt").as_deref()), (None, Some("new 2")));
+
+    // What nobody clicked on, and another file.
+    desk.send(Actor::System, "clock", "tick", json!({})).unwrap();
+    let id = desk.question().expect("the app did it by itself").0;
+    desk.person("desktop", "os.deny", json!({ "arg": id }));
+    desk.person("clock", "go", json!({ "path": "other.txt" }));
+    let id = desk.question().unwrap().0;
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    desk.person("clock", "go", json!({ "path": "other.txt" }));
+    let id = desk.question().expect("a single yes doesn't last").0;
+    desk.person("desktop", "os.deny", json!({ "arg": id }));
+    desk.os
+        .patch_app(claude(), "clock", "local old = view function view(m, d) return old(m, d) end")
+        .unwrap();
+    desk.person("clock", "go", json!({}));
+    assert!(desk.question().is_some(), "the person has not seen this code at work");
+}
+
+#[test]
+fn deleting_has_no_lasting_yes() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    for name in ["a.txt", "a.txt"] {
+        desk.write(name, "text");
+        desk.run("one", Command::DeletePath { path: name.into() });
+        let id = desk.question().unwrap().0;
+        desk.person("desktop", "os.permit", json!({ "arg": id, "always": true }));
+        assert_eq!(desk.read(name), None);
+    }
+}

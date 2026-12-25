@@ -18,6 +18,25 @@ pub struct Question {
     pub request: Request,
 }
 
+/// The person said that a window may go on overwriting one file, so that nobody asks them again
+/// and again about what they agreed to.
+#[derive(Debug, PartialEq)]
+pub struct Grant {
+    window_id: String,
+    path: String,
+    until: Until,
+}
+
+/// When a [`Grant`] ends.
+#[derive(Debug, PartialEq)]
+enum Until {
+    /// For what the person does in an app that an agent changed: when its code is not this
+    /// anymore. The person has not seen what other code does.
+    OtherCode(Vec<String>),
+    /// For what the agent does: when it is done with this task.
+    EndOfTask(String),
+}
+
 /// What whoever asked gets to hear when the person says no.
 pub fn refusal() -> OsError {
     OsError::Denied("the person said no".into())
@@ -33,6 +52,9 @@ impl Runtime {
             return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
         };
         if message.msg_type == "os.permit" {
+            if message.payload["always"] == true {
+                self.grants.extend(self.lasting_grant(&question.request));
+            }
             // Now the person knows what would happen, so it is their own decision.
             question.request.actor = Actor::Human;
             question.request.code_was_patched = false;
@@ -41,6 +63,38 @@ impl Runtime {
             self.refuse(question.request);
         }
         Ok(())
+    }
+
+    /// What "always" would mean for this request. Most requests are too dangerous for it.
+    fn lasting_grant(&self, request: &Request) -> Option<Grant> {
+        let Command::WriteFile { path, .. } = &request.command else { return None };
+        let until = match &request.actor {
+            // The person is asked by the window's own code, whether a click or a timer runs it.
+            actor if *actor == Actor::Human || is_own_code(actor, &request.window_id) => {
+                let window = self.windows.get(&request.window_id)?;
+                let mut code = window.app.snapshot().patches;
+                code.extend(window.source.clone());
+                Until::OtherCode(code)
+            }
+            actor if *actor == agent() => Until::EndOfTask(self.current_task()?),
+            _ => return None,
+        };
+        Some(Grant { window_id: request.window_id.clone(), path: path.clone(), until })
+    }
+
+    pub(crate) fn is_granted(&self, request: &Request) -> bool {
+        self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant))
+    }
+
+    /// The question on the screen.
+    pub(crate) fn question_view(&self) -> Option<UiNode> {
+        let question = self.questions.front()?;
+        let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
+            Some(Until::OtherCode(_)) => "Always for this file",
+            Some(Until::EndOfTask(_)) => "Allow for this request",
+            None => "",
+        };
+        Some(question.view(&self.windows, lasting))
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,
@@ -77,14 +131,15 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
-    pub fn view(&self, windows: &Windows) -> UiNode {
+    fn view(&self, windows: &Windows, lasting: &str) -> UiNode {
         let (what, detail) = self.what_and_detail(windows);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
             Some(who) => format!("{who} wants to {what}"),
             None => format!("{}?", capitalized(&what)),
         };
-        UiNode::Permission { id: self.id.to_string(), actor: actor.to_string(), action, detail }
+        let (id, actor) = (self.id.to_string(), actor.to_string());
+        UiNode::Permission { id, actor, action, detail, lasting: lasting.into() }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -114,6 +169,9 @@ impl Question {
             Command::WriteFile { path, .. } => {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
             }
+            Command::RenamePath { path, new_path } => {
+                (format!("rename {path} to {new_path}"), "Undo brings the old name back.".into())
+            }
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
             Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
@@ -123,6 +181,7 @@ impl Question {
                     (what, "Undo opens it again, with everything in it.".into())
                 }
                 "os.undo" => ("undo the last change".into(), String::new()),
+                "os.stop" => ("stop the running command".into(), String::new()),
                 "os.redo" => ("redo what was undone".into(), String::new()),
                 _ => ("go to another moment in the history".into(), String::new()),
             },
@@ -155,6 +214,11 @@ fn web_question(action: &PageAction) -> (String, String) {
         }
         _ => ("look at a web page".into(), String::new()),
     }
+}
+
+/// True for what a window that an agent changed does when one of its timers goes off.
+fn is_own_code(actor: &Actor, window_id: &str) -> bool {
+    matches!(actor, Actor::Agent(name) if name == window_id)
 }
 
 /// The title of a window, or its id when it is gone.
@@ -193,7 +257,7 @@ mod tests {
                 step: None,
                 ticket: None,
             };
-            let view = Question { id: 1, request }.view(&desk.os.windows);
+            let view = Question { id: 1, request }.view(&desk.os.windows, "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

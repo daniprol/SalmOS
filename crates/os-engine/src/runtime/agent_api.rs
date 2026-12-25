@@ -43,7 +43,7 @@ impl Runtime {
         self.results.drain(..).collect()
     }
 
-    /// Changes a running app, or the menu bar, with Lua code. The app stays as it was when the
+    /// Changes a running app, or the taskbar, with Lua code. The app stays as it was when the
     /// code fails or its new view is not allowed. This can be undone.
     pub fn patch_app(&mut self, actor: Actor, window_id: &str, lua: &str) -> Result<(), OsError> {
         self.check_moment(&actor)?;
@@ -60,10 +60,11 @@ impl Runtime {
             return Err(error);
         }
         let after = app.snapshot();
-        let label = patch_label(app.title(), &actor);
+        let label = patch_label(app.title());
         self.set_hint(window_id, None);
-        let event = self.log(Message::new(actor, window_id, "os.patch", json!({ "lua": lua })))?;
-        self.record(event.seq, window_id, label, ChangeKind::App { before, after })?;
+        let patch = json!({ "lua": lua });
+        let event = self.log(Message::new(actor.clone(), window_id, "os.patch", patch))?;
+        self.record(event.seq, &actor, window_id, label, ChangeKind::App { before, after })?;
         self.settle()
     }
 

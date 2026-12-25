@@ -18,7 +18,11 @@ impl Recorder {
 
     /// Something happened at `at_ms` that made the app's number `model`.
     fn record(&mut self, message: &Message, at_ms: u64, from_timer: bool, model: i32) -> Step {
-        let step = Step::new(&self.event(message, at_ms), "Notes", from_timer);
+        let event = self.event(message, at_ms);
+        let step = match from_timer {
+            true => self.history.timer_step(&event, "Notes"),
+            false => Step::new(&event, "Notes", false),
+        };
         self.record_result(&step, message, at_ms, model);
         step
     }
@@ -100,6 +104,20 @@ fn a_clock_does_not_fill_the_history_or_end_the_undone_future() {
 }
 
 #[test]
+fn a_timer_is_part_of_the_change_before_it_and_no_pause_in_typing() {
+    let mut recorder = Recorder::new();
+    recorder.record(&typing("body"), 1000, false, 1);
+    recorder.record(&message(Actor::Human, "notes", "save"), 2000, true, 2);
+    assert_eq!(recorder.entries(), [("Notes: typed in body".to_string(), json!(2))]);
+    recorder.record(&typing("body"), 2600, false, 3);
+    assert_eq!(recorder.entries().len(), 2, "1.6 seconds after the last key");
+
+    recorder.record(&message(Actor::Human, "todo", "add"), 3000, false, 1);
+    recorder.record(&message(Actor::Human, "notes", "save"), 3600, true, 4);
+    assert_eq!(recorder.entries().len(), 3, "nobody has to undo what a clock did");
+}
+
+#[test]
 fn a_result_is_part_of_its_step_also_after_a_file_was_written() {
     let mut recorder = Recorder::new();
     let step = recorder.record(&message(Actor::Human, "notes", "save"), 1, false, 1);
@@ -115,7 +133,8 @@ fn a_long_history_forgets_whole_steps_at_its_start() {
     let add = |history: &mut History, store: &mut InMemoryEventStore, seq: u64| {
         let kind = ChangeKind::FileTrashed { path: "a".into(), trash_path: "b".into() };
         let (window_id, label) = ("notes".into(), "Deleted a".into());
-        history.push(store, Change { seq, at_ms: 0, window_id, label, kind }).unwrap();
+        let change = Change { seq, at_ms: 0, actor: Actor::Human, window_id, label, kind };
+        history.push(store, change).unwrap();
     };
     // Two changes for each step, but the first step has only one.
     for number in 1..=MAX_CHANGES as u64 {

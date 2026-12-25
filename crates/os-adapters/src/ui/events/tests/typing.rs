@@ -1,5 +1,4 @@
 use super::*;
-use crate::ui::view_state::MAGIC_BAR;
 
 #[test]
 fn every_change_sends_the_whole_text_and_enter_submits_it() {
@@ -127,45 +126,8 @@ fn an_app_that_ignores_typing_wins_after_a_moment() {
 }
 
 #[test]
-fn the_magic_bar_keeps_a_draft_per_window() {
-    let mut person = notes_and_files();
-    person.clicks("notes", MAGIC_BAR);
-    assert_sent(&person.presses(Key::Enter), &[]);
-    assert_sent(&person.types("add tags"), &[]);
-    assert_eq!(person.reads("notes", MAGIC_BAR), "add tags");
-    assert_eq!(person.reads("files", MAGIC_BAR), "");
-    let sent = person.presses(Key::Enter);
-    assert_sent(&sent, &[r#"notes os.ask {"prompt":"add tags"}"#]);
-    assert_eq!(person.reads("notes", MAGIC_BAR), "");
-}
-
-#[test]
-fn a_busy_magic_bar_can_be_cancelled_and_does_not_ask_again() {
-    let busy = json!([{ "type": "magic_bar", "value": "add tags", "hint": "", "busy": true }]);
-    let mut person = person(vec![window("notes", [50, 50, 200, 100], busy)]);
-    person.presses_ctrl(Key::Char('k'));
-    person.types("next");
-    assert_sent(&person.presses(Key::Enter), &[]);
-    assert_sent(&person.presses(Key::Escape), &["notes os.cancel {}"]);
-    assert_eq!(person.reads("notes", MAGIC_BAR), "next");
-}
-
-#[test]
 fn control_characters_are_not_text() {
     let mut person = notes_and_files();
     person.clicks("notes", "title");
     assert_sent(&person.types("\u{8}\r\u{1b}"), &[]);
-}
-
-#[test]
-fn undo_in_a_magic_bar_is_about_the_draft() {
-    let mut person = notes_and_files();
-    person.clicks("notes", MAGIC_BAR);
-    person.types("add tags");
-    assert_sent(&person.presses_ctrl(Key::Char('z')), &[]);
-    assert_eq!(person.reads("notes", MAGIC_BAR), "");
-    assert_sent(&person.presses_ctrl(Key::Char('z')), &[]);
-    assert_eq!(person.reads("notes", MAGIC_BAR), "add tags");
-    person.presses(Key::Enter);
-    assert_sent(&person.presses_ctrl(Key::Char('z')), &["desktop os.undo {}"]);
 }

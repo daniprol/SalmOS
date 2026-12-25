@@ -6,10 +6,10 @@ use serde_json::json;
 use super::scrolling::area_of;
 use super::windows::drag_window;
 use super::{Controller, Mods, Scene, find, message, os_message};
-use crate::ui::hit::{Hit, hit, hover, widget_at};
+use crate::ui::hit::{Hit, hit, hover, quiet_at};
 use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
-use crate::ui::view_state::{Caret, MAGIC_BAR, WidgetKey};
+use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 const DOUBLE_CLICK_MS: u64 = 400;
 /// The mouse has to move this far before a click becomes a drag.
@@ -29,9 +29,8 @@ pub enum Grab {
     /// A button, checkbox or icon, which does something when it is let go.
     Widget(WidgetKey),
     TitleButton(Hit),
-    Answer {
-        allow: bool,
-    },
+    /// One of the answers to the question.
+    Answer(&'static str),
     /// The title bar or, for `resize`, the corner. `from` is where the window was.
     Window {
         id: String,
@@ -44,7 +43,7 @@ pub enum Grab {
         offset: i32,
     },
     Slider(WidgetKey),
-    /// Selecting text in the focused input.
+    /// Selecting text in the focused input or terminal.
     Text(WidgetKey),
     Menu {
         just_opened: bool,
@@ -65,15 +64,16 @@ impl Controller {
         let is_double = self.is_double_click(&hit, scene.now_ms);
         if self.question.is_some() {
             match hit {
-                Some(Hit::Answer { allow }) if self.can_answer(scene) => {
-                    self.hold(Grab::Answer { allow })
+                Some(Hit::Answer(answer)) if self.can_answer(scene) => {
+                    self.hold(Grab::Answer(answer))
                 }
                 Some(Hit::ScrollBar { key, part }) => self.press_scroll_bar(key, part, scene),
                 _ => {}
             }
             return Vec::new();
         }
-        if mods.alt {
+        let is_in_box = scene.layout.agent_box.first().is_some_and(|it| it.rect.contains(x, y));
+        if !is_in_box && (mods.alt || self.view.agent_box.is_pointing) {
             return self.point_at_widget(&hit, scene);
         }
         if let Some(open) = self.view.open.clone() {
@@ -86,13 +86,14 @@ impl Controller {
                 return Vec::new();
             }
         }
+        let is_ask = matches!(&hit, Some(Hit::Button(key)) if key.window == DESKTOP);
+        if self.view.agent_box.open && !is_in_box && !is_ask {
+            self.click_beside_box(scene.desktop);
+        }
         let Some(hit) = hit else {
             self.view.focus = None;
             return Vec::new();
         };
-        if self.view.is_asking() && find::key_of(&hit) != Some(&WidgetKey::desktop_bar()) {
-            self.stop_asking();
-        }
         let mut messages = bring_to_front(&hit, scene);
         messages.extend(self.press_on(hit, is_double, mods, scene));
         messages
@@ -105,7 +106,10 @@ impl Controller {
                 return is_double.then(|| message(scene.desktop, &key, Interaction::Click));
             }
             Hit::Button(key) | Hit::Icon(key) | Hit::Checkbox { key, .. } => {
-                self.view.focus = Some(key.clone());
+                // The box keeps the keyboard, and so does the window behind the taskbar.
+                if key.window != DESKTOP && !key.window.is_empty() {
+                    self.view.focus = Some(key.clone());
+                }
                 self.view.pressed = Some(key.clone());
                 self.hold(Grab::Widget(key));
             }
@@ -130,6 +134,7 @@ impl Controller {
             Hit::Input { key, position } => {
                 self.press_in_text(key, position, is_double, mods, scene);
             }
+            Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
             Hit::Slider(key) => {
                 self.view.focus = Some(key.clone());
                 self.slide_to_mouse(&key, scene);
@@ -145,7 +150,7 @@ impl Controller {
             Hit::Window { window } => {
                 self.view.focus.take_if(|focus| focus.window != window);
             }
-            Hit::PopupItem { .. } | Hit::Answer { .. } | Hit::Blocked => {}
+            Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Blocked => {}
         }
         None
     }
@@ -158,6 +163,10 @@ impl Controller {
             (press.grab.clone(), press.at, press.moved)
         });
         match grabbed {
+            None if self.view.agent_box.is_pointing => {
+                self.hover(scene);
+                self.point_with_mouse(scene);
+            }
             None | Some((Grab::Menu { .. }, ..)) => self.hover(scene),
             Some((Grab::Widget(key), ..)) => {
                 let hit = hit(scene.layout, x, y);
@@ -177,9 +186,13 @@ impl Controller {
             Some((Grab::Slider(key), ..)) => self.slide_to_mouse(&key, scene),
             Some((Grab::Text(key), _, true)) => {
                 let placed = find::placed(scene.layout, &key);
-                if let Some(Parts::TextArea(area)) = placed.map(|placed| &placed.parts) {
-                    self.view.caret.position = area.position_at(x, y);
-                    self.view.caret.scrolled_away = false;
+                match placed.map(|placed| &placed.parts) {
+                    Some(Parts::TextArea(area)) => {
+                        self.view.caret.position = area.position_at(x, y);
+                        self.view.caret.scrolled_away = false;
+                    }
+                    Some(Parts::Terminal(part)) => self.select_up_to(part, part.position_at(x, y)),
+                    _ => {}
                 }
             }
             Some(_) => {}
@@ -200,9 +213,7 @@ impl Controller {
             Grab::TitleButton(button) if hit.as_ref() == Some(&button) => {
                 self.press_title_button(button, scene.now_ms)
             }
-            Grab::Answer { allow } if hit == Some(Hit::Answer { allow }) => {
-                self.answer(allow, scene)
-            }
+            Grab::Answer(answer) if hit == Some(Hit::Answer(answer)) => self.answer(answer, scene),
             Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
             Grab::Slider(key) => {
                 self.slide_to_mouse(&key, scene);
@@ -243,6 +254,7 @@ impl Controller {
     fn is_double_click(&mut self, hit: &Option<Hit>, now_ms: u64) -> bool {
         let target = match hit {
             Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
+            Some(Hit::Terminal { key, .. }) => Some(Hit::Terminal { key: key.clone(), at: 0 }),
             other => other.clone(),
         };
         let at = self.mouse;
@@ -258,17 +270,15 @@ impl Controller {
         is_double
     }
 
-    /// Chooses the widget that the next prompt is about. A click beside all widgets chooses
-    /// nothing.
+    /// Chooses the widget that the next request is about, and opens the box to write it. A click
+    /// beside all widgets chooses nothing.
     fn point_at_widget(&mut self, hit: &Option<Hit>, scene: Scene) -> Vec<Message> {
-        self.close_popup();
-        self.view.focus = None;
-        let widget = widget_at(scene.layout, self.mouse.0, self.mouse.1);
-        self.view.pointed = widget.filter(|key| {
-            !key.window.is_empty()
-                && key.widget != MAGIC_BAR
-                && find::node(scene.desktop, key).is_some()
-        });
+        self.point_with_mouse(scene);
+        self.view.agent_box.is_pointing = false;
+        if self.view.pointed.is_some() || self.view.agent_box.open {
+            self.view.agent_box.about_desktop = false;
+            self.open_box(scene.desktop);
+        }
         hit.as_ref().map(|hit| bring_to_front(hit, scene)).unwrap_or_default()
     }
 
@@ -293,6 +303,7 @@ impl Controller {
     fn hover(&mut self, scene: Scene) {
         let hit = hit(scene.layout, self.mouse.0, self.mouse.1);
         hover(&mut self.view, scene.layout, hit.as_ref());
+        self.view.near = quiet_at(scene.layout, self.mouse.0, self.mouse.1);
         let Some(open) = &self.view.open else { return };
         match hit {
             Some(Hit::PopupItem { index, .. }) => self.view.popup_item = Some(index),

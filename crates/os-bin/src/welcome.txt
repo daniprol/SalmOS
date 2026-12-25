@@ -1,6 +1,6 @@
 Hello! This is your desktop.
 
-Every window here is live. Write this in the line at its bottom, and watch:
+Every window here is live. Press Ctrl+K, write this, and watch:
 
     add a word count
 
@@ -8,4 +8,6 @@ That needs an agent. This one is a small demo and needs no key:
 
     cargo run --release -- --brain demo
 
-Ctrl+Z undoes anything, also what an agent did. Miss 1995? Look in the Theme menu.
+Ctrl+Z undoes anything, also what an agent did.
+
+Miss 1995? Open Settings and choose a theme.

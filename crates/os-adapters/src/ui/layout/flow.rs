@@ -31,7 +31,7 @@ pub struct Flowed {
 fn words_of(node: &UiNode) -> Option<(&str, TextStyle)> {
     match node {
         UiNode::Text { style: TextStyle::Error, .. } => None,
-        UiNode::Text { content, style } => Some((content, *style)),
+        UiNode::Text { content, style, .. } => Some((content, *style)),
         UiNode::Link { label, style, .. } => Some((label, *style)),
         _ => None,
     }
@@ -221,7 +221,7 @@ mod tests {
         for id in ["win95", "aurora"] {
             let theme = theme(id);
             let text = "Some words that need more than one line";
-            let node = UiNode::Text { content: text.into(), style: TextStyle::Normal };
+            let node = UiNode::text(text, TextStyle::Normal);
             let expected = natural_size(&node, 90, &theme).h;
             assert_eq!(flow(&[node], 90, &theme).height, expected, "{id}");
         }

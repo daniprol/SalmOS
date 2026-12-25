@@ -1,6 +1,6 @@
 use super::*;
 use crate::ui::layout::Parts;
-use crate::ui::view_state::{Caret, MAGIC_BAR, WINDOW_BODY};
+use crate::ui::view_state::{Caret, WINDOW_BODY};
 
 #[test]
 fn a_button_fires_when_let_go_and_only_on_itself() {
@@ -65,10 +65,12 @@ fn a_window_goes_back_when_the_desktop_does_not_move_it() {
 }
 
 #[test]
-fn a_window_stays_below_the_menu_bar_and_is_never_tiny() {
+fn a_window_stays_on_the_screen_and_is_never_tiny() {
     let mut person = notes_and_files();
-    let up = person.drags((340, 50), (340, 5));
-    assert_sent(&up, &[r#"notes os.move {"x":300,"y":16}"#]);
+    let up = person.drags((340, 50), (340, -50));
+    assert_sent(&up, &[r#"notes os.move {"x":300,"y":0}"#]);
+    person.drags((340, 10), (340, 390));
+    assert_eq!(person.rect("notes", WINDOW_BODY).y, 376 - 16);
     let mut person = notes_and_files();
     let corner = person.drags((537, 297), (310, 330));
     assert_sent(&corner, &[r#"notes os.resize {"h":293,"w":120}"#]);
@@ -91,7 +93,7 @@ fn icons_are_chosen_with_one_click_and_opened_with_two() {
     assert_eq!(person.view().focus, Some(key("", "os.open:files")));
     let opened = person.clicks("", "os.open:files");
     assert_sent(&opened, &[r#"desktop os.open {"arg":"files"}"#]);
-    assert_sent(&person.clicks_at(20, 390), &[]);
+    assert_sent(&person.clicks_at(20, 360), &[]);
     assert_eq!(person.view().focus, None);
 }
 
@@ -119,14 +121,12 @@ fn checkboxes_and_tabs_say_what_was_chosen() {
 #[test]
 fn a_menu_works_with_two_clicks() {
     let mut person = notes_and_files();
-    let (x, y) = person.middle_of("", "system");
-    assert_sent(&person.clicks_at(x, y), &[]);
+    person.clicks("", "system");
     assert_eq!(person.view().open, Some(key("", "system")));
-    let item = |index: i32| (x, y + 16 + index * 13);
-    let (_, divider) = item(1);
+    let (x, divider) = person.popup_item(1);
     assert_sent(&person.clicks_at(x, divider), &[]);
     assert_eq!(person.view().open, Some(key("", "system")));
-    let (_, quit) = item(2);
+    let (x, quit) = person.popup_item(2);
     assert_sent(&person.clicks_at(x, quit), &[r#"os_bar system {"index":2}"#]);
     assert_eq!(person.view().open, None);
 }
@@ -139,9 +139,11 @@ fn a_menu_works_with_press_drag_and_release_and_slides_to_the_next() {
     let (x, y) = person.middle_of("", "theme");
     person.moves(x, y);
     assert_eq!(person.view().open, Some(key("", "theme")));
-    person.moves(x, y + 16 + 13);
+    let (x, y) = person.popup_item(1);
+    person.moves(x, y);
     assert_eq!(person.view().popup_item, Some(1));
-    assert_sent(&person.releases_mouse(x, y + 16 + 13), &[r#"os_bar theme {"index":1}"#]);
+    assert!(person.see(|_, _, layout| layout.popup.as_ref().unwrap().is_pointed));
+    assert_sent(&person.releases_mouse(x, y), &[r#"os_bar theme {"index":1}"#]);
 
     person.clicks("", "theme");
     person.drags((600, 350), (610, 360));
@@ -205,16 +207,28 @@ fn a_double_click_selects_a_word() {
 }
 
 #[test]
-fn alt_click_points_at_a_widget_and_the_prompt_goes_out_with_it() {
-    let mut person = notes_and_files();
-    assert_sent(&person.alt_clicks("files", "delete:3"), &["files os.focus {}"]);
-    assert_eq!(person.view().pointed, Some(key("files", "delete:3")));
-    person.desktop.focused = Some("files".into());
-    assert_sent(&person.types(" "), &[]);
-    assert_eq!(person.view().focus, Some(key("files", MAGIC_BAR)));
-    assert_sent(&person.types("make it red"), &[]);
-    let sent = person.presses(Key::Enter);
-    assert_sent(&sent, &[r#"files os.ask {"prompt":"make it red","target":"delete:3"}"#]);
-    assert_eq!(person.view().pointed, None);
-    assert_eq!(person.reads("files", MAGIC_BAR), "");
+fn a_quiet_button_shows_only_in_the_row_under_the_mouse_or_with_the_keyboard() {
+    let row = |n: usize| {
+        json!({ "type": "row", "children": [
+            { "type": "checkbox", "id": format!("toggle:{n}"), "label": "Milk" },
+            { "type": "text", "content": "" },
+            { "type": "button", "id": format!("remove:{n}"), "label": "", "icon": "close", "kind": "quiet" }
+        ] })
+    };
+    let tasks = json!([{ "type": "scroll", "id": "tasks", "children": [row(1), row(2)] }]);
+    let mut person = person(vec![window("todo", [50, 50, 200, 200], tasks)]);
+    let shown = |person: &mut Person| {
+        let view = person.view();
+        ["remove:1", "remove:2"].map(|id| view.is_near("todo", id))
+    };
+    assert_eq!(shown(&mut person), [false, false]);
+    let (x, y) = person.middle_of("todo", "toggle:2");
+    person.moves(x, y);
+    assert_eq!(shown(&mut person), [false, true]);
+    person.does(Input::MouseLeave);
+    assert_eq!(shown(&mut person), [false, false]);
+
+    person.controller.view.focus = Some(key("todo", "remove:1"));
+    assert_eq!(shown(&mut person), [true, false]);
+    assert_sent(&person.clicks("todo", "remove:2"), &[r#"todo remove {"arg":"2"}"#]);
 }
