@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
-use os_adapters::ui::{Themes, work_area};
+use os_adapters::ui::{Themes, fit_check, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, picture};
 use os_core::{Actor, Message, OsError, Rect};
@@ -74,7 +74,7 @@ pub fn start_runtime(
         workspace: options.workspace.clone(),
         drawer: options.drawer.clone(),
         builds: options.builds.clone(),
-        fits: None,
+        fits: Some(fit_check()),
         registry: find_apps(options),
         from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),

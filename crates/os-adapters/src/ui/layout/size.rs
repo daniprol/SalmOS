@@ -262,10 +262,15 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
     }
 }
 
+/// The width of what is on a button: its picture and its whole label.
+pub fn label_width(label: &str, has_icon: bool, theme: &Theme) -> i32 {
+    let icon_w = if has_icon { theme.icon + 6.0 } else { 0.0 };
+    text_width(theme.control, &theme.caps(label)) + px(icon_w)
+}
+
 fn button_size(label: &str, has_icon: bool, kind: ButtonKind, theme: &Theme) -> Size {
     let control_h = px(theme.control_h);
-    let icon_w = if has_icon { theme.icon + 6.0 } else { 0.0 };
-    let label_w = text_width(theme.control, &theme.caps(label)) + px(icon_w);
+    let label_w = label_width(label, has_icon, theme);
     match kind {
         ButtonKind::Fix => Size { w: px(theme.fix_w(label)), h: px(theme.fix_h()) },
         _ if label.is_empty() && has_icon => {
