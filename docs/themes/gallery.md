@@ -10,8 +10,8 @@ Soft shapes, smooth letters, sharp on any screen.
 
 | Name | Id | |
 | :-- | :-- | :-- |
-| Aurora | `aurora` | Frosted glass |
-| Salmon | `salmon` | Our own look, and the default |
+| Aurora | `aurora` | Frosted glass, and the default |
+| Salmon | `salmon` | Our own look |
 | Salmon Dark | `salmon_dark` | Our own look, at night |
 | Studio | `studio` | Quiet and neutral |
 | Midnight | `midnight` | Dark and precise, with a little glow |

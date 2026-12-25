@@ -52,7 +52,7 @@ pub const DESKTOP_ID: &str = "desktop";
 /// The space kept free for the menu bar, enough for the tallest one of any theme.
 pub const BAR_HEIGHT: i32 = 20;
 
-const DEFAULT_THEME: &str = "salmon";
+const DEFAULT_THEME: &str = "aurora";
 
 impl Runtime {
     /// Tells the OS how large the desktop is, in logical pixels.
