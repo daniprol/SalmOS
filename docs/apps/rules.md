@@ -18,9 +18,9 @@ app = {
 | `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
 
-Two messages of the OS come only to apps that list them: `files_changed` when a
-[file changed](commands.md#hearing-about-changed-files), and `closing` before the
-[window closes](commands.md#before-the-window-closes).
+Three messages of the OS come only to apps that list them: `files_changed` when a
+[file changed](commands.md#hearing-about-changed-files), `closing` before the
+[window closes](commands.md#before-the-window-closes), and `agent_done` with the answer to `cmd.ask`.
 
 The name of the file is the id of the app: `apps/notes.lua` is `notes`.
 

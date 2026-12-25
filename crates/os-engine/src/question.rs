@@ -1,11 +1,15 @@
 //! The question that a person must answer before something destructive happens. It says who
 //! wants what in one sentence, such as `The agent wants to run a shell command`.
 
+mod grants;
+
 use std::collections::VecDeque;
 
 use os_core::page::FieldValue;
-use os_core::{Actor, Command, Message, OsError, PageAction, UiNode};
+use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, PageAction, UiNode};
 
+use self::grants::Until;
+use crate::compare;
 use crate::desktop::{Windows, text};
 use crate::effects::{Request, command_name};
 use crate::harness::agent;
@@ -13,29 +17,25 @@ use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::{Schedule, changes_schedule};
 
+pub use self::grants::Grant;
+
 /// A command that waits for a person's answer.
 pub struct Question {
     pub id: u64,
     pub request: Request,
+    /// More files that the same answer of the agent overwrites. A yes counts for them too.
+    also: Vec<Request>,
+    /// What was in the files when the person was asked.
+    before: Vec<Option<String>>,
+    /// What the person sees of the files.
+    diff: Vec<DiffLine>,
 }
 
-/// The person said that a window may go on overwriting one file, so that nobody asks them again
-/// and again about what they agreed to.
-#[derive(Debug, PartialEq)]
-pub struct Grant {
-    window_id: String,
-    path: String,
-    until: Until,
-}
-
-/// When a [`Grant`] ends.
-#[derive(Debug, PartialEq)]
-enum Until {
-    /// For what the person does in an app that an agent changed: when its code is not this
-    /// anymore. The person has not seen what other code does.
-    OtherCode(Vec<String>),
-    /// For what the agent does: when it is done with this task.
-    EndOfTask(String),
+impl Question {
+    /// Everything that a yes counts for.
+    fn requests(&self) -> impl Iterator<Item = &Request> {
+        std::iter::once(&self.request).chain(&self.also)
+    }
 }
 
 /// What whoever asked gets to hear when the person says no.
@@ -53,9 +53,18 @@ impl Runtime {
             return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
         };
         if message.msg_type == "os.permit" {
-            if message.payload["always"] == true {
-                self.grants.extend(self.lasting_grant(&question.request));
+            // The person may have edited a file while the question was open.
+            if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
+                let question = self.question(question.request, question.also);
+                self.questions.push_front(question);
+                return Ok(());
             }
+            let grants: Vec<Grant> = if message.payload["always"] == true {
+                question.requests().filter_map(|it| self.lasting_grant(it)).collect()
+            } else {
+                question.also.iter().filter_map(|it| self.single_grant(it)).collect()
+            };
+            self.grants.extend(grants);
             // Now the person knows what would happen, so it is their own decision.
             question.request.actor = Actor::Human;
             question.request.code_was_patched = false;
@@ -66,25 +75,57 @@ impl Runtime {
         Ok(())
     }
 
-    /// What "always" would mean for this request. Most requests are too dangerous for it.
-    fn lasting_grant(&self, request: &Request) -> Option<Grant> {
-        let Command::WriteFile { path, .. } = &request.command else { return None };
-        let until = match &request.actor {
-            // The person is asked by the window's own code, whether a click or a timer runs it.
-            actor if *actor == Actor::Human || is_own_code(actor, &request.window_id) => {
-                let window = self.windows.get(&request.window_id)?;
-                let mut code = window.app.snapshot().patches;
-                code.extend(window.source.clone());
-                Until::OtherCode(code)
-            }
-            actor if *actor == agent() => Until::EndOfTask(self.current_task()?),
-            _ => return None,
-        };
-        Some(Grant { window_id: request.window_id.clone(), path: path.clone(), until })
+    /// Puts a request before the person. An answer of the agent can overwrite several files. The
+    /// person sees them all at once, and is asked once.
+    pub(crate) fn ask_person(&mut self, request: Request) {
+        let also = self.next_writes(&request);
+        let question = self.question(request, also);
+        self.questions.push_back(question);
     }
 
-    pub(crate) fn is_granted(&self, request: &Request) -> bool {
-        self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant))
+    fn question(&mut self, request: Request, also: Vec<Request>) -> Question {
+        let id = self.next_id();
+        let mut question = Question { id, request, also, before: Vec::new(), diff: Vec::new() };
+        let mut diff = Vec::new();
+        question.before = question.requests().map(|it| self.old_text(it)).collect();
+        for (request, before) in question.requests().zip(&question.before) {
+            let Command::WriteFile { path, content } = &request.command else { continue };
+            if !question.also.is_empty() {
+                diff.push(compare::line(DiffKind::File, path.clone()));
+            }
+            diff.extend(compare::compare(before.as_deref().unwrap_or_default(), content));
+        }
+        question.diff = compare::shorten(diff);
+        question
+    }
+
+    /// The files that the agent's answer overwrites right after `request`, as requests.
+    fn next_writes(&self, request: &Request) -> Vec<Request> {
+        let Command::WriteFile { path, .. } = &request.command else { return Vec::new() };
+        if request.ticket.is_none() || request.actor != agent() {
+            return Vec::new();
+        }
+        let mut paths = vec![path.clone()];
+        let mut writes = Vec::new();
+        for command in self.next_file_writes() {
+            let Command::WriteFile { path, content } = &command else { break };
+            // A second text for the same file is a new question.
+            if paths.contains(path) {
+                break;
+            }
+            paths.push(path.clone());
+            // A new file needs no question.
+            if self.workspace.read(path).is_ok_and(|before| before != *content) {
+                writes.push(Request { command, ..request.clone() });
+            }
+        }
+        writes
+    }
+
+    /// The text that a request would replace.
+    fn old_text(&self, request: &Request) -> Option<String> {
+        let Command::WriteFile { path, .. } = &request.command else { return None };
+        self.workspace.read(path).ok()
     }
 
     /// The question on the screen.
@@ -139,8 +180,8 @@ impl Question {
             Some(who) => format!("{who} wants to {what}"),
             None => format!("{}?", capitalized(&what)),
         };
-        let (id, actor) = (self.id.to_string(), actor.to_string());
-        UiNode::Permission { id, actor, action, detail, lasting: lasting.into(), diff: Vec::new() }
+        let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
+        UiNode::Permission { id, actor, action, detail, lasting: lasting.into(), diff }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -166,6 +207,10 @@ impl Question {
         match &self.request.command {
             Command::DeletePath { path } => {
                 (format!("delete {path}"), "It goes to the trash. Undo brings it back.".into())
+            }
+            Command::WriteFile { .. } if !self.also.is_empty() => {
+                let what = format!("overwrite {} files", self.also.len() + 1);
+                (what, "Undo brings the old versions back.".into())
             }
             Command::WriteFile { path, .. } => {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
@@ -221,11 +266,6 @@ fn web_question(action: &PageAction) -> (String, String) {
     }
 }
 
-/// True for what a window that an agent changed does when one of its timers goes off.
-fn is_own_code(actor: &Actor, window_id: &str) -> bool {
-    matches!(actor, Actor::Agent(name) if name == window_id)
-}
-
 /// The title of a window, or its id when it is gone.
 fn title(windows: &Windows, id: &str) -> String {
     windows.get(id).map_or(id, |window| window.app.title()).into()
@@ -262,7 +302,9 @@ mod tests {
                 step: None,
                 ticket: None,
             };
-            let view = Question { id: 1, request }.view(&desk.os.windows, &desk.os.schedule, "");
+            let question =
+                Question { id: 1, request, also: Vec::new(), before: Vec::new(), diff: Vec::new() };
+            let view = question.view(&desk.os.windows, &desk.os.schedule, "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

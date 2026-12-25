@@ -42,7 +42,7 @@ pub(crate) struct Task {
     /// The position in the history when the agent began.
     pub from: usize,
     /// The calls of the latest answer that did not run yet.
-    calls: VecDeque<ToolCall>,
+    pub calls: VecDeque<ToolCall>,
     pub waiting_for: Wait,
 }
 
@@ -213,6 +213,7 @@ impl Runtime {
 
     /// The brain answered. The answer to a task that was cancelled is dropped.
     pub(crate) fn take_answer(&mut self, task_id: &str, answer: Result<Vec<ToolCall>, OsError>) {
+        self.forget_single_grants();
         let task = self.harness.tasks.front_mut().filter(|task| task.id == task_id);
         let Some(task) = task else { return };
         task.waiting_for = Wait::Nothing;

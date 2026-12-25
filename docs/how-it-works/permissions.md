@@ -36,7 +36,15 @@ You can't know what a button does after somebody rewrote it, so your click is no
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
 
-Such code also asks before it closes another window or moves through your history. A widget with an
+Before a file is overwritten, the question shows the change: the old text beside the new one, and only
+the parts that differ. If the agent wants to overwrite several files in one go, they are all in one
+question. **Allow once** counts for exactly the texts that you see, and **Allow for this request** for
+everything else that the agent writes to these files until it is done. If a file changes while the
+question is open, for example because you edit it, SalmOS asks again with the new comparison.
+
+![The question before the agent overwrites two files, with the changes in both](../images/review.png){ width="600" }
+
+Code from an agent also asks before it closes another window or moves through your history. A widget with an
 `os.` id has the same limits as a command, so a button called *Save* can't be an undo.
 
 A command in Terminal is yours only if you typed or pasted it. When an agent or a guest wrote any part of

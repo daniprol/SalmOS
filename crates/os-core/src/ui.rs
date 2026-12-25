@@ -631,6 +631,10 @@ pub struct Exchange {
     /// else has changed since.
     #[serde(default)]
     pub undo_to: Option<usize>,
+    /// Set together with `undo_to` when the work changed texts, code or data. Then `ReadChanges`
+    /// from there to this position shows what is different.
+    #[serde(default)]
+    pub compare_to: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

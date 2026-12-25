@@ -30,7 +30,7 @@ use os_core::{
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
-use crate::effects::{Program, Request, SHELL_OUTPUT, Workspace};
+use crate::effects::{Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
@@ -336,8 +336,8 @@ impl Runtime {
             _ => {}
         }
         let picture = take_pixels(&mut message);
-        let is_live_output = message.actor == Actor::System && message.msg_type == SHELL_OUTPUT;
-        let event = if is_live_output { self.unlogged(message) } else { self.log(message)? };
+        let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
+        let event = if is_logged { self.log(message)? } else { self.unlogged(message) };
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
             return self.handle_os_message(message);

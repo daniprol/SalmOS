@@ -1,7 +1,8 @@
 //! The requests that the agent has not finished: what they are, and how to stop them.
 
+use os_core::agent::FsOp;
 use os_core::ui::Outcome;
-use os_core::{ToolResult, WorkItem, WorkKind};
+use os_core::{Command, ToolCall, ToolResult, WorkItem, WorkKind};
 
 use super::task::{Task, Wait};
 use crate::runtime::Runtime;
@@ -49,6 +50,17 @@ impl Runtime {
     /// The id of the task that the agent works on.
     pub(crate) fn current_task(&self) -> Option<String> {
         self.harness.tasks.front().map(|task| task.id.clone())
+    }
+
+    /// The files that the agent writes next, before it does anything else.
+    pub(crate) fn next_file_writes(&self) -> Vec<Command> {
+        let mut writes = Vec::new();
+        let calls = self.harness.tasks.front().map(|task| task.calls.iter());
+        for call in calls.into_iter().flatten() {
+            let ToolCall::FsOps { op: FsOp::Write, path, content } = call else { break };
+            writes.push(Command::WriteFile { path: path.clone(), content: content.clone() });
+        }
+        writes
     }
 
     /// Whether the agent has not finished a scheduled task yet.

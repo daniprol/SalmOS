@@ -3,6 +3,7 @@
 //!
 //! - [`runtime`]: the Elm loop. Start reading here.
 //! - [`desktop`]: windows, and the `os.` messages that control them.
+//! - `compare`: what is different between two texts.
 //! - [`history`]: undo, redo and time travel.
 //! - [`permissions`]: who may do what.
 //! - `question`: what a person is asked before something destructive.
@@ -14,6 +15,7 @@
 //! - [`apps`]: the built-in Rust apps.
 
 pub mod apps;
+mod compare;
 pub mod desktop;
 pub mod effects;
 pub mod harness;
