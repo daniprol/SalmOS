@@ -3,12 +3,14 @@
 use os_core::Theme;
 use os_core::theme::Bevel;
 
-use super::ink;
 use super::shapes::{field, is_flat, panel, raised, scroll_bar};
+use super::{ink, is_focused, smooth};
 use crate::ui::canvas::Canvas;
+use crate::ui::canvas::color::Fill;
 use crate::ui::font::{LETTER, text_width};
 use crate::ui::layout::{Parts, Placed, Surface, tab_height};
-use crate::ui::rect::{Rect, centered};
+use crate::ui::rect::{FineRect, Rect, centered};
+use crate::ui::themes::is_smooth;
 use crate::ui::view_state::ViewState;
 
 /// A `Row` that is a menu bar. Other rows have nothing to draw.
@@ -17,19 +19,31 @@ pub fn menu_bar(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
         return;
     }
     let colors = &theme.colors;
+    let Rect { x, w, .. } = placed.rect;
     let line = match theme.bevel {
+        _ if is_smooth(theme) => colors.frame,
         Bevel::Thick => colors.shadow,
         Bevel::Drop => colors.menu,
         Bevel::Flat | Bevel::Boxed => colors.frame,
     };
-    let Rect { x, w, .. } = placed.rect;
-    canvas.rect(placed.rect, colors.menu);
-    canvas.rect(Rect::new(x, placed.rect.bottom() - 1, w, 1), line);
+    if !is_smooth(theme) {
+        canvas.rect(placed.rect, colors.menu);
+    } else if placed.window.is_empty() {
+        let fill = Fill { glass: theme.glass, ..Fill::solid(colors.menu) };
+        canvas.fill_round(placed.rect, 0.0, fill);
+    } else if colors.menu != colors.face {
+        // Up to the thin frame.
+        let inset = canvas.hair(f32::from(theme.border)) - f32::from(theme.border);
+        let ground =
+            FineRect { x: x as f32 + inset, w: w as f32 - inset * 2.0, ..placed.rect.into() };
+        canvas.rect(ground, colors.menu);
+    }
+    canvas.rule(Rect::new(x, placed.rect.bottom() - 1, w, 1), line);
 }
 
 pub fn split_pane(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
     let Parts::Divider(line) = placed.parts else { return };
-    canvas.rect(line, if is_flat(theme) { theme.colors.frame } else { theme.colors.shadow });
+    canvas.rule(line, if is_flat(theme) { theme.colors.frame } else { theme.colors.shadow });
 }
 
 pub fn scroll(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
@@ -40,6 +54,11 @@ pub fn scroll(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
 
 pub fn group(canvas: &mut Canvas, theme: &Theme, placed: &Placed, label: &str) {
     let colors = &theme.colors;
+    if is_smooth(theme) {
+        let on_field = placed.surface == Surface::Field;
+        let ink = if on_field { colors.field_text } else { colors.dim };
+        return smooth::group(canvas, theme, placed, label, ink);
+    }
     let Rect { x, y, w, h } = placed.rect;
     let (top, frame_h) = (y + 4, h - 5);
     if is_flat(theme) {
@@ -64,6 +83,9 @@ pub fn tabs(
     labels: &[String],
     selected: usize,
 ) {
+    if is_smooth(theme) {
+        return smooth::tabs(canvas, theme, view, placed, labels, selected);
+    }
     let Parts::Options(boxes) = &placed.parts else { return };
     let tab_h = tab_height(theme);
     let edge = if is_flat(theme) { 1 } else { 2 };
@@ -83,8 +105,7 @@ pub fn tabs(
         };
         let text_y = y + centered(tab_h, LETTER) + lower;
         canvas.text(tab.x + 6, text_y, label, theme.control_font.into(), color);
-        let focused = placed.id().is_some_and(|id| view.is_focused(placed.window, id));
-        if on && focused {
+        if on && is_focused(view, placed) {
             canvas.dotted(Rect::new(tab.x + 3, y + 2, tab.w - 6, tab_h - 4), color);
         }
         canvas.set_clip(clip);

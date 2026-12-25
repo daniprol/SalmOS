@@ -6,6 +6,7 @@ use super::Placed;
 use super::size::row_height;
 use crate::ui::font::text_width;
 use crate::ui::rect::Rect;
+use crate::ui::themes::is_smooth;
 use crate::ui::view_state::{ViewState, WidgetKey};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,7 +45,8 @@ pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -
     let w = widths.max().unwrap_or(0).max(min_w);
     let h = labels.len() as i32 * item_h + 6;
     let x = owner.rect.x.min(screen.w - w - 3).max(1);
-    let y = owner.rect.bottom().min(screen.h - h - 3).max(1);
+    let gap = if is_smooth(theme) { 2 } else { 0 };
+    let y = (owner.rect.bottom() + gap).min(screen.h - h - 3).max(1);
     let items = labels.iter().zip(0..).map(|(label, index)| PopupItem {
         label: label.clone(),
         rect: Rect::new(x, y + 3 + index * item_h, w, item_h),

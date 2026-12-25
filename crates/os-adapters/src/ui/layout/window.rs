@@ -1,12 +1,13 @@
 //! The parts of a window: its frame, its title bar and buttons, and the space for its content.
 
-use os_core::theme::{Frame, Glyph, WindowAction};
+use os_core::theme::{Frame, Glyph, TitleButtons, WindowAction};
 use os_core::{Theme, UiNode};
 
 use super::scroll::ScrollArea;
 use super::size::{bar_height, heights, is_menu_bar, natural_size, total};
 use crate::ui::font::{Face, shorten, text_width};
 use crate::ui::rect::{Rect, centered};
+use crate::ui::themes::is_smooth;
 
 const GRIP: i32 = 9;
 
@@ -69,32 +70,40 @@ impl WindowPart {
 }
 
 fn title_parts(bar: Rect, title: &str, plain: bool, body: Rect, theme: &Theme) -> WindowPart {
-    let size = bar.h - 4;
-    let (mut left, mut right) = (bar.x + 3, bar.right() - 3);
+    let (size, margin, between) = match theme.title.buttons {
+        TitleButtons::Dots => (8, 9, 5),
+        // An even size puts the marks at the height of the title's letters.
+        _ if is_smooth(theme) => ((bar.h - 4) & !1, 3, 2),
+        _ => (bar.h - 4, 3, 2),
+    };
+    let button_y = bar.y + centered(bar.h, size);
+    let (mut left, mut right) = (bar.x + margin, bar.right() - margin);
     let mut buttons = Vec::new();
     let mut add = |x: i32, (action, glyph): (WindowAction, Glyph)| {
         buttons.push(TitleButton {
             action,
             glyph,
-            face: Rect::new(x, bar.y + 2, size, size),
+            face: Rect::new(x, button_y, size, size),
             target: Rect::new(x - 1, bar.y, size + 2, bar.h),
         });
     };
     if !plain {
         for button in &theme.title.left {
             add(left, *button);
-            left += size + 2;
+            left += size + between;
         }
         for button in theme.title.right.iter().rev() {
             right -= size;
             add(right, *button);
-            right -= 2;
+            right -= between;
         }
     }
     let face = Face::from(theme.title_font);
-    let title = shorten(face, title, right - left - 6).into_owned();
+    // In line with the content below.
+    let inset = if is_smooth(theme) && !theme.title.center { i32::from(theme.pad) - 3 } else { 3 };
+    let title = shorten(face, title, right - left - inset - 3).into_owned();
     let title_w = text_width(face, &title);
-    let mut title_x = left + 3;
+    let mut title_x = left + inset;
     if theme.title.center {
         let middle = bar.x + centered(bar.w, title_w);
         title_x = middle.min(right - 3 - title_w).max(title_x);

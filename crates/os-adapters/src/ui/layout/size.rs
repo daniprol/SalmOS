@@ -6,7 +6,9 @@ use os_core::theme::Primary;
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
 use super::window::window_height;
-use crate::ui::font::{Face, LINE, text_width, wrap};
+use crate::ui::font::{Face, text_width, wrap};
+use crate::ui::rect::Rect;
+use crate::ui::themes::is_smooth;
 
 /// A widget that grows is never less high than this, however little space there is.
 const MIN_TALL: i32 = 20;
@@ -74,16 +76,54 @@ pub fn row_height(theme: &Theme) -> i32 {
     i32::from(theme.row_h).max(1)
 }
 
+/// The height of one line of text. Never 0 either.
+pub fn line_height(theme: &Theme) -> i32 {
+    i32::from(theme.line_h).max(1)
+}
+
 pub fn gap_or_default(gap: Option<u16>, theme: &Theme) -> i32 {
     gap.map_or(i32::from(theme.gap), |gap| i32::from(gap.min(MAX_GAP)))
 }
 
 /// The font of a text style, and how many times larger it is drawn.
 pub fn text_look(theme: &Theme, style: TextStyle) -> (Face, i32) {
-    match style {
-        TextStyle::Heading => (Face::Strong, 2),
-        TextStyle::Mono => (Face::Mono, 1),
+    match (style, is_smooth(theme)) {
+        (TextStyle::Heading, false) => (Face::Strong, 2),
+        (TextStyle::Heading, true) => (Face::SansBold, 2),
+        (TextStyle::Mono, false) => (Face::Mono, 1),
+        (TextStyle::Mono, true) => (Face::SansMono, 1),
         _ => (theme.body_font.into(), 1),
+    }
+}
+
+/// The font on keys, such as `Tab` on a suggestion.
+pub fn key_face(theme: &Theme) -> Face {
+    if is_smooth(theme) { Face::SansBold } else { Face::Thin }
+}
+
+/// The width of the `Tab` key on a suggestion.
+pub fn tab_key_width(theme: &Theme) -> i32 {
+    text_width(key_face(theme), "Tab") + if is_smooth(theme) { 3 } else { 2 }
+}
+
+/// Rounded windows need more air around the magic bar.
+pub fn magic_bar_pad(theme: &Theme) -> i32 {
+    if is_smooth(theme) { 6 } else { 0 }
+}
+
+/// Where the content of a `Group` starts. Smooth themes have the label above the frame.
+pub fn group_top(theme: &Theme) -> i32 {
+    12 + if is_smooth(theme) { i32::from(theme.pad) + 2 } else { 0 }
+}
+
+/// The page below the tabs. Smooth themes have no frame around it.
+pub fn tab_page(tabs: Rect, theme: &Theme) -> Rect {
+    let (tab_h, pad) = (tab_height(theme), i32::from(theme.pad));
+    let Rect { x, y, w, h } = tabs;
+    if is_smooth(theme) {
+        Rect::new(x, y + tab_h + pad, w, h - tab_h - pad)
+    } else {
+        Rect::new(x, y + tab_h, w, h - tab_h).inset(pad)
     }
 }
 
@@ -102,23 +142,21 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
     let face = Face::from(theme.control_font);
     let control_h = i32::from(theme.control_h);
     let pad = i32::from(theme.pad);
-    let row_h = row_height(theme);
+    let (row_h, line_h) = (row_height(theme), line_height(theme));
     let full_width = |h| Size { w: width, h };
-    let stacked = |children| {
-        let (heights, gap) = (heights(children, width - pad * 2, theme), i32::from(theme.gap));
-        total(&heights, gap)
-    };
+    let stacked = |children, width| total(&heights(children, width, theme), i32::from(theme.gap));
     match node {
         UiNode::Text { content, style } => {
             let (_, scale) = text_look(theme, *style);
             let lines = text_lines(theme, content, *style, width).len() as i32;
-            full_width(lines * LINE * scale - (scale + 1))
+            // Without the space below the last line.
+            full_width(lines * line_h * scale - (scale + 1) - (line_h - 11))
         }
         UiNode::Button { label, kind, .. } => {
             let label_w = text_width(face, label);
             match kind {
                 ButtonKind::Fix => Size { w: label_w + 11, h: 13 },
-                ButtonKind::Ghost => Size { w: label_w + 38, h: control_h },
+                ButtonKind::Ghost => Size { w: label_w + 18 + tab_key_width(theme), h: control_h },
                 _ => {
                     let has_ring = *kind == ButtonKind::Primary && theme.primary == Primary::Ring;
                     let ring = if has_ring { 6 } else { 0 };
@@ -126,7 +164,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
                 }
             }
         }
-        UiNode::Input { rows, .. } if *rows > 1 => full_width(i32::from(*rows) * LINE + 7),
+        UiNode::Input { rows, .. } if *rows > 1 => full_width(i32::from(*rows) * line_h + 7),
         UiNode::Input { .. } => full_width(control_h),
         UiNode::Checkbox { label, .. } => Size { w: 17 + text_width(face, label), h: 12 },
         UiNode::Radio { options, .. } => {
@@ -145,9 +183,13 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             Size { w: widest(face, options) + control_h + 12, h: control_h }
         }
         UiNode::Tabs { children, .. } => {
-            full_width(tab_height(theme) + pad * 2 + stacked(children))
+            let page = tab_page(Rect::new(0, 0, width, 0), theme);
+            let below = if is_smooth(theme) { 0 } else { pad };
+            full_width(page.y + below + stacked(children, page.w))
         }
-        UiNode::Group { children, .. } => full_width(LINE + pad + 2 + stacked(children)),
+        UiNode::Group { children, .. } => {
+            full_width(group_top(theme) + stacked(children, width - pad * 2) + pad + 1)
+        }
         UiNode::Scroll { .. } => full_width(48),
         UiNode::Icon { label, .. } => {
             Size { w: (text_width(theme.body_font.into(), label) + 6).max(34), h: 29 }
@@ -156,9 +198,9 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
         }
         UiNode::Separator => full_width(3),
-        UiNode::MagicBar { .. } => full_width(control_h + 7),
+        UiNode::MagicBar { .. } => full_width(control_h + 7 + magic_bar_pad(theme)),
         UiNode::SplitPane { ratio, left, right } => {
-            let (left_w, right_w) = split_widths(width, *ratio);
+            let (left_w, right_w) = split_widths(width, *ratio, theme);
             let left_h = natural_size(left, left_w, theme).h;
             full_width(left_h.max(natural_size(right, right_w, theme).h))
         }
@@ -227,10 +269,15 @@ pub fn row_sizes(children: &[UiNode], width: i32, gap: i32, theme: &Theme) -> Ve
         .collect()
 }
 
-/// The widths of the two sides of a `SplitPane`, which has 5 pixels between them.
-pub fn split_widths(width: i32, ratio: f32) -> (i32, i32) {
+/// The space between the two sides of a `SplitPane`, with a line in its middle.
+pub fn split_gap(theme: &Theme) -> i32 {
+    if is_smooth(theme) { i32::from(theme.gap) * 2 + 1 } else { 5 }
+}
+
+/// The widths of the two sides of a `SplitPane`.
+pub fn split_widths(width: i32, ratio: f32, theme: &Theme) -> (i32, i32) {
     let ratio = if ratio.is_finite() { ratio.clamp(0.0, 1.0) } else { 0.5 };
-    let room = (width - 5).max(0);
+    let room = (width - split_gap(theme)).max(0);
     let left = (room as f32 * ratio).round() as i32;
     (left, room - left)
 }

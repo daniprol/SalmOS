@@ -3,8 +3,7 @@
 use os_core::Theme;
 
 use crate::ui::rect::Rect;
-
-const MIN_THUMB: i32 = 8;
+use crate::ui::themes::is_smooth;
 
 /// A part of the screen that scrolls up and down, with its bar on the right.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,7 +36,9 @@ impl ScrollArea {
         let arrow = if theme.scrollbar.arrows { bar.w.min(bar.h / 2) } else { 0 };
         let run = Rect::new(bar.x, bar.y + arrow, bar.w, bar.h - arrow * 2);
         let share = (visible_h as f32 / content_h.max(1) as f32).clamp(0.0, 1.0);
-        let thumb_h = ((run.h as f32 * share).round() as i32).max(MIN_THUMB).min(run.h);
+        // Smooth themes draw it with a margin.
+        let min_thumb = if is_smooth(theme) { 16 } else { 8 };
+        let thumb_h = ((run.h as f32 * share).round() as i32).max(min_thumb).min(run.h);
         let moved = (run.h - thumb_h) as f32 * offset as f32 / max.max(1) as f32;
         let arrow_at = |y| Rect::new(bar.x, y, bar.w, arrow);
         ScrollArea {

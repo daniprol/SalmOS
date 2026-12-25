@@ -6,14 +6,22 @@ use os_core::theme::Bevel;
 
 use super::shapes::raised;
 use crate::ui::canvas::Canvas;
+use crate::ui::canvas::color::Fill;
 use crate::ui::font::LETTER;
 use crate::ui::layout::{Parts, Placed, Popup};
-use crate::ui::rect::{Rect, centered};
-
-const BAND_H: i32 = 9;
+use crate::ui::rect::{FineRect, Rect, centered};
+use crate::ui::themes::is_smooth;
 
 /// The items of an open menu or select.
 pub fn popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
+    if is_smooth(theme) {
+        smooth_popup(canvas, theme, popup);
+    } else {
+        pixel_popup(canvas, theme, popup);
+    }
+}
+
+fn pixel_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
     let colors = &theme.colors;
     let rect = popup.rect;
     if theme.shadow > 0 || theme.bevel == Bevel::Flat {
@@ -41,6 +49,37 @@ pub fn popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
     }
 }
 
+fn smooth_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
+    let colors = &theme.colors;
+    let rect = popup.rect;
+    let radius = theme.window_radius.min(8);
+    canvas.soft_shadow(rect, i32::from(radius), colors.dark, theme.soft_shadow);
+    if theme.shadow > 0 {
+        canvas.round(Rect { x: rect.x + 2, y: rect.y + 2, ..rect }, radius.into(), colors.dark);
+    }
+    // More solid than windows, because the items have to be read at a glance.
+    let glass = theme.glass.saturating_add(20).min(100);
+    let radius = f32::from(radius);
+    canvas.fill_round(rect, radius, Fill { glass, ..Fill::solid(colors.menu) });
+    let line = canvas.hair(f32::from(theme.line.max(1)));
+    canvas.ring(rect, radius, line, colors.frame, 1.0);
+    for (index, item) in popup.items.iter().enumerate() {
+        let Rect { x, y, w, h } = item.rect;
+        if item.is_divider() {
+            canvas.rule(Rect::new(x + 8, y + (h >> 1), w - 16, 1), colors.frame);
+            continue;
+        }
+        let mut color = colors.menu_text;
+        if popup.highlighted == Some(index) {
+            let row = Rect::new(x + 3, y, w - 6, h);
+            canvas.round(row, i32::from(theme.radius.min(5)), colors.select);
+            color = colors.select_text;
+        }
+        let text_y = y + centered(h, LETTER);
+        canvas.text(x + 9, text_y, &item.label, theme.body_font.into(), color);
+    }
+}
+
 /// The diagonal stripes that only the real permission question has. They cover the separator
 /// that is its first child.
 pub fn hazard_band(canvas: &mut Canvas, theme: &Theme, question: &[Placed]) {
@@ -50,14 +89,10 @@ pub fn hazard_band(canvas: &mut Canvas, theme: &Theme, question: &[Placed]) {
     else {
         return;
     };
-    let border = i32::from(theme.border);
-    let left = part.body.x + border;
-    let y = top.clip.y;
+    let border = canvas.hair(f32::from(theme.border));
+    let inside = FineRect::from(part.body).inset(border);
+    let h = if is_smooth(theme) { 7.0 } else { 9.0 };
     canvas.set_clip(frame.clip);
-    for j in 0..BAND_H {
-        for i in 0..part.body.w - border * 2 {
-            let color = if (i + j) % 12 < 6 { theme.colors.warn } else { theme.colors.warn_text };
-            canvas.set(left + i, y + j, color);
-        }
-    }
+    let band = FineRect { y: top.clip.y as f32, h, ..inside };
+    canvas.stripes(band, theme.colors.warn, theme.colors.warn_text);
 }

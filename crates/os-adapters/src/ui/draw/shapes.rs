@@ -3,10 +3,13 @@
 use os_core::Theme;
 use os_core::theme::{Bevel, Color, Glyph};
 
+use super::smooth::field_radius;
 use crate::ui::canvas::Canvas;
-use crate::ui::icons::{MARK_SIZE, mark};
+use crate::ui::canvas::color::Fill;
+use crate::ui::icons::MARK_SIZE;
 use crate::ui::layout::ScrollArea;
-use crate::ui::rect::{Rect, centered};
+use crate::ui::rect::{FineRect, Rect, centered};
+use crate::ui::themes::is_smooth;
 
 /// A raised box, such as a button or a window frame. A `pressed` one is lit from below.
 pub fn raised(
@@ -18,6 +21,12 @@ pub fn raised(
     radius: i32,
 ) {
     let colors = &theme.colors;
+    if is_smooth(theme) {
+        let alpha = if theme.glass < 100 && fill == colors.button { 0.72 } else { 1.0 };
+        let sheen = if pressed { 0 } else { theme.sheen };
+        let fill = Fill { alpha, sheen, ..Fill::solid(fill) };
+        return smooth_box(canvas, theme, rect, fill, pressed, radius);
+    }
     let Rect { x, y, w, h } = rect;
     let inner_radius = (radius - 1).max(0);
     let (top_left, bottom_right) =
@@ -50,6 +59,26 @@ pub fn raised(
     }
 }
 
+/// A box with an outline. With the `Drop` bevel it has a hard shadow, which a pressed one covers.
+fn smooth_box(
+    canvas: &mut Canvas,
+    theme: &Theme,
+    rect: Rect,
+    fill: Fill,
+    pressed: bool,
+    radius: i32,
+) {
+    if theme.bevel == Bevel::Drop && !pressed {
+        let below = Rect { x: rect.x + 2, y: rect.y + 2, ..rect };
+        canvas.round(below, radius, theme.colors.dark);
+    }
+    canvas.fill_round(rect, radius as f32, fill);
+    if theme.line > 0 {
+        let width = canvas.hair(f32::from(theme.line));
+        canvas.ring(rect, radius as f32, width, theme.colors.frame, 1.0);
+    }
+}
+
 /// The flat bevel: a fill and an outline.
 pub fn outlined(
     canvas: &mut Canvas,
@@ -65,11 +94,23 @@ pub fn outlined(
 
 /// A sunken area for content: inputs, lists, tables and scrolling parts.
 pub fn field(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
-    if theme.bevel == Bevel::Drop {
+    if is_smooth(theme) {
+        let radius = field_radius(theme);
+        let alpha = if theme.glass < 100 { 0.72 } else { 1.0 };
+        canvas.fill_round(rect, radius, Fill { alpha, ..Fill::solid(theme.colors.field) });
+        field_outline(canvas, theme, rect, theme.colors.frame);
+    } else if theme.bevel == Bevel::Drop {
         canvas.rect(rect, theme.colors.field);
     } else {
         let radius = i32::from(theme.radius).min(2);
         raised(canvas, theme, rect, theme.colors.field, true, radius);
+    }
+}
+
+/// The outline of a field in a Smooth theme: another color shows that the field is in use.
+pub fn field_outline(canvas: &mut Canvas, theme: &Theme, rect: Rect, color: Color) {
+    if theme.line > 0 {
+        canvas.ring(rect, field_radius(theme), canvas.hair(f32::from(theme.line)), color, 1.0);
     }
 }
 
@@ -91,11 +132,19 @@ pub fn is_flat(theme: &Theme) -> bool {
 /// A mark in the middle of a box.
 pub fn mark_in(canvas: &mut Canvas, rect: Rect, glyph: Glyph, color: Color) {
     let (x, y) = (rect.x + centered(rect.w, MARK_SIZE), rect.y + centered(rect.h, MARK_SIZE));
-    canvas.picture(x, y, mark(glyph), |ch| (ch == '#').then_some(color));
+    canvas.mark(x as f32, y as f32, glyph, color);
 }
 
 pub fn scroll_bar(canvas: &mut Canvas, theme: &Theme, area: &ScrollArea) {
     let colors = &theme.colors;
+    if is_smooth(theme) {
+        if area.max > 0 {
+            let thumb = FineRect::from(area.thumb).inset(2.5);
+            let radius = thumb.w / 2.0;
+            canvas.fill_round(thumb, radius, Fill { alpha: 0.5, ..Fill::solid(colors.dim) });
+        }
+        return;
+    }
     if theme.scrollbar.dither {
         canvas.dither(area.bar, colors.field, colors.shadow);
     } else {
@@ -107,11 +156,5 @@ pub fn scroll_bar(canvas: &mut Canvas, theme: &Theme, area: &ScrollArea) {
             mark_in(canvas, rect, glyph, colors.button_text);
         }
     }
-    let thumb = area.thumb;
-    if theme.bevel == Bevel::Flat && !theme.scrollbar.arrows {
-        let slim = Rect::new(thumb.x + 1, thumb.y, thumb.w - 2, thumb.h);
-        canvas.round(slim, i32::from(theme.radius).min(2), colors.dim);
-    } else {
-        raised(canvas, theme, thumb, colors.button, false, 0);
-    }
+    raised(canvas, theme, area.thumb, colors.button, false, 0);
 }

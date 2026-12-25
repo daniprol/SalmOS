@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+use os_core::theme::WindowAction;
+
 use super::rect::Rect;
 
 /// The widget id of the magic bar, which has none of its own. The dot keeps it apart from the
@@ -46,6 +48,10 @@ pub struct Caret {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ViewState {
     pub hovered: Option<WidgetKey>,
+    /// The row, tab or option of the hovered widget that is under the mouse.
+    pub hovered_item: Option<usize>,
+    /// The title button under the mouse, with the id of its window.
+    pub hovered_title: Option<(String, WindowAction)>,
     /// The button that the mouse is holding down.
     pub pressed: Option<WidgetKey>,
     pub focus: Option<WidgetKey>,

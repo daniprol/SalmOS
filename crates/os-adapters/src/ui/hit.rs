@@ -6,7 +6,7 @@ use os_core::theme::WindowAction;
 
 use super::layout::{ALLOW, DENY};
 use super::layout::{Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
-use super::view_state::{WINDOW_BODY, WidgetKey};
+use super::view_state::{ViewState, WINDOW_BODY, WidgetKey};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Hit {
@@ -111,6 +111,30 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
             .next()
             .unwrap_or(Hit::Window { window }),
     )
+}
+
+/// Remembers what is under the mouse, so that it is highlighted. `hit` is the answer of [`hit`]
+/// for the mouse.
+pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
+    view.hovered = match hit {
+        Some(Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key)) => Some(key.clone()),
+        Some(Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. }) => {
+            Some(key.clone())
+        }
+        Some(Hit::Answer { allow }) => layout
+            .permission
+            .first()
+            .map(|frame| WidgetKey::new(frame.window, if *allow { ALLOW } else { DENY })),
+        _ => None,
+    };
+    view.hovered_item = match hit {
+        Some(Hit::Item { index, .. }) => Some(*index),
+        _ => None,
+    };
+    view.hovered_title = match hit {
+        Some(Hit::TitleButton { window, action }) => Some((window.clone(), *action)),
+        _ => None,
+    };
 }
 
 /// The innermost part under the mouse that the wheel can scroll.

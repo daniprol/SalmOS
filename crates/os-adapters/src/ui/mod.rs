@@ -29,7 +29,7 @@ mod tests;
 pub use canvas::Canvas;
 pub use draw::{paint, paint_layout};
 pub use headless::HeadlessRenderer;
-pub use hit::{Hit, hit, scroll_at, widget_at};
+pub use hit::{Hit, hit, hover, scroll_at, widget_at};
 pub use layout::{ScreenLayout, layout_desktop};
 pub use rect::Rect;
 pub use themes::Themes;
