@@ -4,19 +4,20 @@
 //! may have changed and [`DesktopServer::poll`] to get what remote people did. Neither ever
 //! waits for the network.
 
-use std::net::{SocketAddr, TcpListener as StdTcpListener};
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use os_core::{Desktop, Message, NetPacket, OsError, Role, UiNode};
 use serde_json::Value;
-use tokio::net::TcpListener;
 use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
 use super::connection;
 use super::diff::diff;
+use super::link::{Link, Protocol};
+use super::wire::Listener;
 use super::{People, Wake, WakeUp};
 
 /// How many clients can be connected at the same time.
@@ -28,7 +29,9 @@ const MESSAGE_QUEUE: usize = 256;
 
 /// Shares this desktop until it is dropped.
 pub struct DesktopServer {
+    protocol: Protocol,
     address: SocketAddr,
+    certificate: String,
     /// The published desktop as JSON, to compare the next one with.
     state: Value,
     hub: Arc<Hub>,
@@ -63,16 +66,25 @@ pub(super) enum Update {
 }
 
 impl DesktopServer {
-    /// Starts listening on `addr`, such as `0.0.0.0:7070`. Port 0 picks a free one.
+    /// Starts listening on `addr`, such as `0.0.0.0:7070` for WebSocket or
+    /// `quic://0.0.0.0:7070` for QUIC. Port 0 picks a free one.
     /// The token that a client sends decides whether it is a viewer or an editor.
     pub fn start(addr: &str, viewer_token: &str, editor_token: &str) -> Result<Self, OsError> {
         if viewer_token.is_empty() || editor_token.is_empty() || viewer_token == editor_token {
             return Err(OsError::Invalid("sharing needs two different tokens".into()));
         }
         let network_error = |error| OsError::Network(format!("can't share on {addr}: {error}"));
-        let listener = StdTcpListener::bind(addr).map_err(network_error)?;
-        listener.set_nonblocking(true).map_err(network_error)?;
-        let address = listener.local_addr().map_err(network_error)?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(network_error)?;
+        let (protocol, place) = Protocol::split(addr).unwrap_or((Protocol::WebSocket, addr));
+        let listener = {
+            let _inside = runtime.enter();
+            Listener::bind(protocol, place).map_err(network_error)?
+        };
+        let address = listener.address().map_err(network_error)?;
+        let certificate = listener.certificate().to_string();
 
         let (message_sender, messages) = mpsc::channel(MESSAGE_QUEUE);
         let hub = Arc::new(Hub {
@@ -85,19 +97,14 @@ impl DesktopServer {
             wake: WakeUp::default(),
         });
 
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(network_error)?;
         let (stop, stopped) = oneshot::channel();
         let shared = hub.clone();
         let serve = async move {
-            // An error means that the runtime can't watch the socket, so nobody can connect.
-            let Ok(listener) = TcpListener::from_std(listener) else { return };
             tokio::select! {
-                () = accept_clients(listener, shared) => {}
+                () = accept_clients(&listener, shared) => {}
                 _ = stopped => {}
             }
+            listener.stop().await;
         };
         let thread = std::thread::Builder::new()
             .name("salmos-share".into())
@@ -105,11 +112,34 @@ impl DesktopServer {
             .map_err(network_error)?;
 
         let state = serde_json::to_value(Desktop::default())?;
-        Ok(DesktopServer { address, state, hub, messages, stop: Some(stop), thread: Some(thread) })
+        Ok(DesktopServer {
+            protocol,
+            address,
+            certificate,
+            state,
+            hub,
+            messages,
+            stop: Some(stop),
+            thread: Some(thread),
+        })
     }
 
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// The secret link that gives a role.
+    pub fn link(&self, role: Role) -> Link {
+        let token = match role {
+            Role::Viewer => &self.hub.viewer_token,
+            Role::Editor => &self.hub.editor_token,
+        };
+        Link {
+            protocol: self.protocol,
+            address: self.address.to_string(),
+            token: token.clone(),
+            certificate: self.certificate.clone(),
+        }
     }
 
     /// Sets the function that is called when there is something to `poll`, or when `people`
@@ -173,16 +203,16 @@ fn for_guests(desktop: &Desktop) -> Desktop {
     desktop
 }
 
-async fn accept_clients(listener: TcpListener, hub: Arc<Hub>) {
+async fn accept_clients(listener: &Listener, hub: Arc<Hub>) {
     let places = Arc::new(Semaphore::new(MAX_CLIENTS));
     loop {
         match listener.accept().await {
-            Ok((stream, _)) => {
-                // With no place left, the stream is dropped, which closes the connection.
+            Ok(caller) => {
+                // With no place left, the caller is dropped, which closes the connection.
                 if let Ok(place) = places.clone().try_acquire_owned() {
                     let hub = hub.clone();
                     tokio::spawn(async move {
-                        connection::serve(stream, &hub).await;
+                        connection::serve(caller, &hub).await;
                         drop(place);
                     });
                 }
