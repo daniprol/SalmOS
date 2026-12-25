@@ -86,7 +86,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let attributes = Window::default_attributes()
             .with_title(&self.options.title)
             .with_inner_size(PhysicalSize::new(width, height))
-            .with_min_inner_size(PhysicalSize::new(240 * scale, 160 * scale));
+            .with_min_inner_size(PhysicalSize::new(960 * scale, 600 * scale));
         let window = Rc::new(event_loop.create_window(attributes).map_err(screen_error)?);
         window.set_ime_allowed(true);
         let context = Context::new(window.clone()).map_err(screen_error)?;

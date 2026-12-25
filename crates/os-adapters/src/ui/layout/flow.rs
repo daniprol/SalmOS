@@ -190,32 +190,37 @@ mod tests {
         json!({ "type": "link", "id": "x", "label": label, "style": "mono" })
     }
 
+    /// A width with room for this many letters.
+    fn letters(count: usize) -> i32 {
+        px(text_length(theme("win95").mono, &"m".repeat(count)))
+    }
+
     #[test]
     fn words_and_links_go_on_in_the_next_line() {
         let nodes = json!([mono("See "), link("the long docs"), mono(", and more")]);
         assert_eq!(lines(nodes.clone(), 600), ["See the long docs, and more"]);
-        assert_eq!(lines(nodes.clone(), 8 * 6), ["See the ", "long ", "docs, ", "and more"]);
+        assert_eq!(lines(nodes.clone(), letters(8)), ["See the ", "long ", "docs, ", "and more"]);
         // The comma stays with its link, although there is no room for it.
-        assert_eq!(lines(json!([link("docs"), mono(", x")]), 4 * 6), ["docs, ", "x"]);
+        assert_eq!(lines(json!([link("docs"), mono(", x")]), letters(4)), ["docs, ", "x"]);
         assert_eq!(lines(json!([mono("a\nb"), mono("")]), 600), ["a", "b"]);
-        assert_eq!(lines(json!([mono("abcdefgh i")]), 3 * 6), ["abc", "def", "gh ", "i"]);
+        assert_eq!(lines(json!([mono("abcdefgh i")]), letters(3)), ["abc", "def", "gh ", "i"]);
     }
 
     #[test]
     fn other_widgets_move_as_a_whole() {
         let button = json!({ "type": "button", "id": "b", "label": "OK" });
         let buttons: Vec<UiNode> = serde_json::from_value(json!([button, button, button])).unwrap();
-        let flowed = flow(&buttons, 100, &theme("win95"));
+        let flowed = flow(&buttons, 200, &theme("win95"));
         let place = |index: usize| (flowed.pieces[index][0].rect.x, flowed.pieces[index][0].rect.y);
         assert_eq!(place(0), (0, 0));
-        assert!(place(1).0 > 38 && place(1).1 == 0);
+        assert!(place(1).0 > 75 && place(1).1 == 0);
         assert!(place(2).0 == 0 && place(2).1 > 0);
         assert_eq!(flowed.height, flowed.pieces[2][0].rect.bottom());
     }
 
     #[test]
     fn a_flow_of_text_is_as_high_as_a_text() {
-        for id in ["win95", "aurora"] {
+        for id in ["win95", "shadcn"] {
             let theme = theme(id);
             let text = "Some words that need more than one line";
             let node = UiNode::text(text, TextStyle::Normal);

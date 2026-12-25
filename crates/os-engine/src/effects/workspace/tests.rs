@@ -42,7 +42,10 @@ fn folders_come_first_and_the_trash_is_hidden() {
         .map(|e| e["name"].as_str().unwrap())
         .collect();
     assert_eq!(names, ["zoo", "Alpha.txt", "beta.txt"]);
-    assert_eq!(listing["entries"][1], json!({"name": "Alpha.txt", "is_dir": false, "size": 4}));
+    let alpha = &listing["entries"][1];
+    assert_eq!((&alpha["is_dir"], &alpha["size"]), (&json!(false), &json!(4)));
+    let changed = alpha["changed"].as_str().unwrap();
+    assert_eq!(changed.len(), "2026-12-25 19:30".len(), "{changed}");
     assert!(workspace.list(".trash").is_err());
     assert!(workspace.read("./.TRASH/deleted-1-old.txt").is_err());
 }

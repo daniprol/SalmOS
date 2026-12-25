@@ -10,7 +10,7 @@ use super::layout::{Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, Wi
 use super::rect::Rect;
 
 /// The size of one character in screen pixels.
-const CELL_W: i32 = 8;
+const CELL_W: i32 = 7;
 const CELL_H: i32 = 16;
 
 pub fn ascii(layout: &ScreenLayout) -> String {

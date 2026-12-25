@@ -47,7 +47,7 @@ impl Themes {
         from_json(&json, &self.0)
     }
 
-    fn add(&mut self, theme: Theme) {
+    pub(super) fn add(&mut self, theme: Theme) {
         match self.0.iter_mut().find(|known| known.id == theme.id) {
             Some(known) => *known = theme,
             None => self.0.push(theme),
@@ -97,7 +97,8 @@ mod tests {
         let problems = themes.add_folder(folder.path());
         assert_eq!(themes.all().len(), before + 1);
         assert_eq!(themes.find("win95").name, "My 95");
-        assert_eq!(problems.len(), 2, "{problems:?}");
+        assert_eq!(problems.len(), 3, "{problems:?}");
         assert!(problems[0].contains("text has contrast 1.0"));
+        assert!(problems[2].contains("c.json"));
     }
 }

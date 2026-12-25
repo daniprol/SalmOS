@@ -13,7 +13,7 @@ use crate::ui::rect::Rect;
 /// Windows can't be made smaller. The same as in the engine.
 const MIN_WINDOW: (i32, i32) = (200, 120);
 /// How much of a window stays above the taskbar, so that it can be dragged back.
-const TITLE_LEFT: i32 = 28;
+pub const TITLE_LEFT: i32 = 28;
 
 impl Controller {
     pub(super) fn grab_window(&mut self, id: String, resize: bool, scene: Scene) {

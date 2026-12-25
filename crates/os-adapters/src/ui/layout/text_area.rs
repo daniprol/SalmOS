@@ -197,7 +197,7 @@ impl TextArea {
         let last = self.lines.len() as i32 - 1;
         let row = (y - self.y).div_euclid(self.line_h).clamp(0, last.max(0));
         let Some(line) = self.lines.get(row as usize) else { return 0 };
-        let at = closest_letter(self.font, &self.text[line.clone()], (x - self.x) as f32);
+        let at = closest_letter(self.font, &self.text[line.clone()], x.saturating_sub(self.x) as f32);
         self.text[..line.start + at].chars().count()
     }
 }

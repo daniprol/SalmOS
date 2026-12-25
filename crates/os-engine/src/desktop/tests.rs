@@ -47,11 +47,11 @@ fn new_windows_leave_the_title_bars_of_the_others_visible() {
         let windows = desk.os.desktop().windows;
         windows.iter().map(rect).map(|(x, y, ..)| (x, y)).collect()
     };
-    // The windows are 200 wide and 100 high. The second one is at the other end of the line.
-    assert_eq!(places(&mut desk), [(96, 12), (304, 62), (200, 37), (148, 24)]);
+    // The windows are 200 wide and 120 high. The second one is at the other end of the line.
+    assert_eq!(places(&mut desk), [(116, 20), (324, 80), (220, 50), (168, 35)]);
     desk.person("one", "os.close", json!({}));
     desk.open("one");
-    assert_eq!(places(&mut desk).last(), Some(&(96, 12)), "the free place is used again");
+    assert_eq!(places(&mut desk).last(), Some(&(116, 20)), "the free place is used again");
 }
 
 #[test]
@@ -89,13 +89,13 @@ fn a_window_can_always_be_reached() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.person("one", "os.move", json!({ "x": -5000, "y": -5000 }));
-    assert_eq!(rect(&desk.window("one")), (-160, 0, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (-128, 0, 200, 120));
     desk.person("one", "os.move", json!({ "x": 5000, "y": 5000 }));
-    assert_eq!(rect(&desk.window("one")), (600, 354, 200, 100));
+    assert_eq!(rect(&desk.window("one")), (1208, 656, 200, 120));
     desk.person("one", "os.resize", json!({ "w": 1, "h": 1 }));
-    assert_eq!(rect(&desk.window("one")), (600, 354, 120, 80));
+    assert_eq!(rect(&desk.window("one")), (1208, 656, 200, 120));
     desk.os.set_area(Rect { x: 0, y: 0, w: 320, h: 200 });
-    assert_eq!(rect(&desk.window("one")), (280, 184, 120, 80));
+    assert_eq!(rect(&desk.window("one")), (248, 172, 200, 120));
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn zoom_goes_back_to_the_old_place() {
     desk.open("one");
     let before = rect(&desk.window("one"));
     desk.person("one", "os.zoom", json!({}));
-    assert_eq!(rect(&desk.window("one")), (0, 0, 640, 370));
+    assert_eq!(rect(&desk.window("one")), (0, 0, 1280, 684));
     desk.person("one", "os.zoom", json!({}));
     assert_eq!(rect(&desk.window("one")), before);
 }

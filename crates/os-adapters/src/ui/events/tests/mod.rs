@@ -77,7 +77,7 @@ fn notes_and_files() -> Person {
     ]);
     person(vec![
         window("files", [60, 40, 200, 180], files),
-        window("notes", [300, 40, 240, 260], notes),
+        window("notes", [300, 40, 240, 340], notes),
     ])
 }
 
@@ -86,7 +86,7 @@ impl Person {
         let desktop = self.controller.follow(&self.desktop, self.now_ms);
         let themes = Themes::built_in();
         let theme = themes.find("win95");
-        let layout = layout_desktop(&desktop, theme, &self.controller.view, 640, 400);
+        let layout = layout_desktop(&desktop, theme, &self.controller.view, 640, 440);
         look(&mut self.controller, &desktop, &layout)
     }
 

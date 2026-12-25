@@ -64,15 +64,19 @@ pub fn permission<'a>(
     };
     add_text(note, TextStyle::Dim, &mut y);
     y = y.max(BAND_H + PAD + PICTURE) + GAP;
+    let frame_h = 1000 - content.h;
     if !detail.is_empty() {
+        // It gets the space that the frame and the buttons below it leave.
+        let others = frame_h + y + PAD * 2 + px(theme.control_h) * 2 + GAP;
+        let look = Lettering::in_box(theme, TextStyle::Normal);
+        let max_lines = ((screen.h - others) / look.height(1)).clamp(2, MAX_DETAIL_LINES);
         let text_w = editor_text_width(room, theme);
         let lines = text_lines(theme, detail, TextStyle::Normal, text_w).len() as i32;
         let mut shown = UiNode::input(PERMISSION_DETAIL, detail, "");
         if let UiNode::Input { rows, .. } = &mut shown {
-            *rows = lines.clamp(2, MAX_DETAIL_LINES) as u16;
+            *rows = lines.clamp(2, max_lines) as u16;
         }
-        let look = Lettering::in_box(theme, TextStyle::Normal);
-        let h = look.height(lines.min(MAX_DETAIL_LINES));
+        let h = look.height(lines.min(max_lines));
         parts.push((shown, Rect::new(x, y, room, h)));
         y += h;
     }
@@ -82,7 +86,7 @@ pub fn permission<'a>(
     y += PAD - 4;
 
     // Moved to the middle of the screen, and cut when the screen is too small.
-    let h = (y + 1000 - content.h).min((screen.h - 8).max(1));
+    let h = (y + frame_h).min((screen.h - 8).max(1));
     let rect = Rect::new(centered(screen.w, w), centered(screen.h, h).max(4), w, h);
     let frame = WindowPart::new(rect, true, theme);
     let inside = Inside { window: id, clip: frame.content, surface: Surface::Face };

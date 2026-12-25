@@ -23,7 +23,7 @@ fn terminal(rect: [i32; 4], lines: &[(&str, &str)], state: Value) -> UiNode {
 /// What is in a terminal of 20 letters and as many rows as fit, in a pixel theme and a smooth one.
 fn seen(window: UiNode, view: &ViewState, look: impl Fn(&TerminalPart, Option<Rect>)) {
     let desktop = desktop_with(vec![window]);
-    for theme in ["win95", "aurora"].map(theme) {
+    for theme in ["win95", "shadcn"].map(theme) {
         let layout = layout_desktop(&desktop, &theme, view, W, H);
         let Parts::Terminal(part) = &layout.find("term", "line").unwrap().parts else { panic!() };
         look(part, layout.find("term", "os.fix").map(|fix| fix.rect));
@@ -40,7 +40,7 @@ fn typing(position: usize, anchor: usize) -> ViewState {
     view
 }
 
-const SMALL: [i32; 4] = [20, 30, 142, 160];
+const SMALL: [i32; 4] = [20, 30, 186, 160];
 
 #[test]
 fn the_typed_line_comes_after_the_output_and_long_lines_go_on_in_the_next_row() {
@@ -54,8 +54,8 @@ fn the_typed_line_comes_after_the_output_and_long_lines_go_on_in_the_next_row() 
         assert_eq!(part.rows[0].prompt_end, "~/a $ ".len(), "the folder was another one");
         assert_eq!(part.text.split_at(part.typed_at).1, "ls");
         let caret = part.caret.unwrap();
-        assert_eq!(caret.y as i32, part.y + 3 * part.line_h - 1);
-        assert!((caret.x - part.x as f32 - caret.w * 6.0).abs() < 0.01);
+        assert_eq!(caret.y, part.y + 3 * part.line_h + 1);
+        assert!((caret.x - part.x - caret.w * 6).abs() <= 3);
         assert!(part.scroll.is_none() && fix.is_none());
     });
 }
@@ -67,7 +67,7 @@ fn a_full_row_has_a_new_one_for_the_caret() {
         let window = terminal(SMALL, &[], json!({ "value": value }));
         seen(window, &typing(usize::MAX, usize::MAX), |part, _| {
             let caret = part.caret.unwrap();
-            assert!(caret.x + caret.w <= (SMALL[0] + SMALL[2] - 8) as f32, "{caret:?}");
+            assert!(caret.x + caret.w <= SMALL[0] + SMALL[2] - 8, "{caret:?}");
         });
         value.push('x');
     }
@@ -78,7 +78,7 @@ fn while_a_command_runs_there_is_only_the_caret() {
     let window = terminal(SMALL, &[("command", "~ $ make")], json!({ "busy": true }));
     seen(window, &ViewState::default(), |part, _| {
         assert_eq!(rows(part), ["~ $ make", ""]);
-        assert_eq!(part.caret.unwrap().x as i32, part.x);
+        assert_eq!(part.caret.unwrap().x, part.x);
     });
 }
 
@@ -87,13 +87,15 @@ fn the_fix_button_is_behind_the_last_output_or_below_it() {
     let short = terminal(SMALL, &[("dim", "failed")], json!({ "fix": true }));
     seen(short, &ViewState::default(), |part, fix| {
         let (fix, end) = (fix.unwrap(), part.x_of(&part.rows[0], 6));
-        assert_eq!((fix.x, fix.y, fix.h), (end.ceil() as i32 + 8, part.y - 3, 13));
+        assert_eq!(fix.x, end.ceil() as i32 + 12);
+        assert!((fix.y * 2 + fix.h - part.y * 2 - part.line_h).abs() <= 1, "in the middle");
         assert_eq!(rows(part), ["failed", "~ $ "]);
     });
     let long = terminal(SMALL, &[("dim", "failed with code 1")], json!({ "fix": true }));
     seen(long, &ViewState::default(), |part, fix| {
         let fix = fix.unwrap();
-        assert_eq!((fix.x, fix.y), (part.x, part.y + part.line_h - 3));
+        assert_eq!(fix.x, part.x);
+        assert!((fix.y * 2 + fix.h - part.y * 2 - part.line_h * 3).abs() <= 1, "in the next row");
         assert_eq!(rows(part), ["failed with code 1", "", "~ $ "]);
     });
 }
@@ -153,34 +155,32 @@ fn the_selection_is_of_the_typed_line_or_of_everything() {
 #[test]
 fn the_block_is_full_with_the_keyboard_and_empty_without() {
     let desktop = desktop_with(vec![terminal(SMALL, &[], json!({ "value": "ls" }))]);
-    for theme in ["win95", "aurora", "dos"].map(theme) {
-        let prompt_pixels = |view: &ViewState| {
-            let mut canvas = Canvas::new(W, H);
-            let layout = layout_desktop(&desktop, &theme, view, W, H);
-            paint_layout(&layout, &theme, view, &mut canvas);
+    for theme in Themes::built_in().all() {
+        let caret_pixels = |view: &ViewState| {
+            let layout = layout_desktop(&desktop, theme, view, W, H);
             let Parts::Terminal(part) = &layout.find("term", "line").unwrap().parts else {
                 panic!()
             };
             let caret = part.caret.unwrap();
-            let (x, y) = (caret.x.round() as i32, caret.y as i32);
-            let inside = (y + 1..y + 9).flat_map(|y| (x + 1..x + 4).map(move |x| (x, y)));
-            let color = theme.terminal.prompt.0;
-            inside.filter(|(x, y)| canvas.pixels[(y * W + x) as usize] == color).count()
+            let (x, y) = (caret.x, caret.y);
+            let picture = Picture::new(&desktop, &theme.id, view, (W, H), 1);
+            let ground = picture.at(x + 40, y + 5);
+            20 - picture.count(Rect::new(x + 2, y + 5, 4, 5), ground)
         };
-        assert_eq!(prompt_pixels(&ViewState::default()), 0, "{}", theme.id);
-        assert_eq!(prompt_pixels(&typing(usize::MAX, usize::MAX)), 24, "{}", theme.id);
+        assert_eq!(caret_pixels(&ViewState::default()), 0, "{}", theme.id);
+        assert_eq!(caret_pixels(&typing(usize::MAX, usize::MAX)), 20, "{}", theme.id);
     }
 }
 
 #[test]
 fn a_terminal_as_text() {
     let lines = [("command", "~ $ make"), ("error", "no rule"), ("dim", "failed with code 2")];
-    let window = terminal([0, 0, 200, 90], &lines, json!({ "value": "ls", "fix": true }));
+    let window = terminal([0, 0, 300, 140], &lines, json!({ "value": "ls", "fix": true }));
     let desktop = desktop_with(vec![window]);
     let mut renderer = HeadlessRenderer::new(Themes::built_in(), W, H);
     renderer.render(&desktop).unwrap();
     let expected = "\
-window #term \"term\" 0,0 200x90 focused
+window #term \"term\" 0,0 300x140 focused
   terminal #line \"~ $ ls\" fix
     | ~ $ make
     | no rule

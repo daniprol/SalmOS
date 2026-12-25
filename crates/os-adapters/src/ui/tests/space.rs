@@ -13,7 +13,7 @@ fn widgets_never_overlap_when_a_window_is_too_low_for_them() {
         { "type": "button", "id": "below", "label": "B" }
     ]);
     let desktop = desktop_with(vec![window("w", [0, 0, 200, 90], children)]);
-    for name in ["win95", "aurora"] {
+    for name in ["win95", "shadcn"] {
         let layout = layout_desktop(&desktop, &theme(name), &ViewState::default(), W, H);
         let rect = |widget: &str| layout.find("w", widget).unwrap().rect;
         assert!(rect("rows").h >= 36, "{name}");
@@ -28,11 +28,11 @@ fn a_crowded_row_cuts_its_longest_label() {
         { "type": "button", "id": "long", "label": "Copy everything to the clipboard" },
         { "type": "button", "id": "ok", "label": "OK" }
     ] }]);
-    let desktop = desktop_with(vec![window("w", [0, 0, 140, 90], children)]);
+    let desktop = desktop_with(vec![window("w", [0, 0, 200, 90], children)]);
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
     let rect = |widget: &str| layout.find("w", widget).unwrap().rect;
-    assert_eq!(rect("ok").w, 38);
-    assert_eq!(rect("ok").right(), 140 - 3 - 6);
+    assert_eq!(rect("ok").w, 75);
+    assert_eq!(rect("ok").right(), 200 - 4 - 12);
     assert!(rect("long").right() < rect("ok").x);
 }
 
@@ -44,7 +44,7 @@ fn the_widest_column_of_a_table_gets_the_spare_width() {
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
     let Parts::Rows(part) = &layout.find("w", "t").unwrap().parts else { panic!("not a table") };
     let [(_, when), (_, what)] = part.columns[..] else { panic!("not two columns") };
-    assert!(when < 60 && what > 200, "{when} {what}");
+    assert!(when < 70 && what > 180, "{when} {what}");
 }
 
 #[test]

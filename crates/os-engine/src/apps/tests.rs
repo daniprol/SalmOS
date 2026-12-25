@@ -192,18 +192,18 @@ fn a_file_opens_in_notes_and_an_edit_can_be_undone() {
 fn files_shows_the_folder_and_looks_inside_text_files_only() {
     let mut desk = desk(&[("docs/plan.txt", "one"), ("b.png", "\u{1}"), ("c.txt", "words")]);
     desk.open("files");
-    assert!(desk.text("files").contains(r#""content":"workspace""#));
+    assert!(desk.text("files").contains(r#""title":"Files""#));
     let has_preview = |desk: &mut Desk| desk.window("files").find("preview").is_some();
     let Some(UiNode::Table { icons, .. }) = desk.window("files").find("pick").cloned() else {
         panic!("no table")
     };
-    assert_eq!(icons, [IconName::Folder, IconName::File, IconName::File]);
+    assert_eq!(icons, [IconName::Folder, IconName::Picture, IconName::File]);
     for (row, is_shown) in [(0, false), (2, true), (1, false)] {
         desk.act("files", "pick", Interaction::Pick(row));
         assert_eq!(has_preview(&mut desk), is_shown, "row {row}");
     }
     desk.double_click("docs");
-    assert!(desk.text("files").contains(r#""content":"workspace/docs""#));
+    assert!(desk.text("files").contains(r#""title":"docs""#));
     desk.click("files", "up");
     assert_eq!(desk.items("files", "pick"), ["docs", "b.png", "c.txt"]);
 }
