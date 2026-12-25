@@ -36,6 +36,7 @@ impl Runtime {
     pub(super) fn think(&mut self, id: &str) -> Result<(), OsError> {
         let brain = self.harness.brain_of(id);
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
+        self.note_windows(id);
         let now = (self.clock)();
         let Some(task) = self.harness.task(id) else { return Ok(()) };
         task.turns += 1;

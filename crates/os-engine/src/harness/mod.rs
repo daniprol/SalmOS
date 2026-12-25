@@ -9,7 +9,7 @@
 //! Start reading in `task`, which leads every request from its first question to its end. `think`
 //! asks the model, `calls` carries out what it answers with the `tools`, and `follow` waits for what
 //! an app does with a message. `queue` decides whose turn it is and stops requests, and `pause` lets
-//! them wait.
+//! them wait. `seen` keeps two of them from overwriting each other's work.
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
@@ -36,6 +36,7 @@ mod pause;
 mod progress;
 pub mod prompt;
 mod queue;
+mod seen;
 mod steps;
 mod task;
 #[cfg(test)]

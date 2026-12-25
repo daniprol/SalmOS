@@ -39,6 +39,10 @@ If a call fails, the calls after it in the same answer don't run. The error says
 A message to an app counts as done when everything that the app does because of it is done: a file is
 read, a command has ended, or you answered a question. The model then sees the new state of the app.
 
+A write, a delete or a patch also fails when
+[somebody else changed the same file or code](overview.md#when-two-agents-want-the-same-thing) since the agent
+looked at it. The error says who it was, and with which tool to look again.
+
 A call that needs your permission waits until you answer. Your "no" goes back to the model as an error.
 
 ## What the model learns first

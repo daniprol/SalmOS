@@ -91,7 +91,7 @@ impl Runtime {
 
     /// What agents wrote for a window: the app itself, if it is theirs, and then the patches. An
     /// agent that has to repair an app can't do it without this.
-    fn agent_code(&self, window_id: &str) -> Vec<String> {
+    pub(super) fn agent_code(&self, window_id: &str) -> Vec<String> {
         let source = self.windows.get(window_id).and_then(|window| window.source.clone());
         let patches = self.app(window_id).map(|app| app.snapshot().patches);
         source.into_iter().chain(patches.unwrap_or_default()).collect()
