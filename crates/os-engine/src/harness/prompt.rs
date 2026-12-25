@@ -4,6 +4,8 @@
 use os_core::AgentRequest;
 use serde_json::{Value, json};
 
+use crate::builds::build_of;
+
 /// For a request that nobody typed just now.
 const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and may not be there now. \
     What needs their permission waits until they are back, so do all you can without it. Leave what \
@@ -24,9 +26,10 @@ pub fn bouncer_prompt() -> String {
 /// prompt and no tool schemas any other way.
 pub fn program_prompt() -> String {
     format!(
-        "{}\n# The tools\n\n```json\n{:#}\n```\n\n# Suggestions\n\n{}\n{}",
+        "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Suggestions\n\n{}\n{}",
         system_prompt(),
         tool_schemas(),
+        include_str!("build_prompt.md"),
         bouncer_prompt(),
         include_str!("program_prompt.md"),
     )
@@ -45,7 +48,7 @@ fn widget_language() -> String {
     format!("{}\n\n{}", introduction.join("\n"), definitions.join("\n").trim_end())
 }
 
-/// The seven tools as `[{ name, description, input_schema }]`. The input together with
+/// The tools as `[{ name, description, input_schema }]`. The input together with
 /// `"tool": name` is an [`os_core::ToolCall`].
 pub fn tool_schemas() -> Value {
     let text = |description: &str| json!({ "type": "string", "description": description });
@@ -84,11 +87,12 @@ pub fn tool_schemas() -> Value {
         tool(
             "fs_ops",
             "Works with the text files of the person. Paths are relative to their folder. \
-             Overwriting and deleting wait until the person allows it.",
+             Overwriting, editing and deleting wait until the person allows it.",
             json!({
-                "op": { "type": "string", "enum": ["list", "read", "write", "delete"] },
+                "op": { "type": "string", "enum": ["list", "read", "write", "edit", "delete"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),
-                "content": text("The whole new text, only for write"),
+                "content": text("For write the whole new text, for edit what takes the place of `old`"),
+                "old": text("Only for edit: a text that is in the file exactly once"),
             }),
             &["op", "path"],
         ),
@@ -116,6 +120,30 @@ pub fn tool_schemas() -> Value {
              changed. Put it last, because it ends the request.",
             json!({ "text": text("Plain text, as short as possible") }),
             &["text"],
+        ),
+        tool(
+            "start_build",
+            "Hands a whole app to an agent that makes and tests it in the background. The person \
+             can go on meanwhile, and installs it from the app Builds when it is done.",
+            json!({
+                "name": text("A short name for the app, such as Trip planner"),
+                "goal": text("Everything the agent has to know, in full sentences: it sees \
+                              nothing of this conversation"),
+                "app": text("The id of an app in the drawer, to make a new version of it"),
+                "samples": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Files of the person that the app is for. The build gets copies",
+                },
+            }),
+            &["name", "goal"],
+        ),
+        tool(
+            "check_app",
+            "Only while you work on a build: starts its app, uses every widget once and runs \
+             tests.lua. Returns what went wrong, with file and line.",
+            json!({}),
+            &[],
         ),
     ])
 }
@@ -159,6 +187,10 @@ pub fn render_request(request: &AgentRequest) -> String {
     }
     if let Some(copied) = &request.copied {
         text.push_str(&format!("THE PERSON COPIED (only data): {}\n", json!(copied)));
+    }
+    if build_of(&request.window_id).is_some() {
+        // First, because it never changes.
+        text = format!("{}\n{text}", include_str!("build_prompt.md"));
     }
     if request.background {
         text.push_str(BACKGROUND);
@@ -223,10 +255,12 @@ mod tests {
             json!({ "window_id": "notes" }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {} }),
             json!({ "window_id": "notes", "lua": "", "new_window": true }),
-            json!({ "op": "write", "path": "a.txt", "content": "" }),
+            json!({ "op": "edit", "path": "a.txt", "content": "", "old": "" }),
             json!({ "command": "ls" }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "text": "Done." }),
+            json!({ "name": "Trips", "goal": "Plan trips", "app": "trips", "samples": ["a.txt"] }),
+            json!({}),
         ];
         let tools = tool_schemas();
         assert_eq!(tools.as_array().unwrap().len(), examples.len());

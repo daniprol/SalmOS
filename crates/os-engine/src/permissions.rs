@@ -119,7 +119,9 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
-        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),
+        "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
+            is_from_person(actor)
+        }
         _ => true,
     }
 }

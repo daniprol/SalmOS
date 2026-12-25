@@ -171,7 +171,12 @@ fn a_command_waits_for_the_person_and_both_answers_reach_the_brain() {
 
 #[test]
 fn files_go_through_the_same_gate() {
-    let ops = |op, path: &str| ToolCall::FsOps { op, path: path.into(), content: "new".into() };
+    let ops = |op, path: &str| ToolCall::FsOps {
+        op,
+        path: path.into(),
+        content: "new".into(),
+        old: String::new(),
+    };
     let answers = vec![
         vec![ops(FsOp::Write, "b.txt"), ops(FsOp::Read, "b.txt"), ops(FsOp::List, ".")],
         vec![ops(FsOp::Delete, "a.txt")],

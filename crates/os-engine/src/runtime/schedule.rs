@@ -127,7 +127,7 @@ impl Runtime {
             scheduled: Some(id),
             with_copied: false,
         };
-        self.ask_agent(prompt, false)
+        self.ask_agent(prompt, false).map(drop)
     }
 
     /// Notes how a task went. Requests that a person typed have no id.

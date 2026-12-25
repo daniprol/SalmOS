@@ -14,7 +14,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use os_core::{Build, BuildPart, BuildState, Checks, OsError};
+use os_core::{Build, BuildPart, BuildState, Checks, OsError, UiNode};
 
 use super::Report;
 use super::code::{Files, one_file, parts};
@@ -31,9 +31,19 @@ const TRASH: &str = ".trash";
 pub struct Project {
     pub build: Build,
     pub files: Files,
+    /// The files that the agent read or changed, the last one at the end.
+    pub used: Vec<String>,
+    /// What the person would see first, from the last check that could start the app.
+    pub view: Option<UiNode>,
+    /// The version that the agent called done although it is not. The second time, it may stop.
+    pub refused: Option<u64>,
 }
 
 impl Project {
+    fn new(build: Build, files: Files) -> Self {
+        Project { build, files, used: Vec::new(), view: None, refused: None }
+    }
+
     /// The app as one file, for the drawer and for a trial. The tags in the drawer are the person's,
     /// so a first line with tags is no part of it.
     pub fn code(&self) -> String {
@@ -80,13 +90,13 @@ impl Projects {
         let numbered = (2..).map(|number| format!("{name}-{number}"));
         let is_free = |id: &String| self.folder.join(id).symlink_metadata().is_err();
         let id = std::iter::once(name.clone()).chain(numbered).find(is_free).unwrap_or(name);
-        let build = Build { id: id.clone(), parts: parts_of(&files, &[]), ..build };
+        let build = Build { id: id.clone(), parts: parts_of(&files), ..build };
         self.save(&build)?;
         let folder = Workspace::open(&self.folder_of(&id, CODE))?;
         for (path, text) in &files {
             folder.write(path, text)?;
         }
-        self.list.insert(0, Project { build, files });
+        self.list.insert(0, Project::new(build, files));
         Ok(id)
     }
 
@@ -122,6 +132,25 @@ impl Projects {
         })
     }
 
+    /// The agent has read or changed this file, so it sees its text from now on.
+    pub fn use_file(&mut self, id: &str, path: &str) {
+        if let Some(project) = self.find_mut(id) {
+            project.used.retain(|used| used != path);
+            project.used.push(path.into());
+        }
+    }
+
+    /// The agent wanted to end too early.
+    pub fn refuse(&mut self, id: &str) {
+        if let Some(project) = self.find_mut(id) {
+            project.refused = Some(project.build.version);
+        }
+    }
+
+    fn find_mut(&mut self, id: &str) -> Option<&mut Project> {
+        self.list.iter_mut().find(|project| project.build.id == id)
+    }
+
     /// The one place where code changes. What was checked is not this code any more, and
     /// `build.json` says so before the file changes, in case that the computer stops between the two.
     fn change_code(
@@ -131,7 +160,7 @@ impl Projects {
         now_ms: u64,
         store: impl FnOnce(&Workspace) -> Result<(), OsError>,
     ) -> Result<(), OsError> {
-        let project = self.get(id)?;
+        let project = self.get(id)?.clone();
         if project.build.state != BuildState::Working {
             let text = format!("nobody works on `{id}` now, so its code can't change");
             return Err(OsError::Invalid(text));
@@ -142,13 +171,13 @@ impl Projects {
         let build = Build {
             version: project.build.version + 1,
             checks: None,
-            parts: parts_of(&files, &project.build.parts),
+            parts: parts_of(&files),
             at_ms: now_ms,
             ..project.build.clone()
         };
         self.save(&build)?;
         store(&Workspace::open(&self.folder_of(id, CODE))?)?;
-        self.put_first(Project { build, files });
+        self.put_first(Project { build, files, ..project });
         Ok(())
     }
 
@@ -207,6 +236,9 @@ impl Projects {
                 build.capabilities = about.capabilities.clone();
             }
         })?;
+        if let (Some(project), Some(about)) = (self.find_mut(id), &report.about) {
+            project.view = Some(about.view.clone());
+        }
         Ok(true)
     }
 
@@ -247,12 +279,13 @@ impl Projects {
     }
 }
 
-/// The files with code, and what the agent has planned and not written yet.
-fn parts_of(files: &Files, before: &[BuildPart]) -> Vec<BuildPart> {
-    let planned = |part: &&BuildPart| part.lines == 0 && !files.contains_key(&part.name);
-    let written = parts(files)
-        .map(|(name, text)| BuildPart { name: name.into(), lines: text.lines().count().max(1) });
-    written.chain(before.iter().filter(planned).cloned()).collect()
+/// The files with code. An empty one is planned and not written yet.
+fn parts_of(files: &Files) -> Vec<BuildPart> {
+    let part = |(name, text): (&str, &str)| BuildPart {
+        name: name.into(),
+        lines: if text.trim().is_empty() { 0 } else { text.lines().count() },
+    };
+    parts(files).map(part).collect()
 }
 
 /// `None` when it is no build, or when something in it can't be read.
@@ -267,7 +300,7 @@ fn load(folder: &Path) -> Option<Project> {
     read_files(&folder.join(CODE), "", &mut files).ok()?;
     // Left over from a check that the end of the program interrupted.
     let _ = fs::remove_dir_all(folder.join("checks"));
-    Some(Project { build, files })
+    Some(Project::new(build, files))
 }
 
 /// Links and hidden files are not followed or read: no build has them.

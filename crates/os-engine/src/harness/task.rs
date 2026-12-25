@@ -16,6 +16,8 @@ use serde_json::json;
 
 use super::tools::Ran;
 use super::{AgentPrompt, Harness};
+use crate::builds::look::shorten_steps;
+use crate::builds::{self, build_of};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::jobs::JobResult;
 use crate::lua::local_time;
@@ -64,23 +66,24 @@ impl Runtime {
         &mut self,
         mut prompt: AgentPrompt,
         by_app: bool,
-    ) -> Result<(), OsError> {
+    ) -> Result<String, OsError> {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
         }
         let window_id = prompt.window_id.clone();
-        if window_id != DESKTOP_ID {
+        if window_id != DESKTOP_ID && build_of(&window_id).is_none() {
             self.windows.find_mut(&window_id)?;
         }
         if self.harness.brain.is_none() {
             let id = format!("task-{}", self.next_id());
             self.add_run(&id, &prompt, by_app);
             self.end_run(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
-            return Ok(());
+            return Ok(id);
         }
         // An app that asks again and again must not fill the queue.
-        if self.harness.tasks.iter().any(|task| task.turns == 0 && task.prompt == prompt) {
-            return Ok(());
+        let same = self.harness.tasks.iter().find(|task| task.turns == 0 && task.prompt == prompt);
+        if let Some(same) = same {
+            return Ok(same.id.clone());
         }
         let id = format!("task-{}-{}", self.last_seq(), self.next_id());
         self.add_run(&id, &prompt, by_app);
@@ -89,7 +92,7 @@ impl Runtime {
             self.history.go_on();
         }
         self.harness.tasks.push_back(Task {
-            id,
+            id: id.clone(),
             prompt,
             history: Vec::new(),
             earlier: 0,
@@ -100,7 +103,7 @@ impl Runtime {
             waiting_for: Wait::Nothing,
         });
         self.tasks_changed();
-        Ok(())
+        Ok(id)
     }
 
     /// Continues the agent's work as far as possible without waiting.
@@ -135,8 +138,9 @@ impl Runtime {
                 self.finish_step(step, result);
             }
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(),
-            Wait::Nothing if task.turns == MAX_TURNS => {
-                self.end_task(Some(format!("it was not done after {MAX_TURNS} turns")));
+            Wait::Nothing if task.turns == max_turns(task) => {
+                let turns = max_turns(task);
+                self.end_task(Some(format!("it was not done after {turns} turns")));
             }
             Wait::Nothing => {
                 let thinks = self
@@ -165,7 +169,10 @@ impl Runtime {
         }
         task.turns += 1;
         task.waiting_for = Wait::Brain;
-        let (task_id, history) = (task.id.clone(), task.history.clone());
+        let (task_id, mut history) = (task.id.clone(), task.history.clone());
+        if build_of(&window_id).is_some() {
+            shorten_steps(&mut history);
+        }
         self.change_run(&task_id, |run| run.outcome = Outcome::Working);
         let look = self.look_at(&window_id)?;
         let request = AgentRequest {
@@ -317,6 +324,11 @@ impl Runtime {
             self.show_error("", error.to_string());
         }
     }
+}
+
+/// How often the brain is asked for this task.
+fn max_turns(task: &Task) -> usize {
+    if build_of(&task.prompt.window_id).is_some() { builds::MAX_TURNS } else { MAX_TURNS }
 }
 
 impl Harness {

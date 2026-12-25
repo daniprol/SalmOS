@@ -8,6 +8,7 @@ use os_core::{
 use serde_json::json;
 
 use super::AgentPrompt;
+use crate::builds::build_of;
 use crate::compare::has_text;
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::is_from_person;
@@ -104,7 +105,12 @@ impl Runtime {
             (run.outcome, run.ended_ms) = (outcome.clone(), Some(now));
             answer = run.reply.clone();
         });
-        self.scheduled_task_ended(scheduled, outcome, answer);
+        self.scheduled_task_ended(scheduled, outcome.clone(), answer);
+        let conversation = self.harness.runs.iter().find(|run| run.id == id);
+        if let Some(build) = conversation.and_then(|run| build_of(&run.window_id)) {
+            let build = build.to_string();
+            self.build_ended(&build, &outcome);
+        }
         let run = self.harness.runs.iter().find(|run| run.id == id && run.shown_in_window);
         let Some(run) = run else { return };
         let Run { window_id, request, reply, outcome, .. } = run;

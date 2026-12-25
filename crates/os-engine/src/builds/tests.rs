@@ -1,7 +1,9 @@
-//! Builds from the first file to the drawer, with real Lua apps. `projects` is about the folder,
+//! Builds from the first file to the drawer, with real Lua apps. `agent` is about the agent that writes
+//! them, `projects` about the folder,
 //! `trials` about what an app does in a trial, `escapes` about what it must not reach, and `installing`
 //! about the way into the drawer.
 
+mod agent;
 mod escapes;
 mod installing;
 mod projects;

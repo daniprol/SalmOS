@@ -92,7 +92,14 @@ pub fn mistakes(files: &Files) -> Vec<String> {
         ));
     }
     let tests = files.get_key_value(TESTS).map(|(path, text)| (path.as_str(), text.as_str()));
-    for (path, text) in parts(files).chain(tests) {
+    mistakes.extend(parts(files).chain(tests).flat_map(|(path, text)| mistakes_in(path, text)));
+    mistakes
+}
+
+/// What is wrong with the grammar of one file. A sample is never wrong.
+pub fn mistakes_in(path: &str, text: &str) -> Vec<String> {
+    let mut mistakes = Vec::new();
+    if !path.starts_with(SAMPLES) {
         if let Err(error) = lua::check_syntax(path, text) {
             mistakes.push(error.to_string().replace("Lua error: ", ""));
         } else if path != TESTS && lua::check_syntax(path, &format!("{text}\ndo end")).is_err() {

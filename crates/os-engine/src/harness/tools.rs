@@ -6,6 +6,7 @@ use os_core::{Command, Message, OsError, ShellMode, ToolCall};
 use serde_json::{Value, json};
 
 use super::{AGENT_CAPABILITIES, agent};
+use crate::builds::{Answer, build_of, replace_once};
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
@@ -27,6 +28,13 @@ fn shell(command: String) -> Command {
 impl Runtime {
     /// Runs one tool call for the task of `window_id`.
     pub(super) fn run_tool(&mut self, window_id: &str, call: &ToolCall) -> Result<Ran, String> {
+        if let Some(build) = build_of(window_id) {
+            match self.run_build_tool(build, call)? {
+                Answer::Now(output) => return Ok(Ran::Now(output)),
+                Answer::Later(ticket) => return Ok(Ran::Later(ticket)),
+                Answer::Usual => {}
+            }
+        }
         match call.clone() {
             ToolCall::InspectUi { window_id } => {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
@@ -52,11 +60,17 @@ impl Runtime {
                 };
                 patched.map(Ran::Now).map_err(|error| self.explain(error))
             }
-            ToolCall::FsOps { op, path, content } => {
+            ToolCall::FsOps { op, path, content, old } => {
                 let command = match op {
                     FsOp::List => Command::ListDir { path },
                     FsOp::Read => Command::ReadFile { path },
                     FsOp::Write => Command::WriteFile { path, content },
+                    FsOp::Edit => {
+                        let text = self.workspace.read(&path);
+                        let new = text.and_then(|text| replace_once(&path, &text, &old, &content));
+                        let content = new.map_err(|error| error.to_string())?;
+                        Command::WriteFile { path, content }
+                    }
                     FsOp::Delete => Command::DeletePath { path },
                 };
                 self.start_command(window_id, command)
@@ -66,6 +80,13 @@ impl Runtime {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 let Message { msg_type, payload, .. } = message;
                 self.start_command(&window_id, Command::Schedule { delay_ms, msg_type, payload })
+            }
+            ToolCall::StartBuild { .. } => {
+                let started = self.start_build_tool(call);
+                started.map(Ran::Now).map_err(|error| error.to_string())
+            }
+            ToolCall::CheckApp {} => {
+                Err("only the agent of a build can use this. Start one with `start_build`".into())
             }
             // The step itself says it to the person.
             ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),

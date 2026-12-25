@@ -65,22 +65,19 @@ fn the_checks_run_in_the_background_and_bring_a_report() {
     let mut desk = TestDesk::new();
     let id = desk.os.start_build("Diary", "", None).unwrap();
     desk.os.write_build_file(&id, "main.lua", MAIN).unwrap();
-    let version = desk.os.check_build(&id).unwrap();
+    let version = desk.os.check_build(&id, None).unwrap();
     assert_eq!((version, desk.build(&id).checks), (2, None));
     assert!(desk.os.run_until_idle(std::time::Duration::from_secs(60)));
     assert!(desk.build(&id).checks.is_some());
 }
 
 #[test]
-fn the_plan_shows_files_that_are_not_written_yet() {
+fn an_empty_file_is_planned_and_not_written_yet() {
     let mut desk = TestDesk::new();
     let id = desk.os.start_build("Diary", "", None).unwrap();
-    let plan = ["views.lua", "main.lua"].map(String::from);
-    desk.os.plan_build_parts(&id, &plan).unwrap();
+    desk.os.write_build_file(&id, "views.lua", "").unwrap();
     desk.os.write_build_file(&id, "main.lua", "a\nb").unwrap();
-    assert_eq!(parts(&desk.build(&id)), [("main.lua", 2), ("views.lua", 0)]);
-    desk.os.plan_build_parts(&id, &["main.lua".into(), "data.lua".into()]).unwrap();
-    assert_eq!(parts(&desk.build(&id)), [("main.lua", 2), ("data.lua", 0)]);
+    assert_eq!(parts(&desk.build(&id)), [("views.lua", 0), ("main.lua", 2)]);
 }
 
 #[test]
@@ -102,7 +99,8 @@ fn builds_are_there_after_a_restart_and_unfinished_work_has_stopped() {
     let next = Projects::open(folder.clone());
     let ids: Vec<&str> = next.iter().map(|project| project.build.id.as_str()).collect();
     assert_eq!(ids, [&working, &ready], "the latest first");
-    assert_eq!(next.get(&ready).unwrap(), desk.os.builds.get(&ready).unwrap());
+    let (stored, before) = (next.get(&ready).unwrap(), desk.os.builds.get(&ready).unwrap());
+    assert_eq!((&stored.build, &stored.files), (&before.build, &before.files));
     let why = "a restart interrupted this".to_string();
     assert_eq!(next.get(&working).unwrap().build.state, BuildState::Stopped { why });
     // The folder of a build that can't be read is taken.

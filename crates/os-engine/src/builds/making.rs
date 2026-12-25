@@ -1,10 +1,7 @@
 //! What the agent needs to make an app: start a build, change its files, check them, and say how
 //! far it is. None of this installs anything, and none of it is in the history.
 
-// The agent uses these soon. Until then only the tests do.
-#![cfg_attr(not(test), allow(dead_code))]
-
-use os_core::{Build, BuildPart, BuildState, IconName, OsError};
+use os_core::{Build, BuildState, IconName, OsError};
 
 use super::checks::{Report, check_app};
 use super::code::{Files, MAIN};
@@ -78,23 +75,6 @@ impl Runtime {
         self.builds.delete(build, path, now)
     }
 
-    /// Shows the files with code that the agent wants to write. They have no lines yet.
-    pub(crate) fn plan_build_parts(
-        &mut self,
-        build: &str,
-        names: &[String],
-    ) -> Result<(), OsError> {
-        let now = self.build_changes();
-        self.builds.change(build, now, |build| {
-            build.parts.retain(|part| part.lines > 0);
-            let is_new = |name: &&String| build.parts.iter().all(|part| part.name != **name);
-            let planned = names.iter().filter(is_new);
-            let planned = planned.map(|name| BuildPart { name: name.clone(), lines: 0 });
-            let planned: Vec<BuildPart> = planned.collect();
-            build.parts.extend(planned);
-        })
-    }
-
     /// Fails for `Ready` when the checks of the current version are missing or found something.
     pub(crate) fn set_build_state(
         &mut self,
@@ -121,8 +101,8 @@ impl Runtime {
     }
 
     /// Runs the checks of the current version on a background thread, and returns that version. The
-    /// result comes to [`Runtime::take_report`].
-    pub(crate) fn check_build(&mut self, build: &str) -> Result<u64, OsError> {
+    /// result comes to [`Runtime::take_report`], and with a `ticket` to the agent that waits for it.
+    pub(crate) fn check_build(&mut self, build: &str, ticket: Option<u64>) -> Result<u64, OsError> {
         let project = self.builds.get(build)?;
         let (id, version, files) =
             (build.to_string(), project.build.version, project.files.clone());
@@ -133,7 +113,7 @@ impl Runtime {
             move || check_app(&name, &files, &folder, fits.as_ref()),
             move |report| {
                 let report = report.unwrap_or_else(Report::crashed);
-                JobResult::BuildChecked { build: id, version, report }
+                JobResult::BuildChecked { build: id, version, report, ticket }
             },
         );
         Ok(version)

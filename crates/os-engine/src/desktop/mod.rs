@@ -183,6 +183,8 @@ impl Runtime {
             "os.tag_app" => self.tag_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,
+            "os.build" => self.request_build(message)?,
+            "os.change_build" => self.change_build(message)?,
             "os.try_build" => self.try_build(message)?,
             "os.install_build" => self.install_build(message)?,
             "os.remove_build" => self.remove_build(message)?,

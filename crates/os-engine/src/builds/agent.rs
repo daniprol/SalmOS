@@ -1,0 +1,156 @@
+//! The tools of an agent that works on a build. It has the usual ones, but `fs_ops` means the files of
+//! the build, `check_app` runs its tests, and `reply` ends the work only when the tests pass. What
+//! reaches the person's windows, files or programs is not possible here.
+
+use os_core::agent::FsOp;
+use os_core::{BuildState, OsError, Outcome, ToolCall};
+use serde_json::{Value, json};
+
+use super::Report;
+use super::code::mistakes_in;
+use super::look::is_left_out;
+use crate::runtime::Runtime;
+
+/// How often the model is asked for one request about a build. A usual request has 12 turns or so.
+pub(crate) const MAX_TURNS: usize = 80;
+
+/// How a tool call for a build went.
+pub(crate) enum Answer {
+    Now(Value),
+    /// The result comes later, under this ticket.
+    Later(u64),
+    /// It is no matter of the build: the usual tool does it.
+    Usual,
+}
+
+impl Runtime {
+    /// Runs a tool call of the agent that works on this build.
+    pub(crate) fn run_build_tool(
+        &mut self,
+        build: &str,
+        call: &ToolCall,
+    ) -> Result<Answer, String> {
+        match call {
+            ToolCall::FsOps { op, path, content, old } => {
+                self.build_file(build, *op, path, (old, content)).map(Answer::Now)
+            }
+            ToolCall::CheckApp {} => {
+                let ticket = self.next_id();
+                let checks = self.check_build(build, Some(ticket));
+                checks.map(|_| Answer::Later(ticket)).map_err(|error| error.to_string())
+            }
+            ToolCall::Reply { text } => {
+                self.finish_build(build, text)?;
+                Ok(Answer::Usual)
+            }
+            ToolCall::InspectUi { .. } => Ok(Answer::Usual),
+            _ => Err(
+                "you work on a build now, and not on the desktop of the person. Use `fs_ops` for \
+                      the files of the app, `check_app` to run it, and `reply` at the end"
+                    .into(),
+            ),
+        }
+    }
+
+    fn build_file(
+        &mut self,
+        build: &str,
+        op: FsOp,
+        path: &str,
+        (old, content): (&str, &str),
+    ) -> Result<Value, String> {
+        let in_words = |error: OsError| error.to_string();
+        match op {
+            FsOp::List => {
+                let files = &self.builds.get(build).map_err(in_words)?.files;
+                let entry = |(path, text): (&String, &String)| (path.clone(), json!(text.len()));
+                return Ok(
+                    json!({ "bytes": files.iter().map(entry).collect::<serde_json::Map<_, _>>() }),
+                );
+            }
+            FsOp::Read => {
+                let text = self.builds.get(build).and_then(|it| it.file(path)).map(String::from);
+                let text = text.map_err(in_words)?;
+                self.builds.use_file(build, path);
+                return Ok(json!(text));
+            }
+            FsOp::Write if is_left_out(content) => {
+                return Err(
+                    "write the whole text of the file. The mark in your steps only stands for \
+                            a text that is in STATE"
+                        .into(),
+                );
+            }
+            FsOp::Write => self.write_build_file(build, path, content),
+            FsOp::Edit => self.edit_build_file(build, path, old, content),
+            FsOp::Delete => self.delete_build_file(build, path),
+        }
+        .map_err(in_words)?;
+        self.builds.use_file(build, path);
+        let text = self.builds.get(build).ok().and_then(|project| project.files.get(path));
+        let Some(text) = text else { return Ok(json!("deleted")) };
+        let mut result = json!({ "lines": text.lines().count() });
+        // A mistake in the grammar is cheapest to repair right away.
+        let mistakes = mistakes_in(path, text);
+        if !mistakes.is_empty() {
+            result["mistakes"] = json!(mistakes);
+        }
+        Ok(result)
+    }
+
+    /// The agent says that it is done. That is only true when the last check found nothing. An agent
+    /// that insists may end without a finished app, for example because the person has to decide
+    /// something: then nobody can install it.
+    fn finish_build(&mut self, build: &str, text: &str) -> Result<(), String> {
+        let in_words = |error: OsError| error.to_string();
+        let project = self.builds.get(build).map_err(in_words)?;
+        if text.trim().is_empty() {
+            return Err("`text` is empty".into());
+        }
+        let has_code = !project.build.parts.iter().all(|part| part.lines == 0);
+        let problem = match &project.build.checks {
+            Some(checks) if checks.problems.is_empty() => None,
+            Some(checks) => {
+                Some(format!("the last check found {} problems", checks.problems.len()))
+            }
+            None => Some("the code was not checked since its last change".to_string()),
+        };
+        if let Some(problem) = problem
+            && has_code
+            && project.refused != Some(project.build.version)
+        {
+            self.builds.refuse(build);
+            return Err(format!(
+                "{problem}, so the app is not done. Use `check_app` and repair what it finds. If you \
+                 can't go on without the person, reply again and say what you need"
+            ));
+        }
+        self.set_build_summary(build, text.trim()).map_err(in_words)
+    }
+
+    /// The run of a build is over, one way or the other.
+    pub(crate) fn build_ended(&mut self, build: &str, outcome: &Outcome) {
+        let why = match outcome {
+            Outcome::Waiting | Outcome::Working => return,
+            Outcome::Done => "the agent ended before all checks passed",
+            Outcome::Stopped => "you stopped it",
+            Outcome::Failed(problem) => problem,
+        };
+        let is_ready = self.set_build_state(build, BuildState::Ready).is_ok();
+        if !(is_ready && *outcome == Outcome::Done) {
+            // Fails only when the build is gone, and then nobody waits for it.
+            let _ = self.set_build_state(build, BuildState::Stopped { why: why.into() });
+        }
+    }
+}
+
+impl Report {
+    /// What the agent gets as the result of `check_app`. It sees the first view with the next look.
+    pub(crate) fn for_agent(&self) -> Value {
+        let mut result = json!({ "passed": self.passed, "problems": self.problems });
+        if !self.printed.is_empty() {
+            result["printed"] = json!(self.printed);
+        }
+        result
+    }
+}

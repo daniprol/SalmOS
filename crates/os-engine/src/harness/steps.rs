@@ -68,6 +68,7 @@ impl Runtime {
                 }
                 FsOp::Read => Words::new(StepKind::Look, "Reading", "Read", path.clone()),
                 FsOp::Write => Words::new(StepKind::File, "Writing", "Wrote", path.clone()),
+                FsOp::Edit => Words::new(StepKind::File, "Changing", "Changed", path.clone()),
                 FsOp::Delete => Words::new(StepKind::File, "Deleting", "Deleted", path.clone()),
             },
             ToolCall::RunCommand { command } => {
@@ -77,6 +78,12 @@ impl Runtime {
             ToolCall::ScheduleEvent { window_id, .. } => {
                 let what = format!("a timer for {}", title(window_id));
                 Words::new(StepKind::Use, "Setting", "Set", what)
+            }
+            ToolCall::StartBuild { name, .. } => {
+                Words::new(StepKind::Make, "Starting to build", "Started to build", name.clone())
+            }
+            ToolCall::CheckApp {} => {
+                Words::new(StepKind::Use, "Testing", "Tested", "the app".into())
             }
             ToolCall::Reply { .. } => {
                 Words::new(StepKind::Say, "Answering", "Answered", String::new())
