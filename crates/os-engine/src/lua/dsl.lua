@@ -26,6 +26,9 @@
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir, size and changed, a time such as
 --                                             "2026-12-25 19:30"
+--     cmd.find_files(words, path)          -> files_found { path, words, found }, files below the
+--                                             folder with the words in the name or in a line. Each
+--                                             has path, is_dir, line (a number) and text (the line)
 --     cmd.delete(path)                     -> path_deleted { path }
 --     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
@@ -108,6 +111,9 @@ define_widget("Text", "text", { "content", "style" }, { content = text },
 define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
   { label = text })
 define_widget("Progress", "progress", { "value", "max" }, { value = number, max = number }, {})
+define_widget("Chart", "chart", { "kind", "values" },
+  { kind = one_of { "line", "bars" }, values = list_of(number) },
+  { labels = texts, max = number, limit = number }) -- `limit` is a dashed line, such as a budget
 define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
   { w = size, h = size, pixels = check.list }, {}) -- too many to look at each
@@ -158,6 +164,7 @@ define_command("read_file", "read_file", { "path" }, { path = text }, {})
 define_command("write_file", "write_file", { "path", "content" },
   { path = text, content = text }, {})
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
+define_command("find_files", "find_files", { "words", "path" }, { words = text }, { path = text })
 define_command("delete", "delete_path", { "path" }, { path = text }, {})
 define_command("rename", "rename_path", { "path", "new_path" },
   { path = text, new_path = text }, {})

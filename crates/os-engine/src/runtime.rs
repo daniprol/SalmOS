@@ -10,6 +10,7 @@
 
 mod agent_api;
 mod queue;
+mod settings;
 #[cfg(test)]
 pub(crate) mod test_app;
 #[cfg(test)]
@@ -20,7 +21,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use os_core::{Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsError, ToolResult};
+use os_core::{
+    Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsError, Secrets, Settings,
+    ToolResult,
+};
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
@@ -64,6 +68,8 @@ pub struct RuntimeConfig {
     pub ambient: bool,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
+    /// Keeps the keys that the person enters.
+    pub secrets: Option<Secrets>,
 }
 
 /// Where a message comes from. The history needs this to know what belongs together.
@@ -86,8 +92,10 @@ pub struct Runtime {
     pub(crate) themes: Vec<(String, String)>,
     pub(crate) clock: Box<dyn Fn() -> u64>,
     pub(crate) browser: Option<Browser>,
+    pub(crate) secrets: Option<Secrets>,
 
     pub(crate) theme: String,
+    pub(crate) settings: Settings,
     pub(crate) windows: Windows,
     /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,
@@ -133,7 +141,9 @@ impl Runtime {
             themes: config.themes,
             clock: config.clock,
             browser: config.browser,
+            secrets: config.secrets,
             theme: String::new(),
+            settings: Settings::default(),
             windows: Windows::default(),
             history,
             events: VecDeque::new(),
@@ -153,6 +163,7 @@ impl Runtime {
             last_id: 0,
         };
         runtime.store.keep_events(KEPT_EVENTS)?;
+        runtime.load_settings()?;
         runtime.restore_session()?;
         runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
@@ -274,6 +285,9 @@ impl Runtime {
 
     /// Makes one message happen. What follows from it waits in the queue.
     fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
+        if message.msg_type == settings::SECRET {
+            return self.keep_secret(message);
+        }
         let picture = take_pixels(&mut message);
         let event = self.log(message)?;
         let message = &event.message;

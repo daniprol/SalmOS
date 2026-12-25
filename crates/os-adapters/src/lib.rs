@@ -13,5 +13,6 @@ pub mod browser;
 pub mod net;
 pub mod store_sqlite;
 pub mod ui;
+pub mod watch;
 #[cfg(feature = "gui")]
 pub mod window;

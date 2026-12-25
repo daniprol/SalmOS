@@ -61,6 +61,9 @@ person, agent, remote viewer, timer
   belongs to that change, so an app that saves by itself adds no steps. System apps such as Files and Settings record only
   changes to their code, so that looking around is never a step to undo. The next start still brings
   back the open folder and the lines of the terminal. What a shell command did can't be undone.
+- **A key is never written down.** It goes from an input with stars to the function in `Secrets`
+  (`os.secret`, in `runtime/settings.rs`). It is in no window, no event and no recording, and only
+  the names of the keys can be read.
 - **Only the person ends the undone future.** After an undo, timers and agents change nothing that
   would be in the history, until the person goes forward again or does something new.
 - **Nothing keeps the person out.** An app that can't start gets a stand-in that keeps its data, and

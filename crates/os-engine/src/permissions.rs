@@ -69,7 +69,9 @@ pub fn check(attempt: &Attempt) -> Verdict {
         {
             let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
             match msg_type.as_str() {
-                "os.undo" | "os.redo" | "os.travel" | "os.stop" => Verdict::Ask,
+                // No code that an agent wrote may ever ask for a key.
+                "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
+                "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting" => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -94,11 +96,11 @@ pub fn is_from_person(actor: &Actor) -> bool {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions. Agents and apps can't move through the history: undoing a person's work and then
+/// questions, changes settings and enters keys. Agents and apps can't move through the history: undoing a person's work and then
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" => *actor == Actor::Human,
+        "os.permit" | "os.deny" | "os.setting" | "os.secret" => *actor == Actor::Human,
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }

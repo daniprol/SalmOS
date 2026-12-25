@@ -8,7 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
 
-use os_core::{BouncerDecision, OsError, ToolCall};
+use os_core::{BouncerDecision, OsError, ToolCall, Usage};
 
 use crate::effects::{Outcome, Request};
 use crate::search::files::{FileHit, FileName};
@@ -18,9 +18,16 @@ pub enum JobResult {
     /// A command that an app or an agent asked for.
     Command { request: Box<Request>, result: Result<Outcome, OsError> },
     /// The next tool calls of the large model.
-    Answer { task_id: String, answer: Result<Vec<ToolCall>, OsError> },
+    Answer {
+        task_id: String,
+        window_id: String,
+        answer: Result<Vec<ToolCall>, OsError>,
+        usage: Vec<Usage>,
+    },
     /// What the small model says about an event in a window.
-    Decision { window_id: String, decision: BouncerDecision },
+    Decision { window_id: String, decision: BouncerDecision, usage: Vec<Usage> },
+    /// A key was kept, or forgotten when `is_there` is false.
+    Secret { name: String, is_there: bool, result: Result<(), OsError> },
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// The texts that the search with this number found.
@@ -108,7 +115,9 @@ mod tests {
             || Ok(Vec::new()),
             |answer| JobResult::Answer {
                 task_id: "task".into(),
+                window_id: "desktop".into(),
                 answer: answer.unwrap_or_else(|panic| Err(OsError::Brain(panic))),
+                usage: Vec::new(),
             },
         );
         waiting.recv().unwrap();

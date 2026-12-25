@@ -1,6 +1,7 @@
 //! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
 //! would: only through widgets that are on the screen.
 
+mod finding;
 mod notes;
 mod system_apps;
 mod terminal;
@@ -58,6 +59,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         brain,
         ambient: false,
         browser: None,
+        secrets: None,
     })
     .unwrap();
     Desk { os, now, home }

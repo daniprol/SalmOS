@@ -50,6 +50,7 @@ impl Headless {
                 _ => Err("only buttons, links, icons and previews can be clicked".into()),
             }),
             "type" => self.interact(rest, |node, text| match node {
+                UiNode::Input { secret: true, .. } => Err("use `submit` for a key".into()),
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),
                 // In a command, `\n` belongs to the command.
                 UiNode::Terminal { .. } => Ok(Interaction::Type(text.into())),

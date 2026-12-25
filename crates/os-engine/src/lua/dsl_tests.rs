@@ -67,6 +67,11 @@ fn every_widget_can_be_built() {
         json!({ "type": "progress", "value": 1.0, "max": 4.0 }),
     );
     assert_widget(
+        "Chart { kind = 'bars', values = { 1, 2.5 }, labels = { 'Mon', 'Tue' }, limit = 2 }",
+        json!({ "type": "chart", "kind": "bars", "values": [1.0, 2.5], "labels": ["Mon", "Tue"],
+            "limit": 2.0 }),
+    );
+    assert_widget(
         "BitmapBox { w = 2, h = 1, pixels = { 0, 0xFFFFFF } }",
         json!({ "type": "bitmap_box", "w": 2, "h": 1, "pixels": [0, 0xFFFFFF] }),
     );
