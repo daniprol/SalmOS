@@ -10,6 +10,7 @@ use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
 mod nasty;
+mod previews;
 mod scale;
 mod space;
 

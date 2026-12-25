@@ -13,6 +13,8 @@
 //! - [`windows`]: moving and resizing windows.
 //! - [`keys`]: shortcuts, menus and the permission question.
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
+//! - [`previews`]: the arrow keys on a page of themes.
+//! - [`tips`]: the label of a button that the mouse rests on.
 //! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
 //! - [`sliding`]: the mouse and the keys on a slider.
@@ -27,12 +29,14 @@ mod focus;
 mod follow;
 mod keys;
 mod mouse;
+mod previews;
 mod scrolling;
 mod sliding;
 mod stray;
 #[cfg(test)]
 mod tests;
 mod text;
+mod tips;
 mod typing;
 mod windows;
 
@@ -47,6 +51,7 @@ use asking::Conversation;
 use follow::{Dropped, Question};
 use mouse::{Click, Press};
 use sliding::Slid;
+use tips::Rest;
 use typing::Typed;
 
 /// The `window_id` of messages from the menu bar.
@@ -127,6 +132,8 @@ pub struct Controller {
     /// Where a slider was let go, until the desktop has the new value.
     slid: Option<Slid>,
     typed: Option<Typed>,
+    /// The button that the mouse is on, if it has a tip.
+    rest: Option<Rest>,
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions are kept.
     minimized: HashMap<String, u64>,
@@ -165,12 +172,20 @@ impl Controller {
         if !matches!(input, Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. }) {
             self.column_x = None;
         }
+        if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. }) {
+            self.hide_tip();
+        }
         match input {
-            Input::MouseMove { x, y } => self.mouse_move(x, y, scene),
+            Input::MouseMove { x, y } => {
+                let messages = self.mouse_move(x, y, scene);
+                self.rest_on_button(scene);
+                messages
+            }
             Input::MouseDown { x, y, mods } => self.mouse_down(x, y, mods, scene),
             Input::MouseUp { x, y } => self.mouse_up(x, y, scene),
             Input::MouseLeave => {
                 self.view.hovered = None;
+                self.rest = None;
                 Vec::new()
             }
             Input::Wheel { dy } => {
@@ -193,6 +208,7 @@ impl Controller {
         self.typed.is_some()
             || self.dropped.is_some()
             || self.slid.is_some()
+            || self.tip_due_ms().is_some()
             || self.talk.is_moving()
     }
 

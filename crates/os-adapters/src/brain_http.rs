@@ -123,6 +123,10 @@ impl HttpBrain {
 }
 
 impl Brain for HttpBrain {
+    fn name(&self) -> String {
+        self.config.architect_model.clone()
+    }
+
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
         self.ask_bouncer(event, state).unwrap_or(BouncerDecision::Ignore)
     }

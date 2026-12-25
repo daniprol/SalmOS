@@ -9,6 +9,7 @@ use super::place::{Inside, Placer};
 use super::popup::{Popup, popup_of};
 use super::size::natural_size;
 use super::taskbar::{taskbar, work_area};
+use super::tooltip::{Tooltip, tooltip_of};
 use super::window::{split_content, window_height};
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
@@ -37,6 +38,7 @@ pub struct ScreenLayout<'a> {
     /// The permission question, when there is one: a window too. It blocks everything else.
     pub permission: Vec<Placed<'a>>,
     pub popup: Option<Popup>,
+    pub tooltip: Option<Tooltip>,
     /// The id of the window that has the keyboard.
     pub focused: Option<&'a str>,
     /// The window that a request would be about, while the person writes one.
@@ -86,6 +88,7 @@ pub fn layout_desktop<'a>(
         agent_box: agent_box(desktop, theme, view, screen, area),
         permission: Vec::new(),
         popup: None,
+        tooltip: None,
         focused: desktop.focused.as_deref(),
         asked_about: asked_about.and_then(UiNode::id),
         worked_on: desktop.agent.working().map(|work| work.window_id.as_str()),
@@ -96,6 +99,9 @@ pub fn layout_desktop<'a>(
         layout.popup = layout
             .find(&open.window, &open.widget)
             .and_then(|owner| popup_of(owner, view, theme, screen));
+    } else if let Some(key) = &view.tip {
+        let button = layout.find(&key.window, &key.widget);
+        layout.tooltip = button.and_then(|button| tooltip_of(button, theme, screen));
     }
     layout
 }

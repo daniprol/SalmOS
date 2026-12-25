@@ -4,6 +4,7 @@
 //! - [`window`]: frames and title bars.
 //! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`], [`words`]: one
 //!   small function per widget.
+//! - [`preview`]: a small desktop in another theme.
 //! - [`smooth`]: what Smooth themes draw differently.
 //! - [`taskbar`], [`agent_box`]: what only the OS shows.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
@@ -14,6 +15,7 @@ mod containers;
 mod content;
 mod inputs;
 mod overlay;
+mod preview;
 mod rows;
 mod shapes;
 mod slider;
@@ -75,6 +77,9 @@ pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canv
     canvas.set_clip(screen);
     if let Some(popup) = &layout.popup {
         overlay::popup(canvas, theme, popup);
+    }
+    if let Some(tooltip) = &layout.tooltip {
+        overlay::tooltip(canvas, theme, tooltip);
     }
 }
 
@@ -185,8 +190,9 @@ fn draw_widget(
             rows::table(canvas, theme, view, placed, headers, rows, *selected_index);
         }
         UiNode::Column { .. } => agent_box::ground(canvas, theme, view, placed),
+        UiNode::Preview { .. } => preview::preview(canvas, theme, view, placed),
         // Drawn by the workers' parts.
-        UiNode::Terminal { .. } | UiNode::Preview { .. } => {}
+        UiNode::Terminal { .. } => {}
         UiNode::Grid { .. } | UiNode::Flow { .. } | UiNode::Permission { .. } => {}
     }
 }

@@ -72,6 +72,8 @@ pub enum Capability {
 pub struct SystemInfo {
     /// The id of the current theme.
     pub theme: String,
+    /// The name of the brain. `None` when no agent is connected.
+    pub agent: Option<String>,
     /// `(id, name)` of every theme that can be chosen.
     pub themes: Vec<(String, String)>,
     pub apps: Vec<AppInfo>,

@@ -5,6 +5,8 @@
 //! - [`place`]: gives every widget its box.
 //! - [`window`]: the title bar and the content of a window.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
+//! - [`preview`]: the picture and the name of a theme.
+//! - [`tooltip`]: what a button does, next to it.
 //! - [`taskbar`], [`agent_box`], [`permission`]: what only the OS shows.
 //! - [`screen`]: the whole desktop.
 
@@ -14,6 +16,7 @@ pub mod flow;
 mod permission;
 mod place;
 pub mod popup;
+pub mod preview;
 pub mod rows;
 mod screen;
 pub mod scroll;
@@ -21,6 +24,7 @@ mod size;
 pub mod slider;
 mod taskbar;
 pub mod text_area;
+mod tooltip;
 pub mod window;
 
 use std::borrow::Cow;
@@ -39,6 +43,7 @@ pub use size::{bar_height, key_face, line_height, tab_height, tab_key_width, tex
 pub use slider::SliderPart;
 pub use taskbar::{ASK_KEY, ask_key_width, is_window_button, work_area};
 pub use text_area::TextArea;
+pub use tooltip::Tooltip;
 pub use window::{TitleButton, WindowPart};
 
 use super::rect::Rect;

@@ -66,6 +66,7 @@ impl Controller {
             UiNode::Button { disabled: false, .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
                 Interaction::Click
             }
+            UiNode::Preview { .. } => Interaction::Click,
             UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
             UiNode::Select { .. } => {
                 self.view.open = Some(key.clone());
@@ -77,6 +78,9 @@ impl Controller {
     }
 
     pub(super) fn widget_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
+        if self.move_between_previews(key, scene) {
+            return None;
+        }
         let focus = self.view.focus.clone();
         let node = focus.as_ref().and_then(|focus| find::node(scene.desktop, focus));
         let (Some(focus), Some(node)) = (focus, node) else {
@@ -195,5 +199,6 @@ fn can_focus(placed: &Placed) -> bool {
             | UiNode::Tabs { .. }
             | UiNode::Icon { .. }
             | UiNode::Terminal { .. }
+            | UiNode::Preview { .. }
     )
 }

@@ -28,7 +28,7 @@ pub enum Hit {
     ResizeCorner {
         window: String,
     },
-    /// A button or a link.
+    /// A button, a link or a preview of a theme.
     Button(WidgetKey),
     Icon(WidgetKey),
     /// The closed menu or select.
@@ -232,6 +232,7 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         (UiNode::Button { disabled: false, .. }, _) => Some(Hit::Button(key(placed))),
         (UiNode::Icon { .. }, _) => Some(Hit::Icon(key(placed))),
+        (UiNode::Preview { .. }, _) => Some(Hit::Button(key(placed))),
         (UiNode::Menu { .. } | UiNode::Select { .. }, _) => Some(Hit::Opener(key(placed))),
         (UiNode::Checkbox { checked, .. }, _) => {
             Some(Hit::Checkbox { key: key(placed), checked: *checked })

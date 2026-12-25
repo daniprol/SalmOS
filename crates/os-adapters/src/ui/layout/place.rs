@@ -116,6 +116,11 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let offset = self.view.scroll.get(&key).copied().unwrap_or(start);
                 self.place_scroll(node, children, rect, inside, offset);
             }
+            UiNode::Preview { .. } => {
+                // A cell of a grid can be wider than the picture.
+                let rect = Rect { w: w.min(natural_size(node, w, theme).w), ..rect };
+                self.add(node, rect, inside, Parts::None);
+            }
             UiNode::Link { .. } => {
                 let pieces = flow(std::slice::from_ref(node), w, theme).pieces;
                 pieces.into_iter().for_each(|it| self.place_in_flow(node, it, rect, inside));

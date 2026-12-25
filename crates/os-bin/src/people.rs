@@ -25,7 +25,7 @@ pub fn show_people(desktop: &mut Desktop, people: &People) {
         content = format!("With {} others", people.len());
     }
     if let Some(UiNode::Row { children, .. }) = &mut desktop.bar {
-        children.push(UiNode::Text { content, style: TextStyle::Dim });
+        children.push(UiNode::text(content, TextStyle::Dim));
     }
 }
 

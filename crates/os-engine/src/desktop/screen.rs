@@ -67,6 +67,7 @@ impl Runtime {
         });
         SystemInfo {
             theme: self.theme.clone(),
+            agent: self.brain_name(),
             themes: self.themes.clone(),
             apps: self.registry.infos(),
             windows: windows.collect(),
