@@ -10,7 +10,9 @@ use crate::ui::layout::{ALLOW, DENY, Parts, Placed};
 use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
+mod diff;
 mod flush;
+mod found;
 mod nasty;
 mod previews;
 mod scale;

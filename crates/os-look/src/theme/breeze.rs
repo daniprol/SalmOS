@@ -48,6 +48,7 @@ pub fn theme() -> Theme {
             prompt: hex(0x54d18b),
             error: hex(0xff8a80),
             dim: hex(0xa3abb0),
+            ansi: ansi::BREEZE,
         },
         title_center: true,
         tabs: Tabs::Sheet,

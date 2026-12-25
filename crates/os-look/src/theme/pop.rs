@@ -48,6 +48,7 @@ pub fn theme() -> Theme {
             prompt: lime,
             error: hex(0xff9ac6),
             dim: hex(0xb8b8b8),
+            ansi: ansi::POP,
         },
         icons: Icons::Inked,
         tabs: Tabs::Segmented,

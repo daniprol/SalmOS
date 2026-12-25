@@ -27,11 +27,7 @@ fn it_finds_windows_apps_files_and_texts() {
     let found = desk.searches("weak");
     assert_eq!(
         names(&found),
-        [
-            ("Test", "Open window"),
-            ("weak points.txt", "File"),
-            ("list.txt", "the weak one"),
-        ]
+        [("Test", "Open window"), ("weak points.txt", "File"), ("list.txt", "the weak one"),]
     );
     assert!(found[0].by_name && !found[3].by_name);
 }
