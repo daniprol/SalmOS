@@ -36,6 +36,9 @@
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
+//! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice files. The messages about builds are only for [`Actor::Human`] |
+//! | `os.install_build` | `build`, `version` | Puts this version of a finished build in the drawer |
+//! | `os.remove_build` | `build` | Deletes a build. Undo doesn't bring it back |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents. The four
@@ -179,6 +182,9 @@ impl Runtime {
             "os.tag_app" => self.tag_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,
+            "os.try_build" => self.try_build(message)?,
+            "os.install_build" => self.install_build(message)?,
+            "os.remove_build" => self.remove_build(message)?,
             "os.setting" => self.change_setting(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
@@ -218,6 +224,7 @@ impl Runtime {
                 self.ask_agent(prompt, false)?;
             }
             "os.fix" => {
+                self.refuse_trial(id)?;
                 let error = self.windows.find_mut(id)?.error.take();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
                 // It can quote the output of a program, so it is not a part of the request.

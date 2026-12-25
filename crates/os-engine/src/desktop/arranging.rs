@@ -20,6 +20,11 @@ impl Runtime {
     /// Carries out a message of an agent, and records what is different afterwards.
     pub(super) fn arrange(&mut self, message: &Message) -> Result<(), OsError> {
         let actor = &message.actor;
+        // These two are about the desktop, whatever window they name.
+        let is_about_window = !matches!(&*message.msg_type, "os.open" | "os.theme");
+        if is_about_window && self.is_trial(&message.window_id) {
+            return self.carry_out(message);
+        }
         self.check_moment(actor)?;
         let seq = self.last_seq();
         let old_theme = self.theme.clone();

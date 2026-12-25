@@ -52,6 +52,10 @@ person, agent, remote viewer, timer
 - **A saved app stays an agent's code.** What the person keeps in the app drawer, or imports from
   somebody else, opens with the same sandbox and the same questions (`drawer/mod.rs`). Only
   `Actor::Human` can change what is in the drawer, and its files are outside of the workspace.
+- **An app in a trial stays in its room.** The person can try a build before they install it. All commands
+  of that window go to `builds/room.rs`, at the top of `Runtime::submit`, and find practice files there
+  instead of the person's. A widget with an `os.` id is not shown in it. Nothing of a trial is in the
+  history or the session.
 - **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
   typed them into an app whose code was not patched. The same goes for all that sends something to a
   website: an address, a form, a function of the site. Only `Actor::Human` can answer. After a no, the

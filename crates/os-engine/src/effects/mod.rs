@@ -17,6 +17,7 @@ mod workspace;
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
+use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
 use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::{HISTORY_CHANGED, Step, in_the_past};
@@ -33,7 +34,7 @@ pub use workspace::Workspace;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
-pub(crate) const UNLOGGED: [&str; 3] = [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED];
+pub(crate) const UNLOGGED: [&str; 4] = [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ];
 const CHANGES_READ: &str = "changes_read";
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;
@@ -90,6 +91,10 @@ pub struct Outcome {
 impl Runtime {
     /// The gate: runs the request, puts it before a person, or refuses it.
     pub(crate) fn submit(&mut self, request: Request, capabilities: &[Capability]) {
+        // The agent's own tools have a ticket. All others are commands of the window's app.
+        if request.ticket.is_none() && self.is_trial(&request.window_id) {
+            return self.run_in_trial(request, capabilities);
+        }
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
         let verdict = check(&Attempt {
@@ -186,7 +191,7 @@ impl Runtime {
             | Command::WriteFile { .. }
             | Command::DeletePath { .. }
             | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
-            Command::ReadBuild { .. } => Err(OsError::Invalid("there are no builds yet".into())),
+            Command::ReadBuild { build } => self.read_build(build),
         };
         self.finish(request, result);
     }
@@ -205,7 +210,7 @@ impl Runtime {
     }
 
     /// The commands that only hand something to another part of the OS.
-    fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
+    pub(crate) fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
         let window_id = &request.window_id;
         match request.command.clone() {
             Command::Send { window_id: target, msg_type, payload } => {
@@ -306,10 +311,11 @@ impl Runtime {
     }
 
     /// Tells every window that shows files to look again. Those windows understand
-    /// `files_changed`, and answer it with a new `ListDir`.
+    /// `files_changed`, and answer it with a new `ListDir`. A trial has other files.
     pub(crate) fn announce_changed_files(&mut self) {
         self.forget_files();
-        let windows = self.windows.iter().filter(|window| window.wants_files_changed());
+        let windows = self.windows.iter().filter(|window| window.trial.is_none());
+        let windows = windows.filter(|window| window.wants_files_changed());
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
             if !self.will_refresh(&id) {

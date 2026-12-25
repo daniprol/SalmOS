@@ -17,7 +17,8 @@ use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
 use crate::runtime::Runtime;
 pub use shelf::Shelf;
-use shelf::{one_file, read, slug, with_tags};
+use shelf::one_file;
+pub(crate) use shelf::{is_safe, read, slug, with_tags};
 
 /// Where exported apps go in the workspace.
 const EXPORTS: &str = "apps";
@@ -26,6 +27,7 @@ impl Runtime {
     /// `os.save_app`: keeps the app of a window as it is now, with everything that was changed in it.
     /// An app that came from the drawer is replaced there.
     pub(crate) fn save_app(&mut self, message: &Message) -> Result<(), OsError> {
+        self.refuse_trial(&message.window_id)?;
         let window = self.windows.find_mut(&message.window_id)?;
         let (title, app_id) = (window.app.title().to_string(), window.app_id.clone());
         let Some(source) = window.source.clone() else {
@@ -114,9 +116,10 @@ impl Runtime {
         installed.chain(self.drawer.apps().map(|app| app.info.id.clone())).collect()
     }
 
-    /// Whether the window has an app of an agent that the drawer doesn't have like this.
+    /// Whether the window has an app of an agent that the drawer doesn't have like this. The app of a
+    /// trial is kept as a build.
     pub(crate) fn is_unsaved(&self, window: &Window) -> bool {
-        window.source.as_ref().is_some_and(|source| {
+        window.source.as_ref().filter(|_| window.trial.is_none()).is_some_and(|source| {
             let patches = window.app.snapshot().patches;
             let code = one_file(read(source).1, &patches, &window.app.capabilities());
             self.drawer.with_code(&code).is_none()
@@ -133,21 +136,30 @@ impl Runtime {
 
     /// Starts the app once, so that only what works gets into the drawer. Returns its title and
     /// what it may do.
-    fn check_app(&self, id: &str, code: &str) -> Result<(String, Vec<Capability>), OsError> {
+    pub(crate) fn check_app(
+        &self,
+        id: &str,
+        code: &str,
+    ) -> Result<(String, Vec<Capability>), OsError> {
         let app = (self.from_source)(id, code)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
         Ok((app.title().into(), app.capabilities()))
     }
 
-    fn free_app_id(&self, name: &str) -> String {
+    /// An id that no app has. The one of a build is not free either while the build is there: undo
+    /// takes its app out of the drawer, and then the person can install it again.
+    pub(crate) fn free_app_id(&self, name: &str) -> String {
         let id = slug(name);
-        let is_free =
-            |id: &String| !is_reserved(id) && !self.registry.has(id) && self.drawer.is_free(id);
+        let is_built =
+            |id: &String| self.builds.iter().any(|it| it.build.replaces.as_ref() == Some(id));
+        let is_free = |id: &String| {
+            !is_reserved(id) && !self.registry.has(id) && self.drawer.is_free(id) && !is_built(id)
+        };
         let numbered = (2..).map(|number| format!("{id}-{number}"));
         std::iter::once(id.clone()).chain(numbered).find(is_free).unwrap_or(id)
     }
 
-    fn put_in_drawer(
+    pub(crate) fn put_in_drawer(
         &mut self,
         message: &Message,
         id: &str,

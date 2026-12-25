@@ -9,6 +9,7 @@ use os_core::{
 use serde_json::Value;
 
 use super::{BAR_ID, Window, was_patched};
+use crate::builds::trial::check_trial_view;
 use crate::permissions::{Attempt, Verdict, check};
 use crate::runtime::Runtime;
 
@@ -42,7 +43,7 @@ impl Runtime {
         }
     }
 
-    fn trials(&self) -> Vec<String> {
+    pub(super) fn trials(&self) -> Vec<String> {
         let trials = self.windows.iter().filter(|window| window.trial.is_some());
         trials.map(|window| window.id.clone()).collect()
     }
@@ -79,7 +80,7 @@ impl Runtime {
             themes: self.themes.clone(),
             apps: self.registry.infos(),
             saved_apps: self.saved_apps(),
-            builds: Vec::new(),
+            builds: self.shown_builds(),
             windows: windows.collect(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
@@ -195,7 +196,13 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
 fn window_view(window: &Window, has_agent: bool) -> UiNode {
     let mut view = window.app.view();
     let id = &window.id;
-    let checked = check_view(&view, id, &window.app.capabilities(), window.runs_agent_code());
+    let capabilities = window.app.capabilities();
+    let checked = match window.trial {
+        Some(_) => check_trial_view(&view, id, &capabilities),
+        None => check_view(&view, id, &capabilities, window.runs_agent_code()),
+    };
+    // It would change the window, and the code of a trial only changes in its build.
+    let can_fix = has_agent && window.trial.is_none();
     if let Err(problem) = checked {
         let text = format!("This app can't be shown. {problem}");
         view = UiNode::window(window.app.title(), vec![error_text(text)]);
@@ -210,11 +217,11 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         _ => None,
     });
     if let Some((lines, fix)) = terminals.next() {
-        *fix = window.error.is_some() && has_agent;
+        *fix = window.error.is_some() && can_fix;
         lines.extend(window.error.as_deref().and_then(|error| missing_line(lines, error)));
     } else if let Some(error) = &window.error {
         let mut line = vec![error_text(first_line(error))];
-        if has_agent {
+        if can_fix {
             line.push(UiNode::button("os.fix", "Fix", ButtonKind::Fix));
         }
         line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, "Dismiss", true));
