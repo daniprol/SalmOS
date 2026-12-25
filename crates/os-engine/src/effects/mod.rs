@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::{Step, in_the_past};
 use crate::jobs::JobResult;
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::{Question, refusal};
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 
@@ -216,9 +216,18 @@ impl Runtime {
             }
             Command::AskAgent { prompt, input } => {
                 let window_id = window_id.clone();
+                // An app that goes on by itself, after a timer or a result, waits for no one.
+                let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                let background = from_timer || !is_from_person(&request.actor);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
-                let prompt =
-                    AgentPrompt { window_id, prompt, target: None, input, scheduled: None };
+                let prompt = AgentPrompt {
+                    window_id,
+                    prompt,
+                    target: None,
+                    input,
+                    background,
+                    scheduled: None,
+                };
                 self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
@@ -315,6 +324,7 @@ impl Runtime {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);
             }
+            JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);
             }

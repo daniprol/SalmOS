@@ -25,6 +25,16 @@ pub fn column(children: Vec<UiNode>) -> UiNode {
     UiNode::Column { gap: None, children }
 }
 
+/// A column with this much space between its parts.
+pub fn spaced(gap: u16, children: Vec<UiNode>) -> UiNode {
+    UiNode::Column { gap: Some(gap), children }
+}
+
+/// A part of a page with its name above it.
+pub fn section(title: &str, children: Vec<UiNode>) -> UiNode {
+    spaced(10, [vec![text(title, TextStyle::Strong)], children].concat())
+}
+
 pub fn split(ratio: f32, left: UiNode, right: UiNode) -> UiNode {
     UiNode::SplitPane { ratio, left: Box::new(left), right: Box::new(right) }
 }

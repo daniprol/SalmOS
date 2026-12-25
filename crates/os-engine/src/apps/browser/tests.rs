@@ -103,6 +103,7 @@ fn desk_with(brain: MockBrain) -> Desk {
         pictures: None,
         secrets: None,
         gauge: None,
+        agents: None,
         browser: Some(Arc::new(move |_, action| {
             seen.lock().unwrap().push(action.clone());
             answer(action)

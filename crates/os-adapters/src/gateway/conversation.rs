@@ -17,14 +17,26 @@ pub(super) struct Call {
     pub id: String,
     pub name: String,
     pub input: Value,
+    /// What the provider wants back with the call. Only Gemini uses it.
+    pub extra: Option<Value>,
 }
 
 impl Call {
-    fn new(id: String, call: &ToolCall) -> Result<Self, OsError> {
+    pub fn new(id: String, name: String, input: Value) -> Self {
+        Call { id, name, input, extra: None }
+    }
+
+    fn from_tool_call(id: String, call: &ToolCall) -> Result<Self, OsError> {
         let mut input = serde_json::to_value(call)?;
         let name = input.as_object_mut().and_then(|fields| fields.remove("tool"));
         let name = name.as_ref().and_then(Value::as_str).unwrap_or_default().to_string();
-        Ok(Call { id, name, input })
+        Ok(Call::new(id, name, input))
+    }
+
+    /// The input as the text that OpenAI and Gemini use. Servers read it again, and some fail on
+    /// anything but an object.
+    pub fn arguments(&self) -> String {
+        if self.input.is_object() { self.input.to_string() } else { "{}".into() }
     }
 
     /// The error is written for the model.
@@ -41,6 +53,8 @@ impl Call {
 /// A task that waits for the results of its latest tool calls.
 pub(super) struct Conversation {
     pub task_id: String,
+    /// Only the same model can read its thinking.
+    pub model: String,
     pub messages: Vec<Value>,
     /// How many entries of the request's history `messages` already has.
     pub known_history: usize,
@@ -51,9 +65,15 @@ pub(super) struct Conversation {
 impl Conversation {
     /// The messages with the new results at the end. `None` when the request does not bring
     /// exactly the results that this conversation waits for.
-    pub fn resume(mut self, provider: Provider, request: &AgentRequest) -> Option<Vec<Value>> {
+    pub fn resume(
+        mut self,
+        provider: Provider,
+        model: &str,
+        request: &AgentRequest,
+    ) -> Option<Vec<Value>> {
         let new = request.history.get(self.known_history..)?;
-        if self.task_id != request.task_id || new.len() != self.waiting.len() {
+        let is_same = self.task_id == request.task_id && self.model == model;
+        if !is_same || new.len() != self.waiting.len() {
             return None;
         }
         let mut results = Vec::new();
@@ -77,8 +97,16 @@ pub(super) fn from_history(
     let mut messages = vec![json!({ "role": "user", "content": opening })];
     for (index, (call, result)) in request.history.iter().enumerate() {
         let id = format!("call_{index}");
-        messages.push(provider.call_message(&[Call::new(id.clone(), call)?]));
+        messages.extend(provider.call_messages(&[Call::from_tool_call(id.clone(), call)?]));
         messages.extend(provider.result_messages(&[(id, result.clone())]));
     }
     Ok(messages)
+}
+
+/// Arguments that are JSON inside a string. Invalid JSON stays a string, which no tool accepts.
+pub(super) fn read_arguments(arguments: &Value) -> Value {
+    arguments
+        .as_str()
+        .and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_else(|| arguments.clone())
 }

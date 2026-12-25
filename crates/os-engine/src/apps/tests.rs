@@ -2,12 +2,14 @@
 //! would: only through widgets that are on the screen.
 
 mod activity;
+mod agent_page;
 mod notes;
 mod pipes;
 mod programs;
 mod scheduled;
 mod system_apps;
 mod terminal;
+mod usage;
 mod viewer;
 
 use std::cell::Cell;
@@ -79,6 +81,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
         gauge: Some(Box::new(|| Some(BUSY))),
+        agents: None,
     })
     .unwrap();
     Desk { os, now, home }
@@ -346,7 +349,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 2);
+    assert_eq!(desk.model("settings")["tab"], 3);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);
@@ -420,7 +423,7 @@ fn an_agent_can_patch_every_built_in_app() {
           table.insert(tree.children, Button { id = 'hello', label = 'Hello' })
           return tree
         end";
-    for app in ["files", "terminal", "history", "settings"] {
+    for app in ["files", "terminal", "history", "usage", "settings"] {
         let mut desk = desk(&[("a.txt", "a")]);
         desk.open(app);
         desk.os.patch_app(Actor::Agent("claude".into()), app, patch).unwrap();

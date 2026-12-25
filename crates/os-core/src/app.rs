@@ -7,8 +7,9 @@ use crate::activity::{Reading, Work};
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
 use crate::schedule::ScheduledTask;
-use crate::settings::Settings;
+use crate::settings::{AgentSetup, Settings};
 use crate::ui::{IconName, UiNode};
+use crate::usage::UsageReport;
 
 /// An app follows the Elm architecture: a model, an `update` that changes it, and a `view`
 /// that describes it. Both must be fast and must not touch the outside world; anything slow
@@ -88,6 +89,12 @@ pub struct SystemInfo {
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
     pub settings: Settings,
+    /// What the agent used and probably cost.
+    #[serde(default)]
+    pub usage: UsageReport,
+    /// How to choose the agent. `None` when it was chosen for this start already.
+    #[serde(default)]
+    pub agent_setup: Option<AgentSetup>,
     /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
     pub secrets: Vec<String>,
     /// What the agent does at a certain time, in the order in which it was made.

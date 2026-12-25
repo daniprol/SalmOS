@@ -44,10 +44,12 @@ pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
-pub use settings::{KeepSecret, Secrets, Settings};
+pub use settings::{
+    AgentSettings, AgentSetup, Budget, Connection, KeepSecret, Provider, Secrets, Settings,
+};
 pub use terminal::ShellMode;
 pub use ui::{
     AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, PictureFit, TextAlign,
     TextStyle, UiNode,
 };
-pub use usage::{CallStatus, LlmCall, Tier, Usage};
+pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

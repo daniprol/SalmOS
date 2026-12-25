@@ -67,6 +67,11 @@ pub trait Brain: Send {
     fn take_usage(&mut self) -> Vec<Usage> {
         Vec::new()
     }
+    /// Whether the model can be reached, without a real question: a wrong key or address is an error.
+    /// Must cost nothing.
+    fn check(&mut self) -> Result<(), OsError> {
+        Ok(())
+    }
     /// Who answers, such as the name of a model. It stands in the middle of a sentence.
     fn name(&self) -> String {
         "an agent".into()

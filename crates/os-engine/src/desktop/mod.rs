@@ -191,19 +191,28 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
-                let window_id = id.clone();
-                let prompt =
-                    AgentPrompt { window_id, prompt, target, input: None, scheduled: None };
+                let prompt = AgentPrompt {
+                    window_id: id.clone(),
+                    prompt,
+                    target,
+                    input: None,
+                    background: false,
+                    scheduled: None,
+                };
                 self.ask_agent(prompt, false)?;
             }
             "os.fix" => {
                 let error = self.windows.find_mut(id)?.error.take();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
                 // It can quote the output of a program, so it is not a part of the request.
-                let (window_id, prompt) = (id.clone(), FIX_PROMPT.to_string());
-                let input = Some(error);
-                let prompt =
-                    AgentPrompt { window_id, prompt, target: None, input, scheduled: None };
+                let prompt = AgentPrompt {
+                    window_id: id.clone(),
+                    prompt: FIX_PROMPT.to_string(),
+                    target: None,
+                    input: Some(error),
+                    background: false,
+                    scheduled: None,
+                };
                 self.ask_agent(prompt, false)?;
             }
             "os.cancel" => match message.text("id") {
