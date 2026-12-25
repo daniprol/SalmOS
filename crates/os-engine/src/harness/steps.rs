@@ -92,7 +92,7 @@ impl Runtime {
         }
     }
 
-    pub(super) fn title_of(&self, window_id: &str) -> String {
+    pub(crate) fn title_of(&self, window_id: &str) -> String {
         self.app(window_id).map(|app| app.title().to_string()).unwrap_or_default()
     }
 }

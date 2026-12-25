@@ -55,6 +55,48 @@ impl Sleeper {
     }
 }
 
+/// The end of a command that waits until the test lets it go on.
+pub struct Gate {
+    pub command: String,
+    #[cfg(windows)]
+    listener: std::net::TcpListener,
+}
+
+#[cfg(unix)]
+impl Gate {
+    pub fn new() -> Self {
+        Gate { command: "cat gate".into() }
+    }
+
+    /// Call it before the command runs in this folder.
+    pub fn build(&self, folder: &Path) {
+        let mut command = std::process::Command::new("mkfifo");
+        assert!(command.arg(folder.join("gate")).status().unwrap().success());
+    }
+
+    /// Waits until the command is there. It goes on when what this returns is dropped.
+    pub fn meet(&self, folder: &Path) -> std::fs::File {
+        std::fs::File::options().write(true).open(folder.join("gate")).unwrap()
+    }
+}
+
+#[cfg(windows)]
+impl Gate {
+    pub fn new() -> Self {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let connect = format!("$c = New-Object Net.Sockets.TcpClient '127.0.0.1', {port}");
+        Gate { command: format!("{connect}; $null = $c.GetStream().ReadByte()"), listener }
+    }
+
+    pub fn build(&self, _folder: &Path) {}
+
+    /// Waits until the command is there. It goes on when what this returns is dropped.
+    pub fn meet(&self, _folder: &Path) -> std::net::TcpStream {
+        self.listener.accept().unwrap().0
+    }
+}
+
 /// Waits until nobody is at the other end. Windows calls that an error.
 pub fn wait_for_the_end(mut connection: impl Read) {
     let _ = connection.read_to_end(&mut Vec::new());
