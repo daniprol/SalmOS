@@ -33,6 +33,9 @@ These work everywhere, and you can [change all of them](#change-the-shortcuts).
 **Switching windows:** hold ++alt++ or ++ctrl++ and press ++tab++ until the right window is chosen. Then let go.
 The arrows and the mouse choose too, and ++escape++ stops. ++f6++ goes to the next window at once.
 
+**Stopping the agent:** the keys stop the requests about the window in front. When there are none, they stop the
+only other conversation that goes on. When there are several, the Agents app opens and you choose.
+
 **Full screen** hides the desktop around SalmOS. ++f11++ always leads back, also while a program runs or a
 question is open, and so does the button next to **Ask**.
 
