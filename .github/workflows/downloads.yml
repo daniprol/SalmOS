@@ -69,9 +69,7 @@ jobs:
   windows:
     needs: licenses
     runs-on: windows-latest
-    env:
-      # Otherwise it needs a library of Visual Studio, which many computers lack.
-      RUSTFLAGS: -C target-feature=+crt-static
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: Swatinem/rust-cache@v2
