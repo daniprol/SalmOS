@@ -23,11 +23,11 @@ pub fn squircle(c: &mut Canvas, icon: &Icon) {
                 .shade(drop(size * 0.03, size * 0.07, 0., BLACK.a(38)))
                 .shade(inner(1., 0., WHITE.a(55))),
         );
-        let f = if matches!(name, "terminal") { 0.86 } else { 0.70 };
+        let f = if matches!(name, "terminal" | "activity") { 0.86 } else { 0.70 };
         let s = size * f;
         let (x, y, k) = (x + (size - s) / 2., y + (size - s) / 2., s / 48.);
         for l in ls {
-            if name == "terminal" && l.2 == 0. {
+            if matches!(name, "terminal" | "activity") && l.2 == 0. {
                 continue;
             }
             let col = match (name, l.1) {

@@ -414,6 +414,17 @@ pub enum IconName {
     Pause,
     Sun,
     Moon,
+    Chart,
+    Pulse,
+    Calendar,
+    Apps,
+    ZoomIn,
+    ZoomOut,
+    Fit,
+    Import,
+    Export,
+    Tag,
+    Key,
 }
 
 fn one() -> u16 {

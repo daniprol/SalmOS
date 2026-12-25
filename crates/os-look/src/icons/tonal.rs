@@ -15,7 +15,7 @@ pub fn tonal(c: &mut Canvas, icon: &Icon) {
         ("notes" | "document", Mark) => ground.mix(WHITE, 0.25),
         ("notes" | "document", Paper) | ("notes", Spot | Deep) | ("history", Mark | Spot) => WHITE,
         ("terminal", Main) => WHITE.mix(ground, 0.32),
-        ("terminal", Paper) | ("warning", Dark) => ground,
+        ("terminal", Paper) | ("warning" | "activity", Dark) => ground,
         (_, Main | Dark) => WHITE,
         (_, Paper) => ground.mix(WHITE, 0.16),
         (_, Deep) => WHITE.mix(ground, 0.32),
@@ -32,7 +32,9 @@ pub fn tonal(c: &mut Canvas, icon: &Icon) {
     } else {
         let alone = |i: Ink| match (name, i) {
             ("notes" | "document", Paper) => ground.mix(WHITE, 0.82),
-            ("terminal" | "todo" | "history", Dark) => ground.mix(BLACK, 0.25),
+            ("terminal" | "todo" | "history" | "activity" | "schedule", Dark) => {
+                ground.mix(BLACK, 0.25)
+            }
             ("browser", Spot) => WHITE.a(75),
             (_, Main) => ground,
             (_, Deep) => ground.mix(BLACK, 0.18),
@@ -57,6 +59,10 @@ fn ground_of(name: &str) -> u32 {
         "settings" => 0x546e7a,
         "history" => 0x00796b,
         "showcase" => 0xc2185b,
+        "usage" => 0x00838f,
+        "activity" => 0x512da8,
+        "schedule" => 0xc62828,
+        "apps" => 0x3949ab,
         "salmon" => 0xe64a3c,
         "folder" | "home" => 0x5f6368,
         "picture" => 0xd32f2f,

@@ -64,7 +64,7 @@ more real pixels. A color is `"#0369a1"`, or `"#0369a180"` for one that lets hal
 | `agent`, `on_agent`, `warn` | The color of the agent, texts on it, and errors |
 | `desk_text`, `desk_shadow` | The names of the icons on the desktop |
 | `side`, `view` | What is behind a list at the side, and behind a page. A fill, see below |
-| `term` | The colors `back`, `text`, `prompt`, `error` and `dim` of a terminal |
+| `term` | The colors `back`, `text`, `prompt`, `error` and `dim` of a terminal, and `ansi`: the sixteen that programs ask for by number |
 | `body`, `strong`, `small`, `heading`, `title`, `control`, `mono` | Letters: `{ "size": 14 }` |
 | `caps` | `true` for capitals on buttons |
 | `line_h`, `control_h`, `row_h`, `title_h`, `toolbar_h`, `bar_h` | The heights of a line of text, a button, a row, and the bars |

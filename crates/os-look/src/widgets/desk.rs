@@ -29,8 +29,9 @@ impl Ui<'_> {
         wall(self.c, self.t.wall);
     }
 
-    /// `chosen` icons open with the next key or click.
-    pub fn desk_icon(&mut self, r: Rect, icon: &str, name: &str, chosen: bool) {
+    /// `chosen` icons open with the next key or click. In a window there is no wallpaper behind the
+    /// name.
+    pub fn desk_icon(&mut self, r: Rect, icon: &str, name: &str, chosen: bool, in_window: bool) {
         let t = self.t;
         let (size, font) = (t.desk_picture(), t.desk_font());
         picture(self.c, t, icon, (r.x + (r.w - size) / 2.).round(), r.y, size);
@@ -40,6 +41,9 @@ impl Ui<'_> {
         if chosen {
             self.c.skin(around, &t.select.clone().flat());
             return self.c.label_cut(label, name, font, t.select.ink, 0.);
+        }
+        if in_window {
+            return self.c.label_cut(label, name, font, t.text, 0.);
         }
         if matches!(t.family, Family::Pop | Family::Manga) {
             let radius = if t.family == Family::Pop { 5. } else { 0. };

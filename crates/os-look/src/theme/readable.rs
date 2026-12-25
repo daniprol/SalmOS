@@ -101,6 +101,9 @@ pub fn hard_to_read(theme: &Theme) -> Vec<String> {
     ] {
         check(name, ink, &[term.back], LEAST);
     }
+    for (index, ink) in term.ansi.into_iter().enumerate() {
+        check(&format!("term.ansi {index}"), ink, &[term.back], LEAST);
+    }
     problems
 }
 
