@@ -2,23 +2,27 @@
 //! input, and the person can go on with something else. All others cover the desktop, see
 //! `layout::permission`.
 
+use os_core::{ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode};
+
 use super::at_work::place_of;
 use super::view_state::DESKTOP;
-use os_core::{ButtonKind, Desktop, DiffLine, Run, TextStyle, UiNode};
 
 // The ids of the answers, on the window `desktop`.
 pub const BOX_DENY: &str = "box.deny";
 pub const BOX_ALLOW: &str = "box.allow";
 /// A yes that counts for more than this one time.
 pub const BOX_ALWAYS: &str = "box.always";
+/// A yes that also ends the questions about where the agent's knowledge is from.
+pub const BOX_TRUST: &str = "box.trust";
 /// Stops the request that asks.
 pub const BOX_STOP: &str = "box.stop_asker";
 
 const MAX_REQUEST: usize = 60;
 
 /// What needs an answer before anything goes on.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Card {
+    pub sign: IconName,
     /// The id of the conversation that it comes from.
     pub about: String,
     pub title: String,
@@ -68,7 +72,8 @@ pub fn next_question<'d>(desktop: &'d Desktop, about: &str) -> Option<&'d UiNode
 /// The card for [`next_question`].
 pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
     let asked = next_question(desktop, about)?;
-    let UiNode::Permission { id, run, action, because, detail, lasting, diff, .. } = asked else {
+    let UiNode::Permission { id, run, action, because, detail, lasting, trust, diff, .. } = asked
+    else {
         return None;
     };
     let from = request_of(asked, desktop);
@@ -82,8 +87,13 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
     if !remark.is_empty() {
         sentences.push((remark.into(), TextStyle::Normal));
     }
-    if let Some(run) = desktop.agent.run(run) {
-        let mut whose = format!("For “{}”", short(&run.request));
+    if let (Some(run), Some(request)) = (desktop.agent.run(run), from) {
+        let request = short(&request.request);
+        // A helper has a name, and the person only knows their own request.
+        let mut whose = match run.name.as_str() {
+            "" => format!("For “{request}”"),
+            name => format!("{name}, for “{request}”"),
+        };
         if let Some(request) = from_elsewhere.filter(|it| it.conversation != DESKTOP) {
             whose += &format!(" in {}", place_of(request, desktop));
         }
@@ -104,12 +114,16 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
         if !lasting.is_empty() {
             answers.push(UiNode::button(BOX_ALWAYS, lasting, ButtonKind::Normal));
         }
+        if !trust.is_empty() {
+            answers.push(UiNode::button(BOX_TRUST, trust, ButtonKind::Normal));
+        }
     }
     let stop = UiNode::button(BOX_STOP, "Stop", ButtonKind::Plain);
     let stop = (!id.is_empty()).then_some(stop);
     let (title, detail, diff) = (action.clone(), detail.into(), diff.clone());
     let about = from.map_or(about, |run| &run.conversation).to_string();
-    Some(Card { about, title, sentences, detail, diff, answers, stop })
+    let sign = IconName::Question;
+    Some(Card { sign, about, title, sentences, detail, diff, answers, stop })
 }
 
 /// The request that [`next_question`] is about.

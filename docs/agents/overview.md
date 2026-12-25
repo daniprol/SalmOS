@@ -94,6 +94,20 @@ Some steps need [your permission](../how-it-works/permissions.md). The question 
 - With the keyboard, ++tab++ goes from the input to the buttons. ++enter++ in the input never answers.
 - **Stop** ends the request that asks.
 
+### Ask, Auto and YOLO
+
+The button beside the target says how much the agent may do without a question. A click on it shows the three
+modes:
+
+![The three modes in the agent box: Ask, Auto and YOLO, each with one line about what it means](../images/mode.png){ width="420" }
+
+- The mode belongs to the conversation that the box is about, such as the one about Notes. All others keep theirs.
+- YOLO begins only after you have read what it means and pressed **Start YOLO**. The mode is yellow then, and the
+  button in the taskbar says *YOLO*.
+- After YOLO, the same list has **Undo everything since YOLO began**.
+
+[Ask, Auto and YOLO](modes.md) says what exactly each mode allows, and what Undo can't take back.
+
 ### The conversation
 
 When you ask again after an answer, the box grows upwards and shows the conversation: what you asked, what the
