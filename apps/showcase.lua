@@ -3,7 +3,7 @@
 -- Each tab is a function that returns its widgets. The line at the bottom shows the last message,
 -- because everything a person does with a widget is a message to `update`.
 
-app = { id = "showcase", title = "Showcase", icon = "info", capabilities = {} }
+app = { id = "showcase", title = "Showcase", icon = "question", capabilities = {} }
 
 function init()
   return {
