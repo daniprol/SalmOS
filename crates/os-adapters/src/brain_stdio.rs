@@ -15,7 +15,7 @@ use std::io::Write;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, ToolCall};
+use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, ToolCall};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -149,7 +149,11 @@ impl Brain for StdioBrain {
         self.ask_bouncer(event, state).unwrap_or(BouncerDecision::Ignore)
     }
 
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        _tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         let id = self.next_id();
         self.write(&ArchitectQuestion { id, tier: "architect", request })?;
         self.wait_for(id, self.architect_timeout, |answer| match answer.get("error") {

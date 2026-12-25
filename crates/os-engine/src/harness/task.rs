@@ -11,8 +11,7 @@
 
 use std::collections::VecDeque;
 
-use os_core::ui::Outcome;
-use os_core::{AgentRequest, JournalStep, Mode, OsError, ToolCall, ToolResult};
+use os_core::{AgentRequest, JournalStep, Mode, OsError, Outcome, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::tools::Ran;
@@ -75,8 +74,8 @@ impl Runtime {
         }
         if self.harness.brain.is_none() {
             let id = format!("task-{}", self.next_id());
-            self.add_exchange(&id, &prompt, by_app);
-            self.end_exchange(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
+            self.add_run(&id, &prompt, by_app);
+            self.end_run(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
             return Ok(());
         }
         // An app that asks again and again must not fill the queue.
@@ -84,7 +83,7 @@ impl Runtime {
             return Ok(());
         }
         let id = format!("task-{}-{}", self.last_seq(), self.next_id());
-        self.add_exchange(&id, &prompt, by_app);
+        self.add_run(&id, &prompt, by_app);
         // A person who asks for something new gives up what they could still redo.
         if prompt.scheduled.is_none() {
             self.history.go_on();
@@ -167,7 +166,7 @@ impl Runtime {
         task.turns += 1;
         task.waiting_for = Wait::Brain;
         let (task_id, history) = (task.id.clone(), task.history.clone());
-        self.change_exchange(&task_id, |exchange| exchange.outcome = Outcome::Working);
+        self.change_run(&task_id, |run| run.outcome = Outcome::Working);
         let look = self.look_at(&window_id)?;
         let request = AgentRequest {
             task_id: task_id.clone(),
@@ -186,7 +185,7 @@ impl Runtime {
             history,
         };
         self.jobs.spawn(
-            move || brain.call(|brain| (brain.reason(&request), brain.take_usage())),
+            move || brain.call(|brain| (brain.reason(&request, &mut |_| {}), brain.take_usage())),
             move |answer| {
                 let (answer, usage) =
                     answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));
@@ -292,7 +291,7 @@ impl Runtime {
             return self.end_task(Some(error.to_string()));
         }
         if let Some(said) = said {
-            self.change_exchange(&task_id, |exchange| exchange.reply = said);
+            self.change_run(&task_id, |run| run.reply = said);
             if self.harness.tasks.front().is_some_and(|task| task.calls.is_empty()) {
                 self.end_task(None);
             }
@@ -305,7 +304,7 @@ impl Runtime {
     fn end_task(&mut self, failure: Option<String>) {
         let Some(task) = self.harness.tasks.pop_front() else { return };
         let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
-        self.end_exchange(&task.id, task.prompt.scheduled, outcome);
+        self.end_run(&task.id, task.prompt.scheduled, outcome);
         self.harness.last_task = Some((task.id.clone(), task.from));
         self.harness.remember(task);
         self.tasks_changed();

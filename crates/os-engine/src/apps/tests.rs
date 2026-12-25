@@ -3,10 +3,12 @@
 
 mod activity;
 mod agent_page;
+mod agents;
 mod drawer;
 mod finding;
 mod notes;
 mod pipes;
+mod private;
 mod programs;
 mod scheduled;
 mod system_apps;
@@ -167,7 +169,8 @@ impl Desk {
     /// Answers the question on the screen.
     #[track_caller]
     fn answer(&mut self, msg_type: &str) {
-        let Some(UiNode::Permission { id, .. }) = self.os.desktop().permission else {
+        let Some(UiNode::Permission { id, .. }) = self.os.desktop().questions.into_iter().next()
+        else {
             panic!("there is no question")
         };
         self.os(msg_type, json!({ "arg": id }));

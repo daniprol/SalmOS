@@ -3,13 +3,13 @@
 
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
-    Actor, ButtonKind, Capability, Command, Desktop, IconName, OsError, SystemInfo, TextStyle,
-    UiNode, WindowInfo,
+    Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
+    TextStyle, UiNode, WindowInfo,
 };
 use serde_json::Value;
 
 use super::{BAR_ID, Window, was_patched};
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Reach, Verdict, check};
 use crate::runtime::Runtime;
 
 /// One or two lines in a window of the usual size.
@@ -36,7 +36,7 @@ impl Runtime {
                 .map(|w| window_view(w, has_agent))
                 .collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
-            permission: self.question_view(),
+            questions: self.question_views(),
             agent: self.agent_status(),
         }
     }
@@ -83,6 +83,7 @@ impl Runtime {
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
             schedule: self.schedule.tasks.clone(),
             work: self.work(),
+            runs: self.runs_in_detail(),
             readings: self.readings.iter().copied().collect(),
         }
     }
@@ -136,6 +137,10 @@ pub(crate) fn check_view(
             capabilities,
             code_was_patched,
             overwrites: false,
+            mode: Mode::Ask,
+            has_foreign: false,
+            is_for_person: false,
+            reach: Reach::default(),
         });
         match verdict {
             Verdict::Allow => {}

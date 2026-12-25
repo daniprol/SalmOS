@@ -4,10 +4,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::agent::{AgentRequest, BouncerDecision, ToolCall};
+use crate::agent::{AgentRequest, BouncerDecision, Progress, ToolCall};
 use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
+use crate::run::Run;
 use crate::ui::Desktop;
 use crate::usage::{LlmCall, Usage};
 
@@ -41,6 +42,13 @@ pub trait EventStore {
     /// The steps of all tasks that never got a result.
     fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError>;
 
+    /// Stores a run of an agent. The same id replaces the earlier one.
+    fn put_run(&mut self, run: &Run) -> Result<(), OsError>;
+    /// All runs, in the order in which they were first stored.
+    fn runs(&self) -> Result<Vec<Run>, OsError>;
+    /// Forgets a run and its steps.
+    fn remove_run(&mut self, id: &str) -> Result<(), OsError>;
+
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError>;
     /// Removes and returns the timers that are due, earliest first, but not more than `max`.
     fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError>;
@@ -61,7 +69,18 @@ pub trait EventStore {
 pub trait Brain: Send {
     /// `state` is `{ model, messages }`: the window's model and the message types it understands.
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision;
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError>;
+    /// `tell` may be called with news while the answer is on its way. The answer itself is only the
+    /// result.
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError>;
+    /// The same AI once more, so that a second agent need not wait for the first. `None` when there
+    /// can be only one.
+    fn another(&self) -> Option<Box<dyn Brain>> {
+        None
+    }
     /// What the calls since the last time cost, also the ones that failed. Brains that cost
     /// nothing have nothing to say.
     fn take_usage(&mut self) -> Vec<Usage> {

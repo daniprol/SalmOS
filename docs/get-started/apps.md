@@ -22,6 +22,21 @@ Viewer says that it can't show it.
 An agent can open files in Viewer and go to any page. It learns the name, the size and the number of pages, but
 it can't see the picture or read the text of a PDF.
 
+## Agents
+
+**Agents** shows what the agent works on and what it did before: your latest requests, the newest at the top.
+When an agent gets help from others, they are below it, each with its own steps.
+
+![Agents with two requests, and the steps and the answer of one of them](../images/agents.png)
+
+- The right side has the plan of a long request, every step and the answer. A click on a step shows what
+  exactly the agent wanted and what came of it.
+- **Pause** and **Stop** are about the chosen request, together with its helpers.
+- **Undo** takes back everything that the request changed. The clock beside it shows these changes in
+  **History**.
+
+For a short question the [agent box](../agents/overview.md) is enough. Agents is for the long ones.
+
 ## Scheduled
 
 In **Scheduled** you write down what the agent should do later: once, every hour, every day, from Monday to

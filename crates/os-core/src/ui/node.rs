@@ -93,6 +93,7 @@ impl UiNode {
             | UiNode::Menu { id, .. }
             | UiNode::List { id, .. }
             | UiNode::Table { id, .. }
+            | UiNode::Steps { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
             _ => None,
         }
@@ -141,6 +142,7 @@ mod tests {
         let fake = UiNode::Permission {
             id: "p".into(),
             actor: "human".into(),
+            run: String::new(),
             action: "Delete".into(),
             because: String::new(),
             detail: String::new(),

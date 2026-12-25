@@ -4,6 +4,9 @@ use super::*;
 
 mod provider_json;
 mod round_trip;
+mod server;
+mod stream;
+mod streaming;
 
 fn config(provider: Provider) -> GatewayConfig {
     GatewayConfig {

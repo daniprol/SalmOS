@@ -2,7 +2,7 @@
 //! few words in a request and answers with real tool calls, which go through everything that a
 //! model's calls go through.
 
-use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, ToolCall};
+use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, ToolCall};
 use serde_json::{Value, json};
 
 /// The examples come first, because a window shows only the beginning of a long error.
@@ -83,7 +83,11 @@ impl Brain for DemoBrain {
         }
     }
 
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        _tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         if self.answered == request.task_id {
             return Ok(Vec::new());
         }

@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use os_core::ui::Outcome;
+use os_core::Outcome;
 use os_core::{Desktop, DiffKind, DiffLine, Interaction, Message, Renderer, UiNode, WindowInfo};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
 use os_engine::harness::prompt;
@@ -74,7 +74,9 @@ impl Headless {
             }),
             "pick" => self.interact(rest, |node, n| entry(node, n).map(Interaction::Pick)),
             "double-click" => self.interact(rest, |node, n| match node {
-                UiNode::List { .. } | UiNode::Table { .. } => entry(node, n).map(Interaction::Open),
+                UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
+                    entry(node, n).map(Interaction::Open)
+                }
                 _ => Err("this is not a list or table".into()),
             }),
             "send" => {
@@ -150,7 +152,8 @@ impl Headless {
         if self.runtime.runs_only_terminals() {
             lines.push("a program is still running. `write` and `key` go to it".into());
         }
-        if let Some(UiNode::Permission { action, because, detail, diff, .. }) = &desktop.permission
+        if let Some(UiNode::Permission { action, because, detail, diff, .. }) =
+            desktop.questions.first()
         {
             lines.push(format!("question: {action}"));
             lines.extend((!because.is_empty()).then(|| because.clone()));
@@ -161,8 +164,8 @@ impl Headless {
     }
 
     fn answer(&mut self, answer: &str, how: &str) -> Answer {
-        let question = self.runtime.desktop().permission;
-        let id = question.as_ref().and_then(UiNode::id).ok_or("there is no question")?;
+        let questions = self.runtime.desktop().questions;
+        let id = questions.first().and_then(UiNode::id).ok_or("there is no question")?;
         let payload = match (answer, how) {
             (_, "") => json!({ "arg": id }),
             ("permit", "always") => json!({ "arg": id, "always": true }),
@@ -276,6 +279,7 @@ fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
     let length = match node {
         UiNode::List { items, .. } | UiNode::Menu { items, .. } => items.len(),
         UiNode::Table { rows, .. } => rows.len(),
+        UiNode::Steps { items, .. } => items.len(),
         UiNode::Select { options, .. } | UiNode::Radio { options, .. } => options.len(),
         UiNode::Tabs { labels, .. } => labels.len(),
         _ => return Err("this widget has no entries".into()),
@@ -304,8 +308,8 @@ pub(super) fn news(desktop: &Desktop) -> Vec<String> {
             }
         }
     }
-    lines.extend(desktop.agent.exchanges.iter().filter_map(|exchange| match &exchange.outcome {
-        Outcome::Done => Some(format!("agent: {}", exchange.said())),
+    lines.extend(desktop.agent.runs.iter().filter_map(|run| match &run.outcome {
+        Outcome::Done => Some(format!("agent: {}", run.said())),
         Outcome::Stopped => Some("agent: stopped".into()),
         Outcome::Failed(problem) => Some(format!("agent failed: {problem}")),
         Outcome::Waiting | Outcome::Working => None,

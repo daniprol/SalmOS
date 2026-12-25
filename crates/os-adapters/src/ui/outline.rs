@@ -3,6 +3,7 @@
 
 use std::fmt::Write;
 
+use os_core::ui::StepItem;
 use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, TextStyle, UiNode};
 
 use super::icons::icon_name;
@@ -13,7 +14,7 @@ const MAX_ROWS: usize = 50;
 
 pub fn outline(desktop: &Desktop) -> String {
     let mut out = format!("desktop theme={}\n", desktop.theme);
-    if let Some(question) = &desktop.permission {
+    if let Some(question) = desktop.questions.first() {
         write_node(&mut out, question, 0, desktop);
     }
     if let Some(bar) = &desktop.bar {
@@ -39,6 +40,9 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
     match node {
         UiNode::List { items, selected_index, .. } => {
             write_rows(out, &indent, *selected_index, items.iter().map(|item| one_line(item)));
+        }
+        UiNode::Steps { items, selected_index, .. } => {
+            write_rows(out, &indent, *selected_index, items.iter().map(step));
         }
         UiNode::Table { headers, rows, selected_index, .. } => {
             let _ = writeln!(out, "{indent}    {}", one_line(&headers.join(" | ")));
@@ -77,6 +81,14 @@ fn write_rows(
     if more > 0 {
         let _ = writeln!(out, "{indent}  … {more} more");
     }
+}
+
+/// Such as `done Read a.txt (2 s)`. Lines that are below another one start further right.
+fn step(item: &StepItem) -> String {
+    let StepItem { stage, label, detail, depth } = item;
+    let indent = "  ".repeat(usize::from(*depth));
+    let detail = if detail.is_empty() { String::new() } else { format!(" ({detail})") };
+    format!("{indent}{} {}", stage.word(), one_line(&format!("{label}{detail}")))
 }
 
 /// Such as `+3 -1`.
@@ -184,6 +196,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         }
         UiNode::List { id, items, .. } => format!("list #{id} {} items", items.len()),
         UiNode::Table { id, rows, .. } => format!("table #{id} {} rows", rows.len()),
+        UiNode::Steps { id, items, .. } => format!("steps #{id} {} items", items.len()),
         UiNode::Grid { .. } => return None,
         UiNode::Preview { id, theme, selected, .. } => {
             format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })

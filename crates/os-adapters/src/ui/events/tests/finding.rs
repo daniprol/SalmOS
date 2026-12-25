@@ -104,17 +104,13 @@ fn the_box_works_without_an_agent_where_there_is_a_search() {
 #[test]
 fn an_earlier_request_that_comes_back_is_no_search() {
     let mut person = notes_and_files();
-    person.desktop.agent.exchanges.push(os_core::ui::Exchange {
+    person.desktop.agent.runs.push(os_core::Run {
         id: "1".into(),
         window_id: "notes".into(),
         window_title: "Notes".into(),
         request: "notes".into(),
-        steps: Vec::new(),
-        reply: String::new(),
-        outcome: os_core::ui::Outcome::Done,
-        undo_to: None,
-        compare_to: None,
-        shown_in_window: false,
+        outcome: os_core::Outcome::Done,
+        ..os_core::Run::default()
     });
     person.presses_ctrl(Key::Char('k'));
     assert_eq!(person.searched().as_deref(), Some(""));

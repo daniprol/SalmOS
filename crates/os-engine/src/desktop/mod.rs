@@ -17,7 +17,8 @@
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
-//! | `os.permit`, `os.deny` | `arg`: id of the question on the screen, `always?` | Only [`Actor::Human`] |
+//! | `os.undo_run` | `arg`: id of the run | Takes back what an agent changed for one request. Only a person, here or remote |
+//! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
@@ -246,6 +247,7 @@ impl Runtime {
                 Some(program) => self.stop_program(program)?,
                 None => self.stop_programs(id),
             },
+            "os.undo_run" => self.undo_run(text(message, "arg")?)?,
             "os.pause_agent" => self.pause_agent(Some(BY_PERSON))?,
             "os.resume_agent" => self.pause_agent(None)?,
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,
@@ -281,11 +283,17 @@ impl Runtime {
                     Some(source) => (self.from_source)(app_id, source)?,
                     None => self.registry.open(app_id)?,
                 };
-                self.open_window(app_id, app, source)
+                let is_saved = source.is_some();
+                let id = self.open_window(app_id, app, source);
+                if is_saved {
+                    self.mark_opened(app_id, &id);
+                }
+                id
             }
         };
         if let Some((msg_type, payload)) = first_message {
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
+            self.mark_written(&first);
             self.enqueue(first, Origin::Action);
         }
         Ok(())

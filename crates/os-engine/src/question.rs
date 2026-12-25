@@ -38,19 +38,21 @@ impl Question {
     }
 }
 
+const PRIVATE: &str = "Its name looks private. The company of your model could see what is in it.";
+
 /// What whoever asked gets to hear when the person says no.
 pub fn refusal() -> OsError {
     OsError::Denied("the person said no".into())
 }
 
 impl Runtime {
-    /// A person answered the question on the screen. The id proves that they saw this one, and
-    /// not another that took its place just before the click.
+    /// A person answered a question. The id proves that they saw this one, and not another that
+    /// took its place just before the click.
     pub(crate) fn answer(&mut self, message: &Message) -> Result<(), OsError> {
         let id = text(message, "arg")?;
-        let is_front = self.questions.front().is_some_and(|front| front.id.to_string() == id);
-        let Some(mut question) = self.questions.pop_front_if(|_| is_front) else {
-            return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
+        let index = self.questions.iter().position(|question| question.id.to_string() == id);
+        let Some(mut question) = index.and_then(|index| self.questions.remove(index)) else {
+            return Err(OsError::Invalid(format!("there is no question `{id}`")));
         };
         if message.msg_type == "os.permit" {
             // The person may have edited a file while the question was open.
@@ -132,15 +134,22 @@ impl Runtime {
         self.workspace.read(path).ok()
     }
 
-    /// The question on the screen.
-    pub(crate) fn question_view(&self) -> Option<UiNode> {
-        let question = self.questions.front()?;
-        let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
-            Some(Until::OtherCode(_)) => "Always for this file",
-            Some(Until::EndOfTask(_)) => "Allow for this request",
-            None => "",
+    /// What the person has to decide, oldest first.
+    pub(crate) fn question_views(&self) -> Vec<UiNode> {
+        let view = |question: &Question| {
+            let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
+                Some(Until::OtherCode(_)) => "Always for this file",
+                Some(Until::EndOfTask(_)) => "Allow for this request",
+                None => "",
+            };
+            question.view(
+                &self.windows,
+                &self.schedule,
+                lasting,
+                self.run_of(&question.request.actor),
+            )
         };
-        Some(question.view(&self.windows, &self.schedule, lasting))
+        self.questions.iter().map(view).collect()
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,
@@ -177,7 +186,13 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
-    fn view(&self, windows: &Windows, schedule: &Schedule, lasting: &str) -> UiNode {
+    fn view(
+        &self,
+        windows: &Windows,
+        schedule: &Schedule,
+        lasting: &str,
+        run: Option<String>,
+    ) -> UiNode {
         let (what, detail) = self.what_and_detail(windows, schedule);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
@@ -186,7 +201,8 @@ impl Question {
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let (lasting, because) = (lasting.into(), String::new());
-        UiNode::Permission { id, actor, action, because, detail, lasting, diff }
+        let run = run.unwrap_or_default();
+        UiNode::Permission { id, actor, run, action, because, detail, lasting, diff }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -217,12 +233,21 @@ impl Question {
                 let what = format!("overwrite {} files", self.also.len() + 1);
                 (what, "Undo brings the old versions back.".into())
             }
+            Command::WriteFile { path, .. } if self.before == [None] => {
+                (format!("make the file {path}"), "Undo takes it away again.".into())
+            }
             Command::WriteFile { path, .. } => {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
             }
             Command::RenamePath { path, new_path } => {
                 (format!("rename {path} to {new_path}"), "Undo brings the old name back.".into())
             }
+            // Only for what looks private.
+            Command::ReadFile { path } | Command::OpenPicture { path, .. } => {
+                (format!("read {path}"), PRIVATE.into())
+            }
+            Command::ListDir { path } => (format!("look into the folder {path}"), PRIVATE.into()),
+            Command::FindFiles { path, .. } => (format!("search in {path}"), PRIVATE.into()),
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
@@ -319,7 +344,7 @@ mod tests {
             };
             let question =
                 Question { id: 1, request, also: Vec::new(), before: Vec::new(), diff: Vec::new() };
-            let view = question.view(&desk.os.windows, &desk.os.schedule, "");
+            let view = question.view(&desk.os.windows, &desk.os.schedule, "", None);
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

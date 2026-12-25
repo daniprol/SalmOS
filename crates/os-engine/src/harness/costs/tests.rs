@@ -50,7 +50,7 @@ fn desk(store: Box<dyn EventStore>, cost: Option<f64>) -> (TestDesk, Arc<Mutex<S
 fn ask(desk: &mut TestDesk) -> String {
     desk.person("one", "os.ask", json!({ "prompt": "look" }));
     assert!(desk.os.run_until_idle(LONG));
-    format!("{:?}", desk.os.agent_status().exchanges.last().unwrap().outcome)
+    format!("{:?}", desk.os.agent_status().runs.last().unwrap().outcome)
 }
 
 fn set(desk: &mut TestDesk, key: &str, value: Value) {

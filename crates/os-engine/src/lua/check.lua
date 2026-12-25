@@ -89,6 +89,25 @@ local function fields(value)
   return nil, "must be a table of named fields, not " .. describe(value)
 end
 
+-- A table with these named fields, such as an item of `Steps`.
+local function record(needs, may)
+  return function(value)
+    if type(value) ~= "table" then return fields(value) end
+    local result = {}
+    for field, content in pairs(value) do
+      local kind = needs[field] or may[field]
+      if not kind then return nil, "has no field `" .. tostring(field) .. "`" end
+      local checked, problem = kind(content)
+      if problem then return nil, "has the field `" .. field .. "`, which " .. problem end
+      result[field] = checked
+    end
+    for field in pairs(needs) do
+      if result[field] == nil then return nil, "needs the field `" .. field .. "`" end
+    end
+    return result
+  end
+end
+
 local function is_widget(value)
   return type(value) == "table" and value.type ~= nil
 end
@@ -217,6 +236,6 @@ end
 return {
   text = text, number = number, whole = whole, flag = flag, one_of = one_of, list = list,
   pixels = pixels,
-  list_of = list_of, fields = fields, widget = widget, widgets = widgets,
+  list_of = list_of, fields = fields, record = record, widget = widget, widgets = widgets,
   define = define, check = check, describe = describe, numbered = numbered, is_widget = is_widget,
 }

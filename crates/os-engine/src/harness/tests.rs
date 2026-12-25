@@ -4,10 +4,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::agent::FsOp;
-use os_core::ui::{Exchange, Outcome};
 use os_core::{
     AgentRequest, BouncerDecision, Brain, Command, EventRecord, EventStore, InMemoryEventStore,
-    JournalStep, OsError, ToolCall, ToolResult, UiNode,
+    JournalStep, OsError, Outcome, Progress, Run, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -69,19 +68,19 @@ impl TestDesk {
 
     /// The first request for the window that is not finished.
     fn busy(&self, window_id: &str) -> Option<String> {
-        let mut exchanges = self.os.agent_status().exchanges.into_iter();
-        let is_open = |it: &Exchange| matches!(it.outcome, Outcome::Waiting | Outcome::Working);
-        exchanges.find(|it| it.window_id == window_id && is_open(it)).map(|it| it.request)
+        let mut runs = self.os.agent_status().runs.into_iter();
+        let is_open = |it: &Run| matches!(it.outcome, Outcome::Waiting | Outcome::Working);
+        runs.find(|it| it.window_id == window_id && is_open(it)).map(|it| it.request)
     }
 
     /// The latest request, as the agent box shows it.
-    fn last_exchange(&self) -> Exchange {
-        self.os.agent_status().exchanges.pop().unwrap()
+    fn latest_run(&self) -> Run {
+        self.os.agent_status().runs.pop().unwrap()
     }
 
     /// Why the latest request failed.
     fn failure(&self) -> Option<String> {
-        match self.last_exchange().outcome {
+        match self.latest_run().outcome {
             Outcome::Failed(reason) => Some(reason),
             _ => None,
         }
@@ -363,9 +362,13 @@ fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
         fn classify_event(&mut self, _: &EventRecord, _: &Value) -> BouncerDecision {
             panic!("no intuition");
         }
-        fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+        fn reason(
+            &mut self,
+            request: &AgentRequest,
+            tell: &mut dyn FnMut(Progress),
+        ) -> Result<Vec<ToolCall>, OsError> {
             assert!(request.prompt != "boom", "lost my mind");
-            self.0.reason(request)
+            self.0.reason(request, tell)
         }
     }
     let mut desk = desk_with(Fragile(MockBrain::new(vec![vec![patch("pad", WORD_COUNT)]])));
@@ -488,14 +491,14 @@ fn a_crash_is_reported_once_and_nothing_runs_again() {
     later.wait();
     let error = later.failure().unwrap();
     assert!(error.contains("restart interrupted"), "{error}");
-    assert_eq!(later.last_exchange().request, "say hi");
+    assert_eq!(later.latest_run().request, "say hi");
     assert_eq!((later.question(), later.busy("pad")), (None, None));
     assert!(requests(&seen).is_empty());
     let result = store.steps(task_id).unwrap()[0].result.clone().unwrap();
     assert!(!result.ok && result.output.as_str().unwrap().contains("restart"));
 
     drop(later);
-    assert_eq!(TestDesk::with_store(Box::new(store)).os.agent_status().exchanges, []);
+    assert_eq!(TestDesk::with_store(Box::new(store)).os.agent_status().runs, []);
 }
 
 #[test]
@@ -518,20 +521,20 @@ fn a_reply_ends_the_request_and_the_box_shows_the_work() {
     let (mut desk, seen) = desk(answers);
     desk.ask("pad", "count the words");
     desk.wait();
-    let done = desk.last_exchange();
-    assert_eq!((done.window_title.as_str(), done.outcome), ("Pad", Outcome::Done));
-    assert_eq!(done.steps, ["Changed Pad"], "without looking, failing and talking");
+    let done = desk.latest_run();
+    assert_eq!((done.window_title.as_str(), &done.outcome), ("Pad", &Outcome::Done));
+    assert_eq!(done.deeds(), ["Changed Pad"], "without looking, failing and talking");
     assert_eq!(done.reply, "There is a Count button now.");
     assert_eq!(requests(&seen).len(), 2, "nobody asks the brain whether it is done");
 
     desk.ask("pad", "what does it say?");
     desk.wait();
-    assert_eq!(desk.last_exchange().reply, "It is empty.");
+    assert_eq!(desk.latest_run().reply, "It is empty.");
     let history = format!("{:?}", requests(&seen)[2].history);
     assert!(history.contains("There is a Count button now."), "it knows what it said before");
 
     desk.person("desktop", "os.clear_chat", json!({}));
-    assert_eq!(desk.os.agent_status().exchanges, []);
+    assert_eq!(desk.os.agent_status().runs, []);
     desk.ask("pad", "hello?");
     assert!(desk.busy("pad").is_some());
     desk.wait();

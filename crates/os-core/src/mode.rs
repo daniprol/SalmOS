@@ -55,8 +55,9 @@ pub const YOLO_WARNING: [&str; 4] = [
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "from", rename_all = "snake_case")]
 pub enum Source {
+    /// A website, such as `a.example`.
     Page {
-        address: String,
+        site: String,
     },
     /// The output of a command that may have used the network, or that nobody knows.
     Command {
@@ -85,7 +86,7 @@ pub enum Source {
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Source::Page { address } => write!(f, "{}", short(address)),
+            Source::Page { site } => write!(f, "{}", short(site)),
             Source::Command { command } => write!(f, "the output of {}", short(command)),
             Source::File { path } => write!(f, "{}", short(path)),
             Source::Window { title } => write!(f, "the window {}", short(title)),
@@ -100,12 +101,14 @@ impl fmt::Display for Source {
 /// One line that fits in a question. Somebody else may have chosen the text.
 fn short(text: &str) -> String {
     const MAX: usize = 40;
-    let text = text.trim_start_matches("https://").trim_end_matches('/');
-    let mut line: String = text
-        .chars()
-        .map(|letter| if letter.is_control() { ' ' } else { letter })
-        .take(MAX)
-        .collect();
+    // Some letters nobody sees, and they can turn the rest of the sentence around.
+    let is_hidden = |letter: char| {
+        letter.is_control()
+            || matches!(letter, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}')
+            || matches!(letter, '\u{2060}'..='\u{206f}' | '\u{feff}')
+    };
+    let mut line: String =
+        text.chars().map(|letter| if is_hidden(letter) { ' ' } else { letter }).take(MAX).collect();
     if text.chars().nth(MAX).is_some() {
         line.push('…');
     }
@@ -126,14 +129,16 @@ mod tests {
 
     #[test]
     fn a_source_fits_in_a_sentence() {
-        let page = Source::Page { address: "https://a.example/".into() };
+        let page = Source::Page { site: "a.example".into() };
         assert_eq!(page.to_string(), "a.example");
         let command = Source::Command { command: format!("curl a.example\n{}", "x".repeat(99)) };
         let words = command.to_string();
         assert!(words.starts_with("the output of curl a.example xxx") && words.ends_with('…'));
         assert!(!words.contains('\n'));
+        let turned = Source::File { path: "a\u{202e}txt.b".into() };
+        assert_eq!(turned.to_string(), "a txt.b");
         let stored = json!(page);
-        assert_eq!(stored, json!({ "from": "page", "address": "https://a.example/" }));
+        assert_eq!(stored, json!({ "from": "page", "site": "a.example" }));
         assert_eq!(serde_json::from_value::<Source>(stored).unwrap(), page);
     }
 }

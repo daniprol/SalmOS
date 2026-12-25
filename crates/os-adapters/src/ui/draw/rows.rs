@@ -42,7 +42,7 @@ impl Painter<'_> {
     }
 
     /// The box around the rows. Those that go from edge to edge of a window have none.
-    fn rows_ground(&mut self, placed: &Placed, part: &RowsPart, count: usize) {
+    pub(super) fn rows_ground(&mut self, placed: &Placed, part: &RowsPart, count: usize) {
         match placed.surface {
             Surface::Page => {}
             Surface::Side => {

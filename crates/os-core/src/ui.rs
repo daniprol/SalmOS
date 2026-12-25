@@ -3,20 +3,23 @@
 //!
 //! - [`style`]: the small choices inside of a widget, such as its icon.
 //! - [`node`]: making widgets, and looking around in a tree.
+//! - [`steps`]: what an agent does, line by line.
 //! - [`desktop`]: the whole screen.
 //! - [`interaction`]: what a person does to a widget.
 
 mod desktop;
 mod interaction;
 mod node;
+mod steps;
 mod style;
 
 use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
 use crate::terminal::Cursor;
-pub use desktop::{AgentStatus, Desktop, Exchange, Outcome};
+pub use desktop::{AgentStatus, Desktop};
 pub use interaction::Interaction;
+pub use steps::{Stage, StepItem};
 pub use style::{
     ButtonKind, ChartKind, IconName, LineStyle, PictureFit, TerminalLine, TextAlign, TextStyle,
 };
@@ -297,6 +300,16 @@ pub enum UiNode {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
     },
+    /// Lines with a sign for how far each one is, such as the steps of an agent.
+    Steps {
+        id: String,
+        items: Vec<StepItem>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selected_index: Option<usize>,
+        /// Shows the end until somebody scrolls up.
+        #[serde(default)]
+        follow: bool,
+    },
 
     // Only the OS may create this one. See `contains_os_only`.
     /// The question a person must answer before something destructive happens.
@@ -306,6 +319,9 @@ pub enum UiNode {
         id: String,
         /// Who asks, written like [`Actor`].
         actor: String,
+        /// The [`crate::Run`] that it is a part of, or empty.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        run: String,
         /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
         /// Why it asks although its mode is Auto or YOLO, in a sentence. Usually empty.

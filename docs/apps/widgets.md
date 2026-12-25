@@ -90,6 +90,26 @@ A part of the window that scrolls. The `id` only tells several of them apart. It
 
 Sends `msg.index`.
 
+### `Steps(id, items)`
+
+Lines with a sign for how far each one is: what an agent does, a plan, or agents with their helpers.
+
+```lua
+Steps { id = "plan", selected_index = m.step, items = {
+  { stage = "done", label = "Read the notes", detail = "2 s" },
+  { stage = "working", label = "Make the app" },
+  { stage = "working", label = "Test the buttons", depth = 1 },
+  { stage = "waiting", label = "Install it" },
+} }
+```
+
+- `stage`: `"waiting"`, `"working"`, `"paused"`, `"asking"` (a person has to answer), `"done"`, `"stopped"` or `"failed"`.
+- `detail`: something short at the right. Optional.
+- `depth`: how far the line is below another one. 0 without it.
+- `follow = true` shows the end, also when there are more items, until somebody scrolls up.
+
+Sends `msg.index`, and also `msg.open` for a double click or ++enter++.
+
 ## Content
 
 ### `Text(content, style)`

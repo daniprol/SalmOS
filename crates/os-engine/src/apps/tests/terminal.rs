@@ -224,7 +224,7 @@ fn enter_is_no_consent_to_the_words_of_others() {
         desk.enter("touch made");
         desk.answer("os.deny");
         desk.send_as(&other, "run", json!({ "value": "touch made" }));
-        assert!(desk.os.desktop().permission.is_none(), "after a no it can't ask again");
+        assert!(desk.os.desktop().questions.is_empty(), "after a no it can't ask again");
 
         desk.send_as(&other, "line", json!({ "value": "touch " }));
         desk.enter("touch made");
@@ -238,7 +238,7 @@ fn enter_is_no_consent_to_the_words_of_others() {
     assert_eq!(desk.file("made"), None);
     desk.press("up");
     desk.enter("echo mine");
-    assert!(desk.os.desktop().permission.is_none(), "these are the person's own words");
+    assert!(desk.os.desktop().questions.is_empty(), "these are the person's own words");
 }
 
 #[test]
