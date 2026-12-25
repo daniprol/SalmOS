@@ -1,12 +1,13 @@
 //! A sandbox with the widget language, an app's source and its patches loaded, in that order.
 //! Lua apps and the hooks of Rust apps are both built on this.
 
-use mlua::{Function, Value as LuaValue};
+use mlua::{Function, Lua, MultiValue, Value as LuaValue};
 use os_core::{Command, Message, OsError, UiNode};
 use serde_json::Value;
 
+use super::arguments::error_at_call;
 use super::data;
-use super::sandbox::Sandbox;
+use super::sandbox::{Sandbox, readable};
 
 pub struct Script {
     sandbox: Sandbox,
@@ -19,7 +20,8 @@ impl Script {
     /// script: the caller builds a new one and keeps the old one if that fails.
     pub fn build(name: &str, source: &str, patches: &[String]) -> Result<Script, OsError> {
         let sandbox = Sandbox::new()?;
-        let check: LuaValue = sandbox.run("check.lua", include_str!("check.lua"), ())?;
+        let constructor = sandbox.lua().create_function(constructor).map_err(readable)?;
+        let check: LuaValue = sandbox.run("check.lua", include_str!("check.lua"), constructor)?;
         let (check_view, check_commands) =
             sandbox.run("dsl.lua", include_str!("dsl.lua"), check)?;
         sandbox.run::<()>(name, source, ())?;
@@ -86,6 +88,18 @@ impl Script {
         let missing = || OsError::Lua(format!("the app has no function `{name}`"));
         self.sandbox.function(name).ok_or_else(missing)
     }
+}
+
+/// Makes a function such as `Button` that apps call. `build` returns true and the widget, or
+/// false and what is wrong with it.
+///
+/// What apps call has to be a Rust function. In `return Button { ... }` a Lua function would take
+/// the place of its caller, and nobody would know the line anymore.
+fn constructor(lua: &Lua, build: Function) -> mlua::Result<Function> {
+    lua.create_function(move |lua, arguments: MultiValue| {
+        let (is_right, result): (bool, LuaValue) = build.call(arguments)?;
+        if is_right { Ok(result) } else { Err(error_at_call(lua, &result.to_string()?)) }
+    })
 }
 
 /// A model is always an object, so that patches and agents can find its fields by name.

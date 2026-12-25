@@ -1,5 +1,8 @@
 -- Checks what an app wrote against the definition of a widget or command, and explains mistakes
 -- in words that a person or an LLM can act on. The definitions are in `dsl.lua`.
+--
+-- Receives `constructor` from `script.rs`, which adds the line of the app to a mistake.
+local constructor = ...
 
 -- Apps may use names like `next` for their own functions, so this file keeps its own copies.
 local error, ipairs, pairs, pcall, select = error, ipairs, pairs, pcall, select
@@ -202,11 +205,7 @@ local function define(definition)
   for field in pairs(definition.needs) do insert(definition.fields, field) end
   for field in pairs(definition.may) do insert(definition.fields, field) end
   sort(definition.fields)
-  return function(...)
-    local ok, result = pcall(construct, definition, ...)
-    if not ok then error(result, 2) end -- 2 blames the line in the app
-    return result
-  end
+  return constructor(function(...) return pcall(construct, definition, ...) end)
 end
 
 return {

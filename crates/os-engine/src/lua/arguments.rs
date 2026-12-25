@@ -75,14 +75,19 @@ impl<'a> Arguments<'a> {
         self.error(&format!("bad argument #{number} to '{function}' ({problem})"))
     }
 
-    /// An error that starts with the place of the call, as in `notes.lua:12: ...`.
     pub fn error(&self, message: &str) -> Error {
-        let place = self.lua.inspect_stack(1, |caller| {
-            let file = caller.source().short_src?.into_owned();
-            Some(format!("{file}:{}: ", caller.current_line()?))
-        });
-        Error::runtime(place.flatten().unwrap_or_default() + message)
+        error_at_call(self.lua, message)
     }
+}
+
+/// An error for a Rust function to return. It starts with the place where Lua called the
+/// function, as in `notes.lua:12: ...`.
+pub fn error_at_call(lua: &Lua, message: &str) -> Error {
+    let place = lua.inspect_stack(1, |caller| {
+        let file = caller.source().short_src?.into_owned();
+        Some(format!("{file}:{}: ", caller.current_line()?))
+    });
+    Error::runtime(place.flatten().unwrap_or_default() + message)
 }
 
 /// The name of a type as Lua code knows it.
