@@ -8,7 +8,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use os_adapters::net::{Link, NetworkTransport, RemoteDesktop};
-use os_core::{Actor, Message, UiNode};
+use os_adapters::ui::fit_check;
+use os_core::{Actor, Desktop, Message, UiNode};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -472,5 +473,18 @@ fn an_editor_types_into_a_shared_desktop_and_a_viewer_only_watches() {
         assert!(printed.contains(&"vera is here".to_string()), "{printed:?}");
         assert!(printed.iter().any(|line| line.contains("remote:eddy -> notes: body")));
         assert!(!printed.iter().any(|line| line.contains("vera was here")));
+    }
+}
+
+#[test]
+fn the_apps_that_come_with_it_show_everything_when_they_open() {
+    let (computer, check) = (Computer::new(), fit_check());
+    for app in ["notes", "todo", "calculator", "showcase"] {
+        let printed = computer.run_ok(&["--no-suggestions"], &[&format!("open {app}"), "json"]);
+        let json = &printed[printed.find("\n{").unwrap()..];
+        let desktop: Desktop = serde_json::from_str(json).unwrap();
+        let window = desktop.windows.last().unwrap();
+        assert!(window.id().unwrap().starts_with(app));
+        assert_eq!(check(window), [""; 0], "{app}");
     }
 }

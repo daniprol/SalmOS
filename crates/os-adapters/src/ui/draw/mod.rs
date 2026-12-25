@@ -23,6 +23,7 @@ mod words;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+pub use containers::status_letters;
 pub use controls::progress_share;
 use os_core::{Desktop, IconName, OsError, PictureFit, UiNode};
 use os_look::skin::{BLACK, Rgba};
