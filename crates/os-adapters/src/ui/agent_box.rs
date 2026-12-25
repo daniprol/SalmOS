@@ -21,6 +21,10 @@ pub const WINDOW: &str = "box.window";
 pub const WIDGET: &str = "box.widget";
 pub const POINT: &str = "box.point";
 pub const SUGGESTION: &str = "box.suggestion";
+/// A result of the search, with its number, such as `box.found:0`. A click opens it.
+pub const FOUND: &str = "box.found";
+/// The row that asks the agent instead of opening a result.
+pub const ASK_ROW: &str = "box.ask_row";
 /// The text of the answer, for scrolling.
 pub const ANSWER: &str = "box.answer";
 

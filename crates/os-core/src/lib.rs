@@ -7,12 +7,14 @@
 //! 4. [`agent`]: what an AI agent sees and the seven tools it has.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
-//! 7. [`ports`]: the traits that connect the engine to the outside world.
+//! 7. [`found`]: what a search in the agent box finds.
+//! 8. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod agent;
 pub mod app;
 pub mod error;
 pub mod event;
+pub mod found;
 pub mod history;
 pub mod memory_store;
 pub mod page;
@@ -23,6 +25,7 @@ pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
+pub use found::Found;
 pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
