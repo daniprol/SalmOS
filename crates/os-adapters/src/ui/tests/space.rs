@@ -75,3 +75,18 @@ fn the_clock_is_in_the_middle_of_the_height_of_the_bar() {
         assert!(ascii(&layout).contains("20:27"), "{}", theme.id);
     }
 }
+
+#[test]
+fn a_table_on_a_scrolling_page_shows_all_of_its_rows() {
+    let rows: Vec<_> = (0..4).map(|n| json!([format!("row {n}")])).collect();
+    let table = json!({ "type": "table", "id": "t", "headers": ["A"], "rows": rows });
+    let page = json!([{ "type": "scroll", "id": "page", "children": [table] }]);
+    let desktop = desktop_with(vec![window("w", [0, 0, 300, 300], page)]);
+    for theme in Themes::built_in().all() {
+        let layout = layout_desktop(&desktop, theme, &ViewState::default(), W, H);
+        let Parts::Rows(part) = &layout.find("w", "t").unwrap().parts else {
+            panic!("not a table")
+        };
+        assert!(part.scroll.is_none(), "{}", theme.id);
+    }
+}
