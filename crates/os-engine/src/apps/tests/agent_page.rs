@@ -104,6 +104,7 @@ fn a_provider_and_its_key_connect_the_agent_without_a_restart() {
     desk.act("settings", "os.secret:cloud", Interaction::Submit("sk-123".into()));
     shows(&mut desk, "Ready.");
     shows(&mut desk, "Saved in a safe");
+    assert!(desk.window("settings").find("os.secret:cloud").is_some(), "it can be replaced");
     assert_eq!(desk.os.system_info().agent.as_deref(), Some("big"));
     desk.write("settings", "field:large_model", "tiny");
     shows(&mut desk, "Not saved yet");

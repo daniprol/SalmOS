@@ -186,19 +186,20 @@ fn models(drafts: &Drafts, now: &AgentSettings, provider: &Provider) -> Vec<UiNo
 
 /// The key is only ever in an input that shows stars and belongs to the OS.
 fn key(system: &SystemInfo, setup: &AgentSetup, provider: &Provider) -> Vec<UiNode> {
-    if system.secrets.contains(&provider.id) {
-        let words = format!("Saved in {}", setup.keys_go_to);
-        return vec![
-            row(vec![text(words, TextStyle::Normal), button("forget_key", "Remove", true)]),
-            dim("To replace it, remove it first."),
-        ];
-    }
+    let is_saved = system.secrets.contains(&provider.id);
     let is_needed = !provider.key_page.is_empty();
-    let example =
-        if is_needed { "Paste the key here and press Enter" } else { "If the server wants one" };
+    let example = match (is_saved, is_needed) {
+        (true, _) => "Paste another key to replace it",
+        (_, true) => "Paste the key here and press Enter",
+        _ => "If the server wants one",
+    };
     let mut field = input(&format!("os.secret:{}", provider.id), "", example);
     if let UiNode::Input { secret, .. } = &mut field {
         *secret = true;
+    }
+    if is_saved {
+        let words = text(format!("Saved in {}", setup.keys_go_to), TextStyle::Normal);
+        return vec![row(vec![words, button("forget_key", "Remove", true)]), field];
     }
     let mut words = Vec::new();
     if !provider.key_variable.is_empty() {

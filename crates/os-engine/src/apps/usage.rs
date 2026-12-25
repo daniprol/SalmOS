@@ -41,7 +41,7 @@ impl App for Usage {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["period", "window", "stop", "limits"], &self.view())
+        self.hooks.messages(&["period", "window", "pause", "stop", "limits"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -54,6 +54,10 @@ impl App for Usage {
                 let row = msg.index("index").and_then(|index| self.period().windows.get(index));
                 self.model.window = row.map(|(id, _)| id.clone());
             }
+            "pause" if self.system.work.paused.is_some() => {
+                return vec![send("os.resume_agent", json!({}))];
+            }
+            "pause" => return vec![send("os.pause_agent", json!({}))],
             "stop" => {
                 let stop = |id: &String| send_to(id, "os.cancel", json!({}));
                 return self.model.window.iter().map(stop).collect();
