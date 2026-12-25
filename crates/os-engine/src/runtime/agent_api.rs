@@ -6,8 +6,12 @@ use serde_json::json;
 
 use super::Runtime;
 use crate::desktop::{BAR_ID, check_bar, check_view};
+use crate::drawer::slug;
 use crate::effects::Request;
 use crate::history::{Author, Step, patch_label};
+
+/// How many letters the id of a window has, at most.
+const MAX_ID: usize = 24;
 
 impl Runtime {
     /// Runs a command for an agent's tool, through the same gate as every app. Returns a ticket:
@@ -79,6 +83,7 @@ impl Runtime {
         let patch = json!({ "lua": lua });
         let event = self.log(Message::new(by.actor.clone(), window_id, "os.patch", patch))?;
         self.record(event.seq, &by, window_id, label, ChangeKind::App { before, after })?;
+        self.mark_code(&by, window_id);
         self.settle()
     }
 
@@ -95,6 +100,8 @@ impl Runtime {
         if id.trim().is_empty() {
             return Err(OsError::Invalid("the new app needs an id".into()));
         }
+        // Whoever looks at the desktop reads the ids of all windows, so there is no room for a sentence.
+        let id = &slug(id, MAX_ID);
         let app = (self.from_source)(id, source)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
         let event = self.log(Message::new(
@@ -105,6 +112,7 @@ impl Runtime {
         ))?;
         let window_id = self.open_window(id, app, Some(source.into()));
         self.record_opened(event.seq, &by, &window_id)?;
+        self.mark_code(&by, &window_id);
         self.settle()?;
         Ok(window_id)
     }

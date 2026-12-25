@@ -316,8 +316,8 @@ fn a_helper_has_the_mode_of_its_request_and_what_it_reads_goes_up() {
     desk.os.learn(&lead, vec![page()]);
     desk.os.learn_from_others("helper");
     assert_eq!(desk.os.harness.foreign_of("helper"), [page()]);
-    desk.os.learn("helper", vec![Source::Input]);
+    desk.os.learn("helper", vec![Source::input("")]);
     desk.os.end_run("helper", None, Outcome::Done);
-    assert_eq!(desk.os.harness.foreign_of(&lead), [page(), Source::Input]);
+    assert_eq!(desk.os.harness.foreign_of(&lead), [page(), Source::input("")]);
     assert_eq!(mode(&desk), Mode::Ask, "it is over");
 }

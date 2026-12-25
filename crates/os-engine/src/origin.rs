@@ -7,16 +7,16 @@
 //! in their folder without a mark counts as theirs.
 
 mod agent;
+mod files;
 mod marks;
 
-use std::cell::RefCell;
-
-use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, Source};
+use os_core::{Actor, Capability, Command, Message, OsError, Source};
 use serde_json::{Value, json};
 
 use crate::apps::{ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID};
 use crate::effects::Request;
-use crate::permissions::commands::{Origin, installs, origin};
+use crate::history::Author;
+use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
 
 pub(crate) use marks::{Marks, add_all};
@@ -25,6 +25,10 @@ pub(crate) use marks::{Marks, add_all};
 const REPORTS: [&str; 4] = [ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID];
 /// The name of the marks among the store's values.
 const MARKS: &str = "foreign";
+/// These messages of the OS make something that has no mark yet. So they say themselves where their
+/// words are from, also when they come from a timer.
+const CARRIERS: [&str; 2] = ["os.open", "os.schedule"];
+const CARRIED: &str = "foreign";
 
 impl Runtime {
     pub(crate) fn load_marks(&mut self) -> Result<(), OsError> {
@@ -41,11 +45,14 @@ impl Runtime {
 
     pub(crate) fn mark_window(&mut self, window_id: &str, sources: &[Source]) {
         let Some(title) = self.app(window_id).map(|app| app.title().to_string()) else { return };
-        if !sources.is_empty() && self.marks.add_window(window_id, &title, sources) {
-            self.save_marks();
-            // The person agreed before this was in the window.
-            self.forget_grants_of_window(window_id);
+        if sources.is_empty() {
+            return;
         }
+        if self.marks.add_window(window_id, &title, sources) {
+            self.save_marks();
+        }
+        // The person agreed before this was in the window.
+        self.forget_grants_of_window(window_id);
     }
 
     pub(crate) fn mark_files<'a>(
@@ -82,39 +89,6 @@ impl Runtime {
         sources
     }
 
-    pub(crate) fn foreign_file(&self, path: &str) -> Vec<Source> {
-        self.marks.of_file(&self.real_path(path))
-    }
-
-    /// Where the output of a command, or what it wrote, may be from. It is the command itself, or
-    /// what is in the files that it names.
-    fn foreign_of_command(&self, command: &str, is_own: impl Fn(Origin) -> bool) -> Vec<Source> {
-        let named = RefCell::new(Vec::new());
-        let is_in_reach = |path: &str| {
-            let real = self.workspace.real(self.workspace.from_root(path));
-            real.is_some_and(|real| {
-                add_all(&mut named.borrow_mut(), self.marks.around(&real));
-                true
-            })
-        };
-        if is_own(origin(command, is_in_reach)) {
-            return named.into_inner();
-        }
-        vec![Source::Command { command: command.into() }]
-    }
-
-    fn foreign_output(&self, command: &str) -> Vec<Source> {
-        let is_own = |path: &str| {
-            let real = self.workspace.real(self.workspace.from_root(path));
-            real.is_some_and(|real| self.marks.around(&real).is_empty())
-        };
-        // Also when it only lists the names of files that have something foreign.
-        if origin(command, is_own).output {
-            return Vec::new();
-        }
-        self.foreign_of_command(command, |origin| origin.output)
-    }
-
     /// An app gets the result of its command. The tools of the agent have their own way, see
     /// [`Runtime::foreign_from`].
     pub(crate) fn mark_reader(&mut self, request: &Request, result: &Value) {
@@ -141,10 +115,21 @@ impl Runtime {
     }
 
     /// Something from this request is on its way to another window, or later to the same one.
-    pub(crate) fn mark_target(&mut self, request: &Request, window_id: &str, payload: &Value) {
-        if has_words(payload) {
-            self.mark_window(window_id, &self.foreign_of(request));
+    pub(crate) fn mark_target(
+        &mut self,
+        request: &Request,
+        window_id: &str,
+        msg_type: &str,
+        payload: &mut Value,
+    ) {
+        if !has_words(payload) {
+            return;
         }
+        let sources = self.foreign_of(request);
+        if CARRIERS.contains(&msg_type) && !sources.is_empty() && payload.is_object() {
+            payload[CARRIED] = json!(sources);
+        }
+        self.mark_window(window_id, &sources);
     }
 
     /// Where what a request writes or sends may be from, other than the person. An original app does
@@ -169,38 +154,6 @@ impl Runtime {
         sources
     }
 
-    /// Follows foreign content into the files that a request changed.
-    pub(crate) fn mark_changed_files(&mut self, request: &Request, change: &ChangeKind) {
-        let mut sources = self.foreign_of(request);
-        let mut is_install = false;
-        match &request.command {
-            Command::WriteFile { .. } => {}
-            // The file is gone, but the folder that it was in can still be a link.
-            Command::RenamePath { path, .. } => sources = self.marks.around(&self.real_path(path)),
-            Command::RunShell { command, .. } => {
-                add_all(&mut sources, self.foreign_of_command(command, |origin| origin.files));
-                is_install = installs(command);
-            }
-            _ => return,
-        }
-        if sources.is_empty() {
-            return;
-        }
-        match change {
-            ChangeKind::FileWritten { path, .. } => self.mark_files([path.as_str()], &sources),
-            ChangeKind::FileRenamed { new_path, .. } => {
-                self.mark_files([new_path.as_str()], &sources);
-            }
-            ChangeKind::FilesChanged { files, missed, made_folders, .. } => {
-                let files = files.iter().map(|file| &file.path).chain(missed);
-                // The list of what a project needs is still the person's own, the packages are not.
-                let files = files.filter(|_| !is_install);
-                self.mark_files(made_folders.iter().chain(files).map(String::as_str), &sources);
-            }
-            _ => {}
-        }
-    }
-
     /// A new window has an app from the drawer.
     pub(crate) fn mark_opened(&mut self, app_id: &str, window_id: &str) {
         self.mark_window(window_id, &self.marks.of_app(app_id));
@@ -213,17 +166,38 @@ impl Runtime {
         }
     }
 
-    /// Somebody at another computer wrote something into a window, or code with foreign content did.
-    pub(crate) fn mark_written(&mut self, message: &Message) {
-        let sources = match &message.actor {
-            Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
-            Actor::Agent(name) => self.marks.of_window(name),
-            Actor::Human | Actor::System => return,
-        };
-        if has_words(&message.payload) {
-            self.mark_window(&message.window_id, &sources);
-        }
+    /// An agent wrote code for a window.
+    pub(crate) fn mark_code(&mut self, by: &Author, window_id: &str) {
+        let run = by.run.as_deref();
+        let sources = run.map_or(Vec::new(), |run| self.harness.foreign_of(run));
+        self.mark_window(window_id, &sources);
     }
+
+    /// A window gets a message with something that is not from the person. `run` is what an agent
+    /// sends it for.
+    pub(crate) fn mark_written(&mut self, message: &Message, run: Option<&str>) {
+        if !has_words(&message.payload) {
+            return;
+        }
+        let mut sources = run.map_or(Vec::new(), |run| self.harness.foreign_of(run));
+        match &message.actor {
+            Actor::Remote(name) => sources.push(Source::Guest { name: name.clone() }),
+            Actor::Agent(name) if name == HINT_NAME => {
+                sources.push(Source::suggestion(&message.payload.to_string()));
+            }
+            Actor::Agent(name) => {
+                add_all(&mut sources, self.marks.of_window(name));
+            }
+            Actor::Human | Actor::System => {}
+        }
+        self.mark_window(&message.window_id, &sources);
+    }
+}
+
+/// Where the words of a message of the OS are from, see [`CARRIERS`]. Whoever writes this without a
+/// reason only gets more questions.
+pub(crate) fn carried(payload: &Value) -> Vec<Source> {
+    serde_json::from_value(payload[CARRIED].clone()).unwrap_or_default()
 }
 
 /// `a.example` for `https://a.example/b`.

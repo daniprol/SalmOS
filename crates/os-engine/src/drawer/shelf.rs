@@ -157,11 +157,11 @@ pub fn one_file(source: &str, patches: &[String], capabilities: &[Capability]) -
 }
 
 /// A name that is safe for a file: `My Timer!` becomes `my-timer`.
-pub fn slug(name: &str) -> String {
+pub fn slug(name: &str, max: usize) -> String {
     let letters = name.to_lowercase();
     let words = letters.split(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_');
     let words: Vec<&str> = words.filter(|word| !word.is_empty()).collect();
-    let name: String = words.join("-").chars().take(40).collect();
+    let name: String = words.join("-").chars().take(max).collect();
     if name.is_empty() { "app".into() } else { name.trim_end_matches('-').into() }
 }
 
@@ -189,9 +189,9 @@ mod tests {
         for (name, expected) in
             [("My Timer!", "my-timer"), ("../../etc/x", "etc-x"), ("", "app"), ("été", "t")]
         {
-            assert_eq!(slug(name), expected);
+            assert_eq!(slug(name, 40), expected);
         }
-        assert_eq!(slug(&format!("{} b", "a".repeat(39))), "a".repeat(39));
+        assert_eq!(slug(&format!("{} b", "a".repeat(39)), 40), "a".repeat(39));
         assert!(is_safe("my_timer-2") && !is_safe("") && !is_safe("a.b") && !is_safe("a/b"));
     }
 }

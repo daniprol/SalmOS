@@ -96,7 +96,6 @@ impl Runtime {
         if add_all(&mut foreign, sources) {
             self.change_run(id, |run| run.foreign = foreign);
             self.store_run(id);
-            // The person agreed before the agent read this, and it may want something else now.
             self.forget_grants(id);
             self.mark_reports();
         }

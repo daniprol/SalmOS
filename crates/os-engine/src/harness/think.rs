@@ -53,7 +53,7 @@ impl Runtime {
         let copied = self.copied_text().filter(|_| with_copied).map(String::from);
         self.learn_from_others(id);
         let mut foreign = self.foreign_in(&window_id);
-        foreign.extend(copied.is_some().then_some(Source::Clipboard));
+        foreign.extend(copied.as_deref().map(Source::clipboard));
         self.learn(id, foreign);
         let request = AgentRequest {
             task_id: task_id.clone(),

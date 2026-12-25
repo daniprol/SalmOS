@@ -57,6 +57,7 @@ Only the person at this computer can send these. In a window whose code an agent
 | `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
 | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
+| `os.mode` | `id`, `mode`, `understood?` | Sets the mode `ask`, `auto` or `yolo` of a conversation, or of the one run with this id. `yolo` needs `understood`, which says that the person read the warning. Only the person at this computer. See [Ask, Auto and YOLO](../agents/modes.md) |
 | `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
 | `os.fix` | | Asks the agent to repair the error of the window |
 | `os.dismiss_error` | | Removes the error |
@@ -78,7 +79,7 @@ timer can't send them.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.permit`, `os.deny` | `arg`: the id of the question | Answers the permission question. Only the person at this computer |
+| `os.permit`, `os.deny` | `arg`: the id of the question, `always?`, `trust?` | Answers the permission question. `always` and `trust` are for its other buttons, such as **Allow for this request** and **Allow, and trust a.example here**. Only the person at this computer |
 | `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
 | `os.secret` | `name`, `value` | Keeps a key for a service of the agent, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |

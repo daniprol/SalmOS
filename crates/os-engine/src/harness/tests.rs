@@ -15,7 +15,9 @@ use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
+mod foreign;
 mod helpers;
+mod lasting;
 mod live;
 mod modes;
 mod pause;

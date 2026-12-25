@@ -58,6 +58,7 @@ use crate::apps::{SETTINGS_ID, needs_one_window};
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
+use crate::origin::carried;
 use crate::permissions::{HINT_NAME, may_send};
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
@@ -231,7 +232,7 @@ impl Runtime {
                 let foreign = match &message.actor {
                     Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
                     // The person saw only the label of the suggestion.
-                    Actor::Agent(_) => vec![Source::Suggestion],
+                    Actor::Agent(_) => vec![Source::suggestion(&prompt)],
                     Actor::Human | Actor::System => Vec::new(),
                 };
                 let prompt = AgentPrompt {
@@ -322,8 +323,8 @@ impl Runtime {
             }
         };
         if let Some((msg_type, payload)) = first_message {
+            self.mark_window(&window_id, &carried(&message.payload));
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
-            self.mark_written(&first);
             self.enqueue(first, Origin::Action(by.run.clone()));
         }
         Ok(())
@@ -342,6 +343,7 @@ impl Runtime {
         let (id, wants_files_changed) = (window.id.clone(), window.wants_files_changed());
         // An older window may have had this id.
         self.forget_conversation(&id);
+        self.forget_opened(&id);
         if wants_files_changed {
             self.enqueue(files_changed(&id), Origin::PartOf(None));
         }

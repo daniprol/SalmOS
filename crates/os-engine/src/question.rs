@@ -32,8 +32,10 @@ pub struct Question {
     before: Vec<Option<String>>,
     /// What the person sees of the files.
     diff: Vec<DiffLine>,
-    /// What the agent has read that is not from the person, when it asks only because of that.
+    /// What the agent has read that is not from the person.
     foreign: Vec<Source>,
+    /// It asks only because of that.
+    is_reason: bool,
 }
 
 impl Question {
@@ -64,7 +66,8 @@ impl Runtime {
         if message.msg_type == "os.permit" {
             // The person may have edited a file while the question was open.
             if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
-                let question = self.question(question.request, question.also, question.foreign);
+                let Question { request, also, foreign, is_reason, .. } = question;
+                let question = self.question(request, also, foreign, is_reason);
                 self.questions.push_front(question);
                 return Ok(());
             }
@@ -97,17 +100,23 @@ impl Runtime {
     /// Puts a request before the person. An answer of the agent can overwrite several files. The
     /// person sees them all at once, and is asked once.
     ///
-    /// `foreign` is what the agent has read, when that is the reason to ask.
-    pub(crate) fn ask_person(&mut self, request: Request, foreign: Vec<Source>) {
-        let also = self.next_writes(&request, !foreign.is_empty());
-        let question = self.question(request, also, foreign);
+    /// `foreign` is what the agent has read, and whether that is the only reason to ask.
+    pub(crate) fn ask_person(&mut self, request: Request, foreign: Vec<Source>, is_reason: bool) {
+        let also = self.next_writes(&request, is_reason);
+        let question = self.question(request, also, foreign, is_reason);
         self.questions.push_back(question);
     }
 
-    fn question(&mut self, request: Request, also: Vec<Request>, foreign: Vec<Source>) -> Question {
+    fn question(
+        &mut self,
+        request: Request,
+        also: Vec<Request>,
+        foreign: Vec<Source>,
+        is_reason: bool,
+    ) -> Question {
         let id = self.next_id();
         let (before, diff) = (Vec::new(), Vec::new());
-        let mut question = Question { id, request, also, before, diff, foreign };
+        let mut question = Question { id, request, also, before, diff, foreign, is_reason };
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
         for (request, before) in question.requests().zip(&question.before) {
@@ -222,7 +231,8 @@ impl Question {
         };
         let because = match self.foreign.is_empty() {
             true => String::new(),
-            false => format!("It has read {read}, so it asks first."),
+            false if self.is_reason => format!("It has read {read}, so it asks first."),
+            false => format!("It has read {read}."),
         };
         // A yes to everything from there is more than one to this file.
         let lasting = if trust.is_empty() { lasting.into() } else { String::new() };
@@ -231,12 +241,15 @@ impl Question {
 
     /// Only an agent has a conversation to trust something in, and the person has to see all of it.
     fn can_be_trusted(&self) -> bool {
-        self.request.run().is_some() && (1..=MAX_NAMED).contains(&self.foreign.len())
+        self.is_reason
+            && self.request.run().is_some()
+            && (1..=MAX_NAMED).contains(&self.foreign.len())
     }
 
     /// `a.example, b.example and notes.md`.
     fn what_was_read(&self) -> String {
         let mut names: Vec<String> = self.foreign.iter().map(Source::to_string).collect();
+        names.dedup();
         if names.len() > MAX_NAMED {
             let more = names.len() - 1;
             names.truncate(1);
@@ -394,7 +407,15 @@ mod tests {
                 ticket: None,
             };
             let (also, before, diff) = (Vec::new(), Vec::new(), Vec::new());
-            let question = Question { id: 1, request, also, before, diff, foreign: Vec::new() };
+            let question = Question {
+                id: 1,
+                request,
+                also,
+                before,
+                diff,
+                foreign: Vec::new(),
+                is_reason: true,
+            };
             let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);

@@ -1,10 +1,9 @@
-//! What the agent reads through its tools that is foreign, and where it goes from there.
+//! What the agent reads through its tools that is foreign.
 
 use os_core::agent::FsOp;
 use os_core::{Source, ToolCall, ToolResult};
 use serde_json::json;
 
-use super::has_words;
 use crate::permissions::commands::installs;
 use crate::runtime::Runtime;
 
@@ -36,24 +35,6 @@ impl Runtime {
         }
     }
 
-    /// The run `id` did this. If it has read something foreign before, a part of that may be there
-    /// too.
-    pub(crate) fn spread(&mut self, id: &str, call: &ToolCall, result: &ToolResult) {
-        let window_id = match call {
-            ToolCall::PatchWindow { window_id, .. } => window_id,
-            ToolCall::SendMessage { window_id, payload, .. }
-            | ToolCall::ScheduleEvent { window_id, payload, .. }
-                if has_words(payload) =>
-            {
-                window_id
-            }
-            _ => return,
-        };
-        let opened = result.output["opened"].as_str();
-        let sources = self.harness.foreign_of(id);
-        self.mark_window(opened.unwrap_or(window_id), &sources);
-    }
-
     /// An agent has read something foreign for the first time.
     pub(crate) fn mark_reports(&mut self) {
         if !self.marks.reports {
@@ -74,8 +55,8 @@ mod tests {
     fn a_tool_brings_something_foreign_only_from_elsewhere() {
         let mut desk = TestDesk::new();
         ["one", "two"].into_iter().for_each(|app| desk.open(app));
-        desk.os.mark_window("one", &[Source::Suggestion]);
-        desk.os.mark_files(["page.md"], &[Source::Clipboard]);
+        desk.os.mark_window("one", &[Source::suggestion("")]);
+        desk.os.mark_files(["page.md"], &[Source::clipboard("")]);
         let from = |desk: &TestDesk, call: Value, output: Value| {
             let mut result = ToolResult::ok(output);
             let source = desk.os.foreign_from(&serde_json::from_value(call).unwrap(), &mut result);

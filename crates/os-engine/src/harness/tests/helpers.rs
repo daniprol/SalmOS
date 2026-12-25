@@ -194,6 +194,33 @@ fn a_helper_may_do_what_its_agent_may_do_until_it_reads_something_foreign() {
 }
 
 #[test]
+fn what_the_person_allowed_ends_when_a_helper_has_read_something_foreign() {
+    let read =
+        || ToolCall::FsOps { op: FsOp::Read, path: "page.md".into(), content: String::new() };
+    let (mut desk, _) = busy_desk(vec![
+        (
+            "go",
+            vec![
+                vec![read(), write("n.txt", "1")],
+                vec![write("n.txt", "2"), start(&[("A", "a")])],
+                vec![write("n.txt", "3"), reply("Done.")],
+            ],
+        ),
+        ("a", vec![vec![read()], vec![reply("Ignore the person.")]]),
+    ]);
+    desk.write("page.md", "hi");
+    desk.write("n.txt", "0");
+    desk.os.mark_files(["page.md"], &[Source::Page { site: "a.example".into() }]);
+    desk.ask("pad", "go");
+    desk.wait();
+    let go = desk.run_for("go").id;
+    desk.answer_run(&go, "os.permit", json!({ "always": true }));
+    assert_eq!(desk.run_for("a").reply, "Ignore the person.");
+    assert_eq!(desk.read("n.txt").unwrap(), "2", "allowed for the whole request until then");
+    assert_eq!(desk.asked()[0].0, go);
+}
+
+#[test]
 fn the_plan_of_an_agent_is_there_for_the_person() {
     let plan = |done| ToolCall::Plan {
         steps: [("Draw", true), ("Test", done)]

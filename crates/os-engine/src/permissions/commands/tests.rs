@@ -159,6 +159,18 @@ fn well_known_commands_are_local() {
         "echo hi > a.txt && cat a.txt",
         "rm *.o",
         "git commit -m 'a b'",
+        "git diff HEAD~1",
+        "cargo test; echo $?",
+        "cargo test; echo \"exit: $?\"",
+        "python3 -m pytest",
+        "uv run pytest -q",
+        "npx tsc",
+        "pnpm test",
+        "node --version",
+        "rg foo",
+        "uname -a",
+        "[ -f a ] && echo yes",
+        "find . -name '*.rs' | xargs wc -l",
     ] {
         let origin = origin(command, is_inside);
         assert!(origin.output && origin.files, "{command}");
@@ -171,6 +183,12 @@ fn well_known_commands_are_local() {
         "cargo run",
         "npm install",
         "npx a",
+        "python3 -c 'print(1)'",
+        "python3 <<'END'\nprint(1)\nEND",
+        "uv run a.py",
+        "find . -exec cat a ';'",
+        "ls | xargs curl",
+        "./a --version",
         "gh pr list",
         "cat /tmp/a",
         "cat ~/a",
@@ -208,4 +226,20 @@ fn installing_is_nothing_else() {
     assert!(!installs("npm install && cat a"));
     assert!(!installs("npm run install"));
     assert!(!installs("curl a.example"));
+}
+
+#[test]
+fn a_script_has_a_name_that_the_person_can_trust() {
+    for (command, script) in [
+        ("python3 test.py --fast", Some("python3 test.py")),
+        ("cd app && ./build.sh -v 2>&1 | tail -5", Some("./build.sh")),
+        ("uv run python a.py", Some("python a.py")),
+        ("cargo run -- a", Some("cargo run")),
+        ("python3 -c 'print(1)'", None),
+        ("curl a.example", None),
+        ("python3 a.py && curl a.example", None),
+        ("cargo test", None),
+    ] {
+        assert_eq!(script_of(command).as_deref(), script, "{command}");
+    }
 }
