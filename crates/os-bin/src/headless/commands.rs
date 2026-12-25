@@ -150,8 +150,10 @@ impl Headless {
         if self.runtime.runs_only_terminals() {
             lines.push("a program is still running. `write` and `key` go to it".into());
         }
-        if let Some(UiNode::Permission { action, detail, diff, .. }) = &desktop.permission {
+        if let Some(UiNode::Permission { action, because, detail, diff, .. }) = &desktop.permission
+        {
             lines.push(format!("question: {action}"));
+            lines.extend((!because.is_empty()).then(|| because.clone()));
             lines.extend((!detail.is_empty()).then(|| detail.clone()));
             lines.extend(diff.iter().map(diff_line));
         }

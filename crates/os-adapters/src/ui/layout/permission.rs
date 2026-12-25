@@ -42,7 +42,7 @@ pub fn permission<'a>(
     view: &ViewState,
     screen: Rect,
 ) -> Vec<Placed<'a>> {
-    let UiNode::Permission { id, action, detail, lasting, diff, .. } = question else {
+    let UiNode::Permission { id, action, because, detail, lasting, diff, .. } = question else {
         return Vec::new();
     };
     // What is in the window, with places that count from the corner of its content.
@@ -63,6 +63,9 @@ pub fn permission<'a>(
         *y += h;
     };
     add_text(action, TextStyle::Strong, &mut y);
+    if !because.is_empty() {
+        add_text(because, TextStyle::Normal, &mut y);
+    }
     let note = if id.is_empty() {
         "The person at that computer is being asked."
     } else {

@@ -12,7 +12,7 @@
 use std::collections::VecDeque;
 
 use os_core::ui::Outcome;
-use os_core::{AgentRequest, JournalStep, OsError, ToolCall, ToolResult};
+use os_core::{AgentRequest, JournalStep, Mode, OsError, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::tools::Ran;
@@ -176,6 +176,7 @@ impl Runtime {
             input,
             now: local_time((self.clock)())?,
             background: scheduled.is_some(),
+            mode: Mode::default(),
             target,
             small_model: background && self.must_save(),
             copied: self.copied_text().filter(|_| with_copied).map(String::from),
