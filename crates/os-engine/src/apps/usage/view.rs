@@ -32,7 +32,13 @@ pub fn window(
         Some(id) => format!("Stop the agent's work in {}", name_of(system, id).1),
         None => "Choose a window below to stop the agent's work there".into(),
     };
+    let (icon, tip) = match system.work.paused {
+        Some(_) => (IconName::Play, "Let the agent go on"),
+        None => (IconName::Pause, "Pause the agent"),
+    };
+    let can_pause = system.agent.is_some() || system.work.paused.is_some();
     let toolbar = limits_button_row(vec![
+        UiNode::icon_button("pause", icon, tip, can_pause),
         UiNode::icon_button("stop", IconName::Stop, &stop, selected.is_some()),
         UiNode::Text { content: String::new(), style: TextStyle::Normal, align: TextAlign::Right },
         UiNode::Select {
@@ -101,8 +107,11 @@ fn spent(name: &str, period: &Period, limit: f64) -> UiNode {
     let limit_words = if limit > 0.0 { format!("of ${limit:.2}") } else { "no limit".into() };
     let limit_words =
         UiNode::Text { content: limit_words, style: TextStyle::Dim, align: TextAlign::Right };
-    let mut parts =
-        vec![row(vec![dim(name), limit_words]), text(money(&period.total), TextStyle::Heading)];
+    let amount = match money(&period.total) {
+        unknown if unknown == "?" => "Price unknown".into(),
+        amount => amount,
+    };
+    let mut parts = vec![row(vec![dim(name), limit_words]), text(amount, TextStyle::Heading)];
     if limit > 0.0 {
         let value = period.total.cost_usd.min(limit) as f32;
         parts.push(UiNode::Progress { value, max: limit as f32 });
@@ -133,7 +142,7 @@ fn details(
     let cached = (cached_tokens * 100).checked_div(input_tokens).unwrap_or_default();
     let number = |name, value: String| spaced(2, vec![dim(name), text(value, TextStyle::Heading)]);
     let numbers = vec![
-        number("Questions to models", calls.to_string()),
+        number("Questions", calls.to_string()),
         number("Tokens in", short(input_tokens)),
         number("Tokens out", short(output_tokens)),
         number("From the cache", format!("{cached} %")),
@@ -162,12 +171,17 @@ fn details(
         icons: Vec::new(),
         selected_index: None,
     };
-    vec![
-        section(title, vec![chart]),
+    let mut parts = Vec::new();
+    // A server of one's own never costs anything.
+    if period.total.cost_usd > 0.0 {
+        parts.push(section(title, vec![chart]));
+    }
+    parts.extend([
         UiNode::Grid { cols: 4, gap: Some(32), children: numbers },
         section("By window", vec![windows]),
         section("By model", vec![models]),
-    ]
+    ]);
+    parts
 }
 
 /// The picture and the title of a window that may be closed already.

@@ -160,8 +160,15 @@ fn presentable(failure: Failure, key: Option<&str>) -> Failure {
 
 /// After a timeout, trying again would only double the wait.
 fn no_answer(url: &str, error: &ureq::Error) -> Failure {
+    let uri = url.parse::<Uri>().unwrap_or_default();
+    let server = uri.authority().map_or(url, |server| server.as_str());
+    let text = match error {
+        ureq::Error::HostNotFound => format!("{server} was not found. Is this computer online?"),
+        error if is_refused(error) => format!("nothing answers at {server}. Is it running?"),
+        error => format!("no answer from {url}: {error}"),
+    };
     Failure {
-        text: format!("no answer from {url}: {error}"),
+        text,
         maybe_billed: !matches!(error, ureq::Error::HostNotFound | ureq::Error::ConnectionFailed)
             && !is_refused(error),
         can_retry: matches!(error, ureq::Error::Io(_)),
@@ -198,5 +205,15 @@ mod tests {
         for url in ["https://api.anthropic.com", "http://localhost.evil.com", "not a url"] {
             assert!(!is_this_computer(url), "{url}");
         }
+    }
+
+    #[test]
+    fn a_server_that_is_not_there_is_named_without_jargon() {
+        let refused = ureq::Error::Io(ErrorKind::ConnectionRefused.into());
+        let failure = no_answer("http://127.0.0.1:1/v1/models", &refused);
+        assert_eq!(failure.text, "nothing answers at 127.0.0.1:1. Is it running?");
+        let failure = no_answer("https://a.example/v1/models", &ureq::Error::HostNotFound);
+        assert_eq!(failure.text, "a.example was not found. Is this computer online?");
+        assert!(!failure.maybe_billed);
     }
 }
