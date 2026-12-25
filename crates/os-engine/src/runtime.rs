@@ -10,25 +10,25 @@
 
 mod activity;
 mod agent_api;
+mod bus;
 mod clipboard;
 mod queue;
 pub(crate) mod schedule;
 mod settings;
+mod start;
 #[cfg(test)]
 pub(crate) mod test_app;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeSet, VecDeque};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, AgentSettings, App, Brain, Browser, EventRecord, EventStore, FitCheck, Gauge, Message,
-    OsError, PictureReader, Provider, Reading, Secrets, Settings, ToolResult,
+    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Message, OsError, PictureReader,
+    Reading, Secrets, Settings, ToolResult,
 };
-use serde_json::Value;
 
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
@@ -41,65 +41,15 @@ use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use crate::search::Search;
+pub(crate) use bus::RECENT_EVENTS;
+use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
 use queue::Queued;
 use schedule::Schedule;
+pub use start::{Agents, AppFromSource, Connect, RuntimeConfig};
 
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
-/// How many events the store keeps. Each can hold a whole text, so older ones are forgotten at
-/// every start and after `FORGET_EVERY` new ones.
-const KEPT_EVENTS: usize = 2000;
-const FORGET_EVERY: u64 = 500;
-/// How many events system apps such as the history can see.
-pub(crate) const RECENT_EVENTS: usize = 100;
-
-/// Makes an app from its id and source code.
-pub type AppFromSource = fn(&str, &str) -> Result<Box<dyn App>, OsError>;
-
-/// Everything the runtime needs from outside.
-pub struct RuntimeConfig {
-    pub store: Box<dyn EventStore>,
-    /// The folder that apps and agents can read and write.
-    pub workspace: PathBuf,
-    pub registry: Registry,
-    /// Starts apps that agents wrote, normally `LuaApp::load`.
-    pub from_source: AppFromSource,
-    /// The folder with the apps in the drawer. It must be outside of the workspace.
-    pub drawer: PathBuf,
-    /// The folder with the apps that agents are making. It must be outside of the workspace too.
-    pub builds: PathBuf,
-    /// `(id, name)` of every theme.
-    pub themes: Vec<(String, String)>,
-    /// Milliseconds since 1970.
-    pub clock: Box<dyn Fn() -> u64>,
-    /// The AI. Without one, the agent box only says that it is missing.
-    pub brain: Option<Box<dyn Brain>>,
-    /// Lets the person choose the AI in the settings. It takes the place of `brain`.
-    pub agents: Option<Agents>,
-    /// Whether the brain may look at what the person does, to offer suggestions.
-    pub ambient: bool,
-    /// Reads web pages for the Browser app.
-    pub browser: Option<Browser>,
-    /// Opens photos and PDFs.
-    pub pictures: Option<PictureReader>,
-    /// Keeps the keys that the person enters.
-    pub secrets: Option<Secrets>,
-    /// Finds what doesn't fit into the window of an app.
-    pub fits: Option<FitCheck>,
-    /// Measures how busy the computer is.
-    pub gauge: Option<Gauge>,
-}
-
-/// The agents that a person can choose.
-pub struct Agents {
-    pub providers: Vec<Provider>,
-    pub connect: Connect,
-}
-
-/// Makes the agent that the settings describe. `None` when they don't name one, or when a key or
-/// an address is missing. Must not wait for anything.
-pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
 
 /// Where a message comes from. The history needs this to know what belongs together.
 pub(crate) enum Origin {
@@ -170,63 +120,6 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// Starts the OS and brings back the last session: windows, theme and history.
-    pub fn new(config: RuntimeConfig) -> Result<Runtime, OsError> {
-        let history = History::load(config.store.as_ref(), None)?;
-        let mut runtime = Runtime {
-            workspace: Workspace::open(&config.workspace)?,
-            bar: config.registry.open(BAR_ID).ok(),
-            store: config.store,
-            registry: config.registry,
-            from_source: config.from_source,
-            themes: config.themes,
-            clock: config.clock,
-            browser: config.browser,
-            pictures: config.pictures,
-            secrets: config.secrets,
-            gauge: config.gauge,
-            readings: VecDeque::new(),
-            next_reading_ms: 0,
-            agents: config.agents,
-            theme: String::new(),
-            settings: Settings::default(),
-            copied: None,
-            schedule: Schedule::default(),
-            windows: Windows::default(),
-            history,
-            events: VecDeque::new(),
-            queue: VecDeque::new(),
-            depth: 0,
-            jobs: Jobs::default(),
-            questions: VecDeque::new(),
-            refused: BTreeSet::new(),
-            grants: Vec::new(),
-            harness: Harness::new(config.brain, config.ambient),
-            search: Search::default(),
-            drawer: Shelf::open(config.drawer, config.from_source),
-            builds: Projects::open(config.builds),
-            fits: config.fits,
-            running: Vec::new(),
-            programs: Vec::new(),
-            results: VecDeque::new(),
-            version: 1,
-            observed_version: 0,
-            last_id: 0,
-        };
-        runtime.store.keep_events(KEPT_EVENTS)?;
-        runtime.load_settings()?;
-        runtime.load_schedule()?;
-        runtime.load_pause()?;
-        runtime.connect_agent();
-        runtime.look_at_date()?;
-        runtime.restore_session()?;
-        runtime.close_interrupted_tasks()?;
-        runtime.announce_changed_files();
-        // Whatever an app does wrong here, the person must get their desktop back.
-        runtime.settle_and_show_errors();
-        Ok(runtime)
-    }
-
     /// The single entrance: makes one message happen, with everything that follows from it.
     ///
     /// The result is about this message. Problems further down the chain appear as an error on
@@ -269,6 +162,7 @@ impl Runtime {
             self.settle_and_show_errors();
         }
         self.run_due_tasks();
+        self.announce_history();
         self.take_reading();
         self.end_old_hints();
         if let Err(error) = self.look_at_date() {
@@ -346,11 +240,6 @@ impl Runtime {
         }
     }
 
-    /// The latest events, oldest first.
-    pub fn events(&self) -> impl Iterator<Item = &EventRecord> {
-        self.events.iter()
-    }
-
     /// The memory of the OS, where the harness also keeps its journal.
     pub fn store(&mut self) -> &mut dyn EventStore {
         self.store.as_mut()
@@ -377,7 +266,9 @@ impl Runtime {
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
-            Origin::Action => Some(Step::new(&event, title, false)),
+            Origin::Action => {
+                Some(Step { why: self.why(&message.actor), ..Step::new(&event, title, false) })
+            }
             Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
@@ -426,39 +317,9 @@ impl Runtime {
         self.running.contains(&seq) || self.questions.iter().any(|it| it.request.belongs_to(seq))
     }
 
-    /// Puts a message on the event bus.
-    pub(crate) fn log(&mut self, message: Message) -> Result<EventRecord, OsError> {
-        let event = self.store.append((self.clock)(), &message)?;
-        self.events.push_back(event.clone());
-        if self.events.len() > RECENT_EVENTS {
-            self.events.pop_front();
-        }
-        if event.seq % FORGET_EVERY == 0 {
-            self.store.keep_events(KEPT_EVENTS)?;
-        }
-        self.version += 1;
-        Ok(event)
-    }
-
-    /// A message that is not worth remembering.
-    fn unlogged(&mut self, message: Message) -> EventRecord {
-        self.version += 1;
-        EventRecord { seq: self.last_seq(), at_ms: (self.clock)(), message }
-    }
-
-    pub(crate) fn last_seq(&self) -> u64 {
-        self.events.back().map_or(0, |event| event.seq)
-    }
-
     /// A number for a question or a ticket that was not used before.
     pub(crate) fn next_id(&mut self) -> u64 {
         self.last_id += 1;
         self.last_id
     }
-}
-
-/// Takes the pixels out of a picture. The app gets them, but the event bus only remembers that
-/// there was a picture: it would soon hold nothing else.
-fn take_pixels(message: &mut Message) -> Option<Value> {
-    message.payload.pointer_mut("/picture/pixels").map(Value::take)
 }

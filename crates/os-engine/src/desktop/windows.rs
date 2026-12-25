@@ -14,8 +14,9 @@ const DEFAULT_SIZE: (i32, i32) = (480, 340);
 const MIN_SIZE: (i32, i32) = (200, 120);
 /// How much of a title bar always stays on the screen, so that it can be dragged back.
 const REACHABLE: (i32, i32) = (72, 28);
-/// The first window opens here in the area for windows, so that the desktop icons at the left stay visible.
-const FIRST_PLACE: (i32, i32) = (116, 20);
+/// The first window opens here in the area for windows, so that two columns of desktop icons stay
+/// visible.
+const FIRST_PLACE: (i32, i32) = (188, 20);
 /// New windows open in one of this many steps from the first place to the bottom right corner.
 const STEPS: i32 = 8;
 /// Names that no window can have, because they mean something else as a window or as an actor.
@@ -49,6 +50,8 @@ pub struct Window {
     pub hint_ends_ms: u64,
     /// Its app is doing what it still has to do before the window closes.
     pub is_closing: bool,
+    /// The version of the history that its app was told about.
+    pub history_seen: u64,
 }
 
 impl Window {
@@ -157,6 +160,7 @@ impl Windows {
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
+            history_seen: 0,
         })
     }
 

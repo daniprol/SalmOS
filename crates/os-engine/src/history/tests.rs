@@ -133,7 +133,8 @@ fn a_long_history_forgets_whole_steps_at_its_start() {
     let add = |history: &mut History, store: &mut InMemoryEventStore, seq: u64| {
         let kind = ChangeKind::FileTrashed { path: "a".into(), trash_path: "b".into() };
         let (window_id, label) = ("notes".into(), "Deleted a".into());
-        let change = Change { seq, at_ms: 0, actor: Actor::Human, window_id, label, kind };
+        let change =
+            Change { seq, at_ms: 0, actor: Actor::Human, window_id, label, why: None, kind };
         history.push(store, change).unwrap();
     };
     // Two changes for each step, but the first step has only one.

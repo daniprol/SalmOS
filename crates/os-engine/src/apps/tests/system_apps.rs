@@ -1,6 +1,6 @@
 //! Settings and History: what the OS says about itself.
 
-use os_core::IconName;
+use os_core::{DiffKind, DiffLine, IconName};
 
 use super::*;
 use crate::lua::local_time;
@@ -14,10 +14,10 @@ fn lines(desk: &mut Desk) -> Vec<Vec<String>> {
     }
 }
 
-/// What happened, without the time and the names.
+/// What happened, without the time.
 #[track_caller]
 fn steps(desk: &mut Desk) -> Vec<String> {
-    lines(desk).into_iter().map(|line| line[2].clone()).collect()
+    lines(desk).into_iter().map(|line| line[0].clone()).collect()
 }
 
 /// The ids of all previews in Settings, with a star on the chosen one.
@@ -46,21 +46,22 @@ fn the_history_says_when_and_who() {
     desk.open("todo");
     desk.open("history");
     let day = 24 * 60 * 60 * 1000;
-    let mut expected = vec![["", "", "The beginning"].map(String::from).to_vec()];
+    let mut expected = vec![["The beginning", ""].map(String::from).to_vec()];
     let actors = [
-        (Actor::Human, "You"),
-        (Actor::Agent("salmos".into()), "Agent"),
-        (Actor::Remote("ana".into()), "ana"),
+        (Actor::Human, "", "You did this just now"),
+        (Actor::Agent("salmos".into()), "", "The agent did this just now"),
+        (Actor::Remote("ana".into()), " (ana)", "ana did this just now"),
     ];
-    for (days_ago, (actor, name)) in [2, 1, 0].into_iter().zip(actors) {
+    for (days_ago, (actor, name, story)) in [2, 1, 0].into_iter().zip(actors) {
         desk.now.set((1000 - days_ago) * day);
-        let typed = json!({ "value": name });
+        let typed = json!({ "value": story });
         desk.os.dispatch(Message::new(actor, "todo", "draft", typed)).unwrap();
         // `Friday 2026-12-25 19:30`
         let time = local_time(desk.now.get()).unwrap();
         let time = time.split_once('-').unwrap().1;
         let shown = if days_ago == 0 { &time["12-25 ".len()..] } else { time };
-        expected.insert(0, vec![shown.into(), name.into(), "To-do: typed in draft".into()]);
+        assert!(desk.text("history").contains(story));
+        expected.insert(0, vec![format!("To-do: typed in draft{name}"), shown.into()]);
     }
     assert_eq!(lines(&mut desk), expected);
 }
@@ -125,4 +126,60 @@ fn a_search_in_the_history_shows_fewer_steps_and_still_goes_to_the_right_one() {
     assert_eq!(desk.file("todo.txt").unwrap(), "[ ] milk\n[ ] bread\n");
     desk.click("history", "search");
     assert_eq!(steps(&mut desk).len(), 4);
+}
+
+/// The lines at the right side of History that are new or gone.
+fn changed_lines(desk: &mut Desk) -> Vec<String> {
+    fn diff(node: &UiNode) -> Option<&Vec<DiffLine>> {
+        match node {
+            UiNode::Diff { lines } => Some(lines),
+            _ => node.children().into_iter().find_map(diff),
+        }
+    }
+    desk.pause(1);
+    let window = desk.window("history");
+    let lines = diff(&window).into_iter().flatten();
+    let changed = lines.filter(|line| matches!(line.kind, DiffKind::Added | DiffKind::Removed));
+    changed.map(|line| line.text.clone()).collect()
+}
+
+#[test]
+fn the_slider_moves_the_desktop_and_shows_what_each_step_changed() {
+    let mut desk = desk(&[]);
+    desk.open("history");
+    assert_eq!(desk.window("history").find("at"), None, "there is nowhere to go");
+    desk.open("todo");
+    for task in ["milk", "bread"] {
+        desk.act("todo", "draft", Interaction::Submit(task.into()));
+    }
+    assert!(changed_lines(&mut desk).contains(&"[ ] bread".into()));
+    assert_eq!(desk.window("history").find("now"), None);
+
+    desk.act("history", "at", Interaction::Slide(1.0));
+    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] milk\n");
+    let lines = changed_lines(&mut desk);
+    assert!(lines.contains(&"[ ] milk".into()) && !lines.contains(&"[ ] bread".into()));
+    desk.act("history", "at", Interaction::Slide(0.0));
+    assert_eq!(desk.file("todo.txt"), None);
+    assert!(changed_lines(&mut desk).is_empty());
+    desk.click("history", "now");
+    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] milk\n[ ] bread\n");
+}
+
+#[test]
+fn a_part_of_the_history_can_be_looked_at_without_going_there() {
+    let mut desk = desk(&[]);
+    desk.open("todo");
+    for task in ["milk", "bread"] {
+        desk.act("todo", "draft", Interaction::Submit(task.into()));
+    }
+    let to = desk.os.system_info().position / 2;
+    desk.open("history");
+    let show = json!({ "from": 0, "to": to });
+    desk.os.dispatch(Message::new(Actor::Human, "history", "show", show)).unwrap();
+    assert!(!changed_lines(&mut desk).contains(&"[ ] bread".into()));
+    let window = desk.window("history");
+    let Some(UiNode::Table { selected_index, .. }) = window.find("travel") else { panic!() };
+    assert_eq!(*selected_index, Some(1));
+    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] milk\n[ ] bread\n");
 }
