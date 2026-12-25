@@ -6,8 +6,8 @@ use std::time::Duration;
 use os_core::agent::FsOp;
 use os_core::ui::{Exchange, Outcome};
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, EventRecord, EventStore, InMemoryEventStore, JournalStep,
-    OsError, ToolCall, ToolResult,
+    AgentRequest, BouncerDecision, Brain, Command, EventRecord, EventStore, InMemoryEventStore,
+    JournalStep, OsError, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -15,6 +15,7 @@ use super::MockBrain;
 use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
+mod review;
 mod suggestions;
 
 const WORD_COUNT: &str = "local old = view

@@ -133,6 +133,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::Schedule { msg_type, .. } => {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
+        // It has the data of all windows.
+        Command::ReadChanges { .. } => Some(Capability::Desktop),
         Command::ReportError { .. } => None,
     }
 }
