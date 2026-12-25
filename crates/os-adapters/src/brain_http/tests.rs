@@ -1,0 +1,43 @@
+use os_core::{Actor, Message};
+
+use super::*;
+
+mod provider_json;
+mod round_trip;
+
+fn config(provider: Provider) -> HttpBrainConfig {
+    HttpBrainConfig {
+        provider,
+        api_key: Some("sk-secret".into()),
+        system_prompt: "You are SalmOS.".into(),
+        bouncer_prompt: "Decide.".into(),
+        tools: json!([{
+            "name": "inspect_ui",
+            "description": "Look at a window",
+            "input_schema": { "type": "object", "properties": {} }
+        }]),
+        ..HttpBrainConfig::default()
+    }
+}
+
+fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
+    AgentRequest {
+        task_id: "t1".into(),
+        window_id: "notes".into(),
+        prompt: "Add a counter".into(),
+        target: None,
+        state: json!({ "text": "hi" }),
+        ui_tree: json!({}),
+        messages: vec!["type".into()],
+        history,
+    }
+}
+
+fn event() -> EventRecord {
+    let message = Message::new(Actor::Human, "notes", "type", json!({ "text": "TODO" }));
+    EventRecord { seq: 1, at_ms: 5, message }
+}
+
+fn inspect(window_id: &str) -> ToolCall {
+    ToolCall::InspectUi { window_id: Some(window_id.into()) }
+}
