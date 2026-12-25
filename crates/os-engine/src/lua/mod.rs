@@ -17,15 +17,21 @@ use serde_json::{Value, json};
 
 pub mod app;
 pub mod console;
-mod data;
+pub(crate) mod data;
 pub mod hooks;
 mod library;
-mod meter;
-mod sandbox;
+pub(crate) mod meter;
+pub(crate) mod sandbox;
 mod script;
 
 pub use app::{LuaApp, load};
 pub use hooks::LuaHooks;
+pub(crate) use library::error_at_call;
+
+/// Fails when this is not Lua. Nothing in it runs.
+pub(crate) fn check_syntax(name: &str, source: &str) -> Result<(), OsError> {
+    sandbox::Sandbox::new()?.compile(name, source).map(drop)
+}
 
 /// The date and time of a moment where the person is, such as `Friday 2026-12-25 19:30`. Lua knows
 /// the time zone, and apps get the same from `os.date`.

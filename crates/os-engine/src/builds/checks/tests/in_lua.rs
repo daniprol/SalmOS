@@ -1,0 +1,123 @@
+//! What `tests.lua` can do, tried with an app that only remembers the last message.
+
+use super::{assert_starts, checked, small};
+
+/// What is wrong with this test of an app that does nothing but remember.
+#[track_caller]
+fn failure(test: &str) -> String {
+    let code = "function init() return { list = { 'a', 'b' }, on = false } end
+        function update(m, msg)
+          if msg.type == 'shell' then return m, { cmd.shell('date') } end
+          if msg.type == 'ask' then return m, { cmd.ask('Where?') } end
+          if msg.type == 'fail' then return m, { cmd.error('no luck') } end
+          if msg.type == 'tick' then m.ticks = (m.ticks or 0) + 1 end
+          if msg.type == 'timer' or msg.type == 'tick' then
+            return m, { cmd.schedule(1000, 'tick') }
+          end
+          m.last = msg
+        end
+        function view(m)
+          return Window('Small', {
+            Button { id = 'off', label = 'Off', disabled = true }, Checkbox('on', 'On'),
+            List { id = 'list', items = m.list }, Button('remove:2', 'Remove'), Input('text', 'old'),
+          })
+        end";
+    let head = "capabilities = { 'shell', 'ask_agent' },
+        messages = { 'shell', 'ask', 'fail', 'timer', 'agent_done' }";
+    let head = head.replace('\n', " ");
+    let files = small(&head, code, &format!("test('it', function(app)\n{test}\nend)"));
+    checked(&files).problems.join("\n")
+}
+
+#[test]
+fn timers_go_off_when_a_test_waits() {
+    assert_eq!(
+        failure(
+            "local start = os.time()
+             app:send('timer') app:wait(999) equals(app.model.ticks, nil)
+             app:wait(1) equals(app.model.ticks, 1)
+             app:wait(60000) equals(app.model.ticks, 61)
+             equals(os.time() - start, 61)"
+        ),
+        ""
+    );
+}
+
+#[test]
+fn a_test_uses_widgets_as_a_person_does() {
+    assert_eq!(
+        failure(
+            "app:send('on') equals(app.model.last, { type = 'on', actor = 'human', checked = true })
+             app:send('list', { index = 2, open = true }) equals(app.model.last.index, 2)
+             app:send('remove:2') equals(app.model.last.arg, '2')
+             app:send('remove', { arg = '2' }) equals(app.model.last.arg, '2')
+             app:send('text', { submit = true }) equals(app.model.last.value, 'old')
+             app:send('text', { value = 5 }) equals(app.model.last.value, '5')"
+        ),
+        ""
+    );
+    for (test, expected) in [
+        (
+            "app:send('ad')",
+            "tests.lua:2: no widget is called `ad` now. The view has `off`, `on`, `list`",
+        ),
+        ("app:send('remove:3')", "tests.lua:2: no widget is called `remove:3`"),
+        ("app:send('off')", "tests.lua:2: nobody can press `off`"),
+        ("app:send('list', { index = 3 })", "tests.lua:2: `list` has 2 entries"),
+        ("app:send('list')", "tests.lua:2: `list` has 2 entries"),
+    ] {
+        assert_starts(&failure(test), &format!("test \"it\": {expected}"));
+    }
+}
+
+#[test]
+fn answers_are_prepared() {
+    assert_eq!(
+        failure(
+            "app:answer_shell('date', 'Friday') app:send('shell')
+             equals(app.model.last.stdout, 'Friday') equals(app.model.last.code, 0)
+             app:answer_shell('date', { stderr = 'no', code = 1 }) app:send('shell')
+             equals(app.model.last.stderr, 'no') equals(app.model.last.stdout, '')
+             app:answer_agent('Rome') app:send('ask') equals(app.model.last.reply, 'Rome')
+             app:send('ask') assert(app.error:find('answer_agent'))
+             equals(app.model.last.cmd, 'ask_agent')"
+        ),
+        ""
+    );
+    let problem = failure("app:send('shell')");
+    assert_starts(&problem, "test \"it\": the app shows an error: run_shell: ");
+    assert!(problem.contains("`date`") && problem.contains("app:answer_shell"), "{problem}");
+}
+
+#[test]
+fn an_error_of_the_app_fails_a_test_that_does_not_read_it() {
+    assert_eq!(failure("app:send('fail') equals(app.error, 'no luck') app:send('on')"), "");
+    for test in ["app:send('fail')", "app:send('fail') app:send('on')"] {
+        assert!(failure(test).contains("the app shows an error: no luck"), "{test}");
+    }
+}
+
+#[test]
+fn failures_say_what_was_there_instead() {
+    let problem = failure("assert(#app.model.list == 3)");
+    assert_eq!(
+        problem,
+        "test \"it\": tests.lua:2: this is not true\n  assert(#app.model.list == 3)\n\
+         The model then: {\"list\":[\"a\",\"b\"],\"on\":false}\n\
+         The view then:\nwindow Small\nbutton `off` Off (disabled)\ncheckbox `on` On\n\
+         list `list` a | b\nbutton `remove:2` Remove\ninput `text` old"
+    );
+    for (test, expected) in [
+        ("assert(false, 'no Rome')", "tests.lua:2: no Rome"),
+        ("equals(#app.model.list, 3)", "tests.lua:2: it is 2, and not 3"),
+        (
+            "equals(app.model, { list = { 'a', 'c' }, on = false })",
+            "tests.lua:2: at `.list[2]`: it is \"b\", and not \"c\"",
+        ),
+        ("equals(app.model.nothing, 'x')", "tests.lua:2: it is nil, and not \"x\""),
+        ("local x = app.model.a.b", "tests.lua:2: attempt to index a nil value (field 'a')"),
+        ("app:press('on')", "tests.lua:2: attempt to call a nil value (method 'press')"),
+    ] {
+        assert_starts(&failure(test), &format!("test \"it\": {expected}"));
+    }
+}
