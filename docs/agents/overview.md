@@ -37,6 +37,17 @@ the box.
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
 
+### When it asks you first
+
+Some steps need [your permission](../how-it-works/permissions.md). The question waits on a card in the box:
+
+![A question on a yellow card in the agent box: a file with one new line, and the buttons Allow for this request, Allow once and Deny](../images/question.png){ width="420" }
+
+- It opens the box, but it doesn't take the keyboard, so you can finish your sentence first.
+- ++escape++ puts it away. The button in the taskbar then says *Question* until you answer.
+- With the keyboard, ++tab++ goes from the input to the buttons. ++enter++ in the input never answers.
+- **Stop** ends the request that asks.
+
 ### The conversation
 
 When you ask again after an answer, the box grows upwards and shows the conversation: what you asked, what the

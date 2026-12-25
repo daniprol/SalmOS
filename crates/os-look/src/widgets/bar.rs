@@ -219,10 +219,11 @@ impl Ui<'_> {
         }
     }
 
-    /// The button that opens the agent box. `key` is empty when there is no room for it.
-    pub fn ask(&mut self, r: Rect, label: &str, key: &str, state: State) {
+    /// The button that opens the agent box. `key` is empty when there is no room for it. `is_loud`
+    /// for what the person should notice.
+    pub fn ask(&mut self, r: Rect, label: &str, key: &str, is_loud: bool, state: State) {
         let t = self.t;
-        let s = t.ask.get(state).clone();
+        let s = if is_loud { &t.fix } else { t.ask.get(state) }.clone();
         self.c.skin(r, &s);
         line_icon(self.c, t, "sparkles", r.x + 10., (r.y + (r.h - 15.) / 2.).round(), 15., s.ink);
         let word = rect(r.x + 31., r.y, r.w, r.h);

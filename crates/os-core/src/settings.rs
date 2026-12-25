@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::shortcut::ChangedKeys;
 use crate::usage::{Period, UsageReport};
 
 /// Every setting that lasts, with its default. The theme is not here, because `os.theme` is a
@@ -23,6 +24,8 @@ pub struct Settings {
     pub clipboard: bool,
     pub agent: AgentSettings,
     pub budget: Budget,
+    /// The keyboard shortcuts that are not the usual ones, by action. See [`crate::shortcut`].
+    pub shortcuts: ChangedKeys,
 }
 
 /// Which language model is the agent.
@@ -135,6 +138,7 @@ impl Default for Settings {
             clipboard: false,
             agent: AgentSettings::default(),
             budget: Budget::default(),
+            shortcuts: ChangedKeys::new(),
         }
     }
 }

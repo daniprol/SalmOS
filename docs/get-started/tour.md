@@ -36,10 +36,10 @@ Press ++ctrl+k++, or click on **Ask** in the taskbar. The agent box opens. Try t
 - `use the windows 95 theme` changes the whole desktop.
 - `run date` wants to run a shell command, so SalmOS asks you first:
 
-![The permission question, with the buttons Deny and Allow once](../images/permission.png){ width="420" }
+![A question on a yellow card in the agent box, with the buttons Allow for this request, Allow once and Deny](../images/question.png){ width="420" }
 
-The picture shows the question for a delete. **Deny** is chosen until you move, so pressing
-++enter++ by accident only says no. No app and no agent can answer this question for you.
+The picture shows the question before a file changes. It waits until you press one of the buttons. No app
+and no agent can answer it for you.
 
 The output of the command is in **History**, in the list of events: choose `os.result`. The demo
 knows only these few sentences. A real model understands your own words, and answers questions in the box.

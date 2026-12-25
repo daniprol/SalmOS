@@ -1,5 +1,6 @@
 //! A person at a small desktop. The tests say what they do and look at the messages.
 
+mod answering;
 mod asking;
 mod finding;
 mod follow;
@@ -60,6 +61,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         windows,
         questions: Vec::new(),
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
+        shortcuts: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }
