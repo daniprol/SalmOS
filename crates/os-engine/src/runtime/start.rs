@@ -17,6 +17,7 @@ use crate::effects::Workspace;
 use crate::harness::Harness;
 use crate::history::History;
 use crate::jobs::Jobs;
+use crate::origin::Marks;
 use crate::registry::Registry;
 use crate::search::Search;
 
@@ -86,6 +87,8 @@ impl Runtime {
             settings: Settings::default(),
             copied: None,
             schedule: Schedule::default(),
+            marks: Marks::default(),
+            opened_private: BTreeSet::new(),
             windows: Windows::default(),
             history,
             events: VecDeque::new(),
@@ -108,6 +111,7 @@ impl Runtime {
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
         runtime.load_schedule()?;
+        runtime.load_marks()?;
         runtime.load_pause()?;
         runtime.connect_agent();
         runtime.look_at_date()?;

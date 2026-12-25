@@ -9,6 +9,7 @@ use ignore::WalkBuilder;
 use serde::Serialize;
 
 use super::words::Words;
+use crate::permissions::paths::is_private;
 
 /// Larger folders are found in part.
 const MAX_FILES: usize = 50_000;
@@ -77,7 +78,11 @@ pub fn find_lines(
     is_over: impl Fn() -> bool,
 ) -> Vec<FileHit> {
     let mut bytes_left = MAX_READ_BYTES;
-    let texts = files.iter().filter(|file| !file.is_dir).take_while(|_| !is_over());
+    // The names of private files can be found, but no line of them.
+    let texts = files
+        .iter()
+        .filter(|file| !file.is_dir && !is_private(&file.path))
+        .take_while(|_| !is_over());
     let hits = texts.filter_map(|file| {
         let full = root.join(&file.path);
         let size = fs::symlink_metadata(&full).ok().filter(|it| it.is_file())?.len();
@@ -162,6 +167,13 @@ mod tests {
         let names: Vec<_> = list(folder.path()).into_iter().map(|file| file.path).collect();
         assert_eq!(names, ["src", "src/main.rs"]);
         assert_eq!(paths(&find(folder.path(), ".", "milk", 9)), ["src/main.rs"]);
+    }
+
+    #[test]
+    fn no_line_of_a_private_file_is_found() {
+        let folder = workspace(&[("id_rsa", "milk"), ("a.txt", "milk")]);
+        assert_eq!(paths(&find(folder.path(), ".", "milk", 9)), ["a.txt"]);
+        assert_eq!(paths(&find(folder.path(), ".", "id_rsa", 9)), ["id_rsa"]);
     }
 
     #[test]

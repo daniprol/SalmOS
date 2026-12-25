@@ -46,6 +46,7 @@ impl Runtime {
         if new.iter().any(|capability| !capabilities.contains(capability)) {
             return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
         }
+        self.mark_kept(&message.window_id, &id);
         self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))
     }
 
