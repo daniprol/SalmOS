@@ -10,10 +10,11 @@
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
 //! | `os.zoom` | | Fills the desktop, or goes back to the old place |
+//! | `os.snap` | `side` or `arg`: `left` or `right` | Fills half of the desktop, or goes back to the old place |
 //! | `os.move` | `x`, `y` | |
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
-//! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. Only [`Actor::Human`] |
+//! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. `shortcuts.<action>` changes the keys of an action, `null` gives it the usual ones, and `shortcuts` with `{}` resets all. Only [`Actor::Human`] |
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
@@ -158,6 +159,13 @@ impl Runtime {
             "os.focus" => self.windows.focus(id)?,
             "os.minimize" => self.windows.find_mut(id)?.place.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,
+            "os.snap" => {
+                let side = text(message, "side")?;
+                let side = serde_json::from_value(side.into()).map_err(|_| {
+                    OsError::Invalid(format!("`{side}` is not a side, only left or right"))
+                })?;
+                self.windows.snap(id, side)?;
+            }
             "os.move" => {
                 self.windows.move_to(id, number(message, "x")?, number(message, "y")?)?;
             }

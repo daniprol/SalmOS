@@ -140,6 +140,7 @@ impl Runtime {
                 .workspace
                 .check(&request.command)
                 .and_then(|()| self.check_schedule(&request.command))
+                .and_then(|()| self.check_shortcuts(&request.command))
             {
                 Ok(()) => self.ask_person(request),
                 Err(error) => self.finish(request, Err(error)),

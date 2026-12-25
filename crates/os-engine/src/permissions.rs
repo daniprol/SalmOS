@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::harness::agent;
 use crate::runtime::schedule::changes_schedule;
+use crate::runtime::shortcuts::KeyChange;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
 /// they get an agent's rights.
@@ -147,6 +148,16 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // A task runs when nobody is there, so nobody but the person decides about it.
         Command::Send { msg_type, .. } if changes_schedule(msg_type) && !trusted => Verdict::Ask,
+        // A shortcut acts with the person's rights, and a saved request counts as their words.
+        Command::Send { msg_type, payload, .. }
+            if !trusted && let Some(change) = KeyChange::read(msg_type, payload) =>
+        {
+            if change.can_be_proposed() {
+                Verdict::Ask
+            } else {
+                Verdict::Deny("only the person can change this shortcut".into())
+            }
+        }
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
         Command::Send { window_id: target, msg_type, .. }

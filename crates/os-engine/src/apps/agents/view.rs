@@ -176,7 +176,9 @@ impl Agents {
         };
         let is_now = matches!(stage, Stage::Asking | Stage::Working);
         let so_far = is_now.then(|| self.work.now_ms.saturating_sub(step.at_ms));
-        let detail = step.took_ms.or(so_far).map(time).unwrap_or_default();
+        // A step of a moment has no time worth reading.
+        let took_ms = step.took_ms.or(so_far).filter(|ms| *ms >= 1000);
+        let detail = took_ms.map(time).unwrap_or_default();
         StepItem { stage, label: step.label.clone(), detail, depth: 0 }
     }
 }

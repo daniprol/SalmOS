@@ -15,6 +15,7 @@ mod clipboard;
 mod queue;
 pub(crate) mod schedule;
 mod settings;
+pub(crate) mod shortcuts;
 mod start;
 #[cfg(test)]
 pub(crate) mod test_app;

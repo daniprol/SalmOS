@@ -104,7 +104,7 @@ fn a_run_shows_its_plan_its_steps_and_what_it_used_with_its_helpers() {
     agents.gets("step", json!({ "index": 0 }));
     assert!(!agents.sees("result of Wrote a.lua"));
 
-    agents.picks("Search");
+    agents.gets("show", json!({ "run": "Search" }));
     assert!(agents.sees("no connection"));
 }
 
