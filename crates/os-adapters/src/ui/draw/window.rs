@@ -91,7 +91,7 @@ fn title_bar(canvas: &mut Canvas, theme: &Theme, part: &WindowPart, active: bool
                 canvas.rect(button.face, ink);
                 canvas.rect(button.face.inset(1), ground);
             }
-            TitleButtons::Plain => {}
+            TitleButtons::Plain | TitleButtons::Dots => {}
         }
         mark_in(canvas, button.face, button.glyph, mark_color);
     }

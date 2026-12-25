@@ -11,6 +11,7 @@
 
 pub mod canvas;
 pub mod draw;
+pub mod events;
 pub mod font;
 pub mod headless;
 pub mod hit;

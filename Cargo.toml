@@ -28,6 +28,7 @@ tokio-tungstenite = "0.30"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 ureq = { version = "3", features = ["json"] }
 png = "0.18"
+fontdue = "0.9"
 winit = "0.30"
 softbuffer = "0.4"
 

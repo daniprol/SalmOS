@@ -35,10 +35,11 @@ pub enum Face {
 impl From<Font> for Face {
     fn from(font: Font) -> Self {
         match font {
-            Font::Thin => Face::Thin,
-            Font::Strong => Face::Strong,
+            Font::Thin | Font::Sans => Face::Thin,
+            Font::Strong | Font::SansBold => Face::Strong,
             Font::Chunky => Face::Chunky,
             Font::Cell => Face::Cell,
+            Font::SansMono => Face::Mono,
         }
     }
 }

@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn every_built_in_theme_is_readable() {
         let themes = Themes::built_in();
-        assert_eq!(themes.all().len(), 11);
+        assert_eq!(themes.all().len(), 17);
         for theme in themes.all() {
             assert_eq!(low_contrast(&theme.colors), Vec::<String>::new(), "{}", theme.id);
         }
@@ -146,7 +146,7 @@ mod tests {
 
         let mut themes = Themes::built_in();
         let problems = themes.add_folder(folder.path());
-        assert_eq!(themes.all().len(), 12);
+        assert_eq!(themes.all().len(), 18);
         assert_eq!(themes.find("win95").name, "My 95");
         assert_eq!(problems.len(), 2);
         assert!(problems[0].contains("text on face"));

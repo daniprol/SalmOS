@@ -15,6 +15,7 @@ mod window;
 
 pub use content::progress_share;
 use os_core::theme::Color;
+use os_core::theme::WallpaperKind;
 use os_core::{Desktop, Theme, UiNode};
 
 use super::canvas::Canvas;
@@ -31,7 +32,7 @@ pub fn paint(desktop: &Desktop, theme: &Theme, view: &ViewState, canvas: &mut Ca
 pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canvas: &mut Canvas) {
     let screen = canvas.bounds();
     canvas.set_clip(screen);
-    if theme.desktop_dither {
+    if theme.wallpaper.kind == WallpaperKind::Dither {
         canvas.dither(screen, theme.colors.desktop, theme.colors.desktop_alt);
     } else {
         canvas.rect(screen, theme.colors.desktop);

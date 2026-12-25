@@ -1,23 +1,131 @@
 [
  {
-  "id": "salmon",
-  "name": "Salmon",
-  "era": "SalmOS modern, light",
-  "bodyFont": "Thin",
-  "controlFont": "Thin",
-  "titleFont": "Strong",
+  "id": "aurora",
+  "name": "Aurora",
+  "era": "Frosted glass",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 68,
+  "sheen": 6,
+  "softShadow": {
+   "blur": 26,
+   "y": 9,
+   "opacity": 30
+  },
+  "wallpaper": {
+   "kind": "Mesh",
+   "colors": [
+    "#93a5ff",
+    "#ff8fc2",
+    "#ffcb8e",
+    "#79e3dc"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
   "bevel": "Flat",
   "line": 1,
-  "radius": 3,
-  "windowRadius": 4,
+  "radius": 8,
+  "windowRadius": 14,
   "frame": "Line",
   "border": 1,
-  "shadow": 2,
+  "shadow": 0,
   "primary": "Fill",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
-   "h": 18,
+   "h": 23,
+   "fill": "Solid",
+   "center": true,
+   "tab": false,
+   "buttons": "Dots",
+   "left": [
+    ["Close","Dot"],
+    ["Minimize","Dot"],
+    ["Zoom","Dot"]
+   ],
+   "right": []
+  },
+  "scrollbar": {
+   "w": 8,
+   "dither": false,
+   "arrows": false
+  },
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
+  "colors": {
+   "desktop": "#a9b6ff",
+   "desktop_alt": "#ff9cc8",
+   "desktop_text": "#14161f",
+   "face": "#ffffff",
+   "text": "#14161f",
+   "dim": "#454a5c",
+   "field": "#ffffff",
+   "field_text": "#14161f",
+   "button": "#ffffff",
+   "button_text": "#14161f",
+   "menu": "#ffffff",
+   "menu_text": "#14161f",
+   "select": "#0b62d6",
+   "select_text": "#ffffff",
+   "title": "#ffffff",
+   "title_text": "#14161f",
+   "title_alt": "#ffffff",
+   "title_off": "#ffffff",
+   "title_off_text": "#454a5c",
+   "frame": "#c3c9e0",
+   "hilite": "#ffffff",
+   "light": "#ffffff",
+   "shadow": "#c3c9e0",
+   "dark": "#2a2f6b",
+   "agent": "#7a2fc0",
+   "agent_text": "#ffffff",
+   "warn": "#ffc93c",
+   "warn_text": "#14161f",
+   "icon_ink": "#ffffff",
+   "icon_paper": "#ffffff",
+   "icon_fill": "#0b62d6"
+  }
+ },
+ {
+  "id": "salmon",
+  "name": "Salmon",
+  "era": "Our own look",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 20,
+   "y": 6,
+   "opacity": 22
+  },
+  "wallpaper": {
+   "kind": "Mesh",
+   "colors": [
+    "#ffe0d6",
+    "#ff9f8a",
+    "#ffc891",
+    "#f9b4cc"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
+  "bevel": "Flat",
+  "line": 1,
+  "radius": 7,
+  "windowRadius": 12,
+  "frame": "Line",
+  "border": 1,
+  "shadow": 0,
+  "primary": "Fill",
+  "check": "Tick",
+  "title": {
+   "h": 23,
    "fill": "Solid",
    "center": false,
    "tab": false,
@@ -30,25 +138,26 @@
    ]
   },
   "scrollbar": {
-   "w": 7,
+   "w": 8,
    "dither": false,
    "arrows": false
   },
-  "controlH": 18,
-  "rowH": 13,
-  "pad": 8,
-  "gap": 7,
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
   "colors": {
-   "desktop": "#ffd3c9",
-   "desktop_alt": "#ffd3c9",
+   "desktop": "#ffd9cf",
+   "desktop_alt": "#ff9f8a",
    "desktop_text": "#2b1b1d",
    "face": "#ffffff",
    "text": "#231a1c",
    "dim": "#75686a",
    "field": "#ffffff",
    "field_text": "#231a1c",
-   "button": "#fff4f1",
-   "button_text": "#231a1c",
+   "button": "#fff1ed",
+   "button_text": "#5a2a22",
    "menu": "#ffffff",
    "menu_text": "#231a1c",
    "select": "#c9402f",
@@ -56,41 +165,58 @@
    "title": "#ffffff",
    "title_text": "#231a1c",
    "title_alt": "#ffffff",
-   "title_off": "#fff4f1",
+   "title_off": "#fff7f5",
    "title_off_text": "#75686a",
-   "frame": "#d8c5c1",
+   "frame": "#ebd5cf",
    "hilite": "#ffffff",
    "light": "#fff4f1",
    "shadow": "#e9dad6",
-   "dark": "#f2afa0",
+   "dark": "#8a2f22",
    "agent": "#0b6e6a",
    "agent_text": "#ffffff",
    "warn": "#ffc94d",
    "warn_text": "#231a1c",
-   "icon_ink": "#231a1c",
+   "icon_ink": "#ffffff",
    "icon_paper": "#ffffff",
-   "icon_fill": "#f0705c"
+   "icon_fill": "#e2533f"
   }
  },
  {
   "id": "salmon_dark",
   "name": "Salmon Dark",
-  "era": "SalmOS modern, dark",
-  "bodyFont": "Thin",
-  "controlFont": "Thin",
-  "titleFont": "Strong",
+  "era": "Our own look, at night",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 22,
+   "y": 7,
+   "opacity": 50
+  },
+  "wallpaper": {
+   "kind": "Mesh",
+   "colors": [
+    "#2a171b",
+    "#93403a",
+    "#5e2c4c",
+    "#7a4a2c"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
   "bevel": "Flat",
   "line": 1,
-  "radius": 3,
-  "windowRadius": 4,
+  "radius": 7,
+  "windowRadius": 12,
   "frame": "Line",
   "border": 1,
-  "shadow": 2,
+  "shadow": 0,
   "primary": "Fill",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
-   "h": 18,
+   "h": 23,
    "fill": "Solid",
    "center": false,
    "tab": false,
@@ -103,52 +229,518 @@
    ]
   },
   "scrollbar": {
-   "w": 7,
+   "w": 8,
    "dither": false,
    "arrows": false
   },
-  "controlH": 18,
-  "rowH": 13,
-  "pad": 8,
-  "gap": 7,
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
   "colors": {
-   "desktop": "#3a2226",
-   "desktop_alt": "#3a2226",
+   "desktop": "#2a171b",
+   "desktop_alt": "#7a3230",
    "desktop_text": "#fbedea",
    "face": "#211a1c",
    "text": "#f7ecea",
-   "dim": "#b29f9f",
+   "dim": "#b8a5a5",
    "field": "#171214",
    "field_text": "#f7ecea",
-   "button": "#33282b",
+   "button": "#382b2e",
    "button_text": "#f7ecea",
    "menu": "#211a1c",
    "menu_text": "#f7ecea",
    "select": "#ff8a76",
-   "select_text": "#211a1c",
+   "select_text": "#2a1210",
    "title": "#211a1c",
    "title_text": "#f7ecea",
    "title_alt": "#211a1c",
-   "title_off": "#2a2124",
+   "title_off": "#211a1c",
    "title_off_text": "#b29f9f",
-   "frame": "#59464a",
+   "frame": "#4b3b3f",
    "hilite": "#59464a",
    "light": "#33282b",
    "shadow": "#33282b",
-   "dark": "#221215",
+   "dark": "#000000",
    "agent": "#67d6cc",
    "agent_text": "#10201f",
    "warn": "#ffc94d",
    "warn_text": "#231a1c",
-   "icon_ink": "#171214",
+   "icon_ink": "#2a1210",
    "icon_paper": "#f7ecea",
    "icon_fill": "#ff8a76"
+  }
+ },
+ {
+  "id": "studio",
+  "name": "Studio",
+  "era": "Quiet and neutral",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 22,
+   "y": 7,
+   "opacity": 16
+  },
+  "wallpaper": {
+   "kind": "Gradient",
+   "colors": [
+    "#f5f6f8",
+    "#d3d7e1"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
+  "bevel": "Flat",
+  "line": 1,
+  "radius": 6,
+  "windowRadius": 10,
+  "frame": "Line",
+  "border": 1,
+  "shadow": 0,
+  "primary": "Fill",
+  "check": "Tick",
+  "title": {
+   "h": 23,
+   "fill": "Solid",
+   "center": false,
+   "tab": false,
+   "buttons": "Plain",
+   "left": [],
+   "right": [
+    ["Minimize","Dash"],
+    ["Zoom","Square"],
+    ["Close","Cross"]
+   ]
+  },
+  "scrollbar": {
+   "w": 8,
+   "dither": false,
+   "arrows": false
+  },
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
+  "colors": {
+   "desktop": "#ecedf1",
+   "desktop_alt": "#d5d8e1",
+   "desktop_text": "#18181b",
+   "face": "#ffffff",
+   "text": "#18181b",
+   "dim": "#6a6a73",
+   "field": "#ffffff",
+   "field_text": "#18181b",
+   "button": "#ffffff",
+   "button_text": "#18181b",
+   "menu": "#ffffff",
+   "menu_text": "#18181b",
+   "select": "#18181b",
+   "select_text": "#ffffff",
+   "title": "#ffffff",
+   "title_text": "#18181b",
+   "title_alt": "#ffffff",
+   "title_off": "#ffffff",
+   "title_off_text": "#71717a",
+   "frame": "#dcdde3",
+   "hilite": "#ffffff",
+   "light": "#f4f4f6",
+   "shadow": "#e4e4e9",
+   "dark": "#18181b",
+   "agent": "#5b5bd6",
+   "agent_text": "#ffffff",
+   "warn": "#ffd60a",
+   "warn_text": "#18181b",
+   "icon_ink": "#ffffff",
+   "icon_paper": "#ffffff",
+   "icon_fill": "#27272a"
+  }
+ },
+ {
+  "id": "midnight",
+  "name": "Midnight",
+  "era": "Dark, precise, a little glow",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 10,
+  "softShadow": {
+   "blur": 26,
+   "y": 9,
+   "opacity": 60
+  },
+  "wallpaper": {
+   "kind": "Mesh",
+   "colors": [
+    "#0c0e1a",
+    "#343c94",
+    "#5a2f80",
+    "#10455a"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
+  "bevel": "Flat",
+  "line": 1,
+  "radius": 6,
+  "windowRadius": 10,
+  "frame": "Line",
+  "border": 1,
+  "shadow": 0,
+  "primary": "Fill",
+  "check": "Tick",
+  "title": {
+   "h": 23,
+   "fill": "Solid",
+   "center": false,
+   "tab": false,
+   "buttons": "Plain",
+   "left": [],
+   "right": [
+    ["Minimize","Dash"],
+    ["Zoom","Square"],
+    ["Close","Cross"]
+   ]
+  },
+  "scrollbar": {
+   "w": 8,
+   "dither": false,
+   "arrows": false
+  },
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
+  "colors": {
+   "desktop": "#0e1020",
+   "desktop_alt": "#2a2f6b",
+   "desktop_text": "#f1f2f6",
+   "face": "#17181d",
+   "text": "#eeeff2",
+   "dim": "#9b9ea8",
+   "field": "#101115",
+   "field_text": "#eeeff2",
+   "button": "#272930",
+   "button_text": "#eeeff2",
+   "menu": "#17181d",
+   "menu_text": "#eeeff2",
+   "select": "#5e6ad2",
+   "select_text": "#ffffff",
+   "title": "#17181d",
+   "title_text": "#eeeff2",
+   "title_alt": "#17181d",
+   "title_off": "#17181d",
+   "title_off_text": "#9b9ea8",
+   "frame": "#34363f",
+   "hilite": "#4a4d59",
+   "light": "#272930",
+   "shadow": "#0b0b0e",
+   "dark": "#000000",
+   "agent": "#7ee0d2",
+   "agent_text": "#0c1f1c",
+   "warn": "#f5b84b",
+   "warn_text": "#1c1406",
+   "icon_ink": "#ffffff",
+   "icon_paper": "#ffffff",
+   "icon_fill": "#5e6ad2"
+  }
+ },
+ {
+  "id": "bloom",
+  "name": "Bloom",
+  "era": "Soft tonal colour, pill shapes",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 18,
+   "y": 5,
+   "opacity": 22
+  },
+  "wallpaper": {
+   "kind": "Mesh",
+   "colors": [
+    "#ddf0cd",
+    "#a9db88",
+    "#f7e39a",
+    "#b4e4da"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
+  "bevel": "Flat",
+  "line": 0,
+  "radius": 10,
+  "windowRadius": 16,
+  "frame": "Line",
+  "border": 1,
+  "shadow": 0,
+  "primary": "Fill",
+  "check": "Tick",
+  "title": {
+   "h": 25,
+   "fill": "Solid",
+   "center": false,
+   "tab": false,
+   "buttons": "Plain",
+   "left": [],
+   "right": [
+    ["Minimize","Dash"],
+    ["Zoom","Square"],
+    ["Close","Cross"]
+   ]
+  },
+  "scrollbar": {
+   "w": 8,
+   "dither": false,
+   "arrows": false
+  },
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
+  "colors": {
+   "desktop": "#d7ebc6",
+   "desktop_alt": "#f2e2a0",
+   "desktop_text": "#191d17",
+   "face": "#f7fbf1",
+   "text": "#191d17",
+   "dim": "#55604f",
+   "field": "#e2ead9",
+   "field_text": "#191d17",
+   "button": "#d3e8c2",
+   "button_text": "#14280a",
+   "menu": "#f7fbf1",
+   "menu_text": "#191d17",
+   "select": "#386a20",
+   "select_text": "#ffffff",
+   "title": "#f7fbf1",
+   "title_text": "#191d17",
+   "title_alt": "#f7fbf1",
+   "title_off": "#edf3e5",
+   "title_off_text": "#55604f",
+   "frame": "#c5cfba",
+   "hilite": "#ffffff",
+   "light": "#e2ead9",
+   "shadow": "#c5cfba",
+   "dark": "#1f3a10",
+   "agent": "#6b4ea2",
+   "agent_text": "#ffffff",
+   "warn": "#ffdf7a",
+   "warn_text": "#2a2000",
+   "icon_ink": "#ffffff",
+   "icon_paper": "#ffffff",
+   "icon_fill": "#4c8431"
+  }
+ },
+ {
+  "id": "pop",
+  "name": "Pop",
+  "era": "Thick lines, loud colour",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#ffd23f"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
+  "bevel": "Drop",
+  "line": 2,
+  "radius": 5,
+  "windowRadius": 7,
+  "frame": "Line",
+  "border": 2,
+  "shadow": 4,
+  "primary": "Fill",
+  "check": "Tick",
+  "title": {
+   "h": 23,
+   "fill": "Solid",
+   "center": false,
+   "tab": false,
+   "buttons": "Plain",
+   "left": [],
+   "right": [
+    ["Minimize","Dash"],
+    ["Zoom","Square"],
+    ["Close","Cross"]
+   ]
+  },
+  "scrollbar": {
+   "w": 8,
+   "dither": false,
+   "arrows": false
+  },
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
+  "colors": {
+   "desktop": "#ffd23f",
+   "desktop_alt": "#ffd23f",
+   "desktop_text": "#000000",
+   "face": "#ffffff",
+   "text": "#000000",
+   "dim": "#55555c",
+   "field": "#ffffff",
+   "field_text": "#000000",
+   "button": "#9be8f0",
+   "button_text": "#000000",
+   "menu": "#ffffff",
+   "menu_text": "#000000",
+   "select": "#ff6b3d",
+   "select_text": "#000000",
+   "title": "#ff90c2",
+   "title_text": "#000000",
+   "title_alt": "#ff90c2",
+   "title_off": "#ffffff",
+   "title_off_text": "#000000",
+   "frame": "#000000",
+   "hilite": "#ffffff",
+   "light": "#ffffff",
+   "shadow": "#000000",
+   "dark": "#000000",
+   "agent": "#6a35ff",
+   "agent_text": "#ffffff",
+   "warn": "#ffe45c",
+   "warn_text": "#000000",
+   "icon_ink": "#000000",
+   "icon_paper": "#ffffff",
+   "icon_fill": "#ff90c2"
+  }
+ },
+ {
+  "id": "mocha",
+  "name": "Mocha",
+  "era": "The code editor favourite",
+  "look": "Smooth",
+  "lineH": 13,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 22,
+   "y": 7,
+   "opacity": 50
+  },
+  "wallpaper": {
+   "kind": "Mesh",
+   "colors": [
+    "#1b1a2b",
+    "#5b4386",
+    "#7a4560",
+    "#2a5a6b"
+   ]
+  },
+  "bodyFont": "Sans",
+  "controlFont": "SansBold",
+  "titleFont": "SansBold",
+  "bevel": "Flat",
+  "line": 1,
+  "radius": 7,
+  "windowRadius": 11,
+  "frame": "Line",
+  "border": 1,
+  "shadow": 0,
+  "primary": "Fill",
+  "check": "Tick",
+  "title": {
+   "h": 23,
+   "fill": "Solid",
+   "center": true,
+   "tab": false,
+   "buttons": "Dots",
+   "left": [
+    ["Close","Dot"],
+    ["Minimize","Dot"],
+    ["Zoom","Dot"]
+   ],
+   "right": []
+  },
+  "scrollbar": {
+   "w": 8,
+   "dither": false,
+   "arrows": false
+  },
+  "controlH": 20,
+  "rowH": 15,
+  "pad": 10,
+  "gap": 8,
+  "family": "Modern",
+  "colors": {
+   "desktop": "#181825",
+   "desktop_alt": "#45326b",
+   "desktop_text": "#cdd6f4",
+   "face": "#1e1e2e",
+   "text": "#cdd6f4",
+   "dim": "#a6adc8",
+   "field": "#181825",
+   "field_text": "#cdd6f4",
+   "button": "#313244",
+   "button_text": "#cdd6f4",
+   "menu": "#181825",
+   "menu_text": "#cdd6f4",
+   "select": "#cba6f7",
+   "select_text": "#1e1e2e",
+   "title": "#1e1e2e",
+   "title_text": "#cdd6f4",
+   "title_alt": "#1e1e2e",
+   "title_off": "#181825",
+   "title_off_text": "#a6adc8",
+   "frame": "#45475a",
+   "hilite": "#585b70",
+   "light": "#313244",
+   "shadow": "#11111b",
+   "dark": "#000000",
+   "agent": "#94e2d5",
+   "agent_text": "#11111b",
+   "warn": "#f9e2af",
+   "warn_text": "#11111b",
+   "icon_ink": "#1e1e2e",
+   "icon_paper": "#cdd6f4",
+   "icon_fill": "#fab387"
   }
  },
  {
   "id": "win95",
   "name": "Windows 95",
   "era": "1995",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#008080"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Thin",
   "titleFont": "Strong",
@@ -161,7 +753,6 @@
   "shadow": 0,
   "primary": "Outline",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
    "h": 14,
    "fill": "Solid",
@@ -184,6 +775,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#008080",
    "desktop_alt": "#008080",
@@ -222,6 +814,21 @@
   "id": "win31",
   "name": "Windows 3.1",
   "era": "1992",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#c0c0c0"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Thin",
   "titleFont": "Strong",
@@ -234,7 +841,6 @@
   "shadow": 0,
   "primary": "Outline",
   "check": "Cross",
-  "desktopDither": false,
   "title": {
    "h": 14,
    "fill": "Solid",
@@ -258,6 +864,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#c0c0c0",
    "desktop_alt": "#c0c0c0",
@@ -296,6 +903,22 @@
   "id": "classic_mac",
   "name": "Classic Mac",
   "era": "1984 to 1991",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Dither",
+   "colors": [
+    "#ffffff",
+    "#000000"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Chunky",
   "titleFont": "Chunky",
@@ -308,7 +931,6 @@
   "shadow": 1,
   "primary": "Ring",
   "check": "Cross",
-  "desktopDither": true,
   "title": {
    "h": 15,
    "fill": "Stripes",
@@ -331,6 +953,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#ffffff",
    "desktop_alt": "#000000",
@@ -369,6 +992,21 @@
   "id": "platinum",
   "name": "Mac Platinum",
   "era": "1997",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#5f6ea0"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Chunky",
   "titleFont": "Chunky",
@@ -381,7 +1019,6 @@
   "shadow": 0,
   "primary": "Ring",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
    "h": 14,
    "fill": "Stripes",
@@ -405,6 +1042,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#5f6ea0",
    "desktop_alt": "#5f6ea0",
@@ -443,6 +1081,21 @@
   "id": "nextstep",
   "name": "NeXTSTEP",
   "era": "1989",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#555555"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Thin",
   "titleFont": "Strong",
@@ -455,7 +1108,6 @@
   "shadow": 0,
   "primary": "Outline",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
    "h": 16,
    "fill": "Solid",
@@ -478,6 +1130,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#555555",
    "desktop_alt": "#555555",
@@ -516,6 +1169,21 @@
   "id": "workbench",
   "name": "Amiga Workbench",
   "era": "1987",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#0055aa"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Chunky",
   "titleFont": "Chunky",
@@ -528,7 +1196,6 @@
   "shadow": 0,
   "primary": "Fill",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
    "h": 13,
    "fill": "Stripes",
@@ -552,6 +1219,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#0055aa",
    "desktop_alt": "#0055aa",
@@ -590,6 +1258,21 @@
   "id": "beos",
   "name": "BeOS",
   "era": "1998",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#336698"
+   ]
+  },
   "bodyFont": "Thin",
   "controlFont": "Thin",
   "titleFont": "Strong",
@@ -602,7 +1285,6 @@
   "shadow": 0,
   "primary": "Outline",
   "check": "Cross",
-  "desktopDither": false,
   "title": {
    "h": 14,
    "fill": "Solid",
@@ -625,6 +1307,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#336698",
    "desktop_alt": "#336698",
@@ -663,11 +1346,27 @@
   "id": "dos",
   "name": "DOS Text Mode",
   "era": "1990",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Dither",
+   "colors": [
+    "#0000aa",
+    "#aaaaaa"
+   ]
+  },
   "bodyFont": "Chunky",
   "controlFont": "Cell",
   "titleFont": "Cell",
   "bevel": "Drop",
-  "line": 1,
+  "line": 0,
   "radius": 0,
   "windowRadius": 0,
   "frame": "Double",
@@ -675,7 +1374,6 @@
   "shadow": 5,
   "primary": "Fill",
   "check": "Tick",
-  "desktopDither": true,
   "title": {
    "h": 12,
    "fill": "Solid",
@@ -698,6 +1396,7 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
+  "family": "Retro",
   "colors": {
    "desktop": "#0000aa",
    "desktop_alt": "#aaaaaa",
@@ -736,6 +1435,21 @@
   "id": "high_contrast",
   "name": "High Contrast",
   "era": "Accessibility",
+  "look": "Pixel",
+  "lineH": 11,
+  "glass": 100,
+  "sheen": 0,
+  "softShadow": {
+   "blur": 0,
+   "y": 0,
+   "opacity": 0
+  },
+  "wallpaper": {
+   "kind": "Solid",
+   "colors": [
+    "#000000"
+   ]
+  },
   "bodyFont": "Chunky",
   "controlFont": "Chunky",
   "titleFont": "Strong",
@@ -748,7 +1462,6 @@
   "shadow": 0,
   "primary": "Fill",
   "check": "Tick",
-  "desktopDither": false,
   "title": {
    "h": 17,
    "fill": "Solid",
@@ -771,6 +1484,7 @@
   "rowH": 14,
   "pad": 8,
   "gap": 7,
+  "family": "Accessible",
   "colors": {
    "desktop": "#000000",
    "desktop_alt": "#000000",

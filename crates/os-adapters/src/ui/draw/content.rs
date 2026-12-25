@@ -1,5 +1,6 @@
 //! Widgets that only show something.
 
+use os_core::theme::WallpaperKind;
 use os_core::theme::{Bevel, Color};
 use os_core::{IconName, TextStyle, Theme};
 
@@ -67,7 +68,7 @@ pub fn icon(
     if placed.id().is_some_and(|id| view.is_focused(placed.window, id)) {
         canvas.rect(ground, colors.select);
         color = colors.select_text;
-    } else if theme.desktop_dither && placed.surface == Surface::Desktop {
+    } else if theme.wallpaper.kind == WallpaperKind::Dither && placed.surface == Surface::Desktop {
         canvas.rect(ground, colors.desktop);
     }
     canvas.text(label_x, y + 19, label, face, color);

@@ -1,6 +1,6 @@
 # SalmOS UI contract: widgets and Theme
 
-For the build thread. This is the part `os-core/src/ui.rs` freezes. Every field below was tested by drawing all 11 themes with one drawer that never checks which theme it is.
+For the build thread. This is the part `os-core/src/ui.rs` freezes. Every field below was tested by drawing all 17 themes with one drawer that never checks which theme it is.
 
 Status: settled on the design side. Dani has not reviewed the looks yet, so expect values in `themes.json` to change, not fields. Adding a theme later never touches this contract; adding a widget does.
 
@@ -63,11 +63,13 @@ pub enum ButtonKind { Normal, Primary, Ghost, Fix }
 pub struct Theme {
     pub id: String,
     pub name: String,
+    pub look: Look,                // Pixel or Smooth: how corners, letters, marks and icons are rendered
     pub colors: Colors,            // 31 named roles, 0x00RRGGBB
     // type
     pub body_font: Font,           // Text, List, Table, Input
     pub control_font: Font,        // Button, Menu, Tabs, labels
     pub title_font: Font,
+    pub line_h: u8,                // height of one text line
     // edges
     pub bevel: Bevel,              // how one raised or sunken box is drawn
     pub line: u8,                  // outline thickness when bevel is Flat
@@ -77,11 +79,14 @@ pub struct Theme {
     pub border: u8,                // window frame thickness
     pub window_radius: u8,
     pub shadow: u8,                // hard drop shadow offset, 0 for none
+    pub soft_shadow: SoftShadow,   // blurred shadow in colors.dark, opacity 0 for none
+    pub glass: u8,                 // percent opacity of face, menu and title over the wallpaper, 100 is solid
+    pub sheen: u8,                 // percent of white added at the top of raised controls, fading to 0
     pub title: TitleBar,
     // details
     pub primary: Primary,
     pub check: Glyph,
-    pub desktop_dither: bool,      // checkerboard of desktop and desktop_alt
+    pub wallpaper: Wallpaper,
     pub scrollbar: ScrollBar,
     // spacing in pixels
     pub control_h: u8,
@@ -90,7 +95,8 @@ pub struct Theme {
     pub gap: u8,
 }
 
-pub enum Font    { Thin, Strong, Chunky, Cell }
+pub enum Look    { Pixel, Smooth }
+pub enum Font    { Thin, Strong, Chunky, Cell, Sans, SansBold, SansMono }
 pub enum Bevel   { Flat, Thick, Boxed, Drop }
 pub enum Frame   { Line, Raised, Double }
 pub enum Primary { Outline, Ring, Fill }
@@ -101,11 +107,14 @@ pub struct TitleBar {
     pub fill: TitleFill,           // Solid or Stripes
     pub center: bool,
     pub tab: bool,                 // BeOS: only as wide as the title, sits above the frame
-    pub buttons: TitleButtons,     // Raised, Outline or Plain
+    pub buttons: TitleButtons,     // Raised, Outline, Plain or Dots
     pub left:  Vec<(WindowAction, Glyph)>,
     pub right: Vec<(WindowAction, Glyph)>,
 }
 pub enum WindowAction { Close, Minimize, Zoom }
+pub struct SoftShadow { pub blur: u8, pub y: u8, pub opacity: u8 }
+pub struct Wallpaper { pub kind: WallpaperKind, pub colors: Vec<Color> }
+pub enum WallpaperKind { Solid, Dither, Gradient, Mesh }
 pub struct ScrollBar { pub w: u8, pub dither: bool, pub arrows: bool }
 ```
 
@@ -117,12 +126,15 @@ Hover, press, focus, scroll offset and the open menu are local renderer state. T
 
 | File | What it is |
 | :-- | :-- |
-| `themes.json` | Exact values for all 11 themes. Field names are camelCase versions of the struct above |
-| `fonts.json` | Two 8x8 faces, characters 0x20 to 0xFF, 8 bytes per glyph as hex, top row first, high bit leftmost. `left_and_advance` gives `[first ink column, advance]` per glyph for each Font. The last row above the baseline is row 6 |
-| `icons.json` | The 12 icons (16x16) and the title bar and check marks (7x7) as pixel rows |
+| `themes.json` | Exact values for all 17 themes. `era` and `family` are only for the picker. Field names are camelCase versions of the struct above |
+| `fonts.json` | Two 8x8 faces, characters 0x20 to 0xFF, 8 bytes per glyph as hex, top row first, high bit leftmost. `left_and_advance` gives `[first ink column, advance]` per glyph for each Font. The last row above the baseline is row 6. `sans` has the size, file and advance widths of the three outline fonts, so layout needs no rasteriser |
+| `fonts/*.ttf` | Inter 400 and 600 and JetBrains Mono 400, Latin subset, about 60 KB each. SIL Open Font License; ship the two licence files with them |
+| `icons.json` | The 12 icons (16x16) and the title bar and check marks (7x7) as pixel rows, and the same set as polylines under `smooth` |
 | `FONT-NOTICE.txt` | Licence text that must ship with the thin face |
 | `reference/layout.js` | Size and placement rules for every widget. Port to `layout.rs` |
-| `reference/draw.js` | The shared drawer. Port to `render_softbuffer.rs`; `Pixels` is the softbuffer slice |
+| `reference/pixels.js` | The drawing surface: rectangles, round corners, shadows, glass, text, strokes, wallpaper. The only file that knows about Pixel and Smooth rendering and about scale |
+| `reference/draw.js` | The shared drawer, one function per widget |
+| `reference/smooth.js` | The five widgets Smooth themes shape differently (Checkbox, Radio, Progress, Tabs, Group) |
 | `reference/icons.js` | The 12 icons (16x16) and the small title bar and check marks (7x7) |
 | `reference/scene.js` | Sample desktop as model, view, update, plus hit testing |
 
@@ -138,5 +150,15 @@ The reference is JavaScript because the gallery page runs it. Colours are alread
 - Permission dims the whole desktop by blacking out every second pixel. Deny is the Primary button and has the focus.
 - Undo must skip states where a permission prompt was open, or undoing a delete reopens the prompt.
 - Every text and background pair in `themes.json` reaches 4.5:1. `reference/themes.mjs` checks this; port it as a unit test so new themes are checked too.
-- On screens with high pixel density, scale the whole buffer by a whole number.
+- Everything is laid out in whole logical pixels, then drawn at screen resolution. `Pixels` takes the scale: a whole number for Pixel themes; Smooth themes also accept fractions if you want them.
 - `reference/themes.mjs` is where the values are edited; it writes `themes.json`. In Rust, load `themes.json` with `include_str!` rather than writing a function per theme.
+
+## 5. Smooth themes
+
+- Corners, strokes and circles are antialiased from the distance to the shape's edge. No path library is needed.
+- Letters are the only part that needs a rasteriser. `fontdue` fits and can sit behind the `gui` feature. Cache masks by font, size, character and quarter-pixel offset, as `sansMask` does.
+- Outlines are about two thirds of a logical pixel, never less than one screen pixel.
+- Glass mixes the colour with the wallpaper at the same position, not with the windows behind. It costs nothing extra per frame.
+- Compute the wallpaper once per size and theme. Mesh colours are worked out every 8 pixels and blended between.
+- The permission window is always solid, even in a glass theme.
+- Text contrast also has to hold on glass over every wallpaper colour. `reference/themes.mjs` checks that too.
