@@ -21,8 +21,8 @@ agent sees the data and the widgets of this window, as they are now.
 
 While the agent works, the box says what it does, and **Stop** ends it. **Steps** opens the app
 [Agents](../get-started/apps.md#agents), which shows everything that it did so far. Its answer appears while it
-writes it. You can close the box and go
-on. The button in the taskbar then says *Working*. To make all agents wait, use **Pause** in [Activity](../get-started/apps.md#activity).
+writes it. You can close the box and go on. The button in the taskbar then says *Working*. To make all agents
+wait, use **Pause** in [Activity](../get-started/apps.md#activity).
 
 ### Several at once
 
