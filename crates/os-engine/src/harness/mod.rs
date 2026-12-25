@@ -10,7 +10,7 @@
 //! waits for what an app does with a message, `conversation` is what the person sees of the work,
 //! `inspect` describes windows in few words, `journal` remembers every step, and [`prompt`] is the text
 //! that teaches a model this OS. `connection` gets the brain that the person chose, and `costs`
-//! stores what its calls cost. [`brains`] and [`demo`] are brains that need no network.
+//! adds up what its calls cost and stops it at the limits. [`brains`] and [`demo`] are brains that need no network.
 //!
 //! The brain only runs on background threads, one call at a time. The agent has no way around
 //! the OS: it sends messages and commands like everybody else, as [`AGENT_NAME`], and
@@ -42,6 +42,7 @@ pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
 pub(crate) use inspect::brief;
 
+use costs::Ledger;
 use follow::Followed;
 use task::Task;
 
@@ -65,6 +66,9 @@ pub struct AgentPrompt {
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
+    /// Nobody waits for it, such as when a timer of an app asked.
+    #[serde(default)]
+    pub background: bool,
 }
 
 /// The state of the harness.
@@ -89,6 +93,8 @@ pub(crate) struct Harness {
     last_task: Option<(String, usize)>,
     /// The latest thing a person did that tier 2 has not looked at, and when it may.
     noticed: Option<(u64, EventRecord)>,
+    /// What everything cost.
+    pub ledger: Ledger,
 }
 
 impl Harness {
@@ -105,6 +111,7 @@ impl Harness {
             exchanges: VecDeque::new(),
             last_task: None,
             noticed: None,
+            ledger: Ledger::default(),
         };
         harness.set_brain(brain);
         harness

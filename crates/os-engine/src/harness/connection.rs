@@ -35,6 +35,7 @@ impl Runtime {
         if agent == self.harness.brain_number {
             self.harness.connection = match result {
                 Ok(()) => Connection::Works,
+                Err(OsError::Brain(why)) => Connection::Failed(why),
                 Err(error) => Connection::Failed(error.to_string()),
             };
             self.version += 1;

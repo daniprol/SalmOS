@@ -76,6 +76,7 @@ impl Runtime {
             changes: self.history.infos(),
             position: self.history.position(),
             settings: self.settings.clone(),
+            usage: self.harness.ledger.report.clone(),
             agent_setup: self.agent_setup(),
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
         }

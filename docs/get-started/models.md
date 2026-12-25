@@ -42,6 +42,29 @@ ollama pull qwen3
 Then choose **Your own server** in Settings, write `qwen3` as the model, and press **Connect**. The address is the
 one of Ollama. Change it for another server.
 
+## What it costs
+
+The app **Usage** shows what the agent used today and this month, for each window and each model. The money
+is an estimate: SalmOS counts the tokens that the provider reports and takes the public prices of 25 December
+2026. The bill of your provider decides. A model without a known price shows a `?`, and one on this computer
+costs nothing.
+
+**Settings**, **Agent** has three limits. An empty field means no limit.
+
+| Limit | At the start |
+| :-- | :-- |
+| Dollars a day | 5 |
+| Dollars a month | 50 |
+| Tokens a request | 1,000,000 |
+
+- From 80 % of a limit on, work that nobody waits for, such as after a timer, uses the small model.
+- At 100 % the agent stops, also in the middle of a request, and there are no more suggestions. **Go on today
+  anyway** in Usage lets it work until midnight.
+- A limit is checked before each question to the model, so the last answer can go a little over it.
+- Without a known price, only the limit for tokens counts.
+
+For the bill itself, also set a limit at your provider.
+
 ## Without a key
 
 `--brain demo` is a small demo. It understands a few sentences and answers with real changes to
@@ -65,7 +88,7 @@ cargo run --release -- --brain http
       With its tools it can also read other windows and the files in the workspace.
     - For suggestions, the small model gets the content of a window after you do something in it.
       Guests who use a shared desktop count too. This happens without a request from you. Turn it off on
-      the page **Agent**, or with `--no-suggestions`.
+      the page **Privacy**, or with `--no-suggestions`.
 
 System apps such as Files, Terminal, History and Settings are never used for suggestions.
 

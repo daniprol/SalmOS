@@ -105,7 +105,7 @@ fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
     let folder = tempfile::tempdir().unwrap();
     let (address, requests) = provider("Hello from the fake model.");
     let (address, key) = (
-        format!("submit settings address {address}"),
+        format!("submit settings field:address {address}"),
         format!("submit settings os.secret:own {KEY}"),
     );
     let text = run(
@@ -113,13 +113,13 @@ fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
         &[
             "open settings",
             "pick settings tab 1",
-            "assert No agent is connected",
+            "assert The agent can change your apps",
             "pick settings provider 4",
             &key,
-            "assert The key is kept in keys",
+            "assert Saved in keys",
             &address,
-            "submit settings large_model qwen",
-            "assert The agent is ready",
+            "submit settings field:large_model qwen",
+            "assert Ready.",
             "ask notes say hello",
             "assert Hello from the fake model.",
             "events",
@@ -136,6 +136,9 @@ fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
     assert_eq!(question.1["model"], "qwen");
     assert!(!question.1.to_string().contains(KEY), "the model must not see the key");
     assert_eq!(files_with_key(folder.path()), ["keys"]);
+
+    let text = run(&folder, &["open usage", "tree"]);
+    assert!(text.contains(r#"0 Notes | 2 | 2 k | $0.00"#), "a model here costs nothing: {text}");
 
     // After a restart nobody has to enter anything.
     run(&folder, &["ask notes again", "assert Hello from the fake model."]);

@@ -96,24 +96,26 @@ fn shows(desk: &mut Desk, text: &str) {
 #[test]
 fn a_provider_and_its_key_connect_the_agent_without_a_restart() {
     let mut desk = desk_with_choice();
-    shows(&mut desk, "No agent is connected");
+    shows(&mut desk, "The agent can change your apps");
     desk.act("settings", "provider", Interaction::Pick(1));
-    shows(&mut desk, "Something is missing");
-    shows(&mut desk, "Get a key at cloud.example/keys. It will be kept in a safe.");
+    shows(&mut desk, "Not connected yet");
+    shows(&mut desk, "Get one at cloud.example/keys. It is kept in a safe.");
 
     desk.act("settings", "os.secret:cloud", Interaction::Submit("sk-123".into()));
-    shows(&mut desk, "It is big.");
-    shows(&mut desk, "The key is kept in a safe.");
-    desk.act("settings", "large_model", Interaction::Pick(1));
-    shows(&mut desk, "It is tiny.");
+    shows(&mut desk, "Ready.");
+    shows(&mut desk, "Saved in a safe");
+    assert_eq!(desk.os.system_info().agent.as_deref(), Some("big"));
+    desk.write("settings", "field:large_model", "tiny");
+    shows(&mut desk, "Not saved yet");
+    desk.click("settings", "save");
     desk.os("os.ask", json!({ "prompt": "who are you?" }));
     assert!(desk.os.run_until_idle(PATIENCE));
     assert_eq!(desk.os.agent_status().exchanges[0].reply, "I am tiny");
 
     desk.click("settings", "forget_key");
-    shows(&mut desk, "Something is missing");
+    shows(&mut desk, "Not connected yet");
     desk.act("settings", "provider", Interaction::Pick(0));
-    shows(&mut desk, "No agent is connected");
+    shows(&mut desk, "The agent can change your apps");
     assert_eq!(desk.os.system_info().settings.agent, AgentSettings::default());
 }
 
@@ -121,19 +123,21 @@ fn a_provider_and_its_key_connect_the_agent_without_a_restart() {
 fn a_server_of_ones_own_needs_an_address_and_a_model() {
     let mut desk = desk_with_choice();
     desk.act("settings", "provider", Interaction::Pick(2));
-    desk.write("settings", "large_model", "wrong");
-    shows(&mut desk, "Something is missing");
-    desk.click("settings", "connect");
-    shows(&mut desk, "The agent can't be reached");
-    shows(&mut desk, "no such model");
+    desk.write("settings", "field:large_model", "wrong");
+    shows(&mut desk, "Not connected yet");
+    desk.click("settings", "save");
+    shows(&mut desk, "The agent can't be reached: no such model");
     let written = desk.os.system_info().settings.agent;
     assert_eq!(
         (written.address.as_str(), written.large_model.as_str()),
         ("http://localhost:1/v1", "wrong")
     );
+    desk.click("settings", "try_again");
+    assert!(desk.text("settings").contains("Connecting…"), "it tries again");
+    shows(&mut desk, "The agent can't be reached");
 
-    desk.act("settings", "large_model", Interaction::Submit(" qwen ".into()));
-    shows(&mut desk, "It is qwen.");
+    desk.act("settings", "field:large_model", Interaction::Submit(" qwen ".into()));
+    shows(&mut desk, "Ready.");
 }
 
 #[test]
@@ -141,16 +145,16 @@ fn news_about_an_old_agent_do_not_count() {
     let mut desk = desk_with_choice();
     desk.act("settings", "provider", Interaction::Pick(2));
     for model in ["wrong", "right"] {
-        desk.act("settings", "large_model", Interaction::Submit(model.into()));
+        desk.act("settings", "field:large_model", Interaction::Submit(model.into()));
     }
-    shows(&mut desk, "It is right.");
+    shows(&mut desk, "Ready.");
 }
 
 #[test]
 fn a_task_ends_when_its_agent_is_gone() {
     let mut desk = desk_with_choice();
     desk.act("settings", "provider", Interaction::Pick(2));
-    desk.act("settings", "large_model", Interaction::Submit("qwen".into()));
+    desk.act("settings", "field:large_model", Interaction::Submit("qwen".into()));
     assert!(desk.os.run_until_idle(PATIENCE));
     desk.os("os.ask", json!({ "prompt": "first" }));
     desk.os("os.ask", json!({ "prompt": "second" }));
@@ -165,7 +169,25 @@ fn a_task_ends_when_its_agent_is_gone() {
 fn an_agent_from_the_command_line_can_only_be_looked_at() {
     let mut desk = desk_with(&[], Some(Box::new(Named("claude-opus-5-6".into()))));
     open_agent_page(&mut desk);
-    shows(&mut desk, "It is claude-opus-5-6.");
+    shows(&mut desk, "claude-opus-5-6");
     shows(&mut desk, "chosen with --brain");
     assert!(desk.window("settings").find("provider").is_none());
+}
+
+#[test]
+fn limits_are_saved_together_and_must_be_numbers() {
+    let mut desk = desk_with_choice();
+    desk.write("settings", "field:daily_usd", "2.50");
+    desk.write("settings", "field:monthly_usd", "much");
+    shows(&mut desk, "`much` is not a number");
+    let save = desk.window("settings").find("save").cloned();
+    assert!(matches!(save, Some(UiNode::Button { disabled: true, .. })));
+    // Enter doesn't save half of it either.
+    desk.act("settings", "field:monthly_usd", Interaction::Submit("-1".into()));
+    assert_eq!(desk.os.system_info().settings.budget, os_core::Budget::default());
+
+    desk.act("settings", "field:monthly_usd", Interaction::Submit(String::new()));
+    let budget = desk.os.system_info().settings.budget;
+    assert_eq!((budget.daily_usd, budget.monthly_usd), (2.5, 0.0));
+    assert!(desk.window("settings").find("save").is_none(), "everything is saved");
 }

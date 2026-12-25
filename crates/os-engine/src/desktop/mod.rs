@@ -182,13 +182,23 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
-                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target })?;
+                self.ask_agent(AgentPrompt {
+                    window_id: id.clone(),
+                    prompt,
+                    target,
+                    background: false,
+                })?;
             }
             "os.fix" => {
                 let error = self.windows.find_mut(id)?.error.take();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
                 let prompt = format!("Fix this error: {error}");
-                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target: None })?;
+                self.ask_agent(AgentPrompt {
+                    window_id: id.clone(),
+                    prompt,
+                    target: None,
+                    background: false,
+                })?;
             }
             "os.cancel" => self.cancel_tasks(id),
             "os.stop" => self.stop_shells(id),

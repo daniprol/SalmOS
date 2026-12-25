@@ -180,6 +180,7 @@ impl Runtime {
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
         runtime.connect_agent();
+        runtime.look_at_date()?;
         runtime.restore_session()?;
         runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
@@ -230,6 +231,9 @@ impl Runtime {
             self.settle_and_show_errors();
         }
         self.end_old_hints();
+        if let Err(error) = self.look_at_date() {
+            self.show_error("", error.to_string());
+        }
         self.drive_agent();
         self.version != version
     }

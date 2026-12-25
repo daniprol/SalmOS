@@ -45,7 +45,7 @@ After you do something in an app, a small model may offer a next step. It appear
 ![A dotted button with the text "Count the words" and the key Tab](../images/suggestion.png)
 
 ++tab++ accepts it and ++escape++ removes it. After 20 seconds it goes away by itself. Nothing happens until you accept. To turn suggestions off,
-start with `--no-suggestions`.
+use **Settings**, **Privacy**, or start with `--no-suggestions`.
 
 ## Fix an error
 

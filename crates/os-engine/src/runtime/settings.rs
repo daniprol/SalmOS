@@ -27,10 +27,10 @@ impl Runtime {
         let key = text(message, "key")?;
         let value = message.payload.get("value").or_else(|| message.payload.get("checked"));
         let value = value.ok_or_else(|| OsError::Invalid("the message needs `value`".into()))?;
-        let before = self.settings.clone();
-        self.settings = with_setting(&before, key, value)?;
+        self.settings = with_setting(&self.settings, key, value)?;
         self.store.set_value(SETTINGS, &json!(self.settings))?;
-        if self.settings.agent != before.agent {
+        // Also when nothing is different, because the person wants to try again.
+        if key.starts_with("agent") {
             self.try_agent();
         }
         Ok(())

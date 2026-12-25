@@ -127,8 +127,11 @@ impl Runtime {
                 self.end_task(Some(format!("it was not done after {MAX_TURNS} turns")));
             }
             Wait::Nothing => {
-                if let Err(error) = self.think() {
-                    self.end_task(Some(error.to_string()));
+                let thinks = self
+                    .check_limits()
+                    .and_then(|()| self.think().map_err(|error| error.to_string()));
+                if let Err(problem) = thinks {
+                    self.end_task(Some(problem));
                 }
             }
         }
@@ -140,7 +143,7 @@ impl Runtime {
         let brain = self.harness.brain.clone();
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         let Some(task) = self.harness.tasks.front_mut() else { return Ok(()) };
-        let AgentPrompt { window_id, prompt, target } = task.prompt.clone();
+        let AgentPrompt { window_id, prompt, target, background } = task.prompt.clone();
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
             task.earlier = task.history.len();
@@ -157,7 +160,7 @@ impl Runtime {
             prompt,
             now: local_time((self.clock)())?,
             target,
-            small_model: false,
+            small_model: background && self.must_save(),
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,
@@ -172,6 +175,23 @@ impl Runtime {
             },
         );
         Ok(())
+    }
+
+    /// Whether the first task may ask the brain once more.
+    fn check_limits(&mut self) -> Result<(), String> {
+        let Some(task) = self.harness.tasks.front() else { return Ok(()) };
+        let (task_id, window_id) = (task.id.clone(), task.prompt.window_id.clone());
+        let (used, limit) = (self.tokens_of(&task_id), self.settings.budget.request_tokens);
+        let result = match self.check_budget() {
+            Ok(()) if limit > 0 && used >= limit => Err(format!(
+                "this request used {used} tokens, and the limit in Settings is {limit}"
+            )),
+            result => result,
+        };
+        if result.is_err() {
+            self.note_blocked(&window_id, &task_id);
+        }
+        result
     }
 
     /// The brain answered. The answer to a task that was cancelled is dropped.

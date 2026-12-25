@@ -45,6 +45,9 @@ impl Runtime {
         if self.jobs.pending() > 0 {
             return;
         }
+        if self.harness.noticed.is_some() && self.check_budget().is_err() {
+            self.harness.noticed = None;
+        }
         let (now, brain) = ((self.clock)(), self.harness.brain.clone());
         let Some((_, event)) = self.harness.noticed.take_if(|(due_ms, _)| *due_ms <= now) else {
             return;
