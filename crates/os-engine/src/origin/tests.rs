@@ -11,7 +11,7 @@ use crate::runtime::test_app::{SharedStore, TestDesk};
 fn writes() -> &'static str {
     by_system(
         "sh -c 'echo hi | tee page.md; mkdir site; echo hi > site/a.md'",
-        "echo hi | tee page.md; mkdir site; echo hi > site/a.md",
+        "cmd /c 'echo hi > page.md & mkdir site & echo hi > site\\a.md & echo hi'",
     )
 }
 
