@@ -119,14 +119,13 @@ fn a_site_is_known_by_its_name() {
     assert_eq!(site_of(""), None);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_file_with_a_mark_has_it_under_every_name() {
     let mut desk = TestDesk::new();
     let home = desk.folder.path().join("home");
     std::fs::create_dir(home.join("site")).unwrap();
     desk.write("site/a.md", "theirs");
-    std::os::unix::fs::symlink("site", home.join("link")).unwrap();
+    crate::effects::links::link_folder(home.join("site"), home.join("link")).unwrap();
     desk.os.mark_files(["link/a.md"]);
     for path in ["site/a.md", "link/a.md", "./site//a.md", "SITE/A.md"] {
         assert!(desk.os.foreign_file(path).is_some(), "{path}");

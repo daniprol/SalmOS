@@ -3,13 +3,17 @@
 use std::env;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+#[cfg(unix)]
+use std::process::Command;
+use std::process::{Child, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use os_core::OsError;
 use tempfile::TempDir;
 
+#[cfg(windows)]
+use super::bridge::{ENVIRONMENT, command, installed};
 use super::pipe::Pipe;
 
 /// Programs with the same engine, in the order in which they are tried.
@@ -23,13 +27,15 @@ const NAMES: [&str; 8] = [
     "microsoft-edge",
     "microsoft-edge-stable",
 ];
+#[cfg(unix)]
 const MAC_APPS: [&str; 4] = ["Chromium", "Google Chrome", "Brave Browser", "Microsoft Edge"];
 
 /// How long Chromium may take to end.
 const GOODBYE: Duration = Duration::from_secs(2);
 
 /// All that Chromium gets of our environment. API keys and other secrets stay here.
-const ENVIRONMENT: [&str; 12] = [
+#[cfg(unix)]
+const ENVIRONMENT: &[&str] = &[
     "PATH",
     "HOME",
     "LANG",
@@ -60,6 +66,7 @@ const FLAGS: [&str; 11] = [
 
 /// Chromium listens on file 3 and answers on file 4. A pipe is safer than a port, which every
 /// program on this computer could use. The shell moves our two pipes there.
+#[cfg(unix)]
 const START: &str = r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
 
 /// A Chromium that is running. When this is dropped, it has ended and its profile is deleted. The
@@ -76,9 +83,7 @@ pub fn find(program: Option<&Path>) -> Result<PathBuf, OsError> {
     let folders: Vec<PathBuf> =
         env::var_os("PATH").iter().flat_map(|path| env::split_paths(path)).collect();
     let on_path = NAMES.iter().flat_map(|name| folders.iter().map(move |it| it.join(name)));
-    let on_mac =
-        MAC_APPS.iter().map(|app| format!("/Applications/{app}.app/Contents/MacOS/{app}").into());
-    on_path.chain(on_mac).find(|path| path.is_file()).ok_or_else(|| {
+    on_path.chain(installed()).find(|path| path.is_file()).ok_or_else(|| {
         OsError::Web(
             "The browser needs Chromium or Chrome. Install one, or say where it is with --browser"
                 .into(),
@@ -86,18 +91,30 @@ pub fn find(program: Option<&Path>) -> Result<PathBuf, OsError> {
     })
 }
 
+#[cfg(unix)]
+fn installed() -> impl Iterator<Item = PathBuf> {
+    MAC_APPS.iter().map(|app| format!("/Applications/{app}.app/Contents/MacOS/{app}").into())
+}
+
+/// The start of a command for `program`. The caller adds the flags.
+#[cfg(unix)]
+fn command(program: &Path) -> std::io::Result<Command> {
+    let mut command = Command::new("sh");
+    command.args(["-c", START]).arg(program);
+    Ok(command)
+}
+
 pub fn start(program: &Path) -> Result<(Process, Pipe), OsError> {
     let failed = |error| OsError::Web(format!("can't start {}: {error}", program.display()));
     let profile = tempfile::Builder::new().prefix("salmos-browser-").tempdir().map_err(failed)?;
     let log = File::create(profile.path().join("log")).map_err(failed)?;
-    let mut child = Command::new("sh")
-        .args(["-c", START])
-        .arg(program)
+    let mut child = command(program)
+        .map_err(failed)?
         .args(FLAGS)
         .arg(format!("--user-data-dir={}", profile.path().join("profile").display()))
         .arg("about:blank")
         .env_clear()
-        .envs(ENVIRONMENT.into_iter().filter_map(|name| Some((name, env::var_os(name)?))))
+        .envs(ENVIRONMENT.iter().filter_map(|name| Some((name, env::var_os(name)?))))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(log)

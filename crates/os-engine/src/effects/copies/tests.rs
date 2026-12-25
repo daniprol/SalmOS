@@ -1,5 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
 
 fn workspace() -> (tempfile::TempDir, Workspace) {
@@ -13,6 +11,26 @@ fn swaps(change: &ChangeKind) -> (Vec<&str>, Vec<&str>) {
     (files.iter().map(|it| &*it.path).collect(), missed.iter().map(|it| &**it).collect())
 }
 
+#[cfg(unix)]
+fn make_program(path: &Path) {
+    let permissions = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    fs::set_permissions(path, permissions).unwrap();
+}
+
+#[cfg(unix)]
+fn is_program(details: &Metadata) -> bool {
+    std::os::unix::fs::PermissionsExt::mode(&details.permissions()) & 0o777 == 0o755
+}
+
+/// There the name of a file says what it is.
+#[cfg(windows)]
+fn make_program(_: &Path) {}
+
+#[cfg(windows)]
+fn is_program(_: &Metadata) -> bool {
+    true
+}
+
 #[test]
 fn everything_that_a_command_did_goes_back_and_forward() {
     let (folder, workspace) = workspace();
@@ -22,7 +40,7 @@ fn everything_that_a_command_did_goes_back_and_forward() {
     // Not a text, and a program.
     fs::write(at("photos/old/a.jpg"), [255, 0, 254]).unwrap();
     fs::write(at("tool.sh"), "echo 1").unwrap();
-    fs::set_permissions(at("tool.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    make_program(&at("tool.sh"));
     fs::write(at("same.txt"), "same").unwrap();
     fs::write(at("was-file"), "file").unwrap();
     let time = fs::metadata(at("tool.sh")).unwrap().modified().unwrap();
@@ -44,10 +62,8 @@ fn everything_that_a_command_did_goes_back_and_forward() {
         assert_eq!(fs::read(at("photos/old/a.jpg")).unwrap(), [255, 0, 254]);
         assert_eq!(fs::read_to_string(at("tool.sh")).unwrap(), "echo 1");
         let details = fs::metadata(at("tool.sh")).unwrap();
-        assert_eq!(
-            (details.permissions().mode() & 0o777, details.modified().unwrap()),
-            (0o755, time)
-        );
+        assert!(is_program(&details));
+        assert_eq!(details.modified().unwrap(), time);
         assert_eq!(fs::read_to_string(at("was-file")).unwrap(), "file");
         assert!(at("empty").is_dir());
 

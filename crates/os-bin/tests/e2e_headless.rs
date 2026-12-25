@@ -254,7 +254,10 @@ fn a_screenshot_is_a_png_of_the_right_size() {
 #[test]
 fn a_workspace_with_the_apps_or_the_data_in_it_is_refused() {
     let computer = Computer::new();
+    #[cfg(unix)]
     std::os::unix::fs::symlink(computer.path("."), computer.path("link")).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(computer.path("."), computer.path("link")).unwrap();
     for flags in [["--workspace", "."], ["--workspace", "link"], ["--workspace", ".salmos"]] {
         let output = computer.run(&flags, &["tree"]);
         assert!(!output.status.success(), "{flags:?}");

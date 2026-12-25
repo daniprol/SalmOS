@@ -6,6 +6,8 @@
 //! app does next because of a result gets no person's rights.
 
 mod copies;
+#[cfg(test)]
+pub(crate) mod links;
 mod picture;
 mod programs;
 mod reach;
@@ -29,6 +31,7 @@ use crate::search::files;
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
+pub use shell::NAME as SHELL_NAME;
 pub use workspace::Workspace;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it

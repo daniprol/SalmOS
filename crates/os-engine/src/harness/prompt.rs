@@ -4,6 +4,8 @@
 use os_core::AgentRequest;
 use serde_json::{Value, json};
 
+use crate::effects::SHELL_NAME;
+
 /// For a request that nobody typed just now.
 const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and may not be there now. \
     What needs their permission waits until they are back, so do all you can without it. Leave what \
@@ -96,7 +98,7 @@ pub fn tool_schemas() -> Value {
             "run_command",
             "Runs a shell command in the person's folder, for at most 30 seconds, after the \
              person allowed it. Returns stdout, stderr and the exit code. Use fs_ops for files.",
-            json!({ "command": text("The command for sh") }),
+            json!({ "command": text(&format!("The command for {SHELL_NAME}")) }),
             &["command"],
         ),
         tool(

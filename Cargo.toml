@@ -23,6 +23,8 @@ mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
 ignore = "0.4"
 nucleo-matcher = "0.3"
 pty-process = "0.5"
+portable-pty = "0.9"
+win32job = "2.1"
 vt100 = "0.18"
 similar = "3"
 
