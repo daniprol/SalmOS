@@ -146,6 +146,7 @@ mod tests {
             action: "Delete".into(),
             because: String::new(),
             detail: String::new(),
+            trust: String::new(),
             lasting: String::new(),
             diff: Vec::new(),
         };

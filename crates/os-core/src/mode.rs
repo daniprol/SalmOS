@@ -1,14 +1,16 @@
 //! How much the agent may do without a question, and what it has read that is not from the person.
 
 use std::fmt;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 /// Belongs to one conversation or one of its agents, never to the whole OS. Only the person at this
 /// computer changes it, with `os.mode`. `os-engine/src/permissions.rs` has the rules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
+    // The more it allows, the later it is here.
     #[default]
     Ask,
     Auto,
@@ -69,6 +71,7 @@ pub enum Source {
     },
     /// The same for a window.
     Window {
+        id: String,
         title: String,
     },
     /// What a request was about, such as the output that `| ?` passed on.
@@ -82,6 +85,21 @@ pub enum Source {
     Suggestion,
 }
 
+impl Source {
+    /// Whether somebody who trusts this one trusts the other one too. A window can change its title,
+    /// and a folder is trusted with everything in it.
+    pub fn covers(&self, other: &Source) -> bool {
+        match (self, other) {
+            (Source::Window { id, .. }, Source::Window { id: other, .. }) => id == other,
+            (Source::File { path }, Source::File { path: other }) => {
+                // Some disks don't know upper and lower case apart.
+                Path::new(&other.to_lowercase()).starts_with(path.to_lowercase())
+            }
+            _ => self == other,
+        }
+    }
+}
+
 /// In words that go after `It has read`.
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -89,7 +107,7 @@ impl fmt::Display for Source {
             Source::Page { site } => write!(f, "{}", short(site)),
             Source::Command { command } => write!(f, "the output of {}", short(command)),
             Source::File { path } => write!(f, "{}", short(path)),
-            Source::Window { title } => write!(f, "the window {}", short(title)),
+            Source::Window { title, .. } => write!(f, "the window {}", short(title)),
             Source::Input => write!(f, "what you passed on"),
             Source::Clipboard => write!(f, "what you copied"),
             Source::Guest { name } => write!(f, "the words of {}", short(name)),
@@ -125,6 +143,16 @@ mod tests {
     fn a_mode_is_one_word() {
         assert_eq!(json!(Mode::ALL), json!(["ask", "auto", "yolo"]));
         assert_eq!(Mode::default(), Mode::Ask);
+    }
+
+    #[test]
+    fn trust_covers_a_folder_and_a_window_under_any_title() {
+        let file = |path: &str| Source::File { path: path.into() };
+        assert!(file("site").covers(&file("site/a.md")) && !file("site").covers(&file("site2")));
+        let window = |id: &str, title: &str| Source::Window { id: id.into(), title: title.into() };
+        assert!(window("notes", "Notes").covers(&window("notes", "Plans")));
+        assert!(!window("notes", "Notes").covers(&window("notes-2", "Notes")));
+        assert!(!Source::Input.covers(&Source::Clipboard));
     }
 
     #[test]

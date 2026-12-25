@@ -60,11 +60,7 @@ impl Runtime {
 
     /// Whether the person agreed to this before. A yes to one text is used up by it.
     pub(crate) fn use_grant(&mut self, request: &Request) -> bool {
-        // What somebody else wrote may have changed what the agent wants since the person agreed.
-        let has_foreign = !self.foreign_for_agent(request).is_empty();
-        if !has_foreign
-            && self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant))
-        {
+        if self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant)) {
             return true;
         }
         let single = self.single_grant(request);
@@ -78,7 +74,14 @@ impl Runtime {
         self.grants.retain(|grant| grant.text.is_none() || !grant.is_for_run(run));
     }
 
-    /// A run is over, and so is what the person agreed to for it.
+    /// Something from elsewhere came into a window. The person agreed to what its code did without.
+    pub(crate) fn forget_grants_of_window(&mut self, window_id: &str) {
+        let is_its_code = |it: &Grant| matches!(it.until, Until::OtherCode(_));
+        self.grants.retain(|grant| grant.window_id != window_id || !is_its_code(grant));
+    }
+
+    /// A run is over, or has read something new that is not from the person. So is what the person
+    /// agreed to for it.
     pub(crate) fn forget_grants(&mut self, run: &str) {
         self.grants.retain(|grant| !grant.is_for_run(run));
     }

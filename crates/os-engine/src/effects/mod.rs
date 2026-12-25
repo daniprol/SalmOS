@@ -14,7 +14,9 @@ mod shell;
 mod web;
 mod workspace;
 
-use os_core::{Actor, Capability, Change, ChangeKind, Command, Message, Mode, OsError, ToolResult};
+use os_core::{
+    Actor, Capability, Change, ChangeKind, Command, Message, OsError, Source, ToolResult,
+};
 use serde_json::{Value, json};
 
 use crate::compare::compare_changes;
@@ -111,18 +113,25 @@ impl Runtime {
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
         let reach = self.workspace.reach(&request.command);
-        let verdict = check(&Attempt {
+        let mut foreign = self.foreign_for_agent(&request);
+        let attempt = Attempt {
             actor: &request.actor,
             window_id: &request.window_id,
             command: &request.command,
             capabilities,
             code_was_patched: request.code_was_patched,
             overwrites,
-            mode: Mode::Ask,
-            has_foreign: !self.foreign_for_agent(&request).is_empty(),
+            // As it is now, and not when the run began: the person can change it at any time.
+            mode: self.harness.mode_of(request.run()),
+            has_foreign: !foreign.is_empty(),
             is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
             reach,
-        });
+        };
+        let verdict = check(&attempt);
+        if check(&Attempt { has_foreign: false, ..attempt }) != Verdict::Allow {
+            // It would ask anyway, so what was read is not the reason.
+            foreign.clear();
+        }
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
             Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
@@ -147,7 +156,7 @@ impl Runtime {
                 .and_then(|()| self.check_schedule(&request.command))
                 .and_then(|()| self.check_shortcuts(&request.command))
             {
-                Ok(()) => self.ask_person(request),
+                Ok(()) => self.ask_person(request, foreign),
                 Err(error) => self.finish(request, Err(error)),
             },
             Verdict::Deny(reason) => self.finish(request, Err(OsError::Denied(reason))),
@@ -292,9 +301,19 @@ impl Runtime {
                 // An app that goes on by itself, after a timer or a result, waits for no one.
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
                 let background = from_timer || !is_from_person(&request.actor);
+                let by_person = !from_timer && request.is_for_person() == Some(true);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
-                let prompt =
-                    AgentPrompt { window_id, prompt, input, background, ..AgentPrompt::default() };
+                let mut foreign = self.foreign_for_agent(request);
+                foreign.extend(input.is_some().then_some(Source::Input));
+                let prompt = AgentPrompt {
+                    window_id,
+                    prompt,
+                    input,
+                    background,
+                    by_person,
+                    foreign,
+                    ..AgentPrompt::default()
+                };
                 self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),

@@ -41,6 +41,10 @@ const DESKTOP_MESSAGES: [&str; 14] = [
     "os.setting",
 ];
 
+/// In the look at the whole desktop. Otherwise a web page that is only open would be a part of every
+/// request.
+const LEFT_OUT: &str = "It has something that is not from the person. To read it, use inspect_ui";
+
 /// A window, or the whole desktop, as a model sees it.
 pub(super) struct Look {
     pub state: Value,
@@ -57,7 +61,10 @@ impl Runtime {
                 widgets: self
                     .windows
                     .iter()
-                    .map(|window| json!({ "id": window.id, "widgets": widgets(&*window.app) }))
+                    .map(|window| match self.foreign_in(&window.id).is_empty() {
+                        true => json!({ "id": window.id, "widgets": widgets(&*window.app) }),
+                        false => json!({ "id": window.id, "left_out": LEFT_OUT }),
+                    })
                     .collect(),
                 messages: DESKTOP_MESSAGES.map(String::from).to_vec(),
             });
@@ -101,6 +108,9 @@ impl Runtime {
         let system = self.system_info();
         let windows = system.windows.iter().zip(self.windows.iter()).map(|(info, window)| {
             let WindowInfo { id, title, focused, minimized, .. } = info;
+            // A website, or whoever wrote a file, can choose the title too.
+            let is_foreign = !self.foreign_in(id).is_empty();
+            let title = if is_foreign { &window.app_id } else { title };
             let mut description = json!({ "id": id, "title": title, "place": window.place.rect });
             for (name, value) in [("focused", focused), ("minimized", minimized)] {
                 if *value {
@@ -109,13 +119,18 @@ impl Runtime {
             }
             description
         });
+        let mut scheduled = system.schedule.clone();
+        for last in scheduled.iter_mut().filter_map(|task| task.last.as_mut()) {
+            // The app Scheduled has it. An agent wrote it, after it read who knows what.
+            last.reply = String::new();
+        }
         json!({
             "windows": windows.collect::<Vec<_>>(),
             "free_space": self.windows.area(),
             "apps": self.app_ids(),
             "theme": system.theme,
             "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
-            "scheduled": system.schedule,
+            "scheduled": scheduled,
             "shortcuts": self.describe_shortcuts(),
         })
     }
