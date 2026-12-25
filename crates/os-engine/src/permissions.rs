@@ -4,6 +4,8 @@
 use os_core::{Actor, Capability, Command};
 use serde_json::Value;
 
+use crate::runtime::schedule::changes_schedule;
+
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
 /// they get an agent's rights.
 pub const HINT_NAME: &str = "hint";
@@ -62,6 +64,8 @@ pub fn check(attempt: &Attempt) -> Verdict {
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
+        // A task runs when nobody is there, so nobody but the person decides about it.
+        Command::Send { msg_type, .. } if changes_schedule(msg_type) && !trusted => Verdict::Ask,
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
         Command::Send { window_id: target, msg_type, .. }
@@ -71,7 +75,8 @@ pub fn check(attempt: &Attempt) -> Verdict {
             match msg_type.as_str() {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
-                "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting" => Verdict::Ask,
+                "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
+                | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
@@ -97,14 +102,17 @@ pub fn is_from_person(actor: &Actor) -> bool {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions, changes settings, enters keys and types into a running program. Agents and apps can't
-/// move through the history: undoing a person's work and then changing something would make it
-/// impossible to redo. They can't give the agent work either.
+/// questions, changes settings, makes scheduled tasks, enters keys and types into a running
+/// program. Agents and apps can't move through the history: undoing a person's work and then
+/// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" | "os.setting" | "os.secret" | "os.type" => *actor == Actor::Human,
-        changes if changes_drawer(changes) => *actor == Actor::Human,
-        "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
+        // Everybody else sends it as a command, and then the person is asked.
+        _ if changes_schedule(msg_type) => *actor == Actor::Human,
+        _ if changes_drawer(msg_type) => *actor == Actor::Human,
+        "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" | "os.pause_agent"
+        | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
         "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),
@@ -352,9 +360,13 @@ mod tests {
             (send(Some("desktop"), "os.undo"), Verdict::Ask),
             (send(None, "os.travel"), Verdict::Ask),
             (send(None, "os.stop"), Verdict::Ask),
+            (send(None, "os.pause_agent"), Verdict::Ask),
+            (send(None, "os.resume_agent"), Verdict::Ask),
             (send(Some("todo"), "os.close"), Verdict::Ask),
             (send(Some("notes"), "os.close"), Verdict::Allow),
             (send(Some("desktop"), "os.theme"), Verdict::Allow),
+            (send(Some("desktop"), "os.schedule"), Verdict::Ask),
+            (send(None, "os.run_scheduled"), Verdict::Ask),
         ] {
             let original = attempt(&Actor::Human, &command);
             assert_eq!(check(&original), Verdict::Allow);

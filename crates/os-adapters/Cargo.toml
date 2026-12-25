@@ -34,6 +34,7 @@ winit = { workspace = true, optional = true }
 softbuffer = { workspace = true, optional = true }
 image.workspace = true
 hayro.workspace = true
+sysinfo.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true

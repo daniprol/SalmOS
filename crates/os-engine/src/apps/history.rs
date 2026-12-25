@@ -8,12 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use os_core::{
     Actor, App, AppState, Capability, Command, EventRecord, IconName, Message, OsError, SystemInfo,
-    TextAlign, TextStyle, UiNode,
+    UiNode,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{dim, input, page, row, send, shorten};
+use super::widgets::{dim, input, note, page, row, send, shorten, table};
 use super::{HISTORY_ID, patches_only};
 use crate::lua::{LuaHooks, local_times};
 
@@ -144,7 +144,7 @@ impl History {
             (false, 1) => "1 step".into(),
             (false, steps) => format!("{steps} steps"),
         };
-        let count = UiNode::Text { content: count, style: TextStyle::Dim, align: TextAlign::Right };
+        let count = note(count);
         let mut switch =
             UiNode::icon_button("tab", IconName::Menu, "Every event, for the curious", true);
         if let UiNode::Button { active, .. } = &mut switch {
@@ -239,22 +239,6 @@ impl History {
         if !new.is_empty() {
             self.times.extend(new.iter().copied().zip(local_times(&new).unwrap_or_default()));
         }
-    }
-}
-
-fn table(
-    id: &str,
-    headers: &[&str],
-    rows: Vec<Vec<String>>,
-    icons: Vec<IconName>,
-    selected: Option<usize>,
-) -> UiNode {
-    UiNode::Table {
-        id: id.into(),
-        headers: headers.iter().map(|header| header.to_string()).collect(),
-        rows,
-        icons,
-        selected_index: selected,
     }
 }
 

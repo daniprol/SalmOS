@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use os_core::UiNode;
+use os_core::{PictureFit, UiNode};
 use os_look::Theme;
 
 use super::diff::DiffPart;
@@ -279,6 +279,11 @@ impl<'a, 'v> Placer<'a, 'v> {
         let top = rect.y + inset_y - area.offset;
         let shown = Rect::new(rect.x, rect.y, rect.w - bar.w, rect.h).inset(edge);
         let content = Rect::new(rect.x + inset_x, top, content_w, content_h);
+        if let [photo @ UiNode::BitmapBox { fit: PictureFit::Width, .. }] = children
+            && on_page
+        {
+            self.add(photo, rect, inside, Parts::Around);
+        }
         self.add(node, rect, inside, Parts::Scroll(area));
         let surface = if on_page { Surface::Face } else { Surface::Field };
         let within = Inside { clip: shown.intersect(inside.clip), surface, ..inside };

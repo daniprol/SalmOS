@@ -11,7 +11,7 @@ use vello_cpu::peniko::ImageAlphaType;
 use vello_cpu::{PixelMetadata, Pixmap};
 
 use super::Painter;
-use crate::ui::layout::{Placed, ScreenLayout};
+use crate::ui::layout::{Parts, Placed, ScreenLayout};
 use crate::ui::rect::{Rect, centered};
 
 /// Agents can write any size. A larger picture is not drawn.
@@ -28,6 +28,7 @@ impl Painter<'_> {
     pub(super) fn photo(&mut self, placed: &Placed) {
         let Some((pixels, place, size)) = to_draw(placed, self.ui.c.scale) else { return };
         if let Some(photo) = self.photos.iter().find(|photo| photo.is(pixels, size)) {
+            self.ui.picture_edge(place.into());
             self.ui.c.stamp(place.into(), &photo.drawn, true);
         }
     }
@@ -62,7 +63,8 @@ fn whole_size(placed: &Placed) -> Option<(u32, u32)> {
 fn to_draw<'a>(placed: &'a Placed, scale: f32) -> Option<(&'a [u32], Rect, (u32, u32))> {
     let UiNode::BitmapBox { w, h, pixels, fit } = &*placed.node else { return None };
     let count = w.saturating_mul(*h);
-    if *fit == PictureFit::None || count == 0 || count > MAX_PIXELS {
+    let is_ground = matches!(placed.parts, Parts::Around);
+    if is_ground || *fit == PictureFit::None || count == 0 || count > MAX_PIXELS {
         return None;
     }
     let (frame, w, h) = (placed.rect, *w as f32, *h as f32);

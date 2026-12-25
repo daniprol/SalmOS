@@ -22,10 +22,14 @@
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
-//! | `os.cancel` | | Stops everything that the agent is doing for the window |
-//! | `os.stop` | | Stops the shell commands that the window runs. Only a person, here or remote |
+//! | `os.cancel` | `id?` | Stops everything that the agent is doing for the window, or the one request with this id |
+//! | `os.pause_agent`, `os.resume_agent` | | The agent keeps its requests, but starts nothing until it may go on. Only a person, here or remote |
+//! | `os.stop` | `id?` | Stops the shell commands that the window runs, or the one with this number. Only a person, here or remote |
 //! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the agent box, and the agent forgets its earlier steps. Only a person, here or remote |
+//! | `os.schedule` | `prompt`, `repeat`, `time`, `day?`, `id?` | Gives the agent a task for a certain time, or changes one. The fields are those of [`os_core::Plan`] |
+//! | `os.schedule_switch` | `id` or `arg`, `checked` | Turns a task on or off |
+//! | `os.unschedule`, `os.run_scheduled` | `id` or `arg` | Deletes a task, or starts it now |
 //! | `os.dismiss_error` | | Removes the error |
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
 //! | `os.import_app` | `name`, `source` | Keeps an app that the person has looked at in the drawer |
@@ -34,7 +38,8 @@
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
-//! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents.
+//! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents. The four
+//! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
 mod room;
@@ -49,8 +54,9 @@ use serde_json::Value;
 
 use crate::apps::SETTINGS_ID;
 use crate::effects::files_changed;
-use crate::harness::AgentPrompt;
+use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::permissions::{HINT_NAME, may_send};
+use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
@@ -201,6 +207,7 @@ impl Runtime {
                     target,
                     input: None,
                     background: false,
+                    scheduled: None,
                 };
                 self.ask_agent(prompt, false)?;
             }
@@ -214,11 +221,21 @@ impl Runtime {
                     target: None,
                     input: Some(error),
                     background: false,
+                    scheduled: None,
                 };
                 self.ask_agent(prompt, false)?;
             }
-            "os.cancel" => self.cancel_tasks(id),
-            "os.stop" => self.stop_programs(id),
+            "os.cancel" => match message.text("id") {
+                Some(task) => self.cancel_tasks(|it| it.id == task),
+                None => self.cancel_tasks(|it| it.prompt.window_id == *id),
+            },
+            "os.stop" => match message.text("id") {
+                Some(program) => self.stop_program(program)?,
+                None => self.stop_programs(id),
+            },
+            "os.pause_agent" => self.pause_agent(Some(BY_PERSON))?,
+            "os.resume_agent" => self.pause_agent(None)?,
+            msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,
             "os.clear_chat" => self.clear_conversation(),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),

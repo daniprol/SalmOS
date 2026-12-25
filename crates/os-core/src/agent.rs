@@ -37,6 +37,9 @@ pub struct AgentRequest {
     /// The person's date and time, such as `Friday 2026-12-25 19:30`.
     #[serde(default)]
     pub now: String,
+    /// Nobody typed this just now: it is a task for this time, and nobody may be there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub background: bool,
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,

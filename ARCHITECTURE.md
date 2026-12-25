@@ -56,6 +56,11 @@ person, agent, remote viewer, timer
   typed them into an app whose code was not patched. The same goes for all that sends something to a
   website: an address, a form, a function of the site. Only `Actor::Human` can answer. After a no, the
   window can't ask again until the person uses it. Guests see the question without its id and buttons.
+- **A scheduled task gets no rights from the clock.** `runtime/schedule.rs` gives it to the agent like
+  a typed request, and what needs a yes waits for the person. Only the person makes tasks; for everybody
+  else `os.schedule` is a question.
+- **A paused agent starts nothing.** The check is at one place, in `harness/task.rs`, before the next
+  model call or tool.
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
   `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an error.
 - **A photo or PDF is never trusted.** `salmos read-picture` reads it in a process of its own with limits

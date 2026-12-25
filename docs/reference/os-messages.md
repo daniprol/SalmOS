@@ -44,7 +44,7 @@ Only the person at this computer can send these. In a window whose code an agent
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.stop` | | Ends the shell commands that the window runs. Agents can't send it |
+| `os.stop` | `id?` | Ends the shell commands that the window runs, or the one with this id. Agents can't send it |
 | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window. A key is a name such as `enter`, `up` or `ctrl+c`. `cols` and `rows` are the size of the terminal. Only the person at this computer. It is never stored, because it can be a password |
 
 ## The agent
@@ -52,10 +52,23 @@ Only the person at this computer can send these. In a window whose code an agent
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
-| `os.cancel` | | Stops everything that the agent is doing for the window |
+| `os.cancel` | `id?` | Stops everything that the agent is doing for the window, or the one request with this id |
+| `os.pause_agent`, `os.resume_agent` | | The agent keeps its requests, but starts nothing until it may go on. Only a person, here or remote |
 | `os.fix` | | Asks the agent to repair the error of the window |
 | `os.dismiss_error` | | Removes the error |
 | `os.dismiss_ghost` | | Removes the suggestion |
+
+## Scheduled tasks
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.schedule` | `prompt`, `repeat`, `time`, `day?`, `id?` | Gives the agent a task for later. `repeat` is `once`, `hourly`, `daily`, `weekdays` or `weekly`, `time` is such as `08:30`, and `day` such as `monday`. With the `id` of a task it changes that one |
+| `os.schedule_switch` | `id`, `checked` | Turns a task on or off |
+| `os.unschedule` | `id` | Deletes a task |
+| `os.run_scheduled` | `id` | Starts a task now |
+
+The person at this computer sends these at once. For everybody else it is a permission question, and a
+timer can't send them.
 
 ## Only for a person
 

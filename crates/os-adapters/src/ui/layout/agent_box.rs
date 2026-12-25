@@ -12,7 +12,7 @@ use super::scroll::ScrollArea;
 use super::size::{Size, line_height, natural_size, text_lines};
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
-use crate::ui::agent_box::{ANSWER, BoxContent, CLOSE_ANSWER, POINT, STOP, content};
+use crate::ui::agent_box::{ANSWER, BoxContent, CLOSE_ANSWER, POINT, RESUME, STOP, content};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{BOX_INPUT, DESKTOP, ViewState};
@@ -86,11 +86,15 @@ pub fn agent_box<'a>(
         answer_rows(&mut rows, answer, inner, theme, view);
     }
     if let Some(work) = &content.work {
-        let dots = ".".repeat(1 + usize::from(view.beat) % 3);
-        let stop = UiNode::button(STOP, "Stop", ButtonKind::Plain);
+        let (dots, id, label) = if content.is_paused {
+            (String::new(), RESUME, "Continue")
+        } else {
+            (".".repeat(1 + usize::from(view.beat) % 3), STOP, "Stop")
+        };
+        let stop = UiNode::button(id, label, ButtonKind::Plain);
         let Size { w: stop_w, h } = natural_size(&stop, inner, theme);
         let text_w = inner - INDENT - stop_w - GAP;
-        let line = shorten(work, theme.body, (text_w - 16) as f32) + &*dots;
+        let line = shorten(work, theme.body, (text_w - 16) as f32) + dots.as_str();
         rows.spark(rows.y, h, false);
         let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
         rows.put(UiNode::text(line, TextStyle::Normal), text);

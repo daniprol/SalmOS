@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, work_area};
 use os_adapters::watch::watch;
-use os_adapters::{browser, picture};
+use os_adapters::{browser, gauge, picture};
 use os_core::{Actor, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
@@ -82,6 +82,7 @@ pub fn start_runtime(
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
         pictures: std::env::current_exe().ok().map(picture::connect),
+        gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
     })?;
     if runtime.events().next().is_none() {
