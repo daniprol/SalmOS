@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+mod copies;
 mod picture;
 mod programs;
 mod safe_write;
@@ -121,9 +122,12 @@ impl Runtime {
             request.command,
             Command::WriteFile { .. } | Command::DeletePath { .. } | Command::RenamePath { .. }
         );
-        let is_by_itself = request.step.as_ref().is_none_or(|step| step.from_timer)
-            || self.check_moment(&request.acting_as()).is_err();
-        changes_file && is_by_itself && self.history.keeps_future()
+        // An agent's command can change any file.
+        let is_command = matches!(request.command, Command::RunShell { .. });
+        let is_refused = self.check_moment(&request.acting_as()).is_err();
+        let is_by_itself = request.step.as_ref().is_none_or(|step| step.from_timer);
+        self.history.keeps_future()
+            && (changes_file && is_by_itself || (changes_file || is_command) && is_refused)
     }
 
     /// Runs a request that is allowed.
@@ -140,7 +144,7 @@ impl Runtime {
             }
             Command::ReadChanges { from, to } => {
                 let changes = self.history.part(*from..*to);
-                let lines = compare_changes(changes);
+                let lines = compare_changes(changes, &self.workspace);
                 Ok(Outcome {
                     msg_type: CHANGES_READ,
                     payload: json!({ "from": from, "to": to, "lines": lines }),
@@ -313,7 +317,14 @@ impl Runtime {
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
                 }
-                self.program_ended(&request);
+                let touched = self.program_ended(&request);
+                // The person went back while it ran. A new step would end what they can redo.
+                let is_too_late = self.history.keeps_future();
+                let result = result.map(|mut outcome| {
+                    let change = outcome.change.filter(|_| !is_too_late);
+                    outcome.change = change.and_then(|it| copies::without(it, &touched));
+                    outcome
+                });
                 self.finish(*request, result);
             }
             JobResult::Output { request, latest } => self.show_output(&request, &latest),

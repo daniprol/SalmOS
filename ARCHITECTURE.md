@@ -64,7 +64,9 @@ person, agent, remote viewer, timer
   places and the theme (`desktop/arranging.rs`). A person's own arranging is not. A timer right after a change of its window
   belongs to that change, so an app that saves by itself adds no steps. System apps such as Files and Settings record only
   changes to their code, so that looking around is never a step to undo. The next start still brings
-  back the open folder and the lines of the terminal. What a shell command did can't be undone.
+  back the open folder and the lines of the terminal. A shell
+  command that the person did not write gets copies of the workspace's files first (`effects/copies.rs`),
+  so the files that it changed are one step too. What the person's own commands did is not in the history.
 - **A program gets the keys and nobody else.** Each command in the terminal has a PTY of its own
   (`effects/shell`). `os.type` goes from the keyboard to the program, only for `Actor::Human`, and
   never on the event bus. The live output is not stored either, only what `shell_done` has.

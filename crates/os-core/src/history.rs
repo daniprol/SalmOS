@@ -38,6 +38,14 @@ pub enum ChangeKind {
     FileTrashed { path: String, trash_path: String },
     /// A file or folder got another path.
     FileRenamed { path: String, new_path: String },
+    /// A shell command changed files. `missed` are those that were too large for a copy. The folders
+    /// are those that it made and removed.
+    FilesChanged {
+        files: Vec<FileSwap>,
+        missed: Vec<String>,
+        made_folders: Vec<String>,
+        gone_folders: Vec<String>,
+    },
     /// A window was closed, with everything in it and the timers that it was waiting for.
     WindowClosed { window: SavedWindow, timers: Vec<Timer> },
     /// An agent opened a window. While this is undone, it holds the window as it was at the end.
@@ -46,6 +54,23 @@ pub enum ChangeKind {
     WindowPlaced { before: Place, after: Place },
     /// An agent chose another theme.
     ThemeChanged { before: String, after: String },
+}
+
+/// A file before and after a command. `None` when it did not exist.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FileSwap {
+    pub path: String,
+    pub before: Option<FileVersion>,
+    pub after: Option<FileVersion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FileVersion {
+    pub size: u64,
+    /// In nanoseconds since 1970. Together with the size it tells whether a file is still the same.
+    pub modified: u64,
+    /// The place in the trash where the file is while this version is not in use.
+    pub kept: String,
 }
 
 /// All that it takes to open a window again exactly as it was.

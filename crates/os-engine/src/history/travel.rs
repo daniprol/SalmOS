@@ -94,7 +94,10 @@ impl Runtime {
                 self.change_theme_back(&from, to);
                 Ok(())
             }
-            file_change => self.workspace.apply(&file_change, back),
+            file_change => {
+                self.touch(&file_change);
+                self.workspace.apply(&file_change, back)
+            }
         }
     }
 
@@ -129,7 +132,11 @@ impl Runtime {
     ) -> Result<(), OsError> {
         let seq = request.step.as_ref().map_or(self.last_seq(), |step| step.seq);
         let label = file_label(&kind);
-        self.record(seq, &request.acting_as(), &request.window_id, label, kind)
+        self.touch(&kind);
+        // The person allowed it, but it is still the agent's work.
+        let agent = request.step.as_ref().filter(|_| request.ticket.is_some());
+        let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
+        self.record(seq, &actor, &request.window_id, label, kind)
     }
 
     /// Refuses a change by an agent that would end the undone future.

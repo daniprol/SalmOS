@@ -4,9 +4,10 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use os_core::{Actor, Command, Message, OsError, ShellMode};
+use os_core::{Actor, ChangeKind, Command, Message, OsError, ShellMode};
 use serde_json::json;
 
+use super::copies::{self, Copies};
 use super::shell::{Handle, Screen, Shell, Typed};
 use super::{Outcome, Request};
 use crate::jobs::JobResult;
@@ -24,6 +25,8 @@ pub(crate) const SHELL_OUTPUT: &str = "shell_output";
 pub(crate) struct Program {
     pub request: Request,
     handle: Handle,
+    /// The files that others changed while it runs.
+    touched: Vec<String>,
 }
 
 /// The newest picture of a program's terminal. When the OS is busy, it skips the older ones.
@@ -60,12 +63,17 @@ impl Runtime {
         };
         let folder = self.workspace.root().to_path_buf();
         let shell = Shell::new();
-        self.programs.push(Program { request: request.clone(), handle: shell.handle() });
+        self.programs.push(Program {
+            request: request.clone(),
+            handle: shell.handle(),
+            touched: Vec::new(),
+        });
         let has_limit = ask_first || mode == ShellMode::Quick;
         let limit = if has_limit { TIME_LIMIT } else { NO_LIMIT };
         let (report, latest) = (self.jobs.reporter(), Latest::default());
         let shown = Box::new(request.clone());
         self.run_in_background(request, move || {
+            let copies = ask_first.then(|| Copies::new(&folder)).flatten();
             let done = match mode {
                 ShellMode::Quick | ShellMode::Piped => shell.run(&command, &folder, limit),
                 ShellMode::Terminal { cols, rows } => {
@@ -82,7 +90,7 @@ impl Runtime {
                 msg_type: "shell_done",
                 payload,
                 files_changed: true,
-                ..Outcome::default()
+                change: copies.and_then(Copies::finish),
             })
         });
     }
@@ -97,9 +105,16 @@ impl Runtime {
         }
     }
 
-    pub(super) fn program_ended(&mut self, request: &Request) {
-        if let Some(index) = self.programs.iter().position(|it| it.request == *request) {
-            self.programs.swap_remove(index);
+    /// Returns the files that others changed while it ran.
+    pub(super) fn program_ended(&mut self, request: &Request) -> Vec<String> {
+        let index = self.programs.iter().position(|it| it.request == *request);
+        index.map(|index| self.programs.swap_remove(index).touched).unwrap_or_default()
+    }
+
+    /// Something else than a command changed files.
+    pub(crate) fn touch(&mut self, change: &ChangeKind) {
+        for program in &mut self.programs {
+            program.touched.extend(copies::paths(change).into_iter().cloned());
         }
     }
 

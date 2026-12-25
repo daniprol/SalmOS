@@ -8,6 +8,7 @@ in whichever window.
 - Changes to the model of an app: typing, a new task, a pressed button.
 - Changes to the code of an app, made by an agent.
 - Files that were written, renamed or deleted.
+- Files in the workspace that a command of the agent changed.
 - Windows that were closed. Undo opens them again with everything in them: unsaved text, changes by
   the agent, and also a whole app that the agent made.
 - What an agent arranged on the desktop: a window that it opened, moved, resized or hid, and a new
@@ -21,7 +22,7 @@ The history keeps the last 1000 changes, more or less.
 
 ## What is not in it
 
-- What a shell command did.
+- What your own commands in Terminal did, and whatever a command did outside the workspace.
 - Windows that you open or move yourself, and a theme that you choose.
 - What you look at in the built-in apps Files, Terminal, History and Settings, such as the chosen
   folder. Changes to their code are in the history.
@@ -41,6 +42,24 @@ The two arrows in the taskbar undo and redo one step. Rest the mouse on one to r
 
 After the agent changed texts, data or the code of an app, its answer has the button **Show changes**
 beside **Undo**. It opens History with the changes of this request.
+
+## Files that a command changed
+
+When you allow a command that you did not write yourself, SalmOS first copies the files of the workspace
+to `.trash`. Afterwards it keeps the copies of the files that the command changed or deleted. All of them
+are one step in the history, such as *A command changed 3 files*. This works for every kind of file, also for photos.
+
+It has limits:
+
+- Files over 50 MB have no copy. If the workspace has more than 200 MB, the smallest files get theirs
+  first. The step names the changed files that undo can't bring back.
+- With more than 100,000 files and folders in the workspace, nothing is copied, and the history has no
+  step for the command.
+- If you go back in the history while the command runs, it gets no step either, so that you can still redo.
+- Links, and files outside the workspace, are not covered. Neither is anything that a command did
+  elsewhere, for example on the network.
+
+A workspace with 20,000 small files makes a command about half a second slower.
 
 ## When undo refuses
 

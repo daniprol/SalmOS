@@ -1,0 +1,119 @@
+use std::os::unix::fs::PermissionsExt;
+
+use super::*;
+
+fn workspace() -> (tempfile::TempDir, Workspace) {
+    let folder = tempfile::tempdir().unwrap();
+    let workspace = Workspace::open(folder.path()).unwrap();
+    (folder, workspace)
+}
+
+fn swaps(change: &ChangeKind) -> (Vec<&str>, Vec<&str>) {
+    let ChangeKind::FilesChanged { files, missed, .. } = change else { panic!("{change:?}") };
+    (files.iter().map(|it| &*it.path).collect(), missed.iter().map(|it| &**it).collect())
+}
+
+#[test]
+fn everything_that_a_command_did_goes_back_and_forward() {
+    let (folder, workspace) = workspace();
+    let at = |path: &str| folder.path().join(path);
+    fs::create_dir_all(at("photos/old")).unwrap();
+    fs::create_dir(at("empty")).unwrap();
+    // Not a text, and a program.
+    fs::write(at("photos/old/a.jpg"), [255, 0, 254]).unwrap();
+    fs::write(at("tool.sh"), "echo 1").unwrap();
+    fs::set_permissions(at("tool.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(at("same.txt"), "same").unwrap();
+    fs::write(at("was-file"), "file").unwrap();
+    let time = fs::metadata(at("tool.sh")).unwrap().modified().unwrap();
+
+    let copies = Copies::new(folder.path()).unwrap();
+    fs::remove_dir_all(at("photos")).unwrap();
+    fs::remove_dir(at("empty")).unwrap();
+    // As long as before, and maybe at the same time.
+    fs::write(at("tool.sh"), "echo 2").unwrap();
+    fs::remove_file(at("was-file")).unwrap();
+    fs::create_dir_all(at("was-file/deep")).unwrap();
+    fs::write(at("was-file/deep/new.txt"), "new").unwrap();
+    let change = copies.finish().unwrap();
+    let paths = ["photos/old/a.jpg", "tool.sh", "was-file", "was-file/deep/new.txt"];
+    assert_eq!(swaps(&change), (paths.to_vec(), vec![]));
+
+    for _ in 0..2 {
+        workspace.apply(&change, true).unwrap();
+        assert_eq!(fs::read(at("photos/old/a.jpg")).unwrap(), [255, 0, 254]);
+        assert_eq!(fs::read_to_string(at("tool.sh")).unwrap(), "echo 1");
+        let details = fs::metadata(at("tool.sh")).unwrap();
+        assert_eq!(
+            (details.permissions().mode() & 0o777, details.modified().unwrap()),
+            (0o755, time)
+        );
+        assert_eq!(fs::read_to_string(at("was-file")).unwrap(), "file");
+        assert!(at("empty").is_dir());
+
+        workspace.apply(&change, false).unwrap();
+        assert_eq!(fs::read_to_string(at("tool.sh")).unwrap(), "echo 2");
+        assert_eq!(fs::read_to_string(at("was-file/deep/new.txt")).unwrap(), "new");
+        assert!(!at("photos").exists() && !at("empty").exists());
+    }
+}
+
+#[test]
+fn a_command_that_changed_nothing_leaves_nothing() {
+    let (folder, _) = workspace();
+    fs::write(folder.path().join("a.txt"), "a").unwrap();
+    assert_eq!(Copies::new(folder.path()).unwrap().finish(), None);
+    assert_eq!(fs::read_dir(folder.path().join(TRASH)).unwrap().count(), 0);
+
+    // A crash while a command runs.
+    Copies::new(folder.path()).unwrap();
+    assert_eq!(fs::read_dir(folder.path().join(TRASH)).unwrap().count(), 1);
+    Workspace::open(folder.path()).unwrap();
+    assert_eq!(fs::read_dir(folder.path().join(TRASH)).unwrap().count(), 0);
+}
+
+#[test]
+fn undo_leaves_newer_work_alone() {
+    let (folder, workspace) = workspace();
+    let at = |path: &str| folder.path().join(path);
+    fs::write(at("a.txt"), "one").unwrap();
+    fs::write(at("b.txt"), "one").unwrap();
+    let copies = Copies::new(folder.path()).unwrap();
+    fs::write(at("a.txt"), "two!").unwrap();
+    fs::write(at("b.txt"), "two!").unwrap();
+    let change = copies.finish().unwrap();
+    fs::write(at("b.txt"), "my own").unwrap();
+    assert!(workspace.apply(&change, true).is_err());
+    assert_eq!(fs::read_to_string(at("a.txt")).unwrap(), "two!", "all files or none");
+    assert_eq!(fs::read_to_string(at("b.txt")).unwrap(), "my own");
+}
+
+#[test]
+fn a_file_without_a_copy_is_named() {
+    let (folder, workspace) = workspace();
+    let at = |path: &str| folder.path().join(path);
+    File::create(at("film.mp4")).unwrap().set_len(MAX_FILE_BYTES + 1).unwrap();
+    fs::write(at("a.txt"), "one").unwrap();
+    let copies = Copies::new(folder.path()).unwrap();
+    fs::remove_file(at("film.mp4")).unwrap();
+    fs::remove_file(at("a.txt")).unwrap();
+    let change = copies.finish().unwrap();
+    assert_eq!(swaps(&change), (vec!["a.txt"], vec!["film.mp4"]));
+    let error = workspace.apply(&change, true).unwrap_err().to_string();
+    assert!(error.contains("no copy of film.mp4"), "{error}");
+    assert_eq!(fs::read_to_string(at("a.txt")).unwrap(), "one");
+}
+
+#[test]
+fn what_others_changed_meanwhile_is_not_part_of_the_command() {
+    let (folder, _) = workspace();
+    let at = |path: &str| folder.path().join(path);
+    let copies = Copies::new(folder.path()).unwrap();
+    fs::create_dir(at("notes")).unwrap();
+    fs::write(at("notes/mine.txt"), "x").unwrap();
+    fs::write(at("a.txt"), "x").unwrap();
+    let change = copies.finish().unwrap();
+    let rest = without(change.clone(), &["notes".into()]).unwrap();
+    assert_eq!(swaps(&rest).0, ["a.txt"]);
+    assert_eq!(without(change, &["notes".into(), "a.txt".into()]), None);
+}
