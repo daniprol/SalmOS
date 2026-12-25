@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 /// Of something with more sources than this, nobody needs all the names. Then it is a source itself.
 const MAX_SOURCES: usize = 4;
+/// Folders with what an installation gets, or what is built from it.
+pub const PACKAGES: [&str; 4] = [".venv", "node_modules", "target", "vendor"];
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Marks {
@@ -34,7 +36,6 @@ impl Marks {
     /// The same for everything in a folder. Installed packages don't count, because nobody means them
     /// when they look at the folder around them.
     pub fn around(&self, path: &str) -> Vec<Source> {
-        const PACKAGES: [&str; 4] = [".venv", "node_modules", "target", "vendor"];
         let folder = plain(path);
         let is_package = |mark: &str| mark.split('/').any(|name| PACKAGES.contains(&name));
         let is_in = |mark: &str| Path::new(mark).starts_with(&folder) && !is_package(mark);

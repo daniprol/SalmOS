@@ -1,6 +1,7 @@
 //! How much the agent may do without a question, and what it has read that is not from the person.
 
 use std::fmt;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -58,34 +59,45 @@ pub const YOLO_WARNING: [&str; 4] = [
 #[serde(tag = "from", rename_all = "snake_case")]
 pub enum Source {
     /// A website, such as `a.example`.
-    Page {
-        site: String,
-    },
+    Page { site: String },
     /// The output of a command that may have used the network, or that nobody knows.
-    Command {
-        command: String,
-    },
+    Command { command: String },
     /// A file that such content went into.
-    File {
-        path: String,
-    },
+    File { path: String },
     /// The same for a window.
-    Window {
-        id: String,
-        title: String,
+    Window { id: String, title: String },
+    /// What a request was about, such as the output that `| ?` passed on. The next three have a
+    /// number for their text, because trust in one text is not trust in the next one.
+    Input {
+        #[serde(default)]
+        text: u64,
     },
-    /// What a request was about, such as the output that `| ?` passed on.
-    Input,
-    Clipboard,
+    Clipboard {
+        #[serde(default)]
+        text: u64,
+    },
     /// Somebody at another computer.
-    Guest {
-        name: String,
-    },
+    Guest { name: String },
     /// The agent's own suggestion that the person accepted. They saw only its label.
-    Suggestion,
+    Suggestion {
+        #[serde(default)]
+        text: u64,
+    },
 }
 
 impl Source {
+    pub fn input(text: &str) -> Source {
+        Source::Input { text: number_of(text) }
+    }
+
+    pub fn clipboard(text: &str) -> Source {
+        Source::Clipboard { text: number_of(text) }
+    }
+
+    pub fn suggestion(text: &str) -> Source {
+        Source::Suggestion { text: number_of(text) }
+    }
+
     /// Whether somebody who trusts this one trusts the other one too. A window can change its title,
     /// and a folder is trusted with everything in it.
     pub fn covers(&self, other: &Source) -> bool {
@@ -100,6 +112,12 @@ impl Source {
     }
 }
 
+fn number_of(text: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
+}
+
 /// In words that go after `It has read`.
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -108,10 +126,10 @@ impl fmt::Display for Source {
             Source::Command { command } => write!(f, "the output of {}", short(command)),
             Source::File { path } => write!(f, "{}", short(path)),
             Source::Window { title, .. } => write!(f, "the window {}", short(title)),
-            Source::Input => write!(f, "what you passed on"),
-            Source::Clipboard => write!(f, "what you copied"),
+            Source::Input { .. } => write!(f, "what you passed on"),
+            Source::Clipboard { .. } => write!(f, "what you copied"),
             Source::Guest { name } => write!(f, "the words of {}", short(name)),
-            Source::Suggestion => write!(f, "a suggestion"),
+            Source::Suggestion { .. } => write!(f, "a suggestion"),
         }
     }
 }
@@ -152,7 +170,9 @@ mod tests {
         let window = |id: &str, title: &str| Source::Window { id: id.into(), title: title.into() };
         assert!(window("notes", "Notes").covers(&window("notes", "Plans")));
         assert!(!window("notes", "Notes").covers(&window("notes-2", "Notes")));
-        assert!(!Source::Input.covers(&Source::Clipboard));
+        assert!(Source::input("a").covers(&Source::input("a")));
+        assert!(!Source::input("a").covers(&Source::input("b")));
+        assert!(!Source::input("a").covers(&Source::clipboard("a")));
     }
 
     #[test]

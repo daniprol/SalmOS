@@ -47,8 +47,9 @@ impl Runtime {
     pub(super) fn finish_step(&mut self, step: JournalStep, mut result: ToolResult) {
         let (id, call) = (step.task_id.clone(), step.call.clone());
         let read = self.foreign_from(&call, &mut result);
-        if result.ok {
-            self.spread(&id, &call, &result);
+        if read.iter().any(|source| !self.harness.trusts(Some(&id), source)) {
+            // The person agreed before the agent read this, and it may want something else now.
+            self.forget_grants(&id);
         }
         self.learn(&id, read);
         result.output = shorten_output(&result.output);

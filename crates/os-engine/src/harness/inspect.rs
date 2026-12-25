@@ -1,7 +1,7 @@
 //! Describes windows to a model in as few words as possible: without defaults, without the
 //! parts that the OS adds, and without endless lists and texts.
 
-use os_core::{App, OsError, WindowInfo};
+use os_core::{App, OsError, Outcome, WindowInfo};
 use serde_json::{Map, Value, json};
 
 use super::cut;
@@ -61,15 +61,25 @@ impl Runtime {
                 widgets: self
                     .windows
                     .iter()
-                    .map(|window| match self.foreign_in(&window.id).is_empty() {
-                        true => json!({ "id": window.id, "widgets": widgets(&*window.app) }),
-                        false => json!({ "id": window.id, "left_out": LEFT_OUT }),
+                    .map(|window| match self.private_in(&window.id) {
+                        Some(it) => json!({ "id": window.id, "left_out": private_note(it) }),
+                        None if !self.foreign_in(&window.id).is_empty() => {
+                            json!({ "id": window.id, "left_out": LEFT_OUT })
+                        }
+                        None => json!({ "id": window.id, "widgets": widgets(&*window.app) }),
                     })
                     .collect(),
                 messages: DESKTOP_MESSAGES.map(String::from).to_vec(),
             });
         }
         let app = self.app(window_id).ok_or_else(|| OsError::UnknownWindow(window_id.into()))?;
+        if let Some(private) = self.private_in(window_id) {
+            return Ok(Look {
+                state: json!({ "left_out": private_note(private) }),
+                widgets: json!([]),
+                messages: app.available_messages(),
+            });
+        }
         Ok(Look {
             state: shorten(&app.state_json(), STATE),
             widgets: widgets(app),
@@ -123,6 +133,9 @@ impl Runtime {
         for last in scheduled.iter_mut().filter_map(|task| task.last.as_mut()) {
             // The app Scheduled has it. An agent wrote it, after it read who knows what.
             last.reply = String::new();
+            if let Outcome::Failed(problem) = &mut last.outcome {
+                *problem = String::new();
+            }
         }
         json!({
             "windows": windows.collect::<Vec<_>>(),
@@ -134,6 +147,14 @@ impl Runtime {
             "shortcuts": self.describe_shortcuts(),
         })
     }
+}
+
+/// Instead of a window with something private.
+pub(super) fn private_note(private: &str) -> String {
+    format!(
+        "this window shows something private: {private}. Only the person can see it. If you need a \
+         file, read it with fs_ops, and they are asked"
+    )
 }
 
 fn widgets(app: &dyn App) -> Value {

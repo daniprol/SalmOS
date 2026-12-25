@@ -113,7 +113,7 @@ impl Runtime {
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
         let reach = self.workspace.reach(&request.command);
-        let mut foreign = self.foreign_for_agent(&request);
+        let foreign = self.foreign_for_agent(&request);
         let attempt = Attempt {
             actor: &request.actor,
             window_id: &request.window_id,
@@ -128,10 +128,7 @@ impl Runtime {
             reach,
         };
         let verdict = check(&attempt);
-        if check(&Attempt { has_foreign: false, ..attempt }) != Verdict::Allow {
-            // It would ask anyway, so what was read is not the reason.
-            foreign.clear();
-        }
+        let is_reason = check(&Attempt { has_foreign: false, ..attempt }) == Verdict::Allow;
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
             Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
@@ -156,7 +153,7 @@ impl Runtime {
                 .and_then(|()| self.check_schedule(&request.command))
                 .and_then(|()| self.check_shortcuts(&request.command))
             {
-                Ok(()) => self.ask_person(request, foreign),
+                Ok(()) => self.ask_person(request, foreign, is_reason),
                 Err(error) => self.finish(request, Err(error)),
             },
             Verdict::Deny(reason) => self.finish(request, Err(OsError::Denied(reason))),
@@ -194,6 +191,7 @@ impl Runtime {
                 let changes = self.history.part(*from..*to).iter();
                 let is_wanted = |change: &&Change| run.is_none() || change.run == *run;
                 let changes: Vec<Change> = changes.filter(is_wanted).cloned().collect();
+                let changes = self.without_private(&request, changes);
                 let lines = compare_changes(&changes, &self.workspace);
                 Ok(Outcome {
                     msg_type: CHANGES_READ,
@@ -275,25 +273,25 @@ impl Runtime {
     fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
         let window_id = &request.window_id;
         match request.command.clone() {
-            Command::Send { window_id: target, msg_type, payload } => {
+            Command::Send { window_id: target, msg_type, mut payload } => {
                 let target = target.unwrap_or_else(|| window_id.clone());
                 self.check_target(&target, &msg_type)?;
+                self.mark_target(request, &target, &msg_type, &mut payload);
                 let message = Message::new(request.acting_as(), target, msg_type, payload);
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
-                self.mark_target(request, &message.window_id, &message.payload);
                 let action = Origin::Action(request.run().map(String::from));
                 self.enqueue(message, if from_timer { Origin::Timer } else { action });
             }
-            Command::Schedule { delay_ms, msg_type, payload } => {
+            Command::Schedule { delay_ms, msg_type, mut payload } => {
                 self.check_target(window_id, &msg_type)?;
                 if self.store.timers_of(window_id)?.len() >= MAX_TIMERS {
                     let text = format!("`{window_id}` waits for {MAX_TIMERS} timers already");
                     return Err(OsError::Invalid(text));
                 }
                 let due_ms = (self.clock)().saturating_add(delay_ms);
+                self.mark_target(request, window_id, &msg_type, &mut payload);
                 let message =
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
-                self.mark_target(request, window_id, &message.payload);
                 self.store.add_timer(due_ms, &message)?;
             }
             Command::AskAgent { prompt, input } => {
@@ -304,7 +302,7 @@ impl Runtime {
                 let by_person = !from_timer && request.is_for_person() == Some(true);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
                 let mut foreign = self.foreign_for_agent(request);
-                foreign.extend(input.is_some().then_some(Source::Input));
+                foreign.extend(input.as_deref().map(Source::input));
                 let prompt = AgentPrompt {
                     window_id,
                     prompt,
@@ -403,6 +401,10 @@ impl Runtime {
                     self.running.swap_remove(index);
                 }
                 let touched = self.program_ended(&request);
+                // Before some of it is left out of the history: the files are there all the same.
+                if let Ok(Outcome { change: Some(change), .. }) = &result {
+                    self.mark_changed_files(&request, change);
+                }
                 // The person went back while it ran. A new step would end what they can redo.
                 let is_too_late = self.history.keeps_future();
                 let result = result.map(|mut outcome| {

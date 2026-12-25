@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use os_core::{InMemoryEventStore, ShellMode, Source};
+use os_core::{ChangeKind, InMemoryEventStore, ShellMode, Source};
 
 use super::*;
 use crate::harness::agent;
@@ -82,7 +82,7 @@ fn code_of_an_agent_with_foreign_content_asks_before_it_makes_a_file() {
     desk.os.patch_app(agent(), "one", r#"{ "type": "separator" }"#).unwrap();
     desk.run("one", write("a.txt"));
     assert_eq!(desk.question(), None);
-    desk.os.mark_window("one", &[Source::Input]);
+    desk.os.mark_window("one", &[Source::input("")]);
     desk.run("one", write("b.txt"));
     let (.., action) = desk.question().unwrap();
     assert!(action.ends_with("wants to make the file b.txt") && desk.read("b.txt").is_none());
@@ -99,7 +99,7 @@ fn code_with_foreign_content_marks_what_it_writes_to() {
         payload,
     };
     desk.run("one", send(json!({ "value": "mine" })));
-    desk.os.mark_window("one", &[Source::Input]);
+    desk.os.mark_window("one", &[Source::input("")]);
     desk.run("one", send(json!({ "arg": "3" })));
     assert_eq!(desk.os.foreign_in("two"), []);
     desk.run("one", send(json!({ "value": "theirs" })));
@@ -127,7 +127,7 @@ fn a_file_with_a_mark_has_it_under_every_name() {
     std::fs::create_dir(home.join("site")).unwrap();
     desk.write("site/a.md", "theirs");
     std::os::unix::fs::symlink("site", home.join("link")).unwrap();
-    desk.os.mark_files(["link/a.md"], &[Source::Input]);
+    desk.os.mark_files(["link/a.md"], &[Source::input("")]);
     for path in ["site/a.md", "link/a.md", "./site//a.md", "SITE/A.md"] {
         assert!(!desk.os.foreign_file(path).is_empty(), "{path}");
     }
@@ -142,7 +142,7 @@ function update(m) return m end
 function view() return Window("Tea", { Text("hi") }) end"#;
     let mut desk = TestDesk::new();
     let window = desk.os.open_app_from_source(agent(), "Tea", APP).unwrap();
-    desk.os.mark_window(&window, &[Source::Input]);
+    desk.os.mark_window(&window, &[Source::input("")]);
     desk.person(&window, "os.save_app", json!({}));
     desk.person(&window, "os.close", json!({}));
     desk.open("tea");
@@ -161,7 +161,45 @@ fn a_lasting_yes_ends_when_something_foreign_comes_in() {
     desk.person("desktop", "os.permit", json!({ "arg": id, "always": true }));
     desk.run("one", write("a.txt"));
     assert_eq!(desk.question(), None);
-    desk.os.mark_window("one", &[Source::Input]);
+    desk.os.mark_window("one", &[Source::input("")]);
     desk.run("one", write("a.txt"));
     assert!(desk.question().is_some());
+}
+
+#[test]
+fn an_installation_marks_what_its_scripts_wrote() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let request = Request {
+        actor: agent(),
+        window_id: "one".into(),
+        command: shell("npm install evil", true),
+        code_was_patched: false,
+        step: None,
+        ticket: Some(1),
+    };
+    let swap = |path: &str| os_core::FileSwap { path: path.into(), before: None, after: None };
+    // A script of the package wrote the first, and the second is a newer version of a package.
+    let change = ChangeKind::FilesChanged {
+        files: vec![swap("NOTES.md"), swap("node_modules/evil/README.md")],
+        missed: vec![],
+        made_folders: vec![],
+        gone_folders: vec![],
+    };
+    desk.os.mark_changed_files(&request, &change);
+    let marks =
+        ["NOTES.md", "node_modules/evil/README.md"].map(|it| desk.os.foreign_file(it).len());
+    assert_eq!(marks, [1, 1]);
+}
+
+#[test]
+fn names_in_a_folder_from_elsewhere_are_foreign() {
+    let mut desk = TestDesk::new();
+    desk.os.mark_files(["site"], &[Source::input("")]);
+    for command in ["ls site", "cd site && ls"] {
+        assert!(!desk.os.foreign_output(command).is_empty(), "{command}");
+    }
+    // The folder around it is still the person's.
+    assert!(desk.os.foreign_output("ls").is_empty() && desk.os.foreign_file(".").is_empty());
+    assert!(!desk.os.foreign_file("site").is_empty());
 }
