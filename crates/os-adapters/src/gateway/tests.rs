@@ -1,4 +1,4 @@
-use os_core::{Actor, Message};
+use os_core::{Actor, Message, Mode};
 
 use super::*;
 
@@ -27,6 +27,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         prompt: "Add a counter".into(),
         now: String::new(),
         background: false,
+        mode: Mode::default(),
         target: None,
         small_model: false,
         input: None,

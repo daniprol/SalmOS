@@ -199,7 +199,7 @@ fn trace_error(path: &Path, error: impl ToString) -> OsError {
 
 #[cfg(test)]
 mod tests {
-    use os_core::{Actor, Message};
+    use os_core::{Actor, Message, Mode};
 
     use super::*;
 
@@ -210,6 +210,7 @@ mod tests {
             prompt: "help".into(),
             now: String::new(),
             background: false,
+            mode: Mode::default(),
             target: None,
             small_model: false,
             input: None,

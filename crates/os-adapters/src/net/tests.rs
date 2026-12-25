@@ -249,6 +249,7 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
             id: id.into(),
             actor: "agent:salmos".into(),
             action: "The agent wants to delete a.txt".into(),
+            because: String::new(),
             detail: String::new(),
             lasting: String::new(),
             diff: Vec::new(),

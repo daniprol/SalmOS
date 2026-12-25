@@ -295,6 +295,9 @@ pub enum UiNode {
         actor: String,
         /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
+        /// Why it asks although its mode is Auto or YOLO, in a sentence. Usually empty.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        because: String,
         detail: String,
         /// The third answer, such as `Always for this file`: `os.permit` with `"always": true`.
         /// Empty when a yes only counts once.
@@ -767,6 +770,7 @@ mod tests {
             id: "p".into(),
             actor: "human".into(),
             action: "Delete".into(),
+            because: String::new(),
             detail: String::new(),
             lasting: String::new(),
             diff: Vec::new(),
