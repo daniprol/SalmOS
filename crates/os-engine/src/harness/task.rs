@@ -11,8 +11,9 @@
 
 use std::collections::VecDeque;
 
+use os_core::agent::FsOp;
 use os_core::ui::Outcome;
-use os_core::{AgentRequest, JournalStep, OsError, ToolCall, ToolResult};
+use os_core::{AgentRequest, Command, JournalStep, OsError, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::tools::Ran;
@@ -203,6 +204,7 @@ impl Runtime {
 
     /// The brain answered. The answer to a task that was cancelled is dropped.
     pub(crate) fn take_answer(&mut self, task_id: &str, answer: Result<Vec<ToolCall>, OsError>) {
+        self.forget_single_grants();
         let task = self.harness.tasks.front_mut().filter(|task| task.id == task_id);
         let Some(task) = task else { return };
         task.waiting_for = Wait::Nothing;
@@ -341,6 +343,17 @@ impl Runtime {
     /// The id of the task that the agent works on.
     pub(crate) fn current_task(&self) -> Option<String> {
         self.harness.tasks.front().map(|task| task.id.clone())
+    }
+
+    /// The files that the agent writes next, before it does anything else.
+    pub(crate) fn next_file_writes(&self) -> Vec<Command> {
+        let mut writes = Vec::new();
+        let calls = self.harness.tasks.front().map(|task| task.calls.iter());
+        for call in calls.into_iter().flatten() {
+            let ToolCall::FsOps { op: FsOp::Write, path, content } = call else { break };
+            writes.push(Command::WriteFile { path: path.clone(), content: content.clone() });
+        }
+        writes
     }
 
     /// Whether anybody answers when a person asks.

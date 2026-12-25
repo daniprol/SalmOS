@@ -152,6 +152,11 @@ pub enum Command {
     ///
     /// `=> path_renamed { path, new_path }`
     RenamePath { path: String, new_path: String },
+    /// Compares what a part of the history changed: texts, the code of apps and their data. `from`
+    /// and `to` are positions, as in `os.travel`. Lua has no word for it.
+    ///
+    /// `=> changes_read { from, to, lines }`, for a [`crate::UiNode::Diff`]
+    ReadChanges { from: usize, to: usize },
     /// Does something with the web page of this window. Lua has no word for it: only the Browser
     /// app uses the web.
     ///
