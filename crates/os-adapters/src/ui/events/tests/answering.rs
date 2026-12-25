@@ -4,8 +4,8 @@ use os_core::{Outcome, Run};
 
 use super::asking::run;
 use super::*;
-use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP};
-use crate::ui::layout::{CARD_DETAIL, QUESTION};
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST};
+use crate::ui::layout::CARD_DETAIL;
 use crate::ui::view_state::DESKTOP;
 
 fn question(id: &str) -> UiNode {
@@ -23,7 +23,7 @@ impl Person {
         self.view();
     }
 
-    fn ask_label(&mut self) -> String {
+    pub(super) fn ask_label(&mut self) -> String {
         self.see(|_, _, layout| match &*layout.find(DESKTOP, "box.ask").unwrap().node {
             UiNode::Button { label, .. } => label.clone(),
             other => panic!("{other:?}"),
@@ -61,12 +61,33 @@ fn a_question_comes_into_the_box_and_the_person_can_go_on() {
 }
 
 #[test]
+fn trust_is_the_last_answer_and_never_the_first_one() {
+    let mut person = writing_while_it_asks();
+    let mut asked = question("7");
+    if let UiNode::Permission { lasting, trust, .. } = &mut asked {
+        (*lasting, *trust) = (String::new(), "Allow, and trust a.example here".into());
+    }
+    person.desktop.questions = vec![asked];
+    assert!(person.has(BOX_TRUST) && !person.has(BOX_ALWAYS));
+    person.waits();
+    person.clicks(DESKTOP, "box.input");
+    while !person.view().is_focused(DESKTOP, BOX_DENY) {
+        person.presses(Key::Tab);
+        assert!(!person.view().is_focused(DESKTOP, BOX_TRUST), "the safe answer comes first");
+    }
+    let sent = person.clicks(DESKTOP, BOX_TRUST);
+    assert_sent(&sent, &[r#"desktop os.permit {"arg":"7","trust":true}"#]);
+}
+
+#[test]
 fn stop_ends_the_request_that_the_asking_agent_helps() {
     let mut person = writing_while_it_asks();
     let other = Run { conversation: "files".into(), ..run("0", "", Outcome::Working) };
     person.desktop.agent.runs.insert(0, other);
-    person.desktop.agent.runs[1].parent = Some("main".into());
+    let helper = &mut person.desktop.agent.runs[1];
+    (helper.parent, helper.name) = (Some("main".into()), "Docs".into());
     person.agent_says(run("main", "", Outcome::Working));
+    assert!(person.finds("Docs, for “request main”").is_some());
     let sent = person.clicks(DESKTOP, BOX_STOP);
     assert_sent(&sent, &[r#"desktop os.cancel {"id":"main"}"#]);
     assert!(person.finds("Working on Notes").is_some(), "the other one goes on");
@@ -87,12 +108,12 @@ fn nobody_answers_a_question_that_has_only_just_come() {
 #[test]
 fn a_question_waits_in_the_taskbar_when_the_box_is_closed() {
     let mut person = writing_while_it_asks();
-    assert_eq!(person.ask_label(), QUESTION);
+    assert_eq!(person.ask_label(), "Question");
     person.clicks("notes", "body");
     assert!(person.box_is_open(), "a click beside it does not hide it");
     assert_sent(&person.presses(Key::Escape), &[]);
     assert!(!person.box_is_open());
-    assert_eq!(person.ask_label(), QUESTION);
+    assert_eq!(person.ask_label(), "Question");
     person.agent_asks(&["8"]);
     assert!(!person.box_is_open(), "the person knows about it");
     person.agent_asks(&["8", "9"]);

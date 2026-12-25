@@ -64,7 +64,7 @@ pub use size::{
 };
 pub use slider::SliderPart;
 pub use switcher::{SwitcherPart, Tile};
-pub use taskbar::{QUESTION, is_window_button, window_of_button, work_area};
+pub use taskbar::{is_window_button, window_of_button, work_area};
 pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
