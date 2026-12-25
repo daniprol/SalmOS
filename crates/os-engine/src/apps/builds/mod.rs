@@ -1,27 +1,25 @@
-//! Builds: the apps that an agent makes in the background. The person looks at them, tries them,
-//! asks for changes, and installs those that they like.
+//! The page Builds of the app Agents: the apps that an agent makes in the background. The person looks
+//! at them, tries them, asks for changes, and installs those that they like.
 //!
-//! The app only asks. The OS does the work, and tells what is there through `observe`. Whatever it
+//! The page only asks. The OS does the work, and tells what is there through `observe`. Whatever it
 //! asks for starts with a click of the person at this computer: see [`Builds::change`].
 
 mod code;
 mod view;
 
-use os_core::{
-    Actor, App, AppInfo, AppState, Build, BuildState, Capability, Command, Message, OsError,
-    SystemInfo, UiNode,
-};
+pub use view::ALL_STEPS;
+
+use os_core::{Actor, AppInfo, Build, BuildState, Command, Message, SystemInfo};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::widgets::send;
-use super::{BUILDS_ID, patches_only};
-use crate::lua::LuaHooks;
 use code::Code;
 
 const GO_ON: &str = "Go on";
 const CHANGED: &str = "The app has just changed, so nothing was installed. Look at it once more.";
-const MESSAGES: [&str; 16] = [
+/// `build_read` has the code, all others come from the page.
+pub const MESSAGES: [&str; 16] = [
     "pick",
     "show",
     "try",
@@ -48,7 +46,6 @@ pub struct Builds {
     saved: Vec<AppInfo>,
     has_agent: bool,
     is_paused: bool,
-    hooks: LuaHooks,
 }
 
 #[derive(Default, Serialize)]
@@ -79,65 +76,36 @@ enum Question {
     },
 }
 
-impl App for Builds {
-    fn id(&self) -> &str {
-        BUILDS_ID
-    }
-
-    fn title(&self) -> &str {
-        "Builds"
-    }
-
+impl Builds {
     /// With the builds, but without their code.
-    fn state_json(&self) -> Value {
+    pub fn state_json(&self) -> Value {
         let mut state = json!(self.model);
         state["builds"] = json!(self.builds);
         state
     }
 
-    fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&MESSAGES, &self.view())
+    /// Somebody who comes back to the page finds no question that they forgot about.
+    pub fn leave(&mut self) {
+        self.model.question = None;
     }
 
-    fn update(&mut self, msg: Message) -> Vec<Command> {
-        let replaced = self.hooks.update(&self.state_json(), &msg);
-        replaced.unwrap_or_else(|| self.change(&msg).into_iter().collect())
+    /// The run of the build on the page.
+    pub fn run(&self) -> Option<String> {
+        self.selected()?.run.clone()
     }
 
-    fn view(&self) -> UiNode {
-        self.hooks.view(&self.state_json(), self.default_view())
-    }
-
-    fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
-        self.hooks.apply(lua_code, &self.state_json(), &self.default_view())
-    }
-
-    fn snapshot(&self) -> AppState {
-        patches_only(&self.hooks)
-    }
-
-    fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
-        self.hooks.restore(&state.patches)
-    }
-
-    fn capabilities(&self) -> Vec<Capability> {
-        vec![Capability::Desktop]
-    }
-
-    fn observe(&mut self, system: &SystemInfo) {
+    pub fn observe(&mut self, system: &SystemInfo) {
         self.builds.clone_from(&system.builds);
         self.saved = system.saved_apps.iter().map(|app| app.info.clone()).collect();
         self.has_agent = system.agent.is_some();
         self.is_paused = system.work.paused.is_some();
         self.follow();
     }
-}
 
-impl Builds {
     /// What is on the screen is what gets installed. So only the person at this computer chooses
     /// something here, and only the OS says what the code is: anybody else could otherwise change
     /// the window just before the click.
-    fn change(&mut self, msg: &Message) -> Option<Command> {
+    pub fn change(&mut self, msg: &Message) -> Option<Command> {
         let is_answer = msg.msg_type == "build_read";
         if msg.actor != (if is_answer { Actor::System } else { Actor::Human }) {
             return None;

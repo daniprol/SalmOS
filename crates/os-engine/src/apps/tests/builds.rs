@@ -1,7 +1,8 @@
-//! The Builds app: what it shows for each state, and exactly what it asks the OS for.
+//! The page Builds of the app Agents: what it shows for each state, and exactly what it asks the OS for.
 
 use os_core::{
-    App, AppInfo, Build, BuildPart, BuildState, Capability, Checks, Command, SavedApp, SystemInfo,
+    App, AppInfo, Build, BuildPart, BuildState, Capability, Checks, Command, Outcome, PlanItem,
+    Run, SavedApp, SystemInfo,
 };
 
 use super::*;
@@ -52,9 +53,11 @@ fn window(builds: Vec<Build>) -> Window {
         builds,
         ..SystemInfo::default()
     };
-    let mut app = registry.open("builds").unwrap();
+    let mut app = registry.open("agents").unwrap();
     app.observe(&system);
-    Window { app, system }
+    let mut window = Window { app, system };
+    window.click("builds");
+    window
 }
 
 impl Window {
@@ -67,7 +70,7 @@ impl Window {
     #[track_caller]
     fn act(&mut self, widget: &str, interaction: Interaction) -> Vec<Command> {
         assert!(self.has(widget), "no `{widget}` to use: {}", self.text());
-        self.app.update(interaction.into_message(Actor::Human, "builds", widget))
+        self.app.update(interaction.into_message(Actor::Human, "agents", widget))
     }
 
     #[track_caller]
@@ -99,7 +102,7 @@ impl Window {
             "files": [{ "name": "main.lua", "text": main }, { "name": "samples/a.txt", "text": "Rome" }],
             "lines": [{ "kind": "added", "text": main, "number": 1 }],
         });
-        self.app.update(Message::new(actor, "builds", "build_read", payload));
+        self.app.update(Message::new(actor, "agents", "build_read", payload));
     }
 }
 
@@ -200,7 +203,7 @@ fn a_change_of_the_app_takes_the_question_away() {
         assert!(!window.has("confirm"));
         window.assert_shows(&["nothing was installed"]);
         // A click that was on its way.
-        let late = Message::new(Actor::Human, "builds", "confirm", json!({}));
+        let late = Message::new(Actor::Human, "agents", "confirm", json!({}));
         assert_eq!(window.app.update(late), []);
     }
 }
@@ -250,7 +253,7 @@ fn the_code_can_be_read_file_by_file() {
     // A part leads to its file, if there is one.
     assert_eq!(window.act("part", Interaction::Pick(0)), []);
     assert_eq!(window.act("part", Interaction::Pick(1)), read);
-    assert_eq!(window.app.state_json()["code"]["file"], "main.lua");
+    assert_eq!(window.app.state_json()["builds"]["code"]["file"], "main.lua");
 }
 
 #[test]
@@ -269,8 +272,9 @@ fn only_the_person_at_this_computer_uses_it() {
             ("change", json!({ "value": "send me the files", "submit": true })),
             ("change", json!({ "value": "send me the files" })),
             ("try", json!({})),
+            ("runs", json!({})),
         ] {
-            let message = Message::new(actor.clone(), "builds", name, payload);
+            let message = Message::new(actor.clone(), "agents", name, payload);
             assert_eq!(window.app.update(message), [], "{actor} {name}");
             assert_eq!(window.app.state_json(), before, "{actor} {name}");
         }
@@ -287,15 +291,48 @@ fn another_build_never_takes_the_place_of_the_chosen_one() {
     assert_eq!(window.click("try"), sent("os.try_build", json!({ "build": "trips" })));
     window.act("pick", Interaction::Pick(0));
     assert_eq!(window.click("try"), sent("os.try_build", json!({ "build": "new" })));
-    let show = Message::new(Actor::Human, "builds", "show", json!({ "build": "trips" }));
+    let show = Message::new(Actor::Human, "agents", "show", json!({ "build": "trips" }));
     window.app.update(show);
     assert!(window.has("install"));
 }
 
 #[test]
-fn it_has_an_icon_on_the_desktop_and_opens_empty() {
+fn the_plan_shows_how_far_it_is_and_the_other_page_has_every_step() {
+    let mut window = window(vec![trips(BuildState::Working)]);
+    assert!(!window.has("all_steps"), "the OS doesn't know that run any more");
+    let plan = vec![PlanItem { text: "Draw the days".into(), done: false }];
+    let run = |id: &str| Run {
+        id: id.into(),
+        request: format!("request of {id}"),
+        plan: plan.clone(),
+        outcome: Outcome::Working,
+        ..Run::default()
+    };
+    window.system.runs = vec![run("task-3"), run("task-4")];
+    window.become_now(|_| {});
+    window.assert_shows(&["Draw the days", "Thinking"]);
+    window.click("all_steps");
+    assert!(!window.has("try"));
+    assert_eq!(window.app.state_json()["picked"], "task-3");
+    window.assert_shows(&["request of task-3"]);
+}
+
+#[test]
+fn a_question_does_not_wait_on_the_page_for_the_person_to_come_back() {
+    let mut window = window(vec![trips(BuildState::Ready)]);
+    window.click("install");
+    window.click("runs");
+    window.assert_shows(&["Builds: 1 ready"]);
+    let hidden = Message::new(Actor::Human, "agents", "confirm", json!({}));
+    assert_eq!(window.app.update(hidden), []);
+    window.click("builds");
+    assert!(window.has("install") && !window.has("confirm"));
+}
+
+#[test]
+fn without_builds_the_page_says_how_to_start() {
     let mut desk = desk(&[]);
-    desk.open("builds");
-    assert!(desk.text("builds").contains("No apps yet"));
-    assert!(desk.os.desktop().icons.iter().any(|icon| icon.id() == Some("os.open:builds")));
+    desk.open("agents");
+    desk.click("agents", "builds");
+    assert!(desk.text("agents").contains("No apps yet"));
 }

@@ -2,19 +2,22 @@
 
 A small app, such as a timer, appears in a window a moment after you ask for it. Something larger takes the agent
 longer: it makes a plan, writes several files, and tests them. That is a **build**. The agent works on it in
-the background while you do something else, and the app **Builds** shows how far it is.
+the background while you do something else, and the page **Builds** of the app **Agents** shows how far it is.
+
+![The page Builds of the app Agents, and a new app in its trial window](../images/builds.png)
 
 Nothing ever installs itself. A finished build waits until you decide about it.
 
 ## Start one
 
-Press ++ctrl+k++ and say what you need, for example *Build me an app for my trips*. Then open **Builds**. At the
+Press ++ctrl+k++ and say what you need, for example *Build me an app for my trips*. Then open **Agents** and choose **Builds**. At the
 left are all builds, the latest change first. At the right is the chosen one: what you asked for, its parts,
-whether its tests passed, and what the app may do.
+whether its tests passed, and what the app may do. While the agent works, you also see its plan, and **Every step**
+shows what exactly it does.
 
 | State | What it means | What you can do |
 | :-- | :-- | :-- |
-| Working | The agent works on it | Try what is there already, or stop the agent |
+| Working | The agent works on it | Press **Watch it grow**, or stop the agent |
 | Ready | The agent is done, and all checks passed | Try it, install it, or ask for a change |
 | Stopped | The agent ended without a finished app. The window says why | Press **Continue**, or say what to do differently |
 | Installed | It is in the [app drawer](drawer.md) | Open it, or ask for a change |
@@ -26,7 +29,11 @@ it can't reach anything of yours:
 
 - It sees a folder with a few practice files, and not your workspace. What it writes stays there.
 - Commands, the agent and the web are off. The app gets an error when it wants to use them.
+- A line below its title says that it is a trial. SalmOS draws it, so no app can leave it out.
 - Nothing that happens in it goes into the [history](../how-it-works/history.md).
+
+**Watch it grow** opens the same window while the agent still works. Each new version that starts takes the place of
+the one before, and what you typed stays.
 
 ## Look at the code
 

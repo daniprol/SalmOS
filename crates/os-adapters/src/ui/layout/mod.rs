@@ -60,7 +60,7 @@ pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
 pub use tooltip::Tooltip;
-pub use window::WindowPart;
+pub use window::{TRIAL_H, WindowPart};
 
 use super::rect::Rect;
 

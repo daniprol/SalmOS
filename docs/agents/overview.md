@@ -52,8 +52,8 @@ agent did for it, and what it said. The buttons below it belong to the last answ
 ## Ask for a whole app
 
 For something larger, such as *Build me an app for my trips*, the agent works in the background, with several files
-and tests. The app [Builds](../apps/builds.md) shows how far it is. There you try the app, and decide whether to
-install it.
+and tests. The app **Agents** shows under [Builds](../apps/builds.md) how far it is. There you try the app, and
+decide whether to install it.
 
 ## Point at a widget
 

@@ -93,6 +93,25 @@ impl Ui<'_> {
         }
     }
 
+    /// The strip below the title of a window that only tries something out.
+    pub fn trial(&mut self, r: Rect, label: &str) {
+        let t = self.t;
+        let (paper, ink) = match t.family {
+            Family::Contrast => (BLACK, WHITE),
+            Family::Win95 => (hex(0xffffe1), BLACK),
+            Family::Shadcn => (t.agent.mix(WHITE, 0.95), t.text),
+            _ => (t.agent.mix(WHITE, 0.9), t.text),
+        };
+        let line = t.line_w();
+        self.c.skin(r, &skin(paper, ink));
+        let edge = if t.is_classic() || t.family == Family::Contrast { ink } else { t.line };
+        self.c.skin(rect(r.x, r.bottom() - line, r.w, line), &skin(edge, ink));
+        let y = (r.y + (r.h - 14.) / 2.).round();
+        let sign = if t.family == Family::Contrast { ink } else { t.agent };
+        line_icon(self.c, t, "flask-conical", r.x + 10., y, 14., sign);
+        self.c.label_cut(rect(r.x + 31., r.y, r.w - 39., r.h - line), label, t.small, ink, 0.);
+    }
+
     /// The mode of a conversation. `is_loud` for the one that asks no questions.
     pub fn mode(&mut self, r: Rect, label: &str, is_loud: bool, is_open: bool) {
         let t = self.t;

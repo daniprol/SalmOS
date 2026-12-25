@@ -1,5 +1,5 @@
 //! Agents: what the agents and their helpers do and did, with every step. Each one can be stopped,
-//! paused and undone here.
+//! paused and undone here. The second page has the apps that they build, see [`Builds`].
 //!
 //! The OS gives this app the long inputs and outputs of the steps, and only while its window shows.
 
@@ -7,14 +7,30 @@
 mod tests;
 mod view;
 
+pub use view::plan;
+
 use os_core::{
-    App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work,
+    Actor, App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work,
 };
 use serde_json::{Value, json};
 
+use super::builds::{self, Builds};
 use super::widgets::send;
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
 use crate::lua::LuaHooks;
+
+const MESSAGES: [&str; 10] = [
+    builds::ALL_STEPS,
+    "builds",
+    "changes",
+    "pause",
+    "run",
+    "runs",
+    "show",
+    "step",
+    "stop",
+    "undo",
+];
 
 #[derive(Default)]
 pub struct Agents {
@@ -25,6 +41,9 @@ pub struct Agents {
     runs: Vec<Run>,
     work: Work,
     has_agent: bool,
+    builds: Builds,
+    /// The page with the builds shows, and not the one with the runs.
+    shows_builds: bool,
     hooks: LuaHooks,
 }
 
@@ -42,44 +61,37 @@ impl App for Agents {
         let run =
             |run: &Run| json!({ "id": run.id, "request": run.request, "outcome": run.outcome });
         let runs: Vec<Value> = self.runs.iter().map(run).collect();
-        json!({ "picked": self.picked, "step": self.step, "runs": runs })
+        json!({
+            "picked": self.picked,
+            "step": self.step,
+            "runs": runs,
+            "shows_builds": self.shows_builds,
+            "builds": self.builds.state_json(),
+        })
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["changes", "pause", "run", "step", "stop", "undo"], &self.view())
+        self.hooks.messages(&[&MESSAGES[..], &builds::MESSAGES].concat(), &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
         }
-        let id = self.shown().map(|run| run.id.clone());
-        let to_run = |name: &str| id.map(|id| send(name, json!({ "arg": id, "id": id })));
-        let command = match msg.msg_type.as_str() {
-            "run" => {
-                let lines = self.lines();
-                let run = msg.index("index").and_then(|index| lines.get(index));
-                (self.picked, self.step) = (run.map(|(run, _)| run.id.clone()), None);
-                None
+        if let Some(shows_builds) = opened_page(&msg) {
+            // Only the person turns the page, because a click of theirs may already be on its way.
+            if msg.actor == Actor::Human {
+                self.builds.leave();
+                self.shows_builds = shows_builds;
+                if msg.msg_type == builds::ALL_STEPS {
+                    (self.picked, self.step) = (self.builds.run(), None);
+                }
             }
-            // A second click on a step puts its details away.
-            "step" => {
-                let step = msg.index("index");
-                self.step = step.filter(|_| step != self.step);
-                None
-            }
-            "stop" => to_run("os.cancel"),
-            "undo" => to_run("os.undo_run"),
-            "pause" if self.is_paused() => to_run("os.resume_agent"),
-            "pause" => to_run("os.pause_agent"),
-            "changes" => self.shown().and_then(|run| run.changed).map(|(from, to)| {
-                let show = json!({ "msg_type": "show", "payload": { "from": from, "to": to } });
-                let open = json!({ "app": HISTORY_ID, "message": show, "reuse": true });
-                send("os.open", open)
-            }),
-            _ => None,
-        };
-        command.into_iter().collect()
+        }
+        if self.shows_builds || msg.msg_type == "build_read" {
+            return self.builds.change(&msg).into_iter().collect();
+        }
+        self.change(&msg).into_iter().collect()
     }
 
     fn view(&self) -> UiNode {
@@ -106,10 +118,46 @@ impl App for Agents {
         self.runs.clone_from(&system.runs);
         self.work = system.work.clone();
         self.has_agent = system.agent.is_some();
+        self.builds.observe(system);
     }
 }
 
 impl Agents {
+    /// A message to the page with the runs.
+    fn change(&mut self, msg: &Message) -> Option<Command> {
+        let id = self.shown().map(|run| run.id.clone());
+        let to_run = |name: &str| id.map(|id| send(name, json!({ "arg": id, "id": id })));
+        match msg.msg_type.as_str() {
+            "run" => {
+                let lines = self.lines();
+                let run = msg.index("index").and_then(|index| lines.get(index));
+                (self.picked, self.step) = (run.map(|(run, _)| run.id.clone()), None);
+                None
+            }
+            // The agent box opens the window with a run.
+            "show" => {
+                (self.picked, self.step) = (msg.text("run").map(String::from), None);
+                None
+            }
+            // A second click on a step puts its details away.
+            "step" => {
+                let step = msg.index("index");
+                self.step = step.filter(|_| step != self.step);
+                None
+            }
+            "stop" => to_run("os.cancel"),
+            "undo" => to_run("os.undo_run"),
+            "pause" if self.is_paused() => to_run("os.resume_agent"),
+            "pause" => to_run("os.pause_agent"),
+            "changes" => self.shown().and_then(|run| run.changed).map(|(from, to)| {
+                let show = json!({ "msg_type": "show", "payload": { "from": from, "to": to } });
+                let open = json!({ "app": HISTORY_ID, "message": show, "reuse": true });
+                send("os.open", open)
+            }),
+            _ => None,
+        }
+    }
+
     /// The run at the right side of the window.
     fn shown(&self) -> Option<&Run> {
         let picked = self.runs.iter().find(|run| Some(&run.id) == self.picked.as_ref());
@@ -134,5 +182,16 @@ impl Agents {
 
     fn is_paused(&self) -> bool {
         self.work.paused.is_some() || self.shown().is_some_and(|run| run.paused)
+    }
+}
+
+/// Whether a message opens the page with the builds, or the one with the runs. The agent box opens
+/// the window with `show` and one of either kind.
+fn opened_page(msg: &Message) -> Option<bool> {
+    match msg.msg_type.as_str() {
+        "builds" => Some(true),
+        "runs" | builds::ALL_STEPS => Some(false),
+        "show" => Some(msg.text("build").is_some()),
+        _ => None,
     }
 }

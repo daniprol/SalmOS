@@ -38,7 +38,7 @@ impl Runtime {
         Ok(json!({
             "build": id,
             "note": "an agent works on it now, in the background. The person sees it in the app \
-                     Builds, and only they can install it",
+                     Agents, under Builds, and only they can install it",
         }))
     }
 
