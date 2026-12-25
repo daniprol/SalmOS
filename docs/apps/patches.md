@@ -80,4 +80,7 @@ function update(m, msg)
 end
 ```
 
+A message that no widget sends, such as the `tick` of a clock, needs a name in the patch:
+`app.messages = { "tick" }`.
+
 The capabilities still hold. Files has no `shell`, so this patch works in Terminal and not in Files.

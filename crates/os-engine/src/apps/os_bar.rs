@@ -53,7 +53,8 @@ impl App for OsBar {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.menus().iter().map(|menu| menu.id.to_string()).collect()
+        let names: Vec<&str> = self.menus().iter().map(|menu| menu.id).collect();
+        self.hooks.messages(&names, &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

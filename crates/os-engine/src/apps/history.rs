@@ -44,7 +44,7 @@ impl App for History {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["tab", "travel", "undo", "redo", "event"].map(String::from).to_vec()
+        self.hooks.messages(&["tab", "travel", "undo", "redo", "event"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

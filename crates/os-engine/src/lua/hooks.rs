@@ -12,18 +12,23 @@
 //! end                       -- or nil, and the Rust app handles the message
 //! ```
 //!
+//! A message of its own that no widget sends is in `app = { messages = { "tick" } }`.
+//!
 //! A hook can read the model but not change it. Positions inside the model count from 0,
 //! because it is the Rust app's own data; those in widgets and messages count from 1.
+
+use std::collections::BTreeSet;
 
 use os_core::{Command, Message, OsError, UiNode};
 use serde_json::Value;
 
-use super::app::error_text;
+use super::app::{collect_messages, error_text, manifest};
 use super::script::Script;
 
 /// What the hooks do without a patch. It also lets a patch extend an earlier one with
 /// `local old = view`, just like in a Lua app.
-const NO_HOOKS: &str = "function view(m, default) return default end
+const NO_HOOKS: &str = "app = {}
+function view(m, default) return default end
 function update(m, msg) end";
 
 #[derive(Default)]
@@ -49,6 +54,7 @@ impl LuaHooks {
         patches.push(code.into());
         let script = Script::build("hooks", NO_HOOKS, &patches)?;
         script.required("update")?;
+        manifest(&script)?;
         script.view(model, Some(default_view))?;
         self.patches = patches;
         self.script = Some(script);
@@ -66,6 +72,19 @@ impl LuaHooks {
     pub fn update(&self, model: &Value, msg: &Message) -> Option<Vec<Command>> {
         let report = |error: OsError| Some(vec![Command::ReportError { error: error.to_string() }]);
         self.script.as_ref()?.update_hook(model, msg).unwrap_or_else(report)
+    }
+
+    /// The messages of the Rust app, and those that the patches added: from widgets in the patched
+    /// `view`, and from the list `app.messages`.
+    pub fn messages(&self, own: &[&str], view: &UiNode) -> Vec<String> {
+        let mut messages: Vec<String> = own.iter().map(ToString::to_string).collect();
+        let Some(script) = &self.script else { return messages };
+        let mut added = BTreeSet::new();
+        collect_messages(view, &mut added);
+        added.extend(manifest(script).unwrap_or_default().messages);
+        added.retain(|name| !messages.contains(name));
+        messages.extend(added);
+        messages
     }
 
     pub fn patches(&self) -> &[String] {
@@ -156,9 +175,19 @@ mod tests {
     }
 
     #[test]
+    fn the_messages_of_a_patch_are_known() {
+        let own = ["pick", "open"];
+        assert_eq!(LuaHooks::new().messages(&own, &files()), own);
+        let hooks = patched(&format!("app.messages = {{ 'tick' }} {ADD_BUTTON}"));
+        let view = hooks.view(&json!({ "path": "." }), files());
+        assert_eq!(hooks.messages(&own, &view), ["pick", "open", "count", "tick"]);
+    }
+
+    #[test]
     fn a_bad_patch_leaves_the_earlier_ones_working() {
         let mut hooks = patched(ADD_BUTTON);
-        for bad in ["function view(m, d) return nil end", "syntax error", "view = nil"] {
+        let list = "app = { messages = 1 }";
+        for bad in ["function view(m, d) return nil end", "syntax error", "view = nil", list] {
             assert!(hooks.apply(bad, &json!({ "path": "." }), &files()).is_err(), "{bad}");
         }
         assert_eq!(hooks.patches(), [ADD_BUTTON]);

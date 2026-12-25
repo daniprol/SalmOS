@@ -82,7 +82,7 @@ impl App for FileManager {
             "cancel",
             "files_changed",
         ];
-        names.map(String::from).to_vec()
+        self.hooks.messages(&names, &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

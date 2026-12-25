@@ -49,6 +49,8 @@ The root of every view.
 Children side by side, or one below the other. `gap` is the space between them in pixels. Without it,
 the theme decides. A `Row` that starts with a `Menu` is drawn as a menu bar.
 
+Columns in a row start at the top. So a grid is a `Row` of `Column`s, with cells of the same size.
+
 ### `Flow { ... }`
 
 Children one after the other, like the words on a page. When a line is full, they go on in the next one.
