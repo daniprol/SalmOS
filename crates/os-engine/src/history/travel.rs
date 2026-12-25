@@ -3,7 +3,7 @@
 use os_core::{Actor, Change, ChangeKind, Message, OsError};
 use serde_json::json;
 
-use super::file_label;
+use super::{Author, file_label};
 use crate::effects::Request;
 use crate::permissions::is_from_person;
 use crate::runtime::{Origin, Runtime};
@@ -145,13 +145,13 @@ impl Runtime {
     pub(crate) fn record(
         &mut self,
         seq: u64,
-        actor: &Actor,
+        by: &Author,
         window_id: &str,
         label: String,
         kind: ChangeKind,
     ) -> Result<(), OsError> {
-        let (at_ms, why, run) = ((self.clock)(), self.why(actor), self.run_of(actor));
-        let (actor, window_id) = (actor.clone(), window_id.into());
+        let (at_ms, why) = ((self.clock)(), self.why(by));
+        let (Author { actor, run }, window_id) = (by.clone(), window_id.into());
         let change = Change { actor, seq, at_ms, window_id, label, why, run, kind };
         self.history.push(self.store.as_mut(), change)
     }
@@ -167,7 +167,8 @@ impl Runtime {
         // The person allowed it, but it is still the agent's work.
         let agent = request.step.as_ref().filter(|_| request.ticket.is_some());
         let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
-        self.record(seq, &actor, &request.window_id, label, kind)
+        let by = Author { actor, run: request.run().map(String::from) };
+        self.record(seq, &by, &request.window_id, label, kind)
     }
 
     /// Refuses a change by an agent that would end the undone future.

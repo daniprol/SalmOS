@@ -158,6 +158,6 @@ impl Runtime {
         let before = self.drawer.text(id).map(String::from);
         self.drawer.put(id, after.as_deref())?;
         let kind = ChangeKind::DrawerChanged { app: id.into(), before, after };
-        self.record(self.last_seq(), &message.actor, &message.window_id, label, kind)
+        self.record(self.last_seq(), &message.actor.clone().into(), &message.window_id, label, kind)
     }
 }

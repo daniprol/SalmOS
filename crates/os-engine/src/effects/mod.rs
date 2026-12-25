@@ -75,6 +75,11 @@ impl Request {
         }
     }
 
+    /// The run of the agent that it is a part of.
+    pub fn run(&self) -> Option<&str> {
+        self.step.as_ref()?.run.as_deref()
+    }
+
     /// Whether the person did it, or an original app goes on with what the person did. The result of
     /// a command comes from the OS, whoever wanted it, so this looks at who began. `None` when the OS
     /// itself did, for example because a file changed.
@@ -273,7 +278,8 @@ impl Runtime {
                 let message = Message::new(request.acting_as(), target, msg_type, payload);
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
                 self.mark_target(request, &message.window_id, &message.payload);
-                self.enqueue(message, if from_timer { Origin::Timer } else { Origin::Action });
+                let action = Origin::Action(request.run().map(String::from));
+                self.enqueue(message, if from_timer { Origin::Timer } else { action });
             }
             Command::Schedule { delay_ms, msg_type, payload } => {
                 self.check_target(window_id, &msg_type)?;
@@ -293,15 +299,8 @@ impl Runtime {
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
                 let background = from_timer || !is_from_person(&request.actor);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
-                let prompt = AgentPrompt {
-                    window_id,
-                    prompt,
-                    target: None,
-                    input,
-                    background,
-                    scheduled: None,
-                    with_copied: false,
-                };
+                let prompt =
+                    AgentPrompt { window_id, prompt, input, background, ..AgentPrompt::default() };
                 self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
@@ -405,6 +404,7 @@ impl Runtime {
                 self.note_costs(&window_id, Some(&task_id), usage);
                 self.take_answer(&task_id, answer);
             }
+            JobResult::Progress { task_id, news } => self.take_progress(&task_id, &news),
             JobResult::Decision { window_id, decision, usage } => {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);

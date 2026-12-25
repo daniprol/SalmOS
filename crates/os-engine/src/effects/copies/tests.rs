@@ -1,4 +1,5 @@
 use super::*;
+use crate::effects::workspace::Workspace;
 
 fn workspace() -> (tempfile::TempDir, Workspace) {
     let folder = tempfile::tempdir().unwrap();
@@ -102,6 +103,31 @@ fn undo_leaves_newer_work_alone() {
     assert!(workspace.apply(&change, true).is_err());
     assert_eq!(fs::read_to_string(at("a.txt")).unwrap(), "two!", "all files or none");
     assert_eq!(fs::read_to_string(at("b.txt")).unwrap(), "my own");
+}
+
+#[test]
+fn a_file_that_undo_wrote_again_is_still_the_same() {
+    let (folder, workspace) = workspace();
+    let text = || fs::read_to_string(folder.path().join("a.txt")).unwrap();
+    let written = workspace.write("a.txt", "one").unwrap().unwrap();
+    let copies = Copies::new(folder.path()).unwrap();
+    fs::write(folder.path().join("a.txt"), "two!").unwrap();
+    let command = copies.finish().unwrap();
+    let last = workspace.write("a.txt", "three").unwrap().unwrap();
+
+    for _ in 0..2 {
+        for change in [&last, &command, &written] {
+            workspace.apply(change, true).unwrap();
+        }
+        assert!(!folder.path().join("a.txt").exists());
+        for (change, expected) in [(&written, "one"), (&command, "two!"), (&last, "three")] {
+            workspace.apply(change, false).unwrap();
+            assert_eq!(text(), expected);
+        }
+    }
+    workspace.apply(&last, true).unwrap();
+    fs::write(folder.path().join("a.txt"), "mine").unwrap();
+    assert!(workspace.apply(&command, true).is_err(), "as long, but another text");
 }
 
 #[test]

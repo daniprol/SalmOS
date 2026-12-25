@@ -1,0 +1,81 @@
+//! Carries out the tool calls of an answer, one after the other, and remembers their results.
+
+use os_core::{JournalStep, ToolCall, ToolResult};
+
+use super::inspect::shorten_output;
+use super::task::Wait;
+use super::tools::Ran;
+use crate::runtime::Runtime;
+
+/// The result of the calls after one that failed.
+pub(super) const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
+
+impl Runtime {
+    /// Runs one tool call. It is in the journal before it runs, so that a crash can't hide it.
+    pub(super) fn run_next_call(&mut self, id: &str) {
+        let Some((window_id, step)) = self.next_step(id) else { return };
+        if let Err(error) = self.store.put_step(&step) {
+            return self.end_task(id, Some(error.to_string()));
+        }
+        self.show_call(id, &step.call);
+        match self.run_tool(id, &window_id, &step.call) {
+            Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
+            Err(problem) => self.finish_step(step, ToolResult::error(problem)),
+            Ok(Ran::Later(ticket)) => self.wait_for(id, Wait::Result { ticket, step }),
+            Ok(Ran::Followed) => self.wait_for(id, Wait::Followed(step)),
+        }
+    }
+
+    fn wait_for(&mut self, id: &str, result: Wait) {
+        if let Some(task) = self.harness.task(id) {
+            task.waiting_for = result;
+        }
+    }
+
+    /// Takes the next call of a task. Also returns the window that the task is about.
+    fn next_step(&mut self, id: &str) -> Option<(String, JournalStep)> {
+        let task = self.harness.task(id)?;
+        let call = task.calls.pop_front()?;
+        let step = task.history.len() as u32 + 1;
+        let step = JournalStep { task_id: task.id.clone(), step, call, result: None };
+        Some((task.prompt.window_id.clone(), step))
+    }
+
+    /// Records the result of a call for the journal, the brain and the person. After a failure the
+    /// rest of the answer doesn't run, because it was written for a world in which the call worked.
+    /// The brain still gets a result for each call.
+    pub(super) fn finish_step(&mut self, step: JournalStep, mut result: ToolResult) {
+        result.output = shorten_output(&result.output);
+        let (id, call) = (step.task_id.clone(), step.call.clone());
+        let failed = !result.ok;
+        let is_open = self.harness.task(&id).is_some_and(|task| {
+            task.history.push((call.clone(), result.clone()));
+            task.waiting_for = Wait::Nothing;
+            true
+        });
+        if result.output != SKIPPED {
+            self.show_result(&id, &call, &result);
+        }
+        let stored = self.store.put_step(&JournalStep { result: Some(result), ..step });
+        if !is_open {
+            return;
+        }
+        if let Err(error) = stored {
+            return self.end_task(&id, Some(error.to_string()));
+        }
+        match call {
+            ToolCall::Reply { text } if !failed => {
+                self.change_run(&id, |run| run.reply = text.trim().into());
+                if self.harness.task(&id).is_some_and(|task| task.calls.is_empty()) {
+                    self.end_task(&id, None);
+                }
+            }
+            _ if failed => {
+                if let Some((_, skipped)) = self.next_step(&id) {
+                    self.finish_step(skipped, ToolResult::error(SKIPPED));
+                }
+            }
+            _ => {}
+        }
+    }
+}
