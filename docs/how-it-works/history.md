@@ -10,6 +10,8 @@ in whichever window.
 - Files that were written, renamed or deleted.
 - Windows that were closed. Undo opens them again with everything in them: unsaved text, changes by
   the agent, and also a whole app that the agent made.
+- What an agent arranged on the desktop: a window that it opened, moved, resized or hid, and a new
+  theme. Undo leaves alone what you moved or chose yourself since then.
 
 Changes with the same cause are one step. A task in To-do changes the app and writes a file, and one undo
 takes both back. What an app does by itself right after a change is part of it too: Notes saves a second
@@ -20,7 +22,7 @@ The history keeps the last 1000 changes, more or less.
 ## What is not in it
 
 - What a shell command did.
-- Opening and moving windows, and the theme.
+- Windows that you open or move yourself, and a theme that you choose.
 - What you look at in the built-in apps Files, Terminal, History and Settings, such as the chosen
   folder. Changes to their code are in the history.
 

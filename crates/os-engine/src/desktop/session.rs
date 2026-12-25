@@ -124,7 +124,7 @@ impl Runtime {
         self.store.remove_timers_of(id)
     }
 
-    /// Undo of closing a window.
+    /// Undo of closing a window, or redo of opening it.
     pub(crate) fn reopen(&mut self, saved: SavedWindow, timers: &[Timer]) -> Result<(), OsError> {
         let window = self.restore_window(saved);
         self.windows.add(window);
@@ -149,9 +149,7 @@ impl Runtime {
             app,
             app_id: saved.app_id,
             source: saved.source,
-            rect: saved.rect,
-            unzoomed: saved.unzoomed,
-            minimized: saved.minimized,
+            place: saved.place,
             error: saved.error,
             hint: None,
             hint_ends_ms: 0,
@@ -171,9 +169,7 @@ impl Window {
             id: self.id.clone(),
             app_id: self.app_id.clone(),
             source: self.source.clone(),
-            rect: self.rect,
-            unzoomed: self.unzoomed,
-            minimized: self.minimized,
+            place: self.place,
             error: self.error.clone(),
             state,
         }

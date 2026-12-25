@@ -40,6 +40,12 @@ pub enum ChangeKind {
     FileRenamed { path: String, new_path: String },
     /// A window was closed, with everything in it and the timers that it was waiting for.
     WindowClosed { window: SavedWindow, timers: Vec<Timer> },
+    /// An agent opened a window. While this is undone, it holds the window as it was at the end.
+    WindowOpened { window: SavedWindow, timers: Vec<Timer> },
+    /// An agent moved, resized, hid or showed a window.
+    WindowPlaced { before: Place, after: Place },
+    /// An agent chose another theme.
+    ThemeChanged { before: String, after: String },
 }
 
 /// All that it takes to open a window again exactly as it was.
@@ -50,12 +56,22 @@ pub struct SavedWindow {
     pub app_id: String,
     /// The code of an app that an agent wrote. Such an app is not in the registry.
     pub source: Option<String>,
+    #[serde(flatten)]
+    pub place: Place,
+    pub error: Option<String>,
+    pub state: AppState,
+}
+
+/// Where a window is on the desktop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
     pub rect: Rect,
     /// Where the window goes back to. Only set while it fills the desktop.
     pub unzoomed: Option<Rect>,
     pub minimized: bool,
-    pub error: Option<String>,
-    pub state: AppState,
+    /// Somebody chose the size. Until then, the window grows with its content.
+    #[serde(default)]
+    pub resized: bool,
 }
 
 /// The place and size of a window, in logical pixels.

@@ -95,7 +95,7 @@ impl Runtime {
         let system = self.system_info();
         let windows = system.windows.iter().zip(self.windows.iter()).map(|(info, window)| {
             let WindowInfo { id, title, focused, minimized, .. } = info;
-            let mut description = json!({ "id": id, "title": title, "place": window.rect });
+            let mut description = json!({ "id": id, "title": title, "place": window.place.rect });
             for (name, value) in [("focused", focused), ("minimized", minimized)] {
                 if *value {
                     description[name] = json!(true);

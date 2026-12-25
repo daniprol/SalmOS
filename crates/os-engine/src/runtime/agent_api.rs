@@ -61,6 +61,7 @@ impl Runtime {
         }
         let after = app.snapshot();
         let label = patch_label(app.title());
+        self.windows.grow(window_id);
         self.set_hint(window_id, None);
         let patch = json!({ "lua": lua });
         let event = self.log(Message::new(actor.clone(), window_id, "os.patch", patch))?;
@@ -76,13 +77,20 @@ impl Runtime {
         id: &str,
         source: &str,
     ) -> Result<String, OsError> {
+        self.check_moment(&actor)?;
         if id.trim().is_empty() {
             return Err(OsError::Invalid("the new app needs an id".into()));
         }
         let app = (self.from_source)(id, source)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
-        self.log(Message::new(actor, id, "os.open_source", json!({ "source": source })))?;
+        let event = self.log(Message::new(
+            actor.clone(),
+            id,
+            "os.open_source",
+            json!({ "source": source }),
+        ))?;
         let window_id = self.open_window(id, app, Some(source.into()));
+        self.record_opened(event.seq, &actor, &window_id)?;
         self.settle()?;
         Ok(window_id)
     }

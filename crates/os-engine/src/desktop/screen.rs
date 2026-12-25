@@ -32,7 +32,7 @@ impl Runtime {
             windows: self
                 .windows
                 .iter()
-                .filter(|w| !w.minimized)
+                .filter(|w| !w.place.minimized)
                 .map(|w| window_view(w, has_agent))
                 .collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
@@ -64,7 +64,7 @@ impl Runtime {
             title: window.app.title().into(),
             icon: self.icon_of(window),
             focused: front == Some(&window.id),
-            minimized: window.minimized,
+            minimized: window.place.minimized,
         });
         SystemInfo {
             theme: self.theme.clone(),
@@ -172,7 +172,8 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
     }
     let UiNode::Window { id, x, y, w, h, children, .. } = &mut view else { return view };
     *id = window.id.clone();
-    (*x, *y, *w, *h) = (window.rect.x, window.rect.y, window.rect.w, window.rect.h);
+    let place = window.place.rect;
+    (*x, *y, *w, *h) = (place.x, place.y, place.w, place.h);
 
     let mut terminals = children.iter_mut().filter_map(|child| match child {
         UiNode::Terminal { lines, fix, .. } => Some((lines, fix)),

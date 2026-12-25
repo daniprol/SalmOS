@@ -28,6 +28,7 @@
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents.
 
+mod arranging;
 mod room;
 mod screen;
 mod session;
@@ -125,12 +126,19 @@ impl Runtime {
             let (actor, msg_type) = (&message.actor, &message.msg_type);
             return Err(OsError::Denied(format!("{actor} can't send `{msg_type}`")));
         }
+        if matches!(message.actor, Actor::Agent(_)) && arranging::arranges(&message.msg_type) {
+            return self.arrange(message);
+        }
+        self.carry_out(message)
+    }
+
+    fn carry_out(&mut self, message: &Message) -> Result<(), OsError> {
         let id = &message.window_id;
         match message.msg_type.as_str() {
             "os.open" => self.open(message)?,
             "os.close" => self.close(id, &message.actor)?,
             "os.focus" => self.windows.focus(id)?,
-            "os.minimize" => self.windows.find_mut(id)?.minimized = true,
+            "os.minimize" => self.windows.find_mut(id)?.place.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,
             "os.move" => {
                 self.windows.move_to(id, number(message, "x")?, number(message, "y")?)?;

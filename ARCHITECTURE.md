@@ -56,7 +56,8 @@ person, agent, remote viewer, timer
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
   `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an error.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
-  each closed window is one entry in the history. A timer right after a change of its window
+  each closed window is one entry in the history. So is what an agent arranges: new windows, their
+  places and the theme (`desktop/arranging.rs`). A person's own arranging is not. A timer right after a change of its window
   belongs to that change, so an app that saves by itself adds no steps. System apps such as Files and Settings record only
   changes to their code, so that looking around is never a step to undo. The next start still brings
   back the open folder and the lines of the terminal. What a shell command did can't be undone.

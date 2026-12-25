@@ -133,7 +133,6 @@ impl Workspace {
     /// that undo never destroys newer work.
     pub fn apply(&self, change: &ChangeKind, back: bool) -> Result<(), OsError> {
         match change {
-            ChangeKind::App { .. } | ChangeKind::WindowClosed { .. } => Ok(()),
             ChangeKind::FileTrashed { path, trash_path } if back => self.move_to(trash_path, path),
             ChangeKind::FileTrashed { path, trash_path } => self.move_to(path, trash_path),
             ChangeKind::FileRenamed { path, new_path } if back => self.move_to(new_path, path),
@@ -153,6 +152,8 @@ impl Workspace {
                     }
                 }
             }
+            // The others are not about files.
+            _ => Ok(()),
         }
     }
 

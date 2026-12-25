@@ -1,6 +1,6 @@
 //! The open windows: their order, places and sizes.
 
-use os_core::{App, OsError, Rect, UiNode};
+use os_core::{App, OsError, Place, Rect, UiNode};
 use serde_json::Value;
 
 use super::room::{is_tall, room_for};
@@ -35,10 +35,7 @@ pub struct Window {
     pub app_id: String,
     /// The code of an app that an agent wrote. Such an app is not in the registry.
     pub source: Option<String>,
-    pub rect: Rect,
-    /// Where the window goes back to. Only set while it is zoomed.
-    pub unzoomed: Option<Rect>,
-    pub minimized: bool,
+    pub place: Place,
     pub error: Option<String>,
     pub hint: Option<Hint>,
     /// When the hint goes away by itself.
@@ -104,7 +101,7 @@ impl Windows {
 
     /// The window that gets the keyboard: the one in front that can be seen.
     pub fn front(&self) -> Option<&Window> {
-        self.list.iter().rfind(|window| !window.minimized)
+        self.list.iter().rfind(|window| !window.place.minimized)
     }
 
     /// The window of an installed app that was in front last.
@@ -146,9 +143,7 @@ impl Windows {
             app,
             app_id: app_id.into(),
             source,
-            rect,
-            unzoomed: None,
-            minimized: false,
+            place: Place { rect, unzoomed: None, minimized: false, resized: false },
             error: None,
             hint: None,
             hint_ends_ms: 0,
@@ -174,8 +169,9 @@ impl Windows {
             Rect { x, y, w, h }
         };
         let distance = |rect: &Rect| {
-            let visible = self.list.iter().filter(|window| !window.minimized);
-            let distances = visible.map(|Window { rect: other, .. }| {
+            let visible = self.list.iter().filter(|window| !window.place.minimized);
+            let distances = visible.map(|window| {
+                let other = window.place.rect;
                 (other.x - rect.x).abs().max((other.y - rect.y).abs())
             });
             distances.min().unwrap_or(i32::MAX)
@@ -200,31 +196,55 @@ impl Windows {
     pub fn focus(&mut self, id: &str) -> Result<(), OsError> {
         let index = self.index(id)?;
         self.list[index..].rotate_left(1);
-        self.find_mut(id)?.minimized = false;
+        self.find_mut(id)?.place.minimized = false;
         Ok(())
     }
 
     pub fn zoom(&mut self, id: &str) -> Result<(), OsError> {
         let full = self.area;
-        let window = self.find_mut(id)?;
-        match window.unzoomed.take() {
-            Some(rect) => window.rect = rect,
+        let place = &mut self.find_mut(id)?.place;
+        match place.unzoomed.take() {
+            Some(rect) => place.rect = rect,
             None => {
-                window.unzoomed = Some(window.rect);
-                window.rect = full;
+                place.unzoomed = Some(place.rect);
+                place.rect = full;
             }
         }
         Ok(())
     }
 
     pub fn move_to(&mut self, id: &str, x: i32, y: i32) -> Result<(), OsError> {
-        let rect = self.find_mut(id)?.rect;
-        self.place(id, Rect { x, y, ..rect })
+        let rect = self.find_mut(id)?.place.rect;
+        self.put(id, Rect { x, y, ..rect })
     }
 
     pub fn resize(&mut self, id: &str, w: i32, h: i32) -> Result<(), OsError> {
-        let rect = self.find_mut(id)?.rect;
-        self.place(id, Rect { w, h, ..rect })
+        let place = &mut self.find_mut(id)?.place;
+        place.resized = true;
+        let rect = Rect { w, h, ..place.rect };
+        self.put(id, rect)
+    }
+
+    /// Makes a window larger when its content needs more than it did, up to the size of the
+    /// desktop. It never gets smaller, and never changes once somebody chose its size.
+    pub fn grow(&mut self, id: &str) {
+        let is_free = |window: &&Window| !window.place.resized && window.place.unzoomed.is_none();
+        let Some(window) = self.get(id).filter(is_free) else { return };
+        let (old, needed) = (window.place.rect, first_size(&window.app.view()));
+        let (w, h) = self.fitting_size(old.w.max(needed.0), old.h.max(needed.1));
+        // What would grow over the edge of the desktop goes the other way.
+        let Rect { x: left, y: top, w: area_w, h: area_h } = self.area;
+        let x = old.x.min((left + area_w - w).max(left));
+        let y = old.y.min((top + area_h - h).max(top));
+        let rect = Rect {
+            x: if w > old.w { x } else { old.x },
+            y: if h > old.h { y } else { old.y },
+            w,
+            h,
+        };
+        if let Some(window) = self.get_mut(id) {
+            window.place.rect = rect;
+        }
     }
 
     /// The part of the screen that is for windows.
@@ -237,18 +257,18 @@ impl Windows {
         self.area = area;
         let full = area;
         for index in 0..self.list.len() {
-            let rect = self.reachable(self.list[index].rect);
-            let window = &mut self.list[index];
-            window.rect = if window.unzoomed.is_some() { full } else { rect };
+            let rect = self.reachable(self.list[index].place.rect);
+            let place = &mut self.list[index].place;
+            place.rect = if place.unzoomed.is_some() { full } else { rect };
         }
     }
 
     /// Moving or resizing a zoomed window makes it a normal one again.
-    fn place(&mut self, id: &str, rect: Rect) -> Result<(), OsError> {
+    fn put(&mut self, id: &str, rect: Rect) -> Result<(), OsError> {
         let rect = self.reachable(rect);
-        let window = self.find_mut(id)?;
-        window.rect = rect;
-        window.unzoomed = None;
+        let place = &mut self.find_mut(id)?.place;
+        place.rect = rect;
+        place.unzoomed = None;
         Ok(())
     }
 

@@ -47,7 +47,7 @@ pub fn file_label(kind: &ChangeKind) -> String {
         ChangeKind::FileWritten { path, .. } => format!("Saved {path}"),
         ChangeKind::FileTrashed { path, .. } => format!("Deleted {path}"),
         ChangeKind::FileRenamed { path, new_path } => format!("Renamed {path} to {new_path}"),
-        ChangeKind::App { .. } | ChangeKind::WindowClosed { .. } => "A change".into(),
+        _ => "A change".into(),
     }
 }
 
