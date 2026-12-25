@@ -46,3 +46,16 @@ fn the_widest_column_of_a_table_gets_the_spare_width() {
     let [(_, when), (_, what)] = part.columns[..] else { panic!("not two columns") };
     assert!(when < 60 && what > 200, "{when} {what}");
 }
+
+#[test]
+fn columns_in_a_row_start_at_the_top() {
+    let column = |ids: &[&str]| {
+        let buttons = ids.iter().map(|id| json!({ "type": "button", "id": id, "label": id }));
+        json!({ "type": "column", "children": buttons.collect::<Vec<_>>() })
+    };
+    let row = json!([{ "type": "row", "children": [column(&["a", "b", "c"]), column(&["d"])] }]);
+    let desktop = desktop_with(vec![window("w", [0, 0, 300, 200], row)]);
+    let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
+    let y = |widget: &str| layout.find("w", widget).unwrap().rect.y;
+    assert_eq!(y("a"), y("d"));
+}

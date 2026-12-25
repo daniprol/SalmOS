@@ -69,7 +69,7 @@ impl App for Terminal {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["line", "run"].map(String::from).to_vec()
+        self.hooks.messages(&["line", "run"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

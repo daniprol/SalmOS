@@ -62,7 +62,9 @@ impl<'a, 'v> Placer<'a, 'v> {
                     // The height of a text is without the space below its letters. This puts them
                     // on the same line as the label of a button.
                     let below = i32::from(matches!(child, UiNode::Text { .. }));
-                    let child_y = y + centered(h + below, child_h);
+                    // Columns start at the top, so that a table made of them has straight lines.
+                    let is_column = matches!(child, UiNode::Column { .. });
+                    let child_y = if is_column { y } else { y + centered(h + below, child_h) };
                     self.place(child, Rect::new(child_x, child_y, size.w, child_h), inside);
                     child_x += size.w + gap;
                 }

@@ -45,7 +45,7 @@ impl App for OsBar {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["salmos", "window", "undo", "redo"].map(String::from).to_vec()
+        self.hooks.messages(&["salmos", "window", "undo", "redo"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

@@ -48,12 +48,12 @@ pub struct LuaApp {
 /// The `app` table. Its `id` only informs the reader: the name in the registry decides.
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct Manifest {
+pub struct Manifest {
     title: Option<String>,
     icon: Option<IconName>,
     capabilities: Vec<Capability>,
     /// Messages that the app understands but no widget sends.
-    messages: Vec<String>,
+    pub messages: Vec<String>,
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.
@@ -82,7 +82,7 @@ fn file_name(id: &str) -> String {
     format!("{id}.lua")
 }
 
-fn manifest(script: &Script) -> Result<Manifest, OsError> {
+pub fn manifest(script: &Script) -> Result<Manifest, OsError> {
     let table = script.global("app")?;
     if table.is_null() {
         return Err(OsError::Lua("the app needs a table `app = { title = \"...\" }`".into()));
@@ -222,7 +222,8 @@ pub fn error_text(error: &OsError) -> UiNode {
     UiNode::text(error.to_string(), TextStyle::Error)
 }
 
-fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
+/// The names of the messages that the widgets send.
+pub fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
     // These two have an id but never send a message.
     if !matches!(node, UiNode::Window { .. } | UiNode::Scroll { .. })
         && let Some(name) = node.id().and_then(|id| id.split(':').next())

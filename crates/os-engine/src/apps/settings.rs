@@ -83,7 +83,7 @@ impl App for Settings {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["tab", "theme"].map(String::from).to_vec()
+        self.hooks.messages(&["tab", "theme"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
