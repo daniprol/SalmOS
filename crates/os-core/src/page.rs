@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
+pub use crate::picture::Picture;
 
 /// The browser behind the windows: carries out one action in the page of a window, and returns
 /// what the window shows then. It can take seconds, so it is called on a background thread.
@@ -187,14 +188,6 @@ pub struct PageTool {
     pub description: String,
     /// The names of the fields that it takes, each with a description.
     pub fields: Vec<(String, String)>,
-}
-
-/// A picture of the page, as in [`crate::UiNode::BitmapBox`].
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct Picture {
-    pub w: u32,
-    pub h: u32,
-    pub pixels: Vec<u32>,
 }
 
 /// What a person or an agent does with a page.

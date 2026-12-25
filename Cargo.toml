@@ -40,6 +40,9 @@ ureq = { version = "3", features = ["json"] }
 png = "0.18"
 base64 = "0.23"
 notify = "9"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+hayro = "0.10"
+rustix = { version = "1", features = ["process"] }
 winit = "0.30"
 softbuffer = "0.4"
 

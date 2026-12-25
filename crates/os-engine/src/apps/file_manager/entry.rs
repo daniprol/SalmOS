@@ -3,14 +3,14 @@
 use os_core::IconName;
 use serde::{Deserialize, Serialize};
 
-use crate::apps::file_kinds::{file_icon, is_text};
+use crate::apps::file_kinds::{file_icon, is_text, is_viewable};
 
 /// The OS does not read larger files.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub name: String,
     pub is_dir: bool,
@@ -23,6 +23,10 @@ pub struct Entry {
 impl Entry {
     pub fn is_text(&self) -> bool {
         !self.is_dir && self.size <= MAX_FILE_BYTES && is_text(&self.name)
+    }
+
+    pub fn is_viewable(&self) -> bool {
+        !self.is_dir && is_viewable(&self.name)
     }
 
     pub fn icon(&self) -> IconName {

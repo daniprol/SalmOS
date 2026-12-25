@@ -7,7 +7,7 @@ const FILES: [(&str, &str); 5] = [
     ("build/milk.txt", "milk"),
     ("shop/milk.txt", ""),
     ("shop/list.txt", "bread\noat milk"),
-    ("shop/photo.png", ""),
+    ("shop/photo.raw", ""),
 ];
 
 fn status(desk: &mut Desk) -> String {
@@ -47,10 +47,10 @@ fn what_no_app_can_show_is_selected_in_its_folder() {
     let mut desk = desk(&FILES);
     desk.open("files");
     desk.click("files", "search");
-    assert_eq!(desk.finds("photo"), ["photo.png"]);
+    assert_eq!(desk.finds("photo"), ["photo.raw"]);
     desk.act("files", "find", Interaction::Submit("photo".into()));
     assert_eq!(desk.model("files")["folder"], "shop");
-    assert_eq!(desk.model("files")["selected"], "photo.png");
+    assert_eq!(desk.model("files")["selected"], "photo.raw");
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn a_result_of_the_agent_box_opens_in_files() {
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
     let found = desk.os.new_found().unwrap();
     desk.os.dispatch(found[0].message.clone()).unwrap();
-    assert_eq!(desk.model("files")["selected"], "photo.png");
+    assert_eq!(desk.model("files")["selected"], "photo.raw");
     desk.os.search("shop");
     let folder = desk.os.new_found().unwrap().remove(0);
     assert!(folder.by_name);

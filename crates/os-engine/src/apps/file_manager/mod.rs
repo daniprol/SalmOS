@@ -13,7 +13,7 @@ use super::widgets::{send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
-use entry::Entry;
+pub use entry::Entry;
 use finding::Finding;
 
 mod entry;
@@ -126,7 +126,7 @@ impl App for FileManager {
         self.hooks.restore(&state.patches)
     }
 
-    /// `Desktop` is for opening a file in Notes.
+    /// `Desktop` is for opening a file in Notes or the Viewer.
     fn capabilities(&self) -> Vec<Capability> {
         vec![Capability::FsRead, Capability::FsWrite, Capability::FsDelete, Capability::Desktop]
     }
@@ -264,7 +264,7 @@ impl Model {
         if entry.is_dir {
             return self.go(path);
         }
-        if !entry.is_text() {
+        if !entry.is_text() && !entry.is_viewable() {
             return Vec::new();
         }
         vec![send("os.open", opens_path(&path, false))]

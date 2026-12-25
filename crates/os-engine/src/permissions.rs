@@ -127,9 +127,10 @@ pub fn is_personal(msg_type: &str) -> bool {
 
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {
     match attempt.command {
-        Command::ListDir { .. } | Command::ReadFile { .. } | Command::FindFiles { .. } => {
-            Some(Capability::FsRead)
-        }
+        Command::ListDir { .. }
+        | Command::ReadFile { .. }
+        | Command::FindFiles { .. }
+        | Command::OpenPicture { .. } => Some(Capability::FsRead),
         Command::WriteFile { .. } | Command::RenamePath { .. } => Some(Capability::FsWrite),
         Command::DeletePath { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),

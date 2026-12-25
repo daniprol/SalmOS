@@ -14,6 +14,7 @@ mod diff;
 mod flush;
 mod found;
 mod nasty;
+mod photo;
 mod previews;
 mod scale;
 mod space;

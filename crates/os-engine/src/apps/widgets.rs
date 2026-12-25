@@ -1,6 +1,6 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
-use os_core::{ButtonKind, Command, IconName, TextStyle, UiNode};
+use os_core::{ButtonKind, Command, IconName, Picture, PictureFit, TextStyle, UiNode};
 use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
@@ -61,6 +61,11 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
         *disabled = !enabled;
     }
     button
+}
+
+pub fn bitmap(picture: Picture, fit: PictureFit) -> UiNode {
+    let Picture { w, h, pixels } = picture;
+    UiNode::BitmapBox { w, h, pixels, fit }
 }
 
 /// A message to this window. `os.` messages control the desktop.

@@ -37,6 +37,7 @@ fn each_result_opens_what_it_names() {
     let mut desk = TestDesk::new();
     desk.write("ideas.txt", "");
     desk.write("photo.png", "");
+    desk.write("song.mp3", "");
     desk.open("two");
     desk.open("one");
     let window = desk.searches("two").into_iter().find(|it| it.detail == "Open window").unwrap();
@@ -52,7 +53,8 @@ fn each_result_opens_what_it_names() {
         (payload["app"].clone(), payload["message"]["msg_type"].clone())
     };
     assert_eq!(opens(&desk.searches("ideas")[0]), (json!("notes"), json!("open_file")));
-    assert_eq!(opens(&desk.searches("photo")[0]), (json!("files"), json!("show")));
+    assert_eq!(opens(&desk.searches("photo")[0]), (json!("viewer"), json!("open_file")));
+    assert_eq!(opens(&desk.searches("song")[0]), (json!("files"), json!("show")));
 }
 
 #[test]
