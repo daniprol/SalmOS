@@ -1,6 +1,9 @@
-use os_core::{Actor, AppState, ChangeKind, InMemoryEventStore, ToolCall, ToolResult};
+use os_core::{
+    Actor, AppState, CallStatus, ChangeKind, InMemoryEventStore, Tier, ToolCall, ToolResult, Usage,
+};
 use serde_json::json;
 
+use super::schema::{SCHEMA, SCHEMA_VERSION};
 use super::*;
 
 /// Runs the same checks against both stores, because they must behave the same.
@@ -211,6 +214,57 @@ fn a_file_from_version_1_gets_the_new_column_and_keeps_its_history() {
         let actors: Vec<_> = changes.into_iter().map(|change| change.actor).collect();
         assert_eq!(actors, [Actor::Human, Actor::Agent("salmos".into())]);
     }
+}
+
+#[test]
+fn a_file_from_version_2_can_store_calls_to_models() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("salmos.db");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(SCHEMA).unwrap();
+    db.execute("INSERT INTO settings VALUES ('theme', '\"mac\"')", []).unwrap();
+    db.pragma_update(None, "user_version", 2).unwrap();
+    drop(db);
+
+    let mut store = SqliteEventStore::open(&path).unwrap();
+    store.add_llm_call(&llm_call_at(5)).unwrap();
+    drop(store);
+    let store = SqliteEventStore::open(&path).unwrap();
+    assert_eq!(store.llm_calls_since(0).unwrap(), [llm_call_at(5)]);
+    assert_eq!(store.value("theme").unwrap(), Some(json!("mac")));
+}
+
+fn llm_call_at(at_ms: u64) -> LlmCall {
+    let usage = Usage {
+        tier: Tier::Architect,
+        provider: "anthropic".into(),
+        model: "large".into(),
+        input_tokens: 1_200,
+        cached_tokens: 1_000,
+        cache_write_tokens: 100,
+        output_tokens: 80,
+        cost_usd: Some(0.0125),
+        first_token_ms: None,
+        latency_ms: 2_300,
+        status: CallStatus::Ok,
+    };
+    LlmCall { at_ms, window_id: "notes".into(), task_id: Some("task-1".into()), usage }
+}
+
+#[test]
+fn calls_to_models_come_back_unchanged_and_by_time() {
+    on_both_stores(|store| {
+        let mut unknown = llm_call_at(20);
+        unknown.task_id = None;
+        unknown.usage.tier = Tier::Bouncer;
+        unknown.usage.cost_usd = None;
+        unknown.usage.first_token_ms = Some(400);
+        unknown.usage.status = CallStatus::BudgetBlocked;
+        store.add_llm_call(&llm_call_at(10)).unwrap();
+        store.add_llm_call(&unknown).unwrap();
+        assert_eq!(store.llm_calls_since(10).unwrap(), [llm_call_at(10), unknown.clone()]);
+        assert_eq!(store.llm_calls_since(11).unwrap(), [unknown]);
+    });
 }
 
 #[test]

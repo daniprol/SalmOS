@@ -74,6 +74,7 @@ pub fn start_runtime(
         brain,
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
+        secrets: None,
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;

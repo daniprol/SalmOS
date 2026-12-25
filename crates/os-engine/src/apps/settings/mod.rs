@@ -1,0 +1,114 @@
+//! Settings: a list of pages, and the open one. Each page is a file with one function `view`.
+//!
+//! Most widgets on a page need no code here: a checkbox with the id `os.setting:suggestions` changes
+//! that setting by itself. See [`os_core::Settings`].
+
+mod about;
+mod agent;
+mod appearance;
+
+use os_core::{
+    App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode,
+};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::widgets::{column, icon_list, page, scroll, send, split, text};
+use super::{SETTINGS_ID, patches_only};
+use crate::lua::LuaHooks;
+
+/// The page about the agent. The agent box opens it when no agent is connected.
+const AGENT: usize = 1;
+/// The page that the taskbar opens for `About SalmOS`.
+pub const ABOUT: usize = 2;
+
+/// The names of the pages, with their pictures.
+const PAGES: [(IconName, &str); 3] =
+    [(IconName::Shapes, "Appearance"), (IconName::Agent, "Agent"), (IconName::Info, "About")];
+
+#[derive(Default)]
+pub struct Settings {
+    model: Model,
+    system: SystemInfo,
+    hooks: LuaHooks,
+}
+
+#[derive(Default, Serialize)]
+struct Model {
+    /// The open page.
+    tab: usize,
+}
+
+impl App for Settings {
+    fn id(&self) -> &str {
+        SETTINGS_ID
+    }
+
+    fn title(&self) -> &str {
+        "Settings"
+    }
+
+    fn state_json(&self) -> Value {
+        json!(self.model)
+    }
+
+    fn available_messages(&self) -> Vec<String> {
+        self.hooks.messages(&["tab", "theme"], &self.view())
+    }
+
+    fn update(&mut self, msg: Message) -> Vec<Command> {
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        match msg.msg_type.as_str() {
+            "tab" => self.model.tab = msg.index("index").unwrap_or(0),
+            "theme" => {
+                let id = msg.text("arg").or_else(|| msg.text("id"));
+                return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
+            }
+            _ => {}
+        }
+        Vec::new()
+    }
+
+    fn view(&self) -> UiNode {
+        self.hooks.view(&self.state_json(), self.default_view())
+    }
+
+    fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
+        self.hooks.apply(lua_code, &self.state_json(), &self.default_view())
+    }
+
+    fn snapshot(&self) -> AppState {
+        patches_only(&self.hooks)
+    }
+
+    fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        self.hooks.restore(&state.patches)
+    }
+
+    fn capabilities(&self) -> Vec<Capability> {
+        vec![Capability::Desktop]
+    }
+
+    fn observe(&mut self, system: &SystemInfo) {
+        self.system = system.clone();
+    }
+}
+
+impl Settings {
+    fn default_view(&self) -> UiNode {
+        let tab = self.model.tab.min(PAGES.len() - 1);
+        let content = match tab {
+            AGENT => agent::view(&self.system),
+            ABOUT => about::view(),
+            _ => appearance::view(&self.system),
+        };
+        let pages = icon_list("tab", PAGES.map(|(icon, name)| (icon, name.into())), Some(tab));
+        let content = column(vec![
+            text(PAGES[tab].1, TextStyle::Heading),
+            scroll(&format!("page:{tab}"), content),
+        ]);
+        page("Settings", 740, 584, vec![split(0.24, pages, content)])
+    }
+}
