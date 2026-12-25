@@ -8,7 +8,9 @@
 //! moving the selection, and a click on a file or a tab never ends the undone future.
 
 mod activity;
+mod app_words;
 mod browser;
+mod builds;
 mod drawer;
 mod file_kinds;
 mod file_manager;
@@ -34,6 +36,7 @@ use crate::registry::Registry;
 
 use activity::Activity;
 use browser::Browser;
+use builds::Builds;
 use drawer::Drawer;
 pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
@@ -49,6 +52,7 @@ use viewer::Viewer;
 const FILES_ID: &str = "files";
 const BROWSER_ID: &str = "browser";
 const DRAWER_ID: &str = "drawer";
+const BUILDS_ID: &str = "builds";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
 const SCHEDULE_ID: &str = "schedule";
@@ -65,6 +69,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
     add(registry, DRAWER_ID, "App drawer", IconName::Apps, || Box::new(Drawer::default()));
+    add(registry, BUILDS_ID, "Builds", IconName::Pencil, || Box::new(Builds::default()));
     add(registry, SCHEDULE_ID, "Scheduled", IconName::Calendar, || Box::new(Scheduled::default()));
     add(registry, ACTIVITY_ID, "Activity", IconName::Pulse, || Box::new(Activity::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));

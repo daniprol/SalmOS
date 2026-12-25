@@ -40,6 +40,12 @@ the list, and in the agent box.
 
 Tasks are not part of the history, so undo doesn't bring back one that you deleted.
 
+## Builds
+
+**Builds** has the apps that the agent makes in the background: how far each one is, whether its tests passed, and
+what it may do. You can try an app with practice files, read its code, ask for a change, and install it. Nothing
+installs itself. See [Apps that the agent builds](../apps/builds.md).
+
 ## Activity
 
 **Activity** shows how busy the computer is, and everything that runs: what the agent does, what waits for

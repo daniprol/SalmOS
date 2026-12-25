@@ -3,6 +3,7 @@
 
 mod activity;
 mod agent_page;
+mod builds;
 mod drawer;
 mod finding;
 mod notes;
