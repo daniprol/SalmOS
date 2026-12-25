@@ -90,6 +90,7 @@ fn render_as_json(request: &AgentRequest) -> String {
     json!({
         "window_id": request.window_id,
         "prompt": request.prompt,
+        "now": request.now,
         "target": request.target,
         "state": request.state,
         "ui_tree": request.ui_tree,

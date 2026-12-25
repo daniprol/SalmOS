@@ -184,6 +184,7 @@ mod tests {
             task_id: "task-1".into(),
             window_id: "notes".into(),
             prompt: "help".into(),
+            now: String::new(),
             target: None,
             state: json!({}),
             ui_tree: json!({}),

@@ -55,6 +55,7 @@ without most of `ui_tree`:
     "task_id": "task-18-1",
     "window_id": "todo",
     "prompt": "Count the letters",
+    "now": "Friday 2026-12-25 19:30",
     "state": { "draft": "", "tasks": [{ "done": false, "text": "buy milk" }] },
     "ui_tree": { "type": "window", "title": "To-do", "w": 300, "h": 220, "children": [] },
     "messages": ["add", "clear_done", "draft", "files_changed", "remove", "toggle"],

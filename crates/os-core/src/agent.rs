@@ -30,6 +30,9 @@ pub struct AgentRequest {
     pub task_id: String,
     pub window_id: String,
     pub prompt: String,
+    /// The person's date and time, such as `Friday 2026-12-25 19:30`.
+    #[serde(default)]
+    pub now: String,
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
