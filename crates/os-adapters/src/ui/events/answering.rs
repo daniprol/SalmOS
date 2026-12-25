@@ -6,7 +6,8 @@ use serde_json::json;
 
 use super::keys::TIME_TO_READ_MS;
 use super::{Controller, Scene, os_message};
-use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, covering, waiting};
+use crate::ui::agent_box::conversation_id;
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, covering, next_question, waiting};
 use crate::ui::layout::{ALLOW, ALWAYS, DENY};
 use crate::ui::view_state::{DESKTOP, WidgetKey};
 
@@ -27,7 +28,9 @@ impl Controller {
         self.known_questions = ids().map(String::from).collect();
         let it = &self.view.agent_box;
         let is_shown = it.open && it.found.is_empty() && covering(desktop).is_none();
-        let id = ids().next().filter(|_| is_shown);
+        let about = conversation_id(desktop, &self.view);
+        let id = next_question(desktop, about).and_then(UiNode::id);
+        let id = id.filter(|id| is_shown && !id.is_empty());
         if id == self.card.as_ref().map(|card| card.id.as_str()) {
             return;
         }

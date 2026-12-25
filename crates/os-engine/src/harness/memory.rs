@@ -98,7 +98,9 @@ impl Runtime {
         };
         let oldest = requests().filter(has_too_many).find(|run| !run.outcome.is_open());
         if let Some(oldest) = oldest {
-            let ids = self.harness.family(&oldest.id);
+            let (ids, conversation) =
+                (self.harness.family(&oldest.id), oldest.conversation.clone());
+            self.keep_for_yolo(&conversation, &ids);
             self.forget_runs(ids);
         }
     }

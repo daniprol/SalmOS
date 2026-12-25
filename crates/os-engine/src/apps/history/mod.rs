@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 pub use self::moments::{Moment, current, moments};
 use super::widgets::send;
 use super::{HISTORY_ID, patches_only};
+use crate::history::TOOK_BACK;
 use crate::lua::{LuaHooks, local_times};
 
 const CHANGES: usize = 0;
@@ -219,6 +220,7 @@ impl History {
     /// The icon of the app that a step or a window id starts with, as in `Notes: save` and
     /// `notes-2`.
     fn icon_of(&self, text: &str) -> IconName {
+        let text = text.strip_prefix(TOOK_BACK).unwrap_or(text);
         let starts_with = |name: &str| {
             text.strip_prefix(name)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '-']))

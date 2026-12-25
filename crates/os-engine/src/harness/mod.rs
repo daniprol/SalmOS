@@ -8,8 +8,8 @@
 //!
 //! Start reading in `task`, which leads every request from its first question to its end. `think`
 //! asks the model, `calls` carries out what it answers with the `tools`, and `follow` waits for what
-//! an app does with a message. `queue` decides whose turn it is and stops requests, and `pause` lets
-//! them wait.
+//! an app does with a message, and `helpers` for the agents that an agent starts. `queue` decides whose turn it is and stops requests, and `pause` lets
+//! them wait. `seen` keeps two of them from overwriting each other's work.
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
@@ -30,6 +30,7 @@ mod conversation;
 mod costs;
 pub mod demo;
 mod follow;
+mod helpers;
 mod inspect;
 mod memory;
 mod modes;
@@ -37,6 +38,8 @@ mod pause;
 mod progress;
 pub mod prompt;
 mod queue;
+mod schemas;
+mod seen;
 mod steps;
 mod task;
 #[cfg(test)]
@@ -95,6 +98,8 @@ pub struct AgentPrompt {
     pub by_person: bool,
     /// Whose words are in it, other than the person's.
     pub foreign: Vec<Source>,
+    /// How often the brain may be asked for it, when that is not the usual number.
+    pub max_turns: Option<usize>,
 }
 
 /// The state of the harness.

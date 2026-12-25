@@ -28,7 +28,7 @@ impl Ui<'_> {
     }
 
     /// A picture in the dock. A dot says that the app runs.
-    pub fn dock_icon(&mut self, r: Rect, icon: &str, runs: bool, state: State) {
+    pub fn dock_icon(&mut self, r: Rect, icon: &str, runs: bool, news: bool, state: State) {
         let y = r.y + if state == State::Hover { 1. } else { 5. };
         if state == State::Down {
             self.c.fade(0.7);
@@ -36,6 +36,9 @@ impl Ui<'_> {
         picture(self.c, self.t, icon, r.x, y, r.w);
         if state == State::Down {
             self.c.unfade();
+        }
+        if news {
+            self.news(rect(r.x, y, r.w, r.w));
         }
         if runs {
             let dot = rect(r.x + r.w / 2. - 2., r.bottom() - 7., 4., 4.);

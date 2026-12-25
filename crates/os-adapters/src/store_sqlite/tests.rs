@@ -64,6 +64,16 @@ fn events_get_growing_numbers_and_come_back_unchanged() {
 }
 
 #[test]
+fn a_change_that_takes_back_another_one_comes_back_unchanged() {
+    on_both_stores(|store| {
+        let kind = ChangeKind::Reverted { change: Box::new(change("").kind), ago: 3 };
+        let taken_back = Change { kind, ..change("Took back: one") };
+        store.push_change(&taken_back).unwrap();
+        assert_eq!(store.changes().unwrap(), [taken_back]);
+    });
+}
+
+#[test]
 fn changes_are_replaced_after_an_undo() {
     on_both_stores(|store| {
         for label in ["one", "two", "three"] {

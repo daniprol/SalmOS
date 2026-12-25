@@ -36,21 +36,14 @@ impl Runtime {
     pub(super) fn think(&mut self, id: &str) -> Result<(), OsError> {
         let brain = self.harness.brain_of(id);
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
+        self.note_windows(id);
         let now = (self.clock)();
         let Some(task) = self.harness.task(id) else { return Ok(()) };
         task.turns += 1;
         task.waiting_for = Wait::Brain;
         let (task_id, history) = (task.id.clone(), task.history.clone());
-        let AgentPrompt {
-            window_id,
-            prompt,
-            target,
-            input,
-            background,
-            scheduled,
-            with_copied,
-            ..
-        } = task.prompt.clone();
+        let AgentPrompt { window_id, prompt, target, input, background, with_copied, .. } =
+            task.prompt.clone();
         self.change_run(id, |run| {
             run.outcome = Outcome::Working;
             run.started_ms.get_or_insert(now);
@@ -68,7 +61,7 @@ impl Runtime {
             prompt,
             input,
             now: local_time(now)?,
-            background: scheduled.is_some(),
+            background: self.harness.request_of(id).is_some_and(|it| it.scheduled().is_some()),
             mode: self.harness.mode_of(Some(id)),
             target,
             small_model: background && self.must_save(),

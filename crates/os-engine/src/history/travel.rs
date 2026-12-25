@@ -1,6 +1,6 @@
 //! Moves the desktop along its history, and adds to it what is not about an app's own data.
 
-use os_core::{Actor, Change, ChangeKind, Message, OsError};
+use os_core::{Actor, Change, ChangeKind, Message, OsError, SavedWindow, Timer};
 use serde_json::json;
 
 use super::{Author, file_label};
@@ -97,48 +97,72 @@ impl Runtime {
         self.history.goes_on = false;
         self.history.version += 1;
 
-        let Change { window_id, kind, .. } = self.history.changes[index].clone();
+        let Change { window_id, mut kind, .. } = self.history.changes[index].clone();
+        let result = self.apply_change(&window_id, &mut kind, back);
+        if self.history.changes[index].kind != kind {
+            self.history.changes[index].kind = kind;
+            self.history.save_from(self.store.as_mut(), index)?;
+        }
+        result
+    }
+
+    /// Makes a change happen again, or takes it back. A window that this takes away is in `kind`
+    /// afterwards.
+    pub(crate) fn apply_change(
+        &mut self,
+        window_id: &str,
+        kind: &mut ChangeKind,
+        back: bool,
+    ) -> Result<(), OsError> {
         match kind {
+            ChangeKind::Reverted { change, .. } => self.apply_change(window_id, change, !back),
             ChangeKind::App { before, after } => {
-                self.app_mut(&window_id)?.restore(if back { &before } else { &after })?;
-                self.set_hint(&window_id, None);
+                self.app_mut(window_id)?.restore(if back { before } else { after })?;
+                self.set_hint(window_id, None);
                 Ok(())
             }
-            ChangeKind::WindowClosed { window, timers } if back => self.reopen(window, &timers),
-            ChangeKind::WindowClosed { window, .. } => self.remove_window(&window.id),
-            ChangeKind::WindowOpened { .. } if back => self.take_away(index, &window_id),
-            ChangeKind::WindowOpened { window, timers } => match self.windows.get(&window.id) {
-                Some(_) => Ok(()),
-                None => self.reopen(window, &timers),
-            },
+            ChangeKind::WindowClosed { window, timers } if back => {
+                self.reopen(window.clone(), timers)
+            }
+            ChangeKind::WindowOpened { window, timers } if !back => {
+                match self.windows.get(&window.id) {
+                    Some(_) => Ok(()),
+                    None => self.reopen(window.clone(), timers),
+                }
+            }
+            ChangeKind::WindowClosed { window, timers }
+            | ChangeKind::WindowOpened { window, timers } => self.take_away(window, timers),
             ChangeKind::WindowPlaced { before, after } => {
                 let (from, to) = if back { (after, before) } else { (before, after) };
-                self.move_back(&window_id, from, to);
+                self.move_back(window_id, *from, *to);
                 Ok(())
             }
             ChangeKind::ThemeChanged { before, after } => {
                 let (from, to) = if back { (after, before) } else { (before, after) };
-                self.change_theme_back(&from, to);
+                self.change_theme_back(from, to.clone());
                 Ok(())
             }
             ChangeKind::DrawerChanged { app, before, after } => {
-                self.drawer.put(&app, if back { before } else { after }.as_deref())
+                self.drawer.put(app, if back { before } else { after }.as_deref())
             }
             file_change => {
-                self.touch(&file_change);
-                self.workspace.apply(&file_change, back)
+                self.touch(file_change);
+                self.workspace.apply(file_change, back)
             }
         }
     }
 
-    /// Undo of opening a window. Redo brings it back as it is now, also with what is not in the
-    /// history, such as the lines of a terminal.
-    fn take_away(&mut self, index: usize, id: &str) -> Result<(), OsError> {
-        let Some(window) = self.windows.get(id) else { return Ok(()) };
-        let (window, timers) = (window.save(), self.store.timers_of(id)?);
-        self.history.changes[index].kind = ChangeKind::WindowOpened { window, timers };
-        self.history.save_from(self.store.as_mut(), index)?;
-        self.remove_window(id)
+    /// Closes a window and remembers it as it is now, also with what is not in the history, such as
+    /// the lines of a terminal.
+    fn take_away(
+        &mut self,
+        saved: &mut SavedWindow,
+        timers: &mut Vec<Timer>,
+    ) -> Result<(), OsError> {
+        let id = saved.id.clone();
+        let Some(window) = self.windows.get(&id) else { return Ok(()) };
+        (*saved, *timers) = (window.save(), self.store.timers_of(&id)?);
+        self.remove_window(&id)
     }
 
     /// Adds a change that belongs to the step `seq`.
@@ -167,7 +191,8 @@ impl Runtime {
         // The person allowed it, but it is still the agent's work.
         let agent = request.step.as_ref().filter(|_| request.ticket.is_some());
         let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
-        let by = Author { actor, run: request.run().map(String::from) };
+        let run = request.run().or_else(|| self.history.run_of_latest(seq)).map(String::from);
+        let by = Author { actor, run };
         self.record(seq, &by, &request.window_id, label, kind)
     }
 

@@ -9,6 +9,7 @@ use serde_json::Value;
 use similar::{DiffTag, TextDiff};
 
 use crate::effects::Workspace;
+use crate::history::TOOK_BACK;
 
 /// How many lines without a change are shown around the ones with a change.
 const AROUND: usize = 3;
@@ -65,7 +66,7 @@ pub fn compare(before: &str, after: &str) -> Vec<DiffLine> {
 /// the first version to the last.
 pub fn compare_changes(changes: &[Change], workspace: &Workspace) -> Vec<DiffLine> {
     let mut all: Vec<Versions> = Vec::new();
-    for new in changes.iter().flat_map(|change| versions(change, workspace)) {
+    for new in changes.iter().flat_map(|change| versions_of(change, workspace)) {
         match all.iter_mut().find(|known| known.name == new.name) {
             Some(known) => (known.after, known.note) = (new.after, new.note),
             None => all.push(new),
@@ -88,6 +89,7 @@ pub fn has_text(change: &Change) -> bool {
         ChangeKind::FileWritten { .. } | ChangeKind::App { .. } => true,
         ChangeKind::FilesChanged { files, missed, .. } => !files.is_empty() || !missed.is_empty(),
         ChangeKind::WindowOpened { window, .. } => window.source.is_some(),
+        // Also when the person took something back, because no run did that.
         _ => false,
     }
 }
@@ -130,11 +132,17 @@ fn add(lines: &mut Vec<DiffLine>, kind: DiffKind, text: &[&str], range: Range<us
     }
 }
 
+fn versions_of(change: &Change, workspace: &Workspace) -> Vec<Versions> {
+    let label = change.label.strip_prefix(TOOK_BACK).unwrap_or(&change.label);
+    let title = label.split_once(": ").map_or(&*change.window_id, |(title, _)| title);
+    versions(&change.kind, title, workspace)
+}
+
 /// The texts in one change. Nothing for a change that has none, such as a window that moved.
-fn versions(change: &Change, workspace: &Workspace) -> Vec<Versions> {
+fn versions(kind: &ChangeKind, title: &str, workspace: &Workspace) -> Vec<Versions> {
     let of =
         |name: String, before: String, after: String| Versions { name, before, after, note: "" };
-    match &change.kind {
+    match kind {
         ChangeKind::FileWritten { path, before, after, .. } => {
             vec![of(path.clone(), before.clone().unwrap_or_default(), after.clone())]
         }
@@ -156,7 +164,6 @@ fn versions(change: &Change, workspace: &Workspace) -> Vec<Versions> {
             compared.chain(missed).collect()
         }
         ChangeKind::App { before, after } => {
-            let title = change.label.split_once(": ").map_or(&*change.window_id, |(it, _)| it);
             vec![
                 of(format!("{title}, code"), before.patches.join("\n"), after.patches.join("\n")),
                 of(format!("{title}, data"), in_lines(&before.model), in_lines(&after.model)),
@@ -165,6 +172,13 @@ fn versions(change: &Change, workspace: &Workspace) -> Vec<Versions> {
         ChangeKind::WindowOpened { window, .. } => {
             let source = window.source.clone().unwrap_or_default();
             vec![of(format!("{}, code", window.id), String::new(), source)]
+        }
+        ChangeKind::Reverted { change, .. } => {
+            let mut taken_back = versions(change, title, workspace);
+            for it in &mut taken_back {
+                std::mem::swap(&mut it.before, &mut it.after);
+            }
+            taken_back
         }
         _ => Vec::new(),
     }

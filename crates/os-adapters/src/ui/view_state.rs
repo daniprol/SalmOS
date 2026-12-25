@@ -94,6 +94,8 @@ pub struct ViewState {
     /// A slider that is being moved, and its value for now.
     pub sliding: Option<(WidgetKey, f64)>,
     pub agent_box: BoxState,
+    /// The answers that the person has not seen, oldest first.
+    pub unread: Vec<Unread>,
     /// The window switcher, while it is open.
     pub switcher: Option<Switcher>,
     /// The list of all shortcuts is open.
@@ -120,6 +122,15 @@ pub struct Switcher {
     /// Their ids, the front one first.
     pub windows: Vec<String>,
     pub chosen: usize,
+}
+
+/// An answer that waits for the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    /// The id of the request.
+    pub run: String,
+    /// The id of the window that it is about, or of another conversation.
+    pub window: String,
 }
 
 /// The agent box on this screen.
