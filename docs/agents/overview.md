@@ -37,6 +37,12 @@ the box.
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
 
+## Ask for a whole app
+
+For something larger, such as *Build me an app for my trips*, the agent works in the background, with several files
+and tests. The app [Builds](../apps/builds.md) shows how far it is. There you try the app, and decide whether to
+install it.
+
 ## Point at a widget
 
 Hold ++alt++ and click on a widget, or click on the target in the box and then on the widget. The box now

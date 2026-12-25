@@ -19,6 +19,9 @@ the agent changes it again, the drawer offers to save the new version, which rep
 
 The agent's changes to an installed app, such as Notes, are not for the drawer. They stay in that window.
 
+A larger app that the agent makes in the background comes into the drawer from [Builds](builds.md), when you install
+it there.
+
 ## Tags
 
 Choose an app and write some words with commas in the field at the right: `time, kitchen`. ++enter++ keeps

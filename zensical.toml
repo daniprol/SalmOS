@@ -29,6 +29,7 @@ nav = [
     { "Change a running app" = "apps/patches.md" },
     { "Widgets" = "apps/widgets.md" },
     { "The app drawer" = "apps/drawer.md" },
+    { "Apps that the agent builds" = "apps/builds.md" },
     { "Commands" = "apps/commands.md" },
     { "Rules for Lua code" = "apps/rules.md" },
   ] },
