@@ -1,0 +1,88 @@
+//! Tier 2: looks at what a person does in an app, here or on another computer, and may offer a
+//! suggestion.
+//!
+//! It is never in the way. It looks only when nothing else is going on, not at every keystroke,
+//! and the most it can do is a dotted button. Also when the small model wants to wake the large
+//! one, the person gets a button with that request: an agent that starts to change windows
+//! unasked would take the control away from the person, and spend their money.
+
+use os_core::{Actor, BouncerDecision, Capability, EventRecord};
+use serde_json::{Value, json};
+
+use super::cut;
+use crate::desktop::Hint;
+use crate::history::{TYPING_PAUSE_MS, is_typing};
+use crate::jobs::JobResult;
+use crate::runtime::Runtime;
+
+const MAX_LABEL: usize = 40;
+
+impl Runtime {
+    /// Remembers what a person just did in an app. Only the latest counts, so ten quick clicks
+    /// are one question to the model.
+    pub(crate) fn notice(&mut self, event: &EventRecord) {
+        let app = self.windows.get(&event.message.window_id).map(|window| &window.app);
+        // The apps that control the desktop belong to the OS, and there is nothing to suggest.
+        let is_system = |capabilities: Vec<Capability>| capabilities.contains(&Capability::Desktop);
+        if self.harness.brain.is_none()
+            || !self.harness.ambient
+            || matches!(event.message.actor, Actor::Agent(_) | Actor::System)
+            || app.is_none_or(|app| is_system(app.capabilities()))
+        {
+            return;
+        }
+        let pause = if is_typing(&event.message) { TYPING_PAUSE_MS } else { 0 };
+        self.harness.noticed = Some((event.at_ms + pause, event.clone()));
+    }
+
+    /// Asks the small model about the latest event once the person paused, and when no job is
+    /// running: the state should include the results, and the brain may be busy with a task.
+    pub(super) fn look_at_noticed(&mut self) {
+        if !self.harness.tasks.is_empty() {
+            self.harness.noticed = None;
+        }
+        if self.jobs.pending() > 0 {
+            return;
+        }
+        let (now, brain) = ((self.clock)(), self.harness.brain.clone());
+        let Some((_, event)) = self.harness.noticed.take_if(|(due_ms, _)| *due_ms <= now) else {
+            return;
+        };
+        let (Some(brain), Ok(look)) = (brain, self.look_at(&event.message.window_id)) else {
+            return;
+        };
+        let state = json!({ "model": look.state, "messages": look.messages });
+        let window_id = event.message.window_id.clone();
+        self.jobs.spawn(
+            move || brain.call(|brain| brain.classify_event(&event, &state)),
+            move |decision| {
+                let decision = decision.unwrap_or(BouncerDecision::Ignore);
+                JobResult::Decision { window_id, decision }
+            },
+        );
+    }
+
+    /// Shows what the small model suggests, unless the person already went on.
+    pub(crate) fn take_decision(&mut self, window_id: &str, decision: BouncerDecision) {
+        let went_on = self.harness.noticed.is_some() || !self.harness.tasks.is_empty();
+        let Some(window) = self.windows.get(window_id).filter(|_| !went_on) else { return };
+        let (label, msg_type, payload) = match decision {
+            BouncerDecision::Ignore => return,
+            BouncerDecision::ShowGhostHint { label, msg_type, payload } => {
+                (label, msg_type, payload)
+            }
+            BouncerDecision::WakeLlm { prompt } => {
+                (prompt.clone(), "os.ask".into(), json!({ "prompt": prompt }))
+            }
+        };
+        let understood = match msg_type.as_str() {
+            "os.ask" => payload["prompt"].as_str().is_some_and(|prompt| !prompt.trim().is_empty()),
+            _ => window.app.available_messages().contains(&msg_type),
+        };
+        if understood && !label.trim().is_empty() {
+            let payload = if payload == Value::Null { json!({}) } else { payload };
+            let label = cut(&label, MAX_LABEL);
+            self.set_hint(window_id, Some(Hint { label, msg_type, payload }));
+        }
+    }
+}

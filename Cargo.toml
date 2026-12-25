@@ -7,7 +7,6 @@ default-members = ["crates/os-bin"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/daniprol/salmos"
 
 [workspace.dependencies]
 os-core = { path = "crates/os-core" }
@@ -28,6 +27,7 @@ tokio-tungstenite = "0.30"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 ureq = { version = "3", features = ["json"] }
 png = "0.18"
+fontdue = "0.9"
 winit = "0.30"
 softbuffer = "0.4"
 

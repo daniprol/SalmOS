@@ -1,0 +1,131 @@
+//! Keeps the view in step with a desktop that changes under our hands: windows close, questions
+//! appear, and a host far away takes a moment to agree with us.
+
+use std::borrow::Cow;
+
+use os_core::{Desktop, UiNode};
+
+use super::typing::caret_at_end;
+use super::{Controller, PATIENCE_MS, find};
+use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
+
+/// The permission question on the screen.
+pub struct Question {
+    pub id: String,
+    pub since_ms: u64,
+    /// What had the keyboard before, and gets it back.
+    focus_before: Option<WidgetKey>,
+}
+
+/// A window that was let go after moving or resizing it.
+pub struct Dropped {
+    pub at_ms: u64,
+    /// The place it still has in the desktop.
+    pub from: [i32; 4],
+}
+
+impl Controller {
+    /// Adapts to the latest desktop and returns it the way this person sees it: with the text
+    /// that they typed but that is not in the desktop yet.
+    pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
+        self.follow_question(desktop, now_ms);
+        self.follow_front_window(desktop);
+        self.forget_what_is_gone(desktop, now_ms);
+        self.follow_dropped_window(desktop, now_ms);
+        self.follow_slider(desktop, now_ms);
+        self.with_typed_text(desktop, now_ms)
+    }
+
+    /// A question interrupts everything. Afterwards the keyboard goes back to where it was.
+    fn follow_question(&mut self, desktop: &Desktop, now_ms: u64) {
+        let id = desktop.permission.as_ref().and_then(UiNode::id);
+        if id == self.question.as_ref().map(|question| question.id.as_str()) {
+            return;
+        }
+        let focus_before = match self.question.take() {
+            Some(answered) => answered.focus_before,
+            None => self.view.focus.take(),
+        };
+        let Some(id) = id else {
+            self.view.focus = focus_before;
+            return;
+        };
+        self.question = Some(Question { id: id.into(), since_ms: now_ms, focus_before });
+        self.view.focus = None;
+        self.view.pressed = None;
+        self.view.dragging = None;
+        self.press = None;
+        self.close_popup();
+    }
+
+    /// A window that comes to the front gets the keyboard, where a person most likely wants to
+    /// write: in the first empty input, at the start of the text editor, or in the first input. Not
+    /// when the person is pointing at something in it: then the space bar leads to the magic bar.
+    fn follow_front_window(&mut self, desktop: &Desktop) {
+        if self.question.is_some() || self.view.is_asking() || self.front == desktop.focused {
+            return;
+        }
+        self.front = desktop.focused.clone();
+        let Some(window) = find::front_window(desktop) else { return };
+        let id = window.id().unwrap_or_default();
+        let is_in_use = |key: &Option<WidgetKey>| key.as_ref().is_some_and(|key| key.window == id);
+        if is_in_use(&self.view.focus) || is_in_use(&self.view.pointed) {
+            return;
+        }
+        let empty = find::input_where(window, &|value, _| value.is_empty());
+        let editor = || find::input_where(window, &|_, rows| rows > 1);
+        let input = empty.or_else(editor).or_else(|| find::input_where(window, &|_, _| true));
+        self.view.focus = input.map(|input| WidgetKey::new(id, input));
+        self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
+    }
+
+    fn forget_what_is_gone(&mut self, desktop: &Desktop, now_ms: u64) {
+        let question = self.question.as_ref().map(|question| question.id.as_str());
+        let view = &mut self.view;
+        for key in [
+            &mut view.focus,
+            &mut view.hovered,
+            &mut view.pressed,
+            &mut view.open,
+            &mut view.pointed,
+        ] {
+            key.take_if(|key| {
+                question != Some(&key.window)
+                    && *key != WidgetKey::desktop_bar()
+                    && find::node(desktop, key).is_none()
+            });
+        }
+        // A window that was just minimized may still be in the desktop for a moment.
+        self.minimized.retain(|id, since_ms| {
+            find::window(desktop, id).is_none() || now_ms < *since_ms + PATIENCE_MS
+        });
+        let is_open = |id: &str| {
+            ["", DESKTOP].contains(&id)
+                || find::window(desktop, id).is_some()
+                || self.minimized.contains_key(id)
+        };
+        view.drafts.retain(|window, _| is_open(window));
+        view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
+        view.dragging.take_if(|(window, _)| !is_open(window));
+    }
+
+    /// The window stays where it was let go until the desktop moves it there.
+    fn follow_dropped_window(&mut self, desktop: &Desktop, now_ms: u64) {
+        let Some(dropped) = &self.dropped else { return };
+        let window = self.view.dragging.as_ref().and_then(|(id, _)| find::window(desktop, id));
+        let is_waiting = window.is_some_and(|window| place(window) == dropped.from)
+            && now_ms < dropped.at_ms + PATIENCE_MS;
+        if !is_waiting {
+            self.dropped = None;
+            self.view.dragging = None;
+        }
+    }
+}
+
+/// Where the desktop says that a window is.
+pub fn place(window: &UiNode) -> [i32; 4] {
+    match window {
+        UiNode::Window { x, y, w, h, .. } => [*x, *y, *w, *h],
+        _ => [0; 4],
+    }
+}

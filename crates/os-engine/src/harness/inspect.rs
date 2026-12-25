@@ -1,0 +1,205 @@
+//! Describes windows to a model in as few words as possible: without defaults, without the
+//! parts that the OS adds, and without endless lists and texts.
+
+use os_core::{App, OsError, WindowInfo};
+use serde_json::{Map, Value, json};
+
+use super::cut;
+use crate::desktop::{BAR_HEIGHT, DESKTOP_ID};
+use crate::runtime::Runtime;
+
+/// How much of something is shown.
+#[derive(Clone, Copy)]
+struct Limits {
+    text: usize,
+    items: usize,
+}
+
+const STATE: Limits = Limits { text: 8_000, items: 200 };
+/// For what the agent has seen or can look up. The widgets show the same texts as the state.
+const BRIEF: Limits = Limits { text: 300, items: 60 };
+/// Files and the output of commands.
+const OUTPUT: Limits = Limits { text: 20_000, items: 500 };
+
+/// What the agent can do with the whole desktop. `os.permit` and others are for people.
+const DESKTOP_MESSAGES: [&str; 8] = [
+    "os.open",
+    "os.close",
+    "os.focus",
+    "os.minimize",
+    "os.zoom",
+    "os.move",
+    "os.resize",
+    "os.theme",
+];
+
+/// A window, or the whole desktop, as a model sees it.
+pub(super) struct Look {
+    pub state: Value,
+    pub widgets: Value,
+    pub messages: Vec<String>,
+}
+
+impl Runtime {
+    pub(super) fn look_at(&mut self, window_id: &str) -> Result<Look, OsError> {
+        self.observe();
+        if window_id == DESKTOP_ID {
+            return Ok(Look {
+                state: self.describe_desktop(),
+                widgets: self
+                    .windows
+                    .iter()
+                    .map(|window| json!({ "id": window.id, "widgets": widgets(&*window.app) }))
+                    .collect(),
+                messages: DESKTOP_MESSAGES.map(String::from).to_vec(),
+            });
+        }
+        let app = self.app(window_id).ok_or_else(|| OsError::UnknownWindow(window_id.into()))?;
+        Ok(Look {
+            state: shorten(&app.state_json(), STATE),
+            widgets: widgets(app),
+            messages: app.available_messages(),
+        })
+    }
+
+    /// The answer to `inspect_ui`.
+    pub(super) fn inspect(&mut self, window_id: &str) -> Result<Value, OsError> {
+        let look = self.look_at(window_id)?;
+        let error = self.windows.get(window_id).and_then(|window| window.error.clone());
+        let mut description = json!({
+            "state": look.state,
+            "widgets": look.widgets,
+            "messages": look.messages,
+        });
+        if let Some(error) = error {
+            description["error"] = json!(error);
+        }
+        Ok(description)
+    }
+
+    fn describe_desktop(&self) -> Value {
+        let system = self.system_info();
+        let windows = system.windows.iter().zip(self.windows.iter()).map(|(info, window)| {
+            let WindowInfo { id, title, focused, minimized } = info;
+            let mut description = json!({ "id": id, "title": title, "place": window.rect });
+            for (name, value) in [("focused", focused), ("minimized", minimized)] {
+                if *value {
+                    description[name] = json!(true);
+                }
+            }
+            description
+        });
+        let (w, h) = self.windows.screen();
+        json!({
+            "windows": windows.collect::<Vec<_>>(),
+            "free_space": { "x": 0, "y": BAR_HEIGHT, "w": w, "h": h - BAR_HEIGHT },
+            "apps": system.apps.iter().map(|app| &app.id).collect::<Vec<_>>(),
+            "theme": system.theme,
+            "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
+        })
+    }
+}
+
+fn widgets(app: &dyn App) -> Value {
+    let tree = serde_json::to_value(app.view()).unwrap_or_default();
+    shorten(&without_defaults(tree), BRIEF)
+}
+
+/// Removes the fields that say nothing. Positions such as `selected_index` stay, also when they
+/// are 0.
+fn without_defaults(node: Value) -> Value {
+    match node {
+        Value::Array(nodes) => nodes.into_iter().map(without_defaults).collect(),
+        Value::Object(fields) => {
+            let useful = fields.into_iter().filter(|(name, value)| !is_default(name, value));
+            useful
+                .map(|(name, value)| (name, without_defaults(value)))
+                .collect::<Map<_, _>>()
+                .into()
+        }
+        other => other,
+    }
+}
+
+fn is_default(name: &str, value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(false) => true,
+        Value::String(text) => text.is_empty() || (text == "normal" && name != "content"),
+        Value::Array(items) => items.is_empty() || name == "pixels",
+        Value::Number(number) => match name {
+            "x" | "y" => true,
+            "w" | "h" => number.as_i64() == Some(0),
+            "rows" => number.as_i64() == Some(1),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+pub(super) fn shorten_output(output: &Value) -> Value {
+    shorten(output, OUTPUT)
+}
+
+/// The start of every text and list, to see what it is about.
+pub(crate) fn brief(value: &Value) -> Value {
+    shorten(value, BRIEF)
+}
+
+fn shorten(value: &Value, limits: Limits) -> Value {
+    match value {
+        Value::String(text) => cut(text, limits.text).into(),
+        Value::Array(items) => {
+            let mut short: Vec<Value> =
+                items.iter().take(limits.items).map(|item| shorten(item, limits)).collect();
+            if let Some(more @ 1..) = items.len().checked_sub(limits.items) {
+                short.push(format!("... ({more} more)").into());
+            }
+            short.into()
+        }
+        Value::Object(fields) => {
+            let short = fields.iter().map(|(name, value)| (name.clone(), shorten(value, limits)));
+            short.collect::<Map<_, _>>().into()
+        }
+        other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn widgets_are_described_without_noise() {
+        let view: os_core::UiNode = serde_json::from_value(json!({
+            "type": "window", "title": "Notes", "w": 300, "h": 200, "children": [
+                { "type": "input", "id": "body", "value": "x".repeat(400), "rows": 8 },
+                { "type": "button", "id": "save", "label": "Save", "kind": "primary" },
+                { "type": "text", "content": "normal" },
+                { "type": "tabs", "id": "tab", "labels": ["A"], "selected_index": 0 },
+                { "type": "bitmap_box", "w": 1, "h": 1, "pixels": [0] },
+            ],
+        }))
+        .unwrap();
+        let tree = without_defaults(serde_json::to_value(view).unwrap());
+        let expected = json!({ "type": "window", "title": "Notes", "w": 300, "h": 200, "children": [
+            { "type": "input", "id": "body", "value": "x".repeat(400), "rows": 8 },
+            { "type": "button", "id": "save", "label": "Save", "kind": "primary" },
+            { "type": "text", "content": "normal" },
+            { "type": "tabs", "id": "tab", "labels": ["A"], "selected_index": 0 },
+            { "type": "bitmap_box", "w": 1, "h": 1 },
+        ]});
+        assert_eq!(tree, expected);
+        let body = shorten(&tree, BRIEF)["children"][0]["value"].clone();
+        assert!(body.as_str().unwrap().ends_with("... (100 more characters)"));
+    }
+
+    #[test]
+    fn long_lists_say_how_much_is_missing() {
+        let limits = Limits { text: 3, items: 2 };
+        assert_eq!(
+            shorten(&json!([1, "añoß", 3, 4]), limits),
+            json!([1, "año... (1 more characters)", "... (2 more)"])
+        );
+        assert_eq!(shorten(&json!([1, 2]), limits), json!([1, 2]));
+    }
+}

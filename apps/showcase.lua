@@ -1,0 +1,165 @@
+-- Showcase: every widget in one window, to judge a theme and to copy from.
+--
+-- Each tab is a function that returns its widgets. The line at the bottom shows the last message,
+-- because everything a person does with a widget is a message to `update`.
+
+app = { id = "showcase", title = "Showcase", icon = "question", capabilities = {} }
+
+function init()
+  return {
+    tab = 1,
+    last = "Try something",
+    clicks = 0,
+    name = "Ada",
+    story = "Two lines\nof text",
+    sound = true,
+    volume = 40,
+    asking = false, -- true while the dialog is open
+    size = 2,
+    color = 1,
+    fruit = 1,
+    row = 2,
+  }
+end
+
+sizes = { "Small", "Medium", "Large" }
+colors = { "Red", "Green", "Blue" }
+fruits = { "Apple", "Banana", "Cherry", "Fig", "Grape", "Kiwi", "Lemon", "Mango" }
+people = { { "Ada", "1815" }, { "Grace", "1906" }, { "Alan", "1912" } }
+
+function update(m, msg)
+  m.last = describe(msg)
+  if msg.type == "tab" then m.tab = msg.index
+  elseif msg.type == "press" then m.clicks = m.clicks + 1
+  elseif msg.type == "name" then m.name = msg.value
+  elseif msg.type == "story" then m.story = msg.value
+  elseif msg.type == "sound" then m.sound = msg.checked
+  elseif msg.type == "volume" then m.volume = msg.value
+  elseif msg.type == "size" then m.size = msg.index
+  elseif msg.type == "color" then m.color = msg.index
+  elseif msg.type == "fruit" then m.fruit = msg.index
+  elseif msg.type == "row" then m.row = msg.index
+  elseif msg.type == "dialog" then m.asking = true
+  elseif msg.type == "cancel" then m.asking = false
+  elseif msg.type == "reset" or msg.type == "file" and msg.index == 4 then return init()
+  end
+  return m
+end
+
+function describe(msg)
+  local text = "Message: " .. msg.type
+  for _, field in ipairs { "arg", "index", "checked", "value" } do
+    if msg[field] ~= nil then text = text .. ", " .. field .. " = " .. tostring(msg[field]) end
+  end
+  return text
+end
+
+tabs = { "Buttons", "Fields", "Lists", "Text", "Pictures" }
+
+function view(m)
+  if m.asking then return dialog() end
+  local pages = { buttons_page, fields_page, lists_page, text_page, pictures_page }
+  return Window("Showcase", {
+    w = 360, h = 330,
+    Row { -- a row that starts with a menu is a menu bar
+      Menu { id = "file", label = "File", items = { "New", "Open", "-", "Reset" } },
+      Menu { id = "help", label = "Help", items = { "About" } },
+    },
+    Tabs { id = "tab", labels = tabs, selected_index = m.tab, pages[m.tab](m) },
+    Text(m.last, "dim"),
+  })
+end
+
+-- A modal window dims everything behind it. Enter presses its primary button, and Escape the one
+-- with the id `cancel`.
+function dialog()
+  return Window("Showcase", {
+    w = 360, h = 330, modal = true,
+    Text("Start again?", "heading"),
+    Text("Everything that you changed in this window goes back to how it was."),
+    Row {
+      Button { id = "reset", label = "Start again", kind = "primary" },
+      Button { id = "cancel", label = "Cancel" },
+    },
+  })
+end
+
+function buttons_page(m)
+  return {
+    Row {
+      Button { id = "press:normal", label = "Normal" },
+      Button { id = "press:primary", label = "Primary", kind = "primary" },
+      Button { id = "press:off", label = "Disabled", disabled = true },
+    },
+    Row {
+      Button { id = "press:ghost", label = "Suggestion", ghost = true },
+      Button { id = "press:fix", label = "Fix", kind = "fix" },
+    },
+    Button { id = "dialog", label = "Open a dialog" },
+    Separator(),
+    Text("Pressed " .. m.clicks .. " times"),
+    Progress { value = m.clicks % 11, max = 10 },
+  }
+end
+
+function fields_page(m)
+  return {
+    Input { id = "name", value = m.name, placeholder = "Your name" },
+    Input { id = "story", value = m.story, rows = 3 },
+    Row {
+      Checkbox { id = "sound", label = "Sound", checked = m.sound },
+      Slider { id = "volume", value = m.volume, step = 5 },
+      Text(m.volume .. "%", "dim"),
+    },
+    Row {
+      Group("Size", { Radio { id = "size", options = sizes, selected_index = m.size } }),
+      Column {
+        Text("Color", "dim"),
+        Select { id = "color", options = colors, selected_index = m.color },
+      },
+    },
+  }
+end
+
+function lists_page(m)
+  return SplitPane {
+    ratio = 0.4,
+    List { id = "fruit", items = fruits, selected_index = m.fruit },
+    Table { id = "row", headers = { "Name", "Born" }, rows = people, selected_index = m.row },
+  }
+end
+
+function text_page()
+  return Scroll {
+    id = "styles",
+    Text("Heading", "heading"),
+    Text("Normal text, long enough to need a second line in a window of this size."),
+    Text("Dim text for hints", "dim"),
+    Text("Mono text: 0123456789", "mono"),
+    Text("Error text", "error"),
+  }
+end
+
+function pictures_page()
+  local rows = {}
+  for i, name in ipairs {
+    "folder", "file", "notes", "terminal", "globe", "gear",
+    "trash", "computer", "agent", "info", "warning", "question",
+  } do
+    local row = (i - 1) // 4 + 1
+    rows[row] = rows[row] or {}
+    table.insert(rows[row], Icon { id = "icon:" .. name, name = name, label = name })
+  end
+  return { Row(rows[1]), Row(rows[2]), Row(rows[3]), gradient(96, 24) }
+end
+
+-- A picture is a list of numbers, one 0xRRGGBB color per pixel, row by row.
+function gradient(w, h)
+  local pixels = {}
+  for y = 0, h - 1 do
+    for x = 0, w - 1 do
+      pixels[#pixels + 1] = (255 * x // w) << 16 | (255 * y // h) << 8 | 0x80
+    end
+  end
+  return BitmapBox { w = w, h = h, pixels = pixels }
+end

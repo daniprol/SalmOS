@@ -1,0 +1,128 @@
+# Widgets
+
+`view` returns a `Window` with widgets in it. There are 21 of them. The app Showcase has them all in
+one place, and `apps/showcase.lua` is good to copy from.
+
+![Four pages of the app Showcase](../images/widgets.png)
+
+## How to write one
+
+A widget is a function that takes a table. Named values are its fields, and the others are its
+children:
+
+```lua
+Row { gap = 4, Button { id = "save", label = "Save" }, Text("Not saved yet", "dim") }
+```
+
+- **Short form.** Values without a name fill the first fields, in the order that the headings below
+  show: `Text("hi", "dim")`, `Group("Size", { ... })`.
+- **Children** can be `nil` or `false`, and are skipped then. A list of widgets counts as its members.
+- **Positions count from 1**, as always in Lua: `selected_index`, and `msg.index` in messages. Leave
+  out `selected_index` in a list or table when nothing is selected.
+- **Text fields** also take numbers.
+
+## Ids and messages
+
+The `id` of a widget is the name of the message that it sends. `update` gets it in `msg.type`, and
+who did it in `msg.actor`. An id with a colon carries a text: `remove:3` sends `remove` with
+`msg.arg == "3"`.
+
+A widget doesn't change by itself. When a checkbox is pressed, `update` has to store the new value,
+and `view` has to show it.
+
+## Containers
+
+### `Window(title, { ... })`
+
+The root of every view.
+
+| Field | |
+| :-- | :-- |
+| `title` | Required |
+| `w`, `h` | The size when it opens, in logical pixels. The desktop is at least 640 by 400 at first |
+| `modal` | `true` for a dialog: it dims everything behind it and has no magic bar. ++escape++ presses its button with the id `cancel`, or closes it |
+
+`id`, `x` and `y` exist as well, but SalmOS decides them.
+
+### `Row { ... }` and `Column { ... }`
+
+Children side by side, or one below the other. `gap` is the space between them in pixels. Without it,
+the theme decides. A `Row` that starts with a `Menu` is drawn as a menu bar.
+
+### `SplitPane { left, right }`
+
+Two widgets with a line between them. `ratio` is the share of the left one, from 0 to 1. The default
+is 0.5. For more than one widget on a side, use a `Column`.
+
+### `Group(label, { ... })`
+
+A frame with a label around its children.
+
+### `Scroll(id, { ... })`
+
+A part of the window that scrolls. The `id` only tells several of them apart. It sends no message.
+
+### `Tabs { id = ..., labels = { ... }, ... }`
+
+| Field | |
+| :-- | :-- |
+| `id`, `labels` | Required |
+| `selected_index` | The open page |
+| children | The content of the open page only |
+
+Sends `msg.index`.
+
+## Content
+
+### `Text(content, style)`
+
+`style` is `"normal"`, `"heading"`, `"dim"`, `"mono"` or `"error"`.
+
+### `Icon(id, name, label)`
+
+`name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
+`info`, `warning` and `question`. `label` is optional. A click sends the message without fields.
+
+### `Progress(value, max)`
+
+A bar. Both numbers are required.
+
+### `Separator()`
+
+A thin line.
+
+### `BitmapBox(w, h, pixels)`
+
+A picture, for content that no widget can show. `pixels` is a list of `w * h` numbers like
+`0xff8800`, row by row. Agents don't get the pixels, so don't put anything important there.
+
+## Controls
+
+| Widget | Fields | Sends |
+| :-- | :-- | :-- |
+| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
+| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
+| `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
+| `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
+| `Radio(id, options)` | `selected_index` | `msg.index` |
+| `Select(id, options)` | `selected_index` | `msg.index` |
+| `Menu(id, label, items)` | The item `"-"` is a dividing line | `msg.index`. Lines count too |
+| `List(id, items)` | `selected_index` | `msg.index`. A double click adds `msg.open == true` |
+| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts | Like `List` |
+
+The fields in the brackets are required, except `value` of `Input`.
+
+- `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
+  dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
+- ++enter++ presses the first `primary` button of the window, unless the keyboard is on a widget that needs
+  the key itself. So give a window at most one.
+- In a window without an input, typing the label of a button presses it. That is how the calculator gets
+  its keys.
+- A `Slider` has no label. Put it in a `Row` with a `Text`.
+- `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
+  when there is not enough.
+
+## What SalmOS adds
+
+SalmOS draws the frame around your window, the magic bar at the bottom, suggestions, errors with
+their **Fix** button, and the permission question. An app can't create the magic bar or the question.

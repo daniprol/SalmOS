@@ -1,0 +1,193 @@
+//! `--headless`: the whole OS without a screen, driven by commands from stdin or `--run`. For
+//! tests, scripts, servers, and models that play the person, the agent, or both.
+//!
+//! - [`input`]: reads stdin on its own thread and decides what each line is.
+//! - [`commands`]: what the commands do.
+//!
+//! Every command waits until the work that it caused is done, so a script always gives the same
+//! result. A question for a person is no work: the command ends, and the next one can answer.
+
+mod commands;
+mod input;
+
+use std::io::{IsTerminal, Write};
+use std::process::ExitCode;
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::time::Duration;
+
+use os_adapters::ui::HeadlessRenderer;
+use os_core::{Actor, OsError};
+use os_engine::effects::Workspace;
+use os_engine::runtime::Runtime;
+
+use crate::options::{BrainChoice, Options};
+use crate::sharing::Sharing;
+use crate::{brains, start};
+use input::Input;
+
+/// How often to look at the timers while nobody types a command.
+const TICK: Duration = Duration::from_millis(250);
+/// How long remote people wait at most for news while a command is running.
+const NEWS: Duration = Duration::from_millis(50);
+const DEFAULT_SCREENSHOT_SCALE: u32 = 2;
+
+pub fn run(options: &Options) -> Result<ExitCode, OsError> {
+    let has_stdio_brain = options.brain == BrainChoice::Stdio;
+    let is_script = !options.run.is_empty();
+    let is_person = !is_script && !has_stdio_brain && std::io::stdin().is_terminal();
+
+    let (sender, inputs) = channel();
+    let (answers, brain_answers) = channel();
+    let brain = brains::connect(options, brain_answers)?;
+    let _lock = start::lock_data(options)?;
+    let mut headless = Headless::start(options, brain)?;
+    headless.runtime.on_wake(input::waker(&sender));
+    if let Some(sharing) = &headless.sharing {
+        headless.print(&sharing.invitation())?;
+        sharing.on_wake(input::waker(&sender));
+    }
+    if !is_script || has_stdio_brain {
+        input::read_stdin(sender, has_stdio_brain.then_some(answers));
+    }
+
+    headless.settle()?;
+    if is_script {
+        for command in &options.run {
+            if !headless.obey(command)? {
+                break;
+            }
+        }
+        return Ok(headless.exit_code());
+    }
+    if is_person {
+        println!("SalmOS without a window. `help` lists the commands.");
+    }
+    headless.prompt(is_person)?;
+    loop {
+        match inputs.recv_timeout(TICK) {
+            Ok(Input::Command(line)) => {
+                if !headless.obey(&line)? {
+                    break;
+                }
+                headless.prompt(is_person)?;
+            }
+            // A shared desktop without a terminal goes on until somebody stops the program.
+            Ok(Input::End) if headless.sharing.is_none() => break,
+            Ok(Input::End | Input::Wake) | Err(RecvTimeoutError::Timeout) => {
+                headless.runtime.tick();
+                headless.share()?;
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    Ok(if is_person { ExitCode::SUCCESS } else { headless.exit_code() })
+}
+
+struct Headless {
+    runtime: Runtime,
+    renderer: HeadlessRenderer,
+    sharing: Option<Sharing>,
+    /// Whose commands these are.
+    actor: Actor,
+    /// Where the commands of a guest can read and make files. The person's can do it everywhere.
+    guest_files: Option<Workspace>,
+    /// Whether stdout is only for JSON, because the stdio brain asks its questions there.
+    json_lines: bool,
+    screenshot_scale: u32,
+    /// Whether a command failed.
+    failed: bool,
+}
+
+impl Headless {
+    fn start(options: &Options, brain: Option<Box<dyn os_core::Brain>>) -> Result<Self, OsError> {
+        let themes = start::load_themes(options)?;
+        let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
+        let mut runtime = start::start_runtime(options, &themes, brain)?;
+        let (width, height) = start::DESKTOP_SIZE;
+        runtime.set_screen(width, height);
+        let json_lines = options.brain == BrainChoice::Stdio;
+        // Whoever answers as the model also types the commands, so they are not the person.
+        let is_guest = json_lines && !options.allow_permit;
+        let guest_files = is_guest.then(|| Workspace::open(&options.workspace)).transpose()?;
+        Ok(Headless {
+            runtime,
+            renderer: HeadlessRenderer::new(themes, width, height),
+            sharing,
+            actor: if is_guest { Actor::Remote("stdio".into()) } else { Actor::Human },
+            guest_files,
+            json_lines,
+            screenshot_scale: options.scale.unwrap_or(DEFAULT_SCREENSHOT_SCALE),
+            failed: false,
+        })
+    }
+
+    /// Runs one line and prints the result. Returns false when the program should end.
+    fn obey(&mut self, line: &str) -> Result<bool, OsError> {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            return Ok(true);
+        }
+        if line == "quit" {
+            return Ok(false);
+        }
+        match self.execute(line) {
+            Ok(text) => self.print(text.trim_end())?,
+            Err(problem) => {
+                self.failed = true;
+                self.print(&format!("error: {problem}"))?;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Works until nothing is left to do, and keeps the remote people up to date meanwhile.
+    fn settle(&mut self) -> Result<(), OsError> {
+        loop {
+            let is_idle = self.runtime.run_until_idle(NEWS);
+            let got_messages = self.share()?;
+            if is_idle && !got_messages {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Exchanges news with the remote people. Returns whether they did something.
+    fn share(&mut self) -> Result<bool, OsError> {
+        let Some(sharing) = &mut self.sharing else { return Ok(false) };
+        let news = sharing.news();
+        let messages = sharing.received();
+        let got_messages = !messages.is_empty();
+        for message in messages {
+            // It is about what a remote person did, so it doesn't matter to our commands.
+            let _ = self.runtime.dispatch(message);
+        }
+        sharing.publish(&self.runtime.desktop())?;
+        news.iter().try_for_each(|line| self.print(line))?;
+        Ok(got_messages)
+    }
+
+    /// Prints one result. For a program that reads JSON lines, it is one line.
+    fn print(&self, text: &str) -> Result<(), OsError> {
+        let text = match self.json_lines {
+            true => serde_json::json!({ "output": text }).to_string(),
+            false => text.into(),
+        };
+        writeln!(std::io::stdout(), "{text}").map_err(output_error)
+    }
+
+    fn prompt(&self, is_person: bool) -> Result<(), OsError> {
+        if !is_person {
+            return Ok(());
+        }
+        let mut stdout = std::io::stdout();
+        write!(stdout, "> ").and_then(|()| stdout.flush()).map_err(output_error)
+    }
+
+    fn exit_code(&self) -> ExitCode {
+        if self.failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    }
+}
+
+fn output_error(error: std::io::Error) -> OsError {
+    OsError::File(format!("can't write to stdout: {error}"))
+}

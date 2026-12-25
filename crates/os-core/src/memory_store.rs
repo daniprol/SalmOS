@@ -20,7 +20,7 @@ pub struct InMemoryEventStore {
 
 impl EventStore for InMemoryEventStore {
     fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError> {
-        let seq = self.events.len() as u64 + 1;
+        let seq = self.events.last().map_or(0, |event| event.seq) + 1;
         let record = EventRecord { seq, at_ms, message: message.clone() };
         self.events.push(record.clone());
         Ok(record)
@@ -30,6 +30,11 @@ impl EventStore for InMemoryEventStore {
         Ok(self.events.iter().filter(|event| event.seq > seq).cloned().collect())
     }
 
+    fn keep_events(&mut self, count: usize) -> Result<(), OsError> {
+        self.events.drain(..self.events.len().saturating_sub(count));
+        Ok(())
+    }
+
     fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
         self.changes.push(change.clone());
         Ok(())
@@ -37,6 +42,11 @@ impl EventStore for InMemoryEventStore {
 
     fn truncate_changes(&mut self, len: usize) -> Result<(), OsError> {
         self.changes.truncate(len);
+        Ok(())
+    }
+
+    fn drop_oldest_changes(&mut self, count: usize) -> Result<(), OsError> {
+        self.changes.drain(..count.min(self.changes.len()));
         Ok(())
     }
 
@@ -64,12 +74,20 @@ impl EventStore for InMemoryEventStore {
         Ok(timer)
     }
 
-    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError> {
-        let (mut due, waiting): (Vec<_>, Vec<_>) =
-            self.timers.drain(..).partition(|timer| timer.due_ms <= now_ms);
-        self.timers = waiting;
-        due.sort_by_key(|timer| (timer.due_ms, timer.id));
-        Ok(due)
+    fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError> {
+        self.timers.sort_by_key(|timer| (timer.due_ms, timer.id));
+        let due = self.timers.iter().take_while(|timer| timer.due_ms <= now_ms).count();
+        Ok(self.timers.drain(..due.min(max)).collect())
+    }
+
+    fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError> {
+        let is_ours = |timer: &&Timer| timer.message.window_id == window_id;
+        Ok(self.timers.iter().filter(is_ours).cloned().collect())
+    }
+
+    fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError> {
+        self.timers.retain(|timer| timer.message.window_id != window_id);
+        Ok(())
     }
 
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {

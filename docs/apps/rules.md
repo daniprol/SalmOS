@@ -1,0 +1,63 @@
+# Rules for Lua code
+
+## The `app` table
+
+```lua
+app = {
+  title = "Notes",
+  icon = "notes",
+  capabilities = { "fs_read", "fs_write" },
+  messages = { "files_changed" },
+}
+```
+
+| Field | |
+| :-- | :-- |
+| `title` | The name on the desktop. The default is the name of the file |
+| `icon` | One of the [twelve icons](widgets.md#content). The default is `file` |
+| `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
+| `messages` | Messages that the app understands but no widget sends, so that agents know about them |
+
+The name of the file is the id of the app: `apps/notes.lua` is `notes`.
+
+## The functions
+
+| Function | Gets | Returns |
+| :-- | :-- | :-- |
+| `init()` | | The first model. Optional |
+| `update(m, msg)` | The model and a message | The new model, and a list of commands if needed |
+| `view(m)` | The model | A `Window` |
+
+`update` may change `m` and return nothing.
+
+## The model is plain data
+
+It can hold texts, numbers, `true` and `false`, lists, and tables with named fields. It can't hold
+functions. SalmOS saves it, undoes it and shows it to agents.
+
+Don't keep data in global variables. They are not saved, not undone, and no agent sees them.
+
+Helper functions *should* be global. A patch can replace a global function, but it can't reach a
+`local` one.
+
+## What is there and what is not
+
+Lua 5.4 with the libraries `string`, `table`, `math` and `utf8`. There is no `os`, `io`, `require`,
+`print`, `load`, `setmetatable` or `coroutine`. Everything that reaches outside is a
+[command](commands.md).
+
+One call of `update` or `view` may run for one second or ten million steps, and an app may use 64 MB
+of memory.
+
+## Mistakes
+
+SalmOS checks each widget and command, and says what is wrong:
+
+```text
+Button "a" needs the field `label`
+Button "a" has no field `colour`. Its fields are: disabled, ghost, id, kind, label
+stopped because it ran too long (is there an endless loop?)
+```
+
+If `update` fails, the model stays as it was and the window shows the error, with a **Fix** button that
+gives it to the agent. If `view` fails, the window shows the error instead of its content.

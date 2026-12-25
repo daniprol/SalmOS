@@ -1,23 +1,93 @@
 [project]
 site_name = "SalmOS"
-site_description = "An agent-first retro desktop in Rust and Lua"
+site_description = "A desktop where every window is live data, for people and AI agents"
 site_url = "https://daniprol.github.io/salmos/"
 repo_url = "https://github.com/daniprol/salmos"
 repo_name = "daniprol/salmos"
+copyright = "SalmOS is free software under the MIT license"
+extra_css = ["stylesheets/extra.css"]
 nav = [
   { "Home" = "index.md" },
-  { "Architecture" = "architecture.md" },
+  { "Get started" = [
+    { "Install and run" = "get-started/install.md" },
+    { "A five minute tour" = "get-started/tour.md" },
+    { "Keys and mouse" = "get-started/keys.md" },
+    { "Connect a model" = "get-started/models.md" },
+  ] },
+  { "How it works" = [
+    { "Architecture" = "how-it-works/architecture.md" },
+    { "The loop" = "how-it-works/loop.md" },
+    { "Permissions and safety" = "how-it-works/permissions.md" },
+    { "History and undo" = "how-it-works/history.md" },
+  ] },
+  { "Write an app" = [
+    { "Your first app" = "apps/tutorial.md" },
+    { "Change a running app" = "apps/patches.md" },
+    { "Widgets" = "apps/widgets.md" },
+    { "Commands" = "apps/commands.md" },
+    { "Rules for Lua code" = "apps/rules.md" },
+  ] },
+  { "Agents" = [
+    { "Working with the agent" = "agents/overview.md" },
+    { "The six tools" = "agents/tools.md" },
+    { "Drive SalmOS from a program" = "agents/programs.md" },
+  ] },
+  { "Themes" = [
+    { "The 17 themes" = "themes/gallery.md" },
+    { "Make your own" = "themes/make-your-own.md" },
+  ] },
+  { "Share a desktop" = "sharing.md" },
+  { "Reference" = [
+    { "Command line" = "reference/command-line.md" },
+    { "Headless commands" = "reference/headless.md" },
+    { "OS messages" = "reference/os-messages.md" },
+  ] },
+  { "Design notes" = [
+    { "What was built, and why" = "design/index.md" },
+    { "Original spec" = "design/v1-spec.md" },
+    { "Original plan" = "design/orchestration-plan.md" },
+    { "UI contract" = "design/ui-contract.md" },
+  ] },
 ]
 
 [project.theme]
-features = ["navigation.sections", "navigation.footer", "content.code.copy", "search.highlight"]
+# The fonts of the reader's computer. Without this, every page loads fonts from Google.
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+[project.theme.icon]
+logo = "lucide/fish"
 
 [[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
 scheme = "default"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+# Includes other files with `--8<-- "path"`. Paths start at the root of the repository.
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true

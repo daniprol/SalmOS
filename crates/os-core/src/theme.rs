@@ -1,5 +1,5 @@
 //! How a desktop looks. A theme is plain data: the built-in ones are in
-//! `os-adapters/src/ui/themes.json`, and people can add their own as JSON files.
+//! `os-adapters/src/ui/assets/themes.json`, and people can add their own as JSON files.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,9 +8,8 @@ use serde::{Deserialize, Serialize};
 pub struct Theme {
     pub id: String,
     pub name: String,
-    /// The year or family, shown next to the name in Settings.
-    #[serde(default)]
-    pub era: String,
+    /// How corners, letters and icons are rendered.
+    pub look: Look,
     pub colors: Colors,
 
     /// Text, lists, tables and inputs.
@@ -18,12 +17,14 @@ pub struct Theme {
     /// Buttons, menus, tabs and labels.
     pub control_font: Font,
     pub title_font: Font,
+    /// Height of one line of text.
+    pub line_h: u8,
 
     /// How one raised or sunken box is drawn.
     pub bevel: Bevel,
     /// Outline thickness when `bevel` is flat.
     pub line: u8,
-    /// Cut corners on controls.
+    /// Rounded corners on controls.
     pub radius: u8,
 
     pub frame: Frame,
@@ -32,14 +33,18 @@ pub struct Theme {
     pub window_radius: u8,
     /// Offset of the hard drop shadow. 0 for none.
     pub shadow: u8,
+    pub soft_shadow: SoftShadow,
+    /// Opacity of windows and menus over the wallpaper, in percent. 100 is solid.
+    pub glass: u8,
+    /// White added at the top of raised controls, in percent, fading to none at the bottom.
+    pub sheen: u8,
     pub title: TitleBar,
 
     /// How the main button of a dialog stands out.
     pub primary: Primary,
     /// The mark in a checked checkbox.
     pub check: Glyph,
-    /// Draws the desktop as a checkerboard of `desktop` and `desktop_alt`.
-    pub desktop_dither: bool,
+    pub wallpaper: Wallpaper,
     pub scrollbar: ScrollBar,
 
     // Sizes in pixels
@@ -51,10 +56,49 @@ pub struct Theme {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Font {
+    // Pixel faces
     Thin,
     Strong,
     Chunky,
     Cell,
+    // Outline faces
+    Sans,
+    SansBold,
+    SansMono,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Look {
+    /// Hard pixels, like the machines of the 80s and 90s.
+    Pixel,
+    /// Antialiased corners and outline fonts.
+    Smooth,
+}
+
+/// A blurred shadow in `colors.dark`. `opacity` is in percent, 0 for none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoftShadow {
+    pub blur: u8,
+    pub y: u8,
+    pub opacity: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Wallpaper {
+    pub kind: WallpaperKind,
+    pub colors: Vec<Color>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WallpaperKind {
+    /// The first color.
+    Solid,
+    /// A checkerboard of two colors.
+    Dither,
+    /// From the first color at the top to the second at the bottom.
+    Gradient,
+    /// The first color with soft clouds of the others.
+    Mesh,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +162,8 @@ pub enum TitleButtons {
     Raised,
     Outline,
     Plain,
+    /// Colored circles.
+    Dots,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,7 +207,6 @@ impl From<Color> for String {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Colors {
     pub desktop: Color,
-    pub desktop_alt: Color,
     pub desktop_text: Color,
     /// Window and dialog background.
     pub face: Color,

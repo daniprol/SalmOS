@@ -1,0 +1,116 @@
+//! What only this screen knows: hover, focus, scroll, caret and open menus. It is not in the
+//! widget tree and never goes over the network. Event handling writes it, layout and drawing
+//! read it.
+
+use std::collections::HashMap;
+
+use os_core::theme::WindowAction;
+
+use super::rect::Rect;
+
+/// The widget id of the magic bar, which has none of its own. The dot keeps it apart from the
+/// ids that apps choose.
+pub const MAGIC_BAR: &str = "os.magic_bar";
+
+/// The window id of the desktop's own magic bar, which is for requests about no window. While it
+/// has the keyboard it is open: in the middle of the screen, above everything. It is not in the
+/// tree, because every screen has its own.
+pub const DESKTOP: &str = "desktop";
+
+/// The widget id of a window's content, when it is too tall for the window and scrolls.
+pub const WINDOW_BODY: &str = "os.body";
+
+/// The offset of a `Scroll` that stays at its end when its content grows.
+pub const SCROLL_END: i32 = i32::MAX;
+
+/// Points at one widget on the screen.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct WidgetKey {
+    /// Empty for the menu bar and the desktop icons. For the parts of the permission question it
+    /// is the id of the question.
+    pub window: String,
+    pub widget: String,
+}
+
+impl WidgetKey {
+    pub fn new(window: impl Into<String>, widget: impl Into<String>) -> Self {
+        WidgetKey { window: window.into(), widget: widget.into() }
+    }
+
+    pub fn desktop_bar() -> Self {
+        WidgetKey::new(DESKTOP, MAGIC_BAR)
+    }
+
+    pub fn is(&self, window: &str, widget: &str) -> bool {
+        self.window == window && self.widget == widget
+    }
+}
+
+/// Where typing goes in the focused input. Positions count characters, not bytes. Positions
+/// after the end of the text mean the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Caret {
+    pub position: usize,
+    /// The other end of the selection. Equal to `position` when nothing is selected.
+    pub anchor: usize,
+    /// The wheel moved the text, so the caret may be out of view until the next key.
+    pub scrolled_away: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ViewState {
+    pub hovered: Option<WidgetKey>,
+    /// The row, tab or option of the hovered widget that is under the mouse.
+    pub hovered_item: Option<usize>,
+    /// The title button under the mouse, with the id of its window.
+    pub hovered_title: Option<(String, WindowAction)>,
+    /// The button that the mouse is holding down.
+    pub pressed: Option<WidgetKey>,
+    pub focus: Option<WidgetKey>,
+    pub caret: Caret,
+    /// How far each scrolling widget is scrolled, in pixels. Layout limits it to what exists.
+    pub scroll: HashMap<WidgetKey, i32>,
+    /// The menu or select whose items are showing.
+    pub open: Option<WidgetKey>,
+    /// The highlighted item of the open menu or select.
+    pub popup_item: Option<usize>,
+    /// A slider that is being moved, and its value for now.
+    pub sliding: Option<(WidgetKey, f64)>,
+    /// What is being typed in the magic bar of each window, by window id.
+    pub drafts: HashMap<String, String>,
+    /// The widget chosen with "point at a widget", outlined in the agent's color.
+    pub pointed: Option<WidgetKey>,
+    /// A window that is being dragged, and where it is for now.
+    pub dragging: Option<(String, Rect)>,
+}
+
+impl ViewState {
+    pub fn is_focused(&self, window: &str, widget: &str) -> bool {
+        is_key(&self.focus, window, widget)
+    }
+
+    /// The magic bar of the desktop is open.
+    pub fn is_asking(&self) -> bool {
+        self.is_focused(DESKTOP, MAGIC_BAR)
+    }
+
+    pub fn is_pressed(&self, window: &str, widget: &str) -> bool {
+        is_key(&self.pressed, window, widget)
+    }
+
+    pub fn is_hovered(&self, window: &str, widget: &str) -> bool {
+        is_key(&self.hovered, window, widget)
+    }
+
+    pub fn is_open(&self, window: &str, widget: &str) -> bool {
+        is_key(&self.open, window, widget)
+    }
+
+    pub fn scroll_offset(&self, window: &str, widget: &str) -> i32 {
+        self.scroll.get(&WidgetKey::new(window, widget)).copied().unwrap_or(0)
+    }
+}
+
+fn is_key(key: &Option<WidgetKey>, window: &str, widget: &str) -> bool {
+    key.as_ref().is_some_and(|key| key.is(window, widget))
+}

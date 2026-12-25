@@ -1,0 +1,157 @@
+//! Brings the OS up: themes, apps, memory, and a welcome at the very first start.
+
+use std::fs::{self, File, TryLockError};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use os_adapters::store_sqlite::SqliteEventStore;
+use os_adapters::ui::Themes;
+use os_core::{Actor, Brain, Message, OsError};
+use os_engine::desktop::DESKTOP_ID;
+use os_engine::effects::Workspace;
+use os_engine::registry::Registry;
+use os_engine::runtime::{Runtime, RuntimeConfig};
+use os_engine::{apps, lua};
+use serde_json::json;
+
+use crate::options::Options;
+
+/// The size of a new desktop in logical pixels.
+pub const DESKTOP_SIZE: (i32, i32) = (640, 400);
+
+/// The note that the first start shows, and where it goes in the workspace.
+const WELCOME: &str = include_str!("welcome.txt");
+const WELCOME_PATH: &str = "notes/Welcome.txt";
+
+/// The built-in themes and the person's own. A broken file is reported and left out.
+pub fn load_themes(options: &Options) -> Result<Themes, OsError> {
+    let mut themes = Themes::built_in();
+    themes.add_folder(&options.themes).iter().for_each(|problem| eprintln!("theme {problem}"));
+    if let Some(wanted) = &options.theme
+        && !themes.all().iter().any(|theme| theme.id == *wanted)
+    {
+        let ids: Vec<_> = themes.all().iter().map(|theme| theme.id.as_str()).collect();
+        let ids = ids.join(", ");
+        return Err(OsError::Invalid(format!("there is no theme `{wanted}`. Choose one of {ids}")));
+    }
+    Ok(themes)
+}
+
+/// Keeps a second SalmOS away from the same data: both would run the timers, and each would
+/// overwrite the session of the other. The lock lasts until the returned file is dropped or the
+/// program ends, even when it crashes.
+pub fn lock_data(options: &Options) -> Result<File, OsError> {
+    let path = options.data.with_extension("lock");
+    let store_error =
+        |error: std::io::Error| OsError::Store(format!("{}: {error}", path.display()));
+    fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(store_error)?;
+    let file = File::create(&path).map_err(store_error)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::Error(error)) => Err(store_error(error)),
+        Err(TryLockError::WouldBlock) => Err(OsError::Store(format!(
+            "another SalmOS is using {}. Close it, or choose another file with --data",
+            options.data.display()
+        ))),
+    }
+}
+
+/// Starts the OS where the last session ended. Call [`lock_data`] first.
+pub fn start_runtime(
+    options: &Options,
+    themes: &Themes,
+    brain: Option<Box<dyn Brain>>,
+) -> Result<Runtime, OsError> {
+    check_workspace(options)?;
+    let mut runtime = Runtime::new(RuntimeConfig {
+        store: Box::new(SqliteEventStore::open(&options.data)?),
+        workspace: options.workspace.clone(),
+        registry: find_apps(options),
+        from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
+        themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
+        clock: Box::new(now_ms),
+        brain,
+        ambient: !options.no_suggestions,
+    })?;
+    if runtime.events().next().is_none() {
+        welcome(&mut runtime, options)?;
+    }
+    if let Some(theme) = &options.theme {
+        runtime.dispatch(desktop_message("os.theme", json!({ "id": theme })))?;
+    }
+    Ok(runtime)
+}
+
+/// Agents may create files in the workspace without a question. If the apps were in it, an agent
+/// could install one that has the trust of the person at the next start.
+fn check_workspace(options: &Options) -> Result<(), OsError> {
+    let workspace = real_path(&options.workspace);
+    for (flag, path) in
+        [("--apps", &options.apps), ("--themes", &options.themes), ("--data", &options.data)]
+    {
+        if real_path(path).starts_with(&workspace) {
+            return Err(OsError::Invalid(format!(
+                "the workspace {} contains {}, and agents can write everywhere in the workspace. \
+                 Choose another folder with --workspace, or move the other one with {flag}",
+                options.workspace.display(),
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The full path without links. The end of it may not exist yet.
+fn real_path(path: &Path) -> PathBuf {
+    let full = std::path::absolute(path).unwrap_or_else(|_| path.into());
+    let real = full.ancestors().find_map(|part| {
+        let rest = full.strip_prefix(part).ok()?;
+        Some(part.canonicalize().ok()?.join(rest))
+    });
+    real.unwrap_or(full)
+}
+
+/// Lua apps come first, because they are what people came for. A broken one is reported and
+/// left out.
+fn find_apps(options: &Options) -> Registry {
+    let mut registry = Registry::new();
+    let (lua_apps, problems) = lua::find_apps(&options.apps);
+    problems.iter().for_each(|problem| eprintln!("app {problem}"));
+    for (info, make) in lua_apps {
+        registry.add(info, make, false);
+    }
+    apps::add_built_in(&mut registry);
+    registry
+}
+
+/// The first thing that a new person sees: a note that says where they are.
+fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
+    let workspace = Workspace::open(&options.workspace)?;
+    if !workspace.exists(WELCOME_PATH) {
+        workspace.write(WELCOME_PATH, WELCOME.trim_end())?;
+    }
+    let show = json!({ "msg_type": "open_file", "payload": { "path": WELCOME_PATH } });
+    let open = json!({ "app": "notes", "message": show });
+    match runtime.dispatch(desktop_message("os.open", open)) {
+        // The folder with the Lua apps can be anywhere. Without it there are still the others.
+        Err(OsError::UnknownApp(_)) => {
+            runtime.dispatch(desktop_message("os.open", json!({ "app": "files" })))
+        }
+        Err(error) => Err(error),
+        Ok(()) => {
+            let window =
+                |msg_type, payload| Message::new(Actor::System, "notes", msg_type, payload);
+            runtime.dispatch(window("os.resize", json!({ "w": 400, "h": 312 })))?;
+            runtime.dispatch(window("os.move", json!({ "x": 150, "y": 48 })))
+        }
+    }
+}
+
+fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {
+    Message::new(Actor::System, DESKTOP_ID, msg_type, payload)
+}
+
+fn now_ms() -> u64 {
+    // A clock before 1970 is broken, and then any time is as good as another.
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
+}

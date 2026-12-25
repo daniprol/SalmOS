@@ -1,3 +1,0 @@
-Welcome to SalmOS.
-
-This folder is the workspace: the only place where apps and agents can touch files.

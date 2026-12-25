@@ -57,6 +57,9 @@ pub enum UiNode {
     },
     Scroll {
         id: String,
+        /// Starts at the end instead of the top, for logs and conversations.
+        #[serde(default)]
+        follow: bool,
         #[serde(default)]
         children: Vec<UiNode>,
     },
@@ -119,6 +122,18 @@ pub enum UiNode {
         #[serde(default)]
         checked: bool,
     },
+    /// Chooses a number by its place between two others.
+    Slider {
+        id: String,
+        value: f64,
+        #[serde(default)]
+        min: f64,
+        #[serde(default = "hundred")]
+        max: f64,
+        /// The distance between two values that can be chosen.
+        #[serde(default = "one_step")]
+        step: f64,
+    },
     Radio {
         id: String,
         options: Vec<String>,
@@ -160,8 +175,12 @@ pub enum UiNode {
     },
     /// The question a person must answer before something destructive happens.
     Permission {
+        /// Needed for the answer. Guests on other computers get an empty one: they see that
+        /// somebody is being asked, and have no buttons.
         id: String,
+        /// Who asks, written like [`Actor`].
         actor: String,
+        /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
         detail: String,
     },
@@ -207,8 +226,21 @@ pub enum IconName {
     Question,
 }
 
+/// A menu item with this label sends nothing. The renderer opens the magic bar of the desktop, for
+/// requests that are about no window. Only a renderer can: like an open menu, it is no part of the
+/// tree.
+pub const ASK_THE_AGENT: &str = "Ask the agent";
+
 fn one() -> u16 {
     1
+}
+
+fn hundred() -> f64 {
+    100.0
+}
+
+fn one_step() -> f64 {
+    1.0
 }
 
 impl UiNode {
@@ -236,6 +268,7 @@ impl UiNode {
             | UiNode::Button { id, .. }
             | UiNode::Input { id, .. }
             | UiNode::Checkbox { id, .. }
+            | UiNode::Slider { id, .. }
             | UiNode::Radio { id, .. }
             | UiNode::Select { id, .. }
             | UiNode::Menu { id, .. }
@@ -277,6 +310,9 @@ pub struct Desktop {
     pub focused: Option<String>,
     /// The permission question being asked, if any.
     pub permission: Option<UiNode>,
+    /// The request that the agent works on, when it is about no window.
+    #[serde(default)]
+    pub busy: Option<String>,
 }
 
 /// What a person did to a widget. The mouse, the keyboard, the headless prompt and remote
@@ -290,6 +326,8 @@ pub enum Interaction {
     /// Enter was pressed in a single-line input.
     Submit(String),
     Toggle(bool),
+    /// A slider was let go at this value.
+    Slide(f64),
     /// An entry of a list, table, menu, select, radio or tabs was chosen.
     Pick(usize),
     /// An entry of a list or table was double-clicked.
@@ -307,6 +345,7 @@ impl Interaction {
             Interaction::Type(value) => json!({ "value": value }),
             Interaction::Submit(value) => json!({ "value": value, "submit": true }),
             Interaction::Toggle(checked) => json!({ "checked": checked }),
+            Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),
             Interaction::Open(index) => json!({ "index": index, "open": true }),
         };
@@ -319,6 +358,12 @@ impl Interaction {
         };
         Message::new(actor, window_id, msg_type, payload)
     }
+}
+
+/// `40` and not `40.0`, because an app may show the number as it is.
+fn plain_number(value: f64) -> Value {
+    let is_whole = value.fract() == 0.0 && value.abs() < 2f64.powi(53);
+    if is_whole { json!(value as i64) } else { json!(value) }
 }
 
 #[cfg(test)]
@@ -365,5 +410,10 @@ mod tests {
 
         let message = Interaction::Submit("ls".into()).into_message(Actor::Human, "t", "line");
         assert_eq!(message.payload, json!({ "value": "ls", "submit": true }));
+
+        for (value, sent) in [(40.0, json!(40)), (0.5, json!(0.5))] {
+            let message = Interaction::Slide(value).into_message(Actor::Human, "t", "volume");
+            assert_eq!(message.payload, json!({ "value": sent }));
+        }
     }
 }

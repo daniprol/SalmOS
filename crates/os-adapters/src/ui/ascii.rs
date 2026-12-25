@@ -1,0 +1,303 @@
+//! The screen as text: the real boxes from the layout, drawn with characters. It lets an agent
+//! or a test see where things are without looking at pixels.
+
+use os_core::theme::WindowAction;
+use os_core::{ButtonKind, UiNode};
+
+use super::draw::progress_share;
+use super::font::LETTER;
+use super::layout::{Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart};
+use super::rect::Rect;
+
+/// The size of one character in screen pixels.
+const CELL_W: i32 = 6;
+const CELL_H: i32 = 11;
+
+pub fn ascii(layout: &ScreenLayout) -> String {
+    let mut grid = Grid::new(layout.width, layout.height);
+    layout.icons.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    for boxes in &layout.windows {
+        draw_window(&mut grid, boxes, layout.focused);
+    }
+    layout.bar.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    layout.asking.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    draw_window(&mut grid, &layout.permission, None);
+    if let Some(popup) = &layout.popup {
+        draw_popup(&mut grid, popup);
+    }
+    grid.into_text()
+}
+
+/// Characters on a grid. All positions are in screen pixels.
+struct Grid {
+    columns: i32,
+    cells: Vec<Vec<char>>,
+    clip: Rect,
+}
+
+impl Grid {
+    fn new(width: i32, height: i32) -> Self {
+        let (columns, rows) = ((width + CELL_W - 1) / CELL_W, (height + CELL_H - 1) / CELL_H);
+        Grid {
+            columns,
+            cells: vec![vec![' '; columns as usize]; rows as usize],
+            clip: Rect::new(0, 0, width, height),
+        }
+    }
+
+    fn into_text(self) -> String {
+        let lines = self.cells.into_iter().map(|row| {
+            let line: String = row.into_iter().collect();
+            line.trim_end().to_string() + "\n"
+        });
+        lines.collect()
+    }
+
+    /// Sets the cell in this column and row, if any part of it is inside the clip.
+    fn put(&mut self, column: i32, row: i32, ch: char) {
+        let clip = self.clip;
+        if clip.w == 0 || clip.h == 0 {
+            return;
+        }
+        let inside = column >= clip.x.div_euclid(CELL_W)
+            && column <= (clip.right() - 1).div_euclid(CELL_W)
+            && row >= clip.y.div_euclid(CELL_H)
+            && row <= (clip.bottom() - 1).div_euclid(CELL_H);
+        if inside
+            && (0..self.columns).contains(&column)
+            && let Some(line) = usize::try_from(row).ok().and_then(|row| self.cells.get_mut(row))
+        {
+            line[column as usize] = ch;
+        }
+    }
+
+    /// Text whose letters start at this pixel.
+    fn text(&mut self, x: i32, y: i32, text: &str) {
+        let row = (y + LETTER / 2).div_euclid(CELL_H);
+        for (ch, column) in text.chars().zip(x.div_euclid(CELL_W)..self.columns) {
+            self.put(column, row, if ch.is_control() { ' ' } else { ch });
+        }
+    }
+
+    /// Text in the middle row of a box, between two characters at its ends.
+    fn field(&mut self, rect: Rect, left: char, text: &str, filler: char, right: char) {
+        let room = (columns_of(rect).count() as i32 - 2).max(0) as usize;
+        let padding = std::iter::repeat_n(filler, room.saturating_sub(text.chars().count()));
+        let inner: String = text.chars().take(room).chain(padding).collect();
+        self.text(rect.x, middle(rect), &format!("{left}{inner}{right}"));
+    }
+
+    fn fill(&mut self, rect: Rect, ch: char) {
+        let seen = rect.intersect(self.clip);
+        for row in rows_of(seen) {
+            columns_of(seen).for_each(|column| self.put(column, row, ch));
+        }
+    }
+
+    fn sides(&mut self, rect: Rect) {
+        for row in rows_of(rect.intersect(self.clip)) {
+            self.put(columns_of(rect).start, row, '|');
+            self.put(columns_of(rect).end - 1, row, '|');
+        }
+    }
+
+    fn frame(&mut self, rect: Rect, line: char) {
+        self.sides(rect);
+        for row in [rows_of(rect).start, rows_of(rect).end - 1] {
+            columns_of(rect).for_each(|column| self.put(column, row, line));
+            self.put(columns_of(rect).start, row, '+');
+            self.put(columns_of(rect).end - 1, row, '+');
+        }
+    }
+}
+
+fn columns_of(rect: Rect) -> std::ops::Range<i32> {
+    rect.x.div_euclid(CELL_W)..(rect.right() - 1).div_euclid(CELL_W) + 1
+}
+
+fn rows_of(rect: Rect) -> std::ops::Range<i32> {
+    rect.y.div_euclid(CELL_H)..(rect.bottom() - 1).div_euclid(CELL_H) + 1
+}
+
+/// Where text starts when it is in the middle of a box.
+fn middle(rect: Rect) -> i32 {
+    rect.y + (rect.h - LETTER) / 2
+}
+
+fn draw_window(grid: &mut Grid, boxes: &[Placed], focused: Option<&str>) {
+    let Some((frame, content)) = boxes.split_first() else { return };
+    grid.clip = frame.clip;
+    if let Parts::Window(part) = &frame.parts {
+        draw_frame(grid, frame, part, focused == Some(frame.window));
+    }
+    content.iter().for_each(|placed| draw_widget(grid, placed));
+}
+
+/// The title is part of the top line. The window with the keyboard has a double line.
+fn draw_frame(grid: &mut Grid, frame: &Placed, part: &WindowPart, focused: bool) {
+    let title_y = middle(part.title_bar);
+    let top = title_y + LETTER / 2;
+    let rect = Rect::new(frame.rect.x, top, frame.rect.w, frame.rect.bottom() - top);
+    grid.fill(rect, ' ');
+    grid.frame(rect, if focused { '=' } else { '-' });
+    grid.text(part.title_x - CELL_W, title_y, &format!(" {} ", part.title));
+    for button in &part.buttons {
+        let mark = match button.action {
+            WindowAction::Close => "x",
+            WindowAction::Minimize => "_",
+            WindowAction::Zoom => "^",
+        };
+        grid.text(button.face.x + button.face.w / 2, title_y, mark);
+    }
+    draw_scroll(grid, part.scroll.as_ref());
+}
+
+fn draw_popup(grid: &mut Grid, popup: &Popup) {
+    grid.clip = popup.rect;
+    grid.fill(popup.rect, ' ');
+    for (index, item) in popup.items.iter().enumerate() {
+        let mark = if popup.highlighted == Some(index) { '>' } else { ' ' };
+        if item.is_divider() {
+            grid.field(item.rect, '|', "", '-', '|');
+        } else {
+            grid.field(item.rect, '|', &format!("{mark}{}", item.label), ' ', '|');
+        }
+    }
+}
+
+/// `:` is the track and `#` the thumb.
+fn draw_scroll(grid: &mut Grid, area: Option<&ScrollArea>) {
+    let Some(area) = area.filter(|area| area.max > 0) else { return };
+    let column = columns_of(area.bar).end - 1;
+    rows_of(area.bar).for_each(|row| grid.put(column, row, ':'));
+    rows_of(area.thumb).for_each(|row| grid.put(column, row, '#'));
+}
+
+fn draw_widget(grid: &mut Grid, placed: &Placed) {
+    grid.clip = placed.clip;
+    let rect = placed.rect;
+    let Rect { x, y, .. } = rect;
+    match (&*placed.node, &placed.parts) {
+        (UiNode::Window { .. } | UiNode::Column { .. } | UiNode::Permission { .. }, _) => {}
+        (UiNode::Row { .. }, Parts::MenuBar) => grid.fill(Rect { h: CELL_H, ..rect }, ' '),
+        (UiNode::SplitPane { .. }, Parts::Divider(line)) => grid.fill(*line, '|'),
+        (UiNode::Group { label, .. }, _) => {
+            grid.frame(Rect::new(x, y + 4, rect.w, rect.h - 5), '-');
+            grid.text(x + CELL_W, y, &format!(" {label} "));
+        }
+        (UiNode::Tabs { labels, selected_index, .. }, Parts::Options(boxes)) => {
+            for (index, (tab, label)) in boxes.iter().zip(labels).enumerate() {
+                let on = index == *selected_index;
+                let label = if on { format!("[{label}]") } else { format!(" {label} ") };
+                grid.text(tab.x, middle(*tab), &label);
+            }
+        }
+        (UiNode::Text { content, .. }, Parts::Lines(lines)) => {
+            let step = (rect.h + 3) / (lines.len() as i32).max(1);
+            for (line, row) in lines.iter().zip(0..) {
+                grid.text(x, y + row * step + step / 2 - LETTER / 2, &content[line.clone()]);
+            }
+        }
+        (UiNode::Icon { label, .. }, _) => {
+            grid.text(x + rect.w / 2 - CELL_W, y + LETTER / 2, "{#}");
+            grid.text(x + 3, y + 19, label);
+        }
+        (UiNode::Progress { value, max }, _) => {
+            let cells = (columns_of(rect).count() as i32 - 2).max(0) as f32;
+            let done = (cells * progress_share(*value, *max)).round() as usize;
+            grid.field(rect, '[', &"#".repeat(done), '.', ']');
+        }
+        (UiNode::Slider { .. }, Parts::Slider(slider)) => {
+            let cells = (columns_of(rect).count() as i32 - 3).max(0) as f32;
+            let before = "=".repeat((cells * slider.share).round() as usize);
+            grid.field(rect, '|', &format!("{before}O"), '-', '|');
+        }
+        (UiNode::Separator, _) => {
+            let line = "-".repeat(columns_of(rect).count());
+            grid.text(x, middle(rect), &line);
+        }
+        (UiNode::BitmapBox { .. }, _) => grid.fill(rect, '%'),
+        (UiNode::Button { label, kind, disabled, .. }, _) => {
+            let label = match (kind, disabled) {
+                (ButtonKind::Fix, _) => label.clone(),
+                (ButtonKind::Ghost, _) => format!("<{label} Tab>"),
+                (_, true) => format!("({label})"),
+                (_, false) => format!("[{label}]"),
+            };
+            grid.text(x, middle(rect), &label);
+        }
+        (UiNode::Checkbox { label, checked, .. }, _) => {
+            let mark = if *checked { 'x' } else { ' ' };
+            grid.text(x, middle(rect), &format!("[{mark}] {label}"));
+        }
+        (UiNode::Radio { options, selected_index, .. }, Parts::Options(boxes)) => {
+            for (index, (option, label)) in boxes.iter().zip(options).enumerate() {
+                let mark = if index == *selected_index { 'o' } else { ' ' };
+                grid.text(x, option.y + 2, &format!("({mark}) {label}"));
+            }
+        }
+        (UiNode::Select { options, selected_index, .. }, _) => {
+            let chosen = options.get(*selected_index).map_or("", String::as_str);
+            grid.field(rect, '[', chosen, ' ', 'v');
+        }
+        (UiNode::Menu { label, .. }, _) => grid.text(x + 6, middle(rect), label),
+        (UiNode::Input { rows: 0..=1, placeholder, .. }, Parts::TextArea(area)) => {
+            let text = if area.text.is_empty() { placeholder } else { &area.text };
+            grid.field(rect, '|', text, '_', '|');
+        }
+        (UiNode::Input { .. }, Parts::TextArea(area)) => {
+            grid.sides(rect);
+            grid.clip = area.view.intersect(placed.clip);
+            for (line, row) in area.lines.iter().zip(0..) {
+                grid.text(area.x + 1, area.y + row * area.line_h, &area.text[line.clone()]);
+            }
+            grid.clip = placed.clip;
+            draw_scroll(grid, area.scroll.as_ref());
+        }
+        (UiNode::MagicBar { hint, busy, .. }, Parts::TextArea(area)) => {
+            let text = if area.text.is_empty() { hint } else { &area.text };
+            let left = if *busy { '~' } else { '*' };
+            grid.fill(rect, ' ');
+            grid.field(rect.inset(CELL_W), left, &format!(" {text}"), '_', '>');
+        }
+        (UiNode::List { items, selected_index, .. }, Parts::Rows(part)) => {
+            grid.sides(rect);
+            draw_rows(grid, placed, part, *selected_index, |row, _| items.get(row));
+        }
+        (UiNode::Table { headers, rows, selected_index, .. }, Parts::Rows(part)) => {
+            grid.sides(rect);
+            for ((column, _), title) in part.columns.iter().zip(headers) {
+                grid.text(column + 5, middle(part.header), title);
+            }
+            draw_rows(grid, placed, part, *selected_index, |row, column| {
+                rows.get(row).and_then(|row| row.get(column))
+            });
+        }
+        (UiNode::Scroll { .. }, Parts::Scroll(area)) => {
+            grid.sides(rect);
+            draw_scroll(grid, Some(area));
+        }
+        _ => {}
+    }
+}
+
+/// `>` marks the selected row.
+fn draw_rows<'t>(
+    grid: &mut Grid,
+    placed: &Placed,
+    part: &RowsPart,
+    selected: Option<usize>,
+    text_of: impl Fn(usize, usize) -> Option<&'t String>,
+) {
+    grid.clip = part.view.intersect(placed.clip);
+    for (index, row) in &part.rows {
+        for (column, (x, _)) in part.columns.iter().enumerate() {
+            grid.text(x + 5, middle(*row), text_of(*index, column).map_or("", String::as_str));
+        }
+        if selected == Some(*index) {
+            grid.text(row.x, middle(*row), ">");
+        }
+    }
+    grid.clip = placed.clip;
+    draw_scroll(grid, part.scroll.as_ref());
+}

@@ -1,0 +1,53 @@
+# OS messages
+
+Messages whose name starts with `os.` control the desktop. You send them with the mouse and the keys,
+agents with `send_message`, scripts with `send`, and Lua apps with `cmd.send` if they have the capability
+`desktop`.
+
+A message about one window goes to that window. For the others, use `desktop` as the window.
+
+## Windows
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.open` | `app`, `message?` | Opens an app in a new window. `message` is `{ msg_type, payload }`, sent to the new app |
+| `os.close` | | Closes the window. Undo opens it again. Agents can only close the apps that they made |
+| `os.focus` | | Brings the window to the front, also when it was minimized |
+| `os.minimize` | | Hides the window until the next `os.focus` |
+| `os.zoom` | | Fills the desktop, or goes back to the old place |
+| `os.move` | `x`, `y` | |
+| `os.resize` | `w`, `h` | |
+| `os.theme` | `id` | Changes the theme of the desktop |
+
+## History
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.undo`, `os.redo` | | One step. Only a person, here or remote |
+| `os.travel` | `position` | The moment after that many changes. Only a person, here or remote |
+
+## The agent
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
+| `os.cancel` | | Stops everything that the agent is doing for the window |
+| `os.fix` | | Asks the agent to repair the error of the window |
+| `os.dismiss_error` | | Removes the error |
+| `os.dismiss_ghost` | | Removes the suggestion |
+
+## Only for a person
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.permit`, `os.deny` | `arg`: the id of the question | Answers the permission question. Only the person at this computer |
+| `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
+
+No app can send these three or show a button that does. Guests on another computer can't send them
+either.
+
+## In a widget
+
+A widget can have such an id if its app has the capability `desktop`. The part after the colon is the
+main field: `os.open:notes`, `os.theme:win95`. In code from an agent, `os.undo`, `os.redo` and `os.travel`
+are not possible as a widget. Return `cmd.send` instead, and SalmOS asks the person.

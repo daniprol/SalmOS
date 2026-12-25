@@ -5,6 +5,7 @@
 //! - [`desktop`]: windows, and the `os.` messages that control them.
 //! - [`history`]: undo, redo and time travel.
 //! - [`permissions`]: who may do what.
+//! - `question`: what a person is asked before something destructive.
 //! - [`effects`]: carries out the commands that apps return.
 //! - [`jobs`]: slow work on background threads.
 //! - [`registry`]: which apps exist and how to start them.
@@ -20,5 +21,6 @@ pub mod history;
 pub mod jobs;
 pub mod lua;
 pub mod permissions;
+mod question;
 pub mod registry;
 pub mod runtime;

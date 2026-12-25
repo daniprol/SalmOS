@@ -13,7 +13,7 @@ pub struct Change {
     pub seq: u64,
     pub at_ms: u64,
     pub window_id: String,
-    /// What a person reads in the history, such as `human: save`.
+    /// What a person reads in the history, such as `Notes: typed in body`.
     pub label: String,
     pub kind: ChangeKind,
 }
@@ -23,10 +23,44 @@ pub struct Change {
 pub enum ChangeKind {
     /// An app's model or code changed.
     App { before: AppState, after: AppState },
-    /// A text file was written. `before` is `None` when it didn't exist.
-    FileWritten { path: String, before: Option<String>, after: String },
+    /// A text file was written. `before` is `None` when it didn't exist. `made_folder` is the
+    /// outermost folder that had to be made for it.
+    FileWritten {
+        path: String,
+        before: Option<String>,
+        after: String,
+        #[serde(default)]
+        made_folder: Option<String>,
+    },
     /// A file or folder was moved to the trash.
     FileTrashed { path: String, trash_path: String },
+    /// A window was closed, with everything in it and the timers that it was waiting for.
+    WindowClosed { window: SavedWindow, timers: Vec<Timer> },
+}
+
+/// All that it takes to open a window again exactly as it was.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedWindow {
+    pub id: String,
+    /// The app's name in the registry, or the name an agent gave it.
+    pub app_id: String,
+    /// The code of an app that an agent wrote. Such an app is not in the registry.
+    pub source: Option<String>,
+    pub rect: Rect,
+    /// Where the window goes back to. Only set while it fills the desktop.
+    pub unzoomed: Option<Rect>,
+    pub minimized: bool,
+    pub error: Option<String>,
+    pub state: AppState,
+}
+
+/// The place and size of a window, in logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
 }
 
 /// One tool call of an agent. It is stored before it runs with no `result`, and again after.

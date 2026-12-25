@@ -1,0 +1,245 @@
+use std::time::Duration;
+
+use os_core::{Actor, Command, InMemoryEventStore, OsError, UiNode};
+use serde_json::{Value, json};
+
+use super::Hint;
+use crate::harness::MockBrain;
+use crate::runtime::test_app::TestDesk;
+
+fn rect(window: &UiNode) -> (i32, i32, i32, i32) {
+    match window {
+        UiNode::Window { x, y, w, h, .. } => (*x, *y, *w, *h),
+        _ => panic!("not a window"),
+    }
+}
+
+fn last_child(window: &UiNode) -> UiNode {
+    window.children().last().copied().cloned().unwrap()
+}
+
+#[test]
+fn windows_open_in_front_with_their_own_ids() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.open("one");
+    let message = json!({ "msg_type": "type", "payload": { "value": "hello" } });
+    desk.person("desktop", "os.open", json!({ "arg": "two", "message": message }));
+    assert_eq!(desk.model("two")["text"], "hello");
+
+    let desktop = desk.os.desktop();
+    let ids: Vec<_> = desktop.windows.iter().filter_map(UiNode::id).collect();
+    assert_eq!(ids, ["one", "one-2", "two"]);
+    assert_eq!(desktop.focused.as_deref(), Some("two"));
+    assert_ne!(rect(&desktop.windows[0]), rect(&desktop.windows[1]));
+
+    desk.person("one", "os.focus", json!({}));
+    desk.person("one", "os.minimize", json!({}));
+    let desktop = desk.os.desktop();
+    assert_eq!((desktop.windows.len(), desktop.focused.as_deref()), (2, Some("two")));
+    desk.person("one", "os.focus", json!({}));
+    assert_eq!(desk.os.desktop().focused.as_deref(), Some("one"));
+}
+
+#[test]
+fn new_windows_leave_the_title_bars_of_the_others_visible() {
+    let mut desk = TestDesk::new();
+    for _ in 0..4 {
+        desk.open("one");
+    }
+    let places = |desk: &mut TestDesk| -> Vec<(i32, i32)> {
+        let windows = desk.os.desktop().windows;
+        windows.iter().map(rect).map(|(x, y, ..)| (x, y)).collect()
+    };
+    // The windows are 200 wide and 100 high. The second one is at the other end of the line.
+    assert_eq!(places(&mut desk), [(96, 32), (304, 82), (200, 57), (148, 44)]);
+    desk.person("one", "os.close", json!({}));
+    desk.open("one");
+    assert_eq!(places(&mut desk).last(), Some(&(96, 32)), "the free place is used again");
+}
+
+#[test]
+fn an_open_app_can_be_used_again() {
+    let mut desk = TestDesk::new();
+    let open = |desk: &mut TestDesk, text: &str| {
+        let message = json!({ "msg_type": "type", "payload": { "value": text } });
+        let payload = json!({ "app": "one", "reuse": true, "message": message });
+        desk.person("desktop", "os.open", payload);
+    };
+    open(&mut desk, "first");
+    desk.open("two");
+    desk.person("one", "os.minimize", json!({}));
+    open(&mut desk, "second");
+    let desktop = desk.os.desktop();
+    assert_eq!((desktop.windows.len(), desktop.focused.as_deref()), (2, Some("one")));
+    assert_eq!(desk.model("one")["text"], "second");
+}
+
+#[test]
+fn agents_can_close_only_the_apps_that_they_made() {
+    let mut desk = TestDesk::new();
+    let agent = Actor::Agent("claude".into());
+    desk.open("one");
+    let source = r#"{ "type": "separator" }"#;
+    desk.os.open_app_from_source(agent.clone(), "timer", source).unwrap();
+    let refused = desk.send(agent.clone(), "one", "os.close", json!({})).unwrap_err();
+    assert!(refused.to_string().contains("ask them to close it"), "{refused}");
+    desk.send(agent, "timer", "os.close", json!({})).unwrap();
+    assert_eq!(desk.os.desktop().windows.len(), 1);
+}
+
+#[test]
+fn a_window_can_always_be_reached() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.person("one", "os.move", json!({ "x": -5000, "y": -5000 }));
+    assert_eq!(rect(&desk.window("one")), (-160, 20, 200, 100));
+    desk.person("one", "os.move", json!({ "x": 5000, "y": 5000 }));
+    assert_eq!(rect(&desk.window("one")), (600, 384, 200, 100));
+    desk.person("one", "os.resize", json!({ "w": 1, "h": 1 }));
+    assert_eq!(rect(&desk.window("one")), (600, 384, 120, 80));
+    desk.os.set_screen(320, 200);
+    assert_eq!(rect(&desk.window("one")), (280, 184, 120, 80));
+}
+
+#[test]
+fn zoom_goes_back_to_the_old_place() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let before = rect(&desk.window("one"));
+    desk.person("one", "os.zoom", json!({}));
+    assert_eq!(rect(&desk.window("one")), (0, 20, 640, 380));
+    desk.person("one", "os.zoom", json!({}));
+    assert_eq!(rect(&desk.window("one")), before);
+}
+
+#[test]
+fn the_desktop_has_a_bar_and_icons() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let desktop = desk.os.desktop();
+    let icons: Vec<_> = desktop.icons.iter().filter_map(UiNode::id).collect();
+    assert_eq!(icons, ["os.open:one", "os.open:two", "os.open:weak"]);
+    let bar = serde_json::to_value(desktop.bar.unwrap()).unwrap();
+    assert_eq!(bar["type"], "row");
+    assert_eq!(bar["children"][0]["content"], "0 of 1", "the bar observes the open windows");
+}
+
+#[test]
+fn the_bar_controls_the_desktop_without_filling_the_history() {
+    let mut desk = TestDesk::new();
+    let payload = json!({ "id": "win95" });
+    desk.run("os_bar", Command::Send { window_id: None, msg_type: "os.theme".into(), payload });
+    assert_eq!(desk.os.desktop().theme, "win95");
+    desk.person("os_bar", "add", json!({}));
+    assert!(desk.send(Actor::Human, "desktop", "os.undo", json!({})).is_err());
+}
+
+#[test]
+fn errors_hints_and_the_magic_bar_come_after_the_app() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.os.set_error("one", Some("it broke\nin line 7".into()));
+    let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
+    desk.os.set_hint("one", Some(hint));
+    desk.os.set_busy("one", Some("make it blue".into()));
+
+    let window = serde_json::to_value(desk.window("one")).unwrap();
+    let children = window["children"].as_array().unwrap();
+    let types: Vec<_> = children.iter().map(|child| child["type"].as_str().unwrap()).collect();
+    assert_eq!(types, ["text", "text", "row", "magic_bar"]);
+    assert_eq!(children[1]["content"], "it broke…", "only the first line");
+    let offers = children[2]["children"].as_array().unwrap();
+    let offers: Vec<_> = offers.iter().map(|offer| offer["id"].as_str().unwrap()).collect();
+    assert_eq!(offers, ["os.dismiss_error", "os.accept_ghost"], "nobody is there to fix it");
+    assert_eq!(children[3]["value"], "make it blue");
+
+    desk.open("dialog");
+    assert!(!desk.window("dialog").contains_os_only(), "dialogs have no magic bar");
+}
+
+#[test]
+fn an_accepted_hint_has_the_rights_of_an_agent() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let commands = [Command::RunShell { command: "echo hi".into(), ask_first: false }];
+    let payload = json!({ "commands": commands });
+    let hint = Hint { label: "Summarize".into(), msg_type: "run".into(), payload };
+    desk.os.set_hint("one", Some(hint));
+
+    let agent = Actor::Agent("claude".into());
+    let accepted = desk.send(agent, "one", "os.accept_ghost", json!({}));
+    assert!(matches!(accepted, Err(OsError::Denied(_))));
+    desk.person("one", "os.accept_ghost", json!({}));
+    assert_eq!(desk.question().unwrap().1, "agent:hint");
+    assert!(desk.window("one").find("os.accept_ghost").is_none());
+}
+
+#[test]
+fn the_magic_bar_and_the_fix_button_reach_the_agent() {
+    let brain = MockBrain::new(vec![]);
+    let seen = brain.seen();
+    let store = Box::new(InMemoryEventStore::default());
+    let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
+    desk.open("one");
+    let ask = json!({ "value": "add a clock", "target": "add" });
+    desk.person("one", "os.ask", ask);
+    desk.os.set_error("one", Some("it broke".into()));
+    desk.person("one", "os.fix", json!({}));
+    assert!(desk.window("one").find("os.dismiss_error").is_none());
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    let requests = &seen.lock().unwrap().requests;
+    assert_eq!(requests[0].prompt, "add a clock");
+    assert_eq!(requests[0].target.as_deref(), Some("add"));
+    assert_eq!(requests[1].prompt, "Fix this error: it broke");
+    assert!(desk.send(Actor::Human, "one", "os.ask", json!({ "value": " " })).is_err());
+}
+
+#[test]
+fn closing_a_window_drops_its_questions() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.write("a.txt", "keep me");
+    desk.run("one", Command::DeletePath { path: "a.txt".into() });
+    assert!(desk.question().is_some());
+    desk.person("one", "os.close", json!({}));
+    assert_eq!(desk.question(), None);
+}
+
+#[test]
+fn a_first_message_cannot_smuggle_in_an_answer() {
+    let mut desk = TestDesk::new();
+    let message = json!({ "msg_type": "os.permit", "payload": { "arg": "1" } });
+    let payload = json!({ "app": "one", "message": message });
+    assert!(desk.send(Actor::Human, "desktop", "os.open", payload).is_err());
+}
+
+#[test]
+fn a_view_with_a_fake_os_widget_is_replaced_by_an_error() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let fake = json!({ "type": "magic_bar", "value": "", "hint": "", "busy": false });
+    let state = os_core::AppState {
+        model: json!({ "count": 0, "result": Value::Null }),
+        patches: vec![fake.to_string()],
+    };
+    desk.os.windows.get_mut("one").unwrap().app.restore(&state).unwrap();
+
+    let window = desk.window("one");
+    assert!(matches!(window.children()[0], UiNode::Text { content, .. }
+        if content.starts_with("This app can't be shown")));
+    assert_eq!(window.children().len(), 2);
+    assert!(matches!(last_child(&window), UiNode::MagicBar { .. }));
+}
+
+#[test]
+fn the_version_grows_only_when_something_happens() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let version = desk.os.version();
+    desk.os.desktop();
+    desk.os.tick();
+    assert_eq!(desk.os.version(), version);
+    desk.person("one", "os.move", json!({ "x": 50, "y": 50 }));
+    assert!(desk.os.version() > version);
+}

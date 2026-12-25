@@ -52,7 +52,7 @@ impl From<String> for Actor {
 /// Something that happened, addressed to one window.
 ///
 /// Message types that start with `os.` are handled by the OS instead of the app: see
-/// `os-engine/src/desktop.rs` for the list. All others go to the app's `update`.
+/// `os-engine/src/desktop/mod.rs` for the list. All others go to the app's `update`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Message {
     pub actor: Actor,
@@ -112,7 +112,14 @@ pub enum Command {
     /// Asks the AI agent for help with this window.
     AskAgent { prompt: String },
     /// `=> shell_done { command, stdout, stderr, code }`
-    RunShell { command: String },
+    ///
+    /// `ask_first` is for an app that knows that the command is not from the person who runs it,
+    /// for example because somebody else typed it. Then the person has to agree in any case.
+    RunShell {
+        command: String,
+        #[serde(default)]
+        ask_first: bool,
+    },
     /// `=> dir_listed { path, entries: [{ name, is_dir, size }] }`
     ListDir { path: String },
     /// `=> file_read { path, content }`

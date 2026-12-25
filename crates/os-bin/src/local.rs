@@ -1,0 +1,92 @@
+//! This computer's desktop in a window, shared with others when `--server` is given.
+
+use os_adapters::net::People;
+use os_adapters::window::{DesktopWindow, UiEvent, WindowOptions};
+use os_core::{Desktop, Message, OsError};
+use os_engine::runtime::Runtime;
+
+use crate::options::Options;
+use crate::people::show_people;
+use crate::sharing::Sharing;
+use crate::{brains, start};
+
+pub fn run(options: &Options) -> Result<(), OsError> {
+    let themes = start::load_themes(options)?;
+    // Only the stdio brain listens to these answers, and it needs --headless.
+    let (_, answers) = std::sync::mpsc::channel();
+    let brain = brains::connect(options, answers)?;
+    let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
+    let window = new_window(options, "SalmOS".into())?;
+    let _lock = start::lock_data(options)?;
+    let runtime = start::start_runtime(options, &themes, brain)?;
+
+    let mut computer = Computer { runtime, sharing, shown: None };
+    computer.runtime.on_wake(window.waker());
+    if let Some(sharing) = &computer.sharing {
+        println!("{}", sharing.invitation());
+        sharing.on_wake(window.waker());
+    }
+    window.run(themes, move |event| computer.step(event))
+}
+
+/// A window that is as large as the screen suggests.
+pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsError> {
+    let (width, height) = start::DESKTOP_SIZE;
+    let (width, height, scale) = (width as u32, height as u32, options.scale);
+    DesktopWindow::new(WindowOptions { title, width, height, scale }).map_err(|error| {
+        OsError::Screen(format!("can't open a window. Without a screen, use --headless. {error}"))
+    })
+}
+
+/// The OS behind the window.
+struct Computer {
+    runtime: Runtime,
+    sharing: Option<Sharing>,
+    /// The version of the desktop that is on the screen, and the remote people there.
+    shown: Option<(u64, People)>,
+}
+
+impl Computer {
+    /// Makes one event happen. Returns the desktop when it changed.
+    fn step(&mut self, event: UiEvent) -> Result<Option<Desktop>, OsError> {
+        match event {
+            UiEvent::Resized { w, h } => self.runtime.set_screen(w, h),
+            UiEvent::Message(message) => self.dispatch(message),
+            UiEvent::Tick => {
+                self.runtime.tick();
+            }
+        }
+        if let Some(sharing) = &mut self.sharing {
+            sharing.news().iter().for_each(|line| println!("{line}"));
+            let messages = sharing.received();
+            messages.into_iter().for_each(|message| self.dispatch(message));
+        }
+        let people = self.sharing.as_ref().map(|it| it.people().clone()).unwrap_or_default();
+        let now = Some((self.runtime.version(), people));
+        if self.shown == now {
+            return Ok(None);
+        }
+        self.shown = now;
+        let mut desktop = self.runtime.desktop();
+        if let Some(sharing) = &mut self.sharing {
+            sharing.publish(&desktop)?;
+            show_people(&mut desktop, sharing.people());
+        }
+        Ok(Some(desktop))
+    }
+
+    /// A message that makes no sense at this moment, such as an undo with an empty history, does
+    /// nothing. Real problems are shown on the window.
+    fn dispatch(&mut self, message: Message) {
+        let window_id = message.window_id.clone();
+        match self.runtime.dispatch(message) {
+            Ok(()) | Err(OsError::Invalid(_) | OsError::UnknownWindow(_)) => {}
+            Err(error) => {
+                let is_window = self.runtime.app(&window_id).is_some();
+                let front = self.runtime.desktop().focused.unwrap_or_default();
+                let place = if is_window { window_id } else { front };
+                self.runtime.set_error(&place, Some(error.to_string()));
+            }
+        }
+    }
+}

@@ -1,1 +1,57 @@
-// Not written yet.
+//! The apps that come with the OS and are written in Rust.
+//!
+//! They all have the same shape: a small model, an `update` that returns commands, a view
+//! made of [`widgets`], and [`LuaHooks`] so that an agent can change them while they run.
+//!
+//! Their models only say what a person is looking at: a folder, a tab, a few lines of output.
+//! So they are not in the undo history. Undo after a delete brings the file back, instead of
+//! moving the selection, and a click on a file or a tab never ends the undone future.
+
+mod file_manager;
+mod history;
+mod os_bar;
+mod plain_text;
+mod settings;
+mod terminal;
+#[cfg(test)]
+mod tests;
+mod widgets;
+
+use os_core::{App, AppInfo, AppState, IconName};
+use serde_json::json;
+
+use crate::desktop::BAR_ID;
+use crate::lua::LuaHooks;
+use crate::registry::Registry;
+
+use file_manager::FileManager;
+use history::History;
+use os_bar::OsBar;
+use settings::Settings;
+use terminal::Terminal;
+
+const FILES_ID: &str = "files";
+const TERMINAL_ID: &str = "terminal";
+const HISTORY_ID: &str = "history";
+pub(crate) const SETTINGS_ID: &str = "settings";
+
+/// Installs the built-in apps, in the order of their desktop icons.
+pub fn add_built_in(registry: &mut Registry) {
+    add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
+    add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
+    add(registry, HISTORY_ID, "History", IconName::Info, || Box::new(History::default()));
+    add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
+    add(registry, BAR_ID, "Menu bar", IconName::Computer, || Box::new(OsBar::default()));
+}
+
+/// The menu bar has no icon, because it is always there.
+fn add(registry: &mut Registry, id: &str, title: &str, icon: IconName, make: fn() -> Box<dyn App>) {
+    let info = AppInfo { id: id.into(), title: title.into(), icon };
+    registry.add(info, Box::new(move || Ok(make())), id == BAR_ID);
+}
+
+/// What undo brings back of a built-in app: the patches, but not the model. The model that
+/// `restore` gets after a new start is the one from `state_json`, and an app may use it.
+fn patches_only(hooks: &LuaHooks) -> AppState {
+    AppState { model: json!({}), patches: hooks.patches().to_vec() }
+}

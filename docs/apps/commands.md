@@ -1,0 +1,80 @@
+# Commands
+
+`update` returns the model and, if something should happen, a list of commands:
+
+```lua
+return m, { cmd.write_file("a.txt", m.body), cmd.list_dir(".") }
+```
+
+`nil` and `false` in the list are skipped. SalmOS checks the [permissions](../how-it-works/permissions.md),
+runs the commands, and sends the result to your window as a message.
+
+## Files and the shell
+
+Paths are relative to the workspace.
+
+| Command | Needs | Answer | Fields of the answer |
+| :-- | :-- | :-- | :-- |
+| `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content` |
+| `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size }` |
+| `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
+| `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |
+| `cmd.shell(command)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code` |
+
+- `"."` is the workspace itself. `write_file` creates missing folders.
+- Reading a file that doesn't exist is an error. List the folder first if you are not sure.
+- A shell command runs with `sh` in the workspace, for at most 30 seconds.
+
+## Everything else
+
+| Command | Needs | What it does |
+| :-- | :-- | :-- |
+| `cmd.ask(prompt)` | `ask_agent` | Asks the agent for help with this window. Code from an agent can do this only when a person clicked |
+| `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
+| `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
+| `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
+| `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
+
+A message that starts with `os.` controls the desktop and always needs `desktop`. All of them are in
+the [list of OS messages](../reference/os-messages.md):
+
+```lua
+return m, { cmd.send("os.open", { app = "calculator" }, "desktop") }
+```
+
+Fields can have names too: `cmd.write_file { path = "a.txt", content = m.body }`.
+
+## When a command fails
+
+The window shows the error, and the app gets this message:
+
+| Message | Fields |
+| :-- | :-- |
+| `effect_failed` | `cmd`: the name of the command, such as `read_file`. `error`: what went wrong |
+
+The message also arrives when a person answers **Deny**, but then the window shows no error. Don't just
+ask again: until the person uses the window, every further question gets a no without being shown.
+
+Treat something as saved only when `file_written` arrives, because the disk can be full. In `cmd`, three names differ from the ones in Lua:
+`delete_path`, `run_shell` and `ask_agent`.
+
+## Hearing about changed files
+
+List `files_changed` in `app.messages`, and the app gets that message when it opens and whenever
+anybody changes a file in SalmOS. It has no fields, so look again with `cmd.list_dir`.
+
+## A clock
+
+An app has no way to wait. It asks for a message later, and asks again when it arrives:
+
+```lua
+if msg.type == "start" then
+  m.running = true
+  return m, { cmd.schedule(1000, "tick") }
+elseif msg.type == "tick" and m.running then
+  m.seconds = m.seconds + 1
+  return m, { cmd.schedule(1000, "tick") }
+end
+```
+
+No widget sends `tick`, so list it in `app.messages`. Agents then know that it exists.

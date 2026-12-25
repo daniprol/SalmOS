@@ -39,7 +39,8 @@ pub struct AgentRequest {
     pub ui_tree: Value,
     /// The message types the window understands.
     pub messages: Vec<String>,
-    /// What the agent already did in this task.
+    /// What the agent already did in this task, after the latest steps of earlier tasks in the
+    /// same window. The output of those is wrapped as `{ earlier_request, output }`.
     #[serde(default)]
     pub history: Vec<(ToolCall, ToolResult)>,
 }

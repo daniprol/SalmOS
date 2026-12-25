@@ -1,0 +1,256 @@
+//! What is under the mouse. It looks only at the boxes from the layout, so it always agrees
+//! with what is drawn.
+
+use os_core::UiNode;
+use os_core::theme::WindowAction;
+
+use super::layout::{ALLOW, DENY};
+use super::layout::{Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
+use super::view_state::{ViewState, WINDOW_BODY, WidgetKey};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Hit {
+    /// An answer to the permission question.
+    Answer {
+        allow: bool,
+    },
+    /// An item of the open menu or select.
+    PopupItem {
+        owner: WidgetKey,
+        index: usize,
+    },
+    TitleButton {
+        window: String,
+        action: WindowAction,
+    },
+    TitleBar {
+        window: String,
+    },
+    /// The bottom right corner, for changing the size.
+    ResizeCorner {
+        window: String,
+    },
+    Button(WidgetKey),
+    Icon(WidgetKey),
+    /// The closed menu or select.
+    Opener(WidgetKey),
+    Checkbox {
+        key: WidgetKey,
+        checked: bool,
+    },
+    /// A row of a list or table, a radio option, or a tab.
+    Item {
+        key: WidgetKey,
+        index: usize,
+    },
+    Slider(WidgetKey),
+    /// An input or a magic bar, and the caret position closest to the mouse.
+    Input {
+        key: WidgetKey,
+        position: usize,
+    },
+    ScrollBar {
+        key: WidgetKey,
+        part: BarPart,
+    },
+    /// Any other place on a window.
+    Window {
+        window: String,
+    },
+    /// Behind a dialog, or a place that does nothing.
+    Blocked,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarPart {
+    ArrowUp,
+    ArrowDown,
+    AboveThumb,
+    BelowThumb,
+    Thumb,
+}
+
+/// What a click at this point means. `None` on the empty desktop.
+pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
+    if let Some(popup) = &layout.popup
+        && popup.rect.contains(x, y)
+    {
+        let item = popup.items.iter().position(|item| item.rect.contains(x, y));
+        return Some(match item {
+            Some(index) if !popup.items[index].is_divider() => {
+                Hit::PopupItem { owner: popup.owner.clone(), index }
+            }
+            _ => Hit::Blocked,
+        });
+    }
+    let layer = layer_at(layout, x, y)?;
+    let found = layer.iter().rev().filter(|placed| shows_at(placed, x, y));
+    if !layout.permission.is_empty() {
+        return Some(
+            found.filter_map(|placed| answer(placed, x, y)).next().unwrap_or(Hit::Blocked),
+        );
+    }
+    let Some((frame, part)) = window_of(layer) else {
+        return found.filter_map(|placed| hit_widget(placed, x, y)).next();
+    };
+    let window = frame.window.to_string();
+    if !part.contains(x, y) && !part.grip.contains(x, y) {
+        return Some(Hit::Blocked);
+    }
+    if let Some(button) = part.buttons.iter().find(|button| button.target.contains(x, y)) {
+        return Some(Hit::TitleButton { window, action: button.action });
+    }
+    if part.title_bar.contains(x, y) || part.tab.is_some_and(|tab| tab.contains(x, y)) {
+        return Some(Hit::TitleBar { window });
+    }
+    if part.grip.contains(x, y) {
+        return Some(Hit::ResizeCorner { window });
+    }
+    Some(
+        found
+            .filter_map(|placed| hit_widget(placed, x, y))
+            .next()
+            .unwrap_or(Hit::Window { window }),
+    )
+}
+
+/// Remembers what is under the mouse, so that it is highlighted. `hit` is the answer of [`hit`]
+/// for the mouse.
+pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
+    view.hovered = match hit {
+        Some(Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key)) => {
+            Some(key.clone())
+        }
+        Some(Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. }) => {
+            Some(key.clone())
+        }
+        Some(Hit::Answer { allow }) => layout
+            .permission
+            .first()
+            .map(|frame| WidgetKey::new(frame.window, if *allow { ALLOW } else { DENY })),
+        _ => None,
+    };
+    view.hovered_item = match hit {
+        Some(Hit::Item { index, .. }) => Some(*index),
+        _ => None,
+    };
+    view.hovered_title = match hit {
+        Some(Hit::TitleButton { window, action }) => Some((window.clone(), *action)),
+        _ => None,
+    };
+}
+
+/// The innermost part under the mouse that the wheel can scroll.
+pub fn scroll_at<'l>(
+    layout: &'l ScreenLayout,
+    x: i32,
+    y: i32,
+) -> Option<(WidgetKey, &'l ScrollArea)> {
+    layer_at(layout, x, y)?.iter().rev().filter(|placed| shows_at(placed, x, y)).find_map(
+        |placed| {
+            let area = placed.scroll_area()?;
+            (area.max > 0 && area.view.contains(x, y)).then(|| (scroll_key(placed), area))
+        },
+    )
+}
+
+/// The innermost widget with an id under the mouse, for pointing the agent at it.
+pub fn widget_at(layout: &ScreenLayout, x: i32, y: i32) -> Option<WidgetKey> {
+    let mut widgets = layer_at(layout, x, y)?.iter().rev().filter(|placed| shows_at(placed, x, y));
+    widgets.find(|placed| placed.id().is_some()).map(key)
+}
+
+/// The boxes that the mouse can reach here: those of the front window, unless the permission
+/// question or a dialog is in the way.
+fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l [Placed<'a>]> {
+    if !layout.permission.is_empty() {
+        return Some(&layout.permission);
+    }
+    if layout.asking.iter().any(|bar| bar.rect.contains(x, y)) {
+        return Some(&layout.asking);
+    }
+    if layout.bar.first().is_some_and(|bar| bar.rect.contains(x, y)) {
+        return Some(&layout.bar);
+    }
+    let window = layout.windows.iter().rev().find(|window| {
+        window_of(window).is_some_and(|(frame, part)| {
+            let is_modal = matches!(&*frame.node, UiNode::Window { modal: true, .. });
+            is_modal || part.contains(x, y) || part.grip.contains(x, y)
+        })
+    });
+    let icon = || layout.icons.iter().any(|icon| icon.rect.contains(x, y)).then_some(&layout.icons);
+    window.or_else(icon).map(Vec::as_slice)
+}
+
+fn window_of<'l, 'a>(layer: &'l [Placed<'a>]) -> Option<(&'l Placed<'a>, &'l WindowPart)> {
+    let frame = layer.first()?;
+    match &frame.parts {
+        Parts::Window(part) => Some((frame, part)),
+        _ => None,
+    }
+}
+
+fn shows_at(placed: &Placed, x: i32, y: i32) -> bool {
+    placed.rect.contains(x, y) && placed.clip.contains(x, y)
+}
+
+fn key(placed: &Placed) -> WidgetKey {
+    WidgetKey::new(placed.window, placed.id().unwrap_or_default())
+}
+
+fn scroll_key(placed: &Placed) -> WidgetKey {
+    match placed.parts {
+        Parts::Window(_) => WidgetKey::new(placed.window, WINDOW_BODY),
+        _ => key(placed),
+    }
+}
+
+fn answer(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
+    match hit_widget(placed, x, y)? {
+        Hit::Button(key) if key.widget == ALLOW => Some(Hit::Answer { allow: true }),
+        Hit::Button(key) if key.widget == DENY => Some(Hit::Answer { allow: false }),
+        bar @ Hit::ScrollBar { .. } => Some(bar),
+        _ => None,
+    }
+}
+
+fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
+    let on_bar = placed.scroll_area().filter(|area| area.max > 0 && area.bar.contains(x, y));
+    if let Some(area) = on_bar {
+        return Some(Hit::ScrollBar { key: scroll_key(placed), part: bar_part(area, y) });
+    }
+    let item = |index| Hit::Item { key: key(placed), index };
+    match (&*placed.node, &placed.parts) {
+        (UiNode::Button { disabled: false, .. }, _) => Some(Hit::Button(key(placed))),
+        (UiNode::Icon { .. }, _) => Some(Hit::Icon(key(placed))),
+        (UiNode::Menu { .. } | UiNode::Select { .. }, _) => Some(Hit::Opener(key(placed))),
+        (UiNode::Checkbox { checked, .. }, _) => {
+            Some(Hit::Checkbox { key: key(placed), checked: *checked })
+        }
+        (UiNode::Slider { .. }, _) => Some(Hit::Slider(key(placed))),
+        (_, Parts::TextArea(text)) => {
+            Some(Hit::Input { key: key(placed), position: text.position_at(x, y) })
+        }
+        (_, Parts::Rows(part)) if part.view.contains(x, y) => {
+            part.rows.iter().find(|(_, row)| row.contains(x, y)).map(|(index, _)| item(*index))
+        }
+        (_, Parts::Options(options)) => {
+            options.iter().position(|option| option.contains(x, y)).map(item)
+        }
+        _ => None,
+    }
+}
+
+fn bar_part(area: &ScrollArea, y: i32) -> BarPart {
+    if y < area.run.y {
+        BarPart::ArrowUp
+    } else if y >= area.run.bottom() {
+        BarPart::ArrowDown
+    } else if y < area.thumb.y {
+        BarPart::AboveThumb
+    } else if y >= area.thumb.bottom() {
+        BarPart::BelowThumb
+    } else {
+        BarPart::Thumb
+    }
+}

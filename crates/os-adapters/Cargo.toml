@@ -19,6 +19,7 @@ tokio-tungstenite.workspace = true
 futures-util.workspace = true
 ureq.workspace = true
 png.workspace = true
+fontdue.workspace = true
 winit = { workspace = true, optional = true }
 softbuffer = { workspace = true, optional = true }
 
