@@ -7,6 +7,7 @@ use os_core::{Desktop, UiNode};
 
 use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
+use crate::ui::card::covering;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The permission question on the screen.
@@ -30,6 +31,7 @@ impl Controller {
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
         self.follow_question(desktop, now_ms);
         self.follow_conversation(desktop, now_ms);
+        self.follow_card(desktop, now_ms);
         self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_terminal(desktop);
@@ -40,9 +42,9 @@ impl Controller {
         self.with_typed_text(desktop, now_ms)
     }
 
-    /// A question interrupts everything. Afterwards the keyboard goes back to where it was.
+    /// A question that covers the desktop interrupts everything. Afterwards the keyboard goes back to where it was.
     fn follow_question(&mut self, desktop: &Desktop, now_ms: u64) {
-        let id = desktop.questions.first().and_then(UiNode::id);
+        let id = covering(desktop).and_then(UiNode::id);
         if id == self.question.as_ref().map(|question| question.id.as_str()) {
             return;
         }

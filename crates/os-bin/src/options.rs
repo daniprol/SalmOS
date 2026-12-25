@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser};
 
+use crate::folders::Folders;
+
 const EXAMPLES: &str = "\
 Examples:
   salmos                                    Open the desktop
@@ -106,23 +108,23 @@ pub struct Options {
     pub browser: Option<PathBuf>,
 
     /// The only folder that apps and agents can read and write
-    #[arg(long, value_name = "FOLDER", default_value = "./workspace")]
+    #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().workspace)]
     pub workspace: PathBuf,
 
     /// The file with the open windows, the history and all events
-    #[arg(long, value_name = "FILE", default_value = "./.salmos/salmos.db")]
+    #[arg(long, value_name = "FILE", default_value_os_t = Folders::new().data)]
     pub data: PathBuf,
 
-    /// The folder with the Lua apps
-    #[arg(long, value_name = "FOLDER", default_value = "./apps")]
+    /// The folder with your Lua apps
+    #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().apps)]
     pub apps: PathBuf,
 
     /// The folder with the apps that you saved in the drawer
-    #[arg(long, value_name = "FOLDER", default_value = "./.salmos/apps")]
+    #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().drawer)]
     pub drawer: PathBuf,
 
     /// A folder with your own themes, one JSON file each
-    #[arg(long, value_name = "FOLDER", default_value = "./themes")]
+    #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().themes)]
     pub themes: PathBuf,
 }
 

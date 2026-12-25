@@ -13,6 +13,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Fullscreen, Window, WindowId};
 
+use super::identity::identify;
 use super::{Clipboard, News, UiEvent, WindowOptions, input, pixels, screen_error};
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
@@ -87,7 +88,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let scale = pixels::choose_scale(self.options.scale, monitor);
         let least = (self.options.width, self.options.height);
         let (width, height) = pixels::window_size(least, scale, monitor);
-        let attributes = Window::default_attributes()
+        let attributes = identify(Window::default_attributes())
             .with_title(&self.options.title)
             .with_inner_size(PhysicalSize::new(width, height))
             .with_min_inner_size(PhysicalSize::new(960 * scale, 600 * scale));

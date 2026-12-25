@@ -26,10 +26,12 @@
 //! - [`terminal`]: what only a terminal does.
 //! - [`program`]: keys for a program that runs in a terminal.
 //! - [`asking`]: the agent box.
+//! - [`answering`]: the questions in the agent box.
 //! - [`finding`]: the results of a search in the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
 
+mod answering;
 mod asking;
 mod find;
 mod finding;
@@ -62,6 +64,7 @@ use serde_json::Value;
 
 use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
+use answering::ShownCard;
 use asking::Conversation;
 use finding::Finder;
 use follow::{Dropped, Question};
@@ -144,7 +147,12 @@ pub struct Controller {
     column_x: Option<i32>,
     /// The front window when we last looked.
     front: Option<String>,
+    /// The question that covers the desktop.
     question: Option<Question>,
+    /// The question in the agent box, while it shows.
+    card: Option<ShownCard>,
+    /// The ids of those that were in the agent box at the last look.
+    known_questions: Vec<String>,
     /// The size of a terminal that its program knows.
     told_size: Option<(WidgetKey, (u16, u16))>,
 }
@@ -175,6 +183,7 @@ impl Controller {
         if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. }) {
             self.hide_tip();
         }
+        self.leave_what_is_gone(scene);
         let mut messages = match input {
             Input::MouseMove { x, y } => {
                 let messages = self.mouse_move(x, y, scene);

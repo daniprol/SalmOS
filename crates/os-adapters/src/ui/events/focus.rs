@@ -7,15 +7,22 @@ use serde_json::json;
 use super::scrolling::area_of;
 use super::{Controller, Key, Scene, find, message, os_message};
 use crate::ui::agent_box::ACCEPT_SUGGESTION;
-use crate::ui::layout::{Parts, Placed};
+use crate::ui::layout::{CARD_DETAIL, Parts, Placed};
 use crate::ui::view_state::{DESKTOP, FIX, WidgetKey};
 
 impl Controller {
-    /// Accepts the suggestion of the front window, or moves to the next widget.
+    /// The keyboard is on something in the agent box.
+    pub(super) fn is_in_box(&self) -> bool {
+        self.view.focus.as_ref().is_some_and(|focus| focus.window == DESKTOP)
+    }
+
+    /// Accepts the suggestion of the front window, or moves to the next widget. In the agent box it
+    /// goes around from the input to the answers and buttons.
     pub(super) fn tab(&mut self, back: bool, scene: Scene) -> Option<Message> {
         if let Some(front) = find::front_window(scene.desktop)
             && let Some(ghost) = last_ghost(front)
             && !back
+            && (!self.is_in_box() || self.view.is_asking())
         {
             let key = WidgetKey::new(front.id()?, ghost);
             return Some(message(scene.desktop, &key, Interaction::Click));
@@ -26,7 +33,10 @@ impl Controller {
             .windows
             .iter()
             .find(|boxes| boxes.first().is_some_and(|frame| front == Some(frame.window)));
-        let boxes = boxes.unwrap_or(&scene.layout.icons);
+        let boxes = match boxes {
+            _ if self.is_in_box() => &scene.layout.agent_box,
+            boxes => boxes.unwrap_or(&scene.layout.icons),
+        };
         let keys: Vec<_> =
             boxes.iter().filter(|placed| can_focus(placed)).map(find::placed_key).collect();
         let at = keys.iter().position(|key| Some(key) == self.view.focus.as_ref());
@@ -84,6 +94,10 @@ impl Controller {
     }
 
     pub(super) fn widget_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
+        if self.is_in_box() {
+            let focus = self.view.focus.clone().filter(|_| key == Key::Enter)?;
+            return self.activate(&focus, scene);
+        }
         if self.move_between_previews(key, scene) {
             return None;
         }
@@ -193,22 +207,25 @@ fn last_ghost(window: &UiNode) -> Option<&str> {
     }
 }
 
+/// Nobody writes in the details of a question.
 fn can_focus(placed: &Placed) -> bool {
-    matches!(
-        &*placed.node,
-        UiNode::Button { disabled: false, .. }
-            | UiNode::Link { .. }
-            | UiNode::Input { .. }
-            | UiNode::Checkbox { .. }
-            | UiNode::Radio { .. }
-            | UiNode::Select { .. }
-            | UiNode::Slider { .. }
-            | UiNode::List { .. }
-            | UiNode::Table { .. }
-            | UiNode::Steps { .. }
-            | UiNode::Tabs { .. }
-            | UiNode::Icon { .. }
-            | UiNode::Terminal { .. }
-            | UiNode::Preview { .. }
-    )
+    let is_detail = placed.window == DESKTOP && placed.id() == Some(CARD_DETAIL);
+    !is_detail
+        && matches!(
+            &*placed.node,
+            UiNode::Button { disabled: false, .. }
+                | UiNode::Link { .. }
+                | UiNode::Input { .. }
+                | UiNode::Checkbox { .. }
+                | UiNode::Radio { .. }
+                | UiNode::Select { .. }
+                | UiNode::Slider { .. }
+                | UiNode::List { .. }
+                | UiNode::Table { .. }
+                | UiNode::Steps { .. }
+                | UiNode::Tabs { .. }
+                | UiNode::Icon { .. }
+                | UiNode::Terminal { .. }
+                | UiNode::Preview { .. }
+        )
 }

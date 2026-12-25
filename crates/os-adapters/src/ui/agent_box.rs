@@ -3,10 +3,11 @@
 //!
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
-use os_core::ui::AgentStatus;
+use os_core::ui::Stage;
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
 use os_core::{Outcome, Run};
 
+use super::card::{Card, covering, is_waiting, question};
 use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, ViewState};
 
@@ -54,10 +55,10 @@ pub struct BoxContent {
     pub rows: Vec<UiNode>,
     /// What Enter does, when there are rows to choose from: `Open` or `Ask`.
     pub enter: &'static str,
-    /// Such as `Working on Notes, 1 waiting`.
-    pub work: Option<String>,
-    /// The agent does nothing until it may go on.
-    pub is_paused: bool,
+    /// Such as `Working on Notes, 1 waiting`, and how it goes.
+    pub work: Option<(Stage, String)>,
+    /// A question of the agent.
+    pub card: Option<Card>,
     /// Instead of everything below: why nothing can be asked now.
     pub notice: Option<(String, Option<UiNode>)>,
     pub chips: Vec<UiNode>,
@@ -113,13 +114,17 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         answer: shown(desktop, view).and_then(answer),
         talk: if is_grown { talk(conversation(desktop, view)) } else { Vec::new() },
         can_grow: conversation(desktop, view).next().is_some(),
-        work: work_line(agent),
-        is_paused: agent.paused.is_some(),
+        work: work_line(desktop),
         ..BoxContent::default()
     };
-    if !desktop.questions.is_empty() {
+    if covering(desktop).is_some() {
         content.notice = Some(("Waiting for your answer".into(), None));
         return content;
+    }
+    // While the person looks for something, there is only what they look for.
+    if view.agent_box.found.is_empty() {
+        content.card = question(desktop);
+        content.answer.take_if(|_| content.card.is_some());
     }
     if !agent.connected && view.agent_box.can_search {
         content.answer = None;
@@ -220,14 +225,22 @@ fn answer(run: &Run) -> Option<Answer> {
 }
 
 /// What the agent does now, and how much waits. `None` when it has nothing to do.
-fn work_line(agent: &AgentStatus) -> Option<String> {
-    let mut line = match (&agent.paused, agent.working()) {
-        (Some(reason), _) => reason.clone(),
-        (None, Some(working)) => match (working.steps.last(), &working.window_title) {
-            (Some(step), _) => step.label.clone(),
-            (None, title) if title.is_empty() => "Working".into(),
-            (None, title) => format!("Working on {title}"),
-        },
+fn work_line(desktop: &Desktop) -> Option<(Stage, String)> {
+    let agent = &desktop.agent;
+    let is_working = |run: &&Run| run.outcome == Outcome::Working && !run.paused;
+    let mut working = agent.runs.iter().filter(is_working);
+    // Those that ask have a card.
+    let working = working.find(|run| !is_waiting(run, desktop));
+    let (stage, mut line) = match (&agent.paused, working) {
+        (Some(reason), _) => (Stage::Paused, reason.clone()),
+        (None, Some(working)) => {
+            let line = match (working.steps.last(), &working.window_title) {
+                (Some(step), _) => step.label.clone(),
+                (None, title) if title.is_empty() => "Working".into(),
+                (None, title) => format!("Working on {title}"),
+            };
+            (Stage::Working, line)
+        }
         (None, None) => return None,
     };
     let is_waiting = |it: &&Run| match agent.paused {
@@ -238,7 +251,7 @@ fn work_line(agent: &AgentStatus) -> Option<String> {
     if waiting > 0 {
         line += &format!(", {waiting} waiting");
     }
-    Some(line)
+    Some((stage, line))
 }
 
 fn chip(id: &str, label: &str, icon: Option<IconName>) -> UiNode {

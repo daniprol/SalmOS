@@ -325,6 +325,7 @@ impl Painter<'_> {
             Surface::Desktop => theme.desk_text,
             Surface::MenuBar => theme.bar.ink,
             Surface::Said => theme.said().ink,
+            Surface::Card => theme.question().ink,
             _ if placed.window == DESKTOP => theme.agent_box.ink,
             _ => theme.text,
         }
@@ -334,6 +335,7 @@ impl Painter<'_> {
         match placed.surface {
             Surface::Side => self.ui.t.side_ink(),
             Surface::MenuBar | Surface::Desktop => self.ink(placed),
+            Surface::Card => self.ink(placed).a(75),
             _ => self.ui.t.dim,
         }
     }

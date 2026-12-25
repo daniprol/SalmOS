@@ -8,7 +8,7 @@ use os_look::widgets::{Task, bar_boxes};
 use super::Painter;
 use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, LEAVE_FULL_SCREEN, WIDGET, WINDOW};
 use crate::ui::icons::{app_picture, sign};
-use crate::ui::layout::{Parts, Placed, is_window_button};
+use crate::ui::layout::{Parts, Placed, QUESTION, is_window_button};
 
 impl Painter<'_> {
     pub(super) fn bar_ground(&mut self, placed: &Placed) {
@@ -61,7 +61,7 @@ impl Painter<'_> {
             ASK => {
                 let state = self.state(placed, false, *active);
                 let key = if let Parts::Ask(key) = &placed.parts { key.as_str() } else { "" };
-                self.ui.ask(placed.rect.into(), label, key, state);
+                self.ui.ask(placed.rect.into(), label, key, label == QUESTION, state);
             }
             WINDOW | WIDGET => self.chip(placed),
             GROW => self.grow_button(placed),

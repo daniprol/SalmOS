@@ -9,7 +9,7 @@ use super::{Controller, Mods, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit, hover, quiet_at};
 use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
-use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
+use crate::ui::view_state::{BOX_INPUT, Caret, DESKTOP, WidgetKey};
 
 const DOUBLE_CLICK_MS: u64 = 400;
 /// The mouse has to move this far before a click becomes a drag.
@@ -141,6 +141,8 @@ impl Controller {
                 };
                 return Some(message(scene.desktop, &key, interaction));
             }
+            // What a question is about can be read and scrolled.
+            Hit::Input { key, .. } if key.window == DESKTOP && key.widget != BOX_INPUT => {}
             Hit::Input { key, position } => {
                 self.press_in_text(key, position, is_double, mods, scene);
             }

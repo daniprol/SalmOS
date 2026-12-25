@@ -14,9 +14,7 @@ const MAX_ROWS: usize = 50;
 
 pub fn outline(desktop: &Desktop) -> String {
     let mut out = format!("desktop theme={}\n", desktop.theme);
-    if let Some(question) = desktop.questions.first() {
-        write_node(&mut out, question, 0, desktop);
-    }
+    desktop.questions.iter().for_each(|question| write_node(&mut out, question, 0, desktop));
     if let Some(bar) = &desktop.bar {
         out.push_str("bar\n");
         write_node(&mut out, bar, 1, desktop);

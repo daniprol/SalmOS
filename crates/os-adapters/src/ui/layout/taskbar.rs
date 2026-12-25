@@ -10,10 +10,13 @@ use super::place::{Inside, Placer};
 use super::size::natural_size;
 use super::{Parts, Placed, Surface, owned};
 use crate::ui::agent_box::{ASK, LEAVE_FULL_SCREEN};
+use crate::ui::card::is_asked;
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{DESKTOP, ViewState};
 
+/// On the Ask button, while the agent waits for an answer.
+pub const QUESTION: &str = "Question";
 /// On a screen that is narrower than this, there is no clock and no key on the Ask button.
 const NARROW: i32 = 640;
 /// A window on the bar is never narrower than this. It is only a picture then.
@@ -210,6 +213,7 @@ pub fn window_of_button(node: &UiNode) -> Option<&str> {
 
 fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
     let label = match &desktop.agent {
+        _ if is_asked(desktop) => QUESTION,
         agent if agent.paused.is_some() => "Paused",
         agent if agent.working().is_some() => "Working",
         _ => "Ask",

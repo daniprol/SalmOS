@@ -120,7 +120,7 @@ pub fn view(draft: &Draft, system: &SystemInfo) -> Vec<UiNode> {
     let part = |group: Group| {
         let all = system.shortcuts.0.iter().filter(|shortcut| shortcut.group == group);
         let mut rows: Vec<UiNode> =
-            all.flat_map(|it| shortcut_row(it, draft, &system.settings.shortcuts)).collect();
+            all.map(|it| shortcut_row(it, draft, &system.settings.shortcuts)).collect();
         match group {
             Group::Apps => rows.extend(new_app(draft, system)),
             Group::Agent => rows.extend(new_request(draft, system)),
@@ -140,7 +140,7 @@ pub fn view(draft: &Draft, system: &SystemInfo) -> Vec<UiNode> {
     vec![spaced(22, parts)]
 }
 
-fn shortcut_row(shortcut: &Shortcut, draft: &Draft, changed: &ChangedKeys) -> Vec<UiNode> {
+fn shortcut_row(shortcut: &Shortcut, draft: &Draft, changed: &ChangedKeys) -> UiNode {
     let Shortcut { action, name, keys, .. } = shortcut;
     let keys: Vec<String> = keys.iter().map(Keys::to_string).collect();
     let label = if keys.is_empty() { ADD.into() } else { keys.join(" ") };
@@ -151,7 +151,15 @@ fn shortcut_row(shortcut: &Shortcut, draft: &Draft, changed: &ChangedKeys) -> Ve
         parts.push(UiNode::button(&format!("reset_keys:{action}"), back, ButtonKind::Plain));
     }
     parts.push(button(&format!("{RECORD_KEYS}{action}"), &label, true));
-    [Some(row(parts)), problem(draft, action)].into_iter().flatten().collect()
+    with_problem(row(parts), problem(draft, action))
+}
+
+/// The empty line below the problem shows that it is about the row above it.
+fn with_problem(row: UiNode, problem: Option<UiNode>) -> UiNode {
+    match problem {
+        Some(problem) => spaced(0, vec![row, problem, text("", TextStyle::Normal)]),
+        None => row,
+    }
 }
 
 /// Why the new keys of this action can't be used.
@@ -176,7 +184,7 @@ fn new_app(draft: &Draft, system: &SystemInfo) -> Vec<UiNode> {
     // The empty text keeps the button at the end of the row, like those above it.
     let empty = text("", TextStyle::Normal);
     let add = button(&format!("{RECORD_KEYS}{NEW_APP}"), ADD, true);
-    [Some(row(vec![select, empty, add])), problem(draft, &action)].into_iter().flatten().collect()
+    vec![with_problem(row(vec![select, empty, add]), problem(draft, &action))]
 }
 
 fn new_request(draft: &Draft, system: &SystemInfo) -> Vec<UiNode> {
@@ -189,7 +197,7 @@ fn new_request(draft: &Draft, system: &SystemInfo) -> Vec<UiNode> {
         button(&format!("{RECORD_KEYS}{NEW_REQUEST}"), ADD, can_add),
     ]);
     let problem = problem(draft, &action).filter(|_| can_add);
-    [Some(row), problem].into_iter().flatten().collect()
+    vec![with_problem(row, problem)]
 }
 
 /// The apps that have no shortcut, also those in the drawer.

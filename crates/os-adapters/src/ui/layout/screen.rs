@@ -19,6 +19,7 @@ use super::tooltip::{Tooltip, tooltip_of};
 use super::window::split_content;
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
+use crate::ui::card::covering;
 use crate::ui::rect::{Rect, px};
 use crate::ui::view_state::ViewState;
 
@@ -96,8 +97,9 @@ pub fn layout_desktop<'a>(
     let area = work_area(theme, screen.w, screen.h);
     let windows: Vec<_> =
         desktop.windows.iter().map(|node| window(node, theme, view, screen, area)).collect();
-    let is_asked = !desktop.questions.is_empty();
-    let asked_about = asked_about(desktop, view).filter(|_| view.is_asking() && !is_asked);
+    let question = covering(desktop);
+    let is_writing = view.is_asking() && question.is_none();
+    let asked_about = asked_about(desktop, view).filter(|_| is_writing);
     let mut layout = ScreenLayout {
         width: screen.w,
         height: screen.h,
@@ -117,7 +119,7 @@ pub fn layout_desktop<'a>(
         asked_about: asked_about.and_then(UiNode::id),
         worked_on: desktop.agent.working().map(|work| work.window_id.as_str()),
     };
-    if let Some(question) = desktop.questions.first() {
+    if let Some(question) = question {
         layout.permission = permission(question, theme, view, screen);
     } else if let Some(open) = &view.switcher {
         layout.switcher = Some(switcher(open, desktop, &layout));

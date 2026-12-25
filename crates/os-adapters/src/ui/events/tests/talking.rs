@@ -17,7 +17,7 @@ impl Person {
     }
 
     /// The top of a text in the box, and whether it can be seen.
-    fn finds(&mut self, words: &str) -> Option<(i32, bool)> {
+    pub(super) fn finds(&mut self, words: &str) -> Option<(i32, bool)> {
         self.see(|_, _, layout| {
             let is_it = |it: &&Placed| {
                 matches!(it.node.as_ref(), UiNode::Text { content, .. } if content == words)

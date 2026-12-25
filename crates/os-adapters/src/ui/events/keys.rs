@@ -1,15 +1,15 @@
 //! Decides where a key goes: to the question, the open menu, a shortcut, a text or a widget.
 
 use os_core::{Interaction, Message, UiNode};
-use serde_json::json;
 
-use super::{Controller, Key, Mods, Scene, find, message, os_message};
+use super::answering::answer_message;
+use super::{Controller, Key, Mods, Scene, find, message};
 use crate::ui::layout::{ALLOW, ALWAYS, DENY, Placed, Popup};
-use crate::ui::view_state::{DESKTOP, WidgetKey};
+use crate::ui::view_state::WidgetKey;
 
 /// A question ignores answers for this long, so that nobody answers one that they had no time
 /// to see: they were typing, or clicking on what was there before.
-const TIME_TO_READ_MS: u64 = 400;
+pub(super) const TIME_TO_READ_MS: u64 = 400;
 
 impl Controller {
     pub(super) fn key(&mut self, key: Key, mods: Mods, scene: Scene) -> Vec<Message> {
@@ -82,6 +82,10 @@ impl Controller {
         if let Some(messages) = self.insert_text(text, scene) {
             return messages;
         }
+        if !is_space && self.is_in_box() {
+            self.focus_on(WidgetKey::box_input());
+            return self.insert_text(text, scene).unwrap_or_default();
+        }
         if !is_space {
             return self.stray_text(text, scene);
         }
@@ -110,12 +114,7 @@ impl Controller {
     /// Answers the question on the screen, unless it has only just appeared.
     pub(super) fn answer(&self, answer: &str, scene: Scene) -> Option<Message> {
         let question = self.question.as_ref().filter(|_| self.can_answer(scene))?;
-        let msg_type = if answer == DENY { "os.deny" } else { "os.permit" };
-        let mut payload = json!({ "arg": question.id });
-        if answer == ALWAYS {
-            payload["always"] = true.into();
-        }
-        Some(os_message(DESKTOP, msg_type, payload))
+        Some(answer_message(&question.id, answer))
     }
 
     /// Never on a guest's screen, where the question has no id.
