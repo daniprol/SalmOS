@@ -1,0 +1,81 @@
+# Headless commands
+
+`salmos --headless` runs the whole desktop without a window. It reads one command per line, or takes
+them from `--run`:
+
+```bash
+salmos --headless --run 'open calculator' --run 'click calculator digit:7' --run ascii
+```
+
+Each command waits until everything that it caused is done. A script therefore gives the same result
+every time.
+
+`<window>` is an id such as `notes`. Use `os_bar` for the menu bar and `desktop` for the icons.
+`<widget>` is the id of a widget. `tree` shows both.
+
+## Look
+
+| Command | |
+| :-- | :-- |
+| `tree` | All widgets as an outline, with their ids |
+| `ascii` | The screen, drawn with characters |
+| `json` | The whole desktop as JSON |
+| `windows` | The visible windows, back to front |
+| `state <window>` | The model of an app |
+| `events` | The latest events |
+| `screenshot <file.png> [scale]` | A picture of the screen |
+
+## Use
+
+| Command | |
+| :-- | :-- |
+| `open <app>` | Open an app |
+| `click <window> <widget>` | Press a button or icon |
+| `type <window> <widget> <text>` | Replace the text of an input. `\n` starts a new line |
+| `submit <window> <widget> <text>` | Type into an input and press ++enter++ |
+| `toggle <window> <widget>` | Switch a checkbox |
+| `pick <window> <widget> <n>` | Choose an entry of a list, table, menu, select, radio or tabs. The first is 0 |
+| `double-click <window> <widget> <n>` | Open an entry of a list or table |
+| `send <window> <msg_type> [json]` | Send any message, such as `send notes os.close` |
+| `theme <id>` | Change the theme |
+
+A button that is not on the screen, or that is disabled, can't be clicked.
+
+## The agent
+
+| Command | |
+| :-- | :-- |
+| `ask <window> <request>` | Write into the magic bar. `desktop` is about all windows |
+| `patch <window> <file.lua>` | [Change a running app](../apps/patches.md) with Lua code |
+| `permit`, `deny` | Answer the question on the screen |
+
+## Time
+
+| Command | |
+| :-- | :-- |
+| `undo`, `redo` | One step in the history of the whole desktop |
+| `wait [seconds]` | Wait until all work is done, or that long for timers and suggestions |
+
+## Scripts
+
+| Command | |
+| :-- | :-- |
+| `assert <text>` | Fail when `tree` doesn't contain this text |
+| `help`, `quit` | |
+
+Lines that start with `#` are comments. When a command failed, the program ends with exit code 1. A test
+of an app can be a small file:
+
+```text title="todo-test.txt"
+open todo
+submit todo draft buy milk
+assert buy milk
+toggle todo toggle:1
+assert 0 of 1 left
+```
+
+```bash
+salmos --headless --workspace "$(mktemp -d)" --data "$(mktemp -d)/test.db" < todo-test.txt
+```
+
+The two temporary folders keep the test away from your own files and history.

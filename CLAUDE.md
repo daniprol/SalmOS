@@ -1,0 +1,16 @@
+# For coding agents
+
+SalmOS is a desktop in Rust and Lua where every window is live data, for people and AI agents.
+
+- Read `ARCHITECTURE.md`, then all of `crates/os-core/src/` (short), then the part that you will change.
+- `os-engine` and `os-adapters` depend on `os-core`, never on each other. `os-bin` wires them.
+- Keep files short (150 to 300 lines) with one subject and a `//!` line at the top. Plain structs and
+  functions: no new traits, macros or generic layers. No `unsafe`, no `unwrap` outside tests, no TODOs.
+- Never weaken `crates/os-engine/src/permissions.rs` to make something work.
+- Changing a widget or command means changing `lua/dsl.lua` too. The model learns the language from it.
+- Tests are deterministic and never sleep. Use `MockBrain` and `HeadlessRenderer`.
+- Check: `prek run --all-files` and `cargo test --workspace --no-default-features` (needs no display).
+- See your change: `cargo run --no-default-features -- --headless --run 'open notes' --run tree`, or
+  `--run 'screenshot shot.png'`.
+- Docs are in `docs/`. Check them with `uvx zensical build --strict`. `docs/design/v1-spec.md` and
+  `docs/design/orchestration-plan.md` are originals: don't edit them.

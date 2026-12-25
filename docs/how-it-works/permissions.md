@@ -1,0 +1,66 @@
+# Permissions and safety
+
+Every command of every app and agent passes one check before it runs. The check has two parts.
+
+## 1. May this app do it at all?
+
+An app lists its capabilities. A command outside the list fails, whoever asked for it.
+
+| Capability | Allows |
+| :-- | :-- |
+| `fs_read` | List folders and read files |
+| `fs_write` | Create and overwrite files |
+| `fs_delete` | Move files and folders to the trash |
+| `shell` | Run shell commands |
+| `ask_agent` | Ask the agent for help |
+| `desktop` | Control other windows and the desktop |
+
+A live patch can't add to the list. An agent can write a *new* app with any capabilities, but that
+app is agent code, so the second part applies.
+
+## 2. Does a person have to agree first?
+
+| Action | You, in an app with its original code | Everybody else |
+| :-- | :-- | :-- |
+| Read a file, create a new one | Runs | Runs |
+| Overwrite a file | Runs | Asks |
+| Run a shell command | Runs | Asks |
+| Delete a file or folder | Asks | Asks |
+
+"Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
+You can't know what a button does after somebody rewrote it, so your click is not a yes. The question
+then names the window's code, such as `agent:notes`.
+
+Only the person at this computer can answer. No app, agent or remote guest can send that answer, and
+the OS rejects an app that tries to create the question itself.
+
+## Files
+
+Apps and agents reach one folder, the workspace. A path that leaves it is refused, also through a
+symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
+back. Only text files up to 1 MB can be read and written.
+
+## Lua code
+
+App code runs in a sandbox. It has no access to files, the network or the clock. One call may use 64 MB
+of memory and run for at most one second.
+
+## The limits, honestly
+
+!!! warning "A shell command that you allow can do what you can do"
+    It runs with `sh` as your user. It *starts* in the workspace, but it can read and change every
+    file that you can, and use the network. Read the command before you press **Allow once**. Undo
+    does not take back what it did.
+
+SalmOS makes commands a little safer: they stop after 30 seconds, their output is cut after 64 KB,
+and they don't see environment variables such as your API key. This is not a sandbox.
+
+- **Text can try to fool the agent.** A file or web text can contain instructions. The agent is told
+  to ignore them, and models sometimes fail at that. The questions above are what protects you.
+- **Reading is not asked.** An agent can read every text file in the workspace, and what it reads
+  goes to your model's provider. Don't put secrets there.
+- **Sharing is not encrypted.** The connection is plain `ws://`. See
+  [Share a desktop](../sharing.md).
+- **The history is not encrypted either.** `.salmos/salmos.db` holds every event, with the text
+  that you typed.
+- **Unix only.** The shell and the workspace use features of Linux and macOS.

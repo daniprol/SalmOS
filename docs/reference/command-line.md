@@ -1,0 +1,53 @@
+# Command line
+
+`cargo run --` starts the program from the repository, and `salmos` is the same program after
+`cargo install --path crates/os-bin`. `salmos --help` prints this list.
+
+## The desktop
+
+| Flag | Default | |
+| :-- | :-- | :-- |
+| `--theme <ID>` | the last one | The id of a [theme](../themes/gallery.md). With `--connect` it changes only your view |
+| `--scale <N>` | suits the screen | How many real pixels wide each pixel is, from 1 to 8 |
+| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write |
+| `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and all events |
+| `--apps <FOLDER>` | `./apps` | The Lua apps |
+| `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
+
+## The agent
+
+| Flag | |
+| :-- | :-- |
+| `--brain none` | No agent. This is the default |
+| `--brain mock` | A demo that knows a few requests |
+| `--brain http` | A model over HTTP. See the variables below |
+| `--brain stdio` | [A program](../agents/programs.md) answers on stdin. Needs `--headless` |
+| `--brain replay:<PATH>` | The recorded answers of an earlier run |
+| `--record-brain <PATH>` | Write everything that the model sees and says to this file |
+| `--no-suggestions` | The model doesn't look at what you do. It works only when you ask |
+
+`--brain http` reads these environment variables:
+
+| Variable | |
+| :-- | :-- |
+| `ANTHROPIC_API_KEY` | Your key for Claude |
+| `SALMOS_BRAIN_URL` | Another server with the OpenAI chat format, such as `http://localhost:11434/v1`. It wins over Anthropic |
+| `SALMOS_BRAIN_KEY` | The key for that server, if it needs one |
+| `SALMOS_MODEL` | The large model. The default for Claude is `claude-opus-5-6`. Required with `SALMOS_BRAIN_URL` |
+| `SALMOS_BOUNCER_MODEL` | The small model for suggestions. The default for Claude is `claude-haiku-5-5`, and for another server the large model |
+
+## Sharing
+
+| Flag | |
+| :-- | :-- |
+| `--server <ADDRESS>` | [Share this desktop](../sharing.md), for example on `0.0.0.0:7070` |
+| `--connect <LINK>` | Show the desktop of another computer |
+| `--name <NAME>` | With `--connect`: the name that the others see. The default is `guest` |
+
+## Without a window
+
+| Flag | |
+| :-- | :-- |
+| `--headless` | Read [commands](headless.md) from stdin and print the desktop as text |
+| `--run <COMMAND>` | Run this command. Can be repeated. The program ends after the last one |
+| `--allow-permit` | With `--brain stdio`: the commands count as yours, so they can also [answer questions](../agents/programs.md#who-the-program-is) |
