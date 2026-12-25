@@ -30,8 +30,9 @@ These messages control the desktop itself. Send them to the window they are abou
 
 | Message | Payload |
 | :-- | :-- |
-| `os.open` | `{ "app": "notes" }`, returns the id of the new window |
-| `os.focus`, `os.minimize`, `os.zoom`, `os.close` | `{}`. Close a window only when asked to: its unsaved work is lost |
+| `os.open` | `{ "app": "notes" }`, returns the id of the new window. With `"reuse": true` it uses one that is open |
+| `os.focus`, `os.minimize`, `os.zoom` | `{}` |
+| `os.close` | `{}`. Only for apps that you made with `new_window`. The others may have unsaved work, so only the person closes them |
 | `os.move` | `{ "x": 0, "y": 16 }` |
 | `os.resize` | `{ "w": 320, "h": 200 }` |
 | `os.theme` | `{ "id": "win95" }` |
@@ -74,6 +75,7 @@ end
 - `view` must only describe the window: never change the model in it.
 - Work that takes time is a command. `update` returns it, and its result comes back as a message: `return m, { cmd.read_file("a.txt") }`, and later `msg.type == "file_read"`.
 - The built-in apps, such as the file manager and the terminal, are written in Rust. There the model is read-only, and `update` returns only a list of commands, or nil to let the app handle the message: `if msg.type == "count" then return { cmd.shell("ls | wc -l") } end`.
+- The menu bar at the top of the screen is the window `os_bar`. It shows one row, so add to that: `table.insert(window.children[1].children, Text("Hello"))`.
 - A new field in the model needs a default, because the model is older than your patch: `m.goal or 100`.
 - Lua has only the string, table, math and utf8 libraries. There is no `os`, `io` or `require`. In Lua, positions count from 1, also `msg.index` and `selected_index`.
 

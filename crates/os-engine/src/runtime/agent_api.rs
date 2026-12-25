@@ -5,7 +5,7 @@ use os_core::{Actor, Capability, Change, ChangeKind, Command, Message, OsError, 
 use serde_json::json;
 
 use super::Runtime;
-use crate::desktop::check_view;
+use crate::desktop::{BAR_ID, check_bar, check_view};
 use crate::effects::Request;
 use crate::history::Step;
 
@@ -43,21 +43,23 @@ impl Runtime {
         self.results.drain(..).collect()
     }
 
-    /// Changes a running app with Lua code. The app stays as it was when the code fails or its
-    /// new view is not allowed. This can be undone.
+    /// Changes a running app, or the menu bar, with Lua code. The app stays as it was when the
+    /// code fails or its new view is not allowed. This can be undone.
     pub fn patch_app(&mut self, actor: Actor, window_id: &str, lua: &str) -> Result<(), OsError> {
-        let window = self
-            .windows
-            .get_mut(window_id)
-            .ok_or_else(|| OsError::UnknownWindow(window_id.into()))?;
-        let before = window.app.snapshot();
-        window.app.apply_lua_patch(lua)?;
-        if let Err(error) = check_view(&window.app.view(), &window.app.capabilities()) {
-            window.app.restore(&before)?;
+        let app = self.app_mut(window_id)?;
+        let before = app.snapshot();
+        app.apply_lua_patch(lua)?;
+        let view = app.view();
+        let mut checked = check_view(&view, &app.capabilities());
+        if window_id == BAR_ID {
+            checked = checked.and_then(|()| check_bar(&view));
+        }
+        if let Err(error) = checked {
+            app.restore(&before)?;
             return Err(error);
         }
-        window.hint = None;
-        let after = window.app.snapshot();
+        let after = app.snapshot();
+        self.set_hint(window_id, None);
         let label = format!("{window_id}: patch ({actor})");
         let event = self.log(Message::new(actor, window_id, "os.patch", json!({ "lua": lua })))?;
         let change = Change {

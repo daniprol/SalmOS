@@ -226,13 +226,12 @@ impl Runtime {
         let ChangeKind::App { before, after } = &change.kind else {
             return self.workspace.apply(&change.kind, back).map(|()| true);
         };
-        match self.windows.get_mut(&change.window_id) {
-            Some(window) => {
-                window.hint = None;
-                window.app.restore(if back { before } else { after }).map(|()| true)
-            }
-            None => Ok(false),
-        }
+        let (window_id, state) = (change.window_id.clone(), if back { before } else { after });
+        let state = state.clone();
+        let Ok(app) = self.app_mut(&window_id) else { return Ok(false) };
+        app.restore(&state)?;
+        self.set_hint(&window_id, None);
+        Ok(true)
     }
 
     pub(crate) fn record_file_change(

@@ -306,19 +306,26 @@ fn the_session_comes_back_from_the_same_store() {
     desk.os.open_app_from_source(claude(), "timer", BUTTON).unwrap();
     desk.person("one", "add", json!({}));
     desk.person("one", "add", json!({}));
+    desk.os.patch_app(claude(), "os_bar", BUTTON).unwrap();
     desk.os.patch_app(claude(), "one", BUTTON).unwrap();
     desk.person("desktop", "os.theme", json!({ "id": "win95" }));
     desk.person("timer", "os.move", json!({ "x": 77, "y": 88 }));
     desk.person("one", "os.focus", json!({}));
-    desk.person("desktop", "os.undo", json!({}));
-    desk.person("desktop", "os.undo", json!({}));
+    for _ in 0..3 {
+        desk.person("desktop", "os.undo", json!({}));
+    }
     let before = desk.os.desktop();
 
-    let mut later = TestDesk::with_store(Box::new(store));
+    let mut later = TestDesk::with_store(Box::new(store.clone()));
     assert_eq!(later.os.desktop(), before);
     assert_eq!(later.model("one")["count"], 1);
-    later.person("desktop", "os.redo", json!({}));
-    later.person("desktop", "os.redo", json!({}));
+    for _ in 0..3 {
+        later.person("desktop", "os.redo", json!({}));
+    }
     assert_eq!(later.model("one")["count"], 2);
     assert_eq!(later.os.app("one").unwrap().snapshot().patches, [BUTTON]);
+    assert!(later.os.desktop().bar.unwrap().find("add").is_some());
+    drop(later);
+    let bar = TestDesk::with_store(Box::new(store)).os.desktop().bar.unwrap();
+    assert!(bar.find("add").is_some(), "a patched bar survives a restart");
 }

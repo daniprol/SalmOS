@@ -49,12 +49,6 @@ pub struct Window {
 }
 
 impl Window {
-    /// True when an agent wrote the app or a part of it. Then a click doesn't prove that the
-    /// person agrees with what the code does.
-    pub fn runs_agent_code(&self) -> bool {
-        self.source.is_some() || !self.app.snapshot().patches.is_empty()
-    }
-
     pub fn wants_files_changed(&self) -> bool {
         self.app.available_messages().iter().any(|name| name == "files_changed")
     }
@@ -97,6 +91,12 @@ impl Windows {
     /// The window that gets the keyboard: the one in front that can be seen.
     pub fn front(&self) -> Option<&Window> {
         self.list.iter().rfind(|window| !window.minimized)
+    }
+
+    /// The window of an installed app that was in front last.
+    pub fn latest_of(&self, app_id: &str) -> Option<String> {
+        let is_open = |window: &&Window| window.app_id == app_id && window.source.is_none();
+        self.list.iter().rfind(is_open).map(|window| window.id.clone())
     }
 
     /// `notes`, or `notes-2` when there is one already.

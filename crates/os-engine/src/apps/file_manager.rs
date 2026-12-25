@@ -204,7 +204,7 @@ impl Model {
             return Vec::new();
         }
         let message = json!({ "msg_type": "open_file", "payload": { "path": path } });
-        vec![send("os.open", json!({ "app": "notes", "message": message }))]
+        vec![send("os.open", json!({ "app": "notes", "reuse": true, "message": message }))]
     }
 
     fn create(&self) -> Vec<Command> {

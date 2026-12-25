@@ -90,6 +90,18 @@ pub(crate) fn check_view(view: &UiNode, capabilities: &[Capability]) -> Result<(
     check_ids(view, capabilities.contains(&Capability::Desktop))
 }
 
+/// Checks what a patch made of the menu bar. The rest of its window would never be seen.
+pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
+    if matches!(view.children()[..], [UiNode::Row { .. }]) {
+        return Ok(());
+    }
+    Err(OsError::Invalid(
+        "the menu bar shows one Row and nothing else. Add widgets to `children[1].children` of its \
+         window"
+            .into(),
+    ))
+}
+
 fn check_ids(node: &UiNode, controls_desktop: bool) -> Result<(), OsError> {
     let id = node.id().unwrap_or_default();
     let msg_type = id.split(':').next().unwrap_or_default();

@@ -115,21 +115,11 @@ impl OsBar {
 
     fn salmos_items(&self) -> Vec<Item> {
         vec![
-            item("About SalmOS", self.show(SETTINGS_ID, ABOUT)),
+            item("About SalmOS", show(SETTINGS_ID, ABOUT)),
             divider(),
-            item("Settings", self.show(SETTINGS_ID, 0)),
-            item("History", self.show(HISTORY_ID, 0)),
+            item("Settings", show(SETTINGS_ID, 0)),
+            item("History", show(HISTORY_ID, 0)),
         ]
-    }
-
-    /// Shows a page of a system app, in the window that is open already if there is one.
-    fn show(&self, app_id: &str, tab: usize) -> Vec<Command> {
-        let payload = json!({ "index": tab });
-        if self.system.windows.iter().any(|window| window.id == app_id) {
-            return vec![send_to(app_id, "os.focus", json!({})), send_to(app_id, "tab", payload)];
-        }
-        let message = json!({ "msg_type": "tab", "payload": payload });
-        vec![send_to(DESKTOP_ID, "os.open", json!({ "app": app_id, "message": message }))]
     }
 
     fn app_items(&self) -> Vec<Item> {
@@ -186,6 +176,13 @@ impl OsBar {
     fn front(&self) -> Option<&WindowInfo> {
         self.system.windows.iter().find(|window| window.focused)
     }
+}
+
+/// Shows a page of a system app, in the window that is open already if there is one.
+fn show(app_id: &str, tab: usize) -> Vec<Command> {
+    let message = json!({ "msg_type": "tab", "payload": { "index": tab } });
+    let payload = json!({ "app": app_id, "reuse": true, "message": message });
+    vec![send_to(DESKTOP_ID, "os.open", payload)]
 }
 
 /// The second Notes window has the id `notes-2` and is called `Notes 2` here.

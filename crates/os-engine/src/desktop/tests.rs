@@ -42,6 +42,36 @@ fn windows_open_in_front_with_their_own_ids() {
 }
 
 #[test]
+fn an_open_app_can_be_used_again() {
+    let mut desk = TestDesk::new();
+    let open = |desk: &mut TestDesk, text: &str| {
+        let message = json!({ "msg_type": "type", "payload": { "value": text } });
+        let payload = json!({ "app": "one", "reuse": true, "message": message });
+        desk.person("desktop", "os.open", payload);
+    };
+    open(&mut desk, "first");
+    desk.open("two");
+    desk.person("one", "os.minimize", json!({}));
+    open(&mut desk, "second");
+    let desktop = desk.os.desktop();
+    assert_eq!((desktop.windows.len(), desktop.focused.as_deref()), (2, Some("one")));
+    assert_eq!(desk.model("one")["text"], "second");
+}
+
+#[test]
+fn agents_can_close_only_the_apps_that_they_made() {
+    let mut desk = TestDesk::new();
+    let agent = Actor::Agent("claude".into());
+    desk.open("one");
+    let source = r#"{ "type": "separator" }"#;
+    desk.os.open_app_from_source(agent.clone(), "timer", source).unwrap();
+    let refused = desk.send(agent.clone(), "one", "os.close", json!({})).unwrap_err();
+    assert!(refused.to_string().contains("ask the person to close it"), "{refused}");
+    desk.send(agent, "timer", "os.close", json!({})).unwrap();
+    assert_eq!(desk.os.desktop().windows.len(), 1);
+}
+
+#[test]
 fn a_window_can_always_be_reached() {
     let mut desk = TestDesk::new();
     desk.open("one");
