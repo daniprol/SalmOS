@@ -1,7 +1,7 @@
 //! Windows from edge to edge. The first `Row` is the toolbar, a `Text` at the end says how things
 //! are, and between them are lists and pages without a box around them.
 
-use os_core::UiNode;
+use os_core::{PictureFit, UiNode};
 
 use super::fit::{fitted, row_sizes};
 use super::place::{Inside, Placer};
@@ -167,6 +167,10 @@ impl<'a> Placer<'a, '_> {
                 self.place_scroll(node, children, rect, on_page, offset);
             }
             UiNode::Terminal { .. } => self.place(node, rect, inside),
+            UiNode::BitmapBox { fit: PictureFit::Page, .. } => {
+                self.add(node, rect, inside, Parts::Around);
+                self.place(node, rect.inset(margin), on_page);
+            }
             _ => {
                 let above = px(theme.gap / 2.0);
                 let room = w - margin * 2;

@@ -131,6 +131,8 @@ pub enum Parts {
     Strip(Strip),
     /// The paper behind lists and texts that have no box. Its node is what they are in.
     Page,
+    /// The quiet ground around a photo, so that its edges can be seen.
+    Around,
     /// The ground of the dock, and what is on it.
     Dock,
     /// The menu at the start of the bar.

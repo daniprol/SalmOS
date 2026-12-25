@@ -206,6 +206,7 @@ impl Painter<'_> {
         match (&*placed.node, &placed.parts) {
             (_, Parts::MenuBar) => self.bar_ground(placed),
             (_, Parts::Page) => self.ui.page(placed.rect.into()),
+            (_, Parts::Around) => self.ui.around_picture(placed.rect.into()),
             (UiNode::Row { .. }, Parts::Strip(Strip::Tools)) => self.ui.toolbar(placed.rect.into()),
             (UiNode::Row { .. }, Parts::Dock) => self.ui.dock(placed.rect.into()),
             (node, Parts::Dock) => self.dock_icon(placed, node),
