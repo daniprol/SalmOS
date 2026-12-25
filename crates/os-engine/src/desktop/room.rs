@@ -3,7 +3,7 @@
 //! The engine doesn't know the theme, so these numbers fit the roomiest one. The real sizes are the
 //! business of the layout.
 
-use os_core::{ChartKind, TextStyle, UiNode};
+use os_core::{ChartKind, PictureFit, TextStyle, UiNode};
 
 /// The space between widgets, and between them and the edge of the window.
 const GAP: i32 = 12;
@@ -34,6 +34,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Table { .. }
         | UiNode::Scroll { .. }
         | UiNode::Terminal { .. }
+        | UiNode::BitmapBox { fit: PictureFit::Page, .. }
         | UiNode::SplitPane { .. } => true,
         UiNode::Input { rows, .. } => *rows > 1,
         _ => node.children().into_iter().any(is_tall),
@@ -77,7 +78,7 @@ fn width(node: &UiNode) -> i32 {
         UiNode::Input { .. } | UiNode::Slider { .. } | UiNode::Progress { .. } => 120,
         UiNode::Chart { .. } => 160,
         UiNode::Diff { .. } => 320,
-        UiNode::BitmapBox { w, .. } => (*w).min(MOST as u32) as i32,
+        UiNode::BitmapBox { w, fit: PictureFit::None, .. } => (*w).min(MOST as u32) as i32,
         UiNode::Icon { .. } => 80,
         UiNode::Preview { .. } => 130,
         _ => 0,
@@ -120,7 +121,7 @@ fn height(node: &UiNode, room: i32) -> i32 {
             (all / room.max(1) + 1) * CONTROL
         }
         UiNode::Radio { options, .. } => options.len() as i32 * 28,
-        UiNode::BitmapBox { h, .. } => (*h).min(MOST as u32) as i32,
+        UiNode::BitmapBox { h, fit: PictureFit::None, .. } => (*h).min(MOST as u32) as i32,
         UiNode::Icon { .. } => 72,
         UiNode::Preview { .. } => 100,
         UiNode::Progress { .. } => GAP,

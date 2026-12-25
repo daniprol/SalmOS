@@ -12,10 +12,12 @@ const TEXT_ENDINGS: [&str; 24] = [
 ];
 
 const PICTURE_ENDINGS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
+/// What the Viewer opens. A drawing in SVG is a text.
+const VIEWER_ENDINGS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "pdf"];
 const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub name: String,
     pub is_dir: bool,
@@ -32,6 +34,10 @@ impl Entry {
         !self.is_dir
             && self.size <= MAX_FILE_BYTES
             && self.ending().is_none_or(|ending| TEXT_ENDINGS.contains(&ending.as_str()))
+    }
+
+    pub fn is_viewable(&self) -> bool {
+        !self.is_dir && self.ending().is_some_and(|it| VIEWER_ENDINGS.contains(&it.as_str()))
     }
 
     fn ending(&self) -> Option<String> {

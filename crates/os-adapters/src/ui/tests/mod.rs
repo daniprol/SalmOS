@@ -13,6 +13,7 @@ use crate::ui::*;
 mod diff;
 mod flush;
 mod nasty;
+mod photo;
 mod previews;
 mod scale;
 mod space;

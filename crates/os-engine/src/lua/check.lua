@@ -65,6 +65,12 @@ local function list(value)
   return nil, "must be a list, not " .. describe(value)
 end
 
+-- Too many to look at each. Large pictures of the OS are one text.
+local function pixels(value)
+  if type(value) == "string" then return value end
+  return list(value)
+end
+
 local function list_of(kind)
   return function(value)
     if type(value) ~= "table" then return list(value) end
@@ -210,6 +216,7 @@ end
 
 return {
   text = text, number = number, whole = whole, flag = flag, one_of = one_of, list = list,
+  pixels = pixels,
   list_of = list_of, fields = fields, widget = widget, widgets = widgets,
   define = define, check = check, describe = describe, numbered = numbered, is_widget = is_widget,
 }

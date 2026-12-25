@@ -4,13 +4,18 @@
 mod notes;
 mod system_apps;
 mod terminal;
+mod viewer;
 
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, Message, UiNode};
+use os_core::{
+    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, Message, OpenedPicture,
+    OsError, Picture, UiNode,
+};
 use serde_json::{Value, json};
 
 use super::add_built_in;
@@ -58,10 +63,19 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         brain,
         ambient: false,
         browser: None,
+        pictures: Some(Arc::new(open_picture)),
         secrets: None,
     })
     .unwrap();
     Desk { os, now, home }
+}
+
+/// A file with the text `3` is a document with three pages, and every page is one pixel.
+fn open_picture(path: &Path, page: usize) -> Result<OpenedPicture, OsError> {
+    let text = std::fs::read_to_string(path).unwrap();
+    let pages = text.parse().map_err(|_| OsError::File("this file is broken".into()))?;
+    let picture = Picture { w: 1, h: 1, pixels: vec![page as u32] };
+    Ok(OpenedPicture { picture, page, pages, width: 640, height: 480 })
 }
 
 impl Desk {
