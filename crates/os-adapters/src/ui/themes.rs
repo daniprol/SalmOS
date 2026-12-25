@@ -186,8 +186,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut mine = Themes::built_in().find("win95").clone();
         mine.name = "My 95".into();
-        std::fs::write(folder.path().join("a.json"), serde_json::to_string(&mine).unwrap())
-            .unwrap();
+        let mut json = serde_json::to_value(&mine).unwrap();
+        json["a field of another version"] = 1.into();
+        std::fs::write(folder.path().join("a.json"), json.to_string()).unwrap();
         mine.id = "faint".into();
         mine.colors.text = mine.colors.face;
         std::fs::write(folder.path().join("b.json"), serde_json::to_string(&mine).unwrap())

@@ -56,12 +56,12 @@ A theme with the id of a built-in one replaces it.
 
 ## All fields
 
-All of them are required, except `era`. Sizes are logical pixels: on most screens one of them is two or
+All of them are required, and other fields are ignored. Sizes are logical pixels: on most screens one of them is two or
 more real pixels.
 
 | Field | Values |
 | :-- | :-- |
-| `id`, `name`, `era` | `id` is for `--theme`, `name` for the menu, `era` for information |
+| `id`, `name` | `id` is for `--theme`, `name` for the menu |
 | `look` | `Pixel` for hard pixels, `Smooth` for soft edges |
 | `bodyFont`, `controlFont`, `titleFont` | Pixel letters: `Thin`, `Strong`, `Chunky`, `Cell`. Smooth letters: `Sans`, `SansBold`, `SansMono` |
 | `lineH` | The height of a line of text |
@@ -78,7 +78,7 @@ more real pixels.
 | `wallpaper` | `kind`: `Solid`, `Dither`, `Gradient` or `Mesh`, and its `colors` |
 | `scrollbar` | `w`: width. `dither` and `arrows`: `true` or `false` |
 | `controlH`, `rowH`, `pad`, `gap` | The height of controls and of rows, the space at the edge, and between widgets |
-| `colors` | 31 colors, each named after its job |
+| `colors` | 30 colors, each named after its job |
 
 The colors that matter most: `face` and `text` for windows, `field` and `field_text` for inputs and
 lists, `button` and `button_text`, `select` and `select_text` for the chosen row, `title` and

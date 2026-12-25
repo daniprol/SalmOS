@@ -2,7 +2,6 @@
  {
   "id": "aurora",
   "name": "Aurora",
-  "era": "Frosted glass",
   "look": "Smooth",
   "lineH": 13,
   "glass": 68,
@@ -55,10 +54,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#a9b6ff",
-   "desktop_alt": "#ff9cc8",
    "desktop_text": "#14161f",
    "face": "#ffffff",
    "text": "#14161f",
@@ -93,7 +90,6 @@
  {
   "id": "salmon",
   "name": "Salmon",
-  "era": "Our own look",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -146,10 +142,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#ffd9cf",
-   "desktop_alt": "#ff9f8a",
    "desktop_text": "#2b1b1d",
    "face": "#ffffff",
    "text": "#231a1c",
@@ -184,7 +178,6 @@
  {
   "id": "salmon_dark",
   "name": "Salmon Dark",
-  "era": "Our own look, at night",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -237,10 +230,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#2a171b",
-   "desktop_alt": "#7a3230",
    "desktop_text": "#fbedea",
    "face": "#211a1c",
    "text": "#f7ecea",
@@ -275,7 +266,6 @@
  {
   "id": "studio",
   "name": "Studio",
-  "era": "Quiet and neutral",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -326,10 +316,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#ecedf1",
-   "desktop_alt": "#d5d8e1",
    "desktop_text": "#18181b",
    "face": "#ffffff",
    "text": "#18181b",
@@ -364,7 +352,6 @@
  {
   "id": "midnight",
   "name": "Midnight",
-  "era": "Dark, precise, a little glow",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -417,10 +404,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#0e1020",
-   "desktop_alt": "#2a2f6b",
    "desktop_text": "#f1f2f6",
    "face": "#17181d",
    "text": "#eeeff2",
@@ -455,7 +440,6 @@
  {
   "id": "bloom",
   "name": "Bloom",
-  "era": "Soft tonal colour, pill shapes",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -508,10 +492,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#d7ebc6",
-   "desktop_alt": "#f2e2a0",
    "desktop_text": "#191d17",
    "face": "#f7fbf1",
    "text": "#191d17",
@@ -546,7 +528,6 @@
  {
   "id": "pop",
   "name": "Pop",
-  "era": "Thick lines, loud colour",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -596,10 +577,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#ffd23f",
-   "desktop_alt": "#ffd23f",
    "desktop_text": "#000000",
    "face": "#ffffff",
    "text": "#000000",
@@ -634,7 +613,6 @@
  {
   "id": "mocha",
   "name": "Mocha",
-  "era": "The code editor favourite",
   "look": "Smooth",
   "lineH": 13,
   "glass": 100,
@@ -687,10 +665,8 @@
   "rowH": 15,
   "pad": 10,
   "gap": 8,
-  "family": "Modern",
   "colors": {
    "desktop": "#181825",
-   "desktop_alt": "#45326b",
    "desktop_text": "#cdd6f4",
    "face": "#1e1e2e",
    "text": "#cdd6f4",
@@ -725,7 +701,6 @@
  {
   "id": "win95",
   "name": "Windows 95",
-  "era": "1995",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -775,10 +750,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#008080",
-   "desktop_alt": "#008080",
    "desktop_text": "#ffffff",
    "face": "#c0c0c0",
    "text": "#000000",
@@ -813,7 +786,6 @@
  {
   "id": "win31",
   "name": "Windows 3.1",
-  "era": "1992",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -864,10 +836,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#c0c0c0",
-   "desktop_alt": "#c0c0c0",
    "desktop_text": "#000000",
    "face": "#ffffff",
    "text": "#000000",
@@ -902,7 +872,6 @@
  {
   "id": "classic_mac",
   "name": "Classic Mac",
-  "era": "1984 to 1991",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -953,10 +922,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#ffffff",
-   "desktop_alt": "#000000",
    "desktop_text": "#000000",
    "face": "#ffffff",
    "text": "#000000",
@@ -991,7 +958,6 @@
  {
   "id": "platinum",
   "name": "Mac Platinum",
-  "era": "1997",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -1042,10 +1008,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#5f6ea0",
-   "desktop_alt": "#5f6ea0",
    "desktop_text": "#ffffff",
    "face": "#dddddd",
    "text": "#000000",
@@ -1080,7 +1044,6 @@
  {
   "id": "nextstep",
   "name": "NeXTSTEP",
-  "era": "1989",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -1130,10 +1093,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#555555",
-   "desktop_alt": "#555555",
    "desktop_text": "#ffffff",
    "face": "#aaaaaa",
    "text": "#000000",
@@ -1168,7 +1129,6 @@
  {
   "id": "workbench",
   "name": "Amiga Workbench",
-  "era": "1987",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -1219,10 +1179,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#0055aa",
-   "desktop_alt": "#0055aa",
    "desktop_text": "#ffffff",
    "face": "#0055aa",
    "text": "#ffffff",
@@ -1257,7 +1215,6 @@
  {
   "id": "beos",
   "name": "BeOS",
-  "era": "1998",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -1307,10 +1264,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#336698",
-   "desktop_alt": "#336698",
    "desktop_text": "#ffffff",
    "face": "#d8d8d8",
    "text": "#000000",
@@ -1345,7 +1300,6 @@
  {
   "id": "dos",
   "name": "DOS Text Mode",
-  "era": "1990",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -1396,10 +1350,8 @@
   "rowH": 11,
   "pad": 6,
   "gap": 5,
-  "family": "Retro",
   "colors": {
    "desktop": "#0000aa",
-   "desktop_alt": "#aaaaaa",
    "desktop_text": "#ffffff",
    "face": "#0000aa",
    "text": "#ffff55",
@@ -1434,7 +1386,6 @@
  {
   "id": "high_contrast",
   "name": "High Contrast",
-  "era": "Accessibility",
   "look": "Pixel",
   "lineH": 11,
   "glass": 100,
@@ -1484,10 +1435,8 @@
   "rowH": 14,
   "pad": 8,
   "gap": 7,
-  "family": "Accessible",
   "colors": {
    "desktop": "#000000",
-   "desktop_alt": "#000000",
    "desktop_text": "#ffffff",
    "face": "#000000",
    "text": "#ffffff",
