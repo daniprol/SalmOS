@@ -83,11 +83,15 @@ impl Headless {
             }),
             "type" => self.interact(rest, |node, text| match node {
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),
-                _ => Err("this is not an input".into()),
+                // In a command, `\n` belongs to the command.
+                UiNode::Terminal { .. } => Ok(Interaction::Type(text.into())),
+                _ => Err("this is not an input or a terminal".into()),
             }),
             "submit" => self.interact(rest, |node, text| match node {
-                UiNode::Input { .. } => Ok(Interaction::Submit(text.into())),
-                _ => Err("this is not an input".into()),
+                UiNode::Input { .. } | UiNode::Terminal { .. } => {
+                    Ok(Interaction::Submit(text.into()))
+                }
+                _ => Err("this is not an input or a terminal".into()),
             }),
             "toggle" => self.interact(rest, |node, _| match node {
                 UiNode::Checkbox { checked, .. } => Ok(Interaction::Toggle(!checked)),

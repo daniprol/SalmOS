@@ -5,7 +5,7 @@ use os_core::{Desktop, UiNode};
 use serde_json::{Value, json};
 
 use super::{desktop_with, key, node, question, theme, window};
-use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, WINDOW_BODY};
+use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, Selected, WINDOW_BODY};
 use crate::ui::*;
 
 /// Wrong, extreme and empty values, which agents and broken apps will send sooner or later.
@@ -64,6 +64,15 @@ fn nasty_children() -> Value {
     ])
 }
 
+fn nasty_terminals() -> Value {
+    let long_word = "x".repeat(500);
+    json!([
+        { "type": "terminal", "id": "term0", "prompt": "", "value": "", "busy": true, "fix": true },
+        { "type": "terminal", "id": "term", "prompt": long_word, "value": "é\n\n鮭 ".repeat(90),
+          "fix": true, "lines": [{ "text": long_word }, { "text": "$ \t\n", "style": "command" }] }
+    ])
+}
+
 fn nasty_desktop() -> Desktop {
     let mut windows = vec![UiNode::Separator];
     for (index, rect) in [
@@ -79,6 +88,9 @@ fn nasty_desktop() -> Desktop {
     .enumerate()
     {
         windows.push(window(&format!("w{index}"), rect, nasty_children()));
+    }
+    for (id, rect) in [("terms", [0, 0, 200, 300]), ("term0", [90, 90, 20, 20])] {
+        windows.push(window(id, rect, nasty_terminals()));
     }
     // Sizes must not be computed again for every level above.
     let mut deep = json!({ "type": "button", "id": "deep", "label": "Deep" });
@@ -155,6 +167,7 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
             pressed: Some(key("w1", "long")),
             dragging: Some(("w3".into(), Rect::new(-3, 7, 80, 50))),
             caret,
+            selected: Some(Selected { key: key("terms", "term"), from: 9, to: usize::MAX }),
             agent_box: BoxState { open: true, draft: "ñ ".repeat(300), ..BoxState::default() },
             ..ViewState::default()
         };

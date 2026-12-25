@@ -48,6 +48,11 @@ pub enum Hit {
         key: WidgetKey,
         position: usize,
     },
+    /// A terminal, and the place in its text that is closest to the mouse.
+    Terminal {
+        key: WidgetKey,
+        at: usize,
+    },
     ScrollBar {
         key: WidgetKey,
         part: BarPart,
@@ -122,9 +127,12 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key)) => {
             Some(key.clone())
         }
-        Some(Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. }) => {
-            Some(key.clone())
-        }
+        Some(
+            Hit::Checkbox { key, .. }
+            | Hit::Item { key, .. }
+            | Hit::Input { key, .. }
+            | Hit::Terminal { key, .. },
+        ) => Some(key.clone()),
         Some(Hit::Answer(answer)) => {
             layout.permission.first().map(|frame| WidgetKey::new(frame.window, *answer))
         }
@@ -239,6 +247,9 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         (UiNode::Slider { .. }, _) => Some(Hit::Slider(key(placed))),
         (_, Parts::TextArea(text)) => {
             Some(Hit::Input { key: key(placed), position: text.position_at(x, y) })
+        }
+        (_, Parts::Terminal(part)) => {
+            Some(Hit::Terminal { key: key(placed), at: part.position_at(x, y) })
         }
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
             part.rows.iter().find(|(_, row)| row.contains(x, y)).map(|(index, _)| item(*index))

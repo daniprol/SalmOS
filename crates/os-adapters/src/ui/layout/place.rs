@@ -116,6 +116,7 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let offset = self.view.scroll.get(&key).copied().unwrap_or(start);
                 self.place_scroll(node, children, rect, inside, offset);
             }
+            UiNode::Terminal { .. } => self.place_terminal(node, rect, inside),
             UiNode::Link { .. } => {
                 let pieces = flow(std::slice::from_ref(node), w, theme).pieces;
                 pieces.into_iter().for_each(|it| self.place_in_flow(node, it, rect, inside));

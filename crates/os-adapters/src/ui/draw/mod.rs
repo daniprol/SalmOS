@@ -2,8 +2,8 @@
 //!
 //! - [`shapes`]: raised and sunken boxes, scroll bars.
 //! - [`window`]: frames and title bars.
-//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`], [`words`]: one
-//!   small function per widget.
+//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`], [`words`],
+//!   [`terminal`]: one small function per widget.
 //! - [`smooth`]: what Smooth themes draw differently.
 //! - [`taskbar`], [`agent_box`]: what only the OS shows.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
@@ -19,6 +19,7 @@ mod shapes;
 mod slider;
 mod smooth;
 mod taskbar;
+mod terminal;
 mod window;
 mod words;
 
@@ -185,8 +186,9 @@ fn draw_widget(
             rows::table(canvas, theme, view, placed, headers, rows, *selected_index);
         }
         UiNode::Column { .. } => agent_box::ground(canvas, theme, view, placed),
+        UiNode::Terminal { .. } => terminal::terminal(canvas, theme, view, placed),
         // Drawn by the workers' parts.
-        UiNode::Terminal { .. } | UiNode::Preview { .. } => {}
+        UiNode::Preview { .. } => {}
         UiNode::Grid { .. } | UiNode::Flow { .. } | UiNode::Permission { .. } => {}
     }
 }

@@ -158,7 +158,8 @@ fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
     let screen = computer.run_ok(&[], &["windows", "tree", "redo", "state notes"]);
     assert!(screen.starts_with("notes \"Notes\" minimized\n"), "{screen}");
     assert!(screen.contains("Files: notes") && screen.contains("Welcome.txt"), "{screen}");
-    assert!(screen.contains("workspace/notes") && screen.contains("$((6 * 7))\\n42"), "{screen}");
+    assert!(screen.contains("terminal #line \"~/notes $\"\n"), "{screen}");
+    assert!(screen.contains("| ~/notes $ echo $((6 * 7))\n") && screen.contains("| 42\n"));
     assert!(screen.contains("something to redo"), "a start is not a change");
 }
 

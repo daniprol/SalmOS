@@ -17,6 +17,7 @@
 //! - [`scrolling`]: the wheel and scroll bars.
 //! - [`sliding`]: the mouse and the keys on a slider.
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
+//! - [`terminal`]: what only a terminal does.
 //! - [`asking`]: the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
@@ -30,6 +31,7 @@ mod mouse;
 mod scrolling;
 mod sliding;
 mod stray;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -106,7 +108,7 @@ pub enum Key {
     Char(char),
 }
 
-/// The keys that are held down. `ctrl` is Cmd on a Mac.
+/// The keys that are held down. `ctrl` is also Cmd on a Mac.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Mods {
     pub ctrl: bool,

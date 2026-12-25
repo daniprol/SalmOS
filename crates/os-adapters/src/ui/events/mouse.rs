@@ -43,7 +43,7 @@ pub enum Grab {
         offset: i32,
     },
     Slider(WidgetKey),
-    /// Selecting text in the focused input.
+    /// Selecting text in the focused input or terminal.
     Text(WidgetKey),
     Menu {
         just_opened: bool,
@@ -134,6 +134,7 @@ impl Controller {
             Hit::Input { key, position } => {
                 self.press_in_text(key, position, is_double, mods, scene);
             }
+            Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
             Hit::Slider(key) => {
                 self.view.focus = Some(key.clone());
                 self.slide_to_mouse(&key, scene);
@@ -185,9 +186,13 @@ impl Controller {
             Some((Grab::Slider(key), ..)) => self.slide_to_mouse(&key, scene),
             Some((Grab::Text(key), _, true)) => {
                 let placed = find::placed(scene.layout, &key);
-                if let Some(Parts::TextArea(area)) = placed.map(|placed| &placed.parts) {
-                    self.view.caret.position = area.position_at(x, y);
-                    self.view.caret.scrolled_away = false;
+                match placed.map(|placed| &placed.parts) {
+                    Some(Parts::TextArea(area)) => {
+                        self.view.caret.position = area.position_at(x, y);
+                        self.view.caret.scrolled_away = false;
+                    }
+                    Some(Parts::Terminal(part)) => self.select_up_to(part, part.position_at(x, y)),
+                    _ => {}
                 }
             }
             Some(_) => {}
@@ -249,6 +254,7 @@ impl Controller {
     fn is_double_click(&mut self, hit: &Option<Hit>, now_ms: u64) -> bool {
         let target = match hit {
             Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
+            Some(Hit::Terminal { key, .. }) => Some(Hit::Terminal { key: key.clone(), at: 0 }),
             other => other.clone(),
         };
         let at = self.mouse;

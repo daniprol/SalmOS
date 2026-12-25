@@ -7,7 +7,7 @@ use super::scrolling::area_of;
 use super::{Controller, Key, Scene, find, message, os_message};
 use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::layout::{Parts, Placed};
-use crate::ui::view_state::{DESKTOP, WidgetKey};
+use crate::ui::view_state::{DESKTOP, FIX, WidgetKey};
 
 impl Controller {
     /// Accepts the suggestion of the front window, or moves to the next widget.
@@ -66,6 +66,7 @@ impl Controller {
             UiNode::Button { disabled: false, .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
                 Interaction::Click
             }
+            UiNode::Terminal { .. } if key.widget == FIX => Interaction::Click,
             UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
             UiNode::Select { .. } => {
                 self.view.open = Some(key.clone());

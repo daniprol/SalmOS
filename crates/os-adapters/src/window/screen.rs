@@ -265,7 +265,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> ApplicationHandler f
 
 fn cursor_for(hit: Option<Hit>) -> CursorIcon {
     match hit {
-        Some(Hit::Input { .. }) => CursorIcon::Text,
+        Some(Hit::Input { .. } | Hit::Terminal { .. }) => CursorIcon::Text,
         Some(Hit::ResizeCorner { .. }) => CursorIcon::NwseResize,
         _ => CursorIcon::Default,
     }

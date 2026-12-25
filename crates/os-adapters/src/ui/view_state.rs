@@ -18,7 +18,10 @@ pub const DESKTOP: &str = "desktop";
 /// The widget id of a window's content, when it is too tall for the window and scrolls.
 pub const WINDOW_BODY: &str = "os.body";
 
-/// The offset of a `Scroll` that stays at its end when its content grows.
+/// The widget id of the Fix button, on a window or in a terminal.
+pub const FIX: &str = "os.fix";
+
+/// The offset of a `Scroll` or a `Terminal` that stays at its end when its content grows.
 pub const SCROLL_END: i32 = i32::MAX;
 
 /// Points at one widget on the screen.
@@ -55,6 +58,15 @@ pub struct Caret {
     pub scrolled_away: bool,
 }
 
+/// What is selected in a terminal: bytes of its whole text, from where the mouse went down to
+/// where it is. What is selected in the line that is being typed is in the [`Caret`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Selected {
+    pub key: WidgetKey,
+    pub from: usize,
+    pub to: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ViewState {
     pub hovered: Option<WidgetKey>,
@@ -66,6 +78,7 @@ pub struct ViewState {
     pub pressed: Option<WidgetKey>,
     pub focus: Option<WidgetKey>,
     pub caret: Caret,
+    pub selected: Option<Selected>,
     /// How far each scrolling widget is scrolled, in pixels. Layout limits it to what exists.
     pub scroll: HashMap<WidgetKey, i32>,
     /// The menu or select whose items are showing.

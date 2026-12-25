@@ -5,6 +5,7 @@
 //! - [`place`]: gives every widget its box.
 //! - [`window`]: the title bar and the content of a window.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
+//! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
 //! - [`taskbar`], [`agent_box`], [`permission`]: what only the OS shows.
 //! - [`screen`]: the whole desktop.
 
@@ -20,6 +21,8 @@ pub mod scroll;
 mod size;
 pub mod slider;
 mod taskbar;
+mod terminal;
+mod terminal_rows;
 pub mod text_area;
 pub mod window;
 
@@ -38,6 +41,8 @@ pub use scroll::ScrollArea;
 pub use size::{bar_height, key_face, line_height, tab_height, tab_key_width, text_look};
 pub use slider::SliderPart;
 pub use taskbar::{ASK_KEY, ask_key_width, is_window_button, work_area};
+pub use terminal::TerminalPart;
+pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
 pub use window::{TitleButton, WindowPart};
 
@@ -85,6 +90,7 @@ pub enum Parts {
     /// One box per tab or radio option.
     Options(Vec<Rect>),
     TextArea(TextArea),
+    Terminal(TerminalPart),
     Slider(SliderPart),
     /// The dividing line of a `SplitPane`.
     Divider(Rect),
@@ -111,6 +117,7 @@ impl Placed<'_> {
             Parts::Scroll(area) => Some(area),
             Parts::Rows(rows) => rows.scroll.as_ref(),
             Parts::TextArea(text) => text.scroll.as_ref(),
+            Parts::Terminal(part) => part.scroll.as_ref(),
             Parts::AgentBox(part) => part.scroll.as_ref(),
             _ => None,
         }

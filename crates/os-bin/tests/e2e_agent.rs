@@ -169,7 +169,7 @@ fn a_failed_command_offers_a_fix_that_wakes_the_brain() {
     let mut desk = Desk::new(brain);
     desk.open("terminal");
     desk.person("terminal", "line", json!({ "value": "cat nothing.txt", "submit": true }));
-    assert!(desk.widget("os.fix").is_some());
+    assert!(matches!(desk.widget("line"), Some(UiNode::Terminal { fix: true, .. })));
 
     desk.person("terminal", "os.fix", json!({}));
     let seen = seen.lock().unwrap();

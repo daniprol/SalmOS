@@ -7,6 +7,7 @@ mod mouse;
 mod scrolling;
 mod sliding;
 mod stray;
+mod terminal;
 mod typing;
 
 use os_core::{AgentStatus, Desktop, Message, UiNode};

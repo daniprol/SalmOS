@@ -286,6 +286,12 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
                 rows.get(row).and_then(|row| row.get(column))
             });
         }
+        (UiNode::Terminal { .. }, Parts::Terminal(part)) => {
+            for (row, row_y) in part.shown_rows() {
+                grid.text(part.x, row_y, &part.text[row.range.clone()]);
+            }
+            draw_scroll(grid, part.scroll.as_ref());
+        }
         (UiNode::Scroll { .. }, Parts::Scroll(area)) => {
             grid.sides(rect);
             draw_scroll(grid, Some(area));

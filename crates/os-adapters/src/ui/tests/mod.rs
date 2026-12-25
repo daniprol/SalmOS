@@ -12,6 +12,7 @@ use crate::ui::*;
 mod nasty;
 mod scale;
 mod space;
+mod terminal;
 
 const W: i32 = 400;
 const H: i32 = 300;

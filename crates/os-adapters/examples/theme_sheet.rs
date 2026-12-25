@@ -113,16 +113,13 @@ fn desktop(asks_permission: bool) -> Result<Desktop, serde_json::Error> {
     });
     let terminal = json!({
         "type": "window", "id": "term", "title": "Terminal", "x": 300, "y": 268, "w": 313, "h": 122,
-        "children": [
-            { "type": "scroll", "id": "tscroll", "children": [
-                { "type": "text", "content": "$ cargo run", "style": "mono" },
-                { "type": "text", "content": "error: no such file: aps/notes.lua", "style": "error" }
-            ] },
-            { "type": "row", "children": [
-                { "type": "text", "content": "Wrong folder name" },
-                { "type": "button", "id": "fix", "label": "[Fix]", "kind": "fix" }
-            ] }
-        ]
+        "flush": true, "children": [{
+            "type": "terminal", "id": "line", "prompt": "~ $", "value": "", "fix": true, "lines": [
+                { "text": "~ $ cargo run", "style": "command" },
+                { "text": "error: no such file: aps/notes.lua", "style": "error" },
+                { "text": "failed with code 101", "style": "dim" }
+            ]
+        }]
     });
     let question = json!({
         "type": "permission", "id": "question", "actor": "agent:salmos",
