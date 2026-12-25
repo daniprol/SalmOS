@@ -240,6 +240,7 @@ Terminal {
 - `msg.key` is `"up"` or `"down"` for an earlier or a later command, `"clear"` for ++ctrl+l++ and
   `"stop"` for ++ctrl+c++.
 - The value can have several lines, when a person pasted them. They arrive together, with one ++enter++.
+- `program` and `cursor` are for the app Terminal: they say that a program in the window gets the keys.
 - When your app reports an error with `cmd.error`, SalmOS puts the **Fix** button behind the last line.
 
 ## What SalmOS adds

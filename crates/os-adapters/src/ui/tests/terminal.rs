@@ -193,3 +193,59 @@ window #term \"term\" 0,0 300x140 focused
         assert!(ascii.contains(line), "{ascii}");
     }
 }
+
+#[test]
+fn a_program_shows_its_own_cursor_and_no_line_to_type() {
+    let lines = [("output", "0123456789012345678901234 ok"), ("output", "Name:")];
+    let at = |line: usize, letter: usize| json!({ "line": line, "letter": letter });
+    let window = |cursor: Value| {
+        let state = json!({ "busy": true, "program": true, "cursor": cursor, "value": "later" });
+        terminal(SMALL, &lines, state)
+    };
+    seen(window(at(1, 7)), &ViewState::default(), |part, _| {
+        assert_eq!(rows(part).last(), Some(&"Name:"));
+        let (caret, end) = (part.caret.unwrap(), part.x_of(&part.rows[2], part.text.len()));
+        assert_eq!(caret.y, part.y + 2 * part.line_h + 1);
+        assert!((caret.x as f32 - end - 2.0 * caret.w as f32).abs() <= 2.0, "{caret:?} {end}");
+    });
+    seen(window(at(0, 24)), &ViewState::default(), |part, _| {
+        assert_eq!(part.caret.unwrap().y, part.y + part.line_h + 1, "in the second row");
+    });
+    seen(window(Value::Null), &ViewState::default(), |part, _| {
+        assert!(part.caret.is_none(), "the program hides it");
+        assert!((18..=23).contains(&part.size.0) && part.size.1 >= 4, "{:?}", part.size);
+    });
+}
+
+#[test]
+fn the_colors_of_a_program_come_from_the_theme() {
+    let line = json!({ "text": "aé■■■■ end", "style": "output", "colors": [
+        { "from": 2, "to": 4, "text": { "named": 1 } },
+        { "from": 4, "to": 6, "text": { "rgb": 0x123456 }, "ground": { "named": 2 } },
+        { "from": 7, "to": 10, "inverse": true }
+    ]});
+    let mut node = terminal(SMALL, &[], json!({ "busy": true, "program": true }));
+    let UiNode::Window { children, .. } = &mut node else { panic!() };
+    let UiNode::Terminal { lines, .. } = &mut children[0] else { panic!() };
+    lines.push(serde_json::from_value(line).unwrap());
+    let desktop = desktop_with(vec![node]);
+    for theme in Themes::built_in().all() {
+        let layout = layout_desktop(&desktop, theme, &ViewState::default(), W, H);
+        let Parts::Terminal(part) = &layout.find("term", "line").unwrap().parts else { panic!() };
+        let row = &part.rows[0];
+        let texts: Vec<_> = row.inks.iter().map(|(range, _)| &part.text[range.clone()]).collect();
+        assert_eq!(texts, ["■■", "■■", "end"], "{}", theme.id);
+        let letter = part.x_of(row, part.text.len()) as i32 / 10;
+        let picture = Picture::new(&desktop, &theme.id, &ViewState::default(), (W, H), 1);
+        let count = |from: usize, letters: i32, color: os_look::skin::Rgba| {
+            let x = part.x_of(row, from) as i32;
+            let area = Rect::new(x, part.y, letter * letters, part.line_h);
+            let solid = u32::from(color.0) << 16 | u32::from(color.1) << 8 | u32::from(color.2);
+            picture.count(area, solid)
+        };
+        let ansi = theme.term.ansi;
+        assert!(count(row.inks[0].0.start, 2, ansi[1]) > 10, "{}", theme.id);
+        assert!(count(row.inks[1].0.start, 2, ansi[2]) > 10, "{}", theme.id);
+        assert!(count(row.inks[2].0.start, 3, theme.term.text) > 10, "{}", theme.id);
+    }
+}

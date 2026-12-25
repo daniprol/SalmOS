@@ -89,7 +89,10 @@ fn typing_works_at_once_and_after_everything_that_took_the_keyboard() {
 fn enter_runs_the_line_and_the_next_letter_starts_a_new_one() {
     let mut person = at_terminal(&[], "");
     person.types("ls");
-    assert_sent(&person.presses(Key::Enter), &[r#"term line {"submit":true,"value":"ls"}"#]);
+    assert_sent(
+        &person.presses(Key::Enter),
+        &[r#"term line {"cols":32,"rows":7,"submit":true,"value":"ls"}"#],
+    );
     // A host far away has not answered yet.
     assert_sent(&person.types("p"), &[r#"term line {"value":"p"}"#]);
     assert_eq!(person.sees_typed(), "p");
@@ -181,7 +184,7 @@ fn pasted_lines_wait_for_enter() {
     person.controller.clipboard = "cd notes\r\n\tls\r\n\r\n".into();
     let pasted = r#"term line {"value":"cd notes\n    ls"}"#;
     assert_sent(&person.presses_ctrl(Key::Char('v')), &[pasted]);
-    let run = r#"term line {"submit":true,"value":"cd notes\n    ls"}"#;
+    let run = r#"term line {"cols":32,"rows":7,"submit":true,"value":"cd notes\n    ls"}"#;
     assert_sent(&person.presses(Key::Enter), &[run]);
 }
 

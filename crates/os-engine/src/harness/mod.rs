@@ -63,6 +63,10 @@ pub struct AgentPrompt {
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
+    /// What it is about, such as the output of a command. Nobody checked what is in it, so the agent
+    /// gets it as data.
+    #[serde(default)]
+    pub input: Option<String>,
 }
 
 /// The state of the harness.
@@ -115,6 +119,18 @@ impl SharedBrain {
 /// The actor of everything that the harness does.
 pub(crate) fn agent() -> Actor {
     Actor::Agent(AGENT_NAME.into())
+}
+
+/// The start and the end of a text that is longer than `max` bytes. The first lines of a command's
+/// output say what it is about, and the last ones what went wrong.
+pub(crate) fn cut_middle(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.into();
+    }
+    let start = &text[..text.floor_char_boundary(max / 2)];
+    let end = &text[text.ceil_char_boundary(text.len() - max / 2)..];
+    let missing = text.len() - start.len() - end.len();
+    format!("{start}\n... ({missing} more bytes) ...\n{end}")
 }
 
 /// The first `max` characters of a text, with a note about the rest.

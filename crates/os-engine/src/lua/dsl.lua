@@ -29,7 +29,9 @@
 --     cmd.delete(path)                     -> path_deleted { path }
 --     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
---     cmd.ask(prompt)                      asks the AI agent for help with this window
+--     cmd.ask(prompt, input)               asks the AI agent for help with this window. `input` is
+--                                             text that it is about. An app with "agent_done" in
+--                                             `app.messages` gets { request, reply, problem }
 --     cmd.send(msg_type, payload, window_id)       to this window without `window_id`
 --     cmd.schedule(delay_ms, msg_type, payload)    sends a message to this window later
 --     cmd.error(text)                      shows an error with a [Fix] button
@@ -143,8 +145,9 @@ define_widget("Input", "input", { "id", "value" }, { id = text },
     plain = flag, style = one_of { "normal", "heading" } }) -- `plain` has no box
 define_widget("Terminal", "terminal", { "id" }, { id = text },
   { lines = check.list, prompt = text, value = text, busy = flag,
-    fix = flag }) -- fills a `flush` window. A line is `{ text = "a", style = "output" }`, or the
--- style "command", "error" or "dim". Only the OS sets `fix`
+    program = flag, cursor = fields, fix = flag }) -- fills a `flush` window. A line is
+-- `{ text = "a", style = "output" }`, or the style "command", "error" or "dim". Only the OS sets
+-- `program` and `cursor`, for a program that gets the keys, and `fix`
 define_widget("Checkbox", "checkbox", { "id", "label" }, { id = text, label = text },
   { checked = flag, done_style = flag }) -- `done_style` strikes a finished task through
 define_widget("Slider", "slider", { "id", "value" }, { id = text, value = number },
@@ -171,7 +174,7 @@ define_command("delete", "delete_path", { "path" }, { path = text }, {})
 define_command("rename", "rename_path", { "path", "new_path" },
   { path = text, new_path = text }, {})
 define_command("shell", "run_shell", { "command" }, { command = text }, {})
-define_command("ask", "ask_agent", { "prompt" }, { prompt = text }, {})
+define_command("ask", "ask_agent", { "prompt", "input" }, { prompt = text }, { input = text })
 define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_type = text },
   { window_id = text, payload = fields })
 define_command("schedule", "schedule", { "delay_ms", "msg_type", "payload" },

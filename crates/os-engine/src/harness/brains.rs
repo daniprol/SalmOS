@@ -206,6 +206,7 @@ mod tests {
             prompt: "help".into(),
             now: String::new(),
             target: None,
+            input: None,
             state: json!({}),
             ui_tree: json!({}),
             messages: vec![],

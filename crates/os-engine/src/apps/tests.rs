@@ -2,6 +2,8 @@
 //! would: only through widgets that are on the screen.
 
 mod notes;
+mod pipes;
+mod programs;
 mod system_apps;
 mod terminal;
 mod viewer;

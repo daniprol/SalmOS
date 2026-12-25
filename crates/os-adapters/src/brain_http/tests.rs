@@ -27,6 +27,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         prompt: "Add a counter".into(),
         now: String::new(),
         target: None,
+        input: None,
         state: json!({ "text": "hi" }),
         ui_tree: json!({}),
         messages: vec!["type".into()],

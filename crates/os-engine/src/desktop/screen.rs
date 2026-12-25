@@ -220,7 +220,7 @@ fn missing_line(lines: &[TerminalLine], error: &str) -> Option<TerminalLine> {
             && !line.text.is_empty()
             && error.contains(&line.text)
     });
-    (!is_told).then(|| TerminalLine { text: first_line(error), style: LineStyle::Error })
+    (!is_told).then(|| TerminalLine::new(first_line(error), LineStyle::Error))
 }
 
 /// The start of an error. The agent gets all of it, and with it the output of a program that the

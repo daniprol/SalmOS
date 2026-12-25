@@ -213,7 +213,7 @@ fn notes_can_be_patched_with_a_summarize_button() {
     let button = view.find("summarize");
     assert!(matches!(button, Some(UiNode::Button { kind: ButtonKind::Ghost, .. })));
     assert!(app.available_messages().contains(&"summarize".to_string()));
-    let ask = Command::AskAgent { prompt: "Summarize: A long story".into() };
+    let ask = Command::AskAgent { prompt: "Summarize: A long story".into(), input: None };
     assert_eq!(click(&mut app, "summarize"), [ask]);
     type_text(&mut app, "title", "Still works");
 
