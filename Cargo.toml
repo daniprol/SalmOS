@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/os-core", "crates/os-engine", "crates/os-adapters", "crates/os-bin"]
+default-members = ["crates/os-bin"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/daniprol/salmos"
+
+[workspace.dependencies]
+os-core = { path = "crates/os-core" }
+os-engine = { path = "crates/os-engine" }
+os-adapters = { path = "crates/os-adapters" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# os-engine
+mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
+
+# os-adapters
+rusqlite = { version = "0.44", features = ["bundled"] }
+tokio = { version = "1", features = ["rt", "net", "sync", "time", "macros"] }
+tokio-tungstenite = "0.30"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+ureq = { version = "3", features = ["json"] }
+png = "0.18"
+winit = "0.30"
+softbuffer = "0.4"
+
+# os-bin
+clap = { version = "4", features = ["derive"] }
+
+# tests
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev.package."*"]
+opt-level = 1

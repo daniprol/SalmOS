@@ -1,0 +1,24 @@
+//! The SalmOS brain. It depends only on `os-core` and Lua, and never touches the screen, the
+//! network or the database directly.
+//!
+//! - [`runtime`]: the Elm loop. Start reading here.
+//! - [`desktop`]: windows, and the `os.` messages that control them.
+//! - [`history`]: undo, redo and time travel.
+//! - [`permissions`]: who may do what.
+//! - [`effects`]: carries out the commands that apps return.
+//! - [`jobs`]: slow work on background threads.
+//! - [`registry`]: which apps exist and how to start them.
+//! - [`lua`]: apps and live patches written in Lua.
+//! - [`harness`]: the AI agent and its six tools.
+//! - [`apps`]: the built-in Rust apps.
+
+pub mod apps;
+pub mod desktop;
+pub mod effects;
+pub mod harness;
+pub mod history;
+pub mod jobs;
+pub mod lua;
+pub mod permissions;
+pub mod registry;
+pub mod runtime;

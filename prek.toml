@@ -1,0 +1,45 @@
+# Git hooks, run by prek (https://github.com/j178/prek).
+# Install once with `prek install`. Run by hand with `prek run --all-files`.
+default_install_hook_types = ["pre-commit", "pre-push"]
+default_stages = ["pre-commit"]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "trailing-whitespace", exclude = "^docs/design/" },
+  { id = "end-of-file-fixer", exclude = "^docs/design/" },
+  { id = "check-added-large-files" },
+  { id = "check-case-conflict" },
+  { id = "check-merge-conflict" },
+  { id = "check-json" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "fmt"
+name = "cargo fmt"
+language = "system"
+entry = "cargo fmt --all --check"
+types = ["rust"]
+pass_filenames = false
+
+[[repos.hooks]]
+id = "clippy"
+name = "cargo clippy (headless)"
+language = "system"
+entry = "cargo clippy --workspace --all-targets --no-default-features -- -D warnings"
+types = ["rust"]
+pass_filenames = false
+
+[[repos.hooks]]
+id = "test"
+name = "cargo test (headless)"
+language = "system"
+entry = "cargo test --workspace --no-default-features --quiet"
+stages = ["pre-push"]
+pass_filenames = false
+always_run = true

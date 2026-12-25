@@ -1,0 +1,369 @@
+//! The widget tree. An app describes its window with these nodes and never draws pixels.
+//! People see them drawn in a theme. Agents read and send the same tree as JSON.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::event::{Actor, Message};
+
+/// One widget. `id` is the name of the message that the widget sends (see [`Interaction`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum UiNode {
+    // Containers
+    /// The root of every app's view. The OS decides the final `id` and position. An app may
+    /// set `w` and `h` to ask for a size when it opens.
+    Window {
+        #[serde(default)]
+        id: String,
+        title: String,
+        #[serde(default)]
+        x: i32,
+        #[serde(default)]
+        y: i32,
+        #[serde(default)]
+        w: i32,
+        #[serde(default)]
+        h: i32,
+        #[serde(default)]
+        modal: bool,
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
+    Row {
+        /// Pixels between children. The theme decides when it is left out.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<u16>,
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
+    Column {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<u16>,
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
+    SplitPane {
+        /// The share of the width that `left` gets, from 0.0 to 1.0.
+        ratio: f32,
+        left: Box<UiNode>,
+        right: Box<UiNode>,
+    },
+    /// A frame with a label.
+    Group {
+        label: String,
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
+    Scroll {
+        id: String,
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
+    Tabs {
+        id: String,
+        labels: Vec<String>,
+        #[serde(default)]
+        selected_index: usize,
+        /// The content of the selected page only.
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
+
+    // Content
+    Text {
+        content: String,
+        #[serde(default)]
+        style: TextStyle,
+    },
+    Icon {
+        id: String,
+        name: IconName,
+        #[serde(default)]
+        label: String,
+    },
+    Progress {
+        value: f32,
+        max: f32,
+    },
+    Separator,
+    /// Raw 0x00RRGGBB pixels, for content that has no widgets, such as a picture.
+    BitmapBox {
+        w: u32,
+        h: u32,
+        pixels: Vec<u32>,
+    },
+
+    // Controls
+    Button {
+        id: String,
+        label: String,
+        #[serde(default)]
+        kind: ButtonKind,
+        #[serde(default)]
+        disabled: bool,
+    },
+    Input {
+        id: String,
+        #[serde(default)]
+        value: String,
+        #[serde(default)]
+        placeholder: String,
+        /// More than 1 makes it a text editor.
+        #[serde(default = "one")]
+        rows: u16,
+    },
+    Checkbox {
+        id: String,
+        label: String,
+        #[serde(default)]
+        checked: bool,
+    },
+    Radio {
+        id: String,
+        options: Vec<String>,
+        #[serde(default)]
+        selected_index: usize,
+    },
+    Select {
+        id: String,
+        options: Vec<String>,
+        #[serde(default)]
+        selected_index: usize,
+    },
+    Menu {
+        id: String,
+        label: String,
+        /// The item `"-"` is a dividing line.
+        items: Vec<String>,
+    },
+    List {
+        id: String,
+        items: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selected_index: Option<usize>,
+    },
+    Table {
+        id: String,
+        headers: Vec<String>,
+        rows: Vec<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selected_index: Option<usize>,
+    },
+
+    // Only the OS may create these two. See `contains_os_only`.
+    /// The line at the bottom of a window where a person tells the agent what to do.
+    MagicBar {
+        value: String,
+        hint: String,
+        busy: bool,
+    },
+    /// The question a person must answer before something destructive happens.
+    Permission {
+        id: String,
+        actor: String,
+        action: String,
+        detail: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextStyle {
+    #[default]
+    Normal,
+    Heading,
+    Dim,
+    Mono,
+    Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ButtonKind {
+    #[default]
+    Normal,
+    Primary,
+    /// A suggestion from the agent, drawn dotted. `Tab` accepts it.
+    Ghost,
+    /// Appears next to an error and asks the agent to repair it.
+    Fix,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IconName {
+    Folder,
+    File,
+    Notes,
+    Terminal,
+    Globe,
+    Gear,
+    Trash,
+    Computer,
+    Agent,
+    Info,
+    Warning,
+    Question,
+}
+
+fn one() -> u16 {
+    1
+}
+
+impl UiNode {
+    /// The nodes directly inside this one.
+    pub fn children(&self) -> Vec<&UiNode> {
+        match self {
+            UiNode::Window { children, .. }
+            | UiNode::Row { children, .. }
+            | UiNode::Column { children, .. }
+            | UiNode::Group { children, .. }
+            | UiNode::Scroll { children, .. }
+            | UiNode::Tabs { children, .. } => children.iter().collect(),
+            UiNode::SplitPane { left, right, .. } => vec![left, right],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The widget's id, for the widgets that have one.
+    pub fn id(&self) -> Option<&str> {
+        match self {
+            UiNode::Window { id, .. }
+            | UiNode::Scroll { id, .. }
+            | UiNode::Tabs { id, .. }
+            | UiNode::Icon { id, .. }
+            | UiNode::Button { id, .. }
+            | UiNode::Input { id, .. }
+            | UiNode::Checkbox { id, .. }
+            | UiNode::Radio { id, .. }
+            | UiNode::Select { id, .. }
+            | UiNode::Menu { id, .. }
+            | UiNode::List { id, .. }
+            | UiNode::Table { id, .. }
+            | UiNode::Permission { id, .. } => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Finds a widget by id in this tree.
+    pub fn find(&self, wanted: &str) -> Option<&UiNode> {
+        if self.id() == Some(wanted) {
+            return Some(self);
+        }
+        self.children().into_iter().find_map(|child| child.find(wanted))
+    }
+
+    /// True when the tree has a node that only the OS may create. App and agent trees that do
+    /// are rejected, so that nobody can fake a permission question.
+    pub fn contains_os_only(&self) -> bool {
+        matches!(self, UiNode::MagicBar { .. } | UiNode::Permission { .. })
+            || self.children().into_iter().any(UiNode::contains_os_only)
+    }
+}
+
+/// Everything on the screen, back to front. This is what a renderer draws, what a remote
+/// viewer receives and what an agent inspects.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Desktop {
+    pub theme: String,
+    /// The menu bar at the top: a `Row`.
+    pub bar: Option<UiNode>,
+    /// Desktop icons, one per app.
+    pub icons: Vec<UiNode>,
+    /// The visible windows. The last one is in front.
+    pub windows: Vec<UiNode>,
+    /// The id of the window that gets the keyboard.
+    pub focused: Option<String>,
+    /// The permission question being asked, if any.
+    pub permission: Option<UiNode>,
+}
+
+/// What a person did to a widget. The mouse, the keyboard, the headless prompt and remote
+/// viewers all turn into messages here, so an app can't tell them apart.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Interaction {
+    /// A button or icon was pressed.
+    Click,
+    /// The text of an input changed.
+    Type(String),
+    /// Enter was pressed in a single-line input.
+    Submit(String),
+    Toggle(bool),
+    /// An entry of a list, table, menu, select, radio or tabs was chosen.
+    Pick(usize),
+    /// An entry of a list or table was double-clicked.
+    Open(usize),
+}
+
+impl Interaction {
+    /// The message that a widget sends.
+    ///
+    /// The widget's id is the message type. An id with a colon carries an argument, so the
+    /// button `delete:3` sends `delete` with `{"arg": "3"}`.
+    pub fn into_message(self, actor: Actor, window_id: &str, widget_id: &str) -> Message {
+        let mut payload = match self {
+            Interaction::Click => json!({}),
+            Interaction::Type(value) => json!({ "value": value }),
+            Interaction::Submit(value) => json!({ "value": value, "submit": true }),
+            Interaction::Toggle(checked) => json!({ "checked": checked }),
+            Interaction::Pick(index) => json!({ "index": index }),
+            Interaction::Open(index) => json!({ "index": index, "open": true }),
+        };
+        let msg_type = match widget_id.split_once(':') {
+            Some((name, arg)) => {
+                payload["arg"] = Value::from(arg);
+                name
+            }
+            None => widget_id,
+        };
+        Message::new(actor, window_id, msg_type, payload)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_tree_from_an_agent_is_enough() {
+        let node: UiNode = serde_json::from_value(json!({
+            "type": "column",
+            "children": [
+                { "type": "text", "content": "Hello" },
+                { "type": "button", "id": "save", "label": "Save", "kind": "ghost" }
+            ]
+        }))
+        .unwrap();
+        assert!(matches!(
+            node.find("save"),
+            Some(UiNode::Button { kind: ButtonKind::Ghost, disabled: false, .. })
+        ));
+    }
+
+    #[test]
+    fn os_only_nodes_are_found_at_any_depth() {
+        let fake = UiNode::Permission {
+            id: "p".into(),
+            actor: "human".into(),
+            action: "Delete".into(),
+            detail: String::new(),
+        };
+        let tree = UiNode::Group {
+            label: "Harmless".into(),
+            children: vec![UiNode::Row { gap: None, children: vec![fake] }],
+        };
+        assert!(tree.contains_os_only());
+        assert!(!UiNode::Separator.contains_os_only());
+    }
+
+    #[test]
+    fn widget_ids_become_messages() {
+        let message = Interaction::Click.into_message(Actor::Human, "todo", "delete:3");
+        assert_eq!(message.msg_type, "delete");
+        assert_eq!(message.payload, json!({ "arg": "3" }));
+
+        let message = Interaction::Submit("ls".into()).into_message(Actor::Human, "t", "line");
+        assert_eq!(message.payload, json!({ "value": "ls", "submit": true }));
+    }
+}

@@ -1,0 +1,95 @@
+//! The traits between the engine and the outside world. Together with [`crate::App`] these
+//! are the only five traits in the OS.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::agent::{AgentRequest, BouncerDecision, ToolCall};
+use crate::error::OsError;
+use crate::event::{EventRecord, Message};
+use crate::history::{Change, JournalStep, Timer};
+use crate::ui::Desktop;
+
+/// Shows the desktop: on a screen, or as text for tests and agents.
+pub trait Renderer {
+    fn render(&mut self, desktop: &Desktop) -> Result<(), OsError>;
+}
+
+/// The memory of the OS.
+pub trait EventStore {
+    /// Adds a message to the event bus and gives it the next `seq`.
+    fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError>;
+    /// Every event with a `seq` greater than `seq`, oldest first.
+    fn events_since(&self, seq: u64) -> Result<Vec<EventRecord>, OsError>;
+
+    /// Adds a change at the end of the undo history.
+    fn push_change(&mut self, change: &Change) -> Result<(), OsError>;
+    /// Keeps the first `len` changes and forgets the rest.
+    fn truncate_changes(&mut self, len: usize) -> Result<(), OsError>;
+    /// All changes, oldest first.
+    fn changes(&self) -> Result<Vec<Change>, OsError>;
+
+    /// Stores an agent step. The same `(task_id, step)` replaces the earlier one.
+    fn put_step(&mut self, step: &JournalStep) -> Result<(), OsError>;
+    /// The steps of one task, in order.
+    fn steps(&self, task_id: &str) -> Result<Vec<JournalStep>, OsError>;
+    /// The steps of all tasks that never got a result.
+    fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError>;
+
+    fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError>;
+    /// Removes and returns the timers that are due, earliest first.
+    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError>;
+
+    /// Small named values, such as the open windows and the chosen theme.
+    fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError>;
+    fn value(&self, key: &str) -> Result<Option<Value>, OsError>;
+}
+
+/// The AI. Calls may take seconds, so the engine makes them on a background thread.
+pub trait Brain: Send {
+    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision;
+    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError>;
+}
+
+/// One end of a connection between two SalmOS computers.
+pub trait Transport: Send {
+    fn send(&mut self, packet: &NetPacket) -> Result<(), OsError>;
+    /// The next packet, or `None` when there is none yet. Fails when the connection closed.
+    fn try_recv(&mut self) -> Result<Option<NetPacket>, OsError>;
+}
+
+/// The six packets. The host owns the state. Viewers send messages and receive differences.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "packet", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum NetPacket {
+    /// Viewer to host: who I am, and the secret that decides my role.
+    Hello { name: String, token: String },
+    /// Viewer to host: send me the desktop from now on.
+    Subscribe,
+    /// Viewer to host: do this. The host replaces the actor and checks the role.
+    Dispatch { message: Message },
+    /// Host to viewer: the whole desktop.
+    Snapshot { version: u64, desktop: Desktop },
+    /// Host to viewer: what changed since `version - 1`.
+    Patch { version: u64, ops: Vec<PatchOp> },
+    /// Both ways: where somebody is looking.
+    Presence { name: String, window_id: Option<String> },
+}
+
+/// Sets or removes one value of the desktop's JSON, by JSON pointer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum PatchOp {
+    Set { path: String, value: Value },
+    Remove { path: String },
+}
+
+/// What a remote person may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Can watch.
+    Viewer,
+    /// Can use apps. Never answers permission questions.
+    Editor,
+}

@@ -1,0 +1,114 @@
+# SalmOS UI contract: widgets and Theme
+
+For the build thread. This is the part `os-core/src/ui.rs` freezes. Exact theme values are in `themes.json` beside this file.
+
+Status: proposal by the design thread. Dani has not reviewed it yet. Adding a theme later never touches this contract; adding a widget does.
+
+## 1. Widgets
+
+12 come from the V1 spec, 8 are new, and 2 can only be created by the OS.
+Every field marked `?` is optional and has the default shown, so an LLM can leave it out.
+
+### From the spec
+
+| Widget | Fields | Change from the spec |
+| :-- | :-- | :-- |
+| Window | id, title, x, y, w, h, children, modal?=false | `modal` added: dialogs dim everything behind them |
+| Row | gap?=theme, children | none |
+| Column | gap?=theme, children | none |
+| SplitPane | ratio, left, right | none |
+| Text | content, style?=Normal | style is `Normal, Heading, Dim, Mono, Error` |
+| Button | id, label, kind?=Normal, disabled?=false | `ghost: bool` becomes `kind: Normal, Primary, Ghost, Fix`. The Lua DSL still accepts `ghost = true` |
+| Input | id, value, placeholder?="", rows?=1 | `rows` > 1 makes it a multi-line editor (Notes needs one) |
+| Checkbox | id, label, checked | none |
+| List | id, items, selected_index? | none |
+| Table | id, headers, rows, selected_index? | `selected_index` added: the file manager selects rows |
+| Progress | value, max | none |
+| BitmapBox | w, h, pixels | none |
+
+### New
+
+| Widget | Fields | Why a desktop needs it |
+| :-- | :-- | :-- |
+| Menu | id, label, items | The OS bar and every app menu. A Row of Menus is a menu bar. The item `"-"` is a divider |
+| Select | id, options, selected_index | Drop-down for the theme picker and for web comboboxes |
+| Radio | id, options, selected_index | Pick one of a few, all visible |
+| Tabs | id, labels, selected_index, children | Settings and browser. `children` is only the open page |
+| Group | label, children | The labelled frame that organises any 90s dialog |
+| Scroll | id, children | Terminal output, long notes, web pages |
+| Icon | id, name, label | Desktop and file icons. `name` comes from a fixed set, so no pixels in the tree |
+| Separator | none | Thin rule between sections |
+
+Icon names: `folder, file, notes, terminal, globe, gear, trash, computer, agent, info, warning, question`.
+
+### OS only
+
+| Node | Fields | Rule |
+| :-- | :-- | :-- |
+| MagicBar | value, hint, busy | The engine adds it as the last child of a Window |
+| Permission | id, actor, action, detail | Drawn by the OS above everything, over a dimmed desktop |
+
+The Lua DSL must not expose these two, and `patch_window` must reject a tree that contains them. Otherwise an app or an agent could fake a permission prompt.
+
+### Considered and left out
+
+Slider and Spinner (nothing in V1 uses them), Tree (List plus navigation covers files), Toolbar and StatusBar (a Row does it), Dialog (Window with `modal`), Tooltip.
+
+## 2. Rust shape
+
+```rust
+pub enum TextStyle  { Normal, Heading, Dim, Mono, Error }
+pub enum ButtonKind { Normal, Primary, Ghost, Fix }
+
+pub struct Theme {
+    pub id: String,
+    pub name: String,
+    pub colors: Colors,            // 31 named roles, 0x00RRGGBB
+    // type
+    pub body_font: Font,           // Text, List, Table, Input
+    pub control_font: Font,        // Button, Menu, Tabs, labels
+    pub title_font: Font,
+    // edges
+    pub bevel: Bevel,              // how one raised or sunken box is drawn
+    pub line: u8,                  // outline thickness when bevel is Flat
+    pub radius: u8,                // cut corners on controls
+    // windows
+    pub frame: Frame,
+    pub border: u8,                // window frame thickness
+    pub window_radius: u8,
+    pub shadow: u8,                // hard drop shadow offset, 0 for none
+    pub title: TitleBar,
+    // details
+    pub primary: Primary,
+    pub check: Glyph,
+    pub desktop_dither: bool,      // checkerboard of desktop and desktop_alt
+    pub scrollbar: ScrollBar,
+    // spacing in pixels
+    pub control_h: u8,
+    pub row_h: u8,
+    pub pad: u8,
+    pub gap: u8,
+}
+
+pub enum Font    { Thin, Strong, Chunky, Cell }
+pub enum Bevel   { Flat, Thick, Boxed, Drop }
+pub enum Frame   { Line, Raised, Double }
+pub enum Primary { Outline, Ring, Fill }
+pub enum Glyph   { Blank, Cross, Tick, Dash, Low, Square, Nested, Shade, Dot, Up, Down }
+
+pub struct TitleBar {
+    pub h: u8,
+    pub fill: TitleFill,           // Solid or Stripes
+    pub center: bool,
+    pub tab: bool,                 // BeOS: only as wide as the title, sits above the frame
+    pub buttons: TitleButtons,     // Raised, Outline or Plain
+    pub left:  Vec<(WindowAction, Glyph)>,
+    pub right: Vec<(WindowAction, Glyph)>,
+}
+pub enum WindowAction { Close, Minimize, Zoom }
+pub struct ScrollBar { pub w: u8, pub dither: bool, pub arrows: bool }
+```
+
+`Colors` roles: `desktop desktop_alt desktop_text face text dim field field_text button button_text menu menu_text select select_text title title_text title_alt title_off title_off_text frame hilite light shadow dark agent agent_text warn warn_text icon_ink icon_paper icon_fill`.
+
+Hover, press, focus, scroll offset and the open menu are local renderer state. They are not in the UiNode tree and never go over the network.

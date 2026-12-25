@@ -1,0 +1,94 @@
+//! What an app is. Built-in Rust apps and Lua apps implement the same trait.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::error::OsError;
+use crate::event::{Command, EventRecord, Message};
+use crate::ui::{IconName, UiNode};
+
+/// An app follows the Elm architecture: a model, an `update` that changes it, and a `view`
+/// that describes it. Both must be fast and must not touch the outside world; anything slow
+/// or dangerous is a returned [`Command`].
+pub trait App {
+    /// The app's name in the registry, such as `notes`.
+    fn id(&self) -> &str;
+    fn title(&self) -> &str;
+
+    /// The model, as an agent sees it.
+    fn state_json(&self) -> Value;
+    /// The message types that `update` understands, so an agent knows what it can send.
+    fn available_messages(&self) -> Vec<String>;
+
+    fn update(&mut self, msg: Message) -> Vec<Command>;
+    /// The window's content. The root must be a [`UiNode::Window`].
+    fn view(&self) -> UiNode;
+
+    /// Changes the running app with Lua code. When it fails, the app must stay as it was.
+    fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError>;
+
+    /// Everything needed to bring the app back to this moment.
+    fn snapshot(&self) -> AppState;
+    fn restore(&mut self, state: &AppState) -> Result<(), OsError>;
+
+    /// The most this app may do. Lua patches can't add to it.
+    fn capabilities(&self) -> Vec<Capability> {
+        Vec::new()
+    }
+
+    /// Called before `view` when the desktop changed. Only system apps need it.
+    fn observe(&mut self, _system: &SystemInfo) {}
+}
+
+/// A saved app: its model plus the Lua patches applied so far, in order.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AppState {
+    pub model: Value,
+    #[serde(default)]
+    pub patches: Vec<String>,
+}
+
+/// Something an app can be allowed to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Capability {
+    FsRead,
+    FsWrite,
+    FsDelete,
+    Shell,
+    AskAgent,
+    /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
+    Desktop,
+}
+
+/// What system apps (menu bar, history, settings) can see of the OS.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct SystemInfo {
+    /// The id of the current theme.
+    pub theme: String,
+    /// `(id, name)` of every theme that can be chosen.
+    pub themes: Vec<(String, String)>,
+    pub apps: Vec<AppInfo>,
+    pub windows: Vec<WindowInfo>,
+    /// The latest events, oldest first.
+    pub events: Vec<EventRecord>,
+    /// `(seq, description)` of every change that can be undone or redone, oldest first.
+    pub changes: Vec<(u64, String)>,
+    /// How many of `changes` are in effect now. The rest were undone.
+    pub position: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppInfo {
+    pub id: String,
+    pub title: String,
+    pub icon: IconName,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WindowInfo {
+    pub id: String,
+    pub title: String,
+    pub focused: bool,
+    pub minimized: bool,
+}

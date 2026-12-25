@@ -1,0 +1,134 @@
+//! What an AI agent receives and what it can do.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// Tier 2, intuition: what a small, fast model says about an event.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "decision", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum BouncerDecision {
+    Ignore,
+    /// Offers the person a dotted button. Pressing it sends `msg_type` to the window.
+    ShowGhostHint {
+        label: String,
+        msg_type: String,
+        #[serde(default)]
+        payload: Value,
+    },
+    /// Hands the event to the large model with this prompt.
+    WakeLlm {
+        prompt: String,
+    },
+}
+
+/// Tier 3, architect: one question to a large model.
+///
+/// The model answers with tool calls. Their results come back in `history` of the next
+/// request, until the model answers with no calls.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentRequest {
+    pub task_id: String,
+    pub window_id: String,
+    pub prompt: String,
+    /// The widget the person pointed at, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// The window's live model.
+    pub state: Value,
+    /// The window's live widget tree.
+    pub ui_tree: Value,
+    /// The message types the window understands.
+    pub messages: Vec<String>,
+    /// What the agent already did in this task.
+    #[serde(default)]
+    pub history: Vec<(ToolCall, ToolResult)>,
+}
+
+/// The six tools.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "tool", rename_all = "snake_case")]
+pub enum ToolCall {
+    /// Reads a window's model and widgets, or the whole desktop without `window_id`.
+    InspectUi {
+        #[serde(default)]
+        window_id: Option<String>,
+    },
+    /// Uses an app the way a person would.
+    SendMessage {
+        window_id: String,
+        msg_type: String,
+        #[serde(default)]
+        payload: Value,
+    },
+    /// Changes a running app with Lua, or opens a new app when `new_window` is true.
+    PatchWindow {
+        window_id: String,
+        lua: String,
+        #[serde(default)]
+        new_window: bool,
+    },
+    FsOps {
+        op: FsOp,
+        path: String,
+        #[serde(default)]
+        content: String,
+    },
+    RunCommand {
+        command: String,
+    },
+    /// Sends a message to a window later.
+    ScheduleEvent {
+        window_id: String,
+        delay_ms: u64,
+        msg_type: String,
+        #[serde(default)]
+        payload: Value,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FsOp {
+    List,
+    Read,
+    Write,
+    Delete,
+}
+
+/// What a tool call returned to the agent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolResult {
+    pub ok: bool,
+    pub output: Value,
+}
+
+impl ToolResult {
+    pub fn ok(output: impl Into<Value>) -> Self {
+        ToolResult { ok: true, output: output.into() }
+    }
+
+    pub fn error(message: impl ToString) -> Self {
+        ToolResult { ok: false, output: Value::from(message.to_string()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn answers_use_the_documented_json() {
+        let hint: BouncerDecision = serde_json::from_value(json!({
+            "decision": "SHOW_GHOST_HINT", "label": "Summarize", "msg_type": "summarize"
+        }))
+        .unwrap();
+        assert!(matches!(hint, BouncerDecision::ShowGhostHint { .. }));
+
+        let call: ToolCall = serde_json::from_value(json!({
+            "tool": "patch_window", "window_id": "notes", "lua": "function view(m) end"
+        }))
+        .unwrap();
+        assert!(matches!(call, ToolCall::PatchWindow { new_window: false, .. }));
+    }
+}

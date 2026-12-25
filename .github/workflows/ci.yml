@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - name: Hooks (format, lint, file checks)
+        run: pipx run prek run --all-files
+      - name: Tests
+        run: cargo test --workspace --no-default-features
+
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - name: Lint the desktop build
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build the desktop program
+        run: cargo build
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pipx run zensical build --strict

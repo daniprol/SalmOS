@@ -1,0 +1,8 @@
+/target
+/site
+/.cache
+/workspace/*
+!/workspace/welcome.txt
+/.salmos
+.DS_Store
+__pycache__/

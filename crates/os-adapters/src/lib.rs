@@ -1,0 +1,15 @@
+//! The SalmOS plumbing: everything that touches the outside world.
+//!
+//! - [`ui`]: turns the widget tree into boxes, text or pixels. Works without a display.
+//! - `window`: the real window on your screen (only with the `gui` feature).
+//! - [`store_sqlite`]: the event bus and history on disk.
+//! - [`net`]: sharing a desktop over WebSockets.
+//! - [`brain_stdio`], [`brain_http`]: connections to language models.
+
+pub mod brain_http;
+pub mod brain_stdio;
+pub mod net;
+pub mod store_sqlite;
+pub mod ui;
+#[cfg(feature = "gui")]
+pub mod window;

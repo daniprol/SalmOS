@@ -1,0 +1,155 @@
+//! What can happen in the OS (messages) and what an app can ask the OS to do (commands).
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// Who caused something. Written as `human`, `system`, `agent:<name>` or `remote:<name>`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum Actor {
+    /// The person sitting at this computer.
+    Human,
+    /// An AI agent, by name.
+    Agent(String),
+    /// A person or program connected over the network.
+    Remote(String),
+    /// The OS itself, for example when it reports the result of a command.
+    System,
+}
+
+impl fmt::Display for Actor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Actor::Human => write!(f, "human"),
+            Actor::System => write!(f, "system"),
+            Actor::Agent(name) => write!(f, "agent:{name}"),
+            Actor::Remote(name) => write!(f, "remote:{name}"),
+        }
+    }
+}
+
+impl From<Actor> for String {
+    fn from(actor: Actor) -> Self {
+        actor.to_string()
+    }
+}
+
+impl From<String> for Actor {
+    /// Anything unknown counts as remote, the actor with the fewest rights.
+    fn from(text: String) -> Self {
+        match text.split_once(':') {
+            Some(("agent", name)) => Actor::Agent(name.into()),
+            Some(("remote", name)) => Actor::Remote(name.into()),
+            None if text == "human" => Actor::Human,
+            None if text == "system" => Actor::System,
+            _ => Actor::Remote(text),
+        }
+    }
+}
+
+/// Something that happened, addressed to one window.
+///
+/// Message types that start with `os.` are handled by the OS instead of the app: see
+/// `os-engine/src/desktop.rs` for the list. All others go to the app's `update`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    pub actor: Actor,
+    pub window_id: String,
+    pub msg_type: String,
+    #[serde(default)]
+    pub payload: Value,
+}
+
+impl Message {
+    pub fn new(
+        actor: Actor,
+        window_id: impl Into<String>,
+        msg_type: impl Into<String>,
+        payload: Value,
+    ) -> Self {
+        Message { actor, window_id: window_id.into(), msg_type: msg_type.into(), payload }
+    }
+
+    /// A text field of the payload.
+    pub fn text(&self, key: &str) -> Option<&str> {
+        self.payload.get(key)?.as_str()
+    }
+
+    /// A whole-number field of the payload.
+    pub fn index(&self, key: &str) -> Option<usize> {
+        self.payload.get(key)?.as_u64().map(|n| n as usize)
+    }
+}
+
+/// A message as it is stored on the event bus.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EventRecord {
+    /// Position on the bus. Starts at 1 and only grows.
+    pub seq: u64,
+    /// Milliseconds since 1970.
+    pub at_ms: u64,
+    pub message: Message,
+}
+
+/// What an app asks the OS to do. `update` returns these instead of doing slow or dangerous
+/// work itself. Each result comes back to the same window as a message (shown after `=>`).
+///
+/// File paths are relative to the workspace folder and can't leave it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "cmd", rename_all = "snake_case")]
+pub enum Command {
+    /// Sends a message to another window, or to the same one when `window_id` is left out.
+    /// `os.` messages control the desktop itself.
+    Send {
+        #[serde(default)]
+        window_id: Option<String>,
+        msg_type: String,
+        #[serde(default)]
+        payload: Value,
+    },
+    /// Asks the AI agent for help with this window.
+    AskAgent { prompt: String },
+    /// `=> shell_done { command, stdout, stderr, code }`
+    RunShell { command: String },
+    /// `=> dir_listed { path, entries: [{ name, is_dir, size }] }`
+    ListDir { path: String },
+    /// `=> file_read { path, content }`
+    ReadFile { path: String },
+    /// `=> file_written { path }`
+    WriteFile { path: String, content: String },
+    /// `=> path_deleted { path }`
+    DeletePath { path: String },
+    /// Sends a message to this window later. Survives a restart.
+    Schedule {
+        delay_ms: u64,
+        msg_type: String,
+        #[serde(default)]
+        payload: Value,
+    },
+    /// Shows an error on the window, with a `[Fix]` button that calls the agent.
+    ReportError { error: String },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actors_survive_a_round_trip_as_text() {
+        for actor in [
+            Actor::Human,
+            Actor::System,
+            Actor::Agent("claude".into()),
+            Actor::Remote("dani:laptop".into()),
+        ] {
+            assert_eq!(Actor::from(actor.to_string()), actor);
+        }
+    }
+
+    #[test]
+    fn unknown_actors_get_the_fewest_rights() {
+        assert_eq!(Actor::from("root".to_string()), Actor::Remote("root".into()));
+    }
+}
