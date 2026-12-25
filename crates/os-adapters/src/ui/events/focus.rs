@@ -1,5 +1,6 @@
 //! Which widget has the keyboard, and what the keys do to it.
 
+use os_core::ui::RECORD_KEYS;
 use os_core::{ButtonKind, Interaction, Message, UiNode};
 use serde_json::json;
 
@@ -73,6 +74,10 @@ impl Controller {
             return self.press_in_box(&key.widget, scene);
         }
         let interaction = match find::node(scene.desktop, key)? {
+            UiNode::Button { disabled: false, .. } if key.widget.starts_with(RECORD_KEYS) => {
+                self.view.recording = Some(key.clone());
+                return None;
+            }
             UiNode::Button { disabled: false, .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
                 Interaction::Click
             }

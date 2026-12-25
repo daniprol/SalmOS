@@ -149,4 +149,5 @@ pub enum IconName {
     Export,
     Tag,
     Key,
+    Keyboard,
 }

@@ -6,9 +6,9 @@ use os_look::theme::State;
 use os_look::widgets::{Task, bar_boxes};
 
 use super::Painter;
-use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, WIDGET, WINDOW};
+use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, LEAVE_FULL_SCREEN, WIDGET, WINDOW};
 use crate::ui::icons::{app_picture, sign};
-use crate::ui::layout::{ASK_KEY, Placed, QUESTION, is_window_button};
+use crate::ui::layout::{Parts, Placed, QUESTION, is_window_button};
 
 impl Painter<'_> {
     pub(super) fn bar_ground(&mut self, placed: &Placed) {
@@ -60,12 +60,15 @@ impl Painter<'_> {
         match id.as_str() {
             ASK => {
                 let state = self.state(placed, false, *active);
-                let is_wide = placed.rect.w as f32 >= self.ui.t.ask_w(label, ASK_KEY);
-                let key = if is_wide && label == "Ask" { ASK_KEY } else { "" };
+                let key = if let Parts::Ask(key) = &placed.parts { key.as_str() } else { "" };
                 self.ui.ask(placed.rect.into(), label, key, label == QUESTION, state);
             }
             WINDOW | WIDGET => self.chip(placed),
             GROW => self.grow_button(placed),
+            LEAVE_FULL_SCREEN => {
+                let state = self.state(placed, false, false);
+                self.ui.bar_icon(placed.rect.into(), "minimize-2", state);
+            }
             id if id == ASK_ROW || id.starts_with(FOUND) => self.found_row(placed),
             _ => self.button(placed),
         }

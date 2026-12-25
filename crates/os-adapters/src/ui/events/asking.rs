@@ -8,8 +8,9 @@ use serde_json::json;
 
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, POINT, RESUME, RETRY, SAVE,
-    SETUP, SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about, shown,
+    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN, POINT,
+    RESUME, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP, SUGGESTION, UNDO, WIDGET, WINDOW,
+    WORK_STEPS, asked_about, shown, working,
 };
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, asking_run};
 use crate::ui::hit::widget_at;
@@ -44,7 +45,7 @@ impl Conversation {
 }
 
 impl Controller {
-    /// `Ctrl+K` and the Ask button.
+    /// The shortcut for the agent, and the Ask button.
     pub(super) fn toggle_box(&mut self, desktop: &Desktop) {
         if self.view.is_asking() || (self.view.agent_box.open && !self.has_input(desktop)) {
             self.close_box();
@@ -107,7 +108,7 @@ impl Controller {
             return None;
         }
         let can_stop = self.view.is_asking() && self.card.is_none();
-        let working = desktop.agent.working().filter(|_| can_stop);
+        let working = working(desktop).filter(|_| can_stop);
         if let Some(working) = working.filter(|_| self.view.agent_box.draft.is_empty()) {
             return Some(os_message(&working.window_id, "os.cancel", json!({})));
         }
@@ -149,6 +150,21 @@ impl Controller {
         true
     }
 
+    /// A request that the person saved with a shortcut goes the same way as one that they type, and
+    /// is about the same window. The words that are in the box already stay there.
+    pub(super) fn send_saved_request(
+        &mut self,
+        request: &str,
+        desktop: &Desktop,
+    ) -> Option<Message> {
+        self.open_box(desktop);
+        let draft = std::mem::replace(&mut self.view.agent_box.draft, request.into());
+        let message = self.send_request(desktop);
+        self.view.agent_box.draft = draft;
+        self.view.caret = super::typing::caret_at_end();
+        message
+    }
+
     /// Enter in the box.
     pub(super) fn send_request(&mut self, desktop: &Desktop) -> Option<Message> {
         let request = self.view.agent_box.draft.trim().to_string();
@@ -180,6 +196,7 @@ impl Controller {
         let answer = shown(desktop, &self.view);
         match button {
             ASK => self.toggle_box(desktop),
+            LEAVE_FULL_SCREEN => self.view.full_screen = false,
             CLOSE_ANSWER => {
                 self.view.agent_box.answer = None;
                 self.talk.until_ms = None;
@@ -191,9 +208,11 @@ impl Controller {
                 }
             }
             STOP => {
-                let working = desktop.agent.working()?;
-                return Some(os_message(&working.window_id, "os.cancel", json!({})));
+                let window = &working(desktop)?.window_id;
+                return Some(os_message(window, "os.cancel", json!({})));
             }
+            STEPS => return Some(show_steps(answer?)),
+            WORK_STEPS => return Some(show_steps(working(desktop)?)),
             BOX_STOP => {
                 let run = &asking_run(desktop)?.id;
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
@@ -315,6 +334,10 @@ fn is_worth_reading(run: &Run) -> bool {
 fn accept_suggestion(desktop: &Desktop) -> Option<Message> {
     let window = find::front_window(desktop)?.id()?;
     Some(message_to_window(window, ACCEPT_SUGGESTION))
+}
+
+fn show_steps(run: &Run) -> Message {
+    open_app("agents", "show", json!({ "run": run.id }))
 }
 
 fn open_app(app: &str, msg_type: &str, payload: serde_json::Value) -> Message {

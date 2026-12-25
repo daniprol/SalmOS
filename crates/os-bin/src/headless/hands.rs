@@ -1,8 +1,8 @@
 //! The commands that use the keyboard and the mouse of this screen, exactly as in the window. With
 //! them a script can open the agent box, menus and tooltips, which are not in the tree.
 
-use os_adapters::ui::events::{Input, Key, Mods};
-use os_core::{OsError, UiNode};
+use os_adapters::ui::events::{Input, Mods, press};
+use os_core::{Keys, OsError, UiNode};
 use os_engine::desktop::BAR_ID;
 
 use super::commands::{Answer, first_word, news, text};
@@ -10,8 +10,16 @@ use super::{Headless, NEWS};
 
 impl Headless {
     pub(super) fn key(&mut self, name: &str) -> Answer {
-        let input = read_key(name).ok_or_else(|| format!("there is no key `{name}`"))?;
-        self.use_hands([input])
+        self.use_hands([read_key(name)?, Input::Mods(Mods::default())])
+    }
+
+    /// Presses keys and holds Ctrl, Alt and the others down until `release`.
+    pub(super) fn hold(&mut self, name: &str) -> Answer {
+        self.use_hands([read_key(name)?])
+    }
+
+    pub(super) fn release(&mut self) -> Answer {
+        self.use_hands([Input::Mods(Mods::default())])
     }
 
     pub(super) fn write(&mut self, words: &str) -> Answer {
@@ -69,37 +77,7 @@ impl Headless {
 }
 
 /// Such as `enter`, `ctrl+k` or `shift+tab`.
-fn read_key(name: &str) -> Option<Input> {
-    let mut mods = Mods::default();
-    let mut parts: Vec<&str> = name.split('+').collect();
-    let last = parts.pop()?.to_lowercase();
-    for part in parts {
-        match part.to_lowercase().as_str() {
-            "ctrl" | "cmd" => mods.ctrl = true,
-            "shift" => mods.shift = true,
-            "alt" => mods.alt = true,
-            _ => return None,
-        }
-    }
-    let key = match last.as_str() {
-        "enter" => Key::Enter,
-        "escape" => Key::Escape,
-        "tab" => Key::Tab,
-        "backspace" => Key::Backspace,
-        "delete" => Key::Delete,
-        "left" => Key::Left,
-        "right" => Key::Right,
-        "up" => Key::Up,
-        "down" => Key::Down,
-        "home" => Key::Home,
-        "end" => Key::End,
-        "pageup" => Key::PageUp,
-        "pagedown" => Key::PageDown,
-        "f6" => Key::F6,
-        "f10" => Key::F10,
-        "space" => return Some(Input::Text(" ".into())),
-        letter if mods.ctrl && letter.chars().count() == 1 => Key::Char(letter.chars().next()?),
-        _ => return None,
-    };
-    Some(Input::Key { key, mods })
+fn read_key(name: &str) -> Result<Input, String> {
+    let keys: Keys = name.parse().map_err(text)?;
+    press(&keys).ok_or_else(|| format!("there is no key `{name}`"))
 }

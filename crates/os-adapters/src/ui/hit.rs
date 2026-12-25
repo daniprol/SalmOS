@@ -12,6 +12,8 @@ use super::view_state::{DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
 pub enum Hit {
     /// An answer to the permission question.
     Answer(&'static str),
+    /// A window in the window switcher.
+    Tile(usize),
     /// An item of the open menu or select.
     PopupItem {
         owner: WidgetKey,
@@ -76,6 +78,13 @@ pub enum BarPart {
 
 /// What a click at this point means. `None` on the empty desktop.
 pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
+    if let Some(switcher) = &layout.switcher {
+        let tile = switcher.tiles.iter().position(|tile| tile.rect.contains(x, y));
+        return Some(tile.map_or(Hit::Blocked, Hit::Tile));
+    }
+    if layout.shortcut_list.is_some() {
+        return Some(Hit::Blocked);
+    }
     if let Some(popup) = &layout.popup
         && popup.rect.contains(x, y)
     {

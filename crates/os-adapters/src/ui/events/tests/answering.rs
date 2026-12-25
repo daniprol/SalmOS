@@ -158,3 +158,19 @@ fn a_question_of_an_app_still_covers_the_desktop() {
     assert!(!person.has(BOX_ALLOW));
     assert_sent(&person.presses(Key::Escape), &[r#"desktop os.deny {"arg":"9"}"#]);
 }
+
+#[test]
+fn shortcuts_work_while_a_question_waits_and_none_answers_it() {
+    let mut person = writing_while_it_asks();
+    person.opens_the_box();
+    person.waits();
+    assert_sent(&person.holds("alt+left"), &[r#"notes os.snap {"side":"left"}"#]);
+    assert_sent(&person.holds("ctrl+shift+x"), &[r#"desktop os.cancel {"id":"1"}"#]);
+    for shortcut in person.desktop.shortcuts.0.clone() {
+        for keys in shortcut.keys {
+            let sent = person.holds(&keys.to_string());
+            let answers = |it: &Message| ["os.permit", "os.deny"].contains(&&*it.msg_type);
+            assert!(!sent.iter().any(answers), "{keys}");
+        }
+    }
+}

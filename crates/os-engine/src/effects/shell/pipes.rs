@@ -32,7 +32,15 @@ impl Shell {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(failed)?;
-        let family = self.started(Family::of(&child).map_err(failed)?);
+        let family = match Family::of(&child) {
+            Ok(family) => self.started(family),
+            Err(error) => {
+                // Nobody could stop it later.
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(failed(error));
+            }
+        };
         let mut deadline = Instant::now() + timeout;
 
         // What has to end: the shell, and the two streams, which can stay open for longer.
@@ -113,7 +121,11 @@ impl Output {
     }
 
     fn text(&self) -> String {
-        let text = |bytes| String::from_utf8_lossy(bytes).into_owned();
+        let text = |bytes| {
+            let text = String::from_utf8_lossy(bytes).into_owned();
+            // So that apps and agents get the same everywhere.
+            if cfg!(windows) { text.replace("\r\n", "\n") } else { text }
+        };
         if !self.is_cut {
             return text(&self.bytes);
         }

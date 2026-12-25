@@ -56,6 +56,7 @@ arboard = { version = "3.7", default-features = false, features = ["wayland-data
 
 # os-bin
 clap = { version = "4", features = ["derive"] }
+getrandom = "0.4"
 
 # os-adapters, and tests everywhere
 tempfile = "3"

@@ -123,7 +123,8 @@ right end of its space, for a number or a short note.
 `info`, `warning`, `question`, `calculator`, `todo`, `clock`, `home`, `star`, `search`, `save`, `pencil`,
 `check`, `copy`, `menu`, `picture`, `shapes`, `palette`, `bell`, `lock`, `play`, `pause`, `sun`, `moon`, `plus`, `up`, `undo`,
 `redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
-`calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag` and `key`. `label` is optional. A click sends the message without fields.
+`calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag`,
+`key` and `keyboard`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 
@@ -196,6 +197,8 @@ The picture is as wide as its space, and half as high. The arrow keys move from 
 
 The fields in the brackets are required, except `value` of `Input`.
 
+- A `Button` whose id starts with `record_keys:` waits for a combination of keys after a click, and sends it as
+  `keys`, such as `"ctrl+shift+d"`. Its label has the keys that it stands for now.
 - `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
   dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
 - `tip` is a short text that appears below the button when the mouse rests on it for a moment. A button can

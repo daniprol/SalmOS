@@ -63,12 +63,13 @@ pub fn command(program: &Path) -> io::Result<Command> {
 pub fn run(mut arguments: impl Iterator<Item = String>) -> io::Result<()> {
     let program = arguments.next().ok_or(io::ErrorKind::InvalidInput)?;
     let (input, output) = (io::stdin().as_raw_handle(), io::stdout().as_raw_handle());
-    Command::new(program)
+    Command::new(&program)
         .arg(format!("--remote-debugging-io-pipes={},{}", input as usize, output as usize))
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .spawn()?
+        .spawn()
+        .map_err(|error| io::Error::other(format!("{program}: {error}")))?
         .wait()
         .map(drop)
 }

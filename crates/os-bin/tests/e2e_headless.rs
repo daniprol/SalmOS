@@ -177,17 +177,21 @@ fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
 }
 
 #[test]
+fn a_browser_that_is_not_there_is_an_error() {
+    let commands = ["open browser", "submit browser address a.example", "tree"];
+    let screen = Computer::new().run_ok(&["--browser", "/no/such/program"], &commands);
+    assert!(screen.contains("did not start") && screen.contains("/no/such/program"), "{screen}");
+}
+
+#[test]
 fn a_script_can_use_a_program_that_asks_something() {
-    let screen = Computer::new().run_ok(
-        &[],
-        &[
-            "open terminal",
-            "submit terminal line printf 'Name: '; read name; echo \"Hi $name\"",
-            "write Ana",
-            "key enter",
-            "tree",
-        ],
-    );
+    let ask = if cfg!(windows) {
+        "submit terminal line $name = Read-Host 'Name'; echo \"Hi $name\""
+    } else {
+        "submit terminal line printf 'Name: '; read name; echo \"Hi $name\""
+    };
+    let screen =
+        Computer::new().run_ok(&[], &["open terminal", ask, "write Ana", "key enter", "tree"]);
     assert!(screen.contains("a program is still running"), "{screen}");
     assert!(screen.contains("| Name: Ana\n    | Hi Ana\n"), "{screen}");
 }

@@ -111,3 +111,13 @@ fn an_old_file_with_unknown_keys_still_works() {
     assert_eq!(in_use.keys_of("ask"), [keys("alt+q")]);
     assert_eq!(in_use.0.len(), ACTIONS.len());
 }
+
+#[test]
+fn the_docs_have_the_usual_keys() {
+    let docs = include_str!("../../../../docs/get-started/keys.md");
+    for action in ACTIONS {
+        let keys = action.keys.split(' ').map(|keys| format!("++{}++", keys.replace(',', "comma")));
+        let row = format!("| {} | {} |", action.name, keys.collect::<Vec<_>>().join(", "));
+        assert!(docs.contains(&row), "docs/get-started/keys.md has no {row}");
+    }
+}

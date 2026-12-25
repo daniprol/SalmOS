@@ -3,11 +3,17 @@ use std::time::Duration;
 use os_core::{InMemoryEventStore, ShellMode, Source};
 
 use super::*;
+use crate::effects::test_shell::by_system;
 use crate::harness::agent;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 /// Nobody knows what `sh` does, so its output could be from anywhere.
-const WRITES: &str = "sh -c 'echo hi | tee page.md; mkdir site; echo hi > site/a.md'";
+fn writes() -> &'static str {
+    by_system(
+        "sh -c 'echo hi | tee page.md; mkdir site; echo hi > site/a.md'",
+        "echo hi | tee page.md; mkdir site; echo hi > site/a.md",
+    )
+}
 
 fn shell(command: &str, ask_first: bool) -> Command {
     Command::RunShell { command: command.into(), ask_first, mode: ShellMode::Quick }
@@ -54,7 +60,7 @@ fn a_mark_goes_from_a_command_to_files_and_windows_and_lasts() {
     let mut desk = TestDesk::with_store(Box::new(store.clone()));
     ["one", "two", "weak"].into_iter().for_each(|app| desk.open(app));
     desk.write("mine.md", "mine");
-    desk.allow("one", shell(WRITES, true));
+    desk.allow("one", shell(writes(), true));
     assert!(desk.os.foreign_in("one").is_some(), "it got the output");
 
     desk.run("two", read("mine.md"));

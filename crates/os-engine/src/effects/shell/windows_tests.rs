@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::super::{Screen, Shell, Typed};
 use super::*;
+use crate::effects::test_shell::{Sleeper, wait_for_the_end};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -56,8 +57,8 @@ fn text(result: &Value) -> String {
 fn a_command_returns_its_output_and_code() {
     let folder = tempfile::tempdir().unwrap();
     let result = run("echo 'größer €'; [Console]::Error.WriteLine('err'); exit 3", folder.path());
-    assert_eq!(result["stdout"], "größer €\r\n", "{result}");
-    assert_eq!(result["stderr"], "err\r\n", "{result}");
+    assert_eq!(result["stdout"], "größer €\n", "{result}");
+    assert_eq!(result["stderr"], "err\n", "{result}");
     assert_eq!(result["code"], 3);
 }
 
@@ -77,32 +78,58 @@ fn the_code_says_whether_it_worked() {
     }
 }
 
+/// The keys of the person are among what must stay outside. Cargo's own variables stand for them.
 #[test]
 fn a_command_does_not_see_the_environment_of_the_os() {
     assert!(env::var_os("CARGO_MANIFEST_DIR").is_some(), "cargo sets this for tests");
     let folder = tempfile::tempdir().unwrap();
-    let result = run("(Get-ChildItem env:).Name", folder.path());
-    let names = result["stdout"].as_str().unwrap();
-    assert!(names.contains("SystemRoot"), "{names}");
-    for name in names.lines() {
-        let is_known = ENVIRONMENT.iter().any(|known| known.eq_ignore_ascii_case(name));
-        // PowerShell sets this one.
-        assert!(is_known || name == "PSExecutionPolicyPreference", "{name}");
+    let command = "(Get-ChildItem env:).Name";
+    let without_terminal = run(command, folder.path())["stdout"].as_str().unwrap().to_string();
+    let in_terminal = text(&run_in_terminal(command, "", Value::Null));
+    for names in [without_terminal, in_terminal] {
+        assert!(names.contains("SystemRoot"), "{names}");
+        for name in names.lines() {
+            let is_known = ENVIRONMENT.iter().any(|known| known.eq_ignore_ascii_case(name));
+            // PowerShell sets this one.
+            assert!(is_known || name == "PSExecutionPolicyPreference", "{name}");
+        }
     }
 }
 
 #[test]
-fn a_slow_command_is_stopped_with_everything_it_started() {
+fn files_of_a_command_can_be_read_everywhere() {
     let folder = tempfile::tempdir().unwrap();
-    let started = Instant::now();
-    // The inner program holds the output open, so this ends only when that one is gone too.
-    let command = "echo started; cmd /c ping -n 60 127.0.0.1";
-    let result = Shell::new().run(command, folder.path(), Duration::from_secs(5)).unwrap();
-    assert!(started.elapsed() < Duration::from_secs(30));
-    assert!(result["stdout"].as_str().unwrap().starts_with("started"), "{result}");
-    assert_eq!(result["code"], 124);
-    // A folder that a program is in can't be removed.
-    folder.close().unwrap();
+    run("echo 'größer €' > a.txt; echo é | Set-Content b.txt; cat a.txt", folder.path());
+    for (name, expected) in [("a.txt", "größer €"), ("b.txt", "é")] {
+        let text = std::fs::read_to_string(folder.path().join(name)).unwrap();
+        assert_eq!(text.trim_start_matches('\u{feff}').trim_end(), expected);
+    }
+}
+
+#[test]
+fn a_slow_command_ends_with_everything_it_started() {
+    let folder = tempfile::tempdir().unwrap();
+    let sleeper = Sleeper::new(folder.path());
+    let limit = Duration::from_secs(10);
+    let result = Shell::new().run(&sleeper.command, folder.path(), limit).unwrap();
+    assert_eq!((&result["stdout"], &result["code"]), (&json!("ready\n"), &json!(124)));
+    wait_for_the_end(sleeper.connect());
+}
+
+#[test]
+fn a_stopped_command_ends_with_everything_it_started() {
+    let folder = tempfile::tempdir().unwrap();
+    let sleeper = Sleeper::new(folder.path());
+    let (shell, command) = (Shell::new(), sleeper.command.clone());
+    let stopper = shell.handle();
+    let person = thread::spawn(move || {
+        let connection = sleeper.connect();
+        stopper.stop();
+        wait_for_the_end(connection);
+    });
+    let result = shell.run(&command, folder.path(), LONG).unwrap();
+    person.join().unwrap();
+    assert_eq!((&result["code"], &result["stopped"]), (&json!(130), &json!(true)));
 }
 
 #[test]
@@ -129,4 +156,12 @@ fn stop_ends_a_program_in_a_terminal() {
     let result = run_in_terminal(command, "ready", json!({ "key": "stop" }));
     assert!(started.elapsed() < Duration::from_secs(30));
     assert_eq!((&result["code"], &result["stopped"]), (&json!(130), &json!(true)));
+}
+
+#[test]
+fn a_program_hears_about_a_new_size() {
+    let command = "echo ready; while ([Console]::WindowWidth -eq 60) { Start-Sleep -m 20 }
+        [Console]::WindowWidth";
+    let result = run_in_terminal(command, "ready", json!({ "cols": 100, "rows": 30 }));
+    assert!(text(&result).ends_with("100"), "{result}");
 }
