@@ -108,6 +108,7 @@ function task_rows(m)
   local rows = {}
   for i, task in ipairs(m.tasks) do
     rows[i] = Row {
+      gap = 0,
       Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done, done_style = true },
       Text(""), -- a text takes all the free space, so the button is at the right
       -- A quiet button shows only while the mouse is on its row.

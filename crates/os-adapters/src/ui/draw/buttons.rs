@@ -4,7 +4,7 @@ use os_core::theme::{Bevel, Color, Glyph, Primary};
 use os_core::{ButtonKind, IconName, Theme, UiNode};
 
 use super::shapes::{field, is_flat, outlined, raised};
-use super::smooth::{self, focus_ring, hover_patch, state_color, tint};
+use super::smooth::{self, focus_ring, hover_patch, readable, state_color, tint};
 use super::{ink, is_focused, is_hovered, is_pressed};
 use crate::ui::canvas::Canvas;
 use crate::ui::canvas::color::Fill;
@@ -90,7 +90,8 @@ fn plain_button(
     look: &Look,
 ) {
     let (colors, rect) = (&theme.colors, placed.rect);
-    let on_face = if is_smooth(theme) { colors.select } else { ink(theme, placed.surface) };
+    let ink = ink(theme, placed.surface);
+    let on_face = if is_smooth(theme) { readable(colors.select, colors.face, ink) } else { ink };
     let color = if look.disabled { colors.dim } else { on_face };
     if !look.disabled && is_hovered(view, placed) && is_smooth(theme) {
         hover_patch(canvas, rect, f32::from(theme.radius.min(6)), colors.select);
@@ -167,7 +168,7 @@ fn smooth_button(
     let (fill, color) = if is_primary {
         (colors.select, colors.select_text)
     } else if look.kind == ButtonKind::Accent {
-        (colors.button, colors.select)
+        (colors.button, readable(colors.select, colors.button, colors.button_text))
     } else {
         (colors.button, colors.button_text)
     };

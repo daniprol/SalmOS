@@ -7,12 +7,13 @@ in whichever window.
 
 - Changes to the model of an app: typing, a new task, a pressed button.
 - Changes to the code of an app, made by an agent.
-- Files that were written, and files that were deleted.
+- Files that were written, renamed or deleted.
 - Windows that were closed. Undo opens them again with everything in them: unsaved text, changes by
   the agent, and also a whole app that the agent made.
 
-Changes with the same cause are one step. Saving a note changes the app and writes a file, and one
-undo takes both back. Typing without a pause of 1.5 seconds is one step too.
+Changes with the same cause are one step. A task in To-do changes the app and writes a file, and one undo
+takes both back. What an app does by itself right after a change is part of it too: Notes saves a second
+after the last key, and undo takes back the words and the file together. Typing without a pause of 1.5 seconds is one step too.
 
 The history keeps the last 1000 changes, more or less.
 
@@ -40,7 +41,7 @@ If another program changed a file after SalmOS wrote it, undo leaves the file al
 It never destroys newer work.
 
 Files are replaced as a whole. If the disk is full in the middle of a write, the old file is still
-there, and Notes keeps your text as *not saved*.
+there, and Notes says *Could not save* and keeps your text.
 
 Agents can't use undo and redo. They could undo your work and then change something, and then nobody
 could redo it.

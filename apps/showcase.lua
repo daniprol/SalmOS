@@ -45,7 +45,7 @@ function update(m, msg)
   elseif msg.type == "row" then m.row = msg.index
   elseif msg.type == "file" then m.file = msg.index
   elseif msg.type == "task" then m.task = msg.checked
-  elseif msg.type == "line" then m.line = msg.submit and "" or msg.value
+  elseif msg.type == "line" and msg.value then m.line = msg.submit and "" or msg.value
   elseif msg.type == "dialog" then m.asking = true
   elseif msg.type == "cancel" then m.asking = false
   elseif msg.type == "reset" or msg.type == "menu" and msg.index == 4 then return init()

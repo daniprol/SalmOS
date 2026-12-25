@@ -10,6 +10,7 @@ use crate::ui::canvas::color::{Fill, mix};
 use crate::ui::font::{Face, LETTER, text_width};
 use crate::ui::layout::{Parts, Placed};
 use crate::ui::rect::{FineRect, Rect, centered};
+use crate::ui::themes::{MIN_CONTRAST, contrast};
 use crate::ui::view_state::ViewState;
 
 /// The side of a checkbox and a radio circle.
@@ -31,6 +32,12 @@ pub fn state_color(color: Color, hovered: bool, pressed: bool) -> Color {
         (true, false) => tint(color, toward, 7),
         (false, false) => color,
     }
+}
+
+/// `color` as text on `ground`: as it is, or as close to `ink` as it needs to be readable.
+pub fn readable(color: Color, ground: Color, ink: Color) -> Color {
+    let steps = [0, 25, 50, 75].map(|percent| tint(color, ink, percent));
+    steps.into_iter().find(|it| contrast(*it, ground) >= MIN_CONTRAST).unwrap_or(ink)
 }
 
 /// A light patch behind a menu, row or title button under the mouse.
@@ -202,7 +209,20 @@ pub fn group(canvas: &mut Canvas, theme: &Theme, placed: &Placed, label: &str, i
 mod tests {
     use super::*;
     use crate::ui::Themes;
-    use crate::ui::themes::{contrast, is_smooth};
+    use crate::ui::themes::is_smooth;
+
+    #[test]
+    fn colored_labels_are_readable_in_every_smooth_theme() {
+        for theme in Themes::built_in().all().iter().filter(|theme| is_smooth(theme)) {
+            let colors = &theme.colors;
+            for (ground, ink) in [(colors.button, colors.button_text), (colors.face, colors.text)] {
+                let color = readable(colors.select, ground, ink);
+                assert!(contrast(color, ground) >= MIN_CONTRAST, "{}: {color:?}", theme.id);
+            }
+        }
+        let (blue, white, black) = (Color(0x00_00c0), Color(0xff_ffff), Color(0));
+        assert_eq!(readable(blue, white, black), blue, "a good color stays");
+    }
 
     #[test]
     fn labels_stay_readable_on_controls_that_are_hovered_or_held_down() {

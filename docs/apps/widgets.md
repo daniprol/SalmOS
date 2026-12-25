@@ -40,6 +40,7 @@ The root of every view.
 | :-- | :-- |
 | `title` | Required |
 | `w`, `h` | The size when it opens, in logical pixels. The desktop is at least 640 by 400 at first |
+| `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
 | `modal` | `true` for a dialog: it dims everything behind it and has no magic bar. ++escape++ presses its button with the id `cancel`, or closes it |
 
 `id`, `x` and `y` exist as well, but SalmOS decides them.
@@ -86,12 +87,13 @@ Sends `msg.index`.
 
 ### `Text(content, style)`
 
-`style` is `"normal"`, `"heading"`, `"dim"`, `"mono"` or `"error"`.
+`style` is `"normal"`, `"heading"`, `"dim"`, `"mono"` or `"error"`. `align = "right"` puts the text at the
+right end of its space, for a number or a short note.
 
 ### `Icon(id, name, label)`
 
 `name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
-`info`, `warning` and `question`. `label` is optional. A click sends the message without fields.
+`info`, `warning`, `question`, `calculator`, `todo` and `clock`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 
@@ -112,26 +114,55 @@ A picture, for content that no widget can show. `pixels` is a list of `w * h` nu
 | :-- | :-- | :-- |
 | `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
-| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
-| `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
+| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
+| `Checkbox(id, label)` | `checked`. `done_style`: when checked, the label is dim and struck through | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line | `msg.index`. Lines count too |
 | `List(id, items)` | `selected_index` | `msg.index`. A double click adds `msg.open == true` |
-| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts | Like `List` |
+| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
 
 The fields in the brackets are required, except `value` of `Input`.
 
 - `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
   dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
+- Three more kinds: `accent` has a colored label, as the operators of the calculator. `plain` has no frame,
+  for something that is not often needed. `quiet` shows only while the mouse is in its `Row` or the
+  keyboard is on it, for something that every row of a list can do.
+- A button with an `icon` and without a `label` is for toolbars. More icons are there for them: `plus`,
+  `up`, `undo`, `redo`, `target`, `stop` and `close`. `active = true` shows that something is switched on.
 - ++enter++ presses the first `primary` button of the window, unless the keyboard is on a widget that needs
   the key itself. So give a window at most one.
-- In a window without an input, typing the label of a button presses it. That is how the calculator gets
-  its keys.
+- In a window without an input, typing the label of a button presses it, and ++backspace++ presses the one
+  with the id `back`. That is how the calculator gets its keys.
+- The last column of a `Table` is at the right when it holds only numbers, or when the rows have `icons`.
+  Then the first column takes the free space.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
-  when there is not enough.
+  when there is not enough. A `Grid` with buttons takes the free height too.
+
+## From edge to edge
+
+`flush = true` is for apps that are mostly one list or one page, such as Notes and Files:
+
+```lua
+Window { title = "Letters", w = 440, h = 270, flush = true,
+  Row { gap = 2, Button { id = "new", icon = "plus", tip = "New letter" } },
+  Separator(),
+  SplitPane { ratio = 0.3,
+    List { id = "pick", items = m.names },
+    Input { id = "body", value = m.body, plain = true, rows = 8 },
+  },
+}
+```
+
+- The widgets touch each other and the edges of the window. A `Row` becomes a toolbar, and texts keep a
+  distance to the edge.
+- `List`, `Table`, `Scroll` and a `plain` input have no box. A table with `icons` has no headers there.
+- A `List` at the left of a `SplitPane` is never wider than 130 pixels. What stands beside a `Table` is left
+  out while the window is narrower than 420.
+- Any other widget gets the usual space around it.
 
 ## What SalmOS adds
 
