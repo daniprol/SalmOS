@@ -36,6 +36,8 @@ fn a_program_gets_the_keys_and_nobody_else_does() {
         (Key::Escape, "escape"),
         (Key::Up, "up"),
         (Key::PageUp, "page_up"),
+        (Key::F(1), "f1"),
+        (Key::F(10), "f10"),
     ] {
         assert_eq!(keys(&person.presses(key)), [format!(r#"term os.type {{"key":"{name}"}}"#)]);
     }
@@ -44,6 +46,7 @@ fn a_program_gets_the_keys_and_nobody_else_does() {
         let expected = format!(r#"term os.type {{"key":"ctrl+{letter}"}}"#);
         assert_eq!(keys(&person.presses_ctrl(Key::Char(letter))), [expected]);
     }
+    assert_eq!(keys(&person.holds("alt+b")), [r#"term os.type {"key":"alt+b"}"#]);
 }
 
 #[test]
@@ -53,9 +56,13 @@ fn some_keys_always_belong_to_salmos() {
     assert!(person.view().is_asking());
     assert_sent(&person.types("x"), &[]);
     person.presses(Key::Escape);
-    person.presses(Key::F10);
-    assert!(person.view().open.is_some(), "the menu");
-    person.presses(Key::Escape);
+    person.presses(Key::F(11));
+    assert!(person.view().full_screen);
+    assert_sent(&person.holds("alt+left"), &[r#"term os.snap {"side":"left"}"#]);
+    assert_sent(
+        &person.holds("ctrl+shift+a"),
+        &[r#"desktop os.open {"app":"drawer","reuse":true}"#],
+    );
     person.asked("q1");
     assert_sent(&person.types("y"), &[]);
 }

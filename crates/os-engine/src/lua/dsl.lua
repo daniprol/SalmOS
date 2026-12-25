@@ -85,6 +85,7 @@ local icons = {
   "home", "star", "search", "save", "pencil", "check", "copy", "menu", "picture", "shapes",
   "palette", "bell", "lock", "play", "pause", "sun", "moon", "chart", "pulse",
   "calendar", "apps", "zoom_in", "zoom_out", "fit", "import", "export", "tag", "key",
+  "keyboard",
 }
 
 -- Containers

@@ -58,6 +58,7 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Export => "export",
         IconName::Tag => "tag",
         IconName::Key => "key",
+        IconName::Keyboard => "keyboard",
     }
 }
 
@@ -117,6 +118,7 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Export => "upload",
         IconName::Tag => "tag",
         IconName::Key => "key-round",
+        IconName::Keyboard => "keyboard",
     }
 }
 

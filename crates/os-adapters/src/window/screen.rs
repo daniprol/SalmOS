@@ -11,7 +11,7 @@ use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
-use winit::window::{CursorIcon, Window, WindowId};
+use winit::window::{CursorIcon, Fullscreen, Window, WindowId};
 
 use super::identity::identify;
 use super::{Clipboard, News, UiEvent, WindowOptions, input, pixels, screen_error};
@@ -49,6 +49,8 @@ struct Shown {
     scale: u32,
     size: PhysicalSize<u32>,
     sheet: Sheet,
+    /// We asked for full screen.
+    is_full: bool,
 }
 
 impl Shown {
@@ -96,7 +98,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
         let size = window.inner_size();
         let sheet = Sheet::new(1, 1, scale);
-        Ok(Shown { window, surface, scale, size, sheet })
+        Ok(Shown { window, surface, scale, size, sheet, is_full: false })
     }
 
     /// Ends the program's main loop when something can't go on.
@@ -181,6 +183,12 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let messages = self.clipboard.around(&input.clone(), &mut self.controller, |controller| {
             controller.handle(input, &desktop, &layout, now_ms)
         });
+        let is_full = self.controller.view.full_screen;
+        if let Some(shown) = self.shown.as_mut().filter(|shown| shown.is_full != is_full) {
+            shown.is_full = is_full;
+            shown.window.set_fullscreen(is_full.then_some(Fullscreen::Borderless(None)));
+        }
+        let Some(shown) = &self.shown else { return Ok(()) };
         if let Some((x, y)) = mouse {
             shown.window.set_cursor(cursor_for(hit(&layout, x, y)));
         }
@@ -216,10 +224,17 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             WindowEvent::Resized(size) => {
                 if let Some(shown) = &mut self.shown {
                     shown.size = size;
+                    // The desktop around SalmOS can end full screen too.
+                    if shown.is_full && shown.window.fullscreen().is_none() {
+                        (shown.is_full, self.controller.view.full_screen) = (false, false);
+                    }
                 }
                 return self.tell_size();
             }
-            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.modifiers = modifiers.state();
+                return self.handle(Input::Mods(input::mods(self.modifiers)));
+            }
             _ => {}
         }
         let scale = self.shown.as_ref().map_or(1, |shown| shown.scale);
@@ -241,8 +256,11 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
                 self.wheel_rest = turned.fract();
                 (turned.abs() >= 1.0).then_some(Input::Wheel { dy: turned as i32 })
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                input::key(&event.logical_key, event.text.as_deref(), mods)
+            // The synthetic ones were pressed in another program, such as the Alt+Tab that led here.
+            WindowEvent::KeyboardInput { event, is_synthetic: false, .. }
+                if event.state == ElementState::Pressed =>
+            {
+                input::key(&event.logical_key, event.text.as_deref(), mods, event.repeat)
             }
             WindowEvent::Ime(ime) => input::composed(ime),
             _ => None,

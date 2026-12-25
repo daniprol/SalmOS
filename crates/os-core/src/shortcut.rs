@@ -47,6 +47,17 @@ pub enum Group {
     Editing,
 }
 
+impl Group {
+    pub fn name(self) -> &'static str {
+        match self {
+            Group::Windows => "Windows",
+            Group::Agent => "Agent",
+            Group::Apps => "Apps",
+            Group::Editing => "Editing",
+        }
+    }
+}
+
 const fn action(id: &'static str, name: &'static str, group: Group, keys: &'static str) -> Action {
     Action { id, name, group, keys }
 }
@@ -55,12 +66,7 @@ pub const ACTIONS: [Action; 20] = {
     use Group::{Agent, Apps, Editing, Windows};
     [
         action("switch", "Switch windows", Windows, "alt+tab ctrl+tab f6"),
-        action(
-            "switch_back",
-            "Switch windows, backwards",
-            Windows,
-            "alt+shift+tab ctrl+shift+tab shift+f6",
-        ),
+        action("switch_back", "Switch windows, backwards", Windows, "alt+shift+tab ctrl+shift+tab"),
         action("left", "Window to the left half", Windows, "alt+left"),
         action("right", "Window to the right half", Windows, "alt+right"),
         action("fill", "Fill the desktop, or go back", Windows, "alt+up"),
