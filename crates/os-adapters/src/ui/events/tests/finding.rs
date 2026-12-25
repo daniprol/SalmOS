@@ -90,6 +90,11 @@ fn the_box_works_without_an_agent_where_there_is_a_search() {
     person.sees(&[]);
     person.looks_for("wat", &[("Sweat", false)]);
     assert_eq!(person.picked(), Some(0), "there is nobody to ask");
+    person.types("e");
+    person.searched();
+    person.sees(&[]);
+    person.sees(&[("a text with it", false)]);
+    assert_eq!(person.picked(), Some(0), "also when it was found late");
     person.presses(Key::Down);
     let sent = person.presses(Key::Enter);
     assert_eq!(sent[0].payload["app"], "settings");

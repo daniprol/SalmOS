@@ -36,12 +36,15 @@ impl Controller {
     /// Shows what the search found for the words of [`Controller::new_search`].
     ///
     /// Enter must do what the person saw. So a result is only highlighted by itself together with
-    /// the first ones for these words, and results that come later never move the highlight.
+    /// the first ones for these words, and results that come later never move the highlight. Without
+    /// an agent there is nobody to ask by mistake, so there the first one is always highlighted.
     pub fn show_found(&mut self, mut found: Vec<Found>, desktop: &Desktop) {
         found.truncate(MAX_FOUND);
         let it = &mut self.view.agent_box;
-        it.picked = if std::mem::take(&mut self.finder.is_fresh) {
-            let is_meant = |first: &Found| first.by_name || !desktop.agent.connected;
+        let is_alone = !desktop.agent.connected;
+        let is_first = std::mem::take(&mut self.finder.is_fresh);
+        it.picked = if is_first || (is_alone && it.found.is_empty()) {
+            let is_meant = |first: &Found| first.by_name || is_alone;
             found.first().is_some_and(is_meant).then_some(0)
         } else {
             let picked = it.picked.and_then(|index| it.found.get(index));
