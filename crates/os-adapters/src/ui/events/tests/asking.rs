@@ -4,7 +4,8 @@ use os_core::ui::{Exchange, Outcome};
 
 use super::*;
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, STOP, UNDO, WIDGET, WINDOW,
+    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STOP, UNDO,
+    WIDGET, WINDOW,
 };
 use crate::ui::view_state::{BOX_INPUT, DESKTOP};
 
@@ -19,6 +20,7 @@ fn exchange(id: &str, reply: &str, outcome: Outcome) -> Exchange {
         outcome,
         shown_in_window: false,
         undo_to: Some(4),
+        compare_to: None,
     }
 }
 
@@ -193,6 +195,20 @@ fn done_goes_away_by_itself_and_can_be_undone_until_then() {
     assert!(person.box_is_open());
     person.now_ms += 60_000;
     assert!(!person.box_is_open());
+}
+
+#[test]
+fn what_the_agent_changed_can_be_looked_at_before_undo() {
+    let mut person = notes_and_files();
+    person.agent_says(exchange("1", "Done.", Outcome::Done));
+    assert!(!person.has(SHOW_CHANGES), "there is no text to compare");
+    let changed = Exchange { compare_to: Some(6), ..exchange("2", "Done.", Outcome::Done) };
+    person.agent_says(changed);
+    let sent = person.clicks(DESKTOP, SHOW_CHANGES);
+    let show = r#"{"msg_type":"show","payload":{"from":4,"to":6}}"#;
+    let open = format!(r#"desktop os.open {{"app":"history","message":{show},"reuse":true}}"#);
+    assert_sent(&sent, &[&open]);
+    assert!(person.has(UNDO), "the answer stays, so that undo is still there");
 }
 
 #[test]

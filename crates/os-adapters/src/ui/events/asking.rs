@@ -7,8 +7,8 @@ use serde_json::json;
 
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, POINT, RETRY, SAVE, SETUP, STOP,
-    SUGGESTION, UNDO, WIDGET, WINDOW, asked_about,
+    ACCEPT_SUGGESTION, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES,
+    STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about,
 };
 use crate::ui::hit::widget_at;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
@@ -189,6 +189,11 @@ impl Controller {
                 let Exchange { window_id, request, .. } = answer?;
                 self.view.agent_box.answer = None;
                 return Some(os_message(window_id, "os.ask", json!({ "prompt": request })));
+            }
+            SHOW_CHANGES => {
+                let Exchange { undo_to, compare_to, .. } = answer?;
+                let range = json!({ "from": (*undo_to)?, "to": (*compare_to)? });
+                return Some(open_app("history", "show", range));
             }
             UNDO => {
                 let position = answer?.undo_to?;

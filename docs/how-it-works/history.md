@@ -43,6 +43,9 @@ History with the one that you choose.
 
 The two arrows in the taskbar undo and redo one step. Rest the mouse on one to read which step that is.
 
+After the agent changed texts, data or the code of an app, its answer has the button **Show changes**
+beside **Undo**. It opens History with the changes of this request.
+
 ## When undo refuses
 
 If another program changed a file after SalmOS wrote it, undo leaves the file alone and tells you.

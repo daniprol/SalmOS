@@ -7,6 +7,7 @@ use os_core::{Actor, Message, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::AgentPrompt;
+use crate::compare::has_text;
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::is_from_person;
 use crate::runtime::{Origin, Runtime};
@@ -24,7 +25,9 @@ impl Runtime {
             && self.can_undo_task(*from)
             && let Some(exchange) = exchanges.iter_mut().find(|exchange| exchange.id == *id)
         {
+            let to = self.history.position();
             exchange.undo_to = Some(*from);
+            exchange.compare_to = self.history.part(*from..to).iter().any(has_text).then_some(to);
         }
         AgentStatus { connected: self.has_agent(), exchanges }
     }
@@ -53,6 +56,7 @@ impl Runtime {
             outcome: Outcome::Waiting,
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             undo_to: None,
+            compare_to: None,
         });
         if self.harness.exchanges.len() > MAX_EXCHANGES {
             self.harness.exchanges.pop_front();

@@ -24,6 +24,7 @@ ignore = "0.4"
 nucleo-matcher = "0.3"
 pty-process = "0.5"
 vt100 = "0.18"
+similar = "3"
 
 # os-look, and os-adapters for its pictures
 harfrust = "0.16"

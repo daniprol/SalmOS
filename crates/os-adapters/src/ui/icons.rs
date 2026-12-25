@@ -84,7 +84,7 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Undo => "undo-2",
         IconName::Redo => "redo-2",
         IconName::Target => "crosshair",
-        IconName::Stop => "square",
+        IconName::Stop => "stop",
         IconName::Close => "x",
         IconName::Back => "arrow-left",
         IconName::Forward => "arrow-right",

@@ -11,6 +11,7 @@ use super::view_state::{DESKTOP, ViewState};
 // The ids of the buttons, on the window `desktop`.
 pub const ASK: &str = "box.ask";
 pub const CLOSE_ANSWER: &str = "box.close";
+pub const SHOW_CHANGES: &str = "box.changes";
 pub const UNDO: &str = "box.undo";
 pub const SAVE: &str = "box.save";
 pub const RETRY: &str = "box.retry";
@@ -173,6 +174,9 @@ fn answer(exchange: &Exchange) -> Option<Answer> {
     let mut buttons = Vec::new();
     if failed {
         buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
+    }
+    if exchange.compare_to.is_some() {
+        buttons.push(UiNode::button(SHOW_CHANGES, "Show changes", ButtonKind::Normal));
     }
     if exchange.undo_to.is_some() {
         buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
