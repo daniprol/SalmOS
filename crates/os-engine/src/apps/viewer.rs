@@ -187,11 +187,14 @@ impl Model {
     }
 
     fn go(&mut self, folder: String) -> Vec<Command> {
-        *self = Model { folder, fit: self.fit, loading: self.loading.take(), ..Model::default() };
+        *self = Model { folder, loading: self.loading.take(), ..Model::default() };
         vec![self.list()]
     }
 
+    /// A photo starts whole, and a document as wide as the window, because one wants to read it.
     fn open(&mut self, name: String) -> Vec<Command> {
+        let is_document = name.to_lowercase().ends_with(".pdf");
+        self.fit = if is_document { PictureFit::Width } else { PictureFit::Page };
         (self.file, self.page, self.pages, self.picture) = (Some(name), 0, 0, None);
         self.load()
     }
@@ -305,11 +308,11 @@ impl Model {
 
     fn toolbar(&self) -> UiNode {
         let name = |name: &str| text(name, Default::default());
-        let Some(file) = &self.file else {
+        if self.file.is_none() {
             let place = if self.folder == ROOT { "Home" } else { &self.folder };
             let up = UiNode::icon_button("up", IconName::Up, "Up", self.folder != ROOT);
             return UiNode::Row { gap: None, children: vec![up, name(place)] };
-        };
+        }
         let button = UiNode::icon_button;
         // In a document the arrows turn its pages, and otherwise they go through the files.
         let (back, forward) = if self.pages > 1 {
@@ -330,7 +333,10 @@ impl Model {
             *active = self.fit == PictureFit::Width;
         }
         let list = button("list", IconName::Menu, "All files", true);
-        UiNode::Row { gap: None, children: vec![list, back, forward, name(file), fit] }
+        UiNode::Row {
+            gap: None,
+            children: vec![list, back, forward, name(&self.where_it_is()), fit],
+        }
     }
 
     /// The line at the bottom.
@@ -339,15 +345,22 @@ impl Model {
             let files = self.entries.iter().filter(|entry| !entry.is_dir).count();
             return if files == 1 { "1 file".into() } else { format!("{files} files") };
         }
-        let mut parts = Vec::new();
+        match self.picture {
+            Some(_) if self.pages > 1 => format!("{} pages", self.pages),
+            Some(_) => format!("{} × {}", self.width, self.height),
+            None => String::new(),
+        }
+    }
+
+    /// The page of a document, or else the place of the file in its folder. The title of the window
+    /// has the name already.
+    fn where_it_is(&self) -> String {
         if self.pages > 1 {
-            parts.push(format!("Page {} of {}", self.page + 1, self.pages));
-        } else if self.picture.is_some() {
-            parts.push(format!("{} × {}", self.width, self.height));
+            return format!("Page {} of {}", self.page + 1, self.pages);
         }
-        if let Some((index, files)) = self.place().filter(|(_, files)| files.len() > 1) {
-            parts.push(format!("File {} of {}", index + 1, files.len()));
+        match self.place().filter(|(_, files)| files.len() > 1) {
+            Some((index, files)) => format!("File {} of {}", index + 1, files.len()),
+            None => String::new(),
         }
-        parts.join(", ")
     }
 }

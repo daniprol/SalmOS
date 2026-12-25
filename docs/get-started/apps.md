@@ -9,7 +9,7 @@ choose from its list.
 | :-- | :-- |
 | See the next photo of the folder | Press the arrows in the toolbar |
 | Turn the pages of a PDF | Press the arrows. They turn pages while a document is open |
-| Read small print | The button at the right makes the picture as wide as the window |
+| See all of a page, or read small print | The button at the right switches between the whole picture and the width of the window |
 | Go back to the list | Press the first button, **All files** |
 
 It opens PNG, JPEG, GIF, WebP and BMP pictures and PDFs up to 256 MB. Of an animation it shows the first
@@ -21,3 +21,33 @@ Viewer says that it can't show it.
 
 An agent can open files in Viewer and go to any page. It learns the name, the size and the number of pages, but
 it can't see the picture or read the text of a PDF.
+
+## Scheduled
+
+In **Scheduled** you write down what the agent should do later: once, every hour, every day, from Monday to
+Friday, or every week. For example every morning at eight: *Read my notes and write what is due today into
+today.txt*. Changes to a task save themselves. You can also just ask for it in the agent box: `every friday at five, sum up my notes`.
+
+The agent then works on it as if you had asked at that moment, also when nobody is there. Its answer is in
+the list, and in the agent box.
+
+- **It gets no extra rights.** What needs your permission, such as a shell command, waits until you are back.
+  A task that still waits is not started a second time.
+- **Only you make tasks.** The agent, a guest, and an app that the agent changed have to ask you first, and
+  the question shows the time and all the words.
+- **SalmOS has to be running.** What was missed runs once after the next start, however often it was missed.
+- While you look at the past in **History** and could still go forward again, a task changes nothing.
+
+Tasks are not part of the history, so undo doesn't bring back one that you deleted.
+
+## Activity
+
+**Activity** shows how busy the computer is, and everything that runs: what the agent does, what waits for
+it, and shell commands. It measures only while its window is open.
+
+- **Pause** makes the agent wait. It keeps its requests and starts nothing new: no call to the model, no
+  command, no scheduled task. What runs already comes to its end. The agent box and the button in the taskbar
+  say *Paused*, and **Continue** in the box lets it go on. A restart doesn't end the pause.
+- **Stop** ends the selected line: one request, or one shell command with all that it started.
+
+Only you and your guests can pause the agent or let it go on.

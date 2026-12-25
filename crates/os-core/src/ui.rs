@@ -602,6 +602,9 @@ pub struct Desktop {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct AgentStatus {
     pub connected: bool,
+    /// Why it is paused, in a sentence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<String>,
     /// Oldest first.
     pub exchanges: Vec<Exchange>,
 }
@@ -646,6 +649,13 @@ pub enum Outcome {
     Failed(String),
 }
 
+impl Outcome {
+    /// Whether there is more to come.
+    pub fn is_open(&self) -> bool {
+        matches!(self, Outcome::Waiting | Outcome::Working)
+    }
+}
+
 impl Exchange {
     /// The agent's words, or else what it did: `Done. Changed Notes, wrote a.txt.`
     pub fn said(&self) -> String {
@@ -668,8 +678,11 @@ impl Exchange {
 }
 
 impl AgentStatus {
-    /// The request that the agent works on now.
+    /// The request that the agent works on now. A paused agent works on nothing.
     pub fn working(&self) -> Option<&Exchange> {
+        if self.paused.is_some() {
+            return None;
+        }
         self.exchanges.iter().find(|exchange| exchange.outcome == Outcome::Working)
     }
 }

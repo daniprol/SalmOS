@@ -36,7 +36,8 @@ impl Runtime {
         for prompt in open {
             let id = format!("task-{}", self.next_id());
             self.add_exchange(&id, &prompt, false);
-            self.end_exchange(&id, Outcome::Failed("a restart interrupted this".into()));
+            let outcome = Outcome::Failed("a restart interrupted this".into());
+            self.end_exchange(&id, prompt.scheduled, outcome);
         }
         self.save_tasks()
     }

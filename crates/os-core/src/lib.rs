@@ -9,10 +9,13 @@
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
 //! 8. [`terminal`]: colors, the cursor, and how a shell command runs.
-//! 9. [`settings`]: what a person can set, and where keys go.
-//! 10. [`usage`]: what the language models cost.
-//! 11. [`ports`]: the traits that connect the engine to the outside world.
+//! 9. [`schedule`]: what the agent does at a certain time.
+//! 10. [`settings`]: what a person can set, and where keys go.
+//! 11. [`usage`]: what the language models cost.
+//! 12. [`activity`]: what the computer and the agent are busy with.
+//! 13. [`ports`]: the traits that connect the engine to the outside world.
 
+pub mod activity;
 pub mod agent;
 pub mod app;
 pub mod diff;
@@ -23,11 +26,13 @@ pub mod memory_store;
 pub mod page;
 pub mod picture;
 pub mod ports;
+pub mod schedule;
 pub mod settings;
 pub mod terminal;
 pub mod ui;
 pub mod usage;
 
+pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
 pub use diff::{DiffKind, DiffLine};
@@ -40,6 +45,7 @@ pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
+pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, KeepSecret, Provider, Secrets, Settings,
 };

@@ -3,8 +3,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::activity::{Reading, Work};
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
+use crate::schedule::ScheduledTask;
 use crate::settings::{AgentSetup, Settings};
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
@@ -95,6 +97,12 @@ pub struct SystemInfo {
     pub agent_setup: Option<AgentSetup>,
     /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
     pub secrets: Vec<String>,
+    /// What the agent does at a certain time, in the order in which it was made.
+    pub schedule: Vec<ScheduledTask>,
+    /// What runs now.
+    pub work: Work,
+    /// How busy the computer was, oldest first. Only while an activity monitor is on the screen.
+    pub readings: Vec<Reading>,
 }
 
 /// A [`crate::Change`] without what changed.

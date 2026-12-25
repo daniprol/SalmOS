@@ -57,7 +57,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         focused: windows.last().and_then(UiNode::id).map(String::from),
         windows,
         permission: None,
-        agent: AgentStatus { connected: true, exchanges: Vec::new() },
+        agent: AgentStatus { connected: true, ..AgentStatus::default() },
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }
