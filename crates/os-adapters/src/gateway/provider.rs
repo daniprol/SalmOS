@@ -1,7 +1,9 @@
 //! The providers. Each JSON format has the same few functions in its own file.
 
+use std::time::Duration;
+
 use os_core::{OsError, ToolResult};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::conversation::Call;
 use super::{GatewayConfig, anthropic, chat, responses};
@@ -152,6 +154,25 @@ impl Provider {
             Provider::OpenAi => responses::architect_body(config, model, messages),
             _ => chat::architect_body(config, model, messages),
         }
+    }
+
+    /// The same question, with the wish to get the answer piece by piece. The chat format counts the
+    /// tokens of such an answer only when somebody asks for it.
+    pub(super) fn streamed(self, body: &Value) -> Value {
+        let mut body = body.clone();
+        body["stream"] = json!(true);
+        match self {
+            Provider::Anthropic => anthropic::stream_inputs(&mut body),
+            Provider::OpenAi => {}
+            _ => body["stream_options"] = json!({ "include_usage": true }),
+        }
+        body
+    }
+
+    /// How long a good stream can be silent. Anthropic always sends signs of life. Others may think
+    /// for minutes without one, or load the model first.
+    pub(super) fn longest_silence(self) -> Option<Duration> {
+        (self == Provider::Anthropic).then_some(Duration::from_secs(2 * 60))
     }
 
     pub(super) fn bouncer_body(self, config: &GatewayConfig, question: &str) -> Value {

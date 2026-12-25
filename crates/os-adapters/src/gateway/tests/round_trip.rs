@@ -1,57 +1,9 @@
 //! Whole questions and answers with a tiny server on this computer.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::thread::{self, JoinHandle};
+use std::net::TcpListener;
 
+use super::server::{brain, serve};
 use super::*;
-
-/// One request as the server saw it. The header names are in lower case.
-struct Seen {
-    head: String,
-    body: Value,
-}
-
-/// Gives one of the answers to each request, in order. Joining it returns the requests. The
-/// status can have more headers after a line break.
-fn serve(answers: Vec<(&'static str, Value)>) -> (String, JoinHandle<Vec<Seen>>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let server = thread::spawn(move || {
-        answers
-            .into_iter()
-            .map(|(status, answer)| respond(listener.accept().unwrap().0, status, &answer))
-            .collect()
-    });
-    (url, server)
-}
-
-fn respond(mut stream: TcpStream, status: &str, answer: &Value) -> Seen {
-    let mut reader = BufReader::new(stream.try_clone().unwrap());
-    let mut head = String::new();
-    while !head.ends_with("\r\n\r\n") {
-        assert_ne!(reader.read_line(&mut head).unwrap(), 0, "the request ended early");
-    }
-    let head = head.to_lowercase();
-    let length = head.lines().find_map(|line| line.strip_prefix("content-length: "));
-    let mut body = vec![0; length.map_or(0, |length| length.parse().unwrap())];
-    reader.read_exact(&mut body).unwrap();
-
-    let answer = answer.to_string();
-    let length = answer.len();
-    write!(
-        stream,
-        "HTTP/1.1 {status}\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{answer}"
-    )
-    .unwrap();
-    Seen { head, body: serde_json::from_slice(&body).unwrap_or_default() }
-}
-
-fn brain(provider: Provider, base_url: String) -> Gateway {
-    let mut brain = Gateway::new(GatewayConfig { base_url, ..config(provider) });
-    brain.transport.first_pause = Duration::ZERO;
-    brain
-}
 
 fn anthropic_calls(calls: Value) -> Value {
     let mut content = vec![json!({ "type": "thinking", "thinking": "", "signature": "abc" })];
