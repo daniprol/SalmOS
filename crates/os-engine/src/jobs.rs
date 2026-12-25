@@ -11,14 +11,17 @@ use std::time::Duration;
 use os_core::{BouncerDecision, OsError, ToolCall, Usage};
 
 use crate::effects::{Latest, Outcome, Request};
+use crate::harness::News;
 use crate::search::files::{FileHit, FileName};
 
 /// What a job hands to the runtime when it has finished.
 pub enum JobResult {
-    /// The only one that comes before the end: a program shows something new.
+    /// A program shows something new. This and [`JobResult::Progress`] come before the job ends.
     Output { request: Box<Request>, latest: Latest },
     /// A command that an app or an agent asked for.
     Command { request: Box<Request>, result: Result<Outcome, OsError> },
+    /// What the large model does while it answers.
+    Progress { task_id: String, news: News },
     /// The next tool calls of the large model.
     Answer {
         task_id: String,
@@ -103,7 +106,7 @@ impl Jobs {
     }
 
     fn count(&mut self, result: JobResult) -> JobResult {
-        if !matches!(result, JobResult::Output { .. }) {
+        if !matches!(result, JobResult::Output { .. } | JobResult::Progress { .. }) {
             self.pending -= 1;
         }
         result

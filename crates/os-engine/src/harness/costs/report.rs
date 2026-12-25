@@ -57,7 +57,8 @@ fn group(calls: &[&LlmCall], name: fn(&LlmCall) -> &str) -> Vec<(String, Used)> 
     groups
 }
 
-fn add_up(calls: &[&LlmCall]) -> Used {
+/// The calls of one kind together. A blocked call was never made.
+pub fn add_up(calls: &[&LlmCall]) -> Used {
     let mut used = Used { calls: calls.len() as u64, ..Used::default() };
     for call in calls {
         used.cost_usd += call.usage.cost_usd.unwrap_or_default();

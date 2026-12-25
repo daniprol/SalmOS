@@ -190,6 +190,11 @@ impl Run {
         }
     }
 
+    /// The number of the scheduled task, if that is what it is about.
+    pub fn scheduled(&self) -> Option<u64> {
+        self.conversation.strip_prefix("schedule:")?.parse().ok()
+    }
+
     /// What happens now, for one line. `None` while it waits and when it is over.
     pub fn now(&self) -> Option<&RunStep> {
         let is_now = |step: &&RunStep| matches!(step.state, StepState::Running | StepState::Asking);

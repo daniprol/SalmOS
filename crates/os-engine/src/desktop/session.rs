@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::stand_in::StandIn;
 use super::{DEFAULT_THEME, Window};
-use crate::history::{History, closed_label};
+use crate::history::{Author, History, closed_label};
 use crate::runtime::{RECENT_EVENTS, Runtime};
 
 /// The name of the session among the store's values.
@@ -67,7 +67,8 @@ impl Runtime {
     }
 
     /// Closes a window and remembers it, so that undo can open it again.
-    pub(super) fn close(&mut self, id: &str, actor: &Actor) -> Result<(), OsError> {
+    pub(super) fn close(&mut self, id: &str, by: &Author) -> Result<(), OsError> {
+        let actor = &by.actor;
         let window = self.windows.find_mut(id)?;
         if matches!(actor, Actor::Agent(_)) && window.source.is_none() {
             return Err(OsError::Denied(format!(
@@ -93,7 +94,7 @@ impl Runtime {
         self.remove_window(id)?;
         if is_worth_a_step {
             let closed = ChangeKind::WindowClosed { window: saved, timers };
-            self.record(self.last_seq(), actor, id, label, closed)?;
+            self.record(self.last_seq(), by, id, label, closed)?;
         }
         Ok(())
     }
