@@ -58,8 +58,13 @@ enum Wait {
 }
 
 impl Runtime {
-    /// Asks the agent something. When there is no brain, the answer says so.
-    pub(crate) fn ask_agent(&mut self, mut prompt: AgentPrompt) -> Result<(), OsError> {
+    /// Asks the agent something. When there is no brain, the answer says so. `by_app` tells whether
+    /// an app asks, which may want the answer in its own window.
+    pub(crate) fn ask_agent(
+        &mut self,
+        mut prompt: AgentPrompt,
+        by_app: bool,
+    ) -> Result<(), OsError> {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
         }
@@ -69,7 +74,8 @@ impl Runtime {
         }
         if self.harness.brain.is_none() {
             let id = format!("task-{}", self.next_id());
-            self.add_exchange(&id, &prompt, Outcome::Failed(NO_BRAIN.into()));
+            self.add_exchange(&id, &prompt, by_app);
+            self.end_exchange(&id, Outcome::Failed(NO_BRAIN.into()));
             return Ok(());
         }
         // An app that asks again and again must not fill the queue.
@@ -77,7 +83,7 @@ impl Runtime {
             return Ok(());
         }
         let id = format!("task-{}-{}", self.last_seq(), self.next_id());
-        self.add_exchange(&id, &prompt, Outcome::Waiting);
+        self.add_exchange(&id, &prompt, by_app);
         self.harness.tasks.push_back(Task {
             id,
             prompt,
@@ -143,7 +149,7 @@ impl Runtime {
         let brain = self.harness.brain.clone();
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         let Some(task) = self.harness.tasks.front_mut() else { return Ok(()) };
-        let AgentPrompt { window_id, prompt, target, background } = task.prompt.clone();
+        let AgentPrompt { window_id, prompt, target, input, background } = task.prompt.clone();
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
             task.earlier = task.history.len();
@@ -158,6 +164,7 @@ impl Runtime {
             task_id: task_id.clone(),
             window_id: window_id.clone(),
             prompt,
+            input,
             now: local_time((self.clock)())?,
             target,
             small_model: background && self.must_save(),
@@ -285,7 +292,7 @@ impl Runtime {
     fn end_task(&mut self, failure: Option<String>) {
         let Some(task) = self.harness.tasks.pop_front() else { return };
         let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
-        self.change_exchange(&task.id, |exchange| exchange.outcome = outcome);
+        self.end_exchange(&task.id, outcome);
         self.harness.last_task = Some((task.id.clone(), task.from));
         self.harness.remember(task);
         self.tasks_changed();
@@ -319,7 +326,7 @@ impl Runtime {
         }
         self.harness.tasks.retain(|task| !is_for_it(task));
         for id in ids {
-            self.change_exchange(&id, |exchange| exchange.outcome = Outcome::Stopped);
+            self.end_exchange(&id, Outcome::Stopped);
         }
         self.tasks_changed();
     }

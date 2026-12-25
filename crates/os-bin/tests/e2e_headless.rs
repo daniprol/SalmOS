@@ -177,6 +177,22 @@ fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
 }
 
 #[test]
+fn a_script_can_use_a_program_that_asks_something() {
+    let screen = Computer::new().run_ok(
+        &[],
+        &[
+            "open terminal",
+            "submit terminal line printf 'Name: '; read name; echo \"Hi $name\"",
+            "write Ana",
+            "key enter",
+            "tree",
+        ],
+    );
+    assert!(screen.contains("a program is still running"), "{screen}");
+    assert!(screen.contains("| Name: Ana\n    | Hi Ana\n"), "{screen}");
+}
+
+#[test]
 fn the_demo_brain_patches_a_live_app_and_undo_takes_it_back() {
     let computer = Computer::new();
     let brain = ["--brain", "mock"];

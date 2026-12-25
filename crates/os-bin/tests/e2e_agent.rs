@@ -183,7 +183,7 @@ fn a_failed_command_offers_a_fix_that_wakes_the_brain() {
 
     desk.person("terminal", "os.fix", json!({}));
     let seen = seen.lock().unwrap();
-    assert!(seen.requests[0].prompt.contains("nothing.txt"), "{}", seen.requests[0].prompt);
+    assert!(seen.requests[0].input.as_ref().unwrap().contains("nothing.txt"));
     assert_eq!(seen.requests[0].window_id, "terminal");
     assert!(prompt::render_request(&seen.requests[0]).contains("cat nothing.txt"));
 }

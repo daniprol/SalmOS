@@ -211,6 +211,7 @@ mod tests {
             now: String::new(),
             target: None,
             small_model: false,
+            input: None,
             state: json!({}),
             ui_tree: json!({}),
             messages: vec![],

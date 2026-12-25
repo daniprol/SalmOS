@@ -142,6 +142,9 @@ impl Headless {
         let desktop = self.runtime.desktop();
         let mut lines = vec!["ok".to_string()];
         lines.extend(news(&desktop).into_iter().filter(|line| !known.contains(line)));
+        if self.runtime.runs_only_terminals() {
+            lines.push("a program is still running. `write` and `key` go to it".into());
+        }
         if let Some(UiNode::Permission { action, detail, .. }) = &desktop.permission {
             lines.push(format!("question: {action}"));
             lines.extend((!detail.is_empty()).then(|| detail.clone()));

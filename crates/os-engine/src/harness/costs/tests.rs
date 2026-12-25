@@ -117,7 +117,7 @@ fn only_work_in_the_background_gets_the_small_model_near_the_limit() {
     let later = Command::Schedule {
         delay_ms: 1000,
         msg_type: "run".into(),
-        payload: json!({ "commands": [Command::AskAgent { prompt: "in the background".into() }] }),
+        payload: json!({ "commands": [Command::AskAgent { prompt: "in the background".into(), input: None }] }),
     };
     let in_background = |desk: &mut TestDesk| {
         desk.run("one", later.clone());

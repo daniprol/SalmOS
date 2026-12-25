@@ -51,7 +51,10 @@ pub fn theme() -> Theme {
             .down(skin(w, k).round(4.).line(2., w))
             .off(b(hex(0x9a9a9a), hex(0x9a9a9a))),
         primary: States::new(skin(y, k).round(4.)).hover(skin(w, k).round(4.)),
-        tool: States::new(none().ink(w).round(4.)).hover(b(y, y)).off(none().ink(hex(0x9a9a9a))),
+        tool: States::new(none().ink(w).round(4.))
+            .hover(b(y, y))
+            .down(skin(y, k).round(4.))
+            .off(none().ink(hex(0x9a9a9a))),
         ghost: skin(k, w).round(4.),
         fix: skin(y, k).round(4.),
         field: States::new(b(w, w)).on(skin(k, w).round(4.).line(2., c)),

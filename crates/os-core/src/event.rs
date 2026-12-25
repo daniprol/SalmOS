@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::page::PageAction;
+use crate::terminal::ShellMode;
 
 /// Who caused something. Written as `human`, `system`, `agent:<name>` or `remote:<name>`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -111,9 +112,18 @@ pub enum Command {
         #[serde(default)]
         payload: Value,
     },
-    /// Asks the AI agent for help with this window.
-    AskAgent { prompt: String },
-    /// `=> shell_done { command, stdout, stderr, code }`
+    /// Asks the AI agent for help with this window. An app that understands `agent_done` gets
+    /// the answer: `=> agent_done { request, reply, problem? }`
+    ///
+    /// `input` is what the request is about, such as the output of a command. The agent reads it
+    /// as data, and not as the words of the person.
+    AskAgent {
+        prompt: String,
+        #[serde(default)]
+        input: Option<String>,
+    },
+    /// `=> shell_done { command, stdout, stderr, code }`. In a terminal it is different: see
+    /// [`ShellMode`].
     ///
     /// `ask_first` is for an app that knows that the command is not from the person who runs it,
     /// for example because somebody else typed it. Then the person has to agree in any case.
@@ -121,6 +131,8 @@ pub enum Command {
         command: String,
         #[serde(default)]
         ask_first: bool,
+        #[serde(default)]
+        mode: ShellMode,
     },
     /// `=> dir_listed { path, entries: [{ name, is_dir, size, changed }] }`, where `changed` is a time such
     /// as `2026-12-25 19:30`

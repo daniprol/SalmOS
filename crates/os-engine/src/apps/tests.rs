@@ -3,6 +3,8 @@
 
 mod agent_page;
 mod notes;
+mod pipes;
+mod programs;
 mod system_apps;
 mod terminal;
 mod usage;

@@ -30,6 +30,9 @@ The answer appears in the box, also when you had closed it. It never takes the k
   not only the last step.
 - When something went wrong, the box says why, and **Try again** sends the request once more.
 
+The answer to a question that you asked [in the terminal](../get-started/terminal.md) with `| ?` is there, and not in
+the box.
+
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
 

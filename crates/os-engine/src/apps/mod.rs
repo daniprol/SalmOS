@@ -11,6 +11,7 @@ mod browser;
 mod file_manager;
 mod history;
 mod os_bar;
+mod output;
 mod plain_text;
 mod settings;
 mod terminal;
@@ -31,6 +32,7 @@ use browser::Browser;
 use file_manager::FileManager;
 use history::History;
 use os_bar::OsBar;
+use output::Output;
 use settings::Settings;
 use terminal::Terminal;
 use usage::Usage;
@@ -42,6 +44,7 @@ const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
 const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
+const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
 /// Installs the built-in apps, in the order of their desktop icons.
@@ -53,13 +56,15 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
     add(registry, USAGE_ID, "Usage", IconName::Chart, || Box::new(Usage::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
+    add(registry, OUTPUT_ID, "Output", IconName::Terminal, || Box::new(Output::default()));
     add(registry, BAR_ID, "Taskbar", IconName::Computer, || Box::new(OsBar::default()));
 }
 
-/// The taskbar has no icon, because it is always there.
+/// The taskbar has no icon, because it is always there. The output has none, because the terminal
+/// opens it.
 fn add(registry: &mut Registry, id: &str, title: &str, icon: IconName, make: fn() -> Box<dyn App>) {
     let info = AppInfo { id: id.into(), title: title.into(), icon };
-    registry.add(info, Box::new(move || Ok(make())), id == BAR_ID);
+    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID].contains(&id));
 }
 
 /// What undo brings back of a built-in app: the patches, but not the model. The model that
