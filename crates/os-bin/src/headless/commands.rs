@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use os_core::ui::Outcome;
-use os_core::{Desktop, Interaction, Message, Renderer, UiNode, WindowInfo};
+use os_core::{Desktop, DiffKind, DiffLine, Interaction, Message, Renderer, UiNode, WindowInfo};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
 use os_engine::harness::prompt;
 use serde_json::{Value, json};
@@ -145,9 +145,10 @@ impl Headless {
         if self.runtime.runs_only_terminals() {
             lines.push("a program is still running. `write` and `key` go to it".into());
         }
-        if let Some(UiNode::Permission { action, detail, .. }) = &desktop.permission {
+        if let Some(UiNode::Permission { action, detail, diff, .. }) = &desktop.permission {
             lines.push(format!("question: {action}"));
             lines.extend((!detail.is_empty()).then(|| detail.clone()));
+            lines.extend(diff.iter().map(diff_line));
         }
         Ok(lines.join("\n"))
     }
@@ -303,4 +304,15 @@ pub(super) fn news(desktop: &Desktop) -> Vec<String> {
         Outcome::Waiting | Outcome::Working => None,
     }));
     lines
+}
+
+/// A line of a comparison, as `diff -u` prints it.
+fn diff_line(line: &DiffLine) -> String {
+    match line.kind {
+        DiffKind::Same => format!("  {}", line.text),
+        DiffKind::Added => format!("+ {}", line.text),
+        DiffKind::Removed => format!("- {}", line.text),
+        DiffKind::Skipped => format!("({})", line.text),
+        DiffKind::File => format!("{}:", line.text),
+    }
 }

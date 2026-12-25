@@ -15,17 +15,23 @@ mod workspace;
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
+use crate::compare::compare_changes;
 use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::{Step, in_the_past};
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
-use crate::question::{Question, refusal};
+use crate::question::refusal;
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 
 pub use programs::Latest;
-pub(crate) use programs::{Program, SHELL_OUTPUT};
+pub(crate) use programs::Program;
+use programs::SHELL_OUTPUT;
 pub use workspace::Workspace;
 
+/// The answers that are not stored with the events: whoever wants one can have it again, and they
+/// can be long.
+pub(crate) const UNLOGGED: [&str; 2] = [SHELL_OUTPUT, CHANGES_READ];
+const CHANGES_READ: &str = "changes_read";
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;
 
@@ -94,17 +100,18 @@ impl Runtime {
                 self.finish(request, Err(in_the_past()));
             }
             Verdict::Allow => self.execute(request),
-            Verdict::Ask if self.is_granted(&request) => {
+            Verdict::Ask if self.use_grant(&request) => {
                 self.execute(Request { code_was_patched: false, ..request });
             }
             Verdict::Ask if self.is_refused(&request) => {
                 self.report_failure(&request, &refusal());
             }
-            Verdict::Ask => match self.workspace.check(&request.command) {
-                Ok(()) => {
-                    let id = self.next_id();
-                    self.questions.push_back(Question { id, request });
-                }
+            Verdict::Ask => match self
+                .workspace
+                .check(&request.command)
+                .and_then(|()| self.check_schedule(&request.command))
+            {
+                Ok(()) => self.ask_person(request),
                 Err(error) => self.finish(request, Err(error)),
             },
             Verdict::Deny(reason) => self.finish(request, Err(OsError::Denied(reason))),
@@ -134,6 +141,15 @@ impl Runtime {
             Command::OpenPicture { path, page } => {
                 let (path, page) = (path.clone(), *page);
                 return self.open_picture(request, path, page);
+            }
+            Command::ReadChanges { from, to } => {
+                let changes = self.history.part(*from..*to);
+                let lines = compare_changes(changes);
+                Ok(Outcome {
+                    msg_type: CHANGES_READ,
+                    payload: json!({ "from": from, "to": to, "lines": lines }),
+                    ..Outcome::default()
+                })
             }
             Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {
                 msg_type: "dir_listed",
@@ -216,7 +232,14 @@ impl Runtime {
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
                 let background = from_timer || !is_from_person(&request.actor);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
-                let prompt = AgentPrompt { window_id, prompt, target: None, input, background };
+                let prompt = AgentPrompt {
+                    window_id,
+                    prompt,
+                    target: None,
+                    input,
+                    background,
+                    scheduled: None,
+                };
                 self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),

@@ -220,6 +220,7 @@ impl TestDesk {
             browser: None,
             pictures: None,
             secrets: None,
+            gauge: None,
             agents: None,
         })
         .unwrap();

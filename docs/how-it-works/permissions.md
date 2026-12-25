@@ -29,22 +29,31 @@ app is agent code, so the second part applies.
 | Follow a link, go back, reload, look at a page | Runs | Runs |
 | Open an address, send a form, press a button of a page | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
+| Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
 You can't know what a button does after somebody rewrote it, so your click is not a yes. The question
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
 
-Such code also asks before it closes another window or moves through your history. A widget with an
+Before a file is overwritten, the question shows the change: the old text beside the new one, and only
+the parts that differ. If the agent wants to overwrite several files in one go, they are all in one
+question. **Allow once** counts for exactly the texts that you see, and **Allow for this request** for
+everything else that the agent writes to these files until it is done. If a file changes while the
+question is open, for example because you edit it, SalmOS asks again with the new comparison.
+
+![The question before the agent overwrites two files, with the changes in both](../images/review.png){ width="600" }
+
+Code from an agent also asks before it closes another window or moves through your history. A widget with an
 `os.` id has the same limits as a command, so a button called *Save* can't be an undo.
 
 A command in Terminal is yours only if you typed or pasted it. When an agent or a guest wrote any part of
 the line and you press ++enter++, SalmOS asks, until the line was empty once. Pasted lines never run by
 themselves: they wait for ++enter++ too.
 
-Only you and your guests can stop a command that is running. Code from an agent has to ask. And only you
-can type into a program that is running, because a program does whatever it is told: a guest or an agent
-could otherwise wait until you start `python3`.
+Only you and your guests can stop a command that is running, pause the agent or let it go on. Code from an
+agent has to ask. And only you can type into a program that is running, because a program does whatever it
+is told: a guest or an agent could otherwise wait until you start `python3`.
 
 What a command writes can go on to the agent, with [`| ?`](../get-started/terminal.md). Only you can do that. The
 output is data for the agent, and what the agent then wants to do passes the same check as always.

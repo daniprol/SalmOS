@@ -7,6 +7,7 @@ use os_core::{Actor, Message, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::AgentPrompt;
+use crate::compare::has_text;
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::is_from_person;
 use crate::runtime::{Origin, Runtime};
@@ -24,9 +25,11 @@ impl Runtime {
             && self.can_undo_task(*from)
             && let Some(exchange) = exchanges.iter_mut().find(|exchange| exchange.id == *id)
         {
+            let to = self.history.position();
             exchange.undo_to = Some(*from);
+            exchange.compare_to = self.history.part(*from..to).iter().any(has_text).then_some(to);
         }
-        AgentStatus { connected: self.has_agent(), exchanges }
+        AgentStatus { connected: self.has_agent(), paused: self.harness.paused.clone(), exchanges }
     }
 
     /// Whether going back to `from` takes back what the agent did, and nothing that a person did.
@@ -53,6 +56,7 @@ impl Runtime {
             outcome: Outcome::Waiting,
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             undo_to: None,
+            compare_to: None,
         });
         if self.harness.exchanges.len() > MAX_EXCHANGES {
             self.harness.exchanges.pop_front();
@@ -69,9 +73,14 @@ impl Runtime {
     }
 
     /// A request is over. An app that shows the answer itself, as the terminal does, gets it as a
-    /// message.
-    pub(super) fn end_exchange(&mut self, id: &str, outcome: Outcome) {
-        self.change_exchange(id, |exchange| exchange.outcome = outcome);
+    /// message, and a scheduled task remembers it.
+    pub(super) fn end_exchange(&mut self, id: &str, scheduled: Option<u64>, outcome: Outcome) {
+        let mut answer = String::new();
+        self.change_exchange(id, |exchange| {
+            exchange.outcome = outcome.clone();
+            answer = exchange.reply.clone();
+        });
+        self.scheduled_task_ended(scheduled, outcome, answer);
         let mut exchanges = self.harness.exchanges.iter();
         let exchange = exchanges.find(|exchange| exchange.id == id && exchange.shown_in_window);
         let Some(Exchange { window_id, request, steps, reply, outcome, .. }) = exchange else {
@@ -92,9 +101,7 @@ impl Runtime {
     /// Removes everything from the box that is over. The agent forgets its earlier steps too, so
     /// that the next request starts fresh.
     pub(crate) fn clear_conversation(&mut self) {
-        let is_open =
-            |exchange: &Exchange| matches!(exchange.outcome, Outcome::Waiting | Outcome::Working);
-        self.harness.exchanges.retain(is_open);
+        self.harness.exchanges.retain(|exchange| exchange.outcome.is_open());
         self.harness.threads.clear();
         self.version += 1;
     }

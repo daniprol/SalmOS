@@ -196,7 +196,11 @@ pub fn is_window_button(node: &UiNode) -> bool {
 }
 
 fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
-    let label = if desktop.agent.working().is_some() { "Working" } else { "Ask" };
+    let label = match &desktop.agent {
+        agent if agent.paused.is_some() => "Paused",
+        agent if agent.working().is_some() => "Working",
+        _ => "Ask",
+    };
     UiNode::Button {
         id: ASK.into(),
         label: label.into(),

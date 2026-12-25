@@ -3,7 +3,7 @@
 //!
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
-use os_core::ui::{Exchange, Outcome};
+use os_core::ui::{AgentStatus, Exchange, Outcome};
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
 
 use super::view_state::{DESKTOP, ViewState};
@@ -11,10 +11,12 @@ use super::view_state::{DESKTOP, ViewState};
 // The ids of the buttons, on the window `desktop`.
 pub const ASK: &str = "box.ask";
 pub const CLOSE_ANSWER: &str = "box.close";
+pub const SHOW_CHANGES: &str = "box.changes";
 pub const UNDO: &str = "box.undo";
 pub const SAVE: &str = "box.save";
 pub const RETRY: &str = "box.retry";
 pub const STOP: &str = "box.stop";
+pub const RESUME: &str = "box.resume";
 pub const SETUP: &str = "box.setup";
 /// What the next request is about. A click drops it, or takes the window back.
 pub const WINDOW: &str = "box.window";
@@ -36,6 +38,8 @@ pub struct BoxContent {
     pub answer: Option<Answer>,
     /// Such as `Working on Notes, 1 waiting`.
     pub work: Option<String>,
+    /// The agent does nothing until it may go on.
+    pub is_paused: bool,
     /// Instead of everything below: why nothing can be asked now.
     pub notice: Option<(String, Option<UiNode>)>,
     pub chips: Vec<UiNode>,
@@ -71,7 +75,8 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let shown = shown.and_then(|id| agent.exchanges.iter().find(|exchange| exchange.id == *id));
     let mut content = BoxContent {
         answer: shown.and_then(answer),
-        work: agent.working().map(|working| work_line(working, &agent.exchanges)),
+        work: work_line(agent),
+        is_paused: agent.paused.is_some(),
         ..BoxContent::default()
     };
     if desktop.permission.is_some() {
@@ -127,6 +132,9 @@ fn answer(exchange: &Exchange) -> Option<Answer> {
     if failed {
         buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
     }
+    if exchange.compare_to.is_some() {
+        buttons.push(UiNode::button(SHOW_CHANGES, "Show changes", ButtonKind::Normal));
+    }
     if exchange.undo_to.is_some() {
         buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
     }
@@ -134,18 +142,26 @@ fn answer(exchange: &Exchange) -> Option<Answer> {
     Some(Answer { text: text.trim_end().into(), failed, buttons, save })
 }
 
-fn work_line(working: &Exchange, all: &[Exchange]) -> String {
-    let title = &working.window_title;
-    let mut line = match (working.steps.last(), title.is_empty()) {
-        (Some(step), _) => step.clone(),
-        (None, false) => format!("Working on {title}"),
-        (None, true) => "Working".into(),
+/// What the agent does now, and how much waits. `None` when it has nothing to do.
+fn work_line(agent: &AgentStatus) -> Option<String> {
+    let mut line = match (&agent.paused, agent.working()) {
+        (Some(reason), _) => reason.clone(),
+        (None, Some(working)) => match (working.steps.last(), &working.window_title) {
+            (Some(step), _) => step.clone(),
+            (None, title) if title.is_empty() => "Working".into(),
+            (None, title) => format!("Working on {title}"),
+        },
+        (None, None) => return None,
     };
-    let waiting = all.iter().filter(|exchange| exchange.outcome == Outcome::Waiting).count();
+    let is_waiting = |it: &&Exchange| match agent.paused {
+        Some(_) => it.outcome.is_open(),
+        None => it.outcome == Outcome::Waiting,
+    };
+    let waiting = agent.exchanges.iter().filter(is_waiting).count();
     if waiting > 0 {
         line += &format!(", {waiting} waiting");
     }
-    line
+    Some(line)
 }
 
 fn chip(id: &str, label: &str, icon: Option<IconName>) -> UiNode {

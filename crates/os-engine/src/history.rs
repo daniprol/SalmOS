@@ -13,6 +13,8 @@ mod labels;
 mod tests;
 mod travel;
 
+use std::ops::Range;
+
 use os_core::{
     Actor, AppState, Change, ChangeInfo, ChangeKind, EventRecord, EventStore, Message, OsError,
 };
@@ -62,6 +64,11 @@ impl History {
     /// How many changes are in effect.
     pub fn position(&self) -> usize {
         self.position
+    }
+
+    /// The changes between two positions.
+    pub fn part(&self, range: Range<usize>) -> &[Change] {
+        self.changes.get(range).unwrap_or_default()
     }
 
     /// What people can read about every change, oldest first.
