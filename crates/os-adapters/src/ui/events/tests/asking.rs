@@ -9,7 +9,7 @@ use crate::ui::agent_box::{
 };
 use crate::ui::view_state::{BOX_INPUT, DESKTOP};
 
-fn exchange(id: &str, reply: &str, outcome: Outcome) -> Exchange {
+pub(super) fn exchange(id: &str, reply: &str, outcome: Outcome) -> Exchange {
     Exchange {
         id: id.into(),
         window_id: "notes".into(),
@@ -25,12 +25,12 @@ fn exchange(id: &str, reply: &str, outcome: Outcome) -> Exchange {
 }
 
 impl Person {
-    fn opens_the_box(&mut self) {
+    pub(super) fn opens_the_box(&mut self) {
         assert_sent(&self.presses_ctrl(Key::Char('k')), &[]);
         assert!(self.view().is_asking());
     }
 
-    fn box_is_open(&mut self) -> bool {
+    pub(super) fn box_is_open(&mut self) -> bool {
         self.view().agent_box.open
     }
 
@@ -39,14 +39,14 @@ impl Person {
     }
 
     /// The conversation changes, and this screen sees it.
-    fn agent_says(&mut self, exchange: Exchange) {
+    pub(super) fn agent_says(&mut self, exchange: Exchange) {
         self.view();
         self.desktop.agent.exchanges.retain(|it| it.id != exchange.id);
         self.desktop.agent.exchanges.push(exchange);
         self.view();
     }
 
-    fn has(&mut self, button: &str) -> bool {
+    pub(super) fn has(&mut self, button: &str) -> bool {
         self.see(|_, _, layout| layout.find(DESKTOP, button).is_some())
     }
 }

@@ -6,6 +6,7 @@
 use os_core::ui::{AgentStatus, Exchange, Outcome};
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
 
+use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, ViewState};
 
 // The ids of the buttons, on the window `desktop`.
@@ -22,6 +23,8 @@ pub const SETUP: &str = "box.setup";
 pub const WINDOW: &str = "box.window";
 pub const WIDGET: &str = "box.widget";
 pub const POINT: &str = "box.point";
+/// Shows the conversation about the window, or puts it away.
+pub const GROW: &str = "box.grow";
 pub const SUGGESTION: &str = "box.suggestion";
 /// A result of the search, with its number, such as `box.found:0`. A click opens it.
 pub const FOUND: &str = "box.found";
@@ -40,6 +43,10 @@ const MAX_NAME: usize = 24;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BoxContent {
     pub answer: Option<Answer>,
+    /// The conversation about the window, oldest first. Instead of an answer.
+    pub talk: Vec<Said>,
+    /// There is a conversation, so the box can grow.
+    pub can_grow: bool,
     /// What the search found, and below it the row that asks the agent. Instead of an answer.
     pub rows: Vec<UiNode>,
     /// What Enter does, when there are rows to choose from: `Open` or `Ask`.
@@ -77,12 +84,31 @@ pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiN
     desktop.windows.iter().find(|window| window.id() == Some(front))
 }
 
+/// The requests about the same thing as the next one, oldest first.
+pub fn conversation<'d>(
+    desktop: &'d Desktop,
+    view: &ViewState,
+) -> impl DoubleEndedIterator<Item = &'d Exchange> {
+    let about = asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP);
+    desktop.agent.exchanges.iter().filter(move |exchange| exchange.window_id == about)
+}
+
+/// The request whose answer has its buttons in the box now.
+pub fn shown<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d Exchange> {
+    if view.agent_box.is_grown {
+        return conversation(desktop, view).rfind(|exchange| !exchange.outcome.is_open());
+    }
+    let id = view.agent_box.answer.as_ref()?;
+    desktop.agent.exchanges.iter().find(|exchange| exchange.id == *id)
+}
+
 pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let agent = &desktop.agent;
-    let shown = view.agent_box.answer.as_ref();
-    let shown = shown.and_then(|id| agent.exchanges.iter().find(|exchange| exchange.id == *id));
+    let is_grown = view.agent_box.is_grown;
     let mut content = BoxContent {
-        answer: shown.and_then(answer),
+        answer: shown(desktop, view).and_then(answer),
+        talk: if is_grown { talk(conversation(desktop, view)) } else { Vec::new() },
+        can_grow: conversation(desktop, view).next().is_some(),
         work: work_line(agent),
         is_paused: agent.paused.is_some(),
         ..BoxContent::default()
