@@ -38,7 +38,7 @@ impl States {
             State::Hover => self.hover.as_ref(),
             State::Down => self.down.as_ref().or(self.on.as_ref()),
             State::Off => self.off.as_ref(),
-            State::On => self.on.as_ref(),
+            State::On => self.on.as_ref().or(self.down.as_ref()),
         };
         it.unwrap_or(&self.normal)
     }
@@ -143,4 +143,14 @@ pub struct Terminal {
     pub dim: Rgba,
     /// The colors that programs ask for by number, from black to bright white.
     pub ansi: [Rgba; 16],
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_tool_that_is_switched_on_looks_different_in_every_theme() {
+        for theme in crate::theme::all() {
+            assert_ne!(theme.tool.get(super::State::On), &theme.tool.normal, "{}", theme.id);
+        }
+    }
 }
