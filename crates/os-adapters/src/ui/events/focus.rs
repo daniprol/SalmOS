@@ -63,7 +63,9 @@ impl Controller {
     /// Enter or a click on a widget that does one thing.
     pub(super) fn activate(&mut self, key: &WidgetKey, scene: Scene) -> Option<Message> {
         let interaction = match find::node(scene.desktop, key)? {
-            UiNode::Button { disabled: false, .. } | UiNode::Icon { .. } => Interaction::Click,
+            UiNode::Button { disabled: false, .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
+                Interaction::Click
+            }
             UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
             UiNode::Select { .. } => {
                 self.view.open = Some(key.clone());
@@ -182,6 +184,7 @@ fn can_focus(placed: &Placed) -> bool {
     matches!(
         &*placed.node,
         UiNode::Button { disabled: false, .. }
+            | UiNode::Link { .. }
             | UiNode::Input { .. }
             | UiNode::Checkbox { .. }
             | UiNode::Radio { .. }

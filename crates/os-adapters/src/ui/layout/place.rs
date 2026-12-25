@@ -7,6 +7,7 @@ use os_core::{Theme, UiNode};
 use super::fit::{
     fitted_heights, heights, least_height, row_sizes, split_gap, split_widths, total,
 };
+use super::flow::{Fragment, flow, is_words};
 use super::rows::{list_rows, radio_boxes, tab_boxes, table_rows};
 use super::scroll::ScrollArea;
 use super::size::{
@@ -70,6 +71,12 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.add(node, rect, inside, Parts::None);
                 self.place_column(children, rect, gap_or_default(*gap, theme), inside);
             }
+            UiNode::Flow { children } => {
+                self.add(node, rect, inside, Parts::None);
+                for (child, pieces) in children.iter().zip(flow(children, w, theme).pieces) {
+                    self.place_in_flow(child, pieces, rect, inside);
+                }
+            }
             UiNode::SplitPane { ratio, left, right } => {
                 let (left_w, right_w) = split_widths(w, *ratio, theme);
                 let gap = split_gap(theme);
@@ -96,10 +103,34 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let offset = self.view.scroll.get(&key).copied().unwrap_or(start);
                 self.place_scroll(node, children, rect, inside, offset);
             }
+            UiNode::Link { .. } => {
+                let pieces = flow(std::slice::from_ref(node), w, theme).pieces;
+                pieces.into_iter().for_each(|it| self.place_in_flow(node, it, rect, inside));
+            }
             _ => {
                 let parts = self.leaf_parts(node, rect, inside.window);
                 self.add(node, rect, inside, parts);
             }
+        }
+    }
+
+    /// Places one widget of a `Flow`. Its `pieces` count from the corner of `flow`.
+    fn place_in_flow(
+        &mut self,
+        node: &'a UiNode,
+        mut pieces: Vec<Fragment>,
+        flow: Rect,
+        inside: Inside<'a>,
+    ) {
+        for piece in &mut pieces {
+            piece.rect.x += flow.x;
+            piece.rect.y += flow.y;
+        }
+        let Some(rect) = pieces.iter().map(|piece| piece.rect).reduce(Rect::union) else { return };
+        if is_words(node) {
+            self.add(node, rect, inside, Parts::Fragments(pieces));
+        } else {
+            self.place(node, rect, inside);
         }
     }
 

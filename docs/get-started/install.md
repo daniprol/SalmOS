@@ -7,6 +7,7 @@
   `sudo apt install build-essential`. On macOS it is `xcode-select --install`.
 - On Linux with X11, one library that many minimal systems lack:
   `sudo apt install libxkbcommon-x11-0`.
+- Only for the [Browser app](browser.md): Chromium, Chrome, Brave or Edge.
 
 SalmOS does not build on Windows yet, because the terminal and the file handling use Unix features.
 It is developed and tested on Linux.

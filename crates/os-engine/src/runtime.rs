@@ -20,7 +20,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use os_core::{Actor, App, Brain, EventRecord, EventStore, Message, OsError, ToolResult};
+use os_core::{Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsError, ToolResult};
+use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::effects::{Request, Workspace};
@@ -60,6 +61,8 @@ pub struct RuntimeConfig {
     pub brain: Option<Box<dyn Brain>>,
     /// Whether the brain may look at what the person does, to offer suggestions.
     pub ambient: bool,
+    /// Reads web pages for the Browser app.
+    pub browser: Option<Browser>,
 }
 
 /// Where a message comes from. The history needs this to know what belongs together.
@@ -81,6 +84,7 @@ pub struct Runtime {
     pub(crate) from_source: AppFromSource,
     pub(crate) themes: Vec<(String, String)>,
     pub(crate) clock: Box<dyn Fn() -> u64>,
+    pub(crate) browser: Option<Browser>,
 
     pub(crate) theme: String,
     pub(crate) windows: Windows,
@@ -122,6 +126,7 @@ impl Runtime {
             from_source: config.from_source,
             themes: config.themes,
             clock: config.clock,
+            browser: config.browser,
             theme: String::new(),
             windows: Windows::default(),
             history,
@@ -252,7 +257,8 @@ impl Runtime {
     }
 
     /// Makes one message happen. What follows from it waits in the queue.
-    fn handle(&mut self, message: Message, origin: Origin) -> Result<(), OsError> {
+    fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
+        let picture = take_pixels(&mut message);
         let event = self.log(message)?;
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
@@ -271,7 +277,11 @@ impl Runtime {
         };
         let capabilities = app.capabilities();
         let before = app.snapshot();
-        let commands = app.update(message.clone());
+        let mut received = message.clone();
+        if let Some(pixels) = picture {
+            received.payload["picture"]["pixels"] = pixels;
+        }
+        let commands = app.update(received);
         let after = app.snapshot();
         let changed = before != after;
 
@@ -329,4 +339,10 @@ impl Runtime {
         self.last_id += 1;
         self.last_id
     }
+}
+
+/// Takes the pixels out of a picture. The app gets them, but the event bus only remembers that
+/// there was a picture: it would soon hold nothing else.
+fn take_pixels(message: &mut Message) -> Option<Value> {
+    message.payload.pointer_mut("/picture/pixels").map(Value::take)
 }

@@ -290,9 +290,10 @@ fn showcase_shows_every_widget_and_reacts() {
         act(&mut app, "tab", Interaction::Pick(tab));
         shown += &serde_json::to_string(&app.view()).unwrap();
     }
-    for widget in "window row column split_pane group scroll tabs text icon progress separator \
+    for widget in
+        "window row column flow link split_pane group scroll tabs text icon progress separator \
          bitmap_box button input checkbox slider radio select menu list table"
-        .split_whitespace()
+            .split_whitespace()
     {
         let found = shown.contains(&format!("\"type\":\"{widget}\""));
         assert!(found, "{widget} is missing");

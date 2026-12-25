@@ -33,7 +33,7 @@ fn desktop_with(windows: Vec<UiNode>) -> Desktop {
     Desktop { windows, focused, ..Desktop::default() }
 }
 
-fn theme(id: &str) -> Theme {
+pub fn theme(id: &str) -> Theme {
     Themes::built_in().find(id).clone()
 }
 
@@ -126,6 +126,28 @@ fn every_part_of_a_window_can_be_hit() {
     assert_eq!(hit(&layout, 46, 100), Some(Hit::Window { window: window() }));
     assert_eq!(hit(&layout, 300, 250), None);
     assert_eq!(widget_at(&layout, 60, 106), Some(key("notes", "tags")));
+}
+
+#[test]
+fn a_link_can_be_hit_on_each_of_its_lines_but_not_beside_them() {
+    let flow = json!([{ "type": "flow", "children": [
+        { "type": "text", "content": "Words before " },
+        { "type": "link", "id": "more", "label": "a link that needs a second line" },
+        { "type": "text", "content": " and words after it" }
+    ] }]);
+    let desktop = desktop_with(vec![window("w", [10, 30, 200, 100], flow)]);
+    let (theme, view) = (theme("win95"), ViewState::default());
+    let layout = layout_desktop(&desktop, &theme, &view, 320, 200);
+    let link = layout.all().find(|placed| placed.id() == Some("more")).unwrap();
+    let Parts::Fragments(pieces) = &link.parts else { panic!("{link:?}") };
+    assert_eq!(pieces.len(), 2);
+    for piece in pieces {
+        let found = hit(&layout, piece.rect.x + 2, piece.rect.y + 2);
+        assert_eq!(found, Some(Hit::Button(key("w", "more"))));
+    }
+    // Its box starts at the left edge, where the words before it are.
+    let beside = hit(&layout, link.rect.x + 2, link.rect.y + 2);
+    assert_eq!(beside, Some(Hit::Window { window: "w".into() }));
 }
 
 #[test]

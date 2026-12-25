@@ -82,6 +82,7 @@ define_widget("Window", "window", { "title" }, { title = text }, {
 })
 define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
 define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
+define_widget("Flow", "flow", {}, {}, { children = widgets }) -- wraps, like words on a page
 define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, right = widget },
   { ratio = number },
   function(pane) pane.ratio = pane.ratio or 0.5 end)
@@ -102,6 +103,8 @@ define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
   { w = size, h = size, pixels = check.list }, {}) -- too many to look at each
 
 -- Controls
+define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = text },
+  { style = one_of { "normal", "heading", "dim", "mono", "error" } }) -- words to click, in a Flow
 define_widget("Button", "button", { "id", "label" }, { id = text, label = text },
   { kind = one_of { "normal", "primary", "ghost", "fix" }, ghost = flag, disabled = flag },
   function(button) -- `ghost = true` is short for `kind = "ghost"`
