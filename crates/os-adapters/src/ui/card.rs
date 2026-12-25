@@ -2,6 +2,8 @@
 //! input, and the person can go on with something else. All others cover the desktop, see
 //! `layout::permission`.
 
+use super::at_work::place_of;
+use super::view_state::DESKTOP;
 use os_core::{ButtonKind, Desktop, DiffLine, Run, TextStyle, UiNode};
 
 // The ids of the answers, on the window `desktop`.
@@ -17,6 +19,8 @@ const MAX_REQUEST: usize = 60;
 /// What needs an answer before anything goes on.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Card {
+    /// The id of the conversation that it comes from.
+    pub about: String,
     pub title: String,
     /// More about it, in sentences.
     pub sentences: Vec<(String, TextStyle)>,
@@ -53,13 +57,22 @@ pub fn is_waiting(run: &Run, desktop: &Desktop) -> bool {
     })
 }
 
-/// The oldest question in the agent box.
-pub fn question(desktop: &Desktop) -> Option<Card> {
-    let UiNode::Permission { id, run, action, because, detail, lasting, diff, .. } =
-        waiting(desktop).next()?
-    else {
+/// The question that the agent box shows: one from the conversation `about`, or the oldest.
+pub fn next_question<'d>(desktop: &'d Desktop, about: &str) -> Option<&'d UiNode> {
+    let is_about = |question: &&UiNode| {
+        request_of(question, desktop).is_some_and(|run| run.conversation == about)
+    };
+    waiting(desktop).find(is_about).or_else(|| waiting(desktop).next())
+}
+
+/// The card for [`next_question`].
+pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
+    let asked = next_question(desktop, about)?;
+    let UiNode::Permission { id, run, action, because, detail, lasting, diff, .. } = asked else {
         return None;
     };
+    let from = request_of(asked, desktop);
+    let from_elsewhere = from.filter(|run| run.conversation != about);
     let mut sentences = Vec::new();
     if !because.is_empty() {
         sentences.push((because.clone(), TextStyle::Normal));
@@ -70,7 +83,11 @@ pub fn question(desktop: &Desktop) -> Option<Card> {
         sentences.push((remark.into(), TextStyle::Normal));
     }
     if let Some(run) = desktop.agent.run(run) {
-        sentences.push((format!("For “{}”", short(&run.request)), TextStyle::Dim));
+        let mut whose = format!("For “{}”", short(&run.request));
+        if let Some(request) = from_elsewhere.filter(|it| it.conversation != DESKTOP) {
+            whose += &format!(" in {}", place_of(request, desktop));
+        }
+        sentences.push((whose, TextStyle::Dim));
     }
     let more = waiting(desktop).count() - 1;
     if more > 0 {
@@ -91,12 +108,18 @@ pub fn question(desktop: &Desktop) -> Option<Card> {
     let stop = UiNode::button(BOX_STOP, "Stop", ButtonKind::Plain);
     let stop = (!id.is_empty()).then_some(stop);
     let (title, detail, diff) = (action.clone(), detail.into(), diff.clone());
-    Some(Card { title, sentences, detail, diff, answers, stop })
+    let about = from.map_or(about, |run| &run.conversation).to_string();
+    Some(Card { about, title, sentences, detail, diff, answers, stop })
 }
 
-/// The run that asks the oldest question, or the one that it helps.
-pub fn asking_run(desktop: &Desktop) -> Option<&Run> {
-    let asker = desktop.agent.run(run_of(waiting(desktop).next()?))?;
+/// The request that [`next_question`] is about.
+pub fn asking_run<'d>(desktop: &'d Desktop, about: &str) -> Option<&'d Run> {
+    request_of(next_question(desktop, about)?, desktop)
+}
+
+/// The run that asks, or the one that it helps.
+fn request_of<'d>(question: &UiNode, desktop: &'d Desktop) -> Option<&'d Run> {
+    let asker = desktop.agent.run(run_of(question))?;
     let parent = asker.parent.as_deref().and_then(|parent| desktop.agent.run(parent));
     Some(parent.unwrap_or(asker))
 }
@@ -109,7 +132,8 @@ fn run_of(question: &UiNode) -> &str {
     }
 }
 
-fn short(request: &str) -> String {
+/// The first line of a request, or its beginning.
+pub fn short(request: &str) -> String {
     let line = request.lines().next().unwrap_or_default();
     let mut short: String = line.chars().take(MAX_REQUEST).collect();
     if short.len() < request.len() {

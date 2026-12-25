@@ -115,6 +115,16 @@ impl Ui<'_> {
         }
     }
 
+    /// A dot at the corner of a picture: the agent did something there.
+    pub fn news(&mut self, picture: Rect) {
+        let size = (picture.w * 0.25).max(8.);
+        let dot = rect(picture.right() - size * 0.6, picture.y - size * 0.4, size, size);
+        let edge = if self.is(Family::Contrast) { BLACK } else { WHITE };
+        // The agent's own color would not stand out from the pictures there.
+        let ink = if self.is(Family::Shadcn) { hex(0x2563eb) } else { self.t.agent };
+        self.c.skin(dot, &skin(ink, WHITE).round(size / 2.).line(1., edge));
+    }
+
     /// The mode of a conversation. `is_loud` for the one that asks no questions.
     pub fn mode(&mut self, r: Rect, label: &str, is_loud: bool, is_open: bool) {
         let t = self.t;

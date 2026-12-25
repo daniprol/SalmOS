@@ -1,7 +1,8 @@
 //! The steps of a run while they happen: first what the model is about to do, and then each tool call
 //! from its start to its result.
 
-use os_core::{Progress, RunStep, StepKind, StepState, ToolCall, ToolResult};
+use os_core::agent::Helper;
+use os_core::{PlanItem, Progress, RunStep, StepKind, StepState, ToolCall, ToolResult};
 use serde_json::Value;
 
 use super::cut_middle;
@@ -141,6 +142,8 @@ impl Runtime {
                 None => "Thinking".into(),
             },
             "run_command" => "Writing a command".into(),
+            "plan" => "Planning".into(),
+            "start_agents" => "Writing down what helpers have to do".into(),
             _ => "Thinking".into(),
         }
     }
@@ -159,6 +162,15 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::PatchWindow { lua, .. } => lua.clone(),
         ToolCall::FsOps { content, .. } => content.clone(),
         ToolCall::RunCommand { command } => command.clone(),
+        ToolCall::Plan { steps } => {
+            let sign = |step: &PlanItem| if step.done { "✓" } else { "○" };
+            let line = |step: &PlanItem| format!("{} {}", sign(step), step.text);
+            steps.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
+        ToolCall::StartAgents { agents } => {
+            let line = |helper: &Helper| format!("{}: {}", helper.name, helper.goal);
+            agents.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
         ToolCall::InspectUi { .. } | ToolCall::Reply { .. } => String::new(),
     }
 }
@@ -167,7 +179,15 @@ fn input_of(call: &ToolCall) -> String {
 fn output_of(call: &ToolCall, output: &Value) -> String {
     match (call, output) {
         // It is the answer of the run.
-        (ToolCall::Reply { .. }, _) => String::new(),
+        (ToolCall::Reply { .. } | ToolCall::Plan { .. }, _) => String::new(),
+        (ToolCall::StartAgents { .. }, Value::Array(helpers)) => {
+            let text = |it: &Value, name: &str| it[name].as_str().unwrap_or_default().to_string();
+            let line = |it: &Value| {
+                let said = [text(it, "reply"), text(it, "problem")].join(" ");
+                format!("{}: {}", text(it, "name"), said.trim())
+            };
+            helpers.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
         (_, Value::String(text)) => text.clone(),
         (_, Value::Object(fields)) => {
             let text = |name: &str| fields.get(name).and_then(Value::as_str).map(str::trim_end);

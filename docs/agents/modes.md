@@ -21,7 +21,7 @@ scheduled task and no web page can. A new conversation begins with Ask.
 What a guest, an app or a [scheduled task](../get-started/apps.md#scheduled) asks the agent is always done in
 the mode Ask, also in a conversation that has another one.
 
-Agents that the agent starts have its mode. You can give each of them another one.
+[Helpers](overview.md#helpers) that the agent starts have its mode. You can give each of them another one.
 
 ## What Auto does without asking
 
@@ -51,8 +51,8 @@ command gets [copies of these files](../how-it-works/history.md#files-that-a-com
 **What it can't:** files anywhere else, files that were too large for a copy, and whatever was sent, uploaded,
 bought or installed.
 
-Undo of everything since YOLO began works also when you have gone back to another mode, until something else
-changed after it. Then use [History](../how-it-works/history.md) step by step.
+Undo of everything since YOLO began works also when you have gone back to another mode. What you or another
+agent changed later stays, and SalmOS tells you what it could not take back because of that.
 
 YOLO ends when you clear the conversation, close its window or restart SalmOS.
 

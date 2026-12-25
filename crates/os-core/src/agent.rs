@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::mode::Mode;
-use crate::run::Outcome;
+use crate::run::{Outcome, PlanItem};
 
 /// Tier 2, intuition: what a small, fast model says about an event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,7 +80,7 @@ pub struct Earlier {
     pub outcome: Outcome,
 }
 
-/// The seven tools.
+/// The nine tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case")]
 pub enum ToolCall {
@@ -120,10 +120,30 @@ pub enum ToolCall {
         #[serde(default)]
         payload: Value,
     },
+    /// Tells the person how the agent wants to do a long job, and how far it is.
+    Plan {
+        steps: Vec<PlanItem>,
+    },
+    /// Lets helpers work at the same time, each on a part of the job. The result has their replies.
+    StartAgents {
+        agents: Vec<Helper>,
+    },
     /// Says something to the person. As the last call of an answer it ends the request.
     Reply {
         text: String,
     },
+}
+
+/// An agent that does a part of the job of another one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Helper {
+    /// A word for the person, such as `Tests`.
+    pub name: String,
+    /// All that it has to know. It sees nothing of what the other agent knows.
+    pub goal: String,
+    /// The window that it is about. Without one, that of the other agent.
+    #[serde(default)]
+    pub window_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

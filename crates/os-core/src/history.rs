@@ -63,6 +63,10 @@ pub enum ChangeKind {
     /// The person saved, tagged, imported or removed an app in the drawer. These are the texts of
     /// its file, or `None` while there is none.
     DrawerChanged { app: String, before: Option<String>, after: Option<String> },
+    /// The person took back what a run of an agent did, while later changes stayed. Going forward
+    /// over it applies `change` backward, and the other way round. `ago` is how many places earlier
+    /// in the history that change is.
+    Reverted { change: Box<ChangeKind>, ago: usize },
 }
 
 /// A file before and after a command. `None` when it did not exist.

@@ -24,6 +24,9 @@ pub struct Conversation {
     /// The number of the last event before YOLO began, also when it is over again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yolo_from: Option<u64>,
+    /// The runs that changed something since then and are forgotten by now. Their changes are not.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub yolo_runs: Vec<String>,
     /// Whether `os.undo_run` with this `conversation` can take back everything that its agents changed since then.
     #[serde(default)]
     pub can_undo_yolo: bool,
@@ -63,7 +66,8 @@ pub struct Run {
     pub used: Used,
     /// The window that asked shows the answer itself, so the agent box need not open for it.
     pub shown_in_window: bool,
-    /// Whether `os.undo_run:<id>` can take back something that it or its helpers changed.
+    /// Whether `os.undo_run:<id>` can take back something that it or its helpers changed. What
+    /// somebody else changed again since then stays.
     pub can_undo: bool,
     /// Where in the history its first and last change of texts, code or data are, for
     /// [`crate::Command::ReadChanges`].

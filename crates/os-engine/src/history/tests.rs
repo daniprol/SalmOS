@@ -44,6 +44,7 @@ impl Recorder {
         assert_eq!(self.store.changes().unwrap(), self.history.changes);
         let entry = |change: &Change| match &change.kind {
             ChangeKind::App { after, .. } => (change.label.clone(), after.model.clone()),
+            ChangeKind::Reverted { .. } => (change.label.clone(), Value::Null),
             _ => unreachable!(),
         };
         self.history.changes.iter().map(entry).collect()
@@ -128,6 +129,21 @@ fn a_result_is_part_of_its_step_also_after_a_file_was_written() {
 }
 
 #[test]
+fn a_late_result_does_not_bring_back_what_was_taken_back() {
+    let mut recorder = Recorder::new();
+    let step = recorder.record(&message(Actor::Human, "notes", "load"), 1, false, 1);
+    recorder.record(&message(Actor::Human, "todo", "add"), 2, false, 5);
+    let loaded = recorder.history.changes[0].clone();
+    let kind = ChangeKind::Reverted { change: Box::new(loaded.kind.clone()), ago: 2 };
+    let taken_back = Change { seq: 3, label: took_back_label(&loaded.label), kind, ..loaded };
+    recorder.history.push(&mut recorder.store, taken_back).unwrap();
+    recorder.record_result(&step, &message(Actor::System, "notes", "file_read"), 4, 2);
+    let expected = [("Notes: load", json!(1)), ("Notes: add", json!(5))];
+    let expected = expected.into_iter().chain([("Took back: Notes: load", Value::Null)]);
+    assert_eq!(recorder.entries(), expected.map(|(l, it)| (l.into(), it)).collect::<Vec<_>>());
+}
+
+#[test]
 fn a_long_history_forgets_whole_steps_at_its_start() {
     let mut recorder = Recorder::new();
     let add = |history: &mut History, store: &mut InMemoryEventStore, seq: u64| {
@@ -155,4 +171,7 @@ fn a_long_history_forgets_whole_steps_at_its_start() {
     assert_eq!(recorder.store.changes().unwrap(), recorder.history.changes);
     assert_eq!(recorder.history.changes[0].seq, 51);
     assert_eq!(recorder.history.changes[1].seq, 51);
+    let history = &recorder.history;
+    assert_eq!((history.after(3), history.after(51)), (0, 2));
+    assert_eq!(history.after(9999), history.position());
 }

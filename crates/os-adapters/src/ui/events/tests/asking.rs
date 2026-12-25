@@ -280,10 +280,10 @@ fn long_work_opens_in_agents() {
     person.agent_says(run("1", "", Outcome::Stopped));
     person.agent_says(run("2", "Here.", Outcome::Done));
     assert!(!person.has(STEPS), "a short one has nothing more to show");
-    person.agent_says(Run { parent: Some("2".into()), ..run("3", "", Outcome::Done) });
-    person.agent_says(run("4", "", Outcome::Done));
-    person.agent_says(run("2", "Here.", Outcome::Done));
-    assert_sent(&person.clicks(DESKTOP, STEPS), &[&shows("2")]);
+    person.agent_says(Run { parent: Some("4".into()), ..run("3", "", Outcome::Done) });
+    assert!(person.finds("Here.").is_some(), "what a helper says is not for the person");
+    person.agent_says(run("4", "There.", Outcome::Done));
+    assert_sent(&person.clicks(DESKTOP, STEPS), &[&shows("4")]);
 }
 
 #[test]

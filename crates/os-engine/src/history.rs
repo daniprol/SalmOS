@@ -5,10 +5,11 @@
 //! something new. What happens by itself never ends that undone future: see
 //! [`History::keeps_future`].
 //!
-//! This file keeps the line of changes. `travel` moves the desktop along it, and `labels` has
-//! the words that people read.
+//! This file keeps the line of changes. `travel` moves the desktop along it, `revert` finds out what
+//! can be taken back while later changes stay, and `labels` has the words that people read.
 
 mod labels;
+pub(crate) mod revert;
 #[cfg(test)]
 mod tests;
 mod travel;
@@ -20,7 +21,7 @@ use os_core::{
 };
 
 use crate::harness::agent;
-pub(crate) use labels::{closed_label, file_label, patch_label};
+pub(crate) use labels::{TOOK_BACK, closed_label, file_label, patch_label, took_back_label};
 pub(crate) use travel::{HISTORY_CHANGED, in_the_past};
 
 /// Keystrokes that are closer together than this are one change.
@@ -95,6 +96,12 @@ impl History {
         self.position
     }
 
+    /// The position before the first change that came after the event `seq`.
+    pub fn after(&self, seq: u64) -> usize {
+        let later = self.changes[..self.position].iter().position(|change| change.seq > seq);
+        later.unwrap_or(self.position)
+    }
+
     /// The changes between two positions.
     pub fn part(&self, range: Range<usize>) -> &[Change] {
         self.changes.get(range).unwrap_or_default()
@@ -128,6 +135,19 @@ impl History {
     /// Whether undo could reach something in a window with this id.
     pub fn knows_window(&self, window_id: &str) -> bool {
         self.changes.iter().any(|change| change.window_id == window_id)
+    }
+
+    /// Whether a run changed something after the event `seq`, also when that is undone now.
+    pub fn knows_run(&self, run: &str, seq: u64) -> bool {
+        self.changes.iter().any(|it| it.seq > seq && it.run.as_deref() == Some(run))
+    }
+
+    /// The run that did the latest step, if that is `seq`. An app that saves by itself after the
+    /// change of an agent goes on with it, although a timer belongs to no run.
+    fn run_of_latest(&self, seq: u64) -> Option<&str> {
+        let latest = self.changes[..self.position].last()?;
+        let is_it = latest.seq == seq && !matches!(latest.kind, ChangeKind::Reverted { .. });
+        latest.run.as_deref().filter(|_| is_it)
     }
 
     /// Adds a change. Whatever was undone can't be redone after this.
@@ -183,9 +203,7 @@ impl History {
         after: AppState,
     ) -> Result<(), OsError> {
         let window_id = &event.message.window_id;
-        let is_ours = |change: &Change| {
-            change.window_id == *window_id && matches!(change.kind, ChangeKind::App { .. })
-        };
+        let is_ours = |change: &Change| change.window_id == *window_id && is_app(&change.kind);
         let previous = self.changes[..self.position].iter().rposition(is_ours);
         let same_step = previous.filter(|index| self.changes[*index].seq == step.seq);
         let same_label = previous.filter(|index| {
@@ -200,7 +218,8 @@ impl History {
             let at_ms = if step.from_timer { self.changes[index].at_ms } else { event.at_ms };
             return self.extend(store, index, (step.seq, at_ms), after);
         }
-        if self.changes[self.position..].iter().any(|change| change.seq == step.seq) {
+        let mut undone = self.changes[self.position..].iter();
+        if undone.any(|change| change.seq == step.seq) || self.was_taken_back(step.seq) {
             return Ok(());
         }
         if step.from_timer && (previous.is_some() || self.is_in_the_past()) {
@@ -229,6 +248,16 @@ impl History {
         self.push(store, change)
     }
 
+    /// Whether a later change took back something of this step.
+    fn was_taken_back(&self, seq: u64) -> bool {
+        self.changes[..self.position].iter().enumerate().any(|(index, change)| match change.kind {
+            ChangeKind::Reverted { ago, .. } => {
+                index.checked_sub(ago).is_some_and(|index| self.changes[index].seq == seq)
+            }
+            _ => false,
+        })
+    }
+
     /// Makes the change at `index` end in the state `after`.
     fn extend(
         &mut self,
@@ -238,8 +267,14 @@ impl History {
         after: AppState,
     ) -> Result<(), OsError> {
         let change = &mut self.changes[index];
-        if let ChangeKind::App { after: end, .. } = &mut change.kind {
-            *end = after;
+        match &mut change.kind {
+            ChangeKind::App { after: end, .. } => *end = after,
+            ChangeKind::Reverted { change, .. } => {
+                if let ChangeKind::App { before: end, .. } = &mut **change {
+                    *end = after;
+                }
+            }
+            _ => {}
         }
         (change.seq, change.at_ms) = (seq, at_ms);
         self.version += 1;
@@ -250,6 +285,15 @@ impl History {
     fn save_from(&self, store: &mut dyn EventStore, index: usize) -> Result<(), OsError> {
         store.truncate_changes(index)?;
         self.changes[index..].iter().try_for_each(|change| store.push_change(change))
+    }
+}
+
+/// Whether it is about the model or the code of an app, forward or back.
+fn is_app(kind: &ChangeKind) -> bool {
+    match kind {
+        ChangeKind::App { .. } => true,
+        ChangeKind::Reverted { change, .. } => is_app(change),
+        _ => false,
     }
 }
 

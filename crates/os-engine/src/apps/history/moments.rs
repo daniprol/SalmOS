@@ -3,6 +3,7 @@
 use os_core::{Actor, SystemInfo};
 
 use crate::apps::widgets::shorten;
+use crate::history::TOOK_BACK;
 
 const YOU: &str = "You";
 
@@ -79,7 +80,8 @@ pub fn moments(system: &SystemInfo) -> Vec<Moment> {
         position += step.len();
         let mut label = step[0].label.clone();
         for also in &step[1..] {
-            let mut letters = also.label.chars();
+            // Once is enough for a step that takes back several changes.
+            let mut letters = also.label.strip_prefix(TOOK_BACK).unwrap_or(&also.label).chars();
             let first = letters.next().map(|letter| letter.to_ascii_lowercase());
             label.extend([", "]);
             label.extend(first.into_iter().chain(letters));
