@@ -7,13 +7,13 @@ use super::{BAR_ID, DESKTOP_ID};
 use crate::harness::AGENT_NAME;
 use crate::permissions::HINT_NAME;
 
-const DEFAULT_AREA: Rect = Rect { x: 0, y: 0, w: 640, h: 370 };
-const DEFAULT_SIZE: (i32, i32) = (300, 220);
-const MIN_SIZE: (i32, i32) = (120, 80);
+const DEFAULT_AREA: Rect = Rect { x: 0, y: 0, w: 1280, h: 684 };
+const DEFAULT_SIZE: (i32, i32) = (480, 340);
+const MIN_SIZE: (i32, i32) = (200, 120);
 /// How much of a title bar always stays on the screen, so that it can be dragged back.
-const REACHABLE: (i32, i32) = (40, 16);
+const REACHABLE: (i32, i32) = (72, 28);
 /// The first window opens here in the area for windows, so that the desktop icons at the left stay visible.
-const FIRST_PLACE: (i32, i32) = (96, 12);
+const FIRST_PLACE: (i32, i32) = (116, 20);
 /// New windows open in one of this many steps from the first place to the bottom right corner.
 const STEPS: i32 = 8;
 /// Names that no window can have, because they mean something else as a window or as an actor.

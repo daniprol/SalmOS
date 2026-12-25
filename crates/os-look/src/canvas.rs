@@ -1,5 +1,7 @@
 //! Paper to draw on: shapes, letters and pictures in logical pixels, on top of `vello_cpu`.
 
+use std::sync::Arc;
+
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{
     Affine, BezPath, Cap, Join, Point, Rect as KRect, RoundedRect, RoundedRectRadii, Shape, Stroke,
@@ -194,6 +196,24 @@ impl Canvas {
         }
     }
 
+    /// Diagonal stripes, as on a barrier. They go from the lower left to the upper right.
+    pub fn stripes(&mut self, r: Rect, width: f32, paper: Rgba, ink: Rgba) {
+        self.rect(r, paper);
+        self.clip(r, [0.; 4]);
+        let mut x = r.x - r.h;
+        while x < r.right() {
+            let mut stripe = BezPath::new();
+            stripe.move_to((0., r.h as f64));
+            stripe.line_to((r.h as f64, 0.));
+            stripe.line_to(((r.h + width) as f64, 0.));
+            stripe.line_to((width as f64, r.h as f64));
+            stripe.close_path();
+            self.path(&stripe, x, r.y, 1., &ink.into());
+            x += width * 2.;
+        }
+        self.unclip();
+    }
+
     /// Screentone: dots on a lattice turned by 45 degrees.
     pub fn dots(&mut self, r: Rect, radii: Radii, ink: Rgba, step: f32, size: f32) {
         self.clip(r, radii);
@@ -373,15 +393,17 @@ impl Canvas {
 
     /// Pixels at a whole number of screen pixels each.
     pub fn picture(&mut self, r: Rect, w: u16, h: u16, rgba: &[u8], smooth: bool) {
-        let pm = Pixmap::from_parts(
-            rgba.to_vec(),
-            w,
-            h,
-            PixelMetadata::new(ImageAlphaType::Alpha, true),
-        );
+        let metadata = PixelMetadata::new(ImageAlphaType::Alpha, true);
+        let picture = Pixmap::from_parts(rgba.to_vec(), w, h, metadata);
+        self.stamp(r, &Arc::new(picture), smooth);
+    }
+
+    /// Something that was drawn before.
+    pub fn stamp(&mut self, r: Rect, picture: &Arc<Pixmap>, smooth: bool) {
+        let (w, h) = (picture.width(), picture.height());
         let k = self.snap(r);
         self.ctx.set_paint(Image {
-            image: ImageSource::Pixmap(std::sync::Arc::new(pm)),
+            image: ImageSource::Pixmap(picture.clone()),
             sampler: ImageSampler {
                 quality: if smooth { ImageQuality::Medium } else { ImageQuality::Low },
                 ..Default::default()

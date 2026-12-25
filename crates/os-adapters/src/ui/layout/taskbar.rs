@@ -16,8 +16,6 @@ use crate::ui::view_state::{DESKTOP, ViewState};
 
 /// What opens the agent box.
 pub const ASK_KEY: &str = if cfg!(target_os = "macos") { "Cmd K" } else { "Ctrl K" };
-/// The id of the menu at the start of the bar.
-pub const START: &str = "salmos";
 /// On a screen that is narrower than this, there is no clock and no key on the Ask button.
 const NARROW: i32 = 640;
 /// A window on the bar is never narrower than this. It is only a picture then.
@@ -83,7 +81,7 @@ pub fn taskbar<'a>(
     if let Some(menu) = first {
         let label = if is_wide { label_of(menu) } else { "" };
         let w = px(theme.start_w(label));
-        placer.place(menu, Rect::new(left, inner.y, w, inner.h), inside);
+        placer.add(menu, Rect::new(left, inner.y, w, inner.h), inside, Parts::Start);
         left += w + px(theme.start_gap());
     }
     for child in others.iter().rev() {
@@ -105,11 +103,16 @@ pub fn taskbar<'a>(
         placer.place(child, Rect::new(right, inner.y + centered(inner.h, h), w, h), inside);
         right -= if is_tool { 0 } else { 8 };
     }
-    // In themes with a dock the windows are there.
+    let row = Rect::new(left, inner.y, right - 8 - left, inner.h);
     if theme.bar_style != Bar::Dock {
-        let row = Rect::new(left, inner.y, right - 8 - left, inner.h);
         let row = Rect::from(theme.task_box(row.into()));
         place_windows(&mut placer, &windows, row, inside);
+    } else if let Some(front) = windows.iter().find(|it| is_active(it)) {
+        // In themes with a dock the windows are there. Only the name of the front one is here.
+        let mut name = Placer::new(theme, view);
+        let node = UiNode::text(label_of(front), TextStyle::Normal);
+        name.add(&node, row, inside, Parts::Front);
+        placed.extend(name.placed.into_iter().map(|it| owned(it, "")));
     }
     placed.extend(placer.placed);
     placed
@@ -167,6 +170,10 @@ pub fn dock<'a>(
         placer.add(item, dock_item(ground, index).into(), inside, Parts::Dock);
     }
     placer.placed
+}
+
+fn is_active(button: &UiNode) -> bool {
+    matches!(button, UiNode::Button { active: true, .. })
 }
 
 fn icon_of(node: &UiNode) -> Option<IconName> {

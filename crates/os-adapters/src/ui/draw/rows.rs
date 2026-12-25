@@ -1,0 +1,127 @@
+//! Lists and tables.
+
+use os_core::{IconName, UiNode};
+use os_look::canvas::rect;
+use os_look::icons;
+use os_look::skin::Rgba;
+use os_look::widgets::SMALL_ICON;
+
+use super::Painter;
+use crate::ui::icons::picture;
+use crate::ui::layout::rows::CELL_MARGIN;
+use crate::ui::layout::{Placed, RowsPart, Surface};
+use crate::ui::rect::Rect;
+
+impl Painter<'_> {
+    pub(super) fn list(
+        &mut self,
+        placed: &Placed,
+        part: &RowsPart,
+        items: &[String],
+        icons: &[IconName],
+        selected: Option<usize>,
+    ) {
+        self.rows_ground(placed, part, items.len());
+        self.rows(placed, part, icons, selected, |index, _| {
+            items.get(index).map_or("", String::as_str)
+        });
+    }
+
+    pub(super) fn table(&mut self, placed: &Placed, part: &RowsPart) {
+        let UiNode::Table { headers, rows, icons, selected_index, .. } = &*placed.node else {
+            return;
+        };
+        self.rows_ground(placed, part, rows.len());
+        if part.header.h > 0 {
+            self.header(part, headers);
+        }
+        self.rows(placed, part, icons, *selected_index, |row, column| {
+            rows.get(row).and_then(|row| row.get(column)).map_or("", String::as_str)
+        });
+    }
+
+    /// The box around the rows. Those that go from edge to edge of a window have none.
+    fn rows_ground(&mut self, placed: &Placed, part: &RowsPart, count: usize) {
+        match placed.surface {
+            Surface::Page => {}
+            Surface::Side => {
+                let row_h = part.rows.first().map_or(0, |(_, row)| row.h);
+                self.ui.side_card(placed.rect.into(), (count as i32 * row_h) as f32);
+            }
+            _ => {
+                self.ui.c.skin(placed.rect.into(), &self.ui.t.list);
+                if self.is_focused(placed) && !self.ui.t.is_classic() {
+                    self.ui.focus(placed.rect.into(), self.ui.t.list.radius[0]);
+                }
+            }
+        }
+    }
+
+    fn header(&mut self, part: &RowsPart, titles: &[String]) {
+        let count = part.columns.len();
+        let mut left = part.header.x;
+        let cells = part.columns.iter().enumerate().map(|(column, (x, w))| {
+            // The first one is above the pictures too, and the last one goes to the edge.
+            let is_last = column + 1 == count;
+            let right = if is_last { part.header.right() } else { x + w };
+            let cell_w = right - left;
+            left = right;
+            let align = if is_last && part.last_is_right { 1.0 } else { 0.0 };
+            (titles.get(column).map_or("", String::as_str), cell_w as f32, align)
+        });
+        let cells: Vec<_> = cells.collect();
+        self.ui.head(part.header.into(), &cells);
+    }
+
+    /// `text_of` gives the text by row and column.
+    fn rows<'t>(
+        &mut self,
+        placed: &Placed,
+        part: &RowsPart,
+        pictures: &[IconName],
+        selected: Option<usize>,
+        text_of: impl Fn(usize, usize) -> &'t str,
+    ) {
+        let theme = self.ui.t;
+        let at_side = placed.surface == Surface::Side;
+        let is_table = matches!(&*placed.node, UiNode::Table { .. });
+        self.ui.c.clip(part.view.into(), [0.0; 4]);
+        for (index, row) in &part.rows {
+            let is_selected = selected == Some(*index);
+            let is_hovered = self.is_hovered(placed) && self.view.hovered_item == Some(*index);
+            if is_table && !is_selected {
+                self.ui.row_line((*row).into(), *index);
+            }
+            let ink = self.ui.row((*row).into(), at_side, is_selected, is_hovered);
+            if is_selected && self.is_focused(placed) && theme.is_classic() {
+                self.ui.focus(row.inset(-3).into(), 0.0);
+            }
+            if let Some(icon) = pictures.get(*index) {
+                self.row_picture(*row, *icon, ink);
+            }
+            for (column, (x, w)) in part.columns.iter().enumerate() {
+                let cell = Rect::new(x + CELL_MARGIN, row.y, w - CELL_MARGIN * 2, row.h);
+                let is_last = column > 0 && column + 1 == part.columns.len();
+                let align = if is_last && part.last_is_right { 1.0 } else { 0.0 };
+                let is_detail = column > 0 && !pictures.is_empty() && !is_selected;
+                let ink = if is_detail { theme.dim } else { ink };
+                self.ui.c.label_cut(cell.into(), text_of(*index, column), theme.body, ink, align);
+            }
+        }
+        self.ui.c.unclip();
+        if let Some(scroll) = &part.scroll {
+            self.scrollbar(scroll);
+        }
+    }
+
+    fn row_picture(&mut self, row: Rect, icon: IconName, ink: Rgba) {
+        let x = (row.x + CELL_MARGIN) as f32;
+        let y = (row.y as f32 + (row.h as f32 - SMALL_ICON) / 2.0).round();
+        let name = picture(icon);
+        if icons::is_picture(name) {
+            icons::picture(self.ui.c, self.ui.t, name, x, y, SMALL_ICON);
+        } else {
+            self.ui.icon(name, rect(x, y, SMALL_ICON, SMALL_ICON), ink);
+        }
+    }
+}

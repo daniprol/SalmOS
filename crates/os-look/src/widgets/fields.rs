@@ -8,41 +8,24 @@ use crate::skin::*;
 use crate::theme::*;
 
 impl Ui<'_> {
-    pub fn field(&mut self, r: Rect, text: &str, hint: &str, focused: bool) {
-        let t = self.t;
-        let s = t.field.get(if focused { State::On } else { State::Normal }).clone();
-        self.c.skin(r, &s);
-        if focused && t.family == Family::Contrast {
-            self.focus(r, 4.)
-        }
-        let q = rect(r.x + t.field_pad + s.border.0.min(1.), r.y, r.w - t.field_pad * 2., r.h);
-        let end = if text.is_empty() {
-            if focused {
-                let e = q.x - 1.;
-                self.c.label_cut(rect(q.x + 4., q.y, q.w - 4., q.h), hint, t.body, t.dim, 0.);
-                e
-            } else {
-                self.c.label_cut(q, hint, t.body, t.dim, 0.);
-                q.x
-            }
-        } else {
-            self.c.label_cut(q, text, t.body, s.ink, 0.);
-            q.x + self.c.measure(text, t.body).min(q.w)
-        };
-        if focused {
-            self.caret(end + 1., r)
+    /// The box of an input. Its text comes on top.
+    pub fn field(&mut self, r: Rect, focused: bool) {
+        let state = if focused { State::On } else { State::Normal };
+        self.c.skin(r, self.t.field.get(state));
+        if focused && self.is(Family::Contrast) {
+            self.focus(r, 4.);
         }
     }
 
-    pub fn caret(&mut self, x: f32, line: Rect) {
-        let h = (self.t.body.size * 1.25).round();
-        let w = if self.t.stroke > 2. { 2. } else { 1. };
-        let col = if self.t.arrows || self.is(Family::Mac) || self.is(Family::Breeze) {
-            self.t.text
+    /// `r` is one pixel wide. Themes with thick lines have a thicker caret.
+    pub fn caret(&mut self, r: Rect) {
+        let t = self.t;
+        let color = if t.is_classic() || matches!(t.family, Family::Mac | Family::Breeze) {
+            t.text
         } else {
-            self.t.accent
+            t.accent
         };
-        self.c.rect(rect(x.round(), (line.y + (line.h - h) / 2.).round(), w, h), col)
+        self.c.rect(rect(r.x, r.y, t.line_w(), r.h), color);
     }
 
     pub fn select(&mut self, r: Rect, value: &str, open: bool) {

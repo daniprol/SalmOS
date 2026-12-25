@@ -53,7 +53,7 @@ impl Lettering {
     }
 
     /// The width of the lines in an editor that is `width` pixels wide and does not scroll.
-    fn text_width(&self, width: i32) -> i32 {
+    pub fn text_width(&self, width: i32) -> i32 {
         width - self.inset.0 * 2 - 1
     }
 }

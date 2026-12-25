@@ -8,7 +8,6 @@
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`ports`]: the traits that connect the engine to the outside world.
-//! 8. [`theme`]: how a desktop looks.
 
 pub mod agent;
 pub mod app;

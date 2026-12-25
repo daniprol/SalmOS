@@ -1,7 +1,7 @@
 //! Moving, resizing, closing, minimizing and zooming windows with the mouse.
 
 use os_core::Message;
-use os_core::theme::WindowAction;
+use os_look::widgets::Act;
 use serde_json::json;
 
 use super::follow::{Dropped, place};
@@ -11,9 +11,9 @@ use crate::ui::hit::Hit;
 use crate::ui::rect::Rect;
 
 /// Windows can't be made smaller. The same as in the engine.
-const MIN_WINDOW: (i32, i32) = (120, 80);
+const MIN_WINDOW: (i32, i32) = (200, 120);
 /// How much of a window stays above the taskbar, so that it can be dragged back.
-const TITLE_LEFT: i32 = 16;
+const TITLE_LEFT: i32 = 28;
 
 impl Controller {
     pub(super) fn grab_window(&mut self, id: String, resize: bool, scene: Scene) {
@@ -27,12 +27,12 @@ impl Controller {
     pub(super) fn press_title_button(&mut self, button: Hit, now_ms: u64) -> Option<Message> {
         let Hit::TitleButton { window, action } = button else { return None };
         let msg_type = match action {
-            WindowAction::Close => "os.close",
-            WindowAction::Minimize => "os.minimize",
-            WindowAction::Zoom => "os.zoom",
+            Act::Close => "os.close",
+            Act::Minimize => "os.minimize",
+            Act::Zoom => "os.zoom",
         };
         let message = os_message(&window, msg_type, json!({}));
-        if action == WindowAction::Minimize {
+        if action == Act::Minimize {
             self.minimized.insert(window, now_ms);
         }
         Some(message)

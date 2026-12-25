@@ -1,0 +1,316 @@
+//! Boxes in, pixels out. The look of every widget is in `os_look`; here is what it shows, and in
+//! which state.
+//!
+//! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
+//! - [`words`]: texts and links.
+//! - [`controls`], [`inputs`], [`rows`], [`terminal`]: what a person uses.
+//! - [`bar`], [`agent_box`]: what only the OS shows.
+//! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
+
+mod agent_box;
+mod bar;
+mod containers;
+mod controls;
+mod inputs;
+mod overlay;
+mod rows;
+mod terminal;
+mod window;
+mod words;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+pub use controls::progress_share;
+use os_core::{Desktop, IconName, OsError, UiNode};
+use os_look::skin::{BLACK, Rgba};
+use os_look::theme::{State, Wall};
+use os_look::widgets::preview;
+use os_look::{Canvas, Theme, Ui};
+use vello_cpu::Pixmap;
+
+use super::layout::{
+    ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, Strip, Surface, layout_desktop,
+};
+use super::rect::Rect;
+use super::themes::Themes;
+use super::view_state::{DESKTOP, ViewState, WidgetKey};
+
+/// Paper as large as the screen, and the pictures on it that stay the same.
+pub struct Sheet {
+    pub canvas: Canvas,
+    wall: Option<(Wall, Arc<Pixmap>)>,
+    /// By theme and width.
+    previews: HashMap<(String, i32), Arc<Pixmap>>,
+}
+
+impl Sheet {
+    /// `width` by `height` logical pixels, with `scale` screen pixels for each.
+    pub fn new(width: i32, height: i32, scale: u32) -> Self {
+        let canvas = Canvas::new(width as f32, height as f32, scale as f32);
+        Sheet { canvas, wall: None, previews: HashMap::new() }
+    }
+
+    pub fn size(&self) -> (i32, i32) {
+        (self.canvas.w as i32, self.canvas.h as i32)
+    }
+
+    /// Red, green, blue and alpha of every screen pixel, row by row. Nothing is transparent.
+    pub fn pixels(&self) -> &[u8] {
+        self.canvas.pix.data_as_u8_slice()
+    }
+
+    /// The width in screen pixels.
+    pub fn row(&self) -> usize {
+        usize::from(self.canvas.pix.width())
+    }
+
+    pub fn to_png(&self) -> Result<Vec<u8>, OsError> {
+        let colors: Vec<u8> = self.pixels().chunks_exact(4).flat_map(|it| [it[0], it[1], it[2]]).collect();
+        let mut file = Vec::new();
+        let (width, height) = (self.canvas.pix.width(), self.canvas.pix.height());
+        let mut encoder = png::Encoder::new(&mut file, width.into(), height.into());
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder
+            .write_header()
+            .and_then(|mut writer| writer.write_image_data(&colors))
+            .map_err(|error| OsError::Screen(error.to_string()))?;
+        Ok(file)
+    }
+
+    fn wallpaper(&mut self, theme: &Theme) {
+        let Canvas { w, h, scale, .. } = self.canvas;
+        let known = self.wall.take().filter(|(wall, _)| *wall == theme.wall);
+        let (_, picture) = self.wall.insert(known.unwrap_or_else(|| {
+            let mut canvas = Canvas::new(w, h, scale);
+            canvas.begin();
+            Ui { c: &mut canvas, t: theme, front: true }.wallpaper();
+            canvas.finish();
+            (theme.wall, Arc::new(canvas.pix))
+        }));
+        self.canvas.stamp(os_look::canvas::rect(0.0, 0.0, w, h), picture, false);
+    }
+
+    fn add_previews(&mut self, layout: &ScreenLayout, themes: &Themes) {
+        for placed in layout.windows.iter().flatten() {
+            let UiNode::Preview { theme, .. } = &*placed.node else { continue };
+            let Some(other) = themes.get(theme) else { continue };
+            let (picture, _) = super::layout::preview::preview_parts(placed.rect);
+            let key = (theme.clone(), picture.w);
+            let scale = self.canvas.scale;
+            let draw = || preview(other, picture.w as f32, picture.h as f32, scale);
+            self.previews.entry(key).or_insert_with(draw);
+        }
+    }
+}
+
+/// Draws a desktop from scratch, over everything that is on the sheet.
+pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut Sheet) {
+    let theme = themes.find(&desktop.theme);
+    let (width, height) = sheet.size();
+    let layout = layout_desktop(desktop, theme, view, width, height);
+    sheet.add_previews(&layout, themes);
+    sheet.canvas.begin();
+    sheet.wallpaper(theme);
+    let Sheet { canvas, previews, .. } = sheet;
+    let mut painter = Painter { ui: Ui { c: canvas, t: theme, front: true }, view, previews };
+    painter.layout(&layout);
+    sheet.canvas.finish();
+}
+
+/// What every function here needs: the paper, the theme, and what the person does.
+struct Painter<'a> {
+    ui: Ui<'a>,
+    view: &'a ViewState,
+    previews: &'a HashMap<(String, i32), Arc<Pixmap>>,
+}
+
+impl Painter<'_> {
+    fn layout(&mut self, layout: &ScreenLayout) {
+        self.boxes(&layout.icons);
+        for boxes in &layout.windows {
+            let Some(frame) = boxes.first() else { continue };
+            if matches!(&*frame.node, UiNode::Window { modal: true, .. }) {
+                self.dim(layout);
+            }
+            self.ui.front = layout.focused == Some(frame.window);
+            self.window(boxes, layout.icon_of(frame.window));
+            self.agent_marks(layout, frame);
+        }
+        self.ui.front = true;
+        if let Some(suggestion) = layout.suggestion.first() {
+            self.suggestion_ground(suggestion.rect);
+            self.boxes(&layout.suggestion);
+        }
+        self.boxes(&layout.bar);
+        self.boxes(&layout.dock);
+        self.boxes(&layout.agent_box);
+        if !layout.permission.is_empty() {
+            self.dim(layout);
+            let view = with_answer_focused(self.view, layout);
+            let Painter { ui, previews, .. } = self;
+            let ui = Ui { c: &mut *ui.c, t: ui.t, front: true };
+            let mut painter = Painter { ui, view: &view, previews };
+            painter.window(&layout.permission, IconName::Agent);
+            painter.hazard_band(&layout.permission);
+        }
+        if let Some(popup) = &layout.popup {
+            self.popup(popup);
+        }
+        if let Some(tooltip) = &layout.tooltip {
+            self.ui.tip(tooltip.rect.into(), &tooltip.text);
+        }
+    }
+
+    /// What is behind can't be used now.
+    fn dim(&mut self, layout: &ScreenLayout) {
+        let screen = Rect::new(0, 0, layout.width, layout.height);
+        self.ui.c.rect(screen.into(), BLACK.a(28));
+    }
+
+    fn boxes(&mut self, boxes: &[Placed]) {
+        for placed in boxes {
+            // Shadows and rings go a little beyond the box.
+            let around = placed.rect.inset(-6);
+            let shown = around.intersect(placed.clip);
+            if shown.w == 0 || shown.h == 0 {
+                continue;
+            }
+            let is_cut = shown != around;
+            if is_cut {
+                self.ui.c.clip(placed.clip.into(), [0.0; 4]);
+            }
+            self.widget(placed);
+            if let (Some(id), Some(pointed)) = (placed.id(), &self.view.pointed)
+                && pointed.is(placed.window, id)
+            {
+                let ring = placed.rect.inset(-3).into();
+                self.ui.c.dashed(ring, 6.0, 2.0, [6.0, 4.0], self.ui.t.agent);
+            }
+            if is_cut {
+                self.ui.c.unclip();
+            }
+        }
+    }
+
+    fn widget(&mut self, placed: &Placed) {
+        match (&*placed.node, &placed.parts) {
+            (_, Parts::MenuBar) => self.bar_ground(placed),
+            (_, Parts::Page) => self.ui.page(placed.rect.into()),
+            (UiNode::Row { .. }, Parts::Strip(Strip::Tools)) => self.ui.toolbar(placed.rect.into()),
+            (UiNode::Row { .. }, Parts::Dock) => self.ui.dock(placed.rect.into()),
+            (node, Parts::Dock) => self.dock_icon(placed, node),
+            (UiNode::Menu { label, .. }, Parts::Start) => self.start(placed, label),
+            (UiNode::Text { content, .. }, Parts::Strip(_)) => self.status(placed, content),
+            (UiNode::Text { content, .. }, Parts::Front) => self.front_title(placed, content),
+            (UiNode::SplitPane { .. }, parts) => self.split_pane(placed, parts),
+            (UiNode::Group { label, .. }, _) => self.ui.group(placed.rect.into(), label),
+            (UiNode::Scroll { .. }, Parts::Scroll(area)) => self.scroll(placed, area),
+            (UiNode::Tabs { labels, selected_index, .. }, Parts::Options(boxes)) => {
+                self.tabs(placed, boxes, labels, *selected_index);
+            }
+            (UiNode::Column { .. }, Parts::AgentBox(part)) => self.agent_box(placed, part),
+
+            (UiNode::Text { content, style, .. }, Parts::Fragments(pieces)) => {
+                self.fragments(placed, pieces, content, *style);
+            }
+            (UiNode::Text { content, style, align }, Parts::Lines(lines)) => {
+                self.text(placed, lines, content, *style, *align);
+            }
+            (UiNode::Link { label, style, .. }, Parts::Fragments(pieces)) => {
+                self.link(placed, pieces, label, *style);
+            }
+            (UiNode::Icon { name, label, .. }, _) => self.icon(placed, *name, label),
+            (UiNode::Progress { value, max }, _) => {
+                self.ui.progress(placed.rect.into(), progress_share(*value, *max));
+            }
+            (UiNode::Separator, _) => {
+                let line = placed.rect;
+                self.ui.rule(line.x as f32, (line.y + line.h / 2) as f32, line.w as f32);
+            }
+            (UiNode::BitmapBox { w, pixels, .. }, _) => self.bitmap(placed.rect, *w, pixels),
+            (UiNode::Preview { theme, label, selected, .. }, _) => {
+                self.preview(placed, theme, label, *selected);
+            }
+
+            (UiNode::Button { .. }, _) if placed.window == DESKTOP => self.box_button(placed),
+            (UiNode::Button { .. }, _) if placed.window.is_empty() => self.bar_button(placed),
+            (UiNode::Button { .. }, _) => self.button(placed),
+            (UiNode::Checkbox { label, checked, .. }, _) => {
+                self.checkbox(placed, label, *checked);
+            }
+            (UiNode::Radio { options, selected_index, .. }, Parts::Options(boxes)) => {
+                self.radio(placed, boxes, options, *selected_index);
+            }
+            (UiNode::Select { options, selected_index, .. }, _) => {
+                let chosen = options.get(*selected_index).map_or("", String::as_str);
+                self.select(placed, chosen);
+            }
+            (UiNode::Slider { .. }, Parts::Slider(part)) => self.slider(placed, part),
+            (UiNode::Menu { label, .. }, _) => self.menu(placed, label),
+            (UiNode::Input { placeholder, plain, .. }, Parts::TextArea(area)) => {
+                self.input(placed, area, placeholder, *plain);
+            }
+            (UiNode::List { items, icons, selected_index, .. }, Parts::Rows(part)) => {
+                self.list(placed, part, items, icons, *selected_index);
+            }
+            (UiNode::Table { .. }, Parts::Rows(part)) => self.table(placed, part),
+            (UiNode::Terminal { .. }, Parts::Terminal(part)) => self.terminal(placed, part),
+            _ => {}
+        }
+    }
+
+    fn is_focused(&self, placed: &Placed) -> bool {
+        placed.id().is_some_and(|id| self.view.is_focused(placed.window, id))
+    }
+
+    fn is_hovered(&self, placed: &Placed) -> bool {
+        placed.id().is_some_and(|id| self.view.is_hovered(placed.window, id))
+    }
+
+    fn is_open(&self, placed: &Placed) -> bool {
+        placed.id().is_some_and(|id| self.view.is_open(placed.window, id))
+    }
+
+    fn state(&self, placed: &Placed, disabled: bool, active: bool) -> State {
+        let is_pressed = placed.id().is_some_and(|id| self.view.is_pressed(placed.window, id));
+        match () {
+            _ if disabled => State::Off,
+            _ if is_pressed => State::Down,
+            _ if active => State::On,
+            _ if self.is_hovered(placed) => State::Hover,
+            _ => State::Normal,
+        }
+    }
+
+    /// The color of plain text on a surface.
+    fn ink(&self, placed: &Placed) -> Rgba {
+        let theme = self.ui.t;
+        match placed.surface {
+            Surface::Desktop => theme.desk_text,
+            Surface::MenuBar => theme.bar.ink,
+            _ if placed.window == DESKTOP => theme.agent_box.ink,
+            _ => theme.text,
+        }
+    }
+
+    fn dim_ink(&self, placed: &Placed) -> Rgba {
+        match placed.surface {
+            Surface::Side => self.ui.t.side_ink(),
+            Surface::MenuBar | Surface::Desktop => self.ink(placed),
+            _ => self.ui.t.dim,
+        }
+    }
+}
+
+/// While a question is open, the keyboard is on one of its answers: on Deny, until the person
+/// moves it.
+fn with_answer_focused(view: &ViewState, layout: &ScreenLayout) -> ViewState {
+    let question = layout.permission.first().map_or("", |frame| frame.window);
+    let mut view = view.clone();
+    if !view.is_focused(question, ALLOW) && !view.is_focused(question, ALWAYS) {
+        view.focus = Some(WidgetKey::new(question, DENY));
+    }
+    view
+}

@@ -18,7 +18,7 @@ use serde_json::json;
 use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
-pub const DESKTOP_SIZE: (i32, i32) = (640, 400);
+pub const DESKTOP_SIZE: (i32, i32) = (1280, 720);
 
 /// The note that the first start shows, and where it goes in the workspace.
 const WELCOME: &str = include_str!("welcome.txt");

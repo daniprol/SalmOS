@@ -1,15 +1,13 @@
-//! How large a logical pixel is, and the way from the canvas to the screen.
+//! How large a logical pixel is, and the way from the sheet to the screen.
 
-use crate::ui::Canvas;
-
-/// On a screen with this many rows, a logical pixel is one real pixel. A 1080p screen has twice
-/// as many, and a 4K screen four times.
-const ROWS_PER_SCALE: u32 = 540;
+/// The least number of rows that the desktop needs. A logical pixel is two real ones on a screen
+/// with twice as many rows, such as 2560 by 1440, and three on a 4K screen.
+const ROWS_PER_SCALE: u32 = 720;
 const MAX_SCALE: u32 = 8;
 
 /// How many real pixels wide a logical pixel is. `monitor` is its width and height, when known.
 pub fn choose_scale(wanted: Option<u32>, monitor: Option<(u32, u32)>) -> u32 {
-    let suitable = || monitor.map_or(2, |(width, height)| width.min(height) / ROWS_PER_SCALE);
+    let suitable = || monitor.map_or(1, |(width, height)| width.min(height) / ROWS_PER_SCALE);
     wanted.unwrap_or_else(suitable).clamp(1, MAX_SCALE)
 }
 
@@ -24,14 +22,14 @@ pub fn window_size(least: (u32, u32), scale: u32, monitor: Option<(u32, u32)>) -
     (length(least.0, monitor.map(|it| it.0)), length(least.1, monitor.map(|it| it.1)))
 }
 
-/// Copies the canvas to the screen. `target` has rows of `width` real pixels. When the window is
-/// not a whole number of logical pixels large, the canvas is a little larger, and what does not
-/// fit is cut off.
-pub fn present(canvas: &Canvas, target: &mut [u32], width: usize) {
-    let canvas_width = (canvas.width * canvas.scale).max(1) as usize;
-    let copied = canvas_width.min(width);
-    for (row, target) in canvas.pixels.chunks_exact(canvas_width).zip(target.chunks_mut(width)) {
-        target[..copied].copy_from_slice(&row[..copied]);
+/// Copies the picture, whose rows have `row` pixels of four bytes, to the screen. `target` has
+/// rows of `width` real pixels. When the window is not a whole number of logical pixels large, the
+/// picture is a little larger, and what does not fit is cut off.
+pub fn present(picture: &[u8], row: usize, target: &mut [u32], width: usize) {
+    for (row, target) in picture.chunks_exact(row.max(1) * 4).zip(target.chunks_mut(width)) {
+        for (color, target) in row.chunks_exact(4).zip(target) {
+            *target = u32::from_be_bytes([0, color[0], color[1], color[2]]);
+        }
     }
 }
 
@@ -43,10 +41,10 @@ mod tests {
     fn the_scale_suits_the_screen_unless_somebody_chose_one() {
         let suited = |width, height| choose_scale(None, Some((width, height)));
         assert_eq!(suited(1366, 768), 1);
-        assert_eq!(suited(1920, 1080), 2);
-        assert_eq!(suited(1080, 1920), 2);
-        assert_eq!(suited(3840, 2160), 4);
-        assert_eq!(choose_scale(None, None), 2);
+        assert_eq!(suited(1920, 1080), 1);
+        assert_eq!(suited(1440, 2560), 2);
+        assert_eq!(suited(3840, 2160), 3);
+        assert_eq!(choose_scale(None, None), 1);
         assert_eq!(choose_scale(Some(3), Some((1920, 1080))), 3);
         assert_eq!(choose_scale(Some(0), None), 1);
     }
@@ -64,10 +62,9 @@ mod tests {
 
     #[test]
     fn what_does_not_fit_is_cut_off() {
-        let mut canvas = Canvas::with_scale(1, 1, 2);
-        canvas.pixels = vec![1, 2, 3, 4];
+        let picture: Vec<u8> = (1..=4).flat_map(|red| [red, 0, 9, 255]).collect();
         let mut target = vec![0; 2];
-        present(&canvas, &mut target, 1);
-        assert_eq!(target, [1, 3]);
+        present(&picture, 2, &mut target, 1);
+        assert_eq!(target, [0x01_0009, 0x03_0009]);
     }
 }

@@ -123,6 +123,18 @@ impl Ui<'_> {
         }
     }
 
+    /// The ground of what went wrong. Returns the color for its text.
+    pub fn problem(&mut self, r: Rect) -> Rgba {
+        let t = self.t;
+        let (paper, ink) = match t.family {
+            Family::Contrast => (BLACK, t.warn),
+            _ => (t.warn.mix(WHITE, 0.9), t.warn.mix(BLACK, 0.35)),
+        };
+        let radius = t.button.normal.radius[0].min(8.);
+        self.c.skin(r, &skin(paper, ink).round(radius).line(t.line_w(), t.warn.mix(paper, 0.4)));
+        ink
+    }
+
     pub fn tip(&mut self, r: Rect, text: &str) {
         self.c.skin(r, &self.t.tip);
         self.c.label(r, text, self.t.small, self.t.tip.ink, 0.5);

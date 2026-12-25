@@ -1,0 +1,72 @@
+//! The grounds of widgets that hold others. Their children are drawn afterwards, on top.
+
+use os_look::canvas::rect;
+use os_look::skin::Skin;
+
+use super::Painter;
+use crate::ui::layout::{Parts, Placed, ScrollArea, Surface};
+use crate::ui::rect::Rect;
+
+impl Painter<'_> {
+    pub(super) fn split_pane(&mut self, placed: &Placed, parts: &Parts) {
+        match parts {
+            Parts::Side(side) => self.ui.side((*side).into()),
+            Parts::Divider(line) => {
+                self.ui.stand(line.x as f32, placed.rect.y as f32, placed.rect.h as f32);
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn tabs(&mut self, placed: &Placed, boxes: &[Rect], labels: &[String], on: usize) {
+        let boxes: Vec<_> = boxes.iter().map(|tab| (*tab).into()).collect();
+        self.ui.tabs(placed.rect.into(), &boxes, labels, on);
+        if self.is_focused(placed)
+            && let Some(tab) = boxes.get(on)
+        {
+            self.ui.focus(*tab, self.ui.t.tab.normal.radius[0]);
+        }
+    }
+
+    pub(super) fn scroll(&mut self, placed: &Placed, area: &ScrollArea) {
+        if placed.surface == Surface::Face {
+            self.ui.c.skin(placed.rect.into(), &self.ui.t.list);
+        }
+        if area.max > 0 {
+            self.scrollbar(area);
+        }
+    }
+
+    /// The line at the bottom of a window.
+    pub(super) fn status(&mut self, placed: &Placed, content: &str) {
+        let theme = self.ui.t;
+        self.ui.status(placed.rect.into());
+        let Rect { x, y, w, h } = placed.rect;
+        let (margin, font, ink) = if theme.is_classic() {
+            (8, theme.body, theme.text)
+        } else {
+            (12, theme.small, theme.dim)
+        };
+        let room = rect((x + margin) as f32, y as f32, (w - margin * 2) as f32, h as f32);
+        self.ui.c.label_cut(room, content, font, ink, 0.0);
+    }
+
+    /// Missing pixels stay empty and extra ones are ignored.
+    pub(super) fn bitmap(&mut self, frame: Rect, width: u32, pixels: &[u32]) {
+        let line = Skin { shadows: Vec::new(), radius: [0.0; 4], ..self.ui.t.list.clone() };
+        self.ui.c.skin(frame.into(), &line);
+        let inside = frame.inset(1);
+        let (w, h) = (width.min(inside.w as u32), inside.h as u32);
+        if w == 0 || h == 0 {
+            return;
+        }
+        let mut rgba = vec![0; (w * h * 4) as usize];
+        for (row, target) in pixels.chunks(width as usize).zip(rgba.chunks_exact_mut(w as usize * 4)) {
+            for (pixel, bytes) in row.iter().zip(target.chunks_exact_mut(4)) {
+                let [_, red, green, blue] = pixel.to_be_bytes();
+                bytes.copy_from_slice(&[red, green, blue, 255]);
+            }
+        }
+        self.ui.c.picture(inside.into(), w as u16, h as u16, &rgba, false);
+    }
+}

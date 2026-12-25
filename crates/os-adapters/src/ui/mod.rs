@@ -1,16 +1,15 @@
 //! From widget tree to pixels, without a display.
 //!
 //! ```text
-//! Desktop ──► layout ──► ScreenLayout ──► draw ──► Canvas (window, PNG)
+//! Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (window, PNG)
 //!                             ├─────────► hit      (what is under the mouse?)
 //!                             └─────────► ascii    (for agents and tests)
 //! ```
 //!
 //! Drawing and the mouse use the same boxes, so what you see is what you click. One drawer
-//! serves every theme: it reads values from [`os_core::Theme`] and never asks which theme it is.
+//! serves every theme: how a button or a window looks is in the crate `os_look`.
 
 pub mod agent_box;
-pub mod canvas;
 pub mod draw;
 pub mod events;
 pub mod font;
@@ -27,8 +26,7 @@ mod outline;
 #[cfg(test)]
 mod tests;
 
-pub use canvas::Canvas;
-pub use draw::{paint, paint_layout};
+pub use draw::{Sheet, paint};
 pub use headless::HeadlessRenderer;
 pub use hit::{Hit, hit, hover, scroll_at, widget_at};
 pub use layout::{ScreenLayout, layout_desktop, work_area};

@@ -1,7 +1,7 @@
 //! The layout of the whole desktop: icons, windows, the taskbar, the agent box and the permission
 //! question.
 
-use os_core::{Desktop, UiNode};
+use os_core::{Desktop, IconName, UiNode};
 use os_look::Theme;
 use os_look::theme::Bar;
 use os_look::widgets::{DESK_ICON_H, DESK_ICON_W};
@@ -43,6 +43,8 @@ pub struct ScreenLayout<'a> {
     pub agent_box: Vec<Placed<'a>>,
     /// The permission question, when there is one: a window too. It blocks everything else.
     pub permission: Vec<Placed<'a>>,
+    /// The icon of each window, by the id of the window.
+    icon_names: Vec<(&'a str, IconName)>,
     pub popup: Option<Popup>,
     pub tooltip: Option<Tooltip>,
     /// The id of the window that has the keyboard.
@@ -64,6 +66,12 @@ impl<'a> ScreenLayout<'a> {
             .chain(&self.dock)
             .chain(&self.agent_box)
             .chain(&self.permission)
+    }
+
+    /// The icon of the app that a window belongs to.
+    pub fn icon_of(&self, window: &str) -> IconName {
+        let known = self.icon_names.iter().find(|(id, _)| *id == window);
+        known.map_or(IconName::File, |(_, icon)| *icon)
     }
 
     /// Where a widget is.
@@ -95,6 +103,7 @@ pub fn layout_desktop<'a>(
         dock: dock(desktop, theme, view, screen),
         agent_box: agent_box(desktop, theme, view, screen, area),
         permission: Vec::new(),
+        icon_names: icon_names(desktop),
         popup: None,
         tooltip: None,
         focused: desktop.focused.as_deref(),
@@ -112,6 +121,16 @@ pub fn layout_desktop<'a>(
         layout.tooltip = button.and_then(|button| tooltip_of(button, theme, screen));
     }
     layout
+}
+
+/// The taskbar knows the icons of the windows.
+fn icon_names(desktop: &Desktop) -> Vec<(&str, IconName)> {
+    let buttons = desktop.bar.iter().flat_map(UiNode::children);
+    let names = buttons.filter_map(|button| match button {
+        UiNode::Button { id, icon: Some(icon), .. } => Some((id.strip_prefix("window:")?, *icon)),
+        _ => None,
+    });
+    names.collect()
 }
 
 /// Half on the frame of the front window, near its corner. While the agent box is open, it is in

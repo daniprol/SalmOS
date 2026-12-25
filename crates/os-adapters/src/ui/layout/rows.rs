@@ -135,7 +135,9 @@ fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart 
     let edge = side.min(has_box);
     let header = Rect::new(field.x + edge, header_y, field.w - edge * 2, header_h);
     let UiNode::Table { headers, rows: cells, icons, .. } = node else {
-        let columns = vec![(view.x, view.w)];
+        let has_icons = matches!(node, UiNode::List { icons, .. } if !icons.is_empty());
+        let picture_w = if has_icons { PICTURE_W } else { 0 };
+        let columns = vec![(view.x + picture_w, view.w - picture_w)];
         return RowsPart { view, header, columns, last_is_right: false, rows, scroll };
     };
     let columns = columns(headers, cells, !icons.is_empty(), view, theme);

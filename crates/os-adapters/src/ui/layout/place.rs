@@ -185,7 +185,7 @@ impl<'a, 'v> Placer<'a, 'v> {
     /// The menu bar of a window: menus from the left and texts from the right.
     pub fn place_menu_bar(&mut self, bar: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         self.add(bar, rect, inside, Parts::MenuBar);
-        let on_bar = Inside { surface: Surface::MenuBar, ..inside };
+        let on_bar = Inside { surface: Surface::Tools, ..inside };
         // Every menu has space before its label, which then lines up with what is below.
         let pad = px(self.theme.pad);
         let (mut left, mut right) = (rect.x + (pad - 10).max(2), rect.right() - pad);
@@ -203,7 +203,7 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let (w, h, gap) = if is_menu {
                     (size.w, rect.h, 0)
                 } else {
-                    (size.w.min(rect.w / 4), size.h.min(rect.h - 3), i32::from(self.theme.gap))
+                    (size.w.min(rect.w / 4), size.h.min(rect.h - 3), px(self.theme.gap))
                 };
                 let y = rect.y + centered(rect.h, h);
                 self.place(child, Rect::new(left, y, w, h), on_bar);

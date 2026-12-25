@@ -344,8 +344,31 @@ fn paint(c: &mut Canvas, l: &Layer, x: f32, y: f32, k: f32, col: Rgba, fill: Opt
     }
 }
 
+/// A line icon as a picture, for apps that have no picture of their own.
+fn plaque(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32) {
+    if size < 28. {
+        return tool(c, t, name, x, y, size, t.accent);
+    }
+    let ground = rect(x, y, size, size).inset((size * 0.06).round());
+    let look = match t.icons {
+        Icons::Line => skin(WHITE, hex(0x18181b)).round(size * 0.24).line(1., hex(0xe4e4e7)),
+        Icons::Tonal => skin(t.accent, WHITE).round(size / 2.),
+        Icons::Pixel => skin(hex(0xc0c0c0), hex(0x000080)).edge(0., WHITE, hex(0x808080)),
+        Icons::Contrast => skin(BLACK, hex(0xffff00)).line(2., WHITE),
+        Icons::Inked | Icons::Manga => skin(WHITE, t.text).round(size * 0.2).line(2.5, t.text),
+        _ => skin(two(t.accent.mix(WHITE, 0.25), t.accent), WHITE).round(size * 0.22),
+    };
+    c.skin(ground, &look);
+    let sign = (size * 0.54).round();
+    let at = ground.middle(sign, sign);
+    tool(c, t, name, at.x, at.y, sign, look.ink);
+}
+
 /// A picture of an app, a file or a message.
 pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32) {
+    if !is_picture(name) {
+        return plaque(c, t, name, x, y, size);
+    }
     let k = size / 48.;
     let (main, deep, spot) = hue(name);
     let (main, deep, spot) = (hex(main), hex(deep), hex(spot));
