@@ -49,6 +49,9 @@ person, agent, remote viewer, timer
   can do only what its capabilities list, and a Lua patch can't add to that list.
 - **Code of an agent acts as an agent.** Whatever makes patched or agent-written code run, a click,
   a timer or a result, its commands come from `agent:<window>`.
+- **A build never installs itself.** The agent of a build works on files in a folder of its own, and has no tool
+  that reaches the desktop (`builds/agent.rs`). A trial runs in a room without the person's files
+  (`builds/room.rs`). Only `Actor::Human` can install, and only the version that they saw.
 - **A saved app stays an agent's code.** What the person keeps in the app drawer, or imports from
   somebody else, opens with the same sandbox and the same questions (`drawer/mod.rs`). Only
   `Actor::Human` can change what is in the drawer, and its files are outside of the workspace.

@@ -8,6 +8,7 @@ app = {
   icon = "notes",
   capabilities = { "fs_read", "fs_write" },
   messages = { "files_changed" },
+  remember = { "draft" },
 }
 ```
 
@@ -17,6 +18,7 @@ app = {
 | `icon` | One of the [icons](widgets.md#content). The default is `file` |
 | `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
+| `remember` | The fields of the model that a [new window starts with](#what-an-app-remembers) |
 
 Three messages of the OS come only to apps that list them: `files_changed` when a
 [file changed](commands.md#hearing-about-changed-files), `closing` before the
@@ -45,6 +47,27 @@ Don't keep data in global variables. They are not saved, not undone, and no agen
 
 Helper functions *should* be global. A patch can replace a global function, but it can't reach a
 `local` one.
+
+## What an app remembers
+
+The model of a window is gone when the window closes, and the next one starts with `init`. An app that has to
+keep something names those fields of its model:
+
+```lua
+app = { title = "Trips", remember = { "trips", "currency" } }
+```
+
+SalmOS saves them after every change and puts them into the model of the next window, after `init`. The app needs no
+capability and no file for that, and nobody is asked. Undo goes for them too.
+
+- Such an app has only one window. Opening it again brings that window to the front.
+- It works for apps that are installed or in the [app drawer](drawer.md), and only for the app itself: an app of an agent
+  with the same name gets nothing.
+- A new version gets the data of the old one, so it has to understand them.
+- The data are in the folder `memory` of the drawer, one JSON file for each app. They stay when you remove the app, and
+  are there again when you undo that.
+
+Use a [file](commands.md) for what you want to use elsewhere, such as an export.
 
 ## What is there and what is not
 

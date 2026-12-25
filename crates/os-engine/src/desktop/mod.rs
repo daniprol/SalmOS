@@ -38,12 +38,14 @@
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
-//! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice files. The messages about builds are only for [`Actor::Human`] |
+//! | `os.build` | `goal` or `value`, `name?`, `app?` | An agent makes a whole app in the background, or a new version of a saved one |
+//! | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on. `os.ask` and `os.fix` of a trial window do the same |
+//! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
 //! | `os.install_build` | `build`, `version` | Puts this version of a finished build in the drawer |
 //! | `os.remove_build` | `build` | Deletes a build. Undo doesn't bring it back |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
-//! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents. The four
+//! have a widget with an `os.` id. `os.ask`, `os.build`, `os.fix` and `os.cancel` are not for agents. The four
 //! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
@@ -236,6 +238,9 @@ impl Runtime {
                 let prompt = message.text("prompt").or_else(|| message.text("value"));
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
+                if self.is_trial(id) && message.actor == Actor::Human {
+                    return self.change_tried_build(id, &prompt, None);
+                }
                 let target = message.text("target").map(String::from);
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
@@ -247,9 +252,18 @@ impl Runtime {
                 self.ask_agent(prompt, false)?;
             }
             "os.fix" => {
-                self.refuse_trial(id)?;
-                let error = self.windows.find_mut(id)?.error.take();
+                let is_trial = self.is_trial(id);
+                if is_trial && message.actor != Actor::Human {
+                    self.refuse_trial(id)?;
+                }
+                let error = self.windows.find_mut(id)?.error.clone();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
+                if is_trial {
+                    self.change_tried_build(id, FIX_PROMPT, Some(error))?;
+                    self.windows.find_mut(id)?.error = None;
+                    return Ok(());
+                }
+                self.windows.find_mut(id)?.error = None;
                 // It can quote the output of a program, so it is not a part of the request.
                 let prompt = AgentPrompt {
                     window_id: id.clone(),

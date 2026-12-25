@@ -35,7 +35,7 @@ nav = [
   ] },
   { "Agents" = [
     { "Working with the agent" = "agents/overview.md" },
-    { "The six tools" = "agents/tools.md" },
+    { "The tools of the agent" = "agents/tools.md" },
     { "Drive SalmOS from a program" = "agents/programs.md" },
   ] },
   { "Themes" = [

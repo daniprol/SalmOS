@@ -4,7 +4,7 @@
 use os_core::{BuildState, Message, OsError, ToolCall};
 use serde_json::{Value, json};
 
-use super::code::SAMPLES;
+use super::code::{SAMPLES, in_parts};
 use crate::harness::AgentPrompt;
 use crate::runtime::Runtime;
 
@@ -62,7 +62,7 @@ impl Runtime {
         for (path, text) in copies {
             self.write_build_file(&id, &path, &text)?;
         }
-        self.ask_builder(&id, goal)?;
+        self.ask_builder(&id, goal, None)?;
         Ok(id)
     }
 
@@ -71,6 +71,31 @@ impl Runtime {
         let id = crate::desktop::text(message, "build")?;
         let prompt = message.text("prompt").map(str::trim).filter(|prompt| !prompt.is_empty());
         let prompt = prompt.ok_or_else(|| OsError::Invalid("the message needs `prompt`".into()))?;
+        self.go_on_with_build(id, prompt, None)
+    }
+
+    /// The person asks for something, or for a repair, while they try an app. `error` is what the
+    /// window shows.
+    pub(crate) fn change_tried_build(
+        &mut self,
+        window_id: &str,
+        prompt: &str,
+        error: Option<String>,
+    ) -> Result<(), OsError> {
+        let window = self.windows.find_mut(window_id)?;
+        let trial = window.trial.as_ref().map(|trial| trial.build.clone());
+        let id = trial.ok_or_else(|| OsError::Invalid("this window is no trial".into()))?;
+        let files = &self.builds.get(&id)?.files;
+        let error = error.map(|error| in_parts(files, &id, &error));
+        self.go_on_with_build(&id, prompt, error)
+    }
+
+    fn go_on_with_build(
+        &mut self,
+        id: &str,
+        prompt: &str,
+        input: Option<String>,
+    ) -> Result<(), OsError> {
         if self.builds.get(id)?.build.state == BuildState::Working {
             return Err(OsError::Invalid("the agent still works on it. Stop it first".into()));
         }
@@ -78,14 +103,20 @@ impl Runtime {
             return Err(OsError::Invalid("no agent is connected".into()));
         }
         self.set_build_state(id, BuildState::Working)?;
-        self.ask_builder(id, prompt)
+        self.ask_builder(id, prompt, input)
     }
 
-    fn ask_builder(&mut self, id: &str, prompt: &str) -> Result<(), OsError> {
+    fn ask_builder(
+        &mut self,
+        id: &str,
+        prompt: &str,
+        input: Option<String>,
+    ) -> Result<(), OsError> {
         let run = self.ask_agent(
             AgentPrompt {
                 window_id: format!("{CONVERSATION}{id}"),
                 prompt: prompt.into(),
+                input,
                 ..AgentPrompt::default()
             },
             false,

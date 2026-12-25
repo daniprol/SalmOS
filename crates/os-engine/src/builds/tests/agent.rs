@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::agent::FsOp;
-use os_core::{AgentRequest, BuildState, InMemoryEventStore, ToolCall};
+use os_core::{AgentRequest, BuildState, InMemoryEventStore, ToolCall, UiNode};
 use serde_json::{Value, json};
 
 use crate::harness::MockBrain;
@@ -216,6 +216,38 @@ fn the_person_can_ask_for_changes_of_a_finished_app() {
     assert_eq!(build.state, BuildState::Ready);
     assert!(build.version > version);
     assert_eq!(requests(&seen)[2].prompt, "call the button More");
+}
+
+#[test]
+fn what_the_person_asks_for_while_they_try_the_app_changes_the_build() {
+    let broken = COUNTER.replace("m.n = m.n + 1", "m.n = m.n + nothing.here");
+    let (mut desk, seen) = desk(vec![
+        vec![write("main.lua", &broken), reply("Done")],
+        vec![reply("Done")],
+        vec![file(FsOp::Edit, "main.lua", "nothing.here", "1"), write("tests.lua", TESTS)],
+        vec![check()],
+        vec![reply("Repaired")],
+        vec![file(FsOp::Edit, "main.lua", "\"Add\"", "\"More\""), check(), reply("Done")],
+    ]);
+    desk.order("count things");
+    desk.person("desktop", "os.try_build", json!({ "build": "counter" }));
+    let trial = "trial-counter";
+    desk.person(trial, "add", json!({}));
+    assert!(desk.window(trial).find("os.fix").is_some());
+    desk.person(trial, "os.fix", json!({}));
+    desk.wait_for_agent();
+    let error = requests(&seen)[2].input.clone().unwrap();
+    assert!(error.contains("main.lua:4"), "{error}");
+    assert_eq!(desk.build("counter").state, BuildState::Ready);
+
+    desk.person(trial, "os.ask", json!({ "prompt": "call the button More" }));
+    desk.wait_for_agent();
+    let UiNode::Button { label, .. } = desk.window(trial).find("add").unwrap().clone() else {
+        panic!("no button")
+    };
+    assert_eq!(label, "More", "the open trial shows the new version");
+    let guest = os_core::Actor::Remote("ana".into());
+    assert!(desk.send(guest, trial, "os.fix", json!({})).is_err());
 }
 
 #[test]

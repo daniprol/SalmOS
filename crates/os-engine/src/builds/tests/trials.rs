@@ -51,7 +51,8 @@ fn messages_timers_and_errors_of_the_app_itself_work_as_usual() {
     desk.go("error");
     assert!(trial_text(&mut desk).contains("I am lost"));
     let error = desk.send(Actor::Human, TRIAL, "os.fix", json!({})).unwrap_err();
-    assert!(error.to_string().contains("Ask for a change of the build"), "{error}");
+    assert!(error.to_string().contains("no agent is connected"), "{error}");
+    assert!(trial_text(&mut desk).contains("I am lost"), "the error is still there");
     desk.person(TRIAL, "os.dismiss_error", json!({}));
     assert!(!trial_text(&mut desk).contains("I am lost"));
 }

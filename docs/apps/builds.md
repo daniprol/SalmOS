@@ -24,7 +24,9 @@ whether its tests passed, and what the app may do.
 **Try it** opens the app in a window of its own, without installing it. You can use it like any other app, but
 it can't reach anything of yours:
 
-- It sees a folder with a few practice files, and not your workspace. What it writes stays there.
+- It has practice data that the agent made up, and a folder with practice files instead of your workspace. What
+  you enter and what it writes is gone after you close the window.
+- A new version of an app that you use starts with a copy of your data. The original stays as it is.
 - Commands, the agent and the web are off. The app gets an error when it wants to use them.
 - Nothing that happens in it goes into the [history](../how-it-works/history.md).
 
@@ -49,7 +51,8 @@ Only you can try, change, install and remove a build. The agent and your guests 
 
 ## Ask for a change
 
-Write what should be different into **Ask for a change** and press ++enter++. The agent goes on with the same
+Write what should be different into **Ask for a change** and press ++enter++. While you try the app, ++ctrl+k++
+does the same, and so does **Fix** below an error. The agent goes on with the same
 files and tests. This also works for an app that you installed. The version in the drawer stays as it is, until
 the new one is ready and you install it. It then replaces the old one.
 
@@ -63,6 +66,7 @@ that you installed stays in the drawer.
 | `main.lua` | The table `app`, and the functions `init`, `update` and `view` |
 | Other `.lua` files | More functions, such as `views.lua`. Small apps don't need them |
 | `tests.lua` | The tests. They are not a part of the installed app |
+| `samples/remembered.json` | Practice data: what [`app.remember`](rules.md#what-an-app-remembers) has at the start |
 | `samples/` | Practice files. They are in the workspace of the app while it is tested or tried |
 
 All files with code become one, in the order of their names and with `main.lua` at the end. So a function in
@@ -77,6 +81,39 @@ A test uses the app like a person: it types, clicks, and looks at what is on the
 test("adds a trip", function(app)
   app:send("name", { value = "Rome" })
   app:send("add")
-  assert(app:shows("Rome"))
+  app:reopen()
+  assert(app:shows("Rome"), "the trip is not there tomorrow")
 end)
 ```
+
+Each test has a new window with the practice data.
+
+| In a test | What it does |
+| :-- | :-- |
+| `app:send(id, payload)` | Uses a widget that is on the screen, with the fields that `update` gets: `{ value = "Rome" }`, `{ checked = true }`, `{ index = 1 }`. It also sends what is in `app.messages` |
+| `app:wait(ms)` | Lets time go by, so that timers go off. Nobody really waits |
+| `app:reopen()` | Closes the window and opens a new one |
+| `app:shows(text)`, `app:tree()` | Whether a text is on the screen, and all widgets as text |
+| `app.model`, `app.error` | A copy of the model, and the error that the window shows |
+| `app:file(path)` | The text of a file, or `nil` |
+| `app:answer_shell(command, text)`, `app:answer_agent(text)` | What a command prints and what the agent says. Neither really runs in a test |
+| `assert(condition, text)`, `equals(actual, expected)`, `print(...)` | |
+
+Before the tests, SalmOS uses every widget of the first screens once by itself, and looks for errors, for text and
+buttons that are cut off, and for commands that the app is not allowed to use. A build has at most 100 tests, and
+all of them together may take 20 seconds.
+
+## How large can an app be?
+
+It depends on the model. In our experiments the smallest Claude model, Haiku, made each of these in one go, without
+help:
+
+| App | Code | Files | Tests | Answers of the model |
+| :-- | :-- | :-- | :-- | :-- |
+| Habits with a view of four weeks, and later a change for single days of the week | 203 lines | 3 | 8 | 5 |
+| Trip planner with plans, packing lists, costs in several currencies, and who owes whom | 743 lines | 8 | 10 | 5 |
+| Language school with timetable, attendance, invoices, and import and export | 1280 lines | 13 | 6 | 8 |
+
+They worked when we used them, but not everything was perfect: in the language school, for example, nothing can be
+deleted. Read what the agent says about the limits of its app, and ask for changes. The agent can answer 80 times for one
+request, and the limit for tokens in Settings counts as well.

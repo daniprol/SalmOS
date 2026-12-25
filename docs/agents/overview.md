@@ -109,7 +109,7 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 | :-- | :-- | :-- | :-- |
 | 1. Reflexes | The app's own code | Always, at once | Whatever `update` does |
 | 2. Intuition | A small, fast model | After you did something and paused | Only offer a dotted button |
-| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [seven tools](tools.md) |
+| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [tools](tools.md) |
 
 The small model can also say "this is work for the large one". You still get a button first. An agent
 never starts to work in your windows without your request.
