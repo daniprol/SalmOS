@@ -63,6 +63,8 @@ costs nothing.
 - A limit is checked before each question to the model, so the last answer can go a little over it.
 - Without a known price, only the limit for tokens counts.
 
+You can also pause the agent in Usage. It keeps its requests and goes on when you say so.
+
 For the bill itself, also set a limit at your provider.
 
 ## Without a key

@@ -32,7 +32,13 @@ pub fn window(
         Some(id) => format!("Stop the agent's work in {}", name_of(system, id).1),
         None => "Choose a window below to stop the agent's work there".into(),
     };
+    let (icon, tip) = match system.work.paused {
+        Some(_) => (IconName::Play, "Let the agent go on"),
+        None => (IconName::Pause, "Pause the agent"),
+    };
+    let can_pause = system.agent.is_some() || system.work.paused.is_some();
     let toolbar = limits_button_row(vec![
+        UiNode::icon_button("pause", icon, tip, can_pause),
         UiNode::icon_button("stop", IconName::Stop, &stop, selected.is_some()),
         UiNode::Text { content: String::new(), style: TextStyle::Normal, align: TextAlign::Right },
         UiNode::Select {

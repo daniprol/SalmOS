@@ -107,6 +107,16 @@ fn the_chosen_window_can_be_stopped() {
 }
 
 #[test]
+fn the_agent_can_be_paused_and_go_on() {
+    let mut desk = usage_after(&[call("notes", "large", Some(0.5))]);
+    desk.click("usage", "pause");
+    assert!(desk.os.system_info().work.paused.is_some());
+    assert!(format!("{:?}", desk.window("usage")).contains("Let the agent go on"));
+    desk.click("usage", "pause");
+    assert_eq!(desk.os.system_info().work.paused, None);
+}
+
+#[test]
 fn a_reached_limit_can_be_lifted_for_today() {
     let mut desk = usage_after(&[call("notes", "large", Some(4.2))]);
     assert!(desk.text("usage").contains("Today's limit is 84 % used, so background work"));
