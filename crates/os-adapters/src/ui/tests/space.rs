@@ -1,6 +1,8 @@
 //! Tests of how widgets share a space that is too small or too large for them.
 
 use super::*;
+use crate::ui::agent_box::ASK;
+use crate::ui::ascii::ascii;
 
 #[test]
 fn widgets_never_overlap_when_a_window_is_too_low_for_them() {
@@ -58,4 +60,18 @@ fn columns_in_a_row_start_at_the_top() {
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
     let y = |widget: &str| layout.find("w", widget).unwrap().rect.y;
     assert_eq!(y("a"), y("d"));
+}
+
+#[test]
+fn the_clock_is_in_the_middle_of_the_height_of_the_bar() {
+    let desktop = desktop_with(vec![]);
+    let view = ViewState { clock: "20:27".into(), ..ViewState::default() };
+    for theme in Themes::built_in().all() {
+        let layout = layout_desktop(&desktop, theme, &view, 1280, 720);
+        let clock = layout.bar.iter().find(|it| matches!(it.parts, Parts::Clock)).unwrap();
+        let ask = layout.bar.iter().find(|it| it.node.id() == Some(ASK)).unwrap();
+        let middle = |rect: Rect| rect.y + rect.h / 2;
+        assert!((middle(clock.rect) - middle(ask.rect)).abs() <= 1, "{}", theme.id);
+        assert!(ascii(&layout).contains("20:27"), "{}", theme.id);
+    }
 }

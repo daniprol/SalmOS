@@ -52,23 +52,23 @@ pub fn taskbar<'a>(
 
     // The OS's own part comes first, so that nothing in the row can push it away.
     let mut right = inner.right();
-    let mut own = |node: &UiNode, rect: Rect| {
+    let mut own = |node: &UiNode, rect: Rect, parts: Parts| {
         let mut placer = Placer::new(theme, view);
-        placer.place(node, rect, Inside { window: DESKTOP, ..inside });
+        placer.add(node, rect, Inside { window: DESKTOP, ..inside }, parts);
         placed.extend(placer.placed.into_iter().map(|it| owned(it, DESKTOP)));
     };
     if is_wide && !view.clock.is_empty() {
         let clock = UiNode::text(view.clock.clone(), TextStyle::Normal);
         let w = px(theme.clock_w(&view.clock));
         right -= w;
-        own(&clock, Rect::new(right, inner.y, w, inner.h));
+        own(&clock, Rect::new(right, inner.y, w, inner.h), Parts::Clock);
         right -= 6;
     }
     let ask = ask_button(desktop, view);
     let ask_w = px(theme.ask_w(label_of(&ask), if is_wide { key_on(&ask) } else { "" }));
     let ask_h = px(theme.ask_h(boxes.inner));
     right -= ask_w;
-    own(&ask, Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h));
+    own(&ask, Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h), Parts::None);
     right -= 8;
 
     let children = desktop.bar.iter().flat_map(UiNode::children);

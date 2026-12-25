@@ -205,6 +205,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
                 grid.text(tab.x, middle(*tab), &label);
             }
         }
+        (UiNode::Text { content, .. }, Parts::Clock) => grid.text(x, middle(rect), content),
         (UiNode::Text { content, .. }, Parts::Lines(lines)) => {
             let step = rect.h / (lines.len() as i32).max(1);
             for (line, row) in lines.iter().zip(0..) {

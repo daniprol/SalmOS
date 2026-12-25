@@ -27,7 +27,7 @@ pub fn window_size(least: (u32, u32), scale: u32, monitor: Option<(u32, u32)>) -
 /// picture is a little larger, and what does not fit is cut off.
 pub fn present(picture: &[u8], row: usize, target: &mut [u32], width: usize) {
     for (row, target) in picture.chunks_exact(row.max(1) * 4).zip(target.chunks_mut(width)) {
-        for (color, target) in row.chunks_exact(4).zip(target) {
+        for (color, target) in row.as_chunks::<4>().0.iter().zip(target) {
             *target = u32::from_be_bytes([0, color[0], color[1], color[2]]);
         }
     }

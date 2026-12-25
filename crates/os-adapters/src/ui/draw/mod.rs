@@ -216,6 +216,9 @@ impl Painter<'_> {
             (UiNode::Text { content, style, .. }, Parts::Fragments(pieces)) => {
                 self.fragments(placed, pieces, content, *style);
             }
+            (UiNode::Text { content, .. }, Parts::Clock) => {
+                self.ui.clock(placed.rect.into(), content);
+            }
             (UiNode::Text { content, style, align }, Parts::Lines(lines)) => {
                 self.text(placed, lines, content, *style, *align);
             }

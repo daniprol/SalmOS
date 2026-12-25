@@ -107,6 +107,8 @@ pub enum Parts {
     MenuBar,
     /// The lines of a `Text`, as byte ranges.
     Lines(Vec<Range<usize>>),
+    /// The clock of the bar.
+    Clock,
     /// The pieces of a `Link`, or of a `Text` in a `Flow`: at least one for each line it is on.
     Fragments(Vec<Fragment>),
     Scroll(ScrollArea),
