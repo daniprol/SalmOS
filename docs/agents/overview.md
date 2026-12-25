@@ -17,6 +17,13 @@ The output of a shell command that you allowed is in **SalmOS > History**, on th
 
 The agent works on one request at a time. Others wait for their turn.
 
+## Ask on the desktop
+
+A request can also be about no window, such as "make a timer" or "open my notes and the calculator". Press
+++ctrl+shift+k++ to open the magic bar of the desktop. When no window is open, ++ctrl+k++ does the same,
+and so does a click on the quiet line at the bottom of the screen. ++escape++ closes it and keeps what you
+wrote.
+
 ## Point at a widget
 
 Hold ++alt++ and click on a widget to choose it. Press ++space++, and the cursor goes to the magic bar.

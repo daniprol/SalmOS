@@ -44,6 +44,9 @@ The output of the command is in **SalmOS > History**, on the tab *Events*: choos
 knows only these few sentences. A real model understands your own words and can show its answer in a
 window.
 
+Nothing open? Press ++ctrl+k++ all the same, or click on *Ask the agent* at the bottom of the empty
+desktop. ++ctrl+shift+k++ opens this line above your windows, for wishes that are about none of them.
+
 ## 4. Travel in time
 
 Open **SalmOS > History** in the menu bar. The first tab lists every change, with the newest at the

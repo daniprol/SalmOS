@@ -34,7 +34,8 @@ Use the whole link, in quotes. `--theme win95` changes the theme on your screen 
 While SalmOS asks *you* something, your guests see the question without buttons and wait for your answer.
 
 Everybody works in the same windows. What a guest does appears in the history as `remote:Ana`. Scrolling,
-open menus and the text cursor are private to each screen.
+open menus and the text cursor are private to each screen. The menu bar says who else is here and which
+window they look at, such as `With Ana (Notes)`.
 
 ## Keep it safe
 

@@ -6,10 +6,11 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 
 | Keys | What they do |
 | :-- | :-- |
-| ++ctrl+k++ | Go to the magic bar of the front window, to ask the agent |
+| ++ctrl+k++ | Go to the magic bar of the front window, to ask the agent. Without a window: to the one of the desktop |
+| ++ctrl+shift+k++ | Open the magic bar of the desktop, for requests about no window |
 | ++tab++ | Accept the suggestion of the front window. Without one: go to the next widget |
 | ++shift+tab++ | Go to the widget before |
-| ++escape++ | Dismiss the suggestion, close the menu, or leave the widget |
+| ++escape++ | Dismiss the suggestion, close the menu, cancel a dialog, or leave the widget |
 | ++ctrl+z++ | Undo the last change, in any app |
 | ++ctrl+shift+z++ or ++ctrl+y++ | Redo |
 | ++ctrl+w++ | Close the front window |
@@ -21,16 +22,20 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 | Keys | What they do |
 | :-- | :-- |
 | ++enter++ | Send the request |
-| ++escape++ | Stop the agent, while it is working for this window |
+| ++ctrl+z++ | Take back what you wrote. Again: bring it back |
+| ++escape++ | Stop the agent, while it is working for this window. On the desktop: close the bar |
 
 ## On widgets
 
 | Keys | What they do |
 | :-- | :-- |
 | ++enter++ or ++space++ | Press the button, switch the checkbox, open the drop-down |
-| Arrows | Choose in a list, table, radio group, tabs or drop-down |
+| ++enter++ on nothing | Press the main button of the window |
+| Arrows | Choose in a list, table, radio group, tabs or drop-down, or move a slider |
 | ++enter++ in a list or table | Open the chosen row, like a double click |
 | ++page-up++, ++page-down++, ++home++, ++end++ | Move further in a list, or scroll the window |
+| ++home++, ++end++ on a slider | Go to the smallest or the largest value |
+| Letters and digits | Go to the first empty input, wherever the keyboard is. In a window without one, they press the button with that label, as in Calculator |
 
 ## In a text
 

@@ -1,6 +1,6 @@
 # Widgets
 
-`view` returns a `Window` with widgets in it. There are 20 of them. The app Showcase has them all in
+`view` returns a `Window` with widgets in it. There are 21 of them. The app Showcase has them all in
 one place, and `apps/showcase.lua` is good to copy from.
 
 ![Four pages of the app Showcase](../images/widgets.png)
@@ -39,8 +39,8 @@ The root of every view.
 | Field | |
 | :-- | :-- |
 | `title` | Required |
-| `w`, `h` | The size when it opens, in logical pixels. The desktop is 640 by 400 at first |
-| `modal` | `true` for a dialog: it dims everything behind it and has no magic bar |
+| `w`, `h` | The size when it opens, in logical pixels. The desktop is at least 640 by 400 at first |
+| `modal` | `true` for a dialog: it dims everything behind it and has no magic bar. ++escape++ presses its button with the id `cancel`, or closes it |
 
 `id`, `x` and `y` exist as well, but SalmOS decides them.
 
@@ -103,6 +103,7 @@ A picture, for content that no widget can show. `pixels` is a list of `w * h` nu
 | `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
 | `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
 | `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
+| `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line | `msg.index`. Lines count too |
@@ -113,6 +114,11 @@ The fields in the brackets are required, except `value` of `Input`.
 
 - `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
   dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
+- ++enter++ presses the first `primary` button of the window, unless the keyboard is on a widget that needs
+  the key itself. So give a window at most one.
+- In a window without an input, typing the label of a button presses it. That is how the calculator gets
+  its keys.
+- A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough.
 
