@@ -312,6 +312,9 @@ pub enum ButtonKind {
     Plain,
     /// The label is in the accent color, such as on the operators of a calculator.
     Accent,
+    /// Shows only while the pointer is on its row or the keyboard on it, such as the button that
+    /// removes a task.
+    Quiet,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

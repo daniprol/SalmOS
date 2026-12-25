@@ -1,8 +1,9 @@
 //! Saves the desktop after every step and brings it back at the next start. A closed window is
 //! saved in the same way, so that undo can bring it back.
 
-use os_core::{Actor, AppState, ChangeKind, OsError, SavedWindow, Timer};
+use os_core::{Actor, AppState, ChangeKind, Message, OsError, SavedWindow, Timer};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::stand_in::StandIn;
 use super::{DEFAULT_THEME, Window};
@@ -11,6 +12,8 @@ use crate::runtime::{RECENT_EVENTS, Runtime};
 
 /// The name of the session among the store's values.
 const SESSION: &str = "session";
+/// The message to an app whose window is about to close, for apps that list it in `messages`.
+const CLOSING: &str = "closing";
 
 #[derive(Default, Serialize, Deserialize)]
 struct Session {
@@ -72,6 +75,11 @@ impl Runtime {
                  ask them to close it"
             )));
         }
+        let has_to_know = window.wants(CLOSING) && !window.is_closing;
+        if has_to_know && !self.is_ready_to_close(id, actor)? {
+            return Ok(());
+        }
+        let window = self.windows.find_mut(id)?;
         let (label, saved) = (closed_label(window.app.title(), actor), window.save());
         // Closing History after a look at the past must not end the undone future.
         let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
@@ -88,6 +96,20 @@ impl Runtime {
             self.record(self.last_seq(), id, label, closed)?;
         }
         Ok(())
+    }
+
+    /// Lets the app do what it still has to do, such as saving a text. What the app writes is part
+    /// of its last change. Returns false when the window is gone already, or has to stay because
+    /// the person must answer a question first.
+    fn is_ready_to_close(&mut self, id: &str, actor: &Actor) -> Result<bool, OsError> {
+        let questions = self.questions.len();
+        self.windows.find_mut(id)?.is_closing = true;
+        // An app that fails now must not keep its window open.
+        let _ = self.finish_now(Message::new(actor.clone(), id, CLOSING, json!({})));
+        let is_asking = self.questions.len() > questions;
+        let Some(window) = self.windows.get_mut(id) else { return Ok(false) };
+        window.is_closing = false;
+        Ok(!is_asking)
     }
 
     /// Takes a window from the desktop, with everything that waits for it.
@@ -132,12 +154,18 @@ impl Runtime {
             minimized: saved.minimized,
             error: saved.error,
             hint: None,
+            is_closing: false,
         }
     }
 }
 
 impl Window {
     pub fn save(&self) -> SavedWindow {
+        // System apps keep their model out of the history, but the next start needs it.
+        let mut state = self.app.snapshot();
+        if state.model == json!({}) {
+            state.model = self.app.state_json();
+        }
         SavedWindow {
             id: self.id.clone(),
             app_id: self.app_id.clone(),
@@ -146,8 +174,7 @@ impl Window {
             unzoomed: self.unzoomed,
             minimized: self.minimized,
             error: self.error.clone(),
-            // System apps keep their model out of the history, but the next start needs it.
-            state: AppState { model: self.app.state_json(), ..self.app.snapshot() },
+            state,
         }
     }
 }

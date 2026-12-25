@@ -49,6 +49,7 @@ pub fn file_label(kind: &ChangeKind, actor: &Actor) -> String {
         ChangeKind::FileWritten { path, before: None, .. } => format!("Created {path}"),
         ChangeKind::FileWritten { path, .. } => format!("Saved {path}"),
         ChangeKind::FileTrashed { path, .. } => format!("Deleted {path}"),
+        ChangeKind::FileRenamed { path, new_path } => format!("Renamed {path} to {new_path}"),
         ChangeKind::App { .. } | ChangeKind::WindowClosed { .. } => "A change".into(),
     };
     format!("{what}{}", by(actor))

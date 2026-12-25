@@ -130,6 +130,10 @@ pub enum Command {
     WriteFile { path: String, content: String },
     /// `=> path_deleted { path }`
     DeletePath { path: String },
+    /// Gives a file or folder another path. Never replaces anything.
+    ///
+    /// `=> path_renamed { path, new_path }`
+    RenamePath { path: String, new_path: String },
     /// Does something with the web page of this window. Lua has no word for it: only the Browser
     /// app uses the web.
     ///

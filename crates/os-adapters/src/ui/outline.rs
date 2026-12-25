@@ -115,6 +115,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
                 ButtonKind::Fix => " fix",
                 ButtonKind::Plain => " plain",
                 ButtonKind::Accent => " accent",
+                ButtonKind::Quiet => " quiet",
             };
             let label = if label.is_empty() { tip } else { label };
             let icon = icon.map(|icon| format!(" {}", icon_name(icon))).unwrap_or_default();

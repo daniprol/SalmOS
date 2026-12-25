@@ -60,6 +60,8 @@ pub fn check(attempt: &Attempt) -> Verdict {
             Verdict::Ask
         }
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
+        // Whoever looks for the file under its old name doesn't find it anymore.
+        Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
         Command::Send { window_id: target, msg_type, .. }
@@ -114,7 +116,7 @@ pub fn is_personal(msg_type: &str) -> bool {
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {
     match attempt.command {
         Command::ListDir { .. } | Command::ReadFile { .. } => Some(Capability::FsRead),
-        Command::WriteFile { .. } => Some(Capability::FsWrite),
+        Command::WriteFile { .. } | Command::RenamePath { .. } => Some(Capability::FsWrite),
         Command::DeletePath { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
@@ -206,6 +208,19 @@ mod tests {
         let human = Attempt { overwrites: true, ..attempt(&Actor::Human, &write) };
         assert_eq!(check(&human), Verdict::Allow);
         assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+    }
+
+    #[test]
+    fn only_a_person_in_original_code_renames_without_a_question() {
+        let rename = Command::RenamePath { path: "a.txt".into(), new_path: "b.txt".into() };
+        let human = attempt(&Actor::Human, &rename);
+        assert_eq!(check(&human), Verdict::Allow);
+        assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+        for actor in [Actor::System, agent(), Actor::Remote("ana".into())] {
+            assert_eq!(check(&attempt(&actor, &rename)), Verdict::Ask);
+        }
+        let verdict = check(&Attempt { capabilities: &[], ..human });
+        assert!(matches!(verdict, Verdict::Deny(reason) if reason.contains("fs_write")));
     }
 
     #[test]

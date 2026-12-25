@@ -34,6 +34,8 @@ pub enum ChangeKind {
     },
     /// A file or folder was moved to the trash.
     FileTrashed { path: String, trash_path: String },
+    /// A file or folder got another path.
+    FileRenamed { path: String, new_path: String },
     /// A window was closed, with everything in it and the timers that it was waiting for.
     WindowClosed { window: SavedWindow, timers: Vec<Timer> },
 }

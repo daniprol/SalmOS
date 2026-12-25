@@ -41,6 +41,7 @@ impl Workspace {
     pub fn check(&self, command: &Command) -> Result<(), OsError> {
         match command {
             Command::DeletePath { path } => self.deletable(path).map(drop),
+            Command::RenamePath { path, new_path } => self.renamable(path, new_path).map(drop),
             Command::WriteFile { path, .. } => self.current_text(path).map(drop),
             _ => Ok(()),
         }
@@ -103,6 +104,18 @@ impl Workspace {
         Ok(ChangeKind::FileTrashed { path: path.into(), trash_path })
     }
 
+    /// Gives a file or a folder another path.
+    pub fn rename(&self, path: &str, new_path: &str) -> Result<ChangeKind, OsError> {
+        self.renamable(path, new_path)?;
+        self.move_to(path, new_path)?;
+        Ok(ChangeKind::FileRenamed { path: path.into(), new_path: new_path.into() })
+    }
+
+    fn renamable(&self, path: &str, new_path: &str) -> Result<(), OsError> {
+        self.deletable(path)?;
+        self.resolve(new_path).map(drop)
+    }
+
     /// Takes a file change back, or does it again. Refuses when the file has changed since, so
     /// that undo never destroys newer work.
     pub fn apply(&self, change: &ChangeKind, back: bool) -> Result<(), OsError> {
@@ -110,6 +123,8 @@ impl Workspace {
             ChangeKind::App { .. } | ChangeKind::WindowClosed { .. } => Ok(()),
             ChangeKind::FileTrashed { path, trash_path } if back => self.move_to(trash_path, path),
             ChangeKind::FileTrashed { path, trash_path } => self.move_to(path, trash_path),
+            ChangeKind::FileRenamed { path, new_path } if back => self.move_to(new_path, path),
+            ChangeKind::FileRenamed { path, new_path } => self.move_to(path, new_path),
             ChangeKind::FileWritten { path, before, after, made_folder } => {
                 let after = Some(after);
                 let (from, to) =
@@ -156,7 +171,13 @@ impl Workspace {
     /// Renames inside the workspace. Never replaces anything.
     fn move_to(&self, from: &str, to: &str) -> Result<(), OsError> {
         let (source, target) = (self.inside(from)?, self.inside(to)?);
-        if is_present(&target) {
+        // A Mac says that `Plan.txt` is there when only `plan.txt` is. That is the file itself.
+        let is_same = !source.is_symlink()
+            && source
+                .canonicalize()
+                .ok()
+                .is_some_and(|real| target.canonicalize().ok() == Some(real));
+        if is_present(&target) && !is_same {
             return Err(OsError::File(format!("`{to}` already exists")));
         }
         if let Some(folder) = target.parent() {

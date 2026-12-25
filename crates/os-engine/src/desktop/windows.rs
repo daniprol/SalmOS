@@ -40,11 +40,18 @@ pub struct Window {
     pub minimized: bool,
     pub error: Option<String>,
     pub hint: Option<Hint>,
+    /// Its app is doing what it still has to do before the window closes.
+    pub is_closing: bool,
 }
 
 impl Window {
     pub fn wants_files_changed(&self) -> bool {
-        self.app.available_messages().iter().any(|name| name == "files_changed")
+        self.wants("files_changed")
+    }
+
+    /// Whether the app asked for a message that the OS sends by itself.
+    pub fn wants(&self, msg_type: &str) -> bool {
+        self.app.available_messages().iter().any(|name| name == msg_type)
     }
 
     /// Whether an agent wrote the app or a part of it.
@@ -144,6 +151,7 @@ impl Windows {
             minimized: false,
             error: None,
             hint: None,
+            is_closing: false,
         })
     }
 
