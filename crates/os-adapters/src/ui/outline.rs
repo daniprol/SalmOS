@@ -181,6 +181,9 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Preview { id, theme, selected, .. } => {
             format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })
         }
+        UiNode::Terminal { id, program: true, .. } => {
+            format!("terminal #{id} busy, a program has the keyboard")
+        }
         UiNode::Terminal { id, prompt, value, busy, fix, .. } => {
             let state = if *busy { " busy" } else { "" };
             let fix = if *fix { " fix" } else { "" };

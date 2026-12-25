@@ -20,6 +20,7 @@
 //! - [`sliding`]: the mouse and the keys on a slider.
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
 //! - [`terminal`]: what only a terminal does.
+//! - [`program`]: keys for a program that runs in a terminal.
 //! - [`asking`]: the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
@@ -31,6 +32,7 @@ mod follow;
 mod keys;
 mod mouse;
 mod previews;
+mod program;
 mod scrolling;
 mod secret;
 mod sliding;
@@ -152,6 +154,8 @@ pub struct Controller {
     /// The front window when we last looked.
     front: Option<String>,
     question: Option<Question>,
+    /// The size of a terminal that its program knows.
+    told_size: Option<(WidgetKey, (u16, u16))>,
 }
 
 /// What the person sees while they do something.
@@ -180,7 +184,7 @@ impl Controller {
         if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. }) {
             self.hide_tip();
         }
-        match input {
+        let mut messages = match input {
             Input::MouseMove { x, y } => {
                 let messages = self.mouse_move(x, y, scene);
                 self.rest_on_button(scene);
@@ -200,7 +204,9 @@ impl Controller {
             }
             Input::Key { key, mods } => self.key(key, mods, scene),
             Input::Text(text) => self.text(&text, scene),
-        }
+        };
+        messages.extend(self.tell_size(scene));
+        messages
     }
 
     /// Where the mouse was last seen.

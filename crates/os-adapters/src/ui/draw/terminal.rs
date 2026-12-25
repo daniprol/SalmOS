@@ -1,8 +1,9 @@
 //! A terminal: light letters on a dark ground, with a block as the caret.
 
+use os_core::terminal::{Ink, InkColor};
 use os_core::ui::LineStyle;
 use os_look::canvas::rect;
-use os_look::skin::Rgba;
+use os_look::skin::{Rgba, hex};
 
 use super::Painter;
 use crate::ui::layout::{Placed, TerminalPart, TerminalRow};
@@ -24,7 +25,13 @@ impl Painter<'_> {
             };
             let prompt_end = row.prompt_end.clamp(row.range.start, row.range.end);
             self.letters(part, y, row.range.start..prompt_end, row, colors.prompt);
-            self.letters(part, y, prompt_end..row.range.end, row, ink);
+            let mut at = prompt_end;
+            for (range, ink_of_program) in &row.inks {
+                self.letters(part, y, at..range.start, row, ink);
+                self.colored(part, y, range.clone(), row, ink_of_program);
+                at = range.end;
+            }
+            self.letters(part, y, at..row.range.end, row, ink);
             let start = part.selection.start.max(row.range.start);
             let end = part.selection.end.min(row.range.end);
             if start < end {
@@ -40,6 +47,33 @@ impl Painter<'_> {
         if let Some(area) = &part.scroll {
             self.scrollbar(area);
         }
+    }
+
+    /// Letters in the colors that a program chose.
+    fn colored(
+        &mut self,
+        part: &TerminalPart,
+        y: i32,
+        range: std::ops::Range<usize>,
+        row: &TerminalRow,
+        ink: &Ink,
+    ) {
+        let colors = self.ui.t.term;
+        let look = |color: InkColor| match color {
+            InkColor::Named(number) => colors.ansi[usize::from(number) % colors.ansi.len()],
+            InkColor::Rgb(rgb) => hex(rgb),
+        };
+        let (mut text, mut ground) = (ink.text.map(look), ink.ground.map(look));
+        if ink.inverse {
+            (text, ground) =
+                (ground.or(Some(colors.back)), text.or(Some(colors.text)));
+        }
+        if let Some(ground) = ground {
+            let (left, right) = (part.x_of(row, range.start), part.x_of(row, range.end));
+            let (left, right) = (left.round(), right.round());
+            self.ui.c.rect(rect(left, y as f32, right - left, part.line_h as f32), ground);
+        }
+        self.letters(part, y, range, row, text.unwrap_or(colors.text));
     }
 
     /// Filled while the terminal has the keyboard. The letter below it shows through.

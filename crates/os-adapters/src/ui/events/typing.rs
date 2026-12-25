@@ -131,7 +131,8 @@ impl Controller {
             Key::Enter => {
                 self.secret = None;
                 let submit = Interaction::Submit(field.text.clone());
-                let submit = message(scene.desktop, &field.key, submit);
+                let mut submit = message(scene.desktop, &field.key, submit);
+                self.add_size(&mut submit, &field.key, scene);
                 if !field.text.is_empty() && takes_line(find::node(scene.desktop, &field.key)) {
                     // The next letter starts a new line, also before the host has taken this one.
                     self.get_ahead(field, String::new(), scene.now_ms);

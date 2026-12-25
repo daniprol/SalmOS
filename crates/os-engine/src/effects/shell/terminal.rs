@@ -22,6 +22,9 @@ use super::{
 const FRAME: Duration = Duration::from_millis(50);
 /// How long to wait for more letters before the first frame, so that a line comes as a whole.
 const LETTERS: Duration = Duration::from_millis(5);
+/// A program that says nothing for this long, such as `cat`, waits for the person. The first frame tells
+/// the OS that the keys are for it now.
+const SILENCE: Duration = Duration::from_millis(300);
 /// How long the last output may take to arrive after the shell has ended. Only a program that goes on
 /// in the background makes us wait.
 const LAST_OUTPUT: Duration = Duration::from_secs(1);
@@ -75,7 +78,7 @@ impl Shell {
 
         let mut emulator = Emulator::new(cols, rows);
         let mut deadline = started + limit;
-        let (mut next_frame, mut last_frame) = (None, started);
+        let (mut next_frame, mut last_frame) = (Some(started + SILENCE), started);
         let (mut code, mut has_exited) = (1, false);
         let (mut stopped, mut open, mut is_reading) = (false, true, true);
         while open {
@@ -87,7 +90,7 @@ impl Shell {
                         let _ = keyboard.send(answers);
                     }
                     let soon = (last_frame + FRAME).max(Instant::now() + LETTERS);
-                    next_frame = next_frame.or(Some(soon));
+                    next_frame = Some(next_frame.map_or(soon, |frame| soon.min(frame)));
                 }
                 Ok(Event::Closed) => is_reading = false,
                 Ok(Event::Exited(status)) => {
