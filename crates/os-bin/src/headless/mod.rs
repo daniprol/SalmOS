@@ -7,7 +7,8 @@
 //! - [`film`]: pictures of a whole session.
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
-//! result. A question for a person is no work: the command ends, and the next one can answer.
+//! result. A question for a person is no work: the command ends, and the next one can answer. The same
+//! goes for a program in a terminal that waits for the keyboard.
 
 mod commands;
 mod film;
@@ -17,7 +18,7 @@ mod input;
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use os_adapters::ui::HeadlessRenderer;
 use os_core::{Actor, OsError};
@@ -34,6 +35,10 @@ use input::Input;
 const TICK: Duration = Duration::from_millis(250);
 /// How long remote people wait at most for news while a command is running.
 const NEWS: Duration = Duration::from_millis(50);
+/// A program in a terminal that shows nothing new for this long waits for the person.
+const QUIET: Duration = Duration::from_secs(1);
+/// How long to look at one that always shows something new, such as `top`.
+const PATIENCE: Duration = Duration::from_secs(5);
 const DEFAULT_SCREENSHOT_SCALE: u32 = 2;
 
 pub fn run(options: &Options) -> Result<ExitCode, OsError> {
@@ -149,10 +154,22 @@ impl Headless {
         Ok(true)
     }
 
-    /// Works until nothing is left to do, and keeps the remote people up to date meanwhile.
     fn settle(&mut self) -> Result<(), OsError> {
+        self.settle_for(QUIET)
+    }
+
+    /// Works until nothing is left to do, and keeps the remote people up to date meanwhile. A program
+    /// in a terminal may go on for ever, so it only has to be quiet for a while, and not even that.
+    fn settle_for(&mut self, quiet: Duration) -> Result<(), OsError> {
+        let started = Instant::now();
+        let mut last_news = (self.runtime.version(), started);
         loop {
-            let is_idle = self.runtime.run_until_idle(NEWS);
+            let mut is_idle = self.runtime.run_until_idle(NEWS);
+            if self.runtime.version() != last_news.0 {
+                last_news = (self.runtime.version(), Instant::now());
+            }
+            let is_quiet = last_news.1.elapsed() >= quiet || started.elapsed() >= PATIENCE;
+            is_idle |= is_quiet && self.runtime.runs_only_terminals();
             start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
             if let Some(film) = &mut self.film {
                 film.look(&mut self.runtime, &mut self.renderer)?;

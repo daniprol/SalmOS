@@ -1,7 +1,8 @@
 //! Terminal: runs shell commands in the workspace. A program that wants more than to write lines gets
 //! the person's keys, see `os.type`.
 //!
-//! - [`session`]: what happens to a line, and the lines above it. Start reading here.
+//! - [`session`]: the messages, and the lines on the screen. Start reading here.
+//! - [`run`]: what an entered line does.
 //! - [`pipe`]: `| ?` to the agent and `| :` to Lua.
 //! - [`line`]: the line that is being typed, and the earlier commands.
 //! - [`folder`]: `cd` and the prompt.
@@ -9,6 +10,7 @@
 mod folder;
 mod line;
 mod pipe;
+mod run;
 mod session;
 
 use os_core::{

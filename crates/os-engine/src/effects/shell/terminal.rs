@@ -79,7 +79,7 @@ impl Shell {
         let mut emulator = Emulator::new(cols, rows);
         let mut deadline = started + limit;
         let (mut next_frame, mut last_frame) = (Some(started + SILENCE), started);
-        let (mut code, mut has_exited) = (1, false);
+        let (mut code, mut has_exited, mut talked) = (1, false, false);
         let (mut stopped, mut open, mut is_reading) = (false, true, true);
         while open {
             let until = next_frame.map_or(deadline, |frame| deadline.min(frame));
@@ -105,6 +105,7 @@ impl Shell {
                     stopped = true;
                 }
                 Ok(Event::Type(typed)) => {
+                    talked |= !typed.is_only_size();
                     if let Some(new) = typed.size.filter(|new| *new != size) {
                         size = new;
                         emulator.resize(new.0, new.1);
@@ -127,13 +128,16 @@ impl Shell {
         if stopped || timed_out {
             signal_group(group, "KILL");
         }
-        Ok(json!({
+        let mut result = json!({
             "command": command,
             "lines": emulator.screen(true).lines,
             "code": outcome_code(code, stopped, timed_out),
             "stopped": stopped,
-            "seconds": started.elapsed().as_secs(),
-        }))
+        });
+        if !talked {
+            result["seconds"] = started.elapsed().as_secs().into();
+        }
+        Ok(result)
     }
 }
 

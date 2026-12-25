@@ -108,7 +108,7 @@ impl Emulator {
             let used = cursor.line + usize::from(!is_empty_below);
             lines.truncate(used.max(written.map_or(0, |last| last + 1)));
         }
-        let cursor = Some(cursor).filter(|_| !screen.hide_cursor());
+        let cursor = (!screen.hide_cursor()).then_some(cursor);
         Screen { lines, cursor, full_screen }
     }
 }

@@ -74,7 +74,10 @@ impl Text {
         // While a command runs there is no prompt, but the next command can be written already.
         let before = if *busy || prompt.is_empty() { String::new() } else { format!("{prompt} ") };
         self.typed_at = self.text.len() + before.len();
-        self.write(&TerminalLine::new(format!("{before}{value}"), LineStyle::Command), before.len());
+        self.write(
+            &TerminalLine::new(format!("{before}{value}"), LineStyle::Command),
+            before.len(),
+        );
         // The caret stands behind the last letter, where there may be no place left.
         let last = self.rows.last().map_or(0..0, |row| row.range.clone());
         let used = text_length(self.font, &self.text[last.clone()]);

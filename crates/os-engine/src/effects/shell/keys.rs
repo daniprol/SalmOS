@@ -30,6 +30,11 @@ impl Typed {
         Some(Typed { input, size: number("cols").zip(number("rows")) })
     }
 
+    /// Whether nobody typed anything, and only the window has another size.
+    pub fn is_only_size(&self) -> bool {
+        matches!(&self.input, Input::Text(text) if text.is_empty())
+    }
+
     /// The bytes for the program. Two switches of the terminal change them: `application_keys` for
     /// the arrows, and `marks_paste` for pasted text.
     pub fn bytes(&self, application_keys: bool, marks_paste: bool) -> Vec<u8> {

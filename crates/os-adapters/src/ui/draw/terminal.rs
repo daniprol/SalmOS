@@ -65,8 +65,7 @@ impl Painter<'_> {
         };
         let (mut text, mut ground) = (ink.text.map(look), ink.ground.map(look));
         if ink.inverse {
-            (text, ground) =
-                (ground.or(Some(colors.back)), text.or(Some(colors.text)));
+            (text, ground) = (ground.or(Some(colors.back)), text.or(Some(colors.text)));
         }
         if let Some(ground) = ground {
             let (left, right) = (part.x_of(row, range.start), part.x_of(row, range.end));

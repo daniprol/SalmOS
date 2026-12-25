@@ -1,7 +1,7 @@
 //! Output: a window that a line of Lua in the terminal made, such as `cat a.json | : ui.table()`.
 //! It only shows things. The OS treats its widgets like those of an app without any capability.
 
-use os_core::{App, AppState, Command, Message, OsError, UiNode};
+use os_core::{App, AppState, Command, IconName, Message, OsError, UiNode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -33,6 +33,10 @@ impl App for Output {
             Some(UiNode::Window { title, .. }) => title,
             _ => "Output",
         }
+    }
+
+    fn icon(&self) -> IconName {
+        IconName::Terminal
     }
 
     fn state_json(&self) -> Value {

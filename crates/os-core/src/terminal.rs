@@ -57,6 +57,7 @@ pub enum ShellMode {
     /// and it runs until it ends or a person stops it.
     ///
     /// `=> shell_output { lines, cursor, full_screen }` again and again, and at the end
-    /// `shell_done { command, lines, code, stopped, seconds }`
+    /// `shell_done { command, lines, code, stopped, seconds? }`. There is no time for a program that the
+    /// person typed into, because it was mostly theirs.
     Terminal { cols: u16, rows: u16 },
 }

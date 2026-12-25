@@ -149,7 +149,9 @@ return function(value)
   if type(value) == "function" then error("this is a function. Are the brackets missing?", 0) end
   if type(value) ~= "table" then return "text", tostring(value) end
   if type(value.type) == "string" then
-    local window = value.type == "window" and value or Window("Output", { value })
+    local is_whole = value.type == "table" or value.type == "list"
+    local window = value.type == "window" and value
+      or Window("Output", { value, flush = is_whole })
     local is_right, checked = pcall(check_view, window)
     if is_right then return "window", "", checked end
   end

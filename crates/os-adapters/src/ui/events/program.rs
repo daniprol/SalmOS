@@ -56,7 +56,8 @@ impl Controller {
     /// The size of a terminal goes along with everything that a program may need it for.
     pub(super) fn add_size(&mut self, message: &mut Message, terminal: &WidgetKey, scene: Scene) {
         let Some(part) = part_of(scene, terminal) else { return };
-        (message.payload["cols"], message.payload["rows"]) = (part.size.0.into(), part.size.1.into());
+        (message.payload["cols"], message.payload["rows"]) =
+            (part.size.0.into(), part.size.1.into());
         self.told_size = Some((terminal.clone(), part.size));
     }
 
