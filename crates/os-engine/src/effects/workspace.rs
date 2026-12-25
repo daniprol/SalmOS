@@ -111,6 +111,15 @@ impl Workspace {
         Ok(full)
     }
 
+    /// The full path of something that another part of the OS reads by itself.
+    pub fn existing(&self, path: &str) -> Result<PathBuf, OsError> {
+        let full = self.resolve(path)?;
+        if !full.is_file() {
+            return Err(OsError::File(format!("`{path}` is not a file")));
+        }
+        Ok(full)
+    }
+
     /// Moves a file or a folder to the trash.
     pub fn delete(&self, path: &str) -> Result<ChangeKind, OsError> {
         let trash_path = self.throw_away(path, "deleted")?;

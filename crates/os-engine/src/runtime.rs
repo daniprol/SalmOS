@@ -22,8 +22,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, AgentSettings, App, Brain, Browser, EventRecord, EventStore, Message, OsError, Provider,
-    Secrets, Settings, ToolResult,
+    Actor, AgentSettings, App, Brain, Browser, EventRecord, EventStore, Message, OsError,
+    PictureReader, Provider, Secrets, Settings, ToolResult,
 };
 use serde_json::Value;
 
@@ -69,6 +69,8 @@ pub struct RuntimeConfig {
     pub ambient: bool,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
+    /// Opens photos and PDFs.
+    pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
 }
@@ -103,6 +105,7 @@ pub struct Runtime {
     pub(crate) themes: Vec<(String, String)>,
     pub(crate) clock: Box<dyn Fn() -> u64>,
     pub(crate) browser: Option<Browser>,
+    pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) agents: Option<Agents>,
 
@@ -152,6 +155,7 @@ impl Runtime {
             themes: config.themes,
             clock: config.clock,
             browser: config.browser,
+            pictures: config.pictures,
             secrets: config.secrets,
             agents: config.agents,
             theme: String::new(),

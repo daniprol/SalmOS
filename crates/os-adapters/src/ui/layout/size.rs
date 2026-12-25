@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use os_core::{ButtonKind, ChartKind, TextStyle, UiNode};
+use os_core::{ButtonKind, ChartKind, PictureFit, TextStyle, UiNode};
 use os_look::Theme;
 use os_look::widgets::{Chart, DESK_ICON_H, DESK_ICON_W, tab_boxes};
 
@@ -12,7 +12,7 @@ use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
 use super::grid::grid_cell;
 use super::preview::preview_size;
-use super::rows::{list_edge, radio_pitch};
+use super::rows::{all_rows_height, list_edge, radio_pitch};
 use super::slider::SLIDER_H;
 use super::text_area::Lettering;
 use crate::ui::font::{Font, text_width, wrap};
@@ -58,7 +58,7 @@ pub fn is_wide(node: &UiNode) -> bool {
         | UiNode::Select { .. }
         | UiNode::Menu { .. }
         | UiNode::Icon { .. }
-        | UiNode::BitmapBox { .. }
+        | UiNode::BitmapBox { fit: PictureFit::None, .. }
         | UiNode::Preview { .. }
         | UiNode::Permission { .. } => false,
         _ => true,
@@ -72,6 +72,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Table { .. }
         | UiNode::Scroll { .. }
         | UiNode::SplitPane { .. }
+        | UiNode::BitmapBox { fit: PictureFit::Page, .. }
         | UiNode::Terminal { .. } => true,
         UiNode::Input { rows, .. } => *rows > 1,
         UiNode::Row { children, .. }
@@ -184,15 +185,18 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let h = (options.len() as i32 * pitch - (pitch - line_h)).max(0);
             Size { w: widths.max().unwrap_or(0), h }
         }
-        UiNode::List { items, .. } => {
-            full_width(items.len() as i32 * row_height(theme) + list_edge(theme) * 2)
-        }
-        UiNode::Table { rows, .. } => {
-            let rows_h = rows.len() as i32 * row_height(theme);
-            full_width(px(theme.head_h()) + rows_h + list_edge(theme) * 2)
+        UiNode::List { .. } | UiNode::Table { .. } => {
+            full_width(all_rows_height(node, list_edge(theme), row_height(theme), theme))
         }
         UiNode::Slider { .. } => full_width(SLIDER_H),
         UiNode::Progress { .. } => full_width(px(theme.progress_h())),
+        UiNode::BitmapBox { w, h, fit: PictureFit::Width, .. } => {
+            let h = i64::from(*h) * i64::from(width) / i64::from(*w).max(1);
+            full_width(h.min(i64::from(MAX_PICTURE)) as i32)
+        }
+        UiNode::BitmapBox { h, fit: PictureFit::Page, .. } => {
+            full_width((*h).min(MAX_PICTURE) as i32)
+        }
         UiNode::Chart { .. } => {
             full_width(chart_of(node).map_or(0, |chart| px(chart.height(theme))))
         }

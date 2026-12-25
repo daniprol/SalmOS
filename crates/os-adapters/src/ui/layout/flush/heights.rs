@@ -109,21 +109,23 @@ pub fn page_look(theme: &Theme, style: TextStyle) -> Lettering {
 
 /// The natural heights of the parts of a window.
 pub fn natural_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> {
-    let heights = children.iter().zip(strips(children, true)).map(|(child, strip)| match strip {
+    let strips = strips(children, true);
+    let heights = children.iter().enumerate().map(|(index, child)| match strips[index] {
         Some(strip) => strip_height(strip, theme),
-        None => natural_height(child, width, false, theme),
+        None => {
+            natural_height(child, width, false, theme) + above_first(child, index, &strips, theme)
+        }
     });
-    let mut heights: Vec<i32> = heights.collect();
-    if let Some(first) = heights.first_mut() {
-        *first += above_control(children, theme);
-    }
-    heights
+    heights.collect()
 }
 
 /// The extra space above a window's content when it starts with a control, such as a field.
-pub fn above_control(children: &[UiNode], theme: &Theme) -> i32 {
-    match children.first() {
-        Some(UiNode::Input { plain: false, .. } | UiNode::Button { .. } | UiNode::Grid { .. }) => {
+pub fn above_first(node: &UiNode, index: usize, strips: &[Option<Strip>], theme: &Theme) -> i32 {
+    let is_first = strips[..index].iter().all(Option::is_some);
+    match node {
+        UiNode::Input { plain: false, .. } | UiNode::Button { .. } | UiNode::Grid { .. }
+            if is_first =>
+        {
             page_top(theme) - px(theme.gap / 2.0)
         }
         _ => 0,

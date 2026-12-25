@@ -65,6 +65,9 @@ Apps and agents reach one folder, the workspace. A path that leaves it is refuse
 symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
 back. Only text files up to 1 MB can be read and written.
 
+Photos and PDFs are read by a separate process that has none of your keys and little time and memory. See
+[Viewer](../get-started/apps.md#viewer).
+
 The workspace can't contain the folder with the apps, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
 

@@ -133,7 +133,11 @@ pub enum UiNode {
     BitmapBox {
         w: u32,
         h: u32,
+        /// In JSON a list of numbers, or a text with six hexadecimal digits for each pixel.
+        #[serde(with = "crate::picture::pixels")]
         pixels: Vec<u32>,
+        #[serde(default)]
+        fit: PictureFit,
     },
 
     /// A small desktop in another theme. A click chooses it.
@@ -314,6 +318,19 @@ pub enum TextAlign {
     #[default]
     Left,
     Right,
+}
+
+/// How large a `BitmapBox` is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PictureFit {
+    /// One pixel is one logical pixel.
+    #[default]
+    None,
+    /// The whole picture is visible in the space that the window has for it. It is never enlarged.
+    Page,
+    /// As wide as its space, inside a `Scroll`.
+    Width,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

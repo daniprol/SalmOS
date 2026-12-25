@@ -218,6 +218,7 @@ impl TestDesk {
             brain,
             ambient: true,
             browser: None,
+            pictures: None,
             secrets: None,
             agents: None,
         })
