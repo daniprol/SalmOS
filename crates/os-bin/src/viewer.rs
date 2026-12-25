@@ -2,21 +2,17 @@
 //! another theme and another scale than on their screen.
 
 use os_adapters::net::{RemoteDesktop, WebSocketTransport};
-use os_adapters::window::{DesktopWindow, UiEvent, WindowOptions};
+use os_adapters::window::UiEvent;
 use os_core::OsError;
 
 use crate::options::Options;
-use crate::start;
+use crate::{local, start};
 
 pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
     let themes = start::load_themes(options)?;
     let (address, token) = read_link(link)?;
-    let window = DesktopWindow::new(WindowOptions {
-        title: format!("SalmOS at {}", address.trim_start_matches("ws://").trim_end_matches('/')),
-        width: start::DESKTOP_SIZE.0 as u32,
-        height: start::DESKTOP_SIZE.1 as u32,
-        scale: options.scale,
-    })?;
+    let host = address.trim_start_matches("ws://").trim_end_matches('/');
+    let window = local::new_window(options, format!("SalmOS at {host}"))?;
     let transport = WebSocketTransport::connect(address, &options.name, token)?;
     transport.on_wake(window.waker());
     let mut remote = RemoteDesktop::new(Box::new(transport))?;

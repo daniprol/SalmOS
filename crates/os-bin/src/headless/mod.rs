@@ -38,6 +38,7 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     let (sender, inputs) = channel();
     let (answers, brain_answers) = channel();
     let brain = brains::connect(options, brain_answers)?;
+    let _lock = start::lock_data(options)?;
     let mut headless = Headless::start(options, brain)?;
     headless.runtime.on_wake(input::waker(&sender));
     if let Some(sharing) = &headless.sharing {

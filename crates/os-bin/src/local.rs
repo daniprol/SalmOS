@@ -14,14 +14,10 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let (_, answers) = std::sync::mpsc::channel();
     let brain = brains::connect(options, answers)?;
     let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
+    let window = new_window(options, "SalmOS".into())?;
+    let _lock = start::lock_data(options)?;
     let runtime = start::start_runtime(options, &themes, brain)?;
 
-    let window = DesktopWindow::new(WindowOptions {
-        title: "SalmOS".into(),
-        width: start::DESKTOP_SIZE.0 as u32,
-        height: start::DESKTOP_SIZE.1 as u32,
-        scale: options.scale,
-    })?;
     let mut computer = Computer { runtime, sharing, shown_version: None };
     computer.runtime.on_wake(window.waker());
     if let Some(sharing) = &computer.sharing {
@@ -29,6 +25,15 @@ pub fn run(options: &Options) -> Result<(), OsError> {
         sharing.on_wake(window.waker());
     }
     window.run(themes, move |event| computer.step(event))
+}
+
+/// A window with the usual size.
+pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsError> {
+    let (width, height) = start::DESKTOP_SIZE;
+    let (width, height, scale) = (width as u32, height as u32, options.scale);
+    DesktopWindow::new(WindowOptions { title, width, height, scale }).map_err(|error| {
+        OsError::Screen(format!("can't open a window. Without a screen, use --headless. {error}"))
+    })
 }
 
 /// The OS behind the window.

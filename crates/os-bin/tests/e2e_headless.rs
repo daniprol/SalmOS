@@ -243,6 +243,19 @@ fn with_allow_permit_the_pipe_speaks_for_the_person() {
     assert!(computer.path("workspace/notes/Welcome.txt").exists());
 }
 
+#[test]
+fn a_second_program_stays_away_from_the_same_data() {
+    let computer = Computer::new();
+    let mut first = Pipes::open(computer.salmos(&[]));
+    first.write("assert Notes");
+    assert_eq!(first.read(), "ok");
+    let second = computer.run(&[], &["tree"]);
+    assert!(!second.status.success());
+    assert!(String::from_utf8_lossy(&second.stderr).contains("another SalmOS"));
+    drop(first);
+    computer.run_ok(&[], &["assert Notes"]);
+}
+
 /// Somebody at another computer.
 struct Guest {
     remote: RemoteDesktop,

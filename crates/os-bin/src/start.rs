@@ -1,5 +1,7 @@
 //! Brings the OS up: themes, apps, memory, and a welcome at the very first start.
 
+use std::fs::{self, File, TryLockError};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
@@ -34,7 +36,26 @@ pub fn load_themes(options: &Options) -> Result<Themes, OsError> {
     Ok(themes)
 }
 
-/// Starts the OS where the last session ended.
+/// Keeps a second SalmOS away from the same data: both would run the timers, and each would
+/// overwrite the session of the other. The lock lasts until the returned file is dropped or the
+/// program ends, even when it crashes.
+pub fn lock_data(options: &Options) -> Result<File, OsError> {
+    let path = options.data.with_extension("lock");
+    let store_error =
+        |error: std::io::Error| OsError::Store(format!("{}: {error}", path.display()));
+    fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(store_error)?;
+    let file = File::create(&path).map_err(store_error)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::Error(error)) => Err(store_error(error)),
+        Err(TryLockError::WouldBlock) => Err(OsError::Store(format!(
+            "another SalmOS is using {}. Close it, or choose another file with --data",
+            options.data.display()
+        ))),
+    }
+}
+
+/// Starts the OS where the last session ended. Call [`lock_data`] first.
 pub fn start_runtime(
     options: &Options,
     themes: &Themes,
@@ -87,7 +108,7 @@ fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
         Ok(()) => {
             let window =
                 |msg_type, payload| Message::new(Actor::System, "notes", msg_type, payload);
-            runtime.dispatch(window("os.resize", json!({ "w": 400, "h": 300 })))?;
+            runtime.dispatch(window("os.resize", json!({ "w": 400, "h": 312 })))?;
             runtime.dispatch(window("os.move", json!({ "x": 150, "y": 48 })))
         }
     }
@@ -98,8 +119,8 @@ fn write_welcome_note(options: &Options) -> std::io::Result<()> {
     if path.exists() {
         return Ok(());
     }
-    path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
-    std::fs::write(path, WELCOME)
+    path.parent().map_or(Ok(()), fs::create_dir_all)?;
+    fs::write(path, WELCOME)
 }
 
 fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {
