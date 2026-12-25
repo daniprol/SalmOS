@@ -13,6 +13,8 @@
 //! | `os.move` | `x`, `y` | |
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
+//! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. Only [`Actor::Human`] |
+//! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.permit`, `os.deny` | `arg`: id of the question on the screen, `always?` | Only [`Actor::Human`] |
@@ -157,6 +159,7 @@ impl Runtime {
                 }
                 self.theme = theme.into();
             }
+            "os.setting" => self.change_setting(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
             "os.travel" => {

@@ -2,7 +2,7 @@
 
 use os_core::{
     App, AppInfo, AppState, Brain, Capability, Change, Command, EventRecord, EventStore, IconName,
-    InMemoryEventStore, JournalStep, Message, OsError, SystemInfo, Timer, UiNode,
+    InMemoryEventStore, JournalStep, LlmCall, Message, OsError, SystemInfo, Timer, UiNode,
 };
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -218,6 +218,7 @@ impl TestDesk {
             brain,
             ambient: true,
             browser: None,
+            secrets: None,
         })
         .unwrap();
         TestDesk { os, now, folder }
@@ -325,6 +326,12 @@ impl EventStore for SharedStore {
     }
     fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError> {
         self.0.borrow_mut().remove_timers_of(window_id)
+    }
+    fn add_llm_call(&mut self, call: &LlmCall) -> Result<(), OsError> {
+        self.0.borrow_mut().add_llm_call(call)
+    }
+    fn llm_calls_since(&self, at_ms: u64) -> Result<Vec<LlmCall>, OsError> {
+        self.0.borrow().llm_calls_since(at_ms)
     }
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
         self.0.borrow_mut().set_value(key, value)

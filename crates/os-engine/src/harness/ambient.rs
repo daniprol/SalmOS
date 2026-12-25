@@ -26,6 +26,7 @@ impl Runtime {
         let is_system = |capabilities: Vec<Capability>| capabilities.contains(&Capability::Desktop);
         if self.harness.brain.is_none()
             || !self.harness.ambient
+            || !self.settings.suggestions
             || matches!(event.message.actor, Actor::Agent(_) | Actor::System)
             || app.is_none_or(|app| is_system(app.capabilities()))
         {
@@ -54,10 +55,10 @@ impl Runtime {
         let state = json!({ "model": look.state, "messages": look.messages });
         let window_id = event.message.window_id.clone();
         self.jobs.spawn(
-            move || brain.call(|brain| brain.classify_event(&event, &state)),
-            move |decision| {
-                let decision = decision.unwrap_or(BouncerDecision::Ignore);
-                JobResult::Decision { window_id, decision }
+            move || brain.call(|brain| (brain.classify_event(&event, &state), brain.take_usage())),
+            move |answer| {
+                let (decision, usage) = answer.unwrap_or((BouncerDecision::Ignore, Vec::new()));
+                JobResult::Decision { window_id, decision, usage }
             },
         );
     }

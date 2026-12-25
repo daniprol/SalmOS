@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, ToolCall};
+use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Tier, ToolCall, Usage};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -17,6 +17,9 @@ use serde_json::{Value, json};
 pub struct MockBrain {
     answers: VecDeque<Vec<ToolCall>>,
     decisions: VecDeque<BouncerDecision>,
+    /// What each call costs.
+    usage: Option<Usage>,
+    unpaid: Vec<Usage>,
     seen: Arc<Mutex<Seen>>,
 }
 
@@ -38,6 +41,12 @@ impl MockBrain {
         self
     }
 
+    /// Makes every call cost this.
+    pub fn with_usage(mut self, usage: Usage) -> Self {
+        self.usage = Some(usage);
+        self
+    }
+
     /// Keep this to look at the requests after the runtime took the brain.
     pub fn seen(&self) -> Arc<Mutex<Seen>> {
         self.seen.clone()
@@ -48,13 +57,19 @@ impl Brain for MockBrain {
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.events.push((event.clone(), state.clone()));
+        self.unpaid.extend(self.usage.clone());
         self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
     }
 
     fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.requests.push(request.clone());
+        self.unpaid.extend(self.usage.clone());
         Ok(self.answers.pop_front().unwrap_or_default())
+    }
+
+    fn take_usage(&mut self) -> Vec<Usage> {
+        std::mem::take(&mut self.unpaid)
     }
 }
 
@@ -66,13 +81,6 @@ struct Line {
     request: Value,
     /// A [`BouncerDecision`], or the architect's [`Answer`].
     response: Value,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Tier {
-    Bouncer,
-    Architect,
 }
 
 /// The architect's response: a list of tool calls, or `{ "error": "..." }`.
@@ -128,6 +136,10 @@ impl Brain for RecordingBrain {
         };
         self.write(Tier::Architect, json!(request), json!(answer))?;
         result
+    }
+
+    fn take_usage(&mut self) -> Vec<Usage> {
+        self.inner.take_usage()
     }
 }
 
