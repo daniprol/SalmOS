@@ -35,10 +35,16 @@ impl Runtime {
                 .filter(|w| !w.place.minimized)
                 .map(|w| window_view(w, has_agent))
                 .collect(),
+            trials: self.trials(),
             focused: self.windows.front().map(|window| window.id.clone()),
             permission: self.question_view(),
             agent: self.agent_status(),
         }
+    }
+
+    fn trials(&self) -> Vec<String> {
+        let trials = self.windows.iter().filter(|window| window.trial.is_some());
+        trials.map(|window| window.id.clone()).collect()
     }
 
     /// Shows the system apps what changed. Their views need it.
@@ -73,6 +79,7 @@ impl Runtime {
             themes: self.themes.clone(),
             apps: self.registry.infos(),
             saved_apps: self.saved_apps(),
+            builds: Vec::new(),
             windows: windows.collect(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),

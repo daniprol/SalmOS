@@ -6,6 +6,7 @@
 //! app does next because of a result gets no person's rights.
 
 mod copies;
+pub(crate) mod files;
 mod picture;
 mod programs;
 mod safe_write;
@@ -23,7 +24,7 @@ use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::refusal;
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
-use crate::search::files;
+use crate::search::files as search_files;
 
 pub use programs::Latest;
 pub(crate) use programs::Program;
@@ -159,23 +160,13 @@ impl Runtime {
                     ..Outcome::default()
                 })
             }
-            Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {
-                msg_type: "dir_listed",
-                payload,
-                ..Outcome::default()
-            }),
-            Command::ReadFile { path } => self.workspace.read(path).map(|content| Outcome {
-                msg_type: "file_read",
-                payload: json!({ "path": path, "content": content }),
-                ..Outcome::default()
-            }),
             Command::FindFiles { path, words } => {
                 let (path, words) = (path.clone(), words.clone());
                 match self.workspace.folder(&path) {
                     Ok(()) => {
                         let root = self.workspace.root().to_path_buf();
                         return self.run_in_background(request, move || {
-                            let found = files::find(&root, &path, &words, MAX_FOUND_FILES);
+                            let found = search_files::find(&root, &path, &words, MAX_FOUND_FILES);
                             Ok(Outcome {
                                 msg_type: "files_found",
                                 payload: json!({ "path": path, "words": words, "found": found }),
@@ -186,32 +177,16 @@ impl Runtime {
                     Err(error) => Err(error),
                 }
             }
-            Command::WriteFile { path, content } => {
-                self.workspace.write(path, content).map(|change| Outcome {
-                    msg_type: "file_written",
-                    payload: json!({ "path": path }),
-                    files_changed: change.is_some(),
-                    change,
-                })
-            }
-            Command::DeletePath { path } => self.workspace.delete(path).map(|change| Outcome {
-                msg_type: "path_deleted",
-                payload: json!({ "path": path }),
-                files_changed: true,
-                change: Some(change),
-            }),
-            Command::RenamePath { path, new_path } => {
-                self.workspace.rename(path, new_path).map(|change| Outcome {
-                    msg_type: "path_renamed",
-                    payload: json!({ "path": path, "new_path": new_path }),
-                    files_changed: true,
-                    change: Some(change),
-                })
-            }
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
+            Command::ListDir { .. }
+            | Command::ReadFile { .. }
+            | Command::WriteFile { .. }
+            | Command::DeletePath { .. }
+            | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
+            Command::ReadBuild { .. } => Err(OsError::Invalid("there are no builds yet".into())),
         };
         self.finish(request, result);
     }
@@ -369,6 +344,9 @@ impl Runtime {
             JobResult::Decision { window_id, decision, usage } => {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);
+            }
+            JobResult::BuildChecked { build, version, report } => {
+                self.take_report(&build, version, report);
             }
             JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {

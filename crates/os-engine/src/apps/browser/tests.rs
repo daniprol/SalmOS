@@ -95,6 +95,8 @@ fn desk_with(brain: MockBrain) -> Desk {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().into(),
         drawer: home.path().join(".drawer"),
+        builds: home.path().join("builds"),
+        fits: None,
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: vec![("salmon".into(), "Salmon".into())],

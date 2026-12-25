@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::room::{is_tall, room_for};
 use super::{BAR_ID, DESKTOP_ID};
+use crate::builds::Trial;
 use crate::harness::AGENT_NAME;
 use crate::permissions::HINT_NAME;
 
@@ -39,6 +40,8 @@ pub struct Window {
     pub app_id: String,
     /// The code of an app that an agent wrote. Such an app is not in the registry.
     pub source: Option<String>,
+    /// Set when the person tries an app that is not installed.
+    pub trial: Option<Trial>,
     pub place: Place,
     pub error: Option<String>,
     pub hint: Option<Hint>,
@@ -148,6 +151,7 @@ impl Windows {
             app,
             app_id: app_id.into(),
             source,
+            trial: None,
             place: Place { rect, unzoomed: None, minimized: false, resized: false },
             error: None,
             hint: None,

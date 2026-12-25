@@ -78,6 +78,10 @@ pub fn check(attempt: &Attempt) -> Verdict {
                 "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
+                // Only the person's own click in the original app decides about a build.
+                changes if changes_builds(changes) => Verdict::Deny(
+                    "only the person decides about an app that is not installed".into(),
+                ),
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -110,7 +114,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.permit" | "os.deny" | "os.setting" | "os.secret" | "os.type" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
-        _ if changes_drawer(msg_type) => *actor == Actor::Human,
+        _ if changes_drawer(msg_type) || changes_builds(msg_type) => *actor == Actor::Human,
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" | "os.pause_agent"
         | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
@@ -126,6 +130,11 @@ fn changes_drawer(msg_type: &str) -> bool {
         msg_type,
         "os.save_app" | "os.tag_app" | "os.export_app" | "os.import_app" | "os.remove_app"
     )
+}
+
+/// An agent makes an app, but whether to try, change, install or remove it is up to the person.
+fn changes_builds(msg_type: &str) -> bool {
+    matches!(msg_type, "os.try_build" | "os.change_build" | "os.install_build" | "os.remove_build")
 }
 
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
@@ -153,7 +162,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
         // It has the data of all windows.
-        Command::ReadChanges { .. } => Some(Capability::Desktop),
+        Command::ReadChanges { .. } | Command::ReadBuild { .. } => Some(Capability::Desktop),
         Command::ReportError { .. } => None,
     }
 }

@@ -166,6 +166,11 @@ pub enum Command {
     ///
     /// `=> changes_read { from, to, lines }`, for a [`crate::UiNode::Diff`]
     ReadChanges { from: usize, to: usize },
+    /// Reads an app that an agent is making. Lua has no word for it.
+    ///
+    /// `=> build_read { build, version, files: [{ name, text }], lines }`, where `lines` compare the
+    /// code with the app that it replaces, for a [`crate::UiNode::Diff`]
+    ReadBuild { build: String },
     /// Does something with the web page of this window. Lua has no word for it: only the Browser
     /// app uses the web.
     ///

@@ -150,6 +150,7 @@ impl Runtime {
             app,
             app_id: saved.app_id,
             source: saved.source,
+            trial: None,
             place: saved.place,
             error: saved.error,
             hint: None,

@@ -73,6 +73,8 @@ pub fn start_runtime(
         store: Box::new(SqliteEventStore::open(&options.data)?),
         workspace: options.workspace.clone(),
         drawer: options.drawer.clone(),
+        builds: options.builds.clone(),
+        fits: None,
         registry: find_apps(options),
         from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
@@ -120,6 +122,7 @@ fn check_workspace(options: &Options) -> Result<(), OsError> {
     for (flag, path) in [
         ("--apps", &options.apps),
         ("--drawer", &options.drawer),
+        ("--builds", &options.builds),
         ("--themes", &options.themes),
         ("--data", &options.data),
         ("--keys", &keys),
