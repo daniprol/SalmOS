@@ -1,1 +1,59 @@
-// Not written yet.
+//! Slow work on background threads. Results come back through one channel, which the runtime
+//! empties in `tick`.
+
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread;
+use std::time::Duration;
+
+use os_core::OsError;
+
+use crate::effects::{Outcome, Request};
+
+/// What a finished job hands to the runtime.
+pub enum JobResult {
+    /// A command that an app or an agent asked for.
+    Command { request: Request, result: Result<Outcome, OsError> },
+}
+
+pub struct Jobs {
+    sender: Sender<JobResult>,
+    receiver: Receiver<JobResult>,
+    pending: usize,
+}
+
+impl Default for Jobs {
+    fn default() -> Self {
+        let (sender, receiver) = channel();
+        Jobs { sender, receiver, pending: 0 }
+    }
+}
+
+impl Jobs {
+    pub fn spawn(&mut self, job: impl FnOnce() -> JobResult + Send + 'static) {
+        let sender = self.sender.clone();
+        self.pending += 1;
+        thread::spawn(move || {
+            // Fails only when the runtime is gone, and then nobody needs the result.
+            let _ = sender.send(job());
+        });
+    }
+
+    /// How many jobs have not been collected yet.
+    pub fn pending(&self) -> usize {
+        self.pending
+    }
+
+    /// A finished job, if there is one. Never waits.
+    pub fn finished(&mut self) -> Option<JobResult> {
+        let result = self.receiver.try_recv().ok()?;
+        self.pending -= 1;
+        Some(result)
+    }
+
+    /// Blocks until a job finishes. `None` when that takes longer than `timeout`.
+    pub fn wait(&mut self, timeout: Duration) -> Option<JobResult> {
+        let result = self.receiver.recv_timeout(timeout).ok()?;
+        self.pending -= 1;
+        Some(result)
+    }
+}
