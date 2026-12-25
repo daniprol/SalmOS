@@ -184,12 +184,31 @@ fn a_saved_request_goes_the_way_of_a_typed_one() {
 }
 
 #[test]
-fn the_agent_stops_from_everywhere() {
+fn the_stop_key_never_stops_an_agent_at_random() {
+    let run = |id: &str, conversation: &str, outcome| Run {
+        id: id.into(),
+        conversation: conversation.into(),
+        outcome,
+        ..Run::default()
+    };
     let mut person = three_windows();
     assert_sent(&person.holds("ctrl+shift+x"), &[]);
-    let run = Run { window_id: "files".into(), outcome: Outcome::Working, ..Run::default() };
-    person.desktop.agent.runs = vec![run];
-    assert_sent(&person.holds("ctrl+shift+x"), &["files os.cancel {}"]);
+
+    let files = run("1", "files", Outcome::Working);
+    let helper = Run { parent: Some("1".into()), ..run("2", "helper", Outcome::Working) };
+    let paused = Run { paused: true, ..run("3", "desktop", Outcome::Working) };
+    person.desktop.agent.runs = vec![files, helper, paused];
+    assert_sent(&person.holds("ctrl+shift+x"), &[r#"desktop os.cancel {"id":"1"}"#]);
+
+    person.desktop.agent.runs.push(run("4", "todo", Outcome::Working));
+    let sent = person.holds("ctrl+shift+x");
+    assert_sent(&sent, &[r#"desktop os.open {"app":"agents","reuse":true}"#]);
+
+    // The window in front comes first, with what waits for its turn there.
+    person.desktop.agent.runs.push(run("5", "notes", Outcome::Working));
+    person.desktop.agent.runs.push(run("6", "notes", Outcome::Waiting));
+    let both = [r#"desktop os.cancel {"id":"6"}"#, r#"desktop os.cancel {"id":"5"}"#];
+    assert_sent(&person.holds("ctrl+shift+x"), &both);
 }
 
 /// A window with a button that waits for keys.
