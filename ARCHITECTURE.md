@@ -15,7 +15,7 @@ os-bin ──► os-engine ──► os-core
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, themes, five traits | serde only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua |
-| `os-adapters` | The plumbing: layout and drawing, SQLite, WebSockets, LLM clients | `os-core` |
+| `os-adapters` | The plumbing: layout and drawing, SQLite, WebSockets, LLM clients, Chromium | `os-core` |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 
 `os-engine` and `os-adapters` never depend on each other. The five traits are `App`, `Renderer`,
@@ -48,8 +48,11 @@ person, agent, remote viewer, timer
 - **Code of an agent acts as an agent.** Whatever makes patched or agent-written code run, a click,
   a timer or a result, its commands come from `agent:<window>`.
 - **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
-  typed them into an app whose code was not patched. Only `Actor::Human` can answer. After a no, the
+  typed them into an app whose code was not patched. The same goes for all that sends something to a
+  website: an address, a form, a function of the site. Only `Actor::Human` can answer. After a no, the
   window can't ask again until the person uses it. Guests see the question without its id and buttons.
+- **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
+  `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an error.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
   each closed window is one entry in the history. System apps such as Files and Settings record only
   changes to their code, so that looking around is never a step to undo. The next start still brings
@@ -72,6 +75,8 @@ person, agent, remote viewer, timer
 4. `apps/todo.lua` is a complete app, and `crates/os-engine/src/lua/dsl.lua` the language it uses.
 5. `crates/os-engine/src/harness/task.rs` is how the agent works on a request.
 6. `crates/os-adapters/src/ui/mod.rs` is the way from the widget tree to pixels.
+7. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
+   `crates/os-engine/src/apps/browser` shows it.
 
 ## Checks
 

@@ -25,6 +25,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         task_id: "t1".into(),
         window_id: "notes".into(),
         prompt: "Add a counter".into(),
+        now: String::new(),
         target: None,
         state: json!({ "text": "hi" }),
         ui_tree: json!({}),

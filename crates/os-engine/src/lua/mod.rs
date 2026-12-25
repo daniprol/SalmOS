@@ -24,6 +24,13 @@ mod script;
 pub use app::{LuaApp, load};
 pub use hooks::LuaHooks;
 
+/// The date and time of a moment where the person is, such as `Friday 2026-12-25 19:30`. Lua knows
+/// the time zone, and apps get the same from `os.date`.
+pub fn local_time(at_ms: u64) -> Result<String, OsError> {
+    let format = "return os.date('%A %Y-%m-%d %H:%M', ...)";
+    sandbox::Sandbox::new()?.run("clock", format, at_ms / 1000)
+}
+
 /// Opens a new, fresh copy of an app.
 pub type AppMaker = Box<dyn Fn() -> Result<Box<dyn App>, OsError>>;
 

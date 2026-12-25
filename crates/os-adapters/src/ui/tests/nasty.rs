@@ -27,6 +27,12 @@ fn nasty_children() -> Value {
           "rows": [[], ["1"], ["1", "2", "3", "4"], [long_word, long_word, "é"]] },
         { "type": "table", "id": "t0", "headers": [], "rows": [[], []] },
         { "type": "list", "id": "l0", "items": [], "selected_index": 4 },
+        { "type": "flow", "children": [] },
+        { "type": "flow", "children": [
+            { "type": "text", "content": "" }, { "type": "link", "id": "k", "label": long_word },
+            { "type": "text", "content": "\n\n  é" }, { "type": "scroll", "id": "in_flow" },
+            { "type": "flow", "children": [{ "type": "link", "id": "k0", "label": "" }] }
+        ] },
         { "type": "progress", "value": 5.0, "max": 0.0 },
         { "type": "progress", "value": -5.0, "max": 1.0 },
         { "type": "bitmap_box", "w": 4000000000u32, "h": 3, "pixels": [1, 2, 3] },

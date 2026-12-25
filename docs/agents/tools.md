@@ -5,7 +5,7 @@ The large model does everything with these six tools. Each call goes through the
 
 | Tool | Input | What it does |
 | :-- | :-- | :-- |
-| `inspect_ui` | `window_id?` | Reads a window: its state, widgets and messages. Without an id: the whole desktop |
+| `inspect_ui` | `window_id?` | Reads a window: its state, widgets, messages, and the code that agents wrote for it. Without an id: the whole desktop |
 | `send_message` | `window_id`, `msg_type`, `payload?` | Uses an app like a person, or controls the desktop with an [`os.` message](../reference/os-messages.md) |
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
 | `fs_ops` | `op`, `path`, `content?` | `op` is `list`, `read`, `write` or `delete`, in the workspace |

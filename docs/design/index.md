@@ -21,9 +21,9 @@ Without the steps, work that needs more than one round is not possible.
 **`App` can save itself.** The trait also has `snapshot` and `restore`, for undo and restarts,
 `capabilities` for the permission check, and `observe` for system apps.
 
-**21 widgets instead of about 10.** The new ones are Menu, Select, Radio, Tabs, Group, Scroll, Icon,
-Separator and Slider. Without most of them the menu bar, Settings and Terminal would have needed tricks.
-Slider came last, and is not in the UI contract. Two more, the magic bar and the permission question,
+**23 widgets instead of about 10.** The new ones are Menu, Select, Radio, Tabs, Group, Scroll, Icon,
+Separator, Slider, Flow and Link. Without most of them the menu bar, Settings and Terminal would have needed tricks.
+Slider, and Flow and Link for web pages, came last and are not in the UI contract. Two more, the magic bar and the permission question,
 belong to the OS alone.
 
 **The desktop has a magic bar too.** In the spec only windows have one. But you may want something that
@@ -40,11 +40,15 @@ spends your money.
 **Undo keeps both sides of each change.** The spec talked about snapshots of everything. One change with
 its "before" and "after" is smaller, and includes files.
 
+**The browser has no crate for Chromium.** It talks to it through a pipe with about 130 lines of its own,
+because it needs few of the many calls. A pipe also has no port that another program could use. And in
+the spec the tools of a website became messages of the app. They are widgets with a button here, so that
+no name on a page can look like a message of ours.
+
 **Folders instead of long files.** Several single files of the spec are folders with short files, such as
 `net/` and `harness/`.
 
 ## What comes later
 
-- **The web browser app**, which turns pages into widgets.
 - **Live experiments with Claude Haiku** that plays the model through `--brain stdio`. The connection is
   [ready](../agents/programs.md), the experiments are not done.

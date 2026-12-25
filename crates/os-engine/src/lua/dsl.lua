@@ -84,6 +84,7 @@ define_widget("Window", "window", { "title" }, { title = text }, {
 })
 define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
 define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
+define_widget("Flow", "flow", {}, {}, { children = widgets }) -- wraps, like words on a page
 define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, right = widget },
   { ratio = number },
   function(pane) pane.ratio = pane.ratio or 0.5 end)
@@ -110,6 +111,8 @@ define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, the
   { label = text, selected = flag }) -- a small picture of a theme
 
 -- Controls
+define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = text },
+  { style = one_of { "normal", "heading", "dim", "mono", "error" } }) -- words to click, in a Flow
 define_widget("Button", "button", { "id", "label" }, { id = text },
   { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent" }, ghost = flag,
     disabled = flag, icon = one_of(icons), tip = text, active = flag },

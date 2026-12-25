@@ -134,6 +134,10 @@ function text_page()
     id = "styles",
     Text("Heading", "heading"),
     Text("Normal text, long enough to need a second line in a window of this size."),
+    Flow {
+      Text("A text can have "), Link { id = "press:link", label = "a link in it" },
+      Text(", and goes on after the link in the same line."),
+    },
     Text("Dim text for hints", "dim"),
     Text("Mono text: 0123456789", "mono"),
     Text("Error text", "error"),

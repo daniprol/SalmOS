@@ -215,6 +215,7 @@ impl TestDesk {
             clock: Box::new(move || clock.get()),
             brain,
             ambient: true,
+            browser: None,
         })
         .unwrap();
         TestDesk { os, now, folder }

@@ -76,7 +76,7 @@ pub struct Options {
     #[cfg(feature = "gui")]
     #[arg(long, value_name = "LINK", conflicts_with_all = [
         "headless", "run", "brain", "record_brain", "no_suggestions", "server", "workspace",
-        "data", "apps",
+        "data", "apps", "browser",
     ])]
     pub connect: Option<String>,
 
@@ -92,6 +92,10 @@ pub struct Options {
     /// How large everything is, from 1 to 8. The default suits the screen
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=8))]
     pub scale: Option<u32>,
+
+    /// The Chromium or Chrome for the Browser app. It is found by itself in the usual places
+    #[arg(long, value_name = "PROGRAM")]
+    pub browser: Option<PathBuf>,
 
     /// The only folder that apps and agents can read and write
     #[arg(long, value_name = "FOLDER", default_value = "./workspace")]

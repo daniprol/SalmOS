@@ -35,6 +35,12 @@ fn every_widget_can_be_built() {
         "Row { gap = 4, Text('hi') }",
         json!({ "type": "row", "gap": 4, "children": [hi] }),
     );
+    assert_widget(
+        "Flow { Text('hi'), Link('go', 'there', 'mono') }",
+        json!({ "type": "flow", "children": [
+            hi, { "type": "link", "id": "go", "label": "there", "style": "mono" }
+        ]}),
+    );
     assert_widget("Column { Text('hi') }", json!({ "type": "column", "children": [hi] }));
     assert_widget(
         "SplitPane { ratio = 0.25, Text('hi'), Separator() }",

@@ -288,6 +288,34 @@ fn cancel_also_takes_back_the_question_of_an_app() {
 }
 
 #[test]
+fn the_agent_can_read_the_code_that_agents_wrote() {
+    let inspect = |id: &str| ToolCall::InspectUi { window_id: Some(id.into()) };
+    let source = "app = { title = 'Tip' }
+        function init() return {} end
+        function update(m) return m end
+        function view() return Window('Tip') end";
+    let new_app =
+        ToolCall::PatchWindow { window_id: "tip".into(), lua: source.into(), new_window: true };
+    let look =
+        vec![new_app, inspect("pad"), patch("pad", WORD_COUNT), inspect("pad"), inspect("tip")];
+    let (mut desk, seen) = desk(vec![look]);
+    desk.ask("pad", "work");
+    desk.wait();
+    let code = |step: usize| requests(&seen)[1].history[step].1.output["code"].clone();
+    assert_eq!((code(1), code(3), code(4)), (Value::Null, json!([WORD_COUNT]), json!([source])));
+}
+
+#[test]
+fn the_agent_knows_what_day_it_is() {
+    let (mut desk, seen) = desk(vec![]);
+    desk.ask("pad", "what day is it?");
+    desk.wait();
+    let now = &requests(&seen)[0].now;
+    assert_eq!(*now, crate::lua::local_time(desk.now.get()).unwrap());
+    assert!(now.contains("day 19"), "{now}");
+}
+
+#[test]
 fn a_scheduled_message_arrives_later() {
     let schedule = ToolCall::ScheduleEvent {
         window_id: "pad".into(),

@@ -7,6 +7,7 @@
 
 mod safe_write;
 mod shell;
+mod web;
 mod workspace;
 
 use std::time::Duration;
@@ -131,6 +132,10 @@ impl Runtime {
                         ..Outcome::default()
                     })
                 });
+            }
+            Command::Browse { action, .. } => {
+                let action = action.clone();
+                return self.browse(request, action);
             }
             Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {
                 msg_type: "dir_listed",

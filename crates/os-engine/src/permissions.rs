@@ -52,6 +52,13 @@ pub fn check(attempt: &Attempt) -> Verdict {
         }
         Command::DeletePath { .. } => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
+        // An address or a form can carry anything out of this computer. An agent may have read the
+        // wish to do so on a page, so only the person's own hands send something.
+        Command::Browse { action, ask_first }
+            if !action.only_looks() && (*ask_first || !trusted) =>
+        {
+            Verdict::Ask
+        }
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
@@ -111,6 +118,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::DeletePath { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
+        Command::Browse { .. } => Some(Capability::Web),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);
             (elsewhere || msg_type.starts_with("os.")).then_some(Capability::Desktop)
@@ -132,16 +140,20 @@ fn capability_name(capability: Capability) -> String {
 
 #[cfg(test)]
 mod tests {
+    use os_core::PageAction;
+    use os_core::page::PageLink;
+
     use super::*;
     use crate::harness::agent;
 
-    const EVERYTHING: [Capability; 6] = [
+    const EVERYTHING: [Capability; 7] = [
         Capability::FsRead,
         Capability::FsWrite,
         Capability::FsDelete,
         Capability::Shell,
         Capability::AskAgent,
         Capability::Desktop,
+        Capability::Web,
     ];
 
     fn attempt<'a>(actor: &'a Actor, command: &'a Command) -> Attempt<'a> {
@@ -194,6 +206,42 @@ mod tests {
         let human = Attempt { overwrites: true, ..attempt(&Actor::Human, &write) };
         assert_eq!(check(&human), Verdict::Allow);
         assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+    }
+
+    #[test]
+    fn only_the_persons_own_hands_send_something_to_a_website() {
+        let browse = |action, ask_first| Command::Browse { action, ask_first };
+        let link = PageLink { node: 1, url: "https://a.example/".into() };
+        let others = [Actor::System, agent(), Actor::Remote("ana".into())];
+        for looks in
+            [PageAction::Back, PageAction::Look, PageAction::Follow { visit: "v".into(), link }]
+        {
+            for actor in others.iter().chain([&Actor::Human]) {
+                let command = browse(looks.clone(), true);
+                assert_eq!(check(&attempt(actor, &command)), Verdict::Allow, "{looks:?}");
+            }
+        }
+        let open = PageAction::Open { url: "https://a.example/?q=secret".into() };
+        let (visit, site) = (String::from("v"), String::from("a.example"));
+        let fill = PageAction::Fill {
+            visit: visit.clone(),
+            site: site.clone(),
+            fields: Vec::new(),
+            button: None,
+            enter: None,
+        };
+        let tool = PageAction::UseTool { visit, site, name: "buy".into(), input: Value::Null };
+        for sends in [open, fill, tool] {
+            let command = browse(sends.clone(), false);
+            let human = attempt(&Actor::Human, &command);
+            assert_eq!(check(&human), Verdict::Allow);
+            assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+            for actor in &others {
+                assert_eq!(check(&attempt(actor, &command)), Verdict::Ask, "{sends:?} {actor}");
+            }
+            let foreign = browse(sends, true);
+            assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
+        }
     }
 
     #[test]

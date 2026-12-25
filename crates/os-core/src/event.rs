@@ -5,6 +5,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::page::PageAction;
+
 /// Who caused something. Written as `human`, `system`, `agent:<name>` or `remote:<name>`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
@@ -128,6 +130,17 @@ pub enum Command {
     WriteFile { path: String, content: String },
     /// `=> path_deleted { path }`
     DeletePath { path: String },
+    /// Does something with the web page of this window. Lua has no word for it: only the Browser
+    /// app uses the web.
+    ///
+    /// `=> page_loaded { page }`, or `page_picture { picture }` for [`PageAction::Look`]
+    ///
+    /// `ask_first` is as in `RunShell`.
+    Browse {
+        action: PageAction,
+        #[serde(default)]
+        ask_first: bool,
+    },
     /// Sends a message to this window later. Survives a restart.
     Schedule {
         delay_ms: u64,

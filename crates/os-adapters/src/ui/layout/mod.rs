@@ -1,6 +1,7 @@
 //! Decides where everything is. Widget trees in, boxes out: pure arithmetic, no drawing.
 //!
 //! - [`size`]: how large a widget wants to be.
+//! - [`flow`]: words, links and other widgets that go on in the next line.
 //! - [`place`]: gives every widget its box.
 //! - [`window`]: the title bar and the content of a window.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
@@ -9,6 +10,7 @@
 
 mod agent_box;
 mod fit;
+pub mod flow;
 mod permission;
 mod place;
 pub mod popup;
@@ -27,6 +29,7 @@ use std::ops::Range;
 use os_core::UiNode;
 
 pub use agent_box::BoxPart;
+pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
 pub use rows::RowsPart;
@@ -74,6 +77,8 @@ pub enum Parts {
     MenuBar,
     /// The lines of a `Text`, as byte ranges.
     Lines(Vec<Range<usize>>),
+    /// The pieces of a `Link`, or of a `Text` in a `Flow`: at least one for each line it is on.
+    Fragments(Vec<Fragment>),
     Scroll(ScrollArea),
     /// `List` and `Table`.
     Rows(RowsPart),

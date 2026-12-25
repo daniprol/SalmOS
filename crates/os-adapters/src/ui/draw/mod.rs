@@ -2,8 +2,8 @@
 //!
 //! - [`shapes`]: raised and sunken boxes, scroll bars.
 //! - [`window`]: frames and title bars.
-//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`]: one small function
-//!   per widget.
+//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`], [`words`]: one
+//!   small function per widget.
 //! - [`smooth`]: what Smooth themes draw differently.
 //! - [`taskbar`], [`agent_box`]: what only the OS shows.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
@@ -20,6 +20,7 @@ mod slider;
 mod smooth;
 mod taskbar;
 mod window;
+mod words;
 
 pub use content::progress_share;
 use os_core::theme::Color;
@@ -28,7 +29,7 @@ use os_core::{Desktop, Theme, UiNode};
 use super::agent_box::{ASK, WIDGET, WINDOW};
 use super::canvas::Canvas;
 use super::layout::{
-    ALLOW, ALWAYS, DENY, Placed, ScreenLayout, Surface, is_window_button, layout_desktop,
+    ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, Surface, is_window_button, layout_desktop,
 };
 use super::themes::is_smooth;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
@@ -132,8 +133,14 @@ fn draw_widget(
             containers::tabs(canvas, theme, view, placed, labels, *selected_index);
         }
 
-        UiNode::Text { content, style, .. } => {
-            content::text(canvas, theme, placed, content, *style)
+        UiNode::Text { content, style, .. } => match &placed.parts {
+            Parts::Fragments(pieces) => {
+                words::text(canvas, theme, placed, pieces, content, *style);
+            }
+            _ => content::text(canvas, theme, placed, content, *style),
+        },
+        UiNode::Link { label, style, .. } => {
+            words::link(canvas, theme, view, placed, label, *style);
         }
         UiNode::Icon { name, label, .. } => {
             content::icon(canvas, theme, view, placed, *name, label);
@@ -180,7 +187,7 @@ fn draw_widget(
         UiNode::Column { .. } => agent_box::ground(canvas, theme, view, placed),
         // Drawn by the workers' parts.
         UiNode::Terminal { .. } | UiNode::Preview { .. } => {}
-        UiNode::Grid { .. } | UiNode::Permission { .. } => {}
+        UiNode::Grid { .. } | UiNode::Flow { .. } | UiNode::Permission { .. } => {}
     }
 }
 

@@ -3,7 +3,8 @@
 
 use std::collections::VecDeque;
 
-use os_core::{Actor, Command, Message, OsError, UiNode};
+use os_core::page::FieldValue;
+use os_core::{Actor, Command, Message, OsError, PageAction, UiNode};
 
 use crate::desktop::{Windows, text};
 use crate::effects::{Request, command_name};
@@ -168,6 +169,7 @@ impl Question {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
             }
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
+            Command::Browse { action, .. } => web_question(action),
             Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
@@ -180,6 +182,32 @@ impl Question {
             },
             other => (command_name(other), String::new()),
         }
+    }
+}
+
+/// What would be sent to a website. The words of the page are in quotes, and only in the detail.
+fn web_question(action: &PageAction) -> (String, String) {
+    match action {
+        PageAction::Open { url } => ("open a web page".into(), url.clone()),
+        PageAction::Fill { site, fields, button, enter, .. } => {
+            let filled = fields.iter().map(|field| {
+                let value = match &field.value {
+                    FieldValue::Text(text) | FieldValue::Chosen(text) => text.as_str(),
+                    FieldValue::Checked(true) => "on",
+                    FieldValue::Checked(false) => "off",
+                };
+                format!("{:?}: {value:?}", field.label)
+            });
+            let pressed = button.iter().map(|button| format!("Press {:?}", button.label));
+            let entered = enter.iter().map(|_| "Press Enter".to_string());
+            let detail: Vec<String> = filled.chain(pressed).chain(entered).collect();
+            let what = if fields.is_empty() { "press a button" } else { "fill in a form" };
+            (format!("{what} on {site}"), detail.join("\n"))
+        }
+        PageAction::UseTool { site, name, input, .. } => {
+            (format!("use a function of {site}"), format!("{name:?} with {input}"))
+        }
+        _ => ("look at a web page".into(), String::new()),
     }
 }
 

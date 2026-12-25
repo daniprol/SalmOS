@@ -1,5 +1,5 @@
-//! A locked-down Lua state. Code in it can only compute: it can't reach files, the network or
-//! the clock, it can't run for long, and it can't use much memory.
+//! A locked-down Lua state. Code in it can only compute and look at the clock: it can't reach
+//! files or the network, it can't run for long, and it can't use much memory.
 
 use std::rc::Rc;
 
@@ -25,7 +25,8 @@ pub struct Sandbox {
 
 impl Sandbox {
     pub fn new() -> Result<Sandbox, OsError> {
-        let libraries = StdLib::STRING | StdLib::TABLE | StdLib::MATH | StdLib::UTF8;
+        // `sandbox.lua` removes everything from `os` but the clock, before any other code runs.
+        let libraries = StdLib::STRING | StdLib::TABLE | StdLib::MATH | StdLib::UTF8 | StdLib::OS;
         let lua = Lua::new_with(libraries, LuaOptions::new()).map_err(readable)?;
         let meter = Rc::new(Meter::default());
         let sandbox = Sandbox { lua, meter };
@@ -137,7 +138,10 @@ mod tests {
     #[test]
     fn nothing_leads_out_of_the_sandbox() {
         for name in [
-            "os",
+            "os.execute",
+            "os.remove",
+            "os.getenv",
+            "os.exit",
             "io",
             "package",
             "require",
@@ -166,6 +170,19 @@ mod tests {
         let source = "local t = {3, 1, 2}; table.sort(t)
             return table.concat(t, ',') .. ('ab'):rep(2, '-') .. math.floor(2.5) .. utf8.len('é')";
         assert_eq!(run(source).unwrap(), "1,2,3ab-ab21");
+    }
+
+    #[test]
+    fn of_the_system_only_the_clock_is_there() {
+        let names = "local names = {} for name in pairs(os) do names[#names + 1] = name end
+            table.sort(names) return table.concat(names, ' ')";
+        assert_eq!(run(names).unwrap(), "date time");
+        assert_eq!(run("return os.date('!%Y-%m-%d %H:%M', 86400)").unwrap(), "1970-01-02 00:00");
+        let noon = "return os.date('%d.%m.', os.time({ year = 2026, month = 12, day = 25 }))";
+        assert_eq!(run(noon).unwrap(), "25.12.");
+        assert!(run("return os.date('*t').year").unwrap().parse::<i64>().unwrap() > 2000);
+        let error = run("return os.date(('%c'):rep(1e6))").unwrap_err();
+        assert!(error.contains("too long"), "{error}");
     }
 
     #[test]

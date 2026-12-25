@@ -1,6 +1,6 @@
 # Widgets
 
-`view` returns a `Window` with widgets in it. There are 21 of them. The app Showcase has them all in
+`view` returns a `Window` with widgets in it. There are 23 of them. The app Showcase has them all in
 one place, and `apps/showcase.lua` is good to copy from.
 
 ![Four pages of the app Showcase](../images/widgets.png)
@@ -48,6 +48,16 @@ The root of every view.
 
 Children side by side, or one below the other. `gap` is the space between them in pixels. Without it,
 the theme decides. A `Row` that starts with a `Menu` is drawn as a menu bar.
+
+### `Flow { ... }`
+
+Children one after the other, like the words on a page. When a line is full, they go on in the next one.
+A `Text` or a `Link` breaks between two words, and every other widget moves as a whole. This is how a text
+gets links in it, and how a row of many buttons fits in a narrow window:
+
+```lua
+Flow { Text("Read "), Link { id = "help", label = "the guide" }, Text(" first.") }
+```
 
 ### `SplitPane { left, right }`
 
@@ -101,6 +111,7 @@ A picture, for content that no widget can show. `pixels` is a list of `w * h` nu
 | Widget | Fields | Sends |
 | :-- | :-- | :-- |
 | `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
+| `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
 | `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
 | `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |

@@ -204,6 +204,14 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
                 grid.text(x, y + row * step + step / 2 - LETTER / 2, &content[line.clone()]);
             }
         }
+        (
+            UiNode::Text { content: text, .. } | UiNode::Link { label: text, .. },
+            Parts::Fragments(pieces),
+        ) => {
+            for piece in pieces {
+                grid.text(piece.rect.x, piece.rect.y, &text[piece.range.clone()]);
+            }
+        }
         (UiNode::Icon { label, .. }, _) => {
             grid.text(x + rect.w / 2 - CELL_W, y + LETTER / 2, "{#}");
             grid.text(x + 3, y + 19, label);

@@ -47,7 +47,9 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
         }
         _ => {}
     }
-    node.children().into_iter().for_each(|child| write_node(out, child, depth + 1, desktop));
+    if !matches!(node, UiNode::Flow { .. }) {
+        node.children().into_iter().for_each(|child| write_node(out, child, depth + 1, desktop));
+    }
 }
 
 /// One line per row, with the index that picks it. `>` marks the selected one.
@@ -67,6 +69,16 @@ fn write_rows(
     }
 }
 
+/// The words of a `Flow`, with its links as `[label](#id)`. `None` when it has other widgets too.
+fn sentence(children: &[UiNode]) -> Option<String> {
+    let words = children.iter().map(|child| match child {
+        UiNode::Text { content, .. } => Some(content.clone()),
+        UiNode::Link { id, label, .. } => Some(format!("[{label}](#{id})")),
+        _ => None,
+    });
+    words.collect()
+}
+
 /// The type, id, text and state of a widget. `None` for widgets that only arrange others.
 fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
     let line = match node {
@@ -76,6 +88,8 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             let focused = if desktop.focused.as_ref() == Some(id) { " focused" } else { "" };
             format!("window #{id} {} {x},{y} {w}x{h}{modal}{focused}", quote(title))
         }
+        UiNode::Flow { children } => format!("flow \"{}\"", one_line(&sentence(children)?)),
+        UiNode::Link { id, label, .. } => format!("link #{id} {}", quote(label)),
         UiNode::SplitPane { ratio, .. } => format!("split_pane {ratio}"),
         UiNode::Group { label, .. } => format!("group {}", quote(label)),
         UiNode::Scroll { id, .. } => format!("scroll #{id}"),

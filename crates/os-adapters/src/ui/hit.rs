@@ -28,6 +28,7 @@ pub enum Hit {
     ResizeCorner {
         window: String,
     },
+    /// A button or a link.
     Button(WidgetKey),
     Icon(WidgetKey),
     /// The closed menu or select.
@@ -225,6 +226,10 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
     }
     let item = |index| Hit::Item { key: key(placed), index };
     match (&*placed.node, &placed.parts) {
+        (UiNode::Link { .. }, Parts::Fragments(pieces)) => {
+            let is_on = pieces.iter().any(|piece| piece.rect.contains(x, y));
+            is_on.then(|| Hit::Button(key(placed)))
+        }
         (UiNode::Button { disabled: false, .. }, _) => Some(Hit::Button(key(placed))),
         (UiNode::Icon { .. }, _) => Some(Hit::Icon(key(placed))),
         (UiNode::Menu { .. } | UiNode::Select { .. }, _) => Some(Hit::Opener(key(placed))),

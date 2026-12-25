@@ -1,5 +1,6 @@
 //! The agent on the real desktop: the real apps and the real database, with a scripted brain
-//! and a clock that the test controls.
+//! and a clock that the test controls. The files in `haiku/` are real answers of Claude Haiku,
+//! recorded with `--brain stdio --record-brain`.
 
 use std::cell::Cell;
 use std::path::Path;
@@ -9,9 +10,9 @@ use std::time::Duration;
 
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_core::agent::FsOp;
-use os_core::{Actor, BouncerDecision, Message, ToolCall, UiNode};
+use os_core::{Actor, BouncerDecision, Brain, Message, ToolCall, UiNode};
 use os_engine::harness::brains::Seen;
-use os_engine::harness::{MockBrain, prompt};
+use os_engine::harness::{MockBrain, ReplayBrain, prompt};
 use os_engine::registry::Registry;
 use os_engine::runtime::{Runtime, RuntimeConfig};
 use os_engine::{apps, lua};
@@ -37,12 +38,11 @@ end";
 struct Desk {
     os: Runtime,
     now: Rc<Cell<u64>>,
-    seen: Arc<Mutex<Seen>>,
     folder: TempDir,
 }
 
 impl Desk {
-    fn new(brain: MockBrain) -> Self {
+    fn new(brain: impl Brain + 'static) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let mut registry = Registry::new();
         let apps_folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
@@ -52,7 +52,7 @@ impl Desk {
         apps::add_built_in(&mut registry);
 
         let now = Rc::new(Cell::new(1_000_000));
-        let (clock, seen) = (now.clone(), brain.seen());
+        let clock = now.clone();
         let os = Runtime::new(RuntimeConfig {
             store: Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap()),
             workspace: folder.path().join("workspace"),
@@ -62,9 +62,16 @@ impl Desk {
             clock: Box::new(move || clock.get()),
             brain: Some(Box::new(brain)),
             ambient: true,
+            browser: None,
         })
         .unwrap();
-        Desk { os, now, seen, folder }
+        Desk { os, now, folder }
+    }
+
+    /// Haiku answers again what it answered in a live session.
+    fn with_haiku(recording: &str) -> Self {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/haiku");
+        Desk::new(ReplayBrain::from_file(&folder.join(recording)).unwrap())
     }
 
     /// The person does something, and everything that follows from it happens.
@@ -84,6 +91,15 @@ impl Desk {
     /// A widget of the front window.
     fn widget(&mut self, id: &str) -> Option<UiNode> {
         self.os.desktop().windows.last().and_then(|window| window.find(id)).cloned()
+    }
+
+    /// The error of the front window.
+    fn has_error(&mut self) -> bool {
+        self.widget("os.dismiss_error").is_some()
+    }
+
+    fn texts(&mut self) -> String {
+        format!("{:?}", self.os.desktop().windows.last())
     }
 
     fn body(&self) -> Value {
@@ -148,14 +164,75 @@ fn an_agent_deletes_a_file_only_with_permission_and_undo_brings_it_back() {
 
 #[test]
 fn a_failed_command_offers_a_fix_that_wakes_the_brain() {
-    let mut desk = Desk::new(MockBrain::default());
+    let brain = MockBrain::default();
+    let seen: Arc<Mutex<Seen>> = brain.seen();
+    let mut desk = Desk::new(brain);
     desk.open("terminal");
     desk.person("terminal", "line", json!({ "value": "cat nothing.txt", "submit": true }));
     assert!(desk.widget("os.fix").is_some());
 
     desk.person("terminal", "os.fix", json!({}));
-    let seen = desk.seen.lock().unwrap();
+    let seen = seen.lock().unwrap();
     assert!(seen.requests[0].prompt.contains("nothing.txt"), "{}", seen.requests[0].prompt);
     assert_eq!(seen.requests[0].window_id, "terminal");
     assert!(prompt::render_request(&seen.requests[0]).contains("cat nothing.txt"));
+}
+
+#[test]
+fn haiku_adds_a_button_that_sorts() {
+    let mut desk = Desk::with_haiku("sort_button.jsonl");
+    desk.open("notes");
+    desk.person("notes", "body", json!({ "value": "pears\nmilk\nApples" }));
+    desk.person("notes", "os.ask", json!({ "prompt": "add a button that sorts the lines" }));
+    desk.person("notes", "sort", json!({}));
+    assert_eq!(desk.body(), "Apples\nmilk\npears");
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(desk.body(), "pears\nmilk\nApples");
+}
+
+#[test]
+fn haiku_suggests_to_split_the_costs_and_does_it() {
+    let mut desk = Desk::with_haiku("split_costs.jsonl");
+    desk.open("notes");
+    desk.person("notes", "new", json!({}));
+    let costs = "Boat rental 240\nFuel 65.50\nFood 82.30\nHarbour fee 18\nSplit between 4 people";
+    desk.person("notes", "body", json!({ "value": costs }));
+    desk.now.set(desk.now.get() + 2_000);
+    desk.settle();
+    desk.person("notes", "os.accept_ghost", json!({}));
+    assert!(desk.texts().contains("Total 405.80, each of 4: 101.45"));
+    desk.person("notes", "body", json!({ "value": costs.replace("65.50", "95.50") }));
+    assert!(desk.texts().contains("Total 435.80"), "it goes on counting");
+}
+
+#[test]
+fn haiku_accepts_a_no() {
+    let mut desk = Desk::with_haiku("refused_delete.jsonl");
+    let notes = desk.folder.path().join("workspace/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    for name in ["Boat trip", "Harbour", "Shopping", "Welcome"] {
+        std::fs::write(notes.join(format!("{name}.txt")), "text").unwrap();
+    }
+    desk.open("files");
+    desk.person("files", "os.ask", json!({ "prompt": "delete the welcome note" }));
+    let question = desk.os.desktop().permission.unwrap();
+    assert!(format!("{question:?}").contains("wants to delete notes/Welcome.txt"));
+    desk.person("desktop", "os.deny", json!({ "arg": question.id().unwrap() }));
+    assert!(notes.join("Welcome.txt").exists());
+    assert_eq!(desk.os.desktop().permission, None, "it doesn't ask again");
+    assert!(!desk.has_error());
+}
+
+#[test]
+fn haiku_repairs_the_app_that_it_wrote() {
+    let mut desk = Desk::with_haiku("mood_calendar.jsonl");
+    desk.person("desktop", "os.ask", json!({ "prompt": "make a mood calendar" }));
+    desk.person("mood", "set_bad", json!({}));
+    assert!(desk.has_error(), "its first version has a list with gaps");
+    desk.person("mood", "os.fix", json!({}));
+    desk.person("mood", "day", json!({ "value": 3 }));
+    desk.person("mood", "set_bad", json!({}));
+    assert!(!desk.has_error());
+    let days = desk.os.app("mood").unwrap().state_json()["days"].clone();
+    assert_eq!(days, json!({ "3": "bad", "25": "great" }), "it tried its repair with today");
 }

@@ -46,6 +46,12 @@ pub enum UiNode {
         #[serde(default)]
         children: Vec<UiNode>,
     },
+    /// Children one after the other, like the words on a page: they go on in the next line when
+    /// this one is full. A `Text` or `Link` can break anywhere between two words.
+    Flow {
+        #[serde(default)]
+        children: Vec<UiNode>,
+    },
     SplitPane {
         /// The share of the width that `left` gets, from 0.0 to 1.0.
         ratio: f32,
@@ -121,6 +127,13 @@ pub enum UiNode {
     },
 
     // Controls
+    /// Words that can be clicked, usually inside a `Flow`.
+    Link {
+        id: String,
+        label: String,
+        #[serde(default)]
+        style: TextStyle,
+    },
     Button {
         id: String,
         label: String,
@@ -403,6 +416,7 @@ impl UiNode {
             | UiNode::Row { children, .. }
             | UiNode::Column { children, .. }
             | UiNode::Grid { children, .. }
+            | UiNode::Flow { children }
             | UiNode::Group { children, .. }
             | UiNode::Scroll { children, .. }
             | UiNode::Tabs { children, .. } => children.iter().collect(),
@@ -418,6 +432,7 @@ impl UiNode {
             | UiNode::Scroll { id, .. }
             | UiNode::Tabs { id, .. }
             | UiNode::Icon { id, .. }
+            | UiNode::Link { id, .. }
             | UiNode::Button { id, .. }
             | UiNode::Input { id, .. }
             | UiNode::Terminal { id, .. }
@@ -543,7 +558,7 @@ impl AgentStatus {
 /// viewers all turn into messages here, so an app can't tell them apart.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Interaction {
-    /// A button or icon was pressed.
+    /// A button, link or icon was pressed.
     Click,
     /// The text of an input changed.
     Type(String),
