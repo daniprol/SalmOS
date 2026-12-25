@@ -5,7 +5,7 @@
 //!
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
-//! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true. Then sends it `message` |
+//! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true, or when the app is about the whole OS, such as Settings. Then sends it `message` |
 //! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
@@ -54,7 +54,7 @@ pub use os_core::Rect;
 use os_core::{Actor, App, Message, OsError, Source};
 use serde_json::Value;
 
-use crate::apps::SETTINGS_ID;
+use crate::apps::{SETTINGS_ID, needs_one_window};
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
@@ -299,8 +299,9 @@ impl Runtime {
                 Some((msg_type.to_string(), first["payload"].clone()))
             }
         };
-        let may_reuse = message.payload["reuse"] == true;
         let source = self.saved_code(app_id);
+        let may_reuse =
+            message.payload["reuse"] == true || source.is_none() && needs_one_window(app_id);
         let latest = self.windows.latest_of(app_id, source.as_deref());
         let window_id = match latest.filter(|_| may_reuse) {
             Some(id) => {

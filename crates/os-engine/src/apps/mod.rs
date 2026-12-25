@@ -61,6 +61,13 @@ const USAGE_ID: &str = "usage";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
+/// Whether a second window of an original app would only show the same again, because the app is about
+/// the whole OS. Then the first one comes to the front.
+pub(crate) fn needs_one_window(app_id: &str) -> bool {
+    [DRAWER_ID, AGENTS_ID, SCHEDULE_ID, ACTIVITY_ID, HISTORY_ID, USAGE_ID, SETTINGS_ID]
+        .contains(&app_id)
+}
+
 /// Installs the built-in apps, in the order of their desktop icons.
 pub fn add_built_in(registry: &mut Registry) {
     add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
