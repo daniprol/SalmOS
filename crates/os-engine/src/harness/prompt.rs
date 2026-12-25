@@ -16,6 +16,18 @@ pub fn bouncer_prompt() -> String {
     include_str!("bouncer_prompt.md").into()
 }
 
+/// Everything for a model that answers the JSON lines of `--brain stdio`. Such a model gets no
+/// prompt and no tool schemas any other way.
+pub fn program_prompt() -> String {
+    format!(
+        "{}\n# The tools\n\n```json\n{:#}\n```\n\n# Suggestions\n\n{}\n{}",
+        system_prompt(),
+        tool_schemas(),
+        bouncer_prompt(),
+        include_str!("program_prompt.md"),
+    )
+}
+
 /// The introduction and the definitions of `dsl.lua`, straight from the file, so that the model
 /// never learns a widget that doesn't exist.
 fn widget_language() -> String {
@@ -205,6 +217,15 @@ mod tests {
                 |name: &str| !tool["input_schema"]["required"].to_string().contains(name);
             call.as_object_mut().unwrap().retain(|name, _| name == "tool" || !optional(name));
             serde_json::from_value::<ToolCall>(call).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_program_learns_the_tools_and_both_tiers() {
+        let prompt = program_prompt();
+        for part in ["define_widget(\"Button\"", "patch_window", "SHOW_GHOST_HINT", "\"tools\": []"]
+        {
+            assert!(prompt.contains(part), "{part} is missing");
         }
     }
 

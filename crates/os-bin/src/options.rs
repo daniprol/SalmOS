@@ -29,8 +29,9 @@ The stdio brain is for a model that plays both sides over one pipe. Every line o
   {\"id\":1,\"tier\":\"architect\",\"request\":{...}}   a question. Answer {\"id\":1,\"tools\":[...]}.
                                               An empty list says that the task is done
   {\"id\":2,\"tier\":\"bouncer\",\"event\":{...}}      a question. Answer {\"id\":2,\"decision\":\"IGNORE\"}
+  {\"id\":2,\"error\":\"...\"}                     your answer was no use. Send it again
   {\"output\":\"...\"}                           what a command printed
-Every other line on stdin is a command. A command ends when the questions that it caused are
+The command `instructions` prints everything that a model has to know to answer. Every other line on stdin is a command. A command ends when the questions that it caused are
 answered. The commands count as those of a remote guest, not of the person at this computer: a
 guest can use every app, but `permit` and `deny` don't work, and shell commands need permission.
 --allow-permit makes them count as the person's.";
@@ -46,6 +47,10 @@ pub struct Options {
     /// With --headless: run this command, then exit. Can be repeated
     #[arg(long, value_name = "COMMAND")]
     pub run: Vec<String>,
+
+    /// With --headless: save a picture in this folder each time the screen changes
+    #[arg(long, value_name = "FOLDER")]
+    pub film: Option<PathBuf>,
 
     /// The AI: none, demo (knows a few requests), http, stdio or replay:<PATH>
     #[arg(long, value_name = "BRAIN", default_value = "none", value_parser = parse_brain)]
@@ -129,6 +134,9 @@ impl Options {
         if !self.run.is_empty() && !self.headless {
             return Err("--run needs --headless");
         }
+        if self.film.is_some() && !self.headless {
+            return Err("--film needs --headless");
+        }
         if uses_stdio && !self.headless {
             return Err("--brain stdio needs --headless");
         }
@@ -174,6 +182,7 @@ mod tests {
         assert_eq!(problem(&["--brain", "replay:a.jsonl", "--record-brain", "b.jsonl"]), None);
         for (flags, reason) in [
             (vec!["--run", "tree"], "--run needs --headless"),
+            (vec!["--film", "shots"], "--film needs --headless"),
             (vec!["--brain", "stdio"], "--brain stdio needs --headless"),
             (vec!["--headless", "--allow-permit"], "only for --brain stdio"),
             (vec!["--record-brain", "a.jsonl"], "needs a --brain"),

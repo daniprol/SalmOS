@@ -35,6 +35,9 @@ If a call fails, the calls after it in the same answer don't run. The error says
 `todo` has no message `nope`. Its messages are: add, clear_done, draft, files_changed, remove, toggle
 ```
 
+A message to an app counts as done when everything that the app does because of it is done: a file is
+read, a command has ended, or you answered a question. The model then sees the new state of the app.
+
 A call that needs your permission waits until you answer. Your "no" goes back to the model as an error.
 
 ## What the model learns first

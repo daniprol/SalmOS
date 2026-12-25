@@ -72,6 +72,7 @@ function update(m, msg)
 end
 ```
 
+- Put a new widget where a person looks for it. A new button belongs in a row of buttons that is there already, not below everything: if WIDGETS shows a row as the first child, `table.insert(window.children[1].children, Button { ... })`.
 - Always write `view(m, default)` and call the old function with both arguments, as above.
 - `view` must only describe the window: never change the model in it.
 - Work that takes time is a command. `update` returns it, and its result comes back as a message: `return m, { cmd.read_file("a.txt") }`, and later `msg.type == "file_read"`.

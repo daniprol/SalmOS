@@ -5,7 +5,7 @@ use os_core::agent::FsOp;
 use os_core::{Command, Message, OsError, ToolCall};
 use serde_json::{Value, json};
 
-use super::{AGENT_CAPABILITIES, agent, brief};
+use super::{AGENT_CAPABILITIES, agent};
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
@@ -15,6 +15,8 @@ pub(super) enum Ran {
     Now(Value),
     /// The result comes later, under this ticket: a program has to end or a person to answer.
     Later(u64),
+    /// An app got a message. The result is there when everything that followed from it is done.
+    Followed,
 }
 
 impl Runtime {
@@ -27,7 +29,7 @@ impl Runtime {
             }
             ToolCall::SendMessage { window_id, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
-                self.send_message(message).map(Ran::Now)
+                self.send_message(message)
             }
             ToolCall::PatchWindow { window_id, lua, new_window } => {
                 let patched = if new_window {
@@ -104,37 +106,8 @@ impl Runtime {
         Ok(Message::new(agent(), window_id, msg_type, payload))
     }
 
-    /// Sends a message and reports what came of it: the app's new state, a new error, a
-    /// question to the person, or the id of a window that was opened.
-    fn send_message(&mut self, message: Message) -> Result<Value, String> {
-        let window_id = message.window_id.clone();
-        if message.msg_type.starts_with("os.") {
-            let opens = message.msg_type == "os.open";
-            self.perform(message).map_err(|error| self.explain(error))?;
-            let opened = self.windows.front().filter(|_| opens);
-            return Ok(opened.map_or(json!("done"), |window| json!({ "opened": window.id })));
-        }
-
-        // Without the old error, a second one with the same text can be noticed.
-        let old_error = self.windows.get_mut(&window_id).and_then(|window| window.error.take());
-        let old_questions = self.questions.len();
-        let result = self.perform(message);
-        if let Some(window) = self.windows.get_mut(&window_id) {
-            match &window.error {
-                None => window.error = old_error,
-                Some(error) => return Err(format!("the window shows an error now: {error}")),
-            }
-        }
-        result.map_err(|error| self.explain(error))?;
-        if self.questions.len() > old_questions {
-            return Ok(json!("sent, but nothing is done until the person allows it"));
-        }
-        let state = self.app(&window_id).map(|app| app.state_json());
-        Ok(json!({ "state": state.map(|state| brief(&state)) }))
-    }
-
     /// The error in words, with the names that would have worked.
-    fn explain(&self, error: OsError) -> String {
+    pub(super) fn explain(&self, error: OsError) -> String {
         let (names, kind): (Vec<String>, _) = match &error {
             OsError::UnknownWindow(_) => {
                 (self.windows.iter().map(|window| window.id.clone()).collect(), "open windows")

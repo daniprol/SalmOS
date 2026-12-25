@@ -53,6 +53,11 @@ impl Request {
             self.actor.clone()
         }
     }
+
+    /// Whether the event with this number led to it, directly or through results.
+    pub fn belongs_to(&self, seq: u64) -> bool {
+        self.step.as_ref().is_some_and(|step| step.seq == seq)
+    }
 }
 
 /// What a command that worked has to say.
@@ -115,20 +120,14 @@ impl Runtime {
         let result = match &request.command {
             Command::RunShell { command, .. } => {
                 let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
-                self.jobs.spawn(
-                    move || shell::run(&command, &folder, SHELL_TIMEOUT),
-                    move |result| {
-                        let result = result.unwrap_or_else(|crash| Err(OsError::Invalid(crash)));
-                        let result = result.map(|payload| Outcome {
-                            msg_type: "shell_done",
-                            payload,
-                            files_changed: true,
-                            ..Outcome::default()
-                        });
-                        JobResult::Command { request: Box::new(request), result }
-                    },
-                );
-                return;
+                return self.run_in_background(request, move || {
+                    shell::run(&command, &folder, SHELL_TIMEOUT).map(|payload| Outcome {
+                        msg_type: "shell_done",
+                        payload,
+                        files_changed: true,
+                        ..Outcome::default()
+                    })
+                });
             }
             Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {
                 msg_type: "dir_listed",
@@ -160,6 +159,19 @@ impl Runtime {
             | Command::ReportError { .. } => self.pass_on(&request),
         };
         self.finish(request, result);
+    }
+
+    /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
+    fn run_in_background(
+        &mut self,
+        request: Request,
+        work: impl FnOnce() -> Result<Outcome, OsError> + Send + 'static,
+    ) {
+        self.running.extend(request.step.as_ref().map(|step| step.seq));
+        self.jobs.spawn(work, move |result| {
+            let result = result.unwrap_or_else(|crash| Err(OsError::Invalid(crash)));
+            JobResult::Command { request: Box::new(request), result }
+        });
     }
 
     /// The commands that only hand something to another part of the OS.
@@ -242,6 +254,7 @@ impl Runtime {
         match request.ticket {
             Some(ticket) => self.results.push_back((ticket, ToolResult::error(error))),
             None => {
+                self.tell_agent(request, error);
                 let cmd = command_name(&request.command);
                 let payload = json!({ "cmd": cmd, "error": error.to_string() });
                 self.reply(request, "effect_failed", payload);
@@ -264,7 +277,13 @@ impl Runtime {
     /// Takes in what a background job brought back.
     pub(crate) fn finish_job(&mut self, job: JobResult) {
         match job {
-            JobResult::Command { request, result } => self.finish(*request, result),
+            JobResult::Command { request, result } => {
+                let mut running = self.running.iter();
+                if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
+                    self.running.swap_remove(index);
+                }
+                self.finish(*request, result);
+            }
             JobResult::Answer { task_id, answer } => self.take_answer(&task_id, answer),
             JobResult::Decision { window_id, decision } => self.take_decision(&window_id, decision),
         }

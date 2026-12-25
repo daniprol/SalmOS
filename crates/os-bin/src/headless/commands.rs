@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use os_core::{Desktop, Interaction, Message, Renderer, TextStyle, UiNode, WindowInfo};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
+use os_engine::harness::prompt;
 use serde_json::{Value, json};
 
 use super::Headless;
@@ -32,6 +33,7 @@ Use. <window> is an id from `tree`, `os_bar` for the menu bar or `desktop` for t
 Agent
   ask <window> <request>             write into the magic bar. `desktop` is about all windows
   patch <window> <file.lua>          change a running app with Lua code
+  instructions                       what a model has to know to answer as --brain stdio
   permit, deny                       answer the question on the screen
 Time
   undo, redo                         one step in the history of the whole desktop
@@ -113,6 +115,7 @@ impl Headless {
                 let (window_id, prompt) = first_word(rest);
                 self.send(window_id, "os.ask", json!({ "prompt": prompt }))
             }
+            "instructions" => Ok(prompt::program_prompt()),
             "patch" => self.patch(rest),
             "permit" | "deny" => self.answer(command),
             "undo" | "redo" => self.send(DESKTOP_ID, &format!("os.{command}"), json!({})),
