@@ -190,3 +190,18 @@ fn a_command_that_ends_in_the_past_keeps_what_can_be_redone() {
     let info = desk.os.system_info();
     assert_eq!((info.changes.len(), info.position), (changes, changes - 1));
 }
+
+#[test]
+fn a_command_without_copies_says_so_in_the_history() {
+    let mut desk = desk_with_files(vec![vec![shell("echo new > b.txt")], vec![]]);
+    // There is no place for copies.
+    desk.write(".trash", "");
+    answer(&mut desk, json!({}));
+    assert_eq!(desk.read("b.txt").unwrap(), "new\n");
+    let label = desk.os.system_info().changes.pop().unwrap().label;
+    assert!(label.contains("undo can't take it back"), "{label}");
+    assert_eq!(desk.last_exchange().compare_to, None);
+    let undone = desk.send(os_core::Actor::Human, "desktop", "os.undo", json!({}));
+    assert!(undone.unwrap_err().to_string().contains("no copies"));
+    assert_eq!(desk.read("b.txt").unwrap(), "new\n");
+}

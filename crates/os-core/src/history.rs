@@ -39,7 +39,7 @@ pub enum ChangeKind {
     /// A file or folder got another path.
     FileRenamed { path: String, new_path: String },
     /// A shell command changed files. `missed` are those that were too large for a copy. The folders
-    /// are those that it made and removed.
+    /// are those that it made and removed. All are empty when there was no way to make copies.
     FilesChanged {
         files: Vec<FileSwap>,
         missed: Vec<String>,

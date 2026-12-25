@@ -73,7 +73,7 @@ impl Runtime {
         let (report, latest) = (self.jobs.reporter(), Latest::default());
         let shown = Box::new(request.clone());
         self.run_in_background(request, move || {
-            let copies = ask_first.then(|| Copies::new(&folder)).flatten();
+            let copies = ask_first.then(|| Copies::new(&folder));
             let done = match mode {
                 ShellMode::Quick | ShellMode::Piped => shell.run(&command, &folder, limit),
                 ShellMode::Terminal { cols, rows } => {
@@ -90,7 +90,7 @@ impl Runtime {
                 msg_type: "shell_done",
                 payload,
                 files_changed: true,
-                change: copies.and_then(Copies::finish),
+                change: copies.and_then(|it| it.map_or(Some(copies::no_copies()), Copies::finish)),
             })
         });
     }

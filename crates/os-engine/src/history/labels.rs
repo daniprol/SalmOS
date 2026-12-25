@@ -53,6 +53,9 @@ pub fn file_label(kind: &ChangeKind) -> String {
                 [path] => path.clone(),
                 _ => format!("{} files", paths.len()),
             };
+            if paths.is_empty() {
+                return "A command ran. There are no copies, so undo can't take it back".into();
+            }
             match missed.len() {
                 0 => format!("A command changed {what}"),
                 _ => format!("A command changed {what}. Undo has no copy of {}", missed.join(", ")),

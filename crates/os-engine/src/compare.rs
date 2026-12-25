@@ -85,9 +85,8 @@ pub fn compare_changes(changes: &[Change], workspace: &Workspace) -> Vec<DiffLin
 /// Whether [`compare_changes`] can say something about it.
 pub fn has_text(change: &Change) -> bool {
     match &change.kind {
-        ChangeKind::FileWritten { .. }
-        | ChangeKind::FilesChanged { .. }
-        | ChangeKind::App { .. } => true,
+        ChangeKind::FileWritten { .. } | ChangeKind::App { .. } => true,
+        ChangeKind::FilesChanged { files, missed, .. } => !files.is_empty() || !missed.is_empty(),
         ChangeKind::WindowOpened { window, .. } => window.source.is_some(),
         _ => false,
     }

@@ -41,7 +41,7 @@ pub struct Copies {
 }
 
 impl Copies {
-    /// `None` when there are too many files.
+    /// `None` when there are too many files, or no place for copies.
     pub fn new(root: &Path) -> Option<Copies> {
         let mut before = Look::default();
         before.add_folder(root, "")?;
@@ -76,7 +76,9 @@ impl Copies {
 
     fn changes(&self) -> Option<ChangeKind> {
         let mut now = Look::default();
-        now.add_folder(&self.root, "")?;
+        if now.add_folder(&self.root, "").is_none() {
+            return Some(no_copies());
+        }
         let before = &self.before;
         let paths: BTreeSet<&String> = before.files.keys().chain(now.files.keys()).collect();
         let changed: Vec<&String> =
@@ -84,7 +86,7 @@ impl Copies {
         if changed.is_empty() {
             return None;
         }
-        let kept = free_folder(&self.root, "command")?;
+        let Some(kept) = free_folder(&self.root, "command") else { return Some(no_copies()) };
         let (mut files, mut missed) = (Vec::new(), Vec::new());
         for path in changed {
             let old = format!("{kept}/before/{path}");
@@ -122,6 +124,12 @@ impl Copies {
     }
 }
 
+/// What the history says when nobody knows what a command changed. Undo can't take it back.
+pub fn no_copies() -> ChangeKind {
+    let (made_folders, gone_folders) = (Vec::new(), Vec::new());
+    ChangeKind::FilesChanged { files: Vec::new(), missed: Vec::new(), made_folders, gone_folders }
+}
+
 impl Look {
     /// Adds what is in a folder. Links are left out, and so is the trash. `None` when it is too much.
     fn add_folder(&mut self, root: &Path, folder: &str) -> Option<()> {
@@ -153,6 +161,10 @@ impl Workspace {
         let ChangeKind::FilesChanged { files, missed, made_folders, gone_folders } = change else {
             return Ok(());
         };
+        if back && *change == no_copies() {
+            let text = "there are no copies of what the command changed, so it stays as it is";
+            return Err(OsError::File(text.into()));
+        }
         let sides = |file: &FileSwap| {
             let (before, after) = (file.before.clone(), file.after.clone());
             if back { (after, before) } else { (before, after) }
@@ -236,6 +248,9 @@ pub fn paths(change: &ChangeKind) -> Vec<&String> {
 /// Takes out the files that something else in SalmOS changed while the command ran, such as a note
 /// that the person was writing. Undo must not take that back together with the command.
 pub fn without(change: ChangeKind, touched: &[String]) -> Option<ChangeKind> {
+    if change == no_copies() {
+        return Some(change);
+    }
     let ChangeKind::FilesChanged { mut files, mut missed, made_folders, gone_folders } = change
     else {
         return Some(change);

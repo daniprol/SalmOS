@@ -53,8 +53,8 @@ It has limits:
 
 - Files over 50 MB have no copy. If the workspace has more than 200 MB, the smallest files get theirs
   first. The step names the changed files that undo can't bring back.
-- With more than 100,000 files and folders in the workspace, nothing is copied, and the history has no
-  step for the command.
+- With more than 100,000 files and folders in the workspace, nothing is copied. The history
+  then has the step *A command ran. There are no copies, so undo can't take it back*.
 - If you go back in the history while the command runs, it gets no step either, so that you can still redo.
 - Links, and files outside the workspace, are not covered. Neither is anything that a command did
   elsewhere, for example on the network.
