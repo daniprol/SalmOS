@@ -2,7 +2,7 @@
 //! after a restart, and the model gets the earlier ones with each new request.
 
 use os_core::agent::Earlier;
-use os_core::{JournalStep, OsError, Outcome, Run, RunStep, StepKind, StepState, ToolResult};
+use os_core::{JournalStep, Mode, OsError, Outcome, Run, RunStep, StepKind, StepState, ToolResult};
 use serde_json::json;
 
 use super::conversation::end_open_step;
@@ -33,6 +33,13 @@ impl Runtime {
         let saved = self.store.value(CONVERSATIONS)?;
         let saved = saved.and_then(|saved| serde_json::from_value(saved).ok());
         self.harness.conversations = saved.unwrap_or_default();
+        for conversation in &mut self.harness.conversations {
+            // Both end with the session that the person gave them to.
+            conversation.trusted.clear();
+            if conversation.mode == Mode::Yolo {
+                conversation.mode = Mode::Ask;
+            }
+        }
         let now = (self.clock)();
         let mut interrupted = Vec::new();
         for run in self.harness.runs.iter_mut().filter(|run| run.outcome.is_open()) {
@@ -60,14 +67,19 @@ impl Runtime {
         self.store.set_value(CONVERSATIONS, &json!(self.harness.conversations))
     }
 
-    /// Forgets what is over in a conversation, and what the person chose for it.
-    pub(crate) fn forget_conversation(&mut self, id: &str) {
+    /// Forgets what the person chose for a conversation, such as its mode.
+    pub(super) fn forget_choices(&mut self, id: &str) {
         if self.harness.conversations.iter().any(|known| known.id == id) {
             self.harness.conversations.retain(|known| known.id != id);
             if let Err(error) = self.store_conversations() {
                 self.show_error("", error.to_string());
             }
         }
+    }
+
+    /// Forgets what is over in a conversation, and what the person chose for it.
+    pub(crate) fn forget_conversation(&mut self, id: &str) {
+        self.forget_choices(id);
         let is_over = |run: &&Run| run.conversation == id && !run.outcome.is_open();
         let ids = self.harness.runs.iter().filter(is_over).map(|run| run.id.clone()).collect();
         self.forget_runs(ids);

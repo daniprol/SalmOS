@@ -190,7 +190,8 @@ impl History {
         let same_step = previous.filter(|index| self.changes[*index].seq == step.seq);
         let same_label = previous.filter(|index| {
             let change = &self.changes[*index];
-            (&change.label, &change.actor, &change.why) == (&step.label, &step.actor, &step.why)
+            (&change.label, &change.actor, &change.run, &change.why)
+                == (&step.label, &step.actor, &step.run, &step.why)
         });
         let is_latest = previous.is_some_and(|index| index + 1 == self.position);
 

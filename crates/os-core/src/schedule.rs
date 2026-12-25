@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::mode::Source;
 use crate::run::Outcome;
 
 /// The longest request that a person can still read in a permission question.
@@ -18,6 +19,9 @@ pub struct ScheduledTask {
     /// When it runs next. `None` while it is off.
     pub next_ms: Option<u64>,
     pub last: Option<LastRun>,
+    /// What the agent that proposed it had read that is not from the person.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foreign: Vec<Source>,
 }
 
 /// What to do, and when. The fields are those of the message `os.schedule`.

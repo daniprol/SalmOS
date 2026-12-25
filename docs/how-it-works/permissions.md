@@ -38,6 +38,9 @@ You can't know what a button does after somebody rewrote it, so your click is no
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
 
+This table is for the mode Ask, which every conversation begins with. For what an agent does itself, you can
+choose [another mode](../agents/modes.md) in each conversation. Code that an agent wrote always has these rules.
+
 **Content that is not from you.** SalmOS marks the files and windows that got something from a web page, from a command
 that may use the network, or from a guest. Code of an agent that has such a mark also asks before it makes
 a new file, and an earlier **Allow for this request** no longer counts for it. The marks are names of files, so a copy that you make in another

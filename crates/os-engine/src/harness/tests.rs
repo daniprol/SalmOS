@@ -16,7 +16,10 @@ use crate::effects::test_shell::{self, by_system};
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
+mod foreign;
+mod lasting;
 mod live;
+mod modes;
 mod pause;
 mod review;
 mod scheduled;

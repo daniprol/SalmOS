@@ -13,6 +13,7 @@ use super::Runtime;
 use crate::desktop::DESKTOP_ID;
 use crate::harness::AgentPrompt;
 use crate::lua::next_time;
+use crate::origin::{add_all, carried};
 
 /// The name of the tasks among the store's values.
 const SCHEDULE: &str = "schedule";
@@ -45,9 +46,11 @@ impl Runtime {
         match change {
             Change::Set { id, plan } => {
                 let next_ms = Some(next_time(now, &plan)?);
+                let foreign = carried(&message.payload);
                 match self.schedule.tasks.iter_mut().find(|task| Some(task.id) == id) {
                     Some(task) => {
                         (task.plan, task.next_ms) = (plan, next_ms.filter(|_| task.on));
+                        add_all(&mut task.foreign, foreign);
                     }
                     None => {
                         self.schedule.last_id += 1;
@@ -58,6 +61,7 @@ impl Runtime {
                             on: true,
                             next_ms,
                             last: None,
+                            foreign,
                         });
                     }
                 }
@@ -117,7 +121,7 @@ impl Runtime {
         }
         let Some(task) = self.schedule.find(id) else { return Ok(()) };
         task.last = Some(LastRun { at_ms, outcome: Outcome::Waiting, reply: String::new() });
-        let prompt = task.plan.prompt.clone();
+        let (prompt, foreign) = (task.plan.prompt.clone(), task.foreign.clone());
         let details = json!({ "id": id, "prompt": prompt });
         self.log(Message::new(Actor::System, DESKTOP_ID, "os.scheduled", details))?;
         let prompt = AgentPrompt {
@@ -126,6 +130,7 @@ impl Runtime {
             prompt,
             background: true,
             scheduled: Some(id),
+            foreign,
             ..AgentPrompt::default()
         };
         self.ask_agent(prompt, false).map(|_| ())
