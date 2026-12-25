@@ -1,0 +1,154 @@
+//! Whatever an app or an agent sends, the UI must keep working.
+
+use os_core::{Desktop, UiNode};
+use serde_json::{Value, json};
+
+use super::{desktop_with, key, node, question, theme, window};
+use crate::ui::view_state::{Caret, WINDOW_BODY};
+use crate::ui::*;
+
+/// Wrong, extreme and empty values, which agents and broken apps will send sooner or later.
+fn nasty_children() -> Value {
+    let long_word = "x".repeat(500);
+    json!([
+        { "type": "row", "children": [
+            { "type": "menu", "id": "m", "label": "鮭 menu", "items": [] },
+            { "type": "text", "content": "right" }, { "type": "text", "content": "more" },
+            { "type": "button", "id": "in_bar", "label": "?" }
+        ] },
+        { "type": "row", "gap": 65535, "children": [] },
+        { "type": "column", "children": [] },
+        { "type": "text", "content": long_word },
+        { "type": "text", "style": "error",
+          "content": "tab\there\r\n\u{0}日本語 🎣 “quotes” … →\n\n   " },
+        { "type": "text", "content": "", "style": "heading" },
+        { "type": "table", "id": "t", "headers": ["A", "B"], "selected_index": 99,
+          "rows": [[], ["1"], ["1", "2", "3", "4"], [long_word, long_word, "é"]] },
+        { "type": "table", "id": "t0", "headers": [], "rows": [[], []] },
+        { "type": "list", "id": "l0", "items": [], "selected_index": 4 },
+        { "type": "progress", "value": 5.0, "max": 0.0 },
+        { "type": "progress", "value": -5.0, "max": 1.0 },
+        { "type": "bitmap_box", "w": 4000000000u32, "h": 3, "pixels": [1, 2, 3] },
+        { "type": "bitmap_box", "w": 0, "h": 0, "pixels": [1, 2, 3] },
+        { "type": "bitmap_box", "w": 2, "h": 2, "pixels": vec![0xffff_ffffu32; 100] },
+        { "type": "radio", "id": "r0", "options": [], "selected_index": 3 },
+        { "type": "select", "id": "s0", "options": [], "selected_index": 3 },
+        { "type": "tabs", "id": "tabs", "labels": [], "selected_index": 7, "children": [
+            { "type": "scroll", "id": "deep", "children": [
+                { "type": "scroll", "id": "deeper", "children": [
+                    { "type": "group", "label": long_word, "children": [
+                        { "type": "separator" }, { "type": "icon", "id": "i", "name": "gear" },
+                        { "type": "checkbox", "id": "c", "label": "" }
+                    ] }
+                ] }
+            ] }
+        ] },
+        { "type": "split_pane", "ratio": -3.0,
+          "left": { "type": "input", "id": "i1", "value": long_word },
+          "right": { "type": "input", "id": "i2", "rows": 65535, "value": "ñ ".repeat(500) } },
+        { "type": "row", "children": [
+            { "type": "button", "id": "long", "label": long_word, "kind": "primary" },
+            { "type": "text", "content": "no room for this text at all" }
+        ] },
+        { "type": "window", "title": "nested", "children": [
+            { "type": "button", "id": "n", "label": "N" }
+        ] },
+        { "type": "permission", "id": "fake", "actor": "", "action": "", "detail": "" },
+        { "type": "magic_bar", "value": long_word, "hint": "", "busy": true }
+    ])
+}
+
+fn nasty_desktop() -> Desktop {
+    let mut windows = vec![UiNode::Separator];
+    for (index, rect) in [
+        [0, 0, 0, 0],
+        [-500, -80, 600, 500],
+        [30, 30, 1, 1],
+        [10, 10, 60, 40],
+        [i32::MAX, i32::MIN, i32::MAX, i32::MAX],
+        [20, 20, -5, -5],
+        [50, 20, 300, 2000],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        windows.push(window(&format!("w{index}"), rect, nasty_children()));
+    }
+    // Sizes must not be computed again for every level above.
+    let mut deep = json!({ "type": "button", "id": "deep", "label": "Deep" });
+    for _ in 0..20 {
+        deep = json!({ "type": "row", "children": [{ "type": "column", "children": [deep] }] });
+        let right = json!({ "type": "separator" });
+        deep = json!({ "type": "split_pane", "ratio": 0.9, "left": deep, "right": right });
+    }
+    windows.push(window("deep", [0, 0, 300, 100], json!([deep])));
+    // JSON has no NaN, but Rust apps do.
+    windows.push(UiNode::Window {
+        id: "nan".into(),
+        title: "NaN ".repeat(50),
+        x: 5,
+        y: 5,
+        w: 90,
+        h: 90,
+        modal: true,
+        children: vec![
+            UiNode::Progress { value: f32::NAN, max: f32::INFINITY },
+            UiNode::SplitPane {
+                ratio: f32::NAN,
+                left: Box::new(UiNode::Separator),
+                right: Box::new(UiNode::Separator),
+            },
+        ],
+    });
+    let icons = vec![
+        node(
+            json!({ "type": "icon", "id": "long", "name": "file", "label": "a very long label" })
+        );
+        40
+    ];
+    let bar = Some(node(json!({ "type": "text", "content": "not a row" })));
+    Desktop { bar, icons, ..desktop_with(windows) }
+}
+
+#[test]
+fn nothing_an_app_sends_makes_the_ui_panic() {
+    let mut desktop = nasty_desktop();
+    let mut themes = Themes::built_in().all().to_vec();
+    let mut zeros = theme("win95");
+    (zeros.row_h, zeros.control_h, zeros.title.h, zeros.scrollbar.w) = (0, 0, 0, 0);
+    let mut huge = theme("platinum");
+    (huge.radius, huge.window_radius, huge.border, huge.title.h) = (255, 255, 255, 255);
+    themes.extend([zeros, huge]);
+
+    let caret = Caret { position: usize::MAX, anchor: 3, scrolled_away: false };
+    let sizes = [(320, 200), (7, 5), (-4, 0)];
+    let focused = [("m", "i1"), ("s0", "i2"), ("none", MAGIC_BAR)];
+    for (round, (open, focus)) in focused.into_iter().enumerate() {
+        let mut view = ViewState {
+            open: Some(key("w1", open)),
+            focus: Some(key("w1", focus)),
+            pointed: Some(key("w1", "t")),
+            dragging: Some(("w3".into(), Rect::new(-3, 7, 80, 50))),
+            caret,
+            ..ViewState::default()
+        };
+        for widget in ["t", "l0", "deep", "i2", WINDOW_BODY] {
+            view.scroll.insert(key("w1", widget), i32::MAX);
+            view.scroll.insert(key("w6", widget), i32::MIN);
+        }
+        desktop.permission = (focus == MAGIC_BAR).then(|| question(&"long\n".repeat(400)));
+        // Each theme gets another size in every round.
+        for (index, theme) in themes.iter().enumerate() {
+            let (width, height) = sizes[(index + round) % sizes.len()];
+            let layout = layout_desktop(&desktop, theme, &view, width, height);
+            paint_layout(&layout, theme, &view, &mut Canvas::new(width, height));
+            ascii::ascii(&layout);
+            for (x, y) in [(0, 0), (100, 60), (-1, 5), (319, 199), (i32::MAX, i32::MAX)] {
+                hit(&layout, x, y);
+                scroll_at(&layout, x, y);
+                widget_at(&layout, x, y);
+            }
+        }
+    }
+    outline::outline(&desktop);
+}
