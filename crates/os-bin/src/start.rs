@@ -120,7 +120,7 @@ fn write_welcome_note(options: &Options) -> std::io::Result<()> {
         return Ok(());
     }
     path.parent().map_or(Ok(()), fs::create_dir_all)?;
-    fs::write(path, WELCOME)
+    fs::write(path, WELCOME.trim_end())
 }
 
 fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {
