@@ -78,6 +78,17 @@ fn every_window_and_model_has_a_row_and_an_unknown_price_shows() {
 }
 
 #[test]
+fn a_server_that_is_free_or_has_no_known_price_gets_no_chart() {
+    let page = |cost| {
+        let mut desk = usage_after(&[call("notes", "qwen", cost)]);
+        desk.text("usage")
+    };
+    let (free, unknown) = (page(Some(0.0)), page(None));
+    assert!(free.contains("$0.00") && !free.contains("each hour today"), "{free}");
+    assert!(unknown.contains("Price unknown") && !unknown.contains("each hour"), "{unknown}");
+}
+
+#[test]
 fn the_chosen_window_can_be_stopped() {
     let mut desk = usage_after(&[call("notes", "large", Some(0.5))]);
     let stop = |desk: &mut Desk| match desk.window("usage").find("stop") {
