@@ -43,7 +43,7 @@
 
 | Flag | |
 | :-- | :-- |
-| `--server <ADDRESS>` | [Share this desktop](../sharing.md), for example on `0.0.0.0:7070` |
+| `--server <ADDRESS>` | [Share this desktop](../sharing.md), for example on `0.0.0.0:7070`, or encrypted on `quic://0.0.0.0:7070` |
 | `--connect <LINK>` | Show the desktop of another computer |
 | `--name <NAME>` | With `--connect`: the name that the others see. The default is `guest` |
 

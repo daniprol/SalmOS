@@ -51,6 +51,7 @@ pub fn theme() -> Theme {
             prompt: WHITE,
             error: hex(0xffff00),
             dim: hex(0x9a9a9a),
+            ansi: ansi::CONSOLE,
         },
         tabs: Tabs::Sheet,
         icons: Icons::Pixel,

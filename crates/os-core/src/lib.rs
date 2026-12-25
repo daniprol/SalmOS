@@ -13,6 +13,7 @@
 
 pub mod agent;
 pub mod app;
+pub mod diff;
 pub mod error;
 pub mod event;
 pub mod history;
@@ -25,6 +26,7 @@ pub mod usage;
 
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
+pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
 pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Timer};

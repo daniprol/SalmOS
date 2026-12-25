@@ -51,6 +51,7 @@ pub fn theme() -> Theme {
             prompt: hex(0x7ee787),
             error: hex(0xff8e86),
             dim: hex(0xa0a3ab),
+            ansi: ansi::MAC,
         },
         caption: Caption::Lights,
         title_center: true,

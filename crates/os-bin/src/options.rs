@@ -10,11 +10,13 @@ Examples:
   salmos                                    Open the desktop
   salmos --brain demo                       Try the agent without a language model
   salmos --server 0.0.0.0:7070              Share the desktop. Prints two links
+  salmos --server quic://0.0.0.0:7070       The same, encrypted
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
   salmos --headless --run 'open notes' --run tree
 
-Sharing is not encrypted. Use it only in a network that you trust, or through an SSH tunnel.
+Without quic:// sharing is not encrypted. Then use it only in a network that you trust, or through
+an SSH tunnel.
 
 Without --brain, choose the agent in Settings, on the page Agent, and enter its key there.
 --brain http is for scripts. It reads its settings from the environment:
@@ -73,7 +75,8 @@ pub struct Options {
     #[arg(long)]
     pub no_suggestions: bool,
 
-    /// Share this desktop, for example on 0.0.0.0:7070. Prints two links
+    /// Share this desktop, for example on 0.0.0.0:7070, or encrypted on
+    /// quic://0.0.0.0:7070. Prints two links
     #[arg(long, value_name = "ADDRESS")]
     pub server: Option<String>,
 

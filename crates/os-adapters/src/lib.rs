@@ -3,7 +3,7 @@
 //! - [`ui`]: turns the widget tree into boxes, text or pixels. Works without a display.
 //! - `window`: the real window on your screen (only with the `gui` feature).
 //! - [`store_sqlite`]: the event bus and history on disk.
-//! - [`net`]: sharing a desktop over WebSockets.
+//! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`gateway`]: the only way to the providers of language models.
 //! - [`secrets`]: keeps the keys for them.

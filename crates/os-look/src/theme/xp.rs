@@ -83,6 +83,7 @@ pub fn theme() -> Theme {
             prompt: hex(0x7ee05a),
             error: hex(0xffa07a),
             dim: hex(0xa0a0a0),
+            ansi: ansi::CONSOLE,
         },
         tabs: Tabs::Sheet,
         icons: Icons::Gloss,

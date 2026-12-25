@@ -46,6 +46,7 @@ pub fn theme() -> Theme {
             prompt: hex(0xff6b85),
             error: hex(0xffb3c0),
             dim: hex(0xb4b4b4),
+            ansi: ansi::MANGA,
         },
         icons: Icons::Manga,
         tabs: Tabs::Segmented,
