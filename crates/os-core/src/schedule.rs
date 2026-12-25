@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
-use crate::ui::Outcome;
+use crate::run::Outcome;
 
 /// The longest request that a person can still read in a permission question.
 const MAX_PROMPT: usize = 1000;

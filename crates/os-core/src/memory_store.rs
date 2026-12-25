@@ -6,6 +6,7 @@ use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
 use crate::ports::EventStore;
+use crate::run::Run;
 use crate::usage::LlmCall;
 
 /// An [`EventStore`] that forgets everything when the program ends. For tests and demos.
@@ -14,6 +15,7 @@ pub struct InMemoryEventStore {
     events: Vec<EventRecord>,
     changes: Vec<Change>,
     steps: BTreeMap<(String, u32), JournalStep>,
+    runs: Vec<Run>,
     timers: Vec<Timer>,
     next_timer_id: u64,
     llm_calls: Vec<LlmCall>,
@@ -67,6 +69,24 @@ impl EventStore for InMemoryEventStore {
 
     fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError> {
         Ok(self.steps.values().filter(|step| step.result.is_none()).cloned().collect())
+    }
+
+    fn put_run(&mut self, run: &Run) -> Result<(), OsError> {
+        match self.runs.iter_mut().find(|old| old.id == run.id) {
+            Some(old) => *old = run.clone(),
+            None => self.runs.push(run.clone()),
+        }
+        Ok(())
+    }
+
+    fn runs(&self) -> Result<Vec<Run>, OsError> {
+        Ok(self.runs.clone())
+    }
+
+    fn remove_run(&mut self, id: &str) -> Result<(), OsError> {
+        self.runs.retain(|run| run.id != id);
+        self.steps.retain(|(task_id, _), _| task_id != id);
+        Ok(())
     }
 
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError> {

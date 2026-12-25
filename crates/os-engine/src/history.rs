@@ -37,6 +37,8 @@ pub struct Step {
     pub label: String,
     /// What the agent did it for.
     pub why: Option<String>,
+    /// The run of the agent that it is a part of.
+    pub run: Option<String>,
     /// A timer did it.
     pub from_timer: bool,
 }
@@ -45,7 +47,8 @@ impl Step {
     /// `title` is the title of the app that got the message.
     pub fn new(event: &EventRecord, title: &str, from_timer: bool) -> Self {
         let label = labels::app_label(title, &event.message);
-        Step { seq: event.seq, actor: event.message.actor.clone(), label, why: None, from_timer }
+        let (seq, actor) = (event.seq, event.message.actor.clone());
+        Step { seq, actor, label, why: None, run: None, from_timer }
     }
 }
 
@@ -197,6 +200,7 @@ impl History {
             window_id: window_id.clone(),
             label: step.label.clone(),
             why: step.why.clone(),
+            run: step.run.clone(),
             kind: ChangeKind::App { before, after },
         };
         self.push(store, change)

@@ -36,7 +36,7 @@ impl Runtime {
                 .map(|w| window_view(w, has_agent))
                 .collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
-            permission: self.question_view(),
+            questions: self.question_views(),
             agent: self.agent_status(),
         }
     }
@@ -83,6 +83,7 @@ impl Runtime {
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
             schedule: self.schedule.tasks.clone(),
             work: self.work(),
+            runs: self.runs_in_detail(),
             readings: self.readings.iter().copied().collect(),
         }
     }

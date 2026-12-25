@@ -264,7 +264,8 @@ impl Runtime {
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
             Origin::Action => {
-                Some(Step { why: self.why(&message.actor), ..Step::new(&event, title, false) })
+                let (why, run) = (self.why(&message.actor), self.run_of(&message.actor));
+                Some(Step { why, run, ..Step::new(&event, title, false) })
             }
             Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,

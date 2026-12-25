@@ -8,7 +8,7 @@
 //!
 //! Start reading in `task`. The rest supports it: `tools` carries out the seven tools, `follow`
 //! waits for what an app does with a message, `queue` and `pause` stop requests or let them wait,
-//! `conversation` is what the person sees of the work, `inspect` describes windows in few words,
+//! `conversation` is what the person sees of the work and `steps` says it in words, `inspect` describes windows in few words,
 //! `journal` remembers every step, and [`prompt`] is the text that teaches a model this OS.
 //! `connection` gets the brain that the person chose, and `costs` adds up what its calls cost and stops
 //! it at the limits. [`brains`] and [`demo`] are brains that need no network.
@@ -29,6 +29,7 @@ mod journal;
 mod pause;
 pub mod prompt;
 mod queue;
+mod steps;
 mod task;
 #[cfg(test)]
 mod tests;
@@ -37,8 +38,7 @@ mod tools;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::ui::Exchange;
-use os_core::{Actor, Brain, Capability, Connection, EventRecord, ToolCall, ToolResult};
+use os_core::{Actor, Brain, Capability, Connection, EventRecord, Run, ToolCall, ToolResult};
 use serde::{Deserialize, Serialize};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
@@ -46,6 +46,7 @@ pub use demo::DemoBrain;
 pub(crate) use inspect::brief;
 pub(crate) use pause::BY_PERSON;
 
+use conversation::cut_line;
 use costs::Ledger;
 use follow::Followed;
 use task::Task;
@@ -105,7 +106,7 @@ pub(crate) struct Harness {
     /// What the agent did for earlier tasks, by window.
     threads: BTreeMap<String, Vec<(ToolCall, ToolResult)>>,
     /// What the agent box shows, oldest first.
-    exchanges: VecDeque<Exchange>,
+    runs: VecDeque<Run>,
     /// The last task that is over, and the position in the history when it began.
     last_task: Option<(String, usize)>,
     /// The latest thing a person did that tier 2 has not looked at, and when it may.
@@ -126,7 +127,7 @@ impl Harness {
             tasks: VecDeque::new(),
             followed: None,
             threads: BTreeMap::new(),
-            exchanges: VecDeque::new(),
+            runs: VecDeque::new(),
             last_task: None,
             noticed: None,
             ledger: Ledger::default(),

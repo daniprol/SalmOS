@@ -2,7 +2,7 @@
 
 use os_core::{
     App, AppInfo, AppState, Brain, Capability, Change, Command, EventRecord, EventStore, IconName,
-    InMemoryEventStore, JournalStep, LlmCall, Message, OsError, SystemInfo, Timer, UiNode,
+    InMemoryEventStore, JournalStep, LlmCall, Message, OsError, Run, SystemInfo, Timer, UiNode,
 };
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -264,7 +264,7 @@ impl TestDesk {
 
     /// `(id, actor, action)` of the question on the screen.
     pub fn question(&mut self) -> Option<(String, String, String)> {
-        match self.os.desktop().permission? {
+        match self.os.desktop().questions.into_iter().next()? {
             UiNode::Permission { id, actor, action, .. } => Some((id, actor, action)),
             _ => None,
         }
@@ -318,6 +318,15 @@ impl EventStore for SharedStore {
     }
     fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError> {
         self.0.borrow().unfinished_steps()
+    }
+    fn put_run(&mut self, run: &Run) -> Result<(), OsError> {
+        self.0.borrow_mut().put_run(run)
+    }
+    fn runs(&self) -> Result<Vec<Run>, OsError> {
+        self.0.borrow().runs()
+    }
+    fn remove_run(&mut self, id: &str) -> Result<(), OsError> {
+        self.0.borrow_mut().remove_run(id)
     }
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError> {
         self.0.borrow_mut().add_timer(due_ms, message)

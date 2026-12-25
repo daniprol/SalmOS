@@ -65,6 +65,8 @@ struct Model {
     /// The part of the history to look at without going there, as positions before and after it.
     /// Without one, that is the step that the desktop is at.
     shown: Option<(usize, usize)>,
+    /// Of `shown`, only what this run of an agent changed.
+    run: Option<String>,
 }
 
 #[derive(Default)]
@@ -165,7 +167,8 @@ impl History {
             }
             "show" => {
                 let (from, to) = (msg.index("from")?, msg.index("to")?);
-                self.model = Model { shown: Some((from, to)), ..Model::default() };
+                let run = msg.text("run").map(String::from);
+                self.model = Model { shown: Some((from, to)), run, ..Model::default() };
                 return self.read();
             }
             "history_changed" => {
@@ -191,7 +194,8 @@ impl History {
     /// Asks what the selected step changed. The answer is `changes_read`.
     fn read(&self) -> Option<Command> {
         let (from, to) = self.selected_part()?;
-        Some(Command::ReadChanges { from, to })
+        let run = self.model.run.clone().filter(|_| self.model.shown.is_some());
+        Some(Command::ReadChanges { from, to, run })
     }
 
     /// The step that the desktop is at, or what somebody wants to see. `None` at the beginning.

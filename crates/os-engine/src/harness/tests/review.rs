@@ -10,7 +10,9 @@ fn write(path: &str, content: &str) -> ToolCall {
 
 /// The sentence of the question, and what is added, removed or a name of a file.
 fn review(desk: &mut TestDesk) -> (String, Vec<String>) {
-    let Some(UiNode::Permission { action, diff, .. }) = desk.os.desktop().permission else {
+    let Some(UiNode::Permission { action, diff, .. }) =
+        desk.os.desktop().questions.into_iter().next()
+    else {
         panic!("nothing is asked")
     };
     (action, signs(&diff))
@@ -116,9 +118,9 @@ fn what_a_request_changed_can_be_looked_at_and_undone() {
     let mut desk = desk_with_files(vec![vec![write("a.txt", "one\n"), patch("pad", code)], vec![]]);
     desk.open("one");
     answer(&mut desk, json!({}));
-    let exchange = desk.last_exchange();
-    let (from, to) = (exchange.undo_to.unwrap(), exchange.compare_to.unwrap());
-    desk.run("one", Command::ReadChanges { from, to });
+    let run = desk.latest_run();
+    let (from, to) = run.changed.unwrap();
+    desk.run("one", Command::ReadChanges { from, to, run: None });
     let (name, payload) = desk.result("one");
     assert_eq!(name, "changes_read");
     let lines: Vec<DiffLine> = serde_json::from_value(payload["lines"].clone()).unwrap();
@@ -131,7 +133,7 @@ fn what_a_request_changed_can_be_looked_at_and_undone() {
     assert_eq!(desk.read("a.txt").unwrap(), "one\ntwo\n");
 
     desk.open("weak");
-    desk.run("weak", Command::ReadChanges { from, to });
+    desk.run("weak", Command::ReadChanges { from, to, run: None });
     assert_eq!(desk.result("weak").0, "effect_failed");
 }
 
@@ -145,12 +147,12 @@ fn undo_brings_back_the_files_that_a_command_of_the_agent_changed() {
     assert_eq!(change.label, "A command changed 3 files");
     assert_eq!(change.actor, crate::harness::agent(), "a yes doesn't make it the person's work");
 
-    let exchange = desk.last_exchange();
-    let (from, to) = (exchange.undo_to.unwrap(), exchange.compare_to.unwrap());
+    let run = desk.latest_run();
+    let (from, to) = run.changed.unwrap();
     let expected = ["#a.txt", "-two", "+TWO", "#b.txt", "-old", "#c.txt", "+hi"];
     desk.open("one");
     let compared = |desk: &mut TestDesk| {
-        desk.run("one", Command::ReadChanges { from, to });
+        desk.run("one", Command::ReadChanges { from, to, run: None });
         signs(&serde_json::from_value::<Vec<_>>(desk.result("one").1["lines"].clone()).unwrap())
     };
     assert_eq!(compared(&mut desk), expected);
@@ -200,7 +202,7 @@ fn a_command_without_copies_says_so_in_the_history() {
     assert_eq!(desk.read("b.txt").unwrap(), "new\n");
     let label = desk.os.system_info().changes.pop().unwrap().label;
     assert!(label.contains("undo can't take it back"), "{label}");
-    assert_eq!(desk.last_exchange().compare_to, None);
+    assert_eq!(desk.latest_run().changed, None);
     let undone = desk.send(os_core::Actor::Human, "desktop", "os.undo", json!({}));
     assert!(undone.unwrap_err().to_string().contains("no copies"));
     assert_eq!(desk.read("b.txt").unwrap(), "new\n");
