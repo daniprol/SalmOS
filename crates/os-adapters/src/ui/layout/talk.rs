@@ -36,18 +36,24 @@ pub(super) fn answer_rows(
     let lines = text_lines(theme, &answer.text, TextStyle::Normal, text_w).len();
     let content_h = lines as i32 * line_h;
     let shown_h = content_h.min(MAX_ANSWER_LINES * line_h);
-    let shown = Rect::new(INDENT, 0, text_w + 6, shown_h);
+    let mut top = 0;
+    if let Some(about) = &answer.about {
+        let about = shorten(about, theme.body, text_w as f32);
+        top = line_height(theme, TextStyle::Dim) + 2;
+        rows.put(UiNode::text(about, TextStyle::Dim), Rect::new(INDENT, 0, text_w, top));
+    }
+    let shown = Rect::new(INDENT, top, text_w + 6, shown_h);
     let mut offset = 0;
     if content_h > shown_h {
         let bar_w = px(theme.scroll_w);
-        let bar = Rect::new(inner - bar_w, TOOL_W + 2, bar_w, shown_h - TOOL_W - 2);
+        let bar = Rect::new(inner - bar_w, TOOL_W + 2, bar_w, top + shown_h - TOOL_W - 2);
         let wanted = view.scroll_offset(DESKTOP, ANSWER);
         let scroll = ScrollArea::new(shown, bar, content_h, shown_h, wanted, theme);
         offset = scroll.offset;
         rows.part.scroll = Some(scroll);
     }
     rows.spark(0, line_h, answer.failed);
-    let rect = Rect::new(INDENT, -offset, text_w, content_h);
+    let rect = Rect::new(INDENT, top - offset, text_w, content_h);
     rows.widgets.push(Row { node, rect, clip: Some(shown), surface: Surface::Face });
     if !answer.is_growing {
         let close = UiNode::icon_button(CLOSE_ANSWER, IconName::Close, "Close the answer", true);
@@ -55,7 +61,7 @@ pub(super) fn answer_rows(
         rows.put(close, Rect::new(inner - TOOL_W + 4, close_y, TOOL_W, TOOL_W));
     }
 
-    rows.y = shown_h + GAP;
+    rows.y = top + shown_h + GAP;
     buttons(rows, &answer.buttons(lines), INDENT, inner, theme);
 }
 
