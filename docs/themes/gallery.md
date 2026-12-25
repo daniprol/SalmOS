@@ -1,6 +1,6 @@
 # The ten themes
 
-![The same desktop in nine themes](../images/themes.png)
+![The same desktop in nine themes](../images/themes.webp)
 
 Open **Settings**. Its first page shows a small picture of every theme, and a click changes the desktop at
 once. You can also ask the agent for one, or choose it when you start: `--theme win95`.
