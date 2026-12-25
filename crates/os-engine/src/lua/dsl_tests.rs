@@ -72,6 +72,10 @@ fn every_widget_can_be_built() {
             "limit": 2.0 }),
     );
     assert_widget(
+        "Diff { lines = { { kind = 'added', text = 'a', number = 3 } } }",
+        json!({ "type": "diff", "lines": [{ "kind": "added", "text": "a", "number": 3 }] }),
+    );
+    assert_widget(
         "BitmapBox { w = 2, h = 1, pixels = { 0, 0xFFFFFF } }",
         json!({ "type": "bitmap_box", "w": 2, "h": 1, "pixels": [0, 0xFFFFFF] }),
     );

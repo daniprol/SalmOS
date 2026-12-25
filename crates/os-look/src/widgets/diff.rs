@@ -1,0 +1,57 @@
+//! The grounds of a comparison: green for what is new, red for what goes away.
+
+use super::*;
+
+const GREEN: Rgba = hex(0x2da44e);
+const RED: Rgba = hex(0xe5484d);
+
+/// What a line of a comparison is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    Added,
+    Removed,
+    /// There is nothing on this side.
+    Nothing,
+}
+
+impl Theme {
+    /// The color of the paper behind texts.
+    fn paper(&self) -> Rgba {
+        let color = |fill: &Fill| match fill {
+            Fill::Solid(color) if color.3 > 200 => Some(*color),
+            Fill::Dots { paper, .. } | Fill::Lines { paper, .. } => Some(*paper),
+            _ => None,
+        };
+        color(&self.view).or(color(&self.list.fill)).unwrap_or(WHITE)
+    }
+
+    /// The ground of a line, and the stronger one of the letters in it that changed.
+    pub fn change_colors(&self, change: Change) -> (Rgba, Rgba) {
+        let paper = self.paper();
+        let is_dark = contrast(paper, WHITE) > contrast(paper, BLACK);
+        let (ground, strong) = if is_dark { (0.3, 0.6) } else { (0.14, 0.36) };
+        match change {
+            Change::Added => (paper.mix(GREEN, ground), paper.mix(GREEN, strong)),
+            Change::Removed => (paper.mix(RED, ground), paper.mix(RED, strong)),
+            Change::Nothing => (paper.mix(self.dim, 0.1), paper),
+        }
+    }
+
+    /// The ground of the lines between the parts of a comparison.
+    pub fn quiet_ground(&self) -> Rgba {
+        self.paper().mix(self.dim, 0.12)
+    }
+}
+
+impl Ui<'_> {
+    /// The name of a file above its changes.
+    pub fn diff_file(&mut self, r: Rect, path: &str) {
+        let t = self.t;
+        self.c.rect(r, t.quiet_ground());
+        self.c.rect(rect(r.x, r.bottom() - t.line_w(), r.w, t.line_w()), t.line);
+        let icon = rect(r.x + 10., r.y, SMALL_ICON, r.h).middle(SMALL_ICON, SMALL_ICON);
+        picture(self.c, t, "document", icon.x, icon.y, SMALL_ICON);
+        let text = rect(icon.right() + 8., r.y, r.w - SMALL_ICON - 28., r.h);
+        self.c.label_cut(text, path, t.strong, t.text, 0.);
+    }
+}

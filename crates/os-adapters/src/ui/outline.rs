@@ -3,7 +3,7 @@
 
 use std::fmt::Write;
 
-use os_core::{ButtonKind, Desktop, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, TextStyle, UiNode};
 
 use super::icons::icon_name;
 
@@ -79,6 +79,12 @@ fn write_rows(
     }
 }
 
+/// Such as `+3 -1`.
+fn lines_changed(lines: &[DiffLine]) -> String {
+    let count = |kind| lines.iter().filter(|line| line.kind == kind).count();
+    format!("+{} -{}", count(DiffKind::Added), count(DiffKind::Removed))
+}
+
 /// The last numbers of a chart, each with its label when all have one.
 fn numbers(values: &[f64], labels: &[String]) -> String {
     let left_out = values.len().saturating_sub(MAX_ROWS);
@@ -134,6 +140,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             let limit = limit.map(|limit| format!(" limit={limit}")).unwrap_or_default();
             format!("chart {}{limit}", numbers(values, labels))
         }
+        UiNode::Diff { lines } => format!("diff {}", lines_changed(lines)),
         UiNode::Separator => "separator".into(),
         UiNode::BitmapBox { w, h, .. } => format!("bitmap {w}x{h}"),
         UiNode::Button { id, label, kind, disabled, icon, tip, active } => {
@@ -189,8 +196,12 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             let fix = if *fix { " fix" } else { "" };
             format!("terminal #{id} {}{state}{fix}", quote(format!("{prompt} {value}").trim_end()))
         }
-        UiNode::Permission { id, action, detail, .. } => {
-            format!("permission #{id} {} {}", quote(action), quote(detail))
+        UiNode::Permission { id, action, detail, diff, .. } => {
+            let diff = match diff.is_empty() {
+                true => String::new(),
+                false => format!(" diff {}", lines_changed(diff)),
+            };
+            format!("permission #{id} {} {}{diff}", quote(action), quote(detail))
         }
     };
     Some(line)
