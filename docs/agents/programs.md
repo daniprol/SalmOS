@@ -1,0 +1,154 @@
+# Drive SalmOS from a program
+
+SalmOS can run without a window and talk through stdin and stdout. A program can then be the user, the
+model, or both. This is good for tests, for experiments without a key, and for agents that have their
+own way to call a model.
+
+## As the user
+
+Write [headless commands](../reference/headless.md), one per line:
+
+```bash
+salmos --headless --run 'open todo' --run 'submit todo draft buy milk' --run 'assert buy milk'
+```
+
+The exit code is 1 when a command failed. Without `--run`, SalmOS reads the commands from stdin.
+
+## As the model
+
+With `--brain stdio`, SalmOS prints its questions for the model as well. Every line on stdout is then
+one JSON object:
+
+| Line from SalmOS | Your answer, on one line |
+| :-- | :-- |
+| `{"id":1,"tier":"architect","request":{...}}` | `{"id":1,"tools":[...]}`, with an empty list when the task is done. Or `{"id":1,"error":"..."}` to give up |
+| `{"id":2,"tier":"bouncer","event":{...},"state":{...}}` | `{"id":2,"decision":"IGNORE"}`, or a suggestion |
+| `{"output":"..."}` | None. This is what a command printed |
+
+A line on stdin with an `id` is an answer. Every other line is a command.
+
+## A real exchange
+
+The program opens To-do, adds a task and asks for something:
+
+```text
+open todo
+submit todo draft buy milk
+ask todo Count the letters
+```
+
+SalmOS answers the commands and then asks its question. This is one line, shown here with line breaks and
+without most of `ui_tree`:
+
+```json
+{
+  "id": 1,
+  "tier": "architect",
+  "request": {
+    "task_id": "task-18-1",
+    "window_id": "todo",
+    "prompt": "Count the letters",
+    "state": { "draft": "", "tasks": [{ "done": false, "text": "buy milk" }] },
+    "ui_tree": { "type": "window", "title": "To-do", "w": 300, "h": 220, "children": [] },
+    "messages": ["add", "clear_done", "draft", "files_changed", "remove", "toggle"],
+    "history": []
+  }
+}
+```
+
+The program answers with a call of a [tool](tools.md):
+
+```json
+{"id": 1, "tools": [{"tool": "patch_window", "window_id": "todo", "lua": "local old = view ..."}]}
+```
+
+SalmOS asks again with `id` 2. `history` now has the call and its result, `{"ok": true, "output":
+"patched"}`, and `ui_tree` has the new widget. The program is satisfied:
+
+```json
+{"id": 2, "tools": []}
+```
+
+Now the command `ask` ends, and SalmOS prints `{"output": "ok"}`.
+
+## The whole program
+
+It needs only Python and `salmos` in your `PATH`. Replace the function `answer` with a call of your
+model.
+
+```python
+import json, subprocess
+
+salmos = subprocess.Popen(
+    ["salmos", "--headless", "--brain", "stdio"],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+)
+
+def send(line):
+    print(line, file=salmos.stdin, flush=True)
+
+PATCH = """
+local old = view
+function view(m, default)
+  local window = old(m, default)
+  local letters = 0
+  for _, task in ipairs(m.tasks) do letters = letters + #task.text end
+  table.insert(window.children, Text(letters .. " letters", "dim"))
+  return window
+end
+"""
+
+def answer(request):
+    """The place to call your model. This one knows a single trick."""
+    if request["history"]:
+        return []  # done
+    return [{"tool": "patch_window", "window_id": request["window_id"], "lua": PATCH}]
+
+send("open todo")
+send("submit todo draft buy milk")
+send("ask todo Count the letters")
+send("tree")
+send("quit")
+
+for line in salmos.stdout:
+    message = json.loads(line)
+    if message.get("tier") == "architect":
+        send(json.dumps({"id": message["id"], "tools": answer(message["request"])}))
+    elif message.get("tier") == "bouncer":
+        send(json.dumps({"id": message["id"], "decision": "IGNORE"}))
+    else:
+        print(message["output"])
+```
+
+## Suggestions
+
+An answer to a `bouncer` question is one of these:
+
+```json
+{"id": 2, "decision": "IGNORE"}
+{"id": 2, "decision": "SHOW_GHOST_HINT", "label": "Clear done", "msg_type": "clear_done", "payload": {}}
+{"id": 2, "decision": "WAKE_LLM", "prompt": "Sort the tasks by name"}
+```
+
+`msg_type` is one of the window's messages, or `os.ask` with `{"prompt": "..."}`. A suggestion appears as
+the button `os.accept_ghost`, so `click todo os.accept_ghost` accepts it.
+
+SalmOS asks these questions only about what *you* do, and a program is a guest by default. See below.
+
+## Who the program is
+
+The one who plays the model must not also give the permissions. So the commands of a `--brain stdio`
+program count as those of a remote guest: `permit` and `deny` don't work, and there are no `bouncer`
+questions.
+
+`--allow-permit` makes the commands count as yours. Use it only for tests with a workspace that you can
+lose, because then the program can allow its own shell commands.
+
+## Record and replay
+
+`--record-brain trace.jsonl` writes every question and answer to a file, with any model.
+`--brain replay:trace.jsonl` gives the same answers again, in the same order. This turns an experiment
+into a test that is free and always the same.
+
+!!! warning
+    A trace contains everything that the model saw, so it can contain private text.

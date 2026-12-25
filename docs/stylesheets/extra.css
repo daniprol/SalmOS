@@ -1,0 +1,56 @@
+/* Pictures of the desktop have no edge of their own. */
+.md-typeset img {
+  border-radius: 0.4rem;
+}
+
+/* Keeps a combination such as Ctrl+Z on one line. */
+.md-typeset .keys {
+  white-space: nowrap;
+}
+
+/* The drawings in docs/diagrams follow the light and the dark mode. */
+.diagram {
+  margin: 1.5em 0;
+  overflow-x: auto;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 30rem;
+  height: auto;
+  fill: var(--md-default-fg-color);
+  font-size: 13px;
+}
+.diagram .box {
+  fill: var(--md-code-bg-color);
+  stroke: var(--md-default-fg-color--lighter);
+}
+.diagram .gate {
+  stroke: var(--md-accent-fg-color);
+  stroke-width: 2;
+}
+.diagram .line {
+  fill: none;
+  stroke: var(--md-default-fg-color--light);
+  stroke-width: 1.5;
+  marker-end: url(#arrow);
+}
+.diagram .head,
+.diagram .note {
+  fill: var(--md-default-fg-color--light);
+}
+.diagram .note {
+  font-size: 12px;
+}
+.diagram text {
+  text-anchor: middle;
+}
+.diagram .name {
+  font-weight: 600;
+}
+
+/* Does not cut a name such as ANTHROPIC_API_KEY in two. */
+.md-typeset table code {
+  overflow-wrap: break-word;
+  word-break: normal;
+}

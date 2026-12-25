@@ -47,13 +47,23 @@ person, agent, remote viewer, timer
   can do only what its capabilities list, and a Lua patch can't add to that list.
 - **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
   typed them into an app whose code was not patched. Only `Actor::Human` can answer.
-- **Everything can be undone.** Each change to an app's model or code, each file write and each
-  delete is one entry in the history. System apps such as Files and Settings record only changes
-  to their code, so that looking around is never a step to undo.
+- **Work can be undone.** Each change to an app's model or code, each file write and each delete is
+  one entry in the history. System apps such as Files and Settings record only changes to their
+  code, so that looking around is never a step to undo. What a shell command did can't be undone.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network.
 - **No LLM call in the loop.** The brain runs on a background thread.
 - **Files stay short**, about 150 to 300 lines, with one subject each.
+
+## Where to start reading
+
+1. `crates/os-core/src/lib.rs` lists the contracts in reading order. They take about ten minutes.
+2. `crates/os-engine/src/runtime.rs` is the loop, and `desktop/mod.rs` next to it has all `os.`
+   messages.
+3. `crates/os-engine/src/permissions.rs` decides who may do what, in one function.
+4. `apps/todo.lua` is a complete app, and `crates/os-engine/src/lua/dsl.lua` the language it uses.
+5. `crates/os-engine/src/harness/task.rs` is how the agent works on a request.
+6. `crates/os-adapters/src/ui/mod.rs` is the way from the widget tree to pixels.
 
 ## Checks
 

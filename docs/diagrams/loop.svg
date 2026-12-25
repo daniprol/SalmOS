@@ -1,0 +1,40 @@
+<svg viewBox="0 0 800 316" role="img" aria-labelledby="loop-title loop-text">
+  <title id="loop-title">The loop</title>
+  <desc id="loop-text">A person, an agent, a remote guest or a timer sends a message to the event bus. The app's update function gets it, changes the model and returns commands. Commands pass the permission gate and run. Each result is a new message on the event bus. The view function turns the model into a widget tree for the screen, agents and remote guests.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="head" d="M0 0L8 4L0 8z"/>
+    </marker>
+  </defs>
+  <path class="line" d="M735 84V36H250V82"/>
+  <text class="note" x="492" y="28">the result is a new message</text>
+  <rect class="box" x="8" y="44" width="122" height="30" rx="15"/><text x="69" y="64">You</text>
+  <rect class="box" x="8" y="80" width="122" height="30" rx="15"/><text x="69" y="100">An agent</text>
+  <rect class="box" x="8" y="116" width="122" height="30" rx="15"/><text x="69" y="136">A remote guest</text>
+  <rect class="box" x="8" y="152" width="122" height="30" rx="15"/><text x="69" y="172">A timer</text>
+  <path class="line" d="M134 113H188"/><text class="note" x="160" y="104">message</text>
+  <rect class="box" x="190" y="84" width="120" height="58" rx="8"/>
+  <text class="name" x="250" y="109">Event bus</text><text class="note" x="250" y="127">keeps everything</text>
+  <path class="line" d="M310 113H358"/>
+  <rect class="box" x="360" y="84" width="120" height="58" rx="8"/>
+  <text class="name" x="420" y="109">update</text><text class="note" x="420" y="127">the app decides</text>
+  <path class="line" d="M480 113H528"/><text class="note" x="504" y="76">commands</text>
+  <rect class="box gate" x="530" y="84" width="120" height="58" rx="8"/>
+  <text class="name" x="590" y="109">Permission gate</text><text class="note" x="590" y="127">may ask you</text>
+  <path class="line" d="M650 113H678"/>
+  <rect class="box" x="680" y="84" width="112" height="58" rx="8"/>
+  <text class="name" x="736" y="109">Effect</text><text class="note" x="736" y="127">files, shell, agent</text>
+  <path class="line" d="M400 142V180H250V220"/><text class="note" x="325" y="174">each change</text>
+  <path class="line" d="M440 142V220"/><text class="note" x="484" y="186">new model</text>
+  <rect class="box" x="190" y="222" width="120" height="58" rx="8"/>
+  <text class="name" x="250" y="247">History</text><text class="note" x="250" y="265">undo and redo</text>
+  <rect class="box" x="360" y="222" width="120" height="58" rx="8"/>
+  <text class="name" x="420" y="247">view</text><text class="note" x="420" y="265">describes it</text>
+  <path class="line" d="M480 251H528"/>
+  <rect class="box" x="530" y="222" width="120" height="58" rx="8"/>
+  <text class="name" x="590" y="247">Widget tree</text><text class="note" x="590" y="265">plain data</text>
+  <path class="line" d="M650 251H678"/>
+  <rect class="box" x="680" y="200" width="112" height="30" rx="15"/><text x="736" y="220">Your screen</text>
+  <rect class="box" x="680" y="236" width="112" height="30" rx="15"/><text x="736" y="256">Agents</text>
+  <rect class="box" x="680" y="272" width="112" height="30" rx="15"/><text x="736" y="292">Remote guests</text>
+</svg>
