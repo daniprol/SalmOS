@@ -1,7 +1,7 @@
 //! The mode of each conversation and of each run, and the sources that the person trusts there. What
 //! a mode allows is in [`crate::permissions`].
 
-use os_core::{Change, Conversation, Message, Mode, OsError, Run, Source};
+use os_core::{Conversation, Message, Mode, OsError, Run, Source};
 
 use super::Harness;
 use crate::desktop::DESKTOP_ID;
@@ -86,27 +86,6 @@ impl Runtime {
                 })
             }
             None => Err(OsError::Invalid(format!("there is no conversation `{id}`"))),
-        }
-    }
-
-    /// Where in the history the changes since YOLO began start. `None` when there are none, or when
-    /// going back would also take back what somebody else did.
-    pub(super) fn yolo_start(&self, conversation: &Conversation) -> Option<usize> {
-        let last_event = conversation.yolo_from?;
-        let is_ours = |change: &Change| {
-            let request = change.run.as_ref().and_then(|run| self.harness.request_of(run));
-            request.is_some_and(|request| request.conversation == conversation.id)
-        };
-        let changes = self.history.part(0..self.history.position());
-        let start = changes.iter().position(|it| it.seq > last_event && is_ours(it))?;
-        changes[start..].iter().all(is_ours).then_some(start)
-    }
-
-    /// Takes back everything that the agents of a conversation changed since YOLO began there.
-    pub(crate) fn undo_yolo(&mut self, id: &str) -> Result<(), OsError> {
-        match self.yolo_start(&self.conversation(id)) {
-            Some(start) => self.travel(start),
-            None => Err(OsError::Invalid(format!("there is nothing to undo for `{id}`"))),
         }
     }
 

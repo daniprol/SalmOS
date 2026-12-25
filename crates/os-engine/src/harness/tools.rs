@@ -1,4 +1,4 @@
-//! The seven tools. Each error says what would have worked, because the next thing that reads it
+//! The nine tools. Each error says what would have worked, because the next thing that reads it
 //! is a model that tries again.
 
 use os_core::agent::FsOp;
@@ -20,6 +20,8 @@ pub(super) enum Ran {
     Later(u64),
     /// An app got a message. The result is there when everything that followed from it is done.
     Followed,
+    /// These runs work on it.
+    Helpers(Vec<String>),
 }
 
 fn shell(command: String) -> Command {
@@ -76,6 +78,11 @@ impl Runtime {
                     Command::Schedule { delay_ms, msg_type, payload },
                 )
             }
+            ToolCall::Plan { steps } => {
+                self.change_run(id, |run| run.plan = steps);
+                Ok(Ran::Now(json!("the person can see it")))
+            }
+            ToolCall::StartAgents { agents } => self.start_helpers(id, agents).map(Ran::Helpers),
             // The step itself says it to the person.
             ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),

@@ -16,14 +16,17 @@ use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
 mod foreign;
+mod helpers;
 mod lasting;
 mod live;
 mod modes;
 mod pause;
 mod review;
 mod scheduled;
+mod seen;
 mod suggestions;
 mod together;
+mod undo;
 
 const WORD_COUNT: &str = "local old = view
 function view(m, default)
@@ -346,9 +349,9 @@ fn the_agent_gives_up_after_too_many_turns() {
     let (mut desk, seen) = desk(answers);
     desk.ask("pad", "think forever");
     desk.wait();
-    assert_eq!(requests(&seen).len(), 12);
+    assert_eq!(requests(&seen).len(), 30);
     let error = desk.failure().unwrap();
-    assert_eq!(error, "it was not done after 12 turns");
+    assert_eq!(error, "it was not done after 30 turns");
     assert_eq!(desk.busy("pad"), None);
 }
 

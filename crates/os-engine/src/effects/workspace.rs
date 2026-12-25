@@ -172,6 +172,7 @@ impl Workspace {
                 }
             }
             ChangeKind::FilesChanged { .. } => self.swap(change, back),
+            ChangeKind::Reverted { change, .. } => self.apply(change, !back),
             // The others are not about files.
             _ => Ok(()),
         }
