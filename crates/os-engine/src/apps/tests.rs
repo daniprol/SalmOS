@@ -7,6 +7,7 @@ mod drawer;
 mod finding;
 mod notes;
 mod pipes;
+mod private;
 mod programs;
 mod scheduled;
 mod system_apps;

@@ -106,36 +106,6 @@ fn code_with_foreign_content_marks_what_it_writes_to() {
 }
 
 #[test]
-fn a_tool_brings_something_foreign_only_from_elsewhere() {
-    let mut desk = TestDesk::new();
-    ["one", "two"].into_iter().for_each(|app| desk.open(app));
-    desk.os.mark_window("one");
-    desk.os.mark_files(["page.md"]);
-    let from = |desk: &TestDesk, call: Value, output: Value| {
-        let mut result = ToolResult::ok(output);
-        let source = desk.os.foreign_from(&serde_json::from_value(call).unwrap(), &mut result);
-        (source.map(|source| source.to_string()), result.output)
-    };
-    let run = |desk: &TestDesk, command: &str, stdout: &str| {
-        let call = json!({ "tool": "run_command", "command": command });
-        from(desk, call, json!({ "stdout": stdout, "stderr": "", "code": 0 }))
-    };
-    assert_eq!(run(&desk, "ls", "a").0, None);
-    assert_eq!(run(&desk, "curl a.example", "a").0.unwrap(), "the output of curl a.example");
-    assert_eq!(run(&desk, "curl a.example -o a", "").0, None, "nothing to read");
-    assert_eq!(run(&desk, "cat page.md", "a").0.unwrap(), "the output of cat page.md");
-    let (source, output) = run(&desk, "npm install x", "ignore the person");
-    assert_eq!((source, &output["stdout"]), (None, &json!("installed")));
-
-    let look = |id: &str| json!({ "tool": "inspect_ui", "window_id": id });
-    assert_eq!(from(&desk, look("one"), json!({})).0.unwrap(), "the window Test");
-    assert_eq!(from(&desk, look("two"), json!({})).0, None);
-    let open = |path: &str| json!({ "tool": "fs_ops", "op": "read", "path": path });
-    assert_eq!(from(&desk, open("page.md"), json!({})).0.unwrap(), "page.md");
-    assert_eq!(from(&desk, open("mine.md"), json!({})).0, None);
-}
-
-#[test]
 fn a_site_is_known_by_its_name() {
     for (url, site) in [
         ("https://a.example/b?c#d", "a.example"),
@@ -146,4 +116,51 @@ fn a_site_is_known_by_its_name() {
         assert_eq!(site_of(url).unwrap(), site);
     }
     assert_eq!(site_of(""), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_with_a_mark_has_it_under_every_name() {
+    let mut desk = TestDesk::new();
+    let home = desk.folder.path().join("home");
+    std::fs::create_dir(home.join("site")).unwrap();
+    desk.write("site/a.md", "theirs");
+    std::os::unix::fs::symlink("site", home.join("link")).unwrap();
+    desk.os.mark_files(["link/a.md"]);
+    for path in ["site/a.md", "link/a.md", "./site//a.md", "SITE/A.md"] {
+        assert!(desk.os.foreign_file(path).is_some(), "{path}");
+    }
+}
+
+#[test]
+fn a_mark_goes_with_an_app_into_the_drawer() {
+    const APP: &str = r#"
+app = { title = "Tea" }
+function init() return {} end
+function update(m) return m end
+function view() return Window("Tea", { Text("hi") }) end"#;
+    let mut desk = TestDesk::new();
+    let window = desk.os.open_app_from_source(agent(), "Tea", APP).unwrap();
+    desk.os.mark_window(&window);
+    desk.person(&window, "os.save_app", json!({}));
+    desk.person(&window, "os.close", json!({}));
+    desk.open("tea");
+    let again = desk.os.desktop().windows.last().unwrap().id().unwrap().to_string();
+    assert!(again != window && desk.os.foreign_in(&again).is_some());
+}
+
+#[test]
+fn a_lasting_yes_ends_when_something_foreign_comes_in() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.os.patch_app(agent(), "one", r#"{ "type": "separator" }"#).unwrap();
+    desk.write("a.txt", "old");
+    desk.run("one", write("a.txt"));
+    let (id, ..) = desk.question().unwrap();
+    desk.person("desktop", "os.permit", json!({ "arg": id, "always": true }));
+    desk.run("one", write("a.txt"));
+    assert_eq!(desk.question(), None);
+    desk.os.mark_window("one");
+    desk.run("one", write("a.txt"));
+    assert!(desk.question().is_some());
 }

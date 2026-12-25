@@ -82,6 +82,8 @@ pub struct Runtime {
     pub(crate) copied: Option<(u64, String)>,
     pub(crate) schedule: Schedule,
     pub(crate) marks: Marks,
+    /// The private files that the person opened, with the window. Its app may read them again.
+    pub(crate) opened_private: BTreeSet<(String, String)>,
     pub(crate) windows: Windows,
     /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,

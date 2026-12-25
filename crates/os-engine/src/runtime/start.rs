@@ -88,6 +88,7 @@ impl Runtime {
             copied: None,
             schedule: Schedule::default(),
             marks: Marks::default(),
+            opened_private: BTreeSet::new(),
             windows: Windows::default(),
             history,
             events: VecDeque::new(),

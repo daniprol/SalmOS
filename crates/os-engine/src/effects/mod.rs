@@ -69,6 +69,19 @@ impl Request {
         }
     }
 
+    /// Whether the person did it, or an original app goes on with what the person did. The result of
+    /// a command comes from the OS, whoever wanted it, so this looks at who began. `None` when the OS
+    /// itself did, for example because a file changed.
+    pub fn is_for_person(&self) -> Option<bool> {
+        let began = match (&self.actor, &self.step) {
+            _ if self.code_was_patched => return Some(false),
+            (Actor::System, Some(step)) => &step.actor,
+            (Actor::System, None) => return None,
+            (actor, _) => actor,
+        };
+        Some(*began == Actor::Human)
+    }
+
     /// Whether the event with this number led to it, directly or through results.
     pub fn belongs_to(&self, seq: u64) -> bool {
         self.step.as_ref().is_some_and(|step| step.seq == seq)
@@ -89,9 +102,10 @@ pub struct Outcome {
 
 impl Runtime {
     /// The gate: runs the request, puts it before a person, or refuses it.
-    pub(crate) fn submit(&mut self, request: Request, capabilities: &[Capability]) {
+    pub(crate) fn submit(&mut self, mut request: Request, capabilities: &[Capability]) {
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
+        let reach = self.workspace.reach(&request.command);
         let verdict = check(&Attempt {
             actor: &request.actor,
             window_id: &request.window_id,
@@ -101,14 +115,21 @@ impl Runtime {
             overwrites,
             mode: Mode::Ask,
             has_foreign: !self.foreign_for_agent(&request).is_empty(),
-            reach: self.workspace.reach(&request.command),
+            is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
+            reach,
         });
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
             Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
                 self.finish(request, Err(in_the_past()));
             }
-            Verdict::Allow => self.execute(request),
+            Verdict::Allow => {
+                // Undo needs copies of the files that a command changes, unless the person wrote it.
+                if let Command::RunShell { ask_first, .. } = &mut request.command {
+                    *ask_first |= request.actor != Actor::Human && !reach.only_reads;
+                }
+                self.execute(request);
+            }
             Verdict::Ask if self.use_grant(&request) => {
                 self.execute(Request { code_was_patched: false, ..request });
             }
@@ -305,6 +326,7 @@ impl Runtime {
         match result {
             Ok(outcome) => {
                 self.mark_reader(&request, &outcome.payload);
+                self.remember_private(&request);
                 match request.ticket {
                     Some(ticket) => {
                         self.results.push_back((ticket, ToolResult::ok(outcome.payload)));

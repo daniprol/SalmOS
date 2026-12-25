@@ -1,8 +1,16 @@
 use super::*;
 
-/// As the workspace answers, without links.
 fn is_inside(path: &str) -> bool {
     !path.starts_with('/') && !path.contains("..") && path != ".env"
+}
+
+/// As the workspace answers, without links.
+fn look_up(path: &str) -> Place {
+    match path {
+        path if !is_inside(path) => Place::OutOfReach,
+        "." | "app/." | "notes" => Place::Folder,
+        _ => Place::File,
+    }
 }
 
 #[test]
@@ -21,8 +29,11 @@ fn plain_looks_only_read() {
         "cut -d, -f1 a.csv",
         "du -sh .",
         "diff -u a b",
+        "grep -i a -n x",
+        "grep \"a\\|b\" x",
+        "find . -mtime -7 -size +10k",
     ] {
-        assert!(only_reads(command, is_inside), "{command}");
+        assert!(only_reads(command, true, look_up), "{command}");
     }
 }
 
@@ -84,6 +95,20 @@ fn whatever_else_does_more_than_read() {
         "cd .. && cat a",
         "grep a -x/../b",
         "cd -- && ls",
+        // What is in a folder could be a link or private.
+        "diff -N . notes",
+        "cat notes",
+        "ls -RL",
+        "ls --dereference notes",
+        "du -L .",
+        "tree -l",
+        // The rest runs somewhere else when `cd` fails.
+        "cd nope && cat a",
+        "cd app; cat a",
+        "cd app | cat a",
+        "cd app && ls; cat a",
+        "cat a\u{a0}",
+        "cat a\r",
         // One bad part is enough.
         "ls && rm a",
         "ls; rm a",
@@ -105,13 +130,26 @@ fn whatever_else_does_more_than_read() {
         "echo \"$(rm a)\"",
         "",
     ] {
-        assert!(!only_reads(command, is_inside), "{command}");
+        assert!(!only_reads(command, true, look_up), "{command}");
+    }
+}
+
+/// The lists are for `sh`. On Windows the same words start other programs.
+#[test]
+fn without_sh_no_command_only_reads() {
+    for command in ["ls", "cat a.txt", "echo a"] {
+        assert!(only_reads(command, true, look_up) && !only_reads(command, false, look_up));
     }
 }
 
 #[test]
 fn well_known_commands_are_local() {
     for command in [
+        "RUST_LOG=debug cargo test",
+        "cargo --version",
+        "npm run build",
+        "cat <<'EOF' > a.md\nhi $(x)\nEOF",
+        "cd app\ncargo test\nls",
         "ls",
         "cd app && cargo test 2>&1 | tail -20",
         "npm test",
@@ -153,6 +191,10 @@ fn what_came_from_elsewhere_stays_so() {
         ("git diff", false, false),
         ("cargo test", true, true),
         ("find . -name a", true, false),
+        ("cp page.md b.md && cat b.md", false, false),
+        ("cd docs | cat page.md", false, false),
+        ("git checkout main", false, false),
+        ("git commit -m a", true, true),
     ] {
         let origin = origin(command, is_ours);
         assert_eq!((origin.output, origin.files), (output, files), "{command}");

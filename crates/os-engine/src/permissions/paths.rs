@@ -3,12 +3,15 @@
 //! not against tricks.
 
 /// Folders and files with keys, passwords or a history of what was typed.
-const PRIVATE: [&str; 26] = [
+const PRIVATE: [&str; 29] = [
     ".aws",
     ".azure",
     ".bash_history",
     ".docker",
+    ".cargo/credentials.toml",
     ".env",
+    ".envrc",
+    ".git/config",
     ".git-credentials",
     ".gnupg",
     ".kube",
@@ -31,13 +34,13 @@ const PRIVATE: [&str; 26] = [
     "keychains",
     "shadow",
 ];
-const PRIVATE_ENDINGS: [&str; 6] = [".kdbx", ".key", ".keystore", ".p12", ".pem", ".pfx"];
+const PRIVATE_ENDINGS: [&str; 7] = [".env", ".kdbx", ".key", ".keystore", ".p12", ".pem", ".pfx"];
 /// Such as `.env.example`, which has no secrets.
 const HARMLESS_ENDINGS: [&str; 4] = [".dist", ".example", ".sample", ".template"];
 
-/// Whether a file probably has secrets.
+/// Whether a file probably has secrets. Upper and lower case are the same, as on some computers.
 pub fn is_private(path: &str) -> bool {
-    let path = format!("/{}/", path.to_lowercase());
+    let path = format!("/{}/", path.to_lowercase().replace('\\', "/"));
     let mut names = path.split('/').filter(|name| !name.is_empty());
     PRIVATE.iter().any(|name| path.contains(&format!("/{name}/")))
         || names.any(|name| {
@@ -49,14 +52,14 @@ pub fn is_private(path: &str) -> bool {
 
 /// Whether a command names such a file.
 pub fn names_private(command: &str) -> bool {
-    let is_path = |letter: char| letter.is_alphanumeric() || "/._-".contains(letter);
+    let is_path = |letter: char| letter.is_alphanumeric() || r"/\._-".contains(letter);
     command.split(|letter| !is_path(letter)).any(is_private)
 }
 
 /// Whether a file or its folder is hidden. Such files are mostly settings, and some of them make
 /// other programs run something, such as `.git/hooks`.
 pub fn is_hidden(path: &str) -> bool {
-    path.split('/').any(|name| name.starts_with('.') && !matches!(name, "." | ".."))
+    path.split(['/', '\\']).any(|name| name.starts_with('.') && !matches!(name, "." | ".."))
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 //! neither of them could do anything.
 //!
 //! [`only_reads`] is the promise behind Auto, so it is strict: an option that is not listed makes the
-//! person decide. [`is_local`] and [`installs`] only say where the output comes from. The agent has no
+//! person decide. [`origin`] and [`installs`] only say where the output comes from. The agent has no
 //! reason to fool them, because once it reads the words of somebody else it asks anyway.
 
 use super::shell_line::Line;
@@ -13,24 +13,49 @@ struct Reader {
     name: &'static str,
     /// The letters that its short options may have. `None` for all options.
     options: Option<&'static str>,
-    /// Its other words are no paths.
-    is_text: bool,
+    /// What its other words are.
+    words: Words,
     /// How many words it may have besides options.
     max_words: usize,
 }
 
+#[derive(PartialEq)]
+enum Words {
+    Text,
+    Files,
+    /// Files and folders. It says only the names of what is in a folder.
+    Paths,
+}
+
+/// What a path leads to, after following links.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// Nobody may read it without a question.
+    OutOfReach,
+    Folder,
+    /// A file, or nothing.
+    File,
+}
+
 const fn reader(name: &'static str, options: &'static str) -> Reader {
-    Reader { name, options: Some(options), is_text: false, max_words: usize::MAX }
+    Reader { name, options: Some(options), words: Words::Files, max_words: usize::MAX }
+}
+
+const fn lister(name: &'static str, options: &'static str) -> Reader {
+    Reader { words: Words::Paths, ..reader(name, options) }
 }
 
 const fn text(name: &'static str) -> Reader {
-    Reader { name, options: None, is_text: true, max_words: usize::MAX }
+    Reader { name, options: None, words: Words::Text, max_words: usize::MAX }
 }
 
 /// Not here for a reason: `git` runs programs that the settings of a repository name, `sed` and `awk`
 /// can start others, and `grep -r` would look into private files.
 const READERS: [Reader; 20] = [
-    Reader { options: None, ..reader("ls", "") },
+    // Without `-L` and `-H`, which follow links to other folders. The same goes for the next two.
+    lister("ls", "1ABCFGRSTUXacdfhiklmnopqrstuvx"),
+    lister("du", "acdhs0123456789"),
+    lister("tree", "CLadfis0123456789"),
     Reader { options: None, ..reader("cat", "") },
     Reader { options: None, ..reader("head", "") },
     Reader { options: None, ..reader("cut", "") },
@@ -43,8 +68,6 @@ const READERS: [Reader; 20] = [
     // The second word would be a file to write.
     Reader { max_words: 1, ..reader("uniq", "cdiu") },
     reader("diff", "BNbiquwy0123456789"),
-    reader("du", "acdhs0123456789"),
-    reader("tree", "CLadfis0123456789"),
     reader("sha256sum", "b"),
     reader("md5sum", "b"),
     text("echo"),
@@ -73,11 +96,11 @@ const FIND: [&str; 12] = [
 
 /// Programs whose output is about files here, besides those above. Some are only local with one of
 /// these first words.
-const LOCAL: [(&str, &[&str]); 30] = [
+const LOCAL: [(&str, &[&str]); 34] = [
     ("cargo", &["build", "check", "clippy", "doc", "fmt", "test"]),
     ("git", &GIT),
     ("go", &["build", "fmt", "test", "vet"]),
-    ("npm", &["test"]),
+    ("npm", &["run", "test"]),
     ("awk", &[]),
     ("chmod", &[]),
     ("clang", &[]),
@@ -91,6 +114,7 @@ const LOCAL: [(&str, &[&str]); 30] = [
     ("javac", &[]),
     ("jq", &[]),
     ("ln", &[]),
+    ("make", &[]),
     ("mkdir", &[]),
     ("mv", &[]),
     ("mypy", &[]),
@@ -101,9 +125,12 @@ const LOCAL: [(&str, &[&str]); 30] = [
     ("ruff", &[]),
     ("rustc", &[]),
     ("sed", &[]),
+    ("sleep", &[]),
+    ("test", &[]),
     ("touch", &[]),
     ("true", &[]),
     ("tsc", &[]),
+    ("which", &[]),
 ];
 const GIT: [&str; 18] = [
     "add",
@@ -143,70 +170,97 @@ const INSTALLERS: [(&str, &[&str]); 7] = [
     ("uv", &["add", "sync"]),
 ];
 
-/// Whether a command certainly does nothing but read files that `may_read` allows.
-pub fn only_reads(command: &str, may_read: impl Fn(&str) -> bool) -> bool {
-    let Some(line) = Line::parse(command) else { return false };
-    // A path with a `cd` in front could be a link.
-    let folder = line.path(".");
-    !line.is_vague
-        && may_read(&folder)
-        && line
-            .programs
-            .iter()
-            .all(|words| program_only_reads(words, |word| may_read(&line.path(word))))
+/// Whether a command certainly does nothing but read files that `look_up` allows. The lists are for
+/// `sh`: elsewhere `ls` and `cat` mean something else, so there no command counts.
+pub fn only_reads(command: &str, is_sh: bool, look_up: impl Fn(&str) -> Place) -> bool {
+    let Some(line) = Line::parse(command).filter(|line| is_sh && !line.is_vague) else {
+        return false;
+    };
+    look_up(&line.path(".")) == Place::Folder
+        && line.programs.iter().all(|words| {
+            let look_up = |word: &str| look_up(&line.path(word));
+            program_only_reads(words, look_up)
+        })
 }
 
-fn program_only_reads(words: &[String], may_read: impl Fn(&str) -> bool) -> bool {
+fn program_only_reads(words: &[String], look_up: impl Fn(&str) -> Place) -> bool {
     let Some((name, words)) = words.split_first() else { return false };
-    let is_option = |word: &&String| word.starts_with('-') && word.len() > 1;
     if name == "find" {
-        let mut options = words.iter().filter(is_option);
-        let mut paths = words.iter().filter(|word| !is_option(word));
-        return options.all(|word| FIND.contains(&word.as_str()))
-            && paths.all(|word| may_read(word));
+        return finds_only(words, |word| look_up(word) != Place::OutOfReach);
     }
     let Some(reader) = READERS.iter().find(|reader| reader.name == name) else { return false };
-    // Some systems take everything after the first other word for a path, also with a `-`.
-    let count = words.iter().take_while(is_option).count();
-    let (options, others) = words.split_at(count);
+    let may_be_word = |word: &str| {
+        matches!(
+            (&reader.words, look_up(word)),
+            (Words::Text, _) | (Words::Paths, Place::Folder) | (_, Place::File)
+        )
+    };
     let is_known = |word: &String| match reader.options {
         Some(letters) => word[1..].chars().all(|letter| letters.contains(letter)),
         None => word != "--" && !word.contains('/'),
     };
+    let count = words.iter().take_while(|word| is_option(word)).count();
+    let (options, others) = words.split_at(count);
     options.iter().all(is_known)
         && others.len() <= reader.max_words
-        && (reader.is_text || !others.iter().any(|word| is_option(&word)))
-        && (reader.is_text || others.iter().all(|word| may_read(word)))
+        // Some systems take an option after another word for one more file.
+        && others.iter().all(|word| may_be_word(word) && (!is_option(word) || is_known(word)))
 }
 
-/// Whether the output of a command, and the files that it writes, come from this computer. `is_ours`
-/// says no for a path outside of the workspace and for a file that got something from elsewhere.
+fn is_option(word: &str) -> bool {
+    word.starts_with('-') && word.len() > 1
+}
+
+fn finds_only(words: &[String], may_look: impl Fn(&str) -> bool) -> bool {
+    let is_number = |word: &String| {
+        let digits = word.trim_start_matches(['-', '+']).trim_end_matches(['c', 'k', 'M', 'G']);
+        !digits.is_empty() && digits.chars().all(|letter| letter.is_ascii_digit())
+    };
+    words.iter().all(|word| match is_option(word) {
+        true => FIND.contains(&word.as_str()) || is_number(word),
+        false => may_look(word),
+    })
+}
+
+/// Whether the output of a command, and the files that it writes, come from this computer.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Origin {
     pub output: bool,
     pub files: bool,
 }
 
+/// `is_ours` says no for a path outside of the workspace, for a file that got something from
+/// elsewhere, and for a folder with such a file.
 pub fn origin(command: &str, is_ours: impl Fn(&str) -> bool) -> Origin {
     let nowhere = Origin { output: false, files: false };
     let Some(line) = Line::parse(command) else { return nowhere };
+    let is_ours = |word: &str| is_ours(&line.path(word)) && (!line.is_vague || is_ours(word));
     let mut origin = Origin { output: true, files: true };
     for words in &line.programs {
-        let Some((name, words)) = words.split_first() else { return nowhere };
+        // Such as `RUST_LOG=debug cargo test`.
+        let is_setting = |word: &&String| word.contains('=') && !word.starts_with('-');
+        let settings = words.iter().take_while(is_setting).count();
+        let Some((name, words)) = words[settings..].split_first() else { return nowhere };
         let first = words.iter().find(|word| !word.starts_with('-')).map_or("", String::as_str);
         let is_reader = name == "find" || READERS.iter().any(|reader| reader.name == name);
-        let mut local = LOCAL.iter().filter(|(local, _)| local == name);
-        if !is_reader && !local.any(|(_, firsts)| firsts.is_empty() || firsts.contains(&first)) {
+        let is_local = LOCAL.iter().any(|(local, firsts)| {
+            // Without a first word it is something like `cargo --version`.
+            local == name && (firsts.is_empty() || first.is_empty() || firsts.contains(&first))
+        });
+        if !is_reader && !is_local {
             return nowhere;
         }
         // These look at everything in the folder without saying so.
-        let looks_around = line.is_vague
-            || name == "git" && ["blame", "diff", "grep", "log", "show"].contains(&first)
+        let looks_around = line.is_vague && words.iter().any(|word| word.contains(['*', '?', '[']))
+            || name == "git"
+                && !["add", "branch", "commit", "init", "ls-files", "mv", "rm", "status"]
+                    .contains(&first)
             || name == "grep"
-                && words.iter().any(|word| word.starts_with('-') && word.contains(['r', 'R']));
-        let is_ours = words.iter().all(|word| is_ours(&line.path(word)))
-            && (!looks_around || is_ours(&line.path(".")));
+                && words.iter().any(|word| is_option(word) && word.contains(['r', 'R']));
+        let is_ours = words.iter().all(|word| is_ours(word)) && (!looks_around || is_ours("."));
+        // What one part wrote, the next one may read.
         origin.files &= is_ours;
-        origin.output &= is_ours || NAMES_ONLY.contains(&name.as_str());
+        origin.output &= origin.files || NAMES_ONLY.contains(&name.as_str());
     }
     origin
 }

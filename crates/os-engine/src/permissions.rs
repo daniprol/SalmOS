@@ -37,6 +37,8 @@ pub struct Attempt<'a> {
     /// The agent that wants this, or the window with its code, has got something that is not from
     /// the person, and they did not say that it is fine.
     pub has_foreign: bool,
+    /// The person did it, or an original app goes on with what the person did.
+    pub is_for_person: bool,
     pub reach: Reach,
 }
 
@@ -65,10 +67,9 @@ pub enum Verdict {
 /// it delivers a result, has to ask before anything destructive.
 pub fn check(attempt: &Attempt) -> Verdict {
     let usual = usual(attempt);
-    let is_trusted = *attempt.actor == Actor::Human && !attempt.code_was_patched;
     match usual {
         Verdict::Deny(_) => usual,
-        _ if is_trusted => usual,
+        _ if attempt.is_for_person => usual,
         _ if must_ask(attempt) => Verdict::Ask,
         Verdict::Ask if mode_allows(attempt) => Verdict::Allow,
         _ => usual,
@@ -87,9 +88,7 @@ fn must_ask(attempt: &Attempt) -> bool {
         Command::Browse { action, .. } => !action.only_looks(),
         _ => changes_file,
     };
-    // An original app that reads a file again after a change does what the person opened it for.
-    let is_app = *attempt.actor == Actor::System && !attempt.code_was_patched;
-    reach.is_private && !is_app
+    reach.is_private
         // Whoever wrote that content may have given the agent this idea.
         || has_foreign && does_more
         // Settings of other programs, which can make them run something.

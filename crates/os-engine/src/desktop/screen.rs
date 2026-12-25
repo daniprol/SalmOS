@@ -138,6 +138,7 @@ pub(crate) fn check_view(
             overwrites: false,
             mode: Mode::Ask,
             has_foreign: false,
+            is_for_person: false,
             reach: Reach::default(),
         });
         match verdict {

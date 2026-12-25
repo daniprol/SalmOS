@@ -3,10 +3,12 @@
 
 use os_core::Command;
 
+use super::Request;
 use super::workspace::Workspace;
 use crate::permissions::Reach;
-use crate::permissions::commands::only_reads;
+use crate::permissions::commands::{Place, only_reads};
 use crate::permissions::paths::{is_hidden, is_private, names_private};
+use crate::runtime::Runtime;
 
 impl Workspace {
     pub fn reach(&self, command: &Command) -> Reach {
@@ -15,7 +17,7 @@ impl Workspace {
                 return Reach {
                     is_private: names_private(command),
                     is_hidden: false,
-                    only_reads: only_reads(command, |path| self.is_ordinary(path)),
+                    only_reads: only_reads(command, cfg!(unix), |path| self.place(path)),
                 };
             }
             Command::ListDir { path }
@@ -36,9 +38,52 @@ impl Workspace {
         }
     }
 
-    /// Whether anybody may read it. Not for what is outside of the workspace, private or in the trash.
-    fn is_ordinary(&self, path: &str) -> bool {
-        !is_private(path) && self.real(path).is_some_and(|real| !is_private(&real))
+    /// What a word of a shell command leads to. What is outside of the workspace, private or in the
+    /// trash is out of reach.
+    fn place(&self, path: &str) -> Place {
+        let path = self.from_root(path);
+        match self.real(path) {
+            Some(real) if !is_private(path) && !is_private(&real) => {
+                match self.root().join(real).is_dir() {
+                    true => Place::Folder,
+                    false => Place::File,
+                }
+            }
+            _ => Place::OutOfReach,
+        }
+    }
+}
+
+impl Runtime {
+    /// Whether an app may do by itself what nobody asked for just now, such as reading its file again
+    /// after a change. The agent could have put the name of a private file into the app before, so for
+    /// those it has to be a file that the person opened in this window.
+    pub(super) fn is_known(&self, request: &Request) -> bool {
+        let path = private_read(&self.workspace, &request.command);
+        path.is_none_or(|path| {
+            self.opened_private.contains(&(request.window_id.clone(), path.to_string()))
+        })
+    }
+
+    pub(super) fn remember_private(&mut self, request: &Request) {
+        if request.ticket.is_none()
+            && let Some(path) = private_read(&self.workspace, &request.command)
+        {
+            self.opened_private.insert((request.window_id.clone(), path.into()));
+        }
+    }
+}
+
+/// The path of a private file or folder that a command reads.
+fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a str> {
+    match command {
+        Command::ListDir { path }
+        | Command::ReadFile { path }
+        | Command::OpenPicture { path, .. }
+        | Command::FindFiles { path, .. } => {
+            workspace.reach(command).is_private.then_some(path.as_str())
+        }
+        _ => None,
     }
 }
 
@@ -68,6 +113,8 @@ mod tests {
             workspace.reach(&Command::RunShell { command, ask_first: false, mode })
         };
         assert!(shell("cat a.txt").only_reads && shell("ls").only_reads);
+        let full = format!("cat {}/a.txt", workspace.root().display());
+        assert!(shell(&full).only_reads);
         for command in ["cat b.txt", "cat c/passwd", "ls c", "cd c && cat passwd", "ls .trash"] {
             assert!(!shell(command).only_reads, "{command}");
         }

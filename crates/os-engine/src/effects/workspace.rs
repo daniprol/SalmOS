@@ -287,6 +287,17 @@ impl Workspace {
         Ok(full)
     }
 
+    /// Models like to write the whole path of a file. The same path, from the workspace.
+    pub fn from_root<'a>(&self, path: &'a str) -> &'a str {
+        let rest = self.root.to_str().and_then(|root| path.strip_prefix(root));
+        match rest.map(|rest| rest.strip_prefix('/').unwrap_or(rest)) {
+            Some("") => ".",
+            // `/home/dani-2` is not in `/home/dani`.
+            Some(rest) if path.len() - rest.len() > self.root.as_os_str().len() => rest,
+            _ => path,
+        }
+    }
+
     /// Where something really is after following links, from the workspace. `None` for what is out of
     /// reach.
     pub fn real(&self, path: &str) -> Option<String> {

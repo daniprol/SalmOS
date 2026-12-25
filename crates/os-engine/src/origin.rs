@@ -9,10 +9,7 @@
 use std::collections::BTreeSet;
 use std::path::{Component, Path};
 
-use os_core::agent::FsOp;
-use os_core::{
-    Actor, Capability, ChangeKind, Command, Message, OsError, Source, ToolCall, ToolResult,
-};
+use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, Source};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -31,6 +28,9 @@ pub(crate) struct Marks {
     files: BTreeSet<String>,
     /// The ids of windows. No other window ever gets the same one.
     windows: BTreeSet<String>,
+    /// The ids of apps in the drawer.
+    #[serde(default)]
+    apps: BTreeSet<String>,
 }
 
 impl Marks {
@@ -40,17 +40,22 @@ impl Marks {
         self.files.iter().any(|mark| Path::new(&path).starts_with(mark))
     }
 
-    /// The same, or something in this folder has one.
+    /// The same, or something in this folder has one. Installed packages don't count, because nobody
+    /// means them when they look at the folder around them.
     fn touches(&self, path: &str) -> bool {
+        const PACKAGES: [&str; 4] = [".venv", "node_modules", "target", "vendor"];
         let folder = plain(path);
-        self.has(path) || self.files.iter().any(|mark| Path::new(mark).starts_with(&folder))
+        let is_in = |mark: &&String| Path::new(mark).starts_with(&folder);
+        let is_package = |mark: &String| mark.split('/').any(|name| PACKAGES.contains(&name));
+        self.has(path) || self.files.iter().filter(is_in).any(|mark| !is_package(mark))
     }
 }
 
-/// Without the parts that say nothing: `a/b` for `./a//b`. The workspace itself is empty.
+/// Without the parts that say nothing: `a/b` for `./A//b`. The workspace itself is empty. Some disks
+/// don't know upper and lower case apart, and there it would be the same file.
 fn plain(path: &str) -> String {
     let names = Path::new(path).components().filter_map(|part| match part {
-        Component::Normal(name) => Some(name.to_string_lossy()),
+        Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
         _ => None,
     });
     names.collect::<Vec<_>>().join("/")
@@ -78,7 +83,9 @@ impl Runtime {
     fn mark_files<'a>(&mut self, paths: impl IntoIterator<Item = &'a str>) {
         let mut is_new = false;
         for path in paths {
-            is_new |= !self.marks.has(path) && self.marks.files.insert(plain(path));
+            // A link gives a file another name.
+            let real = self.workspace.real(path).unwrap_or_else(|| path.into());
+            is_new |= !self.marks.has(&real) && self.marks.files.insert(plain(&real));
         }
         if is_new {
             self.save_marks();
@@ -99,58 +106,18 @@ impl Runtime {
     }
 
     fn foreign_file(&self, path: &str) -> Option<Source> {
-        let real = self.workspace.real(path).unwrap_or_default();
-        let is_marked = self.marks.has(path) || self.marks.has(&real);
-        is_marked.then(|| Source::File { path: path.into() })
+        let real = self.workspace.real(path).unwrap_or_else(|| path.into());
+        self.marks.has(&real).then(|| Source::File { path: path.into() })
     }
 
     fn origin_of(&self, command: &str) -> Origin {
         origin(command, |path| {
-            self.workspace
-                .real(path)
-                .is_some_and(|real| !self.marks.touches(path) && !self.marks.touches(&real))
+            let real = self.workspace.real(self.workspace.from_root(path));
+            real.is_some_and(|real| !self.marks.touches(&real))
         })
     }
 
-    /// What the agent reads in the result of a tool call that is foreign. Takes out the messages of
-    /// an installation that worked: nobody needs them, and packages can write anything there.
-    pub(crate) fn foreign_from(&self, call: &ToolCall, result: &mut ToolResult) -> Option<Source> {
-        match call {
-            ToolCall::InspectUi { window_id: Some(id) } => self.foreign_in(id),
-            ToolCall::SendMessage { window_id, .. } => self.foreign_in(window_id),
-            ToolCall::FsOps { op: FsOp::Read, path, .. } if result.ok => self.foreign_file(path),
-            ToolCall::RunCommand { command } if result.ok => {
-                let output = &mut result.output;
-                if output["code"] == 0 && installs(command) {
-                    (output["stdout"], output["stderr"]) = (json!("installed"), json!(""));
-                    return None;
-                }
-                let is_empty = |name: &str| output[name].as_str().is_none_or(str::is_empty);
-                let is_silent = is_empty("stdout") && is_empty("stderr");
-                (!is_silent && !self.origin_of(command).output)
-                    .then(|| Source::Command { command: command.clone() })
-            }
-            _ => None,
-        }
-    }
-
-    /// The agent has read something foreign and now did this, so a part of it may be there too.
-    pub(crate) fn spread(&mut self, call: &ToolCall, result: &ToolResult) {
-        let window_id = match call {
-            ToolCall::PatchWindow { window_id, .. } => window_id,
-            ToolCall::SendMessage { window_id, payload, .. }
-            | ToolCall::ScheduleEvent { window_id, payload, .. }
-                if has_words(payload) =>
-            {
-                window_id
-            }
-            _ => return,
-        };
-        let opened = result.output["opened"].as_str();
-        self.mark_window(opened.unwrap_or(window_id));
-    }
-
-    /// An app gets the result of its command. The agent's tools have their own way: `foreign_from`.
+    /// An app gets the result of its command.
     pub(crate) fn mark_reader(&mut self, request: &Request, result: &Value) {
         let is_foreign = match &request.command {
             _ if request.ticket.is_some() => false,
@@ -190,8 +157,7 @@ impl Runtime {
 
     /// The same, when an agent or its code wants it and not the person.
     pub(crate) fn foreign_for_agent(&self, request: &Request) -> Vec<Source> {
-        let is_agent = matches!(request.acting_as(), Actor::Agent(_));
-        if is_agent { self.foreign_of(request) } else { Vec::new() }
+        if request.is_for_person() == Some(false) { self.foreign_of(request) } else { Vec::new() }
     }
 
     /// Until runs carry what they have read, there is nothing to add.
@@ -201,7 +167,11 @@ impl Runtime {
     pub(crate) fn mark_changed_files(&mut self, request: &Request, change: &ChangeKind) {
         let is_foreign = match &request.command {
             Command::WriteFile { .. } => self.carries_foreign(request),
-            Command::RenamePath { path, .. } => self.marks.touches(path),
+            // The file is gone, but the folder that it was in can still be a link.
+            Command::RenamePath { path, .. } => {
+                let real = self.workspace.real(path).unwrap_or_else(|| path.clone());
+                self.marks.touches(&real)
+            }
             Command::RunShell { command, .. } => {
                 self.carries_foreign(request) || !self.origin_of(command).files
             }
@@ -214,13 +184,28 @@ impl Runtime {
             ChangeKind::FileWritten { path, .. } => self.mark_files([path.as_str()]),
             ChangeKind::FileRenamed { new_path, .. } => self.mark_files([new_path.as_str()]),
             ChangeKind::FilesChanged { files, missed, made_folders, .. } => {
-                let files = files.iter().map(|file| &file.path);
-                let paths = made_folders.iter().chain(files).chain(missed).map(String::as_str);
-                let paths: Vec<_> = paths.collect();
-                // Without copies nobody knows which files it changed.
-                self.mark_files(if paths.is_empty() { vec![""] } else { paths });
+                let files = files.iter().map(|file| &file.path).chain(missed);
+                // The list of what a project needs is still the person's own, the packages are not.
+                let is_install = matches!(&request.command,
+                    Command::RunShell { command, .. } if installs(command));
+                let files = files.filter(|_| !is_install);
+                self.mark_files(made_folders.iter().chain(files).map(String::as_str));
             }
             _ => {}
+        }
+    }
+
+    /// A new window has an app from the drawer.
+    pub(crate) fn mark_opened(&mut self, app_id: &str, window_id: &str) {
+        if self.marks.apps.contains(app_id) {
+            self.mark_window(window_id);
+        }
+    }
+
+    /// The person keeps the app of a window in the drawer.
+    pub(crate) fn mark_kept(&mut self, window_id: &str, app_id: &str) {
+        if self.marks.windows.contains(window_id) && self.marks.apps.insert(app_id.into()) {
+            self.save_marks();
         }
     }
 

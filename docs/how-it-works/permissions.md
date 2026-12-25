@@ -38,9 +38,10 @@ You can't know what a button does after somebody rewrote it, so your click is no
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
 
-These are the rules of the mode Ask. In the modes [Auto and YOLO](../agents/modes.md) the agent itself may do more, and
-after it has read a web page or something else that is not from you it may do less. The modes are only for the agent's own work: code
-that it wrote, guests and accepted suggestions always have the rules of this table.
+**Content that is not from you.** SalmOS marks the files and windows that got something from a web page, from a command
+that may use the network, or from a guest. Code of an agent that has such a mark also asks before it makes
+a new file, and an earlier **Allow for this request** no longer counts for it. The marks are names of files, so a copy that you make in another
+program has none.
 
 Before a file is overwritten, the question shows the change: the old text beside the new one, and only
 the parts that differ. If the agent wants to overwrite several files in one go, they are all in one

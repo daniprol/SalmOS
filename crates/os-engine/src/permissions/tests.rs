@@ -23,6 +23,7 @@ fn attempt<'a>(actor: &'a Actor, command: &'a Command) -> Attempt<'a> {
         overwrites: false,
         mode: Mode::Ask,
         has_foreign: false,
+        is_for_person: *actor == Actor::Human,
         reach: Reach::default(),
     }
 }
@@ -49,7 +50,10 @@ fn the_shell_is_free_only_for_a_person_in_original_code() {
         Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick };
     let human = attempt(&Actor::Human, &shell);
     assert_eq!(check(&human), Verdict::Allow);
-    assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+    assert_eq!(
+        check(&Attempt { code_was_patched: true, is_for_person: false, ..human }),
+        Verdict::Ask
+    );
     let foreign =
         Command::RunShell { command: "ls".into(), ask_first: true, mode: ShellMode::Quick };
     assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
@@ -67,7 +71,10 @@ fn an_agent_may_create_a_file_but_asks_to_overwrite_one() {
     assert_eq!(check(&Attempt { overwrites: true, ..creates }), Verdict::Ask);
     let human = Attempt { overwrites: true, ..attempt(&Actor::Human, &write) };
     assert_eq!(check(&human), Verdict::Allow);
-    assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+    assert_eq!(
+        check(&Attempt { code_was_patched: true, is_for_person: false, ..human }),
+        Verdict::Ask
+    );
 }
 
 #[test]
@@ -75,7 +82,10 @@ fn only_a_person_in_original_code_renames_without_a_question() {
     let rename = Command::RenamePath { path: "a.txt".into(), new_path: "b.txt".into() };
     let human = attempt(&Actor::Human, &rename);
     assert_eq!(check(&human), Verdict::Allow);
-    assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+    assert_eq!(
+        check(&Attempt { code_was_patched: true, is_for_person: false, ..human }),
+        Verdict::Ask
+    );
     for actor in [Actor::System, agent(), Actor::Remote("ana".into())] {
         assert_eq!(check(&attempt(&actor, &rename)), Verdict::Ask);
     }
@@ -110,7 +120,10 @@ fn only_the_persons_own_hands_send_something_to_a_website() {
         let command = browse(sends.clone(), false);
         let human = attempt(&Actor::Human, &command);
         assert_eq!(check(&human), Verdict::Allow);
-        assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+        assert_eq!(
+            check(&Attempt { code_was_patched: true, is_for_person: false, ..human }),
+            Verdict::Ask
+        );
         for actor in &others {
             assert_eq!(check(&attempt(actor, &command)), Verdict::Ask, "{sends:?} {actor}");
         }
@@ -174,7 +187,10 @@ fn only_the_person_here_changes_the_drawer() {
         let command = send(Some("desktop"), msg_type);
         let original = attempt(&Actor::Human, &command);
         assert_eq!(check(&original), Verdict::Allow);
-        assert_eq!(check(&Attempt { code_was_patched: true, ..original }), Verdict::Ask);
+        assert_eq!(
+            check(&Attempt { code_was_patched: true, is_for_person: false, ..original }),
+            Verdict::Ask
+        );
     }
 }
 
@@ -220,13 +236,17 @@ fn the_agent_cannot_ask_itself() {
     for person in [Actor::Human, Actor::Remote("ana".into()), hint] {
         let original = attempt(&person, &ask);
         assert_eq!(check(&original), Verdict::Allow);
-        assert_eq!(check(&Attempt { code_was_patched: true, ..original }), Verdict::Allow);
+        assert_eq!(
+            check(&Attempt { code_was_patched: true, is_for_person: false, ..original }),
+            Verdict::Allow
+        );
     }
     // Code of an agent acts under the name of its window, or goes on after a result.
     let code = Actor::Agent("clock".into());
     assert!(!may_send(&code, "os.ask"));
     assert!(matches!(check(&attempt(&code, &ask)), Verdict::Deny(_)));
-    let result = Attempt { code_was_patched: true, ..attempt(&Actor::System, &ask) };
+    let result =
+        Attempt { code_was_patched: true, is_for_person: false, ..attempt(&Actor::System, &ask) };
     assert!(matches!(check(&result), Verdict::Deny(_)));
 }
 
@@ -316,7 +336,7 @@ fn only_the_person_here_changes_a_mode() {
     let command = send(None, "os.mode");
     let original = attempt(&Actor::Human, &command);
     assert_eq!(check(&original), Verdict::Allow);
-    let patched = Attempt { code_was_patched: true, ..original };
+    let patched = Attempt { code_was_patched: true, is_for_person: false, ..original };
     assert!(matches!(check(&patched), Verdict::Deny(_)));
 }
 
