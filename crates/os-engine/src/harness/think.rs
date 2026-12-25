@@ -42,16 +42,8 @@ impl Runtime {
         task.turns += 1;
         task.waiting_for = Wait::Brain;
         let (task_id, history) = (task.id.clone(), task.history.clone());
-        let AgentPrompt {
-            window_id,
-            prompt,
-            target,
-            input,
-            background,
-            scheduled,
-            with_copied,
-            ..
-        } = task.prompt.clone();
+        let AgentPrompt { window_id, prompt, target, input, background, with_copied, .. } =
+            task.prompt.clone();
         self.change_run(id, |run| {
             run.outcome = Outcome::Working;
             run.started_ms.get_or_insert(now);
@@ -64,7 +56,7 @@ impl Runtime {
             prompt,
             input,
             now: local_time(now)?,
-            background: scheduled.is_some(),
+            background: self.harness.request_of(id).is_some_and(|it| it.scheduled().is_some()),
             mode: Mode::default(),
             target,
             small_model: background && self.must_save(),

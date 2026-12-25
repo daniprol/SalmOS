@@ -2,7 +2,9 @@
 //! after a restart, and the model gets the earlier ones with each new request.
 
 use os_core::agent::Earlier;
-use os_core::{JournalStep, OsError, Outcome, Run, RunStep, StepKind, StepState, ToolResult};
+use os_core::{
+    JournalStep, OsError, Outcome, Run, RunStep, Source, StepKind, StepState, ToolResult,
+};
 use serde_json::json;
 
 use super::conversation::end_open_step;
@@ -104,6 +106,15 @@ impl Runtime {
         }
     }
 
+    /// What was read in a conversation that is not from the person.
+    pub(super) fn foreign_so_far(&self, conversation: &str) -> Vec<Source> {
+        let mut foreign: Vec<Source> = Vec::new();
+        for run in self.harness.runs.iter().filter(|run| run.conversation == conversation) {
+            add_new(&mut foreign, &run.foreign);
+        }
+        foreign
+    }
+
     /// The requests of the same conversation before this one, oldest first. The latest come with
     /// what went in and out of their steps, as long as there is room. The agent can look up the rest.
     pub(super) fn earlier_runs(&self, id: &str) -> Vec<Earlier> {
@@ -127,6 +138,15 @@ impl Runtime {
         }
         earlier.reverse();
         earlier
+    }
+}
+
+/// Adds the sources that are not in the list yet.
+pub(super) fn add_new(known: &mut Vec<Source>, more: &[Source]) {
+    for source in more {
+        if !known.contains(source) {
+            known.push(source.clone());
+        }
     }
 }
 

@@ -1,6 +1,6 @@
-# The seven tools
+# The nine tools
 
-The large model does everything with these seven tools. Each call goes through the same loop and the same
+The large model does everything with these nine tools. Each call goes through the same loop and the same
 [permissions](../how-it-works/permissions.md) as a click.
 
 | Tool | Input | What it does |
@@ -10,6 +10,8 @@ The large model does everything with these seven tools. Each call goes through t
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
 | `fs_ops` | `op`, `path`, `content?` | `op` is `list`, `read`, `write` or `delete`, in the workspace |
 | `run_command` | `command` | Runs a shell command, after you allowed it |
+| `plan` | `steps`: a list of `text` and `done` | Shows you how the agent does a long job and how far it is. Each call replaces the plan |
+| `start_agents` | `agents`: a list of `name`, `goal` and `window_id?` | Starts [helpers](overview.md#helpers) that work at the same time, and waits for all of them |
 | `reply` | `text` | Says something to the person in the agent box, and ends the request |
 | `schedule_event` | `window_id`, `delay_ms`, `msg_type`, `payload?` | Sends a message later |
 
@@ -25,10 +27,10 @@ As JSON, a call is one object with the name in `tool`:
 ## How a request runs
 
 1. The model gets the request, the state of the window, its widgets, the messages it understands, and
-   what the agent did in this window before.
+   the earlier requests of the same conversation.
 2. It answers with one or more calls. They run in order.
 3. The results go back to the model, with the state of the window as it is now.
-4. This repeats until the model uses `reply`, or answers without a call. After 12 rounds SalmOS stops it.
+4. This repeats until the model uses `reply`, or answers without a call. After 30 rounds SalmOS stops it.
 
 If a call fails, the calls after it in the same answer don't run. The error says what would have worked:
 
@@ -53,5 +55,5 @@ around it is `crates/os-engine/src/harness/system_prompt.md`.
 
 ## If SalmOS stops in the middle
 
-Each call is saved before it runs. After a restart nothing runs a second time. The window tells you that
-the work was interrupted.
+Each call is saved before it runs. After a restart nothing runs a second time. The conversation shows that
+the request was interrupted, and what the agent did until then.

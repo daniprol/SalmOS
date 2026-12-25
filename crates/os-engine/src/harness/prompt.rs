@@ -2,7 +2,9 @@
 //! any client can send it to any model.
 
 use os_core::AgentRequest;
-use serde_json::{Value, json};
+use serde_json::json;
+
+pub use super::schemas::tool_schemas;
 
 /// For a request that nobody typed just now.
 const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and may not be there now. \
@@ -43,94 +45,6 @@ fn widget_language() -> String {
         .filter(|line| !line.starts_with("-----"))
         .collect();
     format!("{}\n\n{}", introduction.join("\n"), definitions.join("\n").trim_end())
-}
-
-/// The seven tools as `[{ name, description, input_schema }]`. The input together with
-/// `"tool": name` is an [`os_core::ToolCall`].
-pub fn tool_schemas() -> Value {
-    let text = |description: &str| json!({ "type": "string", "description": description });
-    let window = text("The id of an open window");
-    let payload = json!({
-        "type": "object",
-        "description": "The fields of the message, such as { \"value\": \"text\" }",
-    });
-    let msg_type = text("One of the window's messages, or an `os.` message");
-    json!([
-        tool(
-            "inspect_ui",
-            "Reads a window: its state, widgets, messages, and as `code` what agents wrote for it. \
-             Without window_id it reads the whole desktop: windows, apps and themes. All but the \
-             code of the request's window is already in the request.",
-            json!({ "window_id": window }),
-            &[],
-        ),
-        tool(
-            "send_message",
-            "Uses an app the way a person would, or controls the desktop with an `os.` message.",
-            json!({ "window_id": window, "msg_type": msg_type, "payload": payload }),
-            &["window_id", "msg_type"],
-        ),
-        tool(
-            "patch_window",
-            "Changes a running app with Lua code, or opens a new app when new_window is true. \
-             The app stays as it was when the code has an error.",
-            json!({
-                "window_id": text("The window to change, or a short name for the new app"),
-                "lua": text("The Lua code. For a new app, all of it"),
-                "new_window": { "type": "boolean", "description": "Open a new app" },
-            }),
-            &["window_id", "lua"],
-        ),
-        tool(
-            "fs_ops",
-            "Works with the text files of the person. Paths are relative to their folder. \
-             Overwriting and deleting wait until the person allows it.",
-            json!({
-                "op": { "type": "string", "enum": ["list", "read", "write", "delete"] },
-                "path": text("Such as `.` or `notes/ideas.txt`"),
-                "content": text("The whole new text, only for write"),
-            }),
-            &["op", "path"],
-        ),
-        tool(
-            "run_command",
-            "Runs a shell command in the person's folder, for at most 30 seconds, after the \
-             person allowed it. Returns stdout, stderr and the exit code. Use fs_ops for files.",
-            json!({ "command": text("The command for sh") }),
-            &["command"],
-        ),
-        tool(
-            "schedule_event",
-            "Sends a message to a window later, also after a restart.",
-            json!({
-                "window_id": window,
-                "delay_ms": { "type": "integer", "minimum": 0, "description": "Milliseconds" },
-                "msg_type": msg_type,
-                "payload": payload,
-            }),
-            &["window_id", "delay_ms", "msg_type"],
-        ),
-        tool(
-            "reply",
-            "Says something to the person: the answer to a question, or in one sentence what you \
-             changed. Put it last, because it ends the request.",
-            json!({ "text": text("Plain text, as short as possible") }),
-            &["text"],
-        ),
-    ])
-}
-
-fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
-    json!({
-        "name": name,
-        "description": description,
-        "input_schema": {
-            "type": "object",
-            "properties": properties,
-            "required": required,
-            "additionalProperties": false,
-        },
-    })
 }
 
 /// A request as one message to the model. All data is JSON on a single line, so nothing in a
@@ -222,31 +136,6 @@ mod tests {
             assert!(language.contains(part), "{part} is missing");
         }
         assert!(!language.contains("check_view"), "{language}");
-    }
-
-    #[test]
-    fn every_tool_has_a_schema_that_fits_its_type() {
-        let examples = [
-            json!({ "window_id": "notes" }),
-            json!({ "window_id": "notes", "msg_type": "save", "payload": {} }),
-            json!({ "window_id": "notes", "lua": "", "new_window": true }),
-            json!({ "op": "write", "path": "a.txt", "content": "" }),
-            json!({ "command": "ls" }),
-            json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
-            json!({ "text": "Done." }),
-        ];
-        let tools = tool_schemas();
-        assert_eq!(tools.as_array().unwrap().len(), examples.len());
-        for (tool, mut call) in tools.as_array().unwrap().iter().zip(examples) {
-            let known = tool["input_schema"]["properties"].as_object().unwrap();
-            assert!(known.keys().eq(call.as_object().unwrap().keys()), "{tool}");
-            call["tool"] = tool["name"].clone();
-            serde_json::from_value::<ToolCall>(call.clone()).unwrap();
-            let optional =
-                |name: &str| !tool["input_schema"]["required"].to_string().contains(name);
-            call.as_object_mut().unwrap().retain(|name, _| name == "tool" || !optional(name));
-            serde_json::from_value::<ToolCall>(call).unwrap();
-        }
     }
 
     #[test]

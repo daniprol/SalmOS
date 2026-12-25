@@ -33,6 +33,21 @@ Up to four agents can wait for their model at the same time, and the others wait
 answer. The limits in **Settings**, **Agent** count for all of them together. A question that is under way when
 a limit is reached still ends, so a day can cost a little more than its limit.
 
+One of the four places is only for what a person asked for, so helpers and scheduled tasks never use up all of
+them.
+
+### Helpers
+
+For a long job, an agent can start helpers, which each do a part of it at the same time. You see them in the app
+[Agents](../get-started/apps.md#agents) below the agent that started them, each with its goal, its steps and
+what it cost. There you can pause or stop one of them. The others go on, and the agent that started it hears
+that you stopped it. When you pause, stop or undo a request, that counts for its helpers too.
+
+- Helpers ask for permission like every agent.
+- A helper can't start others. One call starts up to 6, and one request up to 12.
+- What helpers use counts for the token limit of the request, and for your limits for a day and a month.
+- An agent can show a plan for a long job, and mark what is done.
+
 ### When two agents want the same thing
 
 Nothing is locked, and no agent waits for another one. Each agent remembers the files that it read or wrote,
@@ -117,7 +132,7 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 | :-- | :-- | :-- | :-- |
 | 1. Reflexes | The app's own code | Always, at once | Whatever `update` does |
 | 2. Intuition | A small, fast model | After you did something and paused | Only offer a dotted button |
-| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [seven tools](tools.md) |
+| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [nine tools](tools.md) |
 
 The small model can also say "this is work for the large one". You still get a button first. An agent
 never starts to work in your windows without your request.

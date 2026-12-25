@@ -99,21 +99,31 @@ impl Runtime {
         })
     }
 
-    pub(super) fn add_run(&mut self, id: &str, prompt: &AgentPrompt, by_app: bool) {
+    /// A run that nobody works on yet.
+    pub(super) fn new_run(&mut self, prompt: &AgentPrompt, by_app: bool) -> Run {
+        let id = format!("task-{}-{}", self.last_seq(), self.next_id());
         let window = self.windows.get(&prompt.window_id);
         let conversation = prompt.conversation.clone();
-        self.harness.runs.push_back(Run {
-            id: id.into(),
-            conversation: conversation.unwrap_or_else(|| prompt.window_id.clone()),
+        let conversation = conversation.unwrap_or_else(|| prompt.window_id.clone());
+        Run {
+            id,
+            // The model sees the earlier requests, and so what they have read.
+            foreign: self.foreign_so_far(&conversation),
+            conversation,
             window_id: prompt.window_id.clone(),
             window_title: self.title_of(&prompt.window_id),
             request: prompt.prompt.clone(),
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             ..Run::default()
-        });
+        }
+    }
+
+    pub(super) fn add_run(&mut self, run: Run) {
+        let id = run.id.clone();
+        self.harness.runs.push_back(run);
         self.version += 1;
         self.forget_old_runs();
-        self.store_run(id);
+        self.store_run(&id);
     }
 
     pub(super) fn change_run(&mut self, id: &str, change: impl FnOnce(&mut Run)) {

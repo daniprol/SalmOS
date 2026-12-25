@@ -70,7 +70,9 @@ impl Runtime {
             };
             self.stop_programs_of_run(&id);
             let task = self.harness.tasks.remove(index);
-            if let Wait::Result { step, .. } | Wait::Followed(step) = task.waiting_for {
+            if let Wait::Result { step, .. } | Wait::Followed(step) | Wait::Helpers { step, .. } =
+                task.waiting_for
+            {
                 self.finish_step(step, ToolResult::error("the person stopped the agent"));
             }
             self.end_run(&id, task.prompt.scheduled, Outcome::Stopped);

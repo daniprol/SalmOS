@@ -25,8 +25,9 @@ use crate::runtime::Runtime;
 
 const NO_BRAIN: &str = "No agent is connected. Choose one in Settings, on the page Agent";
 /// How often the brain is asked for one task.
-const MAX_TURNS: usize = 12;
-/// How many brains answer at the same time.
+const MAX_TURNS: usize = 30;
+/// How many brains answer at the same time. One place is only for what a person waits for, so that long
+/// work can't keep them waiting.
 const MAX_BRAINS: usize = 4;
 
 /// What the harness has to know about a request until it is over.
@@ -37,7 +38,6 @@ pub(crate) struct Task {
     /// What the agent did so far.
     pub(super) history: Vec<(ToolCall, ToolResult)>,
     pub(super) turns: usize,
-    pub(super) max_turns: usize,
     /// Its brain, and the number of that brain.
     pub(super) brain: Option<(u64, SharedBrain)>,
     /// The calls of the latest answer that did not run yet.
@@ -62,6 +62,11 @@ pub(super) enum Wait {
     },
     /// Everything that follows from the message of this step.
     Followed(JournalStep),
+    /// The runs that this step started.
+    Helpers {
+        ids: Vec<String>,
+        step: JournalStep,
+    },
 }
 
 impl Runtime {
@@ -83,8 +88,9 @@ impl Runtime {
         if let Some(same) = tasks.find(|task| task.turns == 0 && task.prompt == prompt) {
             return Ok(same.id.clone());
         }
-        let id = format!("task-{}-{}", self.last_seq(), self.next_id());
-        self.add_run(&id, &prompt, by_app);
+        let run = self.new_run(&prompt, by_app);
+        let id = run.id.clone();
+        self.add_run(run);
         if self.harness.brain.is_none() {
             self.end_run(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
             return Ok(id);
@@ -93,12 +99,17 @@ impl Runtime {
         if prompt.scheduled.is_none() {
             self.history.go_on();
         }
+        self.add_task(&id, prompt);
+        Ok(id)
+    }
+
+    /// Lets the work on a run begin.
+    pub(super) fn add_task(&mut self, id: &str, prompt: AgentPrompt) {
         self.harness.tasks.push(Task {
-            id: id.clone(),
+            id: id.into(),
             prompt,
             history: Vec::new(),
             turns: 0,
-            max_turns: MAX_TURNS,
             brain: None,
             calls: VecDeque::new(),
             waiting_for: Wait::Nothing,
@@ -107,7 +118,6 @@ impl Runtime {
             writing: Writing::default(),
             seen: SeenByRun::default(),
         });
-        Ok(id)
     }
 
     /// Continues the agents' work as far as possible without waiting.
@@ -134,6 +144,7 @@ impl Runtime {
         let may_go_on = self.may_go_on(id);
         let is_thinking = |task: &&Task| matches!(task.waiting_for, Wait::Brain);
         let brains = self.harness.tasks.iter().filter(is_thinking).count();
+        let is_helper = self.harness.run(id).is_some_and(|run| run.parent.is_some());
         let Some(task) = self.harness.task(id) else { return false };
         match &task.waiting_for {
             Wait::Brain => return false,
@@ -148,13 +159,22 @@ impl Runtime {
                 let result = result.map_or_else(ToolResult::error, ToolResult::ok);
                 self.finish_step(step, result);
             }
+            Wait::Helpers { ids, step } => {
+                let (ids, step) = (ids.clone(), step.clone());
+                let Some(result) = self.result_of_helpers(&ids) else { return false };
+                self.finish_step(step, result);
+            }
             Wait::Nothing if !may_go_on => return false,
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(id),
-            Wait::Nothing if task.turns >= task.max_turns => {
-                let problem = format!("it was not done after {} turns", task.max_turns);
+            Wait::Nothing if task.turns >= task.prompt.max_turns.unwrap_or(MAX_TURNS) => {
+                let problem = format!("it was not done after {} turns", task.turns);
                 self.end_task(id, Some(problem));
             }
-            Wait::Nothing if brains >= MAX_BRAINS => return false,
+            Wait::Nothing
+                if brains >= MAX_BRAINS - usize::from(is_helper || task.prompt.background) =>
+            {
+                return false;
+            }
             Wait::Nothing => {
                 let thinks = self
                     .check_limits(id)

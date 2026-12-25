@@ -24,6 +24,7 @@ impl Runtime {
             Err(problem) => self.finish_step(step, ToolResult::error(problem)),
             Ok(Ran::Later(ticket)) => self.wait_for(id, Wait::Result { ticket, step }),
             Ok(Ran::Followed) => self.wait_for(id, Wait::Followed(step)),
+            Ok(Ran::Helpers(ids)) => self.wait_for(id, Wait::Helpers { ids, step }),
         }
     }
 

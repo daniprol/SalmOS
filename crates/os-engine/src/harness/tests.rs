@@ -15,6 +15,7 @@ use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
+mod helpers;
 mod live;
 mod pause;
 mod review;
@@ -345,9 +346,9 @@ fn the_agent_gives_up_after_too_many_turns() {
     let (mut desk, seen) = desk(answers);
     desk.ask("pad", "think forever");
     desk.wait();
-    assert_eq!(requests(&seen).len(), 12);
+    assert_eq!(requests(&seen).len(), 30);
     let error = desk.failure().unwrap();
-    assert_eq!(error, "it was not done after 12 turns");
+    assert_eq!(error, "it was not done after 30 turns");
     assert_eq!(desk.busy("pad"), None);
 }
 
