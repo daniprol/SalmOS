@@ -18,6 +18,7 @@ use super::tools::Ran;
 use super::{AgentPrompt, Harness, cut};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::jobs::JobResult;
+use crate::lua::local_time;
 use crate::question::refusal;
 use crate::runtime::Runtime;
 
@@ -148,6 +149,7 @@ impl Runtime {
             task_id: task_id.clone(),
             window_id,
             prompt,
+            now: local_time((self.clock)())?,
             target,
             state: look.state,
             ui_tree: look.widgets,

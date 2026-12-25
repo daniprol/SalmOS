@@ -293,6 +293,16 @@ fn the_agent_can_read_the_code_that_agents_wrote() {
 }
 
 #[test]
+fn the_agent_knows_what_day_it_is() {
+    let (mut desk, seen) = desk(vec![]);
+    desk.ask("pad", "what day is it?");
+    desk.wait();
+    let now = &requests(&seen)[0].now;
+    assert_eq!(*now, crate::lua::local_time(desk.now.get()).unwrap());
+    assert!(now.contains("day 19"), "{now}");
+}
+
+#[test]
 fn a_scheduled_message_arrives_later() {
     let schedule = ToolCall::ScheduleEvent {
         window_id: "pad".into(),

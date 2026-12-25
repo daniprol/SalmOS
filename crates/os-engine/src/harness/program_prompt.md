@@ -2,7 +2,7 @@
 
 Each question is one line of JSON with an `id`. Answer with one line of JSON that has the same `id`.
 
-For `"tier": "architect"`, `request` has the window (`window_id`, `state`, `ui_tree`, `messages`), your steps so far with their results (`history`), and the person's request (`prompt`). Answer with your tool calls, each with the name in `tool` and its input next to it. Results come with the next question. An empty list ends the work:
+For `"tier": "architect"`, `request` has the window (`window_id`, `state`, `ui_tree`, `messages`), your steps so far with their results (`history`), the person's date and time (`now`), and their request (`prompt`). Answer with your tool calls, each with the name in `tool` and its input next to it. Results come with the next question. An empty list ends the work:
 
 ```json
 {"id": 1, "tools": [{"tool": "send_message", "window_id": "notes", "msg_type": "title", "payload": {"value": "Ideas"}}]}

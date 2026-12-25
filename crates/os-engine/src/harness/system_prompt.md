@@ -83,7 +83,8 @@ end
 - The menu bar at the top of the screen is the window `os_bar`. It shows one row, so add to that: `table.insert(window.children[1].children, Text("Hello"))`.
 - The model is plain data, like JSON: texts, numbers, booleans, and tables with text keys or without gaps. For one entry per day write `m.days[tostring(day)] = "good"`, because `m.days[25]` alone would be a list with gaps, which is an error.
 - A new field in the model needs a default, because the model is older than your patch: `m.goal or 100`.
-- Lua has only the string, table, math and utf8 libraries. There is no `os`, `io` or `require`. In Lua, positions count from 1, also `msg.index` and `selected_index`.
+- An app knows the time from `os.date` and `os.time`, as in `os.date("*t").day`. Don't write today's date into the code: tomorrow it is wrong. A window is drawn again only after a message. For a clock or a reminder, list a message of your own in `app = { messages = { "tick" }, ... }`, let `update` answer it with `cmd.schedule(1000, "tick")`, and start it with `schedule_event` once the app is open.
+- Lua has only the string, table, math and utf8 libraries, and the two functions of `os` above. There is no `io` or `require`. In Lua, positions count from 1, also `msg.index` and `selected_index`.
 
 With `new_window` you open a new app instead. The code is a complete app, and `window_id` is a short name for it:
 

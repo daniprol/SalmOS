@@ -42,9 +42,12 @@ Helper functions *should* be global. A patch can replace a global function, but 
 
 ## What is there and what is not
 
-Lua 5.4 with the libraries `string`, `table`, `math` and `utf8`. There is no `os`, `io`, `require`,
-`print`, `load`, `setmetatable` or `coroutine`. Everything that reaches outside is a
-[command](commands.md).
+Lua 5.4 with the libraries `string`, `table`, `math` and `utf8`, and two functions of `os`: `os.date` and
+`os.time`, in the time zone of the computer. There is no `io`, `require`, `print`, `load`,
+`setmetatable` or `coroutine`. Everything that reaches outside is a [command](commands.md).
+
+A window is drawn again only after a message. An app that shows the time sends itself one with
+`cmd.schedule`.
 
 One call of `update` or `view` may run for one second or ten million steps, and an app may use 64 MB
 of memory.

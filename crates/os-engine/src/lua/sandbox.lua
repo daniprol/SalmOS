@@ -10,10 +10,17 @@ local allowed = {
   assert = true, error = true, ipairs = true, next = true, pairs = true, pcall = true,
   rawequal = true, rawget = true, rawlen = true, rawset = true, select = true,
   tonumber = true, tostring = true, type = true, _G = true, _VERSION = true,
-  string = true, table = true, math = true, utf8 = true,
+  string = true, table = true, math = true, utf8 = true, os = true,
 }
 for name in pairs(_G) do
   if not allowed[name] then _G[name] = nil end
+end
+local date, time = os.date, os.time
+os = { time = time }
+-- The original works through a format inside C, where the limits can't reach.
+function os.date(format, ...)
+  if #tostring(format or "") > 1000 then error("the format of os.date is too long", 2) end
+  return date(format, ...)
 end
 string.dump = nil
 table.move = nil -- it can loop for hours inside C, where the limits can't reach
