@@ -24,6 +24,7 @@ fn change(label: &str) -> Change {
         actor: Actor::Remote("ana".into()),
         window_id: "notes".into(),
         label: label.into(),
+        why: Some("because of a request".into()),
         kind: ChangeKind::App {
             before: AppState::default(),
             after: AppState { model: json!({ "n": 1 }), patches: vec!["x = 1".into()] },
@@ -195,7 +196,7 @@ fn a_file_from_version_1_gets_the_new_column_and_keeps_its_history() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("salmos.db");
     let db = Connection::open(&path).unwrap();
-    db.execute_batch(&SCHEMA.replace(
+    db.execute_batch(&schema_up_to_3().replace(
         "    actor     TEXT NOT NULL,\n    window_id TEXT NOT NULL,\n    label",
         "    window_id TEXT NOT NULL,\n    label",
     ))
@@ -221,7 +222,7 @@ fn a_file_from_version_2_can_store_calls_to_models() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("salmos.db");
     let db = Connection::open(&path).unwrap();
-    db.execute_batch(SCHEMA).unwrap();
+    db.execute_batch(&schema_up_to_3()).unwrap();
     db.execute("INSERT INTO settings VALUES ('theme', '\"mac\"')", []).unwrap();
     db.pragma_update(None, "user_version", 2).unwrap();
     drop(db);
@@ -232,6 +233,30 @@ fn a_file_from_version_2_can_store_calls_to_models() {
     let store = SqliteEventStore::open(&path).unwrap();
     assert_eq!(store.llm_calls_since(0).unwrap(), [llm_call_at(5)]);
     assert_eq!(store.value("theme").unwrap(), Some(json!("mac")));
+}
+
+#[test]
+fn a_file_from_version_3_keeps_its_history() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("salmos.db");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(&schema_up_to_3()).unwrap();
+    let old = Change { why: None, ..change("old") };
+    let sql = "INSERT INTO changes (seq, at_ms, actor, window_id, label, kind)
+        VALUES (7, 1000, 'remote:ana', 'notes', 'old', ?1)";
+    db.execute(sql, [json!(old.kind).to_string()]).unwrap();
+    db.pragma_update(None, "user_version", 3).unwrap();
+    drop(db);
+
+    SqliteEventStore::open(&path).unwrap().push_change(&change("new")).unwrap();
+    let store = SqliteEventStore::open(&path).unwrap();
+    assert_eq!(store.changes().unwrap(), [old, change("new")]);
+}
+
+/// The tables as they were before a change remembered why.
+fn schema_up_to_3() -> String {
+    let lines = SCHEMA.lines().filter(|line| !line.trim_start().starts_with("why "));
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 fn llm_call_at(at_ms: u64) -> LlmCall {

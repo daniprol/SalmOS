@@ -46,6 +46,8 @@ pub struct Window {
     pub hint_ends_ms: u64,
     /// Its app is doing what it still has to do before the window closes.
     pub is_closing: bool,
+    /// The version of the history that its app was told about.
+    pub history_seen: u64,
 }
 
 impl Window {
@@ -153,6 +155,7 @@ impl Windows {
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
+            history_seen: 0,
         })
     }
 

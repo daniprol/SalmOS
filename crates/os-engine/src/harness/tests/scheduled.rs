@@ -189,3 +189,21 @@ fn nobody_else_makes_a_task_without_a_question() {
     desk.os.tick();
     assert_eq!(desk.tasks(), []);
 }
+
+#[test]
+fn the_history_remembers_what_the_agent_did_something_for() {
+    let clear = || vec![send("pad", "body", json!({ "value": "new" }))];
+    let again = || vec![send("pad", "body", json!({ "value": "newer" }))];
+    let (mut desk, _) = desk(vec![clear(), vec![], again(), vec![]]);
+    desk.person("pad", "body", json!({ "value": "old" }));
+    desk.ask("pad", "Write something new\nand more");
+    desk.wait();
+    let plan = json!({ "prompt": "Write again", "repeat": "daily", "time": "08:00" });
+    desk.person("desktop", "os.schedule", plan);
+    desk.person("desktop", "os.run_scheduled", json!({ "id": 1 }));
+    desk.wait();
+    let why: Vec<_> = desk.os.system_info().changes.into_iter().map(|it| it.why).collect();
+    let request = "because of the request “Write something new…”".to_string();
+    let task = "because of your scheduled task “Write again”".to_string();
+    assert_eq!(why, [None, Some(request), Some(task)]);
+}

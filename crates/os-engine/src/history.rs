@@ -20,7 +20,7 @@ use os_core::{
 };
 
 pub(crate) use labels::{closed_label, file_label, patch_label};
-pub(crate) use travel::in_the_past;
+pub(crate) use travel::{HISTORY_CHANGED, in_the_past};
 
 /// Keystrokes that are closer together than this are one change.
 pub(crate) const TYPING_PAUSE_MS: u64 = 1500;
@@ -35,6 +35,8 @@ pub struct Step {
     pub seq: u64,
     pub actor: Actor,
     pub label: String,
+    /// What the agent did it for.
+    pub why: Option<String>,
     /// A timer did it.
     pub from_timer: bool,
 }
@@ -43,7 +45,7 @@ impl Step {
     /// `title` is the title of the app that got the message.
     pub fn new(event: &EventRecord, title: &str, from_timer: bool) -> Self {
         let label = labels::app_label(title, &event.message);
-        Step { seq: event.seq, actor: event.message.actor.clone(), label, from_timer }
+        Step { seq: event.seq, actor: event.message.actor.clone(), label, why: None, from_timer }
     }
 }
 
@@ -52,13 +54,15 @@ pub struct History {
     position: usize,
     /// The person went back and then asked the agent for something, which is a new start.
     goes_on: bool,
+    /// Grows with every change to the line of changes or to the position. Never 0.
+    version: u64,
 }
 
 impl History {
     pub fn load(store: &dyn EventStore, position: Option<usize>) -> Result<Self, OsError> {
         let changes = store.changes()?;
         let position = position.unwrap_or(changes.len()).min(changes.len());
-        Ok(History { changes, position, goes_on: false })
+        Ok(History { changes, position, goes_on: false, version: 1 })
     }
 
     /// How many changes are in effect.
@@ -74,8 +78,8 @@ impl History {
     /// What people can read about every change, oldest first.
     pub fn infos(&self) -> Vec<ChangeInfo> {
         let info = |change: &Change| {
-            let Change { seq, at_ms, actor, label, .. } = change;
-            ChangeInfo { seq: *seq, at_ms: *at_ms, actor: actor.clone(), label: label.clone() }
+            let Change { seq, at_ms, actor, label, why, .. } = change.clone();
+            ChangeInfo { seq, at_ms, actor, label, why }
         };
         self.changes.iter().map(info).collect()
     }
@@ -107,6 +111,7 @@ impl History {
             store.truncate_changes(self.position)?;
             self.changes.truncate(self.position);
         }
+        self.version += 1;
         store.push_change(&change)?;
         self.changes.push(change);
         self.position += 1;
@@ -160,7 +165,7 @@ impl History {
         let same_step = previous.filter(|index| self.changes[*index].seq == step.seq);
         let same_label = previous.filter(|index| {
             let change = &self.changes[*index];
-            change.label == step.label && change.actor == step.actor
+            (&change.label, &change.actor, &change.why) == (&step.label, &step.actor, &step.why)
         });
         let is_latest = previous.is_some_and(|index| index + 1 == self.position);
 
@@ -191,6 +196,7 @@ impl History {
             actor: step.actor.clone(),
             window_id: window_id.clone(),
             label: step.label.clone(),
+            why: step.why.clone(),
             kind: ChangeKind::App { before, after },
         };
         self.push(store, change)
@@ -209,6 +215,7 @@ impl History {
             *end = after;
         }
         (change.seq, change.at_ms) = (seq, at_ms);
+        self.version += 1;
         self.save_from(store, index)
     }
 

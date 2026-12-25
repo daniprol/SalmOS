@@ -260,6 +260,7 @@ impl Runtime {
             self.settle_and_show_errors();
         }
         self.run_due_tasks();
+        self.announce_history();
         self.take_reading();
         self.end_old_hints();
         if let Err(error) = self.look_at_date() {
@@ -368,7 +369,9 @@ impl Runtime {
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
-            Origin::Action => Some(Step::new(&event, title, false)),
+            Origin::Action => {
+                Some(Step { why: self.why(&message.actor), ..Step::new(&event, title, false) })
+            }
             Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
