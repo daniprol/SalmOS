@@ -96,6 +96,9 @@ impl Controller {
             UiNode::List { items, selected_index, .. } => {
                 self.row_key(key, &focus, items.len(), *selected_index, scene)
             }
+            UiNode::Steps { items, selected_index, .. } => {
+                self.row_key(key, &focus, items.len(), *selected_index, scene)
+            }
             UiNode::Table { rows, selected_index, .. } => {
                 self.row_key(key, &focus, rows.len(), *selected_index, scene)
             }
@@ -197,6 +200,7 @@ fn can_focus(placed: &Placed) -> bool {
             | UiNode::Slider { .. }
             | UiNode::List { .. }
             | UiNode::Table { .. }
+            | UiNode::Steps { .. }
             | UiNode::Tabs { .. }
             | UiNode::Icon { .. }
             | UiNode::Terminal { .. }

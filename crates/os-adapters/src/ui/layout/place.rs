@@ -163,6 +163,9 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::List { id, .. } | UiNode::Table { id, .. } => {
                 Parts::Rows(rows_in_box(rect, node, view.scroll_offset(window, id), theme))
             }
+            UiNode::Steps { id, follow, .. } => {
+                Parts::Rows(rows_in_box(rect, node, self.scroll_start(window, id, *follow), theme))
+            }
             UiNode::Radio { options, .. } => {
                 Parts::Options(radio_boxes(rect, options.len(), theme))
             }

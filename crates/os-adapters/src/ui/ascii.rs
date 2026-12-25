@@ -1,6 +1,7 @@
 //! The screen as text: the real boxes from the layout, drawn with characters. It lets an agent
 //! or a test see where things are without looking at pixels.
 
+use os_core::ui::StepItem;
 use os_core::{ButtonKind, DiffKind, UiNode};
 use os_look::widgets::Act;
 
@@ -313,6 +314,15 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::List { items, selected_index, .. }, Parts::Rows(part)) => {
             grid.sides(rect);
             draw_rows(grid, placed, part, *selected_index, |row, _| items.get(row));
+        }
+        (UiNode::Steps { items, selected_index, .. }, Parts::Rows(part)) => {
+            grid.sides(rect);
+            let line = |item: &StepItem| {
+                let indent = "  ".repeat(usize::from(item.depth));
+                format!("{indent}{} {} {}", item.stage.word(), item.label, item.detail)
+            };
+            let lines: Vec<String> = items.iter().map(line).collect();
+            draw_rows(grid, placed, part, *selected_index, |row, _| lines.get(row));
         }
         (UiNode::Table { headers, rows, selected_index, .. }, Parts::Rows(part)) => {
             grid.sides(rect);

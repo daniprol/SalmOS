@@ -148,6 +148,11 @@ impl<'a> Placer<'a, '_> {
                 let part = rows_on_page(rect, node, offset, at_side, theme);
                 self.add(node, rect, on_page, Parts::Rows(part));
             }
+            UiNode::Steps { id, follow, .. } => {
+                let offset = self.scroll_start(inside.window, id, *follow);
+                let part = rows_on_page(rect, node, offset, at_side, theme);
+                self.add(node, rect, on_page, Parts::Rows(part));
+            }
             UiNode::Input { id, value, rows, plain: true, style, .. } => {
                 let view = self.view;
                 let caret = view.is_focused(inside.window, id).then_some(view.caret);

@@ -70,6 +70,7 @@ pub fn is_tall(node: &UiNode) -> bool {
     match node {
         UiNode::List { .. }
         | UiNode::Table { .. }
+        | UiNode::Steps { .. }
         | UiNode::Scroll { .. }
         | UiNode::SplitPane { .. }
         | UiNode::BitmapBox { fit: PictureFit::Page, .. }
@@ -185,7 +186,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let h = (options.len() as i32 * pitch - (pitch - line_h)).max(0);
             Size { w: widths.max().unwrap_or(0), h }
         }
-        UiNode::List { .. } | UiNode::Table { .. } => {
+        UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
             full_width(all_rows_height(node, list_edge(theme), row_height(theme), theme))
         }
         UiNode::Slider { .. } => full_width(SLIDER_H),
