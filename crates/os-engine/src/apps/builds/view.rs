@@ -61,7 +61,7 @@ impl Builds {
 
     fn list(&self, selected: &Build) -> UiNode {
         let state = |build: &Build| match build.state {
-            BuildState::Working if self.is_paused => "Paused",
+            BuildState::Working if self.paused.contains(&build.id) => "Paused",
             BuildState::Working => "Working",
             BuildState::Ready => "Ready",
             BuildState::Stopped { .. } => "Stopped",
@@ -100,7 +100,8 @@ impl Builds {
         if let Some(run) = run.filter(|_| build.state == BuildState::Working) {
             children.push(progress(run));
         }
-        children.extend(self.old_app(build).map(|old| {
+        let is_installed = matches!(build.state, BuildState::Installed { .. });
+        children.extend(self.old_app(build).filter(|_| !is_installed).map(|old| {
             said(format!("This is a new version of {old}, which is in the app drawer."))
         }));
         if !build.summary.trim().is_empty() {
@@ -111,6 +112,10 @@ impl Builds {
         if is_known(build) {
             children.push(part("What it may do", vec![said(may_do(build))]));
         }
+        if !build.foreign.is_empty() {
+            let names: Vec<String> = build.foreign.iter().map(ToString::to_string).collect();
+            children.push(part("What the agent read elsewhere", vec![said(names.join(", "))]));
+        }
         if !build.parts.is_empty() {
             children.push(part("Parts", vec![parts(build)]));
         }
@@ -119,7 +124,7 @@ impl Builds {
 
     fn state(&self, build: &Build) -> String {
         match &build.state {
-            BuildState::Working if self.is_paused => "The agent is paused".into(),
+            BuildState::Working if self.paused.contains(&build.id) => "The agent is paused".into(),
             BuildState::Working => "The agent is working on it".into(),
             BuildState::Ready => "Ready. Try it, and install it if you like it".into(),
             BuildState::Stopped { why } => format!("Not finished: {why}"),
@@ -272,7 +277,6 @@ fn checks(build: &Build) -> Vec<UiNode> {
         return vec![steps("checks", vec![line(Stage::Waiting, label)])];
     };
     let passed = match checks.passed {
-        0 if checks.problems.is_empty() => line(Stage::Done, "It starts, but has no tests".into()),
         0 => line(Stage::Failed, "No test passed".into()),
         passed => line(Stage::Done, format!("{} passed", count(passed, "test"))),
     };

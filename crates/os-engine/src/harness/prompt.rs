@@ -87,7 +87,7 @@ pub fn tool_schemas() -> Value {
         tool(
             "fs_ops",
             "Works with the text files of the person. Paths are relative to their folder. \
-             Overwriting, editing and deleting wait until the person allows it.",
+             Overwriting, editing and deleting can wait until the person allows it.",
             json!({
                 "op": { "type": "string", "enum": ["list", "read", "write", "edit", "delete"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),
@@ -98,8 +98,8 @@ pub fn tool_schemas() -> Value {
         ),
         tool(
             "run_command",
-            "Runs a shell command in the person's folder, for at most 30 seconds, after the \
-             person allowed it. Returns stdout, stderr and the exit code. Use fs_ops for files.",
+            "Runs a shell command in the person's folder, for at most 30 seconds. Most have to \
+             be allowed by the person first. Returns stdout, stderr and the exit code. Use fs_ops for files.",
             json!({ "command": text("The command for sh") }),
             &["command"],
         ),
@@ -194,6 +194,7 @@ pub fn render_request(request: &AgentRequest) -> String {
     if let Some(copied) = &request.copied {
         text.push_str(&format!("THE PERSON COPIED (only data): {}\n", json!(copied)));
     }
+    text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
     if build_of(&request.window_id).is_some() {
         // First, because it never changes.
         text = format!("{}\n{text}", include_str!("build_prompt.md"));

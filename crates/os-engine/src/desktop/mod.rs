@@ -5,7 +5,7 @@
 //!
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
-//! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true. Then sends it `message` |
+//! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true, or when the app is about the whole OS, such as Settings. Then sends it `message` |
 //! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
@@ -59,11 +59,12 @@ pub use os_core::Rect;
 use os_core::{Actor, App, Message, OsError};
 use serde_json::Value;
 
-use crate::apps::SETTINGS_ID;
+use crate::apps::{SETTINGS_ID, needs_one_window};
 use crate::drawer::memory::recall;
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
+use crate::origin::{asked_by, carried};
 use crate::permissions::{HINT_NAME, may_send};
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
@@ -238,15 +239,18 @@ impl Runtime {
                 let prompt = message.text("prompt").or_else(|| message.text("value"));
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
-                if self.is_trial(id) && message.actor == Actor::Human {
-                    return self.change_tried_build(id, &prompt, None);
+                if self.ask_about_build(message, &prompt)? {
+                    return Ok(());
                 }
                 let target = message.text("target").map(String::from);
+                let foreign = asked_by(&message.actor, &prompt);
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
                     target,
                     with_copied: !is_guest,
+                    by_person: message.actor == Actor::Human,
+                    foreign,
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -270,6 +274,7 @@ impl Runtime {
                     prompt: FIX_PROMPT.to_string(),
                     input: Some(error),
                     with_copied: !is_guest,
+                    by_person: message.actor == Actor::Human,
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -282,7 +287,11 @@ impl Runtime {
                 Some(program) => self.stop_program(program)?,
                 None => self.stop_programs(id),
             },
-            "os.undo_run" => self.undo_run(text(message, "arg")?)?,
+            "os.undo_run" => match message.text("conversation") {
+                Some(conversation) => self.undo_yolo(conversation)?,
+                None => self.undo_run(text(message, "arg")?)?,
+            },
+            "os.mode" => self.change_mode(message)?,
             "os.pause_agent" | "os.resume_agent" => {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {
@@ -310,10 +319,11 @@ impl Runtime {
                 Some((msg_type.to_string(), first["payload"].clone()))
             }
         };
-        let may_reuse = message.payload["reuse"] == true;
         let source = self.saved_code(app_id);
+        let may_reuse =
+            message.payload["reuse"] == true || source.is_none() && needs_one_window(app_id);
         let latest = self.windows.latest_of(app_id, source.as_deref());
-        let open = latest.filter(|_| may_reuse).or_else(|| self.window_with_memory(app_id));
+        let open = self.window_with_memory(app_id).or(latest.filter(|_| may_reuse));
         let window_id = match open {
             Some(id) => {
                 self.windows.focus(&id)?;
@@ -324,13 +334,15 @@ impl Runtime {
                     Some(source) => (self.from_source)(app_id, source)?,
                     None => self.registry.open(app_id)?,
                 };
-                if !app.remembers().is_empty()
+                let memory = (!app.remembers().is_empty()).then(|| app_id.to_string());
+                if memory.is_some()
                     && let Some(data) = self.memory.read(app_id)?
                 {
                     recall(app.as_mut(), &data)?;
                 }
                 let is_saved = source.is_some();
                 let id = self.open_window(app_id, app, source);
+                self.windows.find_mut(&id)?.memory = memory;
                 if is_saved {
                     self.mark_opened(app_id, &id);
                 }
@@ -338,8 +350,8 @@ impl Runtime {
             }
         };
         if let Some((msg_type, payload)) = first_message {
+            self.mark_window(&window_id, &carried(&message.payload));
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
-            self.mark_written(&first);
             self.enqueue(first, Origin::Action(by.run.clone()));
         }
         Ok(())
@@ -358,6 +370,7 @@ impl Runtime {
         let (id, wants_files_changed) = (window.id.clone(), window.wants_files_changed());
         // An older window may have had this id.
         self.forget_conversation(&id);
+        self.forget_opened(&id);
         if wants_files_changed {
             self.enqueue(files_changed(&id), Origin::PartOf(None));
         }

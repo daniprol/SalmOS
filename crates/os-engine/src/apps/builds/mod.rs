@@ -45,7 +45,8 @@ pub struct Builds {
     /// The apps in the drawer.
     saved: Vec<AppInfo>,
     has_agent: bool,
-    is_paused: bool,
+    /// The ids of the builds whose agent is paused, alone or with all others.
+    paused: Vec<String>,
 }
 
 #[derive(Default, Serialize)]
@@ -98,7 +99,11 @@ impl Builds {
         self.builds.clone_from(&system.builds);
         self.saved = system.saved_apps.iter().map(|app| app.info.clone()).collect();
         self.has_agent = system.agent.is_some();
-        self.is_paused = system.work.paused.is_some();
+        let is_paused = |build: &&Build| {
+            let mut runs = system.runs.iter().filter(|run| Some(&run.id) == build.run.as_ref());
+            system.work.paused.is_some() || runs.any(|run| run.paused)
+        };
+        self.paused = self.builds.iter().filter(is_paused).map(|it| it.id.clone()).collect();
         self.follow();
     }
 

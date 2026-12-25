@@ -35,6 +35,7 @@ nav = [
   ] },
   { "Agents" = [
     { "Working with the agent" = "agents/overview.md" },
+    { "Ask, Auto and YOLO" = "agents/modes.md" },
     { "The tools of the agent" = "agents/tools.md" },
     { "Drive SalmOS from a program" = "agents/programs.md" },
   ] },

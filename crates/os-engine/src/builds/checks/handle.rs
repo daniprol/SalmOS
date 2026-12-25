@@ -32,6 +32,8 @@ use crate::lua::meter::Meter;
 
 /// How many widgets a message about a wrong name lists.
 const MAX_NAMES: usize = 30;
+/// How many bytes all prepared answers of a test have.
+const MAX_ANSWERS: usize = 1024 * 1024;
 
 #[derive(Clone)]
 pub struct Handle {
@@ -50,7 +52,9 @@ impl Handle {
     /// Opens a new window for the next test.
     pub fn restart(&self, stage: &Stage, ends: Instant) -> Result<(), String> {
         self.error_was_read.set(false);
-        self.app.borrow_mut().restart(stage, true, ends)
+        let mut app = self.app.borrow_mut();
+        app.reload()?;
+        app.restart(stage, true, ends)
     }
 
     /// Fails when the app showed an error that the test did not look at.
@@ -123,14 +127,29 @@ impl UserData for Handle {
                 Value::String(text) => payload["stdout"] = json!(text),
                 other => payload["stdout"] = json!(other.to_string()),
             }
-            this.app.borrow_mut().shell_answers.insert(command, payload);
+            let mut app = this.app.borrow_mut();
+            has_room(&app, command.len() + payload.to_string().len())
+                .map_err(|error| error_at_call(lua, error))?;
+            app.shell_answers.insert(command, payload);
             Ok(())
         });
-        methods.add_method("answer_agent", |_, this, text: String| {
-            this.app.borrow_mut().agent_answers.push_back(text);
+        methods.add_method("answer_agent", |lua, this, text: String| {
+            let mut app = this.app.borrow_mut();
+            has_room(&app, text.len()).map_err(|error| error_at_call(lua, error))?;
+            app.agent_answers.push_back(text);
             Ok(())
         });
     }
+}
+
+/// The prepared answers are outside of the sandbox, so its limit doesn't count them.
+fn has_room(app: &Running, bytes: usize) -> Result<(), &'static str> {
+    let of_agent: usize = app.agent_answers.iter().map(String::len).sum();
+    let of_shell: usize = app.shell_answers.values().map(|it| it.to_string().len()).sum();
+    if of_agent + of_shell + bytes > MAX_ANSWERS {
+        return Err("the prepared answers of a test are 1 MB at most");
+    }
+    Ok(())
 }
 
 /// What a person would cause with a widget. Fails when they couldn't.

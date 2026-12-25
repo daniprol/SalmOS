@@ -4,6 +4,7 @@
 //! about the way into the drawer.
 
 mod agent;
+mod agent_limits;
 mod escapes;
 mod installing;
 mod projects;

@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use super::Project;
 use super::code::MAIN;
-use crate::harness::{brief, brief_widgets};
+use crate::harness::brief_widgets;
 use crate::runtime::Runtime;
 
 /// How much text of the files the agent sees at once. Of the others it sees what is in them.
@@ -41,8 +41,8 @@ impl Runtime {
     }
 }
 
-/// The text of the files that the agent used last, as much as fits, and the functions of the others.
-fn files(project: &Project) -> Map<String, Value> {
+/// The files that the agent used last, as many as fit.
+fn open_files(project: &Project) -> Vec<&String> {
     let by_use = project.used.iter().rev().filter_map(|path| project.files.get_key_value(path));
     let main = project.files.get_key_value(MAIN);
     let mut open: Vec<&String> = Vec::new();
@@ -53,6 +53,12 @@ fn files(project: &Project) -> Map<String, Value> {
             open.push(path);
         }
     }
+    open
+}
+
+/// The text of the open files, and the functions of the others.
+fn files(project: &Project) -> Map<String, Value> {
+    let open = open_files(project);
     let shown = |(path, text): (&String, &String)| {
         let shown = if open.contains(&path) { json!(text) } else { outline(text) };
         (path.clone(), shown)
@@ -67,20 +73,23 @@ fn outline(text: &str) -> Value {
     json!({
         "lines": text.lines().count(),
         "functions": functions,
-        "note": "read this file to see its text",
+        "note": if text.len() > MAX_OPEN_BYTES { "too long to be here" } else { "read it to see its text" },
     })
 }
 
 /// Takes out of the agent's earlier steps what the state shows anyway: the texts of files, and all
 /// reports but the last one.
-pub(crate) fn shorten_steps(steps: &mut [(ToolCall, ToolResult)]) {
+pub(crate) fn shorten_steps(project: &Project, steps: &mut [(ToolCall, ToolResult)]) {
+    let open = open_files(project);
     let last_check = steps.iter().rposition(|(call, _)| *call == ToolCall::CheckApp {});
     for (index, (call, result)) in steps.iter_mut().enumerate() {
         match call {
             ToolCall::FsOps { op: FsOp::Write, content, .. } if result.ok => {
                 *content = LEFT_OUT.into();
             }
-            ToolCall::FsOps { op: FsOp::Read, .. } if result.ok => result.output = json!(LEFT_OUT),
+            ToolCall::FsOps { op: FsOp::Read, path, .. } if result.ok && open.contains(&&*path) => {
+                result.output = json!(LEFT_OUT);
+            }
             ToolCall::FsOps { op: FsOp::Edit, content, old, .. } if result.ok => {
                 (*content, *old) = (short(content), short(old));
             }
@@ -88,9 +97,6 @@ pub(crate) fn shorten_steps(steps: &mut [(ToolCall, ToolResult)]) {
                 if let Some(problems) = result.output["problems"].as_array() {
                     result.output = json!({ "problems": problems.len() });
                 }
-            }
-            ToolCall::InspectUi { .. } if index + 6 < last_check.unwrap_or(0) => {
-                result.output = brief(&result.output);
             }
             _ => {}
         }

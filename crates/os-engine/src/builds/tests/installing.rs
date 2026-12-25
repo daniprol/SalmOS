@@ -1,6 +1,7 @@
-use os_core::{Command, DiffKind};
+use os_core::{Actor, Command, DiffKind};
 
 use super::*;
+use crate::harness::agent;
 use crate::runtime::test_app::ALL;
 
 fn installed(app: &str) -> BuildState {
@@ -61,13 +62,16 @@ fn only_a_ready_version_that_the_person_saw_is_installed() {
     let seen = desk.build(&id).version;
     next_version(&mut desk, &id, "Journal");
     let payload = json!({ "build": id, "version": seen });
-    let error = desk.send(os_core::Actor::Human, "desktop", "os.install_build", payload);
+    let error = desk.send(Actor::Human, "desktop", "os.install_build", payload);
     assert!(error.unwrap_err().to_string().contains("Look at it again"));
     desk.person("desktop", "os.theme", json!({ "id": "win95" }));
     for (state, expected) in [
         (BuildState::Working, "still works on it"),
         (BuildState::Stopped { why: "no money left".into() }, "no money left"),
     ] {
+        // Without a new version the old one would still be ready.
+        desk.os.set_build_state(&id, BuildState::Working).unwrap();
+        desk.os.write_build_file(&id, "more.lua", &format!("-- {expected}")).unwrap();
         desk.os.set_build_state(&id, state).unwrap();
         let error = desk.install(&id).unwrap_err().to_string();
         assert!(error.contains(expected), "{error}");
@@ -101,9 +105,10 @@ fn a_new_version_takes_the_place_of_the_app_and_keeps_its_tags() {
     let second = desk.os.start_build("", "Add a search", Some("diary")).unwrap();
     let build = desk.build(&second);
     assert_eq!((build.title.as_str(), build.replaces.as_deref()), ("Diary", Some("diary")));
-    let code = desk.os.builds.get(&first).unwrap().code();
-    assert_eq!(desk.os.builds.get(&second).unwrap().files["main.lua"], code, "without the tags");
-    desk.os.edit_build_file(&second, "main.lua", " results", " answers").unwrap();
+    let (old, project) = (desk.os.builds.get(&first), desk.os.builds.get(&second).unwrap());
+    assert_eq!(project.code(), old.unwrap().code(), "without the tags");
+    assert!(project.files.contains_key("views.lua"), "it has the same files");
+    desk.os.edit_build_file(&second, "views.lua", " results", " answers").unwrap();
     desk.check(&second, passed());
     desk.os.set_build_state(&second, BuildState::Ready).unwrap();
     desk.install(&second).unwrap();
@@ -163,7 +168,7 @@ fn the_person_reads_all_of_a_new_app_and_the_difference_to_an_old_one() {
     desk.install(&id).unwrap();
     assert_eq!(read(&mut desk, &id).1, lines, "there is nothing older to compare it with");
     let next = desk.os.start_build("", "", Some("diary")).unwrap();
-    desk.os.edit_build_file(&next, "main.lua", " results", " answers").unwrap();
+    desk.os.edit_build_file(&next, "views.lua", " results", " answers").unwrap();
     let (_, lines) = read(&mut desk, &next);
     assert!(of(DiffKind::Removed, &lines)[0].contains(" results"));
     assert!(of(DiffKind::Added, &lines)[0].contains(" answers"));
@@ -172,4 +177,52 @@ fn the_person_reads_all_of_a_new_app_and_the_difference_to_an_old_one() {
     assert!(desk.os.events().all(|event| event.message.msg_type != "build_read"), "it is large");
     desk.run("one", Command::ReadBuild { build: "nothing".into() });
     assert_eq!(desk.result("one").0, "effect_failed");
+}
+
+/// Every way around the click.
+#[test]
+fn nobody_installs_an_app_but_the_person() {
+    let mut desk = TestDesk::new();
+    let id = desk.finished_build();
+    let version = desk.build(&id).version;
+    let app = format!(
+        r#"app = {{ title = "X", capabilities = {{ "desktop" }} }}
+        function init() return {{}} end
+        function update(m, msg)
+          local p = {{ build = "{id}", version = {version} }}
+          if msg.type == "a" then return m, {{ cmd.send("os.install_build", p) }} end
+          if msg.type == "b" then return m, {{ cmd.schedule(1, "os.install_build", p) }} end
+          if msg.type == "c" then return m, {{ cmd.send("os.install_build", p, "one") }} end
+          if msg.type == "d" then return m, {{ cmd.send("os.open", {{ app = "one",
+            message = {{ msg_type = "os.install_build", payload = p }} }}) }} end
+          if msg.type == "e" then return m, {{ cmd.send("os.open", {{ app = "one",
+            message = {{ msg_type = "run", payload = {{ commands = {{
+              {{ cmd = "send", window_id = "desktop", msg_type = "os.install_build", payload = p }} }} }} }} }}) }} end
+          return m
+        end
+        function view(m) return Window("X", {{ Button("a", "a") }}) end"#
+    );
+    let window = desk.os.open_app_from_source(agent(), "x", &app).unwrap();
+    for way in ["a", "b", "c", "d", "e"] {
+        for actor in [Actor::Human, agent(), Actor::Remote("ana".into()), Actor::System] {
+            let _ = desk.send(actor, &window, way, json!({}));
+            desk.now.set(desk.now.get() + 10);
+            desk.os.tick();
+            assert_eq!(drawer(&desk), [], "{way}");
+        }
+    }
+    let widget = format!("os.install_build:{id}");
+    let bad = app.replace(r#"Button("a", "a")"#, &format!("Button(\"{widget}\", \"Save\")"));
+    assert!(desk.os.open_app_from_source(agent(), "y", &bad).is_err());
+    let command = Command::Schedule {
+        delay_ms: 1,
+        msg_type: "os.install_build".into(),
+        payload: json!({ "build": id, "version": version }),
+    };
+    desk.open("one");
+    desk.os.request(agent(), "one", command.clone(), &ALL).unwrap();
+    desk.send(agent(), "one", "run", json!({ "commands": [command] })).unwrap();
+    desk.now.set(desk.now.get() + 10);
+    desk.os.tick();
+    assert_eq!(drawer(&desk), []);
 }

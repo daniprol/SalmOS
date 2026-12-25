@@ -4,7 +4,8 @@
 //! - [`code`]: the files of a build, and how they become the one Lua file of an app.
 //! - [`checks`]: starts the app without a desktop, uses it, and runs its tests.
 //! - [`room`]: what an app can do while it is tested or tried: only touch files that are its own.
-//! - [`projects`]: the builds, and the folder where they are kept. `paths` says which files fit there.
+//! - [`projects`]: the builds. `on_disk` is the folder where they are kept, and `paths` says which files
+//!   fit there.
 //! - `agent`: the tools of the agent that makes the app, and `look`: what it sees.
 //! - `making`: starts a build, changes its files and checks them.
 //! - `request`: what starts an agent on a build.
@@ -19,8 +20,9 @@ pub mod checks;
 pub mod code;
 pub(crate) mod look;
 mod making;
+mod on_disk;
 mod paths;
-pub mod projects;
+mod projects;
 mod request;
 pub mod room;
 pub mod staging;

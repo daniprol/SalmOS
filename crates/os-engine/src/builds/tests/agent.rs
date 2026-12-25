@@ -11,7 +11,7 @@ use crate::harness::MockBrain;
 use crate::harness::brains::Seen;
 use crate::runtime::test_app::TestDesk;
 
-const COUNTER: &str = r#"app = { title = "Counter", icon = "notes" }
+pub(super) const COUNTER: &str = r#"app = { title = "Counter", icon = "notes" }
 function init() return { n = 0 } end
 function update(m, msg)
   if msg.type == "add" then m.n = m.n + 1 end
@@ -20,53 +20,53 @@ end
 function view(m) return Window("Counter", { Text("Count " .. m.n), Button("add", "Add") }) end
 "#;
 
-const TESTS: &str = r#"test("counts", function(app)
+pub(super) const TESTS: &str = r#"test("counts", function(app)
   app:send("add")
   assert(app:shows("Count 1"))
 end)
 "#;
 
-fn file(op: FsOp, path: &str, old: &str, content: &str) -> ToolCall {
+pub(super) fn file(op: FsOp, path: &str, old: &str, content: &str) -> ToolCall {
     ToolCall::FsOps { op, path: path.into(), content: content.into(), old: old.into() }
 }
 
-fn write(path: &str, content: &str) -> ToolCall {
+pub(super) fn write(path: &str, content: &str) -> ToolCall {
     file(FsOp::Write, path, "", content)
 }
 
-fn reply(text: &str) -> ToolCall {
+pub(super) fn reply(text: &str) -> ToolCall {
     ToolCall::Reply { text: text.into() }
 }
 
-fn check() -> ToolCall {
+pub(super) fn check() -> ToolCall {
     ToolCall::CheckApp {}
 }
 
 /// A desk with an agent that gives these answers, and what it is asked.
-fn desk(answers: Vec<Vec<ToolCall>>) -> (TestDesk, Arc<Mutex<Seen>>) {
+pub(super) fn desk(answers: Vec<Vec<ToolCall>>) -> (TestDesk, Arc<Mutex<Seen>>) {
     let brain = MockBrain::new(answers);
     let seen = brain.seen();
     let store = Box::new(InMemoryEventStore::default());
     (TestDesk::with_brain(store, Some(Box::new(brain))), seen)
 }
 
-fn requests(seen: &Mutex<Seen>) -> Vec<AgentRequest> {
+pub(super) fn requests(seen: &Mutex<Seen>) -> Vec<AgentRequest> {
     seen.lock().unwrap().requests.clone()
 }
 
 /// What the agent heard of the step `index` of its request.
-fn heard(request: &AgentRequest, index: usize) -> (bool, String) {
+pub(super) fn heard(request: &AgentRequest, index: usize) -> (bool, String) {
     let result = &request.history[index].1;
     (result.ok, result.output.to_string())
 }
 
 impl TestDesk {
-    fn order(&mut self, goal: &str) {
+    pub(super) fn order(&mut self, goal: &str) {
         self.person("desktop", "os.build", json!({ "goal": goal, "name": "Counter" }));
         self.wait_for_agent();
     }
 
-    fn wait_for_agent(&mut self) {
+    pub(super) fn wait_for_agent(&mut self) {
         assert!(self.os.run_until_idle(Duration::from_secs(60)));
     }
 

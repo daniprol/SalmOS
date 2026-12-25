@@ -89,8 +89,9 @@ impl Runtime {
             self.end_run(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
             return Ok(id);
         }
-        // A person who asks for something new gives up what they could still redo.
-        if prompt.scheduled.is_none() {
+        // A person who asks for something new gives up what they could still redo. A build changes
+        // nothing that is in the history.
+        if prompt.scheduled.is_none() && !is_build {
             self.history.go_on();
         }
         self.harness.tasks.push(Task {

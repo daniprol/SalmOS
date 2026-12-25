@@ -1,6 +1,6 @@
 //! The tools of an agent that works on a build. It has the usual ones, but `fs_ops` means the files of
 //! the build, `check_app` runs its tests, and `reply` ends the work only when the tests pass. What
-//! reaches the person's windows, files or programs is not possible here.
+//! reaches the person's windows, files or programs is not possible here, not even looking at them.
 
 use os_core::agent::FsOp;
 use os_core::{BuildState, OsError, Outcome, ToolCall};
@@ -43,7 +43,6 @@ impl Runtime {
                 self.finish_build(build, text)?;
                 Ok(Answer::Usual)
             }
-            ToolCall::InspectUi { .. } => Ok(Answer::Usual),
             _ => Err(
                 "you work on a build now, and not on the desktop of the person. Use `fs_ops` for \
                       the files of the app, `check_app` to run it, and `reply` at the end"
@@ -119,7 +118,7 @@ impl Runtime {
             && has_code
             && project.refused != Some(project.build.version)
         {
-            self.builds.refuse(build);
+            self.builds.set_refused(build, true);
             return Err(format!(
                 "{problem}, so the app is not done. Use `check_app` and repair what it finds. If you \
                  can't go on without the person, reply again and say what you need"

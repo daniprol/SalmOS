@@ -4,11 +4,11 @@ use os_core::Actor;
 
 use super::*;
 
-fn reply(text: &str) -> ToolCall {
+pub(super) fn reply(text: &str) -> ToolCall {
     ToolCall::Reply { text: text.into() }
 }
 
-fn write(path: &str, content: &str) -> ToolCall {
+pub(super) fn write(path: &str, content: &str) -> ToolCall {
     ToolCall::FsOps {
         op: FsOp::Write,
         path: path.into(),
@@ -18,7 +18,7 @@ fn write(path: &str, content: &str) -> ToolCall {
 }
 
 /// A desk with the windows `pad` and `one`, and an agent for each request.
-fn busy_desk(scripts: Vec<(&str, Vec<Vec<ToolCall>>)>) -> (TestDesk, Arc<Mutex<Seen>>) {
+pub(super) fn busy_desk(scripts: Vec<(&str, Vec<Vec<ToolCall>>)>) -> (TestDesk, Arc<Mutex<Seen>>) {
     let brain = MockBrain::for_requests(scripts);
     let seen = brain.seen();
     let mut desk = desk_with(brain);
@@ -27,12 +27,12 @@ fn busy_desk(scripts: Vec<(&str, Vec<Vec<ToolCall>>)>) -> (TestDesk, Arc<Mutex<S
 }
 
 impl TestDesk {
-    fn run_for(&self, request: &str) -> Run {
+    pub(super) fn run_for(&self, request: &str) -> Run {
         self.os.agent_status().runs.into_iter().find(|run| run.request == request).unwrap()
     }
 
     /// `(run, action)` of every open question.
-    fn asked(&mut self) -> Vec<(String, String)> {
+    pub(super) fn asked(&mut self) -> Vec<(String, String)> {
         let questions = self.os.desktop().questions.into_iter();
         let mut asked: Vec<_> = questions
             .map(|question| match question {
@@ -44,7 +44,7 @@ impl TestDesk {
         asked
     }
 
-    fn answer_run(&mut self, run: &str, answer: &str, payload: Value) {
+    pub(super) fn answer_run(&mut self, run: &str, answer: &str, payload: Value) {
         let questions = self.os.desktop().questions.into_iter();
         let mut ids = questions.filter_map(|question| match question {
             UiNode::Permission { id, run: about, .. } => (about == run).then_some(id),

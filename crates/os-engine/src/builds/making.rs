@@ -4,7 +4,7 @@
 use os_core::{Build, BuildState, IconName, OsError};
 
 use super::checks::{Report, check_app};
-use super::code::{Files, MAIN};
+use super::code::{Files, split};
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
 
@@ -29,6 +29,8 @@ impl Runtime {
             summary: String::new(),
             replaces: None,
             version: 1,
+            finished: None,
+            foreign: Vec::new(),
             run: None,
             at_ms: self.build_changes(),
         };
@@ -42,7 +44,8 @@ impl Runtime {
             if build.title.is_empty() {
                 build.title = saved.info.title.clone();
             }
-            files.insert(MAIN.into(), self.drawer.code(app).unwrap_or_default().into());
+            build.foreign = self.marks.of_app(app);
+            files = split(self.drawer.code(app).unwrap_or_default());
         }
         self.builds.add(build, files)
     }

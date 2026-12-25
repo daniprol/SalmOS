@@ -24,6 +24,8 @@ pub(crate) use shelf::{is_safe, read, slug, with_tags};
 
 /// Where exported apps go in the workspace.
 const EXPORTS: &str = "apps";
+/// How many letters the id of an app has, at most.
+pub(crate) const MAX_ID: usize = 40;
 
 impl Runtime {
     /// `os.save_app`: keeps the app of a window as it is now, with everything that was changed in it.
@@ -51,7 +53,9 @@ impl Runtime {
             return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
         }
         self.mark_kept(&message.window_id, &id);
-        self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))
+        self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))?;
+        self.begin_memory(&message.window_id, &id);
+        Ok(())
     }
 
     /// `os.import_app`: keeps an app that the person has looked at. The message carries the code
@@ -64,7 +68,14 @@ impl Runtime {
         }
         let id = self.free_app_id(name);
         let (title, _) = self.check_app(&id, code)?;
-        self.put_in_drawer(message, &id, Some(with_tags(&tags, code)), format!("Imported {title}"))
+        self.put_in_drawer(
+            message,
+            &id,
+            Some(with_tags(&tags, code)),
+            format!("Imported {title}"),
+        )?;
+        self.mark_kept(&message.window_id, &id);
+        Ok(())
     }
 
     /// `os.tag_app`: gives an app other tags.
@@ -89,6 +100,7 @@ impl Runtime {
         let (id, _) = self.saved_app(message)?;
         let content = self.drawer.text(&id).unwrap_or_default().to_string();
         let path = format!("{EXPORTS}/{id}.lua");
+        self.mark_exported(&id, &path);
         self.submit(
             Request {
                 actor: message.actor.clone(),
@@ -152,10 +164,11 @@ impl Runtime {
         Ok((app.title().into(), app.capabilities()))
     }
 
-    /// An id that no app has, and that none had whose data are still there. The one of a build is not free either while the build is there: undo
-    /// takes its app out of the drawer, and then the person can install it again.
+    /// An id that no app has, and that none had whose data are still there. The one of a build is
+    /// not free either while the build is there: undo takes its app out of the drawer, and then the
+    /// person can install it again.
     pub(crate) fn free_app_id(&self, name: &str) -> String {
-        let id = slug(name);
+        let id = slug(name, MAX_ID);
         let is_built =
             |id: &String| self.builds.iter().any(|it| it.build.replaces.as_ref() == Some(id));
         let is_free = |id: &String| {

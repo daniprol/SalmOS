@@ -28,6 +28,8 @@ fn trips(state: BuildState) -> Build {
         summary: "Plans each day".into(),
         replaces: None,
         version: 7,
+        finished: None,
+        foreign: Vec::new(),
         run: Some("task-3".into()),
         at_ms: 1,
     }

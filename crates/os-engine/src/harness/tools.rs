@@ -71,6 +71,17 @@ impl Runtime {
                     FsOp::Read => Command::ReadFile { path },
                     FsOp::Write => Command::WriteFile { path, content },
                     FsOp::Edit => {
+                        // Whether a text is in it says something about the file, and nobody was asked.
+                        if self
+                            .workspace
+                            .reach(&Command::ReadFile { path: path.clone() })
+                            .is_private
+                        {
+                            return Err(format!(
+                                "`{path}` is private. Read it first, and then write all of it: the \
+                                 person is asked both times"
+                            ));
+                        }
                         let text = self.workspace.read(&path);
                         let new = text.and_then(|text| replace_once(&path, &text, &old, &content));
                         let content = new.map_err(|error| error.to_string())?;
@@ -91,7 +102,7 @@ impl Runtime {
                 )
             }
             ToolCall::StartBuild { .. } => {
-                let started = self.start_build_tool(call);
+                let started = self.start_build_tool(id, call);
                 started.map(Ran::Now).map_err(|error| error.to_string())
             }
             ToolCall::CheckApp {} => {

@@ -1,30 +1,17 @@
-//! The builds, and the folder where they are kept. It is outside of the workspace, so that no app and
-//! no agent can reach it with its usual tools.
-//!
-//! | In the folder of a build | What it is |
-//! | :-- | :-- |
-//! | `build.json` | [`Build`]: all that the person can know about it |
-//! | `code/` | Its files, with the paths that they have in [`Files`] |
-//! | `trial/` | The practice files of the app while the person tries it |
-//! | `checks/` | The practice files of the checks that run now |
-//!
-//! A removed build goes to `.trash/`, because removing it can't be undone. Nothing in SalmOS looks
-//! there, but a person can get it back by hand.
+//! The builds, and everything that can happen to their files and their state. How they are kept is in
+//! [`super::on_disk`].
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use os_core::{Build, BuildPart, BuildState, Checks, OsError, UiNode};
 
 use super::Report;
 use super::code::{Files, one_file, parts};
+use super::on_disk::{CHECKS, CODE, RECORD, TRASH, TRIAL, load};
 use super::paths::{check_limits, check_path, replace_once};
-use crate::drawer::{is_safe, read, slug};
+use crate::drawer::{MAX_ID, read, slug};
 use crate::effects::Workspace;
-
-const RECORD: &str = "build.json";
-const CODE: &str = "code";
-const TRASH: &str = ".trash";
 
 /// One build with its code.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,7 +27,7 @@ pub struct Project {
 }
 
 impl Project {
-    fn new(build: Build, files: Files) -> Self {
+    pub fn new(build: Build, files: Files) -> Self {
         Project { build, files, used: Vec::new(), view: None, refused: None }
     }
 
@@ -84,11 +71,14 @@ impl Projects {
         project.ok_or_else(|| OsError::Invalid(format!("there is no build `{id}`")))
     }
 
-    /// Adds a build under an id that no other build has or had, as long as its folder is there.
+    /// Adds a build under an id that no other build has or had. The conversation about a removed one,
+    /// or a check of it that still runs, says nothing about the new one.
     pub fn add(&mut self, build: Build, files: Files) -> Result<String, OsError> {
-        let name = slug(&build.title);
+        let name = slug(&build.title, MAX_ID);
         let numbered = (2..).map(|number| format!("{name}-{number}"));
-        let is_free = |id: &String| self.folder.join(id).symlink_metadata().is_err();
+        let is_new = |folder: PathBuf| folder.symlink_metadata().is_err();
+        let is_free =
+            |id: &String| is_new(self.folder.join(id)) && is_new(self.folder.join(TRASH).join(id));
         let id = std::iter::once(name.clone()).chain(numbered).find(is_free).unwrap_or(name);
         let build = Build { id: id.clone(), parts: parts_of(&files), ..build };
         self.save(&build)?;
@@ -140,10 +130,10 @@ impl Projects {
         }
     }
 
-    /// The agent wanted to end too early.
-    pub fn refuse(&mut self, id: &str) {
+    /// The agent wanted to end too early, or has a new request and has to try again.
+    pub fn set_refused(&mut self, id: &str, is_refused: bool) {
         if let Some(project) = self.find_mut(id) {
-            project.refused = Some(project.build.version);
+            project.refused = is_refused.then_some(project.build.version);
         }
     }
 
@@ -208,7 +198,18 @@ impl Projects {
             (BuildState::Ready, Some(Checks { problems, .. })) if !problems.is_empty() => {
                 format!("the checks found problems: {}", problems.join("; "))
             }
-            _ => return self.change(id, now_ms, |build| build.state = state),
+            (BuildState::Ready, Some(_)) => {
+                return self.change(id, now_ms, |build| {
+                    (build.state, build.finished) = (BuildState::Ready, Some(build.version));
+                });
+            }
+            (BuildState::Stopped { why }, _) => {
+                let state = after_work(build, why);
+                return self.change(id, now_ms, |build| build.state = state);
+            }
+            (BuildState::Working, _) => {
+                return self.change(id, now_ms, |build| build.state = state);
+            }
         };
         Err(OsError::Invalid(problem))
     }
@@ -245,23 +246,20 @@ impl Projects {
     pub fn remove(&mut self, id: &str) -> Result<(), OsError> {
         let failed = |error| OsError::File(format!("can't remove `{id}`: {error}"));
         let (from, trash) = (self.folder.join(&self.get(id)?.build.id), self.folder.join(TRASH));
-        let to = trash.join(id);
-        if to.exists() {
-            fs::remove_dir_all(&to).map_err(failed)?;
-        }
-        fs::create_dir_all(&trash).and_then(|()| fs::rename(from, to)).map_err(failed)?;
+        let moved = fs::create_dir_all(&trash).and_then(|()| fs::rename(from, trash.join(id)));
+        moved.map_err(failed)?;
         self.list.retain(|project| project.build.id != id);
         Ok(())
     }
 
     /// The folder of the practice files while the person tries the app.
     pub fn trial_folder(&self, id: &str) -> PathBuf {
-        self.folder_of(id, "trial")
+        self.folder_of(id, TRIAL)
     }
 
     /// A folder for one check. Two of them can run at the same time.
     pub fn check_folder(&self, id: &str, number: u64) -> PathBuf {
-        self.folder_of(id, "checks").join(number.to_string())
+        self.folder_of(id, CHECKS).join(number.to_string())
     }
 
     fn folder_of(&self, id: &str, what: &str) -> PathBuf {
@@ -279,6 +277,15 @@ impl Projects {
     }
 }
 
+/// The state of a build when nobody works on it any more. The version that was ready before still is.
+pub fn after_work(build: &Build, why: &str) -> BuildState {
+    let is_fine = build.checks.as_ref().is_some_and(|checks| checks.problems.is_empty());
+    if is_fine && build.finished == Some(build.version) {
+        return BuildState::Ready;
+    }
+    BuildState::Stopped { why: why.into() }
+}
+
 /// The files with code. An empty one is planned and not written yet.
 fn parts_of(files: &Files) -> Vec<BuildPart> {
     let part = |(name, text): (&str, &str)| BuildPart {
@@ -286,34 +293,4 @@ fn parts_of(files: &Files) -> Vec<BuildPart> {
         lines: if text.trim().is_empty() { 0 } else { text.lines().count() },
     };
     parts(files).map(part).collect()
-}
-
-/// `None` when it is no build, or when something in it can't be read.
-fn load(folder: &Path) -> Option<Project> {
-    let id = folder.file_name()?.to_str().filter(|id| is_safe(id))?.to_string();
-    let record = fs::read_to_string(folder.join(RECORD)).ok()?;
-    let mut build = Build { id, ..serde_json::from_str(&record).ok()? };
-    if build.state == BuildState::Working {
-        build.state = BuildState::Stopped { why: "a restart interrupted this".into() };
-    }
-    let mut files = Files::new();
-    read_files(&folder.join(CODE), "", &mut files).ok()?;
-    // Left over from a check that the end of the program interrupted.
-    let _ = fs::remove_dir_all(folder.join("checks"));
-    Some(Project::new(build, files))
-}
-
-/// Links and hidden files are not followed or read: no build has them.
-fn read_files(folder: &Path, start: &str, files: &mut Files) -> std::io::Result<()> {
-    for entry in fs::read_dir(folder)? {
-        let entry = entry?;
-        let path = format!("{start}{}", entry.file_name().to_string_lossy());
-        let kind = entry.file_type()?;
-        if kind.is_dir() && !entry.file_name().to_string_lossy().starts_with('.') {
-            read_files(&entry.path(), &format!("{path}/"), files)?;
-        } else if kind.is_file() && check_path(&path).is_ok() {
-            files.insert(path, fs::read_to_string(entry.path())?);
-        }
-    }
-    Ok(())
 }

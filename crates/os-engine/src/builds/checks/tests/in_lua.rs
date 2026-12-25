@@ -121,3 +121,33 @@ fn failures_say_what_was_there_instead() {
         assert_starts(&failure(test), &format!("test \"it\": {expected}"));
     }
 }
+
+/// They are not in the sandbox, so its limit doesn't count them.
+#[test]
+fn prepared_answers_are_not_endless() {
+    for answer in ["app:answer_agent(big)", "app:answer_shell('date', big)"] {
+        let problem =
+            failure(&format!("local big = ('x'):rep(600000) {answer} app:answer_agent(big)"));
+        assert_starts(&problem, "test \"it\": tests.lua:2: the prepared answers");
+    }
+}
+
+#[test]
+fn what_is_outside_of_the_model_is_gone_when_the_window_opens_again() {
+    let code = "local names = {}
+        function init() return {} end
+        function update(m, msg) table.insert(names, 'Rome') return m end
+        function view(m) return Window('Small', { Text(#names .. ' names'), Button('add', 'Add') }) end";
+    let tests = "test('a', function(app)
+          app:send('add') assert(app:shows('1 names'))
+          app:reopen() assert(app:shows('0 names')) app:send('add')
+        end)
+        test('b', function(app) assert(app:shows('0 names')) end)";
+    assert_eq!(checked(&small("", code, tests)).problems, [""; 0]);
+}
+
+#[test]
+fn a_wrong_date_is_a_mistake_of_whoever_asked() {
+    let problem = failure("local t = os.time({ day = 1 })");
+    assert_starts(&problem, "test \"it\": tests.lua:2: field 'year' missing");
+}

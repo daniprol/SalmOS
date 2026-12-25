@@ -146,7 +146,13 @@ fn note(
             Trouble::Failed(..) => has_failed = true,
             Trouble::Reported(_) if has_failed => {}
             Trouble::Reported(_) => {
-                problems.add(when, &format!("the app shows an error with cmd.error: {words}"));
+                problems.add(
+                    when,
+                    &format!(
+                        "the app shows an error with cmd.error: {words}. That is only for what the \
+                         person can't change. Show words about their input in the view"
+                    ),
+                );
             }
         }
     }

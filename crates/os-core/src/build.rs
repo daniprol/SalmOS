@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Capability;
+use crate::mode::Source;
 use crate::ui::{IconName, UiNode};
 
 /// Lays out a window in the size that it asks for, and says in words what the person could not see or
@@ -35,6 +36,12 @@ pub struct Build {
     pub replaces: Option<String>,
     /// Grows with every change of the code. Who installs an app names the version that they saw.
     pub version: u64,
+    /// The last version that was ready. A change that comes to nothing doesn't take that away.
+    #[serde(default)]
+    pub finished: Option<u64>,
+    /// What its agents read that is not from the person.
+    #[serde(default)]
+    pub foreign: Vec<Source>,
     /// The latest run of the agent for it. Its plan and its steps say how far the build is.
     pub run: Option<String>,
     /// When it last changed.

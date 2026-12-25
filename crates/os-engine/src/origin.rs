@@ -6,60 +6,29 @@
 //! and whoever reads it has read something foreign. The marks last over a restart. What the person has
 //! in their folder without a mark counts as theirs.
 
-use std::collections::BTreeSet;
-use std::path::{Component, Path};
+mod agent;
+mod files;
+mod marks;
 
-use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, Source};
-use serde::{Deserialize, Serialize};
+use os_core::{Actor, Capability, Command, Message, OsError, Source};
 use serde_json::{Value, json};
 
+use crate::apps::{ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID};
 use crate::effects::Request;
-use crate::permissions::commands::{Origin, installs, origin};
+use crate::history::Author;
+use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
 
+pub(crate) use marks::{Marks, add_all};
+
+/// Apps that show what the agents did, with the words that they have read.
+const REPORTS: [&str; 4] = [ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID];
 /// The name of the marks among the store's values.
 const MARKS: &str = "foreign";
-
-/// Where foreign content went.
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Marks {
-    /// Paths of files and folders. A mark never goes away, because Undo can bring back what was in a
-    /// file.
-    files: BTreeSet<String>,
-    /// The ids of windows. No other window ever gets the same one.
-    windows: BTreeSet<String>,
-    /// The ids of apps in the drawer.
-    #[serde(default)]
-    apps: BTreeSet<String>,
-}
-
-impl Marks {
-    /// Whether a file, or the folder that it is in, has a mark.
-    fn has(&self, path: &str) -> bool {
-        let path = plain(path);
-        self.files.iter().any(|mark| Path::new(&path).starts_with(mark))
-    }
-
-    /// The same, or something in this folder has one. Installed packages don't count, because nobody
-    /// means them when they look at the folder around them.
-    fn touches(&self, path: &str) -> bool {
-        const PACKAGES: [&str; 4] = [".venv", "node_modules", "target", "vendor"];
-        let folder = plain(path);
-        let is_in = |mark: &&String| Path::new(mark).starts_with(&folder);
-        let is_package = |mark: &String| mark.split('/').any(|name| PACKAGES.contains(&name));
-        self.has(path) || self.files.iter().filter(is_in).any(|mark| !is_package(mark))
-    }
-}
-
-/// Without the parts that say nothing: `a/b` for `./A//b`. The workspace itself is empty. Some disks
-/// don't know upper and lower case apart, and there it would be the same file.
-fn plain(path: &str) -> String {
-    let names = Path::new(path).components().filter_map(|part| match part {
-        Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
-        _ => None,
-    });
-    names.collect::<Vec<_>>().join("/")
-}
+/// These messages of the OS make something that has no mark yet. So they say themselves where their
+/// words are from, also when they come from a timer.
+const CARRIERS: [&str; 2] = ["os.open", "os.schedule"];
+const CARRIED: &str = "foreign";
 
 impl Runtime {
     pub(crate) fn load_marks(&mut self) -> Result<(), OsError> {
@@ -74,152 +43,178 @@ impl Runtime {
         }
     }
 
-    pub(crate) fn mark_window(&mut self, window_id: &str) {
-        if self.app(window_id).is_some() && self.marks.windows.insert(window_id.into()) {
+    pub(crate) fn mark_window(&mut self, window_id: &str, sources: &[Source]) {
+        let Some(title) = self.app(window_id).map(|app| app.title().to_string()) else { return };
+        if sources.is_empty() {
+            return;
+        }
+        if self.marks.add_window(window_id, &title, sources) {
             self.save_marks();
         }
+        // The person agreed before this was in the window.
+        self.forget_grants_of_window(window_id);
     }
 
-    fn mark_files<'a>(&mut self, paths: impl IntoIterator<Item = &'a str>) {
+    pub(crate) fn mark_files<'a>(
+        &mut self,
+        paths: impl IntoIterator<Item = &'a str>,
+        sources: &[Source],
+    ) {
         let mut is_new = false;
         for path in paths {
-            // A link gives a file another name.
-            let real = self.workspace.real(path).unwrap_or_else(|| path.into());
-            is_new |= !self.marks.has(&real) && self.marks.files.insert(plain(&real));
+            is_new |= self.marks.add_file(&self.real_path(path), sources);
         }
         if is_new {
             self.save_marks();
         }
     }
 
+    /// A link gives a file another name.
+    fn real_path(&self, path: &str) -> String {
+        self.workspace.real(path).unwrap_or_else(|| path.into())
+    }
+
     /// What somebody who looks at a window reads that is foreign.
-    pub(crate) fn foreign_in(&self, window_id: &str) -> Option<Source> {
-        let app = self.app(window_id)?;
+    pub(crate) fn foreign_in(&self, window_id: &str) -> Vec<Source> {
+        let Some(app) = self.app(window_id) else { return Vec::new() };
+        let mut sources = self.marks.of_window(window_id);
         if app.capabilities().contains(&Capability::Web) {
-            let state = app.state_json();
-            if let Some(site) = state["page"]["url"].as_str().and_then(site_of) {
-                return Some(Source::Page { site });
-            }
+            let site = app.state_json()["page"]["url"].as_str().and_then(site_of);
+            add_all(&mut sources, site.map(|site| Source::Page { site }).into_iter().collect());
         }
-        let is_marked = self.marks.windows.contains(window_id);
-        is_marked.then(|| Source::Window { title: app.title().into() })
-    }
-
-    fn foreign_file(&self, path: &str) -> Option<Source> {
-        let real = self.workspace.real(path).unwrap_or_else(|| path.into());
-        self.marks.has(&real).then(|| Source::File { path: path.into() })
-    }
-
-    fn origin_of(&self, command: &str) -> Origin {
-        origin(command, |path| {
-            let real = self.workspace.real(self.workspace.from_root(path));
-            real.is_some_and(|real| !self.marks.touches(&real))
-        })
-    }
-
-    /// An app gets the result of its command.
-    pub(crate) fn mark_reader(&mut self, request: &Request, result: &Value) {
-        let is_foreign = match &request.command {
-            _ if request.ticket.is_some() => false,
-            Command::RunShell { command, .. } => !self.origin_of(command).output,
-            Command::ReadFile { path } => self.foreign_file(path).is_some(),
-            Command::FindFiles { .. } => result["found"].as_array().is_some_and(|found| {
-                found.iter().any(|it| it["path"].as_str().is_some_and(|path| self.marks.has(path)))
-            }),
-            _ => false,
-        };
-        if is_foreign {
-            self.mark_window(&request.window_id);
+        let window = self.windows.get(window_id);
+        if self.marks.reports && window.is_some_and(|it| REPORTS.contains(&it.app_id.as_str())) {
+            sources.push(Source::Window { id: window_id.into(), title: app.title().into() });
         }
-    }
-
-    /// Something from this request is on its way to another window, or later to the same one.
-    pub(crate) fn mark_target(&mut self, request: &Request, window_id: &str, payload: &Value) {
-        if self.carries_foreign(request) && has_words(payload) {
-            self.mark_window(window_id);
-        }
-    }
-
-    /// Whether what a request writes or sends may be foreign. An original app does what the person
-    /// wants, but the text that it saves is still from where it came.
-    pub(crate) fn carries_foreign(&self, request: &Request) -> bool {
-        !self.foreign_of(request).is_empty()
-    }
-
-    /// What it may be, without what the person said is fine.
-    pub(crate) fn foreign_of(&self, request: &Request) -> Vec<Source> {
-        // A window that is not the agent's own work only gave the conversation its name.
-        let window = self.foreign_in(&request.window_id).filter(|_| request.ticket.is_none());
-        let mut sources = window.into_iter().collect();
-        self.add_foreign_of_run(request, &mut sources);
         sources
     }
 
-    /// The same, when an agent or its code wants it and not the person.
-    pub(crate) fn foreign_for_agent(&self, request: &Request) -> Vec<Source> {
-        if request.is_for_person() == Some(false) { self.foreign_of(request) } else { Vec::new() }
+    /// An app gets the result of its command. The tools of the agent have their own way, see
+    /// [`Runtime::foreign_from`].
+    pub(crate) fn mark_reader(&mut self, request: &Request, result: &Value) {
+        let window_id = &request.window_id;
+        let sources = match &request.command {
+            _ if request.ticket.is_some() => return,
+            Command::RunShell { command, .. } => self.foreign_output(command),
+            Command::ReadFile { path } => self.foreign_file(path),
+            Command::FindFiles { .. } => {
+                let found = result["found"].as_array().into_iter().flatten();
+                let mut sources = Vec::new();
+                for path in found.filter_map(|it| it["path"].as_str()) {
+                    add_all(&mut sources, self.marks.of_file(path));
+                }
+                sources
+            }
+            // It has the texts of files and windows.
+            Command::ReadChanges { .. } if self.marks != Marks::default() => {
+                vec![Source::Window { id: window_id.clone(), title: self.title_of(window_id) }]
+            }
+            _ => return,
+        };
+        self.mark_window(window_id, &sources);
     }
 
-    /// Until runs carry what they have read, there is nothing to add.
-    fn add_foreign_of_run(&self, _request: &Request, _sources: &mut Vec<Source>) {}
-
-    /// Follows foreign content into the files that a request changed.
-    pub(crate) fn mark_changed_files(&mut self, request: &Request, change: &ChangeKind) {
-        let is_foreign = match &request.command {
-            Command::WriteFile { .. } => self.carries_foreign(request),
-            // The file is gone, but the folder that it was in can still be a link.
-            Command::RenamePath { path, .. } => {
-                let real = self.workspace.real(path).unwrap_or_else(|| path.clone());
-                self.marks.touches(&real)
-            }
-            Command::RunShell { command, .. } => {
-                self.carries_foreign(request) || !self.origin_of(command).files
-            }
-            _ => false,
-        };
-        if !is_foreign {
+    /// Something from this request is on its way to another window, or later to the same one.
+    pub(crate) fn mark_target(
+        &mut self,
+        request: &Request,
+        window_id: &str,
+        msg_type: &str,
+        payload: &mut Value,
+    ) {
+        if !has_words(payload) {
             return;
         }
-        match change {
-            ChangeKind::FileWritten { path, .. } => self.mark_files([path.as_str()]),
-            ChangeKind::FileRenamed { new_path, .. } => self.mark_files([new_path.as_str()]),
-            ChangeKind::FilesChanged { files, missed, made_folders, .. } => {
-                let files = files.iter().map(|file| &file.path).chain(missed);
-                // The list of what a project needs is still the person's own, the packages are not.
-                let is_install = matches!(&request.command,
-                    Command::RunShell { command, .. } if installs(command));
-                let files = files.filter(|_| !is_install);
-                self.mark_files(made_folders.iter().chain(files).map(String::as_str));
-            }
-            _ => {}
+        let sources = self.foreign_of(request);
+        if CARRIERS.contains(&msg_type) && !sources.is_empty() && payload.is_object() {
+            payload[CARRIED] = json!(sources);
         }
+        self.mark_window(window_id, &sources);
+    }
+
+    /// Where what a request writes or sends may be from, other than the person. An original app does
+    /// what the person wants, but the text that it saves is still from where it came.
+    fn foreign_of(&self, request: &Request) -> Vec<Source> {
+        let mut sources = request.run().map_or(Vec::new(), |run| self.harness.foreign_of(run));
+        // A window that is not the agent's own work only gave the conversation its name.
+        if request.ticket.is_none() {
+            add_all(&mut sources, self.foreign_in(&request.window_id));
+        }
+        sources
+    }
+
+    /// Why the person has to be asked, when an agent or its code wants this and not they
+    /// themselves: what is foreign and what they didn't say is fine.
+    pub(crate) fn foreign_for_agent(&self, request: &Request) -> Vec<Source> {
+        if request.is_for_person() != Some(false) {
+            return Vec::new();
+        }
+        let mut sources = self.foreign_of(request);
+        sources.retain(|source| !self.harness.trusts(request.run(), source));
+        sources
     }
 
     /// A new window has an app from the drawer.
     pub(crate) fn mark_opened(&mut self, app_id: &str, window_id: &str) {
-        if self.marks.apps.contains(app_id) {
-            self.mark_window(window_id);
-        }
+        self.mark_window(window_id, &self.marks.of_app(app_id));
     }
 
     /// The person keeps the app of a window in the drawer.
     pub(crate) fn mark_kept(&mut self, window_id: &str, app_id: &str) {
-        if self.marks.windows.contains(window_id) && self.marks.apps.insert(app_id.into()) {
+        if self.marks.keep_app(window_id, app_id) {
             self.save_marks();
         }
     }
 
-    /// Somebody at another computer wrote something into a window, or code with foreign content did.
-    pub(crate) fn mark_written(&mut self, message: &Message) {
-        let is_foreign = match &message.actor {
-            Actor::Remote(_) => true,
-            Actor::Agent(name) => self.marks.windows.contains(name),
-            Actor::Human | Actor::System => false,
-        };
-        if is_foreign && has_words(&message.payload) {
-            self.mark_window(&message.window_id);
+    /// The person installs an app that an agent built.
+    pub(crate) fn mark_installed(&mut self, app_id: &str, sources: &[Source]) {
+        if self.marks.set_app(app_id, sources) {
+            self.save_marks();
         }
     }
+
+    /// An agent wrote code for a window.
+    pub(crate) fn mark_code(&mut self, by: &Author, window_id: &str) {
+        let run = by.run.as_deref();
+        let sources = run.map_or(Vec::new(), |run| self.harness.foreign_of(run));
+        self.mark_window(window_id, &sources);
+    }
+
+    /// A window gets a message with something that is not from the person. `run` is what an agent
+    /// sends it for.
+    pub(crate) fn mark_written(&mut self, message: &Message, run: Option<&str>) {
+        if !has_words(&message.payload) {
+            return;
+        }
+        let mut sources = run.map_or(Vec::new(), |run| self.harness.foreign_of(run));
+        match &message.actor {
+            Actor::Remote(name) => sources.push(Source::Guest { name: name.clone() }),
+            Actor::Agent(name) if name == HINT_NAME => {
+                sources.push(Source::suggestion(&message.payload.to_string()));
+            }
+            Actor::Agent(name) => {
+                add_all(&mut sources, self.marks.of_window(name));
+            }
+            Actor::Human | Actor::System => {}
+        }
+        self.mark_window(&message.window_id, &sources);
+    }
+}
+
+/// Whose words a request is, when they are not the person's.
+pub(crate) fn asked_by(actor: &Actor, words: &str) -> Vec<Source> {
+    match actor {
+        Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
+        // The person saw only the label of the suggestion.
+        Actor::Agent(_) => vec![Source::suggestion(words)],
+        Actor::Human | Actor::System => Vec::new(),
+    }
+}
+
+/// Where the words of a message of the OS are from, see [`CARRIERS`]. Whoever writes this without a
+/// reason only gets more questions.
+pub(crate) fn carried(payload: &Value) -> Vec<Source> {
+    serde_json::from_value(payload[CARRIED].clone()).unwrap_or_default()
 }
 
 /// `a.example` for `https://a.example/b`.

@@ -100,7 +100,7 @@ impl Runtime {
         }
     }
 
-    pub(super) fn title_of(&self, window_id: &str) -> String {
+    pub(crate) fn title_of(&self, window_id: &str) -> String {
         if let Some(build) = build_of(window_id) {
             return self.builds.get(build).map(|it| it.build.title.clone()).unwrap_or_default();
         }

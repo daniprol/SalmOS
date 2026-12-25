@@ -121,6 +121,7 @@ impl Runtime {
         runtime.load_settings()?;
         runtime.load_schedule()?;
         runtime.load_marks()?;
+        runtime.load_opened()?;
         runtime.load_pause()?;
         runtime.connect_agent();
         runtime.look_at_date()?;

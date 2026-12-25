@@ -142,9 +142,9 @@ fn a_removed_build_goes_to_the_trash_with_its_trial() {
     let trash = desk.folder.path().join("builds/.trash/diary");
     assert_eq!(fs::read_to_string(trash.join("code/main.lua")).unwrap(), MAIN);
     assert!(remove(&mut desk).unwrap_err().to_string().contains("no build `diary`"));
-    // A second one with this name takes its place there.
-    desk.finished_build();
-    remove(&mut desk).unwrap();
+    // The next one gets a name that nobody had, so the old conversation is not about it.
+    assert_eq!(desk.finished_build(), "diary-2");
+    desk.person("desktop", "os.remove_build", json!({ "build": "diary-2" }));
     assert!(Projects::open(desk.folder.path().join("builds")).iter().next().is_none());
     // A check that ends now has nobody to tell.
     desk.os.take_report("diary", 1, passed());

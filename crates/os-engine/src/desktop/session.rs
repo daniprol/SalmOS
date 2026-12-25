@@ -44,7 +44,8 @@ impl Runtime {
             trials: self.trials(),
         };
         self.store.set_value(SESSION, &serde_json::to_value(session)?)?;
-        self.save_memories()
+        self.save_memories();
+        Ok(())
     }
 
     /// Without a session, or with one from an incompatible version, the desktop starts empty.
@@ -76,7 +77,7 @@ impl Runtime {
     }
 
     /// Closes a window and remembers it, so that undo can open it again. A trial is just over.
-    pub(super) fn close(&mut self, id: &str, by: &Author) -> Result<(), OsError> {
+    pub(crate) fn close(&mut self, id: &str, by: &Author) -> Result<(), OsError> {
         let actor = &by.actor;
         let window = self.windows.find_mut(id)?;
         let is_trial = window.trial.is_some();
@@ -128,6 +129,9 @@ impl Runtime {
 
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
+        if let Err(error) = self.save_memory(id) {
+            self.show_error("", error.to_string());
+        }
         self.windows.close(id)?;
         self.close_page(id);
         self.stop_programs(id);
@@ -141,7 +145,9 @@ impl Runtime {
 
     /// Undo of closing a window, or redo of opening it.
     pub(crate) fn reopen(&mut self, saved: SavedWindow, timers: &[Timer]) -> Result<(), OsError> {
-        let window = self.restore_window(saved);
+        let mut window = self.restore_window(saved);
+        // Meanwhile a newer window may keep what the app remembers.
+        window.memory = window.memory.filter(|app| self.window_with_memory(app).is_none());
         self.windows.add(window);
         // The desktop may be smaller than it was then.
         self.windows.set_area(self.windows.area());
@@ -171,6 +177,7 @@ impl Runtime {
             hint_ends_ms: 0,
             is_closing: false,
             history_seen: 0,
+            memory: saved.memory,
         }
     }
 }
@@ -186,6 +193,7 @@ impl Window {
             id: self.id.clone(),
             app_id: self.app_id.clone(),
             source: self.source.clone(),
+            memory: self.memory.clone(),
             place: self.place,
             error: self.error.clone(),
             state,

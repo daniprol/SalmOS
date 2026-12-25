@@ -72,6 +72,11 @@ impl Runtime {
         let tags = self.drawer.text(&app).map(|text| read(text).0).unwrap_or_default();
         let label = format!("Installed {title}");
         self.put_in_drawer(message, &app, Some(with_tags(&tags, &code)), label)?;
+        self.mark_installed(&app, &build.foreign);
+        // Its data are for one window, and that has to be one of the new version.
+        if let Some(old) = self.window_with_memory(&app) {
+            self.close(&old, &message.actor.clone().into())?;
+        }
         let now = self.build_changes();
         // The next version of this build takes the place of this one.
         self.builds.change(id, now, |build| build.replaces = Some(app))

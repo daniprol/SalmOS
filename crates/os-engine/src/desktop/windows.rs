@@ -52,6 +52,9 @@ pub struct Window {
     pub is_closing: bool,
     /// The version of the history that its app was told about.
     pub history_seen: u64,
+    /// The app whose memory this window keeps, see [`crate::drawer::memory`]. No two windows have the
+    /// same.
+    pub memory: Option<String>,
 }
 
 impl Window {
@@ -161,6 +164,7 @@ impl Windows {
             hint_ends_ms: 0,
             is_closing: false,
             history_seen: 0,
+            memory: None,
         })
     }
 

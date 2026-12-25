@@ -6,7 +6,7 @@ use crate::harness::agent;
 use crate::runtime::test_app::TestDesk;
 
 /// Remembers its trips, and not which one is open.
-const TRIPS: &str = r#"
+pub(super) const TRIPS: &str = r#"
 app = { title = "Trips", remember = { "trips" } }
 function init() return { trips = {}, open = 0 } end
 function update(m, msg)
@@ -18,7 +18,7 @@ function view(m) return Window("Trips", { Text(#m.trips .. " trips"), Input("add
 
 impl TestDesk {
     /// The app is in the drawer, and its window is open.
-    fn with_trips(places: &[&str]) -> TestDesk {
+    pub(super) fn with_trips(places: &[&str]) -> TestDesk {
         let mut desk = TestDesk::new();
         let window = desk.os.open_app_from_source(agent(), "trips", TRIPS).unwrap();
         desk.person(&window, "os.save_app", json!({}));
@@ -26,19 +26,19 @@ impl TestDesk {
         desk
     }
 
-    fn add(&mut self, window: &str, place: &str) {
+    pub(super) fn add(&mut self, window: &str, place: &str) {
         self.person(window, "add", json!({ "value": place }));
     }
 
-    fn close(&mut self, window: &str) {
+    pub(super) fn close(&mut self, window: &str) {
         self.person(window, "os.close", json!({}));
     }
 
-    fn front(&self) -> Value {
+    pub(super) fn front(&self) -> Value {
         self.model(&self.os.windows.iter().last().unwrap().id)
     }
 
-    fn memory(&self) -> Option<Value> {
+    pub(super) fn memory(&self) -> Option<Value> {
         let path = self.folder.path().join("drawer/memory/trips.json");
         std::fs::read_to_string(path).ok().map(|text| serde_json::from_str(&text).unwrap())
     }

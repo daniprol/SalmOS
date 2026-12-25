@@ -9,6 +9,7 @@ use os_core::{
 use serde_json::Value;
 
 use super::{BAR_ID, Window, was_patched};
+use crate::apps::AGENTS_ID;
 use crate::builds::trial::check_trial_view;
 use crate::permissions::{Attempt, Reach, Verdict, check};
 use crate::runtime::Runtime;
@@ -226,7 +227,8 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         lines.extend(window.error.as_deref().and_then(|error| missing_line(lines, error)));
     } else if let Some(error) = &window.error {
         let mut line = vec![error_text(first_line(error))];
-        if has_agent {
+        // An error there is about a build or a run, and not a mistake in the app Agents.
+        if has_agent && window.app_id != AGENTS_ID {
             line.push(UiNode::button("os.fix", "Fix", ButtonKind::Fix));
         }
         line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, "Dismiss", true));

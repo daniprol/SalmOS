@@ -2,7 +2,7 @@
 //! types, and stopping them.
 
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use os_core::{Actor, ChangeKind, Command, Message, OsError, ShellMode};
 use serde_json::json;
@@ -18,6 +18,8 @@ use crate::runtime::{Origin, Runtime};
 const TIME_LIMIT: Duration = Duration::from_secs(30);
 /// Ten years, for the others.
 const NO_LIMIT: Duration = Duration::from_secs(10 * 365 * 24 * 3600);
+/// The clock of a file system is a little late.
+const LATE: Duration = Duration::from_millis(10);
 /// The message with the live output of a program. It is not stored: `shell_done` has all of it.
 pub(crate) const SHELL_OUTPUT: &str = "shell_output";
 
@@ -28,6 +30,8 @@ pub(crate) struct Program {
     pub since_ms: u64,
     pub request: Request,
     handle: Handle,
+    /// The same for the times of files.
+    began: SystemTime,
     /// The files that others changed while it runs.
     touched: Vec<String>,
 }
@@ -68,7 +72,9 @@ impl Runtime {
         let shell = Shell::new();
         let (id, since_ms) = (self.next_id(), (self.clock)());
         let (copy, handle) = (request.clone(), shell.handle());
-        self.programs.push(Program { id, since_ms, request: copy, handle, touched: Vec::new() });
+        let (began, touched) = (SystemTime::now(), Vec::new());
+        self.programs.push(Program { id, since_ms, request: copy, handle, began, touched });
+        self.remember_private(&request);
         let has_limit = ask_first || mode == ShellMode::Quick;
         let limit = if has_limit { TIME_LIMIT } else { NO_LIMIT };
         let (report, latest) = (self.jobs.reporter(), Latest::default());
@@ -110,6 +116,21 @@ impl Runtime {
     pub(super) fn program_ended(&mut self, request: &Request) -> Vec<String> {
         let index = self.programs.iter().position(|it| it.request == *request);
         index.map(|index| self.programs.swap_remove(index).touched).unwrap_or_default()
+    }
+
+    /// The commands that still run and may have changed a file or folder. Only those that the person
+    /// did not write, as those are the ones whose files get copies and marks.
+    pub(crate) fn writers_of(&self, path: &str) -> impl Iterator<Item = &Request> {
+        let details = self.workspace.root().join(path).metadata();
+        let changed = details.and_then(|details| details.modified()).ok();
+        let programs = self.programs.iter().filter(move |it| {
+            let Command::RunShell { ask_first: true, .. } = it.request.command else {
+                return false;
+            };
+            changed.is_some_and(|at| at + LATE >= it.began)
+                && !it.touched.iter().any(|touched| touched == path)
+        });
+        programs.map(|program| &program.request)
     }
 
     /// Something else than a command changed files.

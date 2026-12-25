@@ -280,7 +280,9 @@ impl Runtime {
         if is_action && !is_trial {
             self.check_moment(&message.actor)?;
         }
-        self.mark_written(message);
+        // Before the app has it: another agent can look at the window while a question is open.
+        let run = if let Origin::Action(run) = &origin { run.as_deref() } else { None };
+        self.mark_written(message, run);
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {

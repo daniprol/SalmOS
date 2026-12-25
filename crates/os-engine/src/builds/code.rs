@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use super::paths::check_path;
 use crate::lua;
 
 /// The text of each file by its path, such as `views.lua`.
@@ -42,6 +43,18 @@ pub fn one_file(files: &Files) -> String {
         // keeps it out of a comment.
         parts => parts.iter().map(|(path, text)| format!("do -- {path}\n{text}\nend\n")).collect(),
     }
+}
+
+/// The files of an app that [`one_file`] made. Any other app is one file.
+pub fn split(code: &str) -> Files {
+    let mut files = Files::new();
+    let inside = code.strip_prefix("do -- ").and_then(|code| code.strip_suffix("\nend\n"));
+    let parts = inside.into_iter().flat_map(|parts| parts.split("\nend\ndo -- "));
+    for (path, text) in parts.filter_map(|part| part.split_once('\n')) {
+        files.insert(path.into(), text.into());
+    }
+    let is_whole = files.contains_key(MAIN) && one_file(&files) == code && files.keys().all(|path| check_path(path).is_ok());
+    if is_whole { files } else { Files::from([(MAIN.into(), code.into())]) }
 }
 
 /// The same error with the file and line of the part instead of those of the whole app.
@@ -159,6 +172,17 @@ mod tests {
         let files = files(&[("main.lua", "app = {}\n"), ("tests.lua", "")]);
         assert_eq!(one_file(&files), "app = {}\n");
         assert_eq!(in_parts(&files, "a", "a.lua:7: no"), "main.lua:7: no");
+    }
+
+    #[test]
+    fn a_new_version_begins_with_the_same_files() {
+        let several =
+            files(&[("a.lua", "x = 1\n\nend"), ("b.lua", ""), ("main.lua", "app = {}\n")]);
+        assert_eq!(split(&one_file(&several)), several);
+        let odd = files(&[("a.lua", "--[[\nend\ndo -- b\n]]"), ("main.lua", "app = {}")]);
+        for code in ["app = {}", "", "do -- a.lua\nx\nend", &one_file(&odd)] {
+            assert_eq!(split(code), files(&[("main.lua", code)]));
+        }
     }
 
     #[test]

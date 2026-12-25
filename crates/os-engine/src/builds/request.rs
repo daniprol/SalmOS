@@ -1,11 +1,12 @@
 //! What starts an agent on a build: a request of the person, or `start_build` of an agent that talks
 //! with them. The work has a conversation of its own, so everybody else can go on meanwhile.
 
-use os_core::{BuildState, Message, OsError, ToolCall};
+use os_core::{Actor, BuildState, Command, Message, OsError, Source, ToolCall};
 use serde_json::{Value, json};
 
-use super::code::{SAMPLES, in_parts};
+use super::code::{Files, SAMPLES, in_parts};
 use crate::harness::AgentPrompt;
+use crate::origin::{add_all, asked_by};
 use crate::runtime::Runtime;
 
 /// The conversation about the build `trips` is `build:trips`.
@@ -26,15 +27,33 @@ impl Runtime {
         let goal = goal.ok_or_else(|| OsError::Invalid("the message needs `goal`".into()))?;
         let words: Vec<&str> = goal.split_whitespace().take(NAME_WORDS).collect();
         let name = message.text("name").map_or_else(|| words.join(" "), String::from);
-        self.begin_build(&name, goal, message.text("app"), &[]).map(drop)
+        let foreign = asked_by(&message.actor, goal);
+        self.begin_build(&name, goal, message.text("app"), Files::new(), foreign).map(drop)
     }
 
-    /// The tool `start_build`. The agent that calls it doesn't wait for the app.
-    pub(crate) fn start_build_tool(&mut self, call: &ToolCall) -> Result<Value, OsError> {
+    /// The tool `start_build`. The agent that calls it doesn't wait for the app. What it has read may
+    /// be in its words, so the new agent has read it too.
+    pub(crate) fn start_build_tool(
+        &mut self,
+        run: &str,
+        call: &ToolCall,
+    ) -> Result<Value, OsError> {
         let ToolCall::StartBuild { name, goal, app, samples } = call else {
             return Err(OsError::Invalid("this call starts no build".into()));
         };
-        let id = self.begin_build(name, goal, app.as_deref(), samples)?;
+        let mut foreign = self.harness.foreign_of(run);
+        let mut copies = Files::new();
+        for path in samples {
+            if self.workspace.reach(&Command::ReadFile { path: path.clone() }).is_private {
+                return Err(OsError::Denied(format!(
+                    "`{path}` is private, so it can't be a sample. Say in `goal` what is in such a \
+                     file, and the agent makes one up"
+                )));
+            }
+            copies.insert(format!("{SAMPLES}{path}"), self.workspace.read(path)?);
+            add_all(&mut foreign, self.foreign_file(path));
+        }
+        let id = self.begin_build(name, goal, app.as_deref(), copies, foreign)?;
         Ok(json!({
             "build": id,
             "note": "an agent works on it now, in the background. The person sees it in the app \
@@ -47,23 +66,24 @@ impl Runtime {
         name: &str,
         goal: &str,
         app: Option<&str>,
-        samples: &[String],
+        samples: Files,
+        foreign: Vec<Source>,
     ) -> Result<String, OsError> {
         if !self.has_agent() {
             return Err(OsError::Invalid(
                 "no agent is connected. Choose one in Settings, on the page Agent".into(),
             ));
         }
-        let mut copies = Vec::new();
-        for path in samples {
-            copies.push((format!("{SAMPLES}{path}"), self.workspace.read(path)?));
-        }
         let id = self.start_build(name, goal, app)?;
-        for (path, text) in copies {
-            self.write_build_file(&id, &path, &text)?;
+        let mut samples = samples.iter();
+        let started = samples
+            .try_for_each(|(path, text)| self.write_build_file(&id, path, text))
+            .and_then(|()| self.ask_builder(&id, goal, None, foreign));
+        if started.is_err() {
+            // Nobody works on it, and nobody could tell it to go on.
+            self.builds.remove(&id)?;
         }
-        self.ask_builder(&id, goal, None)?;
-        Ok(id)
+        started.map(|()| id)
     }
 
     /// `os.change_build`: the person wants something else, or wants the agent to go on.
@@ -72,6 +92,27 @@ impl Runtime {
         let prompt = message.text("prompt").map(str::trim).filter(|prompt| !prompt.is_empty());
         let prompt = prompt.ok_or_else(|| OsError::Invalid("the message needs `prompt`".into()))?;
         self.go_on_with_build(id, prompt, None)
+    }
+
+    /// `os.ask` where the answer is a change of a build: in a window in which the person tries an app,
+    /// or in the conversation of a build itself. Returns false for any other window.
+    pub(crate) fn ask_about_build(
+        &mut self,
+        message: &Message,
+        prompt: &str,
+    ) -> Result<bool, OsError> {
+        let id = &message.window_id;
+        let is_person = message.actor == Actor::Human;
+        match build_of(id) {
+            Some(build) if is_person => self.go_on_with_build(build, prompt, None)?,
+            Some(_) => {
+                let problem = "only the person at this computer can change a build";
+                return Err(OsError::Denied(problem.into()));
+            }
+            None if self.is_trial(id) && is_person => self.change_tried_build(id, prompt, None)?,
+            None => return Ok(false),
+        }
+        Ok(true)
     }
 
     /// The person asks for something, or for a repair, while they try an app. `error` is what the
@@ -103,7 +144,9 @@ impl Runtime {
             return Err(OsError::Invalid("no agent is connected".into()));
         }
         self.set_build_state(id, BuildState::Working)?;
-        self.ask_builder(id, prompt, input)
+        self.builds.set_refused(id, false);
+        let foreign = self.builds.get(id)?.build.foreign.clone();
+        self.ask_builder(id, prompt, input, foreign)
     }
 
     fn ask_builder(
@@ -111,16 +154,29 @@ impl Runtime {
         id: &str,
         prompt: &str,
         input: Option<String>,
+        foreign: Vec<Source>,
     ) -> Result<(), OsError> {
         let run = self.ask_agent(
             AgentPrompt {
                 window_id: format!("{CONVERSATION}{id}"),
                 prompt: prompt.into(),
                 input,
+                by_person: true,
+                foreign,
                 ..AgentPrompt::default()
             },
             false,
         )?;
+        self.note_foreign(id, &run)?;
         self.set_build_run(id, Some(run))
+    }
+
+    /// The build keeps what its agents have read. Whoever installs it gets a mark on the app.
+    pub(super) fn note_foreign(&mut self, id: &str, run: &str) -> Result<(), OsError> {
+        let sources = self.harness.foreign_of(run);
+        let now = self.build_changes();
+        self.builds.change(id, now, |build| {
+            add_all(&mut build.foreign, sources);
+        })
     }
 }

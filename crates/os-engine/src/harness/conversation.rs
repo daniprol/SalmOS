@@ -2,7 +2,8 @@
 //! answer. All of it is in the agent box and nowhere else, whatever window a request is about.
 
 use os_core::{
-    Actor, AgentStatus, Conversation, Message, OsError, Outcome, Run, RunStep, StepKind, StepState,
+    Actor, AgentStatus, Conversation, Message, Mode, OsError, Outcome, Run, RunStep, StepKind,
+    StepState,
 };
 use serde_json::json;
 
@@ -24,14 +25,19 @@ const MAX_TITLE: usize = 40;
 impl Runtime {
     pub(crate) fn agent_status(&self) -> AgentStatus {
         let runs: Vec<Run> = self.runs_now().map(shorten).collect();
-        let mut ids: Vec<&String> = self.harness.conversations.iter().map(|it| &it.id).collect();
+        // The one of the desktop is always there, so that it can get a mode before the first request.
+        let desktop = DESKTOP_ID.to_string();
+        let mut ids = vec![&desktop];
+        ids.extend(self.harness.conversations.iter().map(|it| &it.id));
         ids.extend(runs.iter().filter(|run| run.parent.is_none()).map(|run| &run.conversation));
         let mut conversations: Vec<Conversation> = Vec::new();
         for id in ids {
             // Nobody can go on with a conversation about a window that is gone.
             let is_open = *id == DESKTOP_ID || id.contains(':') || self.windows.get(id).is_some();
             if is_open && conversations.iter().all(|known| known.id != *id) {
-                conversations.push(self.conversation(id));
+                let mut conversation = self.conversation(id);
+                conversation.can_undo_yolo = self.yolo_start(&conversation).is_some();
+                conversations.push(conversation);
             }
         }
         let paused = self.harness.paused.clone();
@@ -50,10 +56,6 @@ impl Runtime {
     }
 
     /// Changes what is remembered about a conversation, also when nobody has asked anything in it.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the message that chooses a mode will use it")
-    )]
     pub(crate) fn change_conversation(
         &mut self,
         id: &str,
@@ -110,6 +112,8 @@ impl Runtime {
             window_title: self.title_of(&prompt.window_id),
             request: prompt.prompt.clone(),
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
+            mode: (!prompt.by_person).then_some(Mode::Ask),
+            foreign: prompt.foreign.clone(),
             ..Run::default()
         });
         self.version += 1;
@@ -137,6 +141,11 @@ impl Runtime {
             answer = run.reply.clone();
         });
         self.store_run(id);
+        // A helper gives its answer to the run that it helps.
+        if let Some(parent) = self.harness.run(id).and_then(|run| run.parent.clone()) {
+            let sources = self.harness.foreign_of(id);
+            self.learn(&parent, sources);
+        }
         self.scheduled_task_ended(scheduled, outcome.clone(), answer);
         let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
         if let Some(build) = of_build.map(String::from) {
@@ -152,6 +161,8 @@ impl Runtime {
         }
         let message = Message::new(Actor::System, window_id, DONE, payload);
         if self.app(&message.window_id).is_some() {
+            let sources = self.harness.foreign_of(id);
+            self.mark_window(&message.window_id, &sources);
             self.enqueue(message, Origin::PartOf(None));
         }
     }

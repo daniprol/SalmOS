@@ -72,9 +72,15 @@ impl Stage<'_> {
 pub fn set_clock(sandbox: &Sandbox, clock: &Clock) -> Result<(), OsError> {
     let clock = clock.clone();
     let now = sandbox.lua().create_function(move |_, ()| Ok(clock.get() / 1000));
+    // An error gets the line that called, and not one of these.
     let code = "local now, date, time = ..., os.date, os.time
-                function os.time(at) return at and time(at) or now() end
-                function os.date(format, at) return date(format, at or now()) end";
+                local function try(f, ...)
+                  local ok, result = pcall(f, ...)
+                  if not ok then error(result, 3) end
+                  return result
+                end
+                function os.time(at) local t = at and try(time, at) or now() return t end
+                function os.date(format, at) local d = try(date, format, at or now()) return d end";
     sandbox.run("clock", code, now.map_err(readable)?)
 }
 
