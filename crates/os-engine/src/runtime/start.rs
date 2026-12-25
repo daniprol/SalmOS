@@ -81,6 +81,7 @@ impl Runtime {
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,
+            shown_second: 0,
             agents: config.agents,
             theme: String::new(),
             settings: Settings::default(),

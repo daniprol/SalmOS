@@ -3,6 +3,8 @@
 
 mod view;
 
+pub(super) use view::{money, short};
+
 use os_core::{App, AppState, Capability, Command, Message, OsError, Period, SystemInfo, UiNode};
 use serde::Serialize;
 use serde_json::{Value, json};

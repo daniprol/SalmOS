@@ -8,6 +8,7 @@ use os_core::{
 use serde_json::json;
 
 use super::AgentPrompt;
+use crate::apps::AGENTS_ID;
 use crate::compare::has_text;
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::is_from_person;
@@ -15,8 +16,6 @@ use crate::runtime::{Origin, Runtime};
 
 /// How many requests the box remembers.
 const MAX_RUNS: usize = 20;
-/// The registry id of the app that shows the agents.
-const AGENTS_ID: &str = "agents";
 /// Tells an app what became of its question.
 const DONE: &str = "agent_done";
 
@@ -46,9 +45,7 @@ impl Runtime {
 
     /// For the app that shows the agents, while somebody looks at it.
     pub(crate) fn runs_in_detail(&self) -> Vec<Run> {
-        let mut windows = self.windows.iter().filter(|window| !window.place.minimized);
-        let is_shown = windows.any(|window| window.app_id == AGENTS_ID && window.source.is_none());
-        if is_shown { self.agent_status().runs } else { Vec::new() }
+        if self.is_on_screen(AGENTS_ID) { self.agent_status().runs } else { Vec::new() }
     }
 
     /// Whether going back to `from` takes back what the agent did, and nothing that a person did.
