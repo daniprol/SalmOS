@@ -1,6 +1,6 @@
 //! Checkboxes, radio buttons, sliders and progress bars.
 
-use vello_cpu::kurbo::BezPath;
+use crate::icons::path;
 
 use super::*;
 use crate::canvas::*;
@@ -35,7 +35,7 @@ impl Ui<'_> {
             }
             return;
         }
-        let p = BezPath::from_svg("M.24 .52L.43 .70L.77 .31").unwrap();
+        let p = path("M.24 .52L.43 .70L.77 .31");
         let w = match self.t.family {
             Family::Xp => 2.4,
             Family::Pop | Family::Manga | Family::Contrast => 2.8,

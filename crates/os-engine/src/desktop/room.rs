@@ -16,6 +16,8 @@ const LETTER: i32 = 8;
 const LARGE_LETTER: i32 = 12;
 /// A list or a page scrolls. With less than this nobody can read it.
 const LEAST_PAGE: i32 = 96;
+/// Larger than any screen. Agents can send any number, and sums of these stay small enough.
+const MOST: i32 = 4000;
 
 /// The least width and height that show all of a window.
 pub fn room_for(view: &UiNode) -> (i32, i32) {
@@ -38,13 +40,17 @@ pub fn is_tall(node: &UiNode) -> bool {
     }
 }
 
+fn space(gap: Option<u16>) -> i32 {
+    gap.map_or(GAP, |gap| i32::from(gap).min(MOST))
+}
+
 /// Without texts that can go on in a second line.
 fn width(node: &UiNode) -> i32 {
     let letters = |text: &str| text.chars().count() as i32 * LETTER;
     let widest = |children: &[UiNode]| children.iter().map(width).max().unwrap_or(0);
-    match node {
+    let width = match node {
         UiNode::Row { gap, children } => {
-            let gaps = (children.len() as i32 - 1).max(0) * gap.map_or(GAP, i32::from);
+            let gaps = (children.len() as i32 - 1).max(0) * space(*gap);
             children.iter().map(width).sum::<i32>() + gaps
         }
         UiNode::Column { children, .. } => widest(children),
@@ -54,8 +60,8 @@ fn width(node: &UiNode) -> i32 {
             widest(children).max(labels)
         }
         UiNode::Grid { cols, gap, children } => {
-            let cols = i32::from(*cols);
-            cols * (widest(children) + gap.map_or(GAP, i32::from))
+            let cols = usize::from(*cols).min(children.len()) as i32;
+            cols * (widest(children) + space(*gap))
         }
         UiNode::Button { label, icon, .. } if icon.is_some() => letters(label) + CONTROL + GAP,
         UiNode::Button { label, .. } => (letters(label) + CONTROL).max(CONTROL * 2),
@@ -69,20 +75,21 @@ fn width(node: &UiNode) -> i32 {
         }
         UiNode::Text { content, .. } => letters(content).min(LETTER * 10),
         UiNode::Input { .. } | UiNode::Slider { .. } | UiNode::Progress { .. } => 120,
-        UiNode::BitmapBox { w, .. } => *w as i32,
+        UiNode::BitmapBox { w, .. } => (*w).min(MOST as u32) as i32,
         UiNode::Icon { .. } => 80,
         UiNode::Preview { .. } => 130,
         _ => 0,
-    }
+    };
+    width.min(MOST)
 }
 
 fn height(node: &UiNode, room: i32) -> i32 {
-    match node {
+    let height = match node {
         UiNode::Row { children, .. } => {
             // The texts in a row share what the other widgets leave.
             children.iter().map(|child| height(child, room)).max().unwrap_or(0)
         }
-        UiNode::Column { gap, children } => stack(children, room, gap.map_or(GAP, i32::from)),
+        UiNode::Column { gap, children } => stack(children, room, space(*gap)),
         UiNode::Group { label, children } => {
             let title = if label.is_empty() { 0 } else { LINE };
             title + GAP * 2 + stack(children, room - EDGE * 2, GAP)
@@ -90,7 +97,7 @@ fn height(node: &UiNode, room: i32) -> i32 {
         UiNode::Tabs { children, .. } => CONTROL + GAP + stack(children, room - EDGE, GAP),
         UiNode::Grid { cols, gap, children } => {
             let cols = usize::from(*cols).max(1);
-            let gap = gap.map_or(GAP, i32::from);
+            let gap = space(*gap);
             let cell_w = room / cols as i32 - gap;
             let row = |cells: &[UiNode]| {
                 cells.iter().map(|cell| height(cell, cell_w)).max().unwrap_or(0) + gap
@@ -111,7 +118,7 @@ fn height(node: &UiNode, room: i32) -> i32 {
             (all / room.max(1) + 1) * CONTROL
         }
         UiNode::Radio { options, .. } => options.len() as i32 * 28,
-        UiNode::BitmapBox { h, .. } => *h as i32,
+        UiNode::BitmapBox { h, .. } => (*h).min(MOST as u32) as i32,
         UiNode::Icon { .. } => 72,
         UiNode::Preview { .. } => 100,
         UiNode::Progress { .. } => GAP,
@@ -119,7 +126,8 @@ fn height(node: &UiNode, room: i32) -> i32 {
         UiNode::Input { rows, .. } if *rows > 1 => LEAST_PAGE,
         _ if is_tall(node) => LEAST_PAGE,
         _ => CONTROL,
-    }
+    };
+    height.min(MOST)
 }
 
 fn stack(children: &[UiNode], room: i32, gap: i32) -> i32 {
@@ -149,5 +157,19 @@ mod tests {
         let (w, _) =
             room_for(&view(json!([{ "type": "row", "children": [button, button, button] }])));
         assert_eq!(w, 3 * (11 * LETTER + CONTROL) + 2 * GAP + 2 * EDGE);
+    }
+    #[test]
+    fn numbers_that_no_app_needs_do_no_harm() {
+        let picture = json!({ "type": "bitmap_box", "w": u32::MAX, "h": u32::MAX, "pixels": [] });
+        let cells = vec![picture; 50];
+        let children = json!([
+            { "type": "grid", "cols": u16::MAX, "gap": u16::MAX, "children": cells },
+            { "type": "grid", "cols": 0, "gap": u16::MAX, "children": cells },
+            { "type": "row", "gap": u16::MAX, "children": cells },
+            { "type": "column", "gap": u16::MAX, "children": cells }
+        ]);
+        let view = json!({ "type": "window", "title": "", "w": i32::MAX, "children": children });
+        let (w, h) = room_for(&serde_json::from_value(view).unwrap());
+        assert!(w > 0 && h > 0);
     }
 }

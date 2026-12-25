@@ -130,8 +130,7 @@ impl Windows {
     }
 
     /// Opens a window in front, in the size that the app asks for, or larger when its content needs
-    /// more. `was_used` says which ids
-    /// belong to earlier windows that undo can bring back.
+    /// more. `was_used` says which ids belong to earlier windows that undo can bring back.
     pub fn open(
         &mut self,
         app_id: &str,

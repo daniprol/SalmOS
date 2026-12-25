@@ -1,6 +1,6 @@
 //! Text fields, the caret, selects and scrollbars.
 
-use vello_cpu::kurbo::BezPath;
+use crate::icons::path;
 
 use super::*;
 use crate::canvas::*;
@@ -81,7 +81,7 @@ impl Ui<'_> {
                 2 => "M1.500 -3.500L-2 0L1.500 3.500",
                 _ => "M-1.500 -3.500L2 0L-1.500 3.500",
             };
-            return self.c.stroke(&BezPath::from_svg(d).unwrap(), cx, cy, 1., 1.9, ink);
+            return self.c.stroke(&path(d), cx, cy, 1., 1.9, ink);
         }
         let (cx, cy) = ((r.x + r.w / 2.).floor(), (r.y + r.h / 2.).floor());
         for i in 0..4 {
