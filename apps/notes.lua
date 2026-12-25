@@ -14,8 +14,9 @@ app = {
   icon = "notes",
   -- The most this app may ever do. Patches can't add to it.
   capabilities = { "fs_read", "fs_write", "fs_delete", "ask_agent" },
-  -- Messages that no widget sends, so that agents know about them.
-  messages = { "open_file" },
+  -- Messages that no widget sends. An app that lists `files_changed` gets it when it opens and
+  -- whenever anybody changes a file.
+  messages = { "files_changed", "open_file" },
 }
 
 function init()
@@ -33,7 +34,7 @@ function update(m, msg)
     -- The notes folder may not exist yet, so look for it first.
     return m, { cmd.list_dir(".") }
   elseif msg.type == "dir_listed" then
-    return m, { show_folder(m, msg) }
+    return m, show_folder(m, msg)
 
   elseif msg.type == "title" then
     m.title, m.changed = msg.value, true
@@ -73,17 +74,22 @@ function clear(m)
   m.path, m.title, m.body, m.changed = "", "", "", false
 end
 
--- Takes in a folder listing. Returns the next command, if one is needed.
+-- Takes in the listing of the workspace or of the notes folder. Returns the next commands.
 function show_folder(m, msg)
-  local in_notes = msg.path == "notes"
-  if in_notes then m.files = {} end
+  local folder = msg.path == "." and "" or msg.path .. "/"
+  local commands = {}
+  m.files = {}
   for _, entry in ipairs(msg.entries) do
-    if in_notes and not entry.is_dir then
+    local path = folder .. entry.name
+    if path == "notes" and entry.is_dir then
+      table.insert(commands, cmd.list_dir("notes"))
+    elseif folder == "notes/" and not entry.is_dir then
       table.insert(m.files, entry.name)
-    elseif not in_notes and entry.is_dir and entry.name == "notes" then
-      return cmd.list_dir("notes")
     end
+    -- Somebody else may have changed the open file. What the person wrote is never replaced.
+    if path == m.path and not m.changed then table.insert(commands, cmd.read_file(path)) end
   end
+  return commands
 end
 
 function save_changes(m)
