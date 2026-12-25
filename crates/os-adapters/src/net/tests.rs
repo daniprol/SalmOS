@@ -1,20 +1,25 @@
-//! A host and its clients together, over a real connection on this computer.
+//! A host and its clients together, over a real connection on this computer: every rule once with
+//! WebSocket and once with QUIC.
 //!
 //! Tests wait for the `on_wake` callbacks, never for time to pass.
 
-use std::net::TcpStream;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use os_core::{
-    Actor, Desktop, Message, NetPacket, OsError, PatchOp, TextAlign, TextStyle, Transport, UiNode,
+    Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, TextAlign, TextStyle, Transport,
+    UiNode,
 };
 use serde_json::json;
 
-use super::{DesktopServer, LocalChannelTransport, RemoteDesktop, Wake, WebSocketTransport};
+use super::wire::{self, Ended};
+use super::{DesktopServer, Link, LocalChannelTransport, NetworkTransport, RemoteDesktop, Wake};
 
 const VIEWER: &str = "viewer-token";
 const EDITOR: &str = "editor-token";
+
+/// A free port of this computer, with each protocol.
+const BOTH: [&str; 2] = ["127.0.0.1:0", "quic://127.0.0.1:0"];
 
 fn desktop(text: &str) -> Desktop {
     let content =
@@ -58,16 +63,21 @@ struct Host {
 }
 
 impl Host {
-    fn start() -> Self {
-        let server = DesktopServer::start("127.0.0.1:0", VIEWER, EDITOR).unwrap();
+    fn start(address: &str) -> Self {
+        // Only shown when the test fails.
+        println!("sharing on {address}");
+        let server = DesktopServer::start(address, VIEWER, EDITOR).unwrap();
         let (wake, signal) = wake_signal();
         server.on_wake(wake);
         Host { server, signal }
     }
 
-    fn connect(&self, name: &str, token: &str) -> (WebSocketTransport, Receiver<()>) {
-        let url = format!("ws://{}", self.server.address());
-        let transport = WebSocketTransport::connect(&url, name, token).unwrap();
+    fn link(&self, token: &str) -> Link {
+        Link { token: token.into(), ..self.server.link(Role::Viewer) }
+    }
+
+    fn connect(&self, name: &str, token: &str) -> (NetworkTransport, Receiver<()>) {
+        let transport = NetworkTransport::connect(&self.link(token), name).unwrap();
         let (wake, signal) = wake_signal();
         transport.on_wake(wake);
         (transport, signal)
@@ -112,7 +122,7 @@ impl Guest {
 }
 
 /// Waits until the host closes the connection, and returns the reason.
-fn wait_for_goodbye(transport: &mut WebSocketTransport, signal: &Receiver<()>) -> String {
+fn wait_for_goodbye(transport: &mut NetworkTransport, signal: &Receiver<()>) -> String {
     let mut reason = String::new();
     wait_until(signal, || match transport.try_recv() {
         Ok(packet) => {
@@ -129,183 +139,211 @@ fn wait_for_goodbye(transport: &mut WebSocketTransport, signal: &Receiver<()>) -
 
 #[test]
 fn an_editor_sees_the_desktop_and_uses_it() {
-    let mut host = Host::start();
-    host.server.publish(&desktop("one")).unwrap();
-    let mut guest = host.join("ana", EDITOR);
-    assert_eq!(guest.remote.desktop(), &desktop("one"));
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.server.publish(&desktop("one")).unwrap();
+        let mut guest = host.join("ana", EDITOR);
+        assert_eq!(guest.remote.desktop(), &desktop("one"));
 
-    host.server.publish(&desktop("two")).unwrap();
-    guest.wait_for(|remote| remote.desktop() == &desktop("two"));
+        host.server.publish(&desktop("two")).unwrap();
+        guest.wait_for(|remote| remote.desktop() == &desktop("two"));
 
-    // The client claims to be the person at the host. The host knows better.
-    guest.remote.send(click("save")).unwrap();
-    let expected = Message { actor: Actor::Remote("ana".into()), ..click("save") };
-    assert_eq!(host.next_messages(), [expected]);
+        // The client claims to be the person at the host. The host knows better.
+        guest.remote.send(click("save")).unwrap();
+        let expected = Message { actor: Actor::Remote("ana".into()), ..click("save") };
+        assert_eq!(host.next_messages(), [expected]);
+    }
 }
 
 #[test]
 fn publishing_sends_a_patch_only_when_something_changed() {
-    let mut host = Host::start();
-    host.server.publish(&desktop("one")).unwrap();
-    let (mut transport, signal) = host.connect("ana", VIEWER);
-    transport.send(&NetPacket::Subscribe).unwrap();
-    let mut next = || {
-        let mut packet = None;
-        wait_until(&signal, || {
-            packet = transport.try_recv().unwrap();
-            packet.is_some()
-        });
-        packet.unwrap()
-    };
-    assert_eq!(next(), NetPacket::Snapshot { version: 1, desktop: desktop("one").into() });
-    host.server.publish(&desktop("one")).unwrap();
-    host.server.publish(&desktop("two")).unwrap();
-    let path = "/windows/0/children/0/content".into();
-    let ops = vec![PatchOp::Set { path, value: json!("two") }];
-    assert_eq!(next(), NetPacket::Patch { version: 2, ops });
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.server.publish(&desktop("one")).unwrap();
+        let (mut transport, signal) = host.connect("ana", VIEWER);
+        transport.send(&NetPacket::Subscribe).unwrap();
+        let mut next = || {
+            let mut packet = None;
+            wait_until(&signal, || {
+                packet = transport.try_recv().unwrap();
+                packet.is_some()
+            });
+            packet.unwrap()
+        };
+        assert_eq!(next(), NetPacket::Snapshot { version: 1, desktop: desktop("one").into() });
+        host.server.publish(&desktop("one")).unwrap();
+        host.server.publish(&desktop("two")).unwrap();
+        let path = "/windows/0/children/0/content".into();
+        let ops = vec![PatchOp::Set { path, value: json!("two") }];
+        assert_eq!(next(), NetPacket::Patch { version: 2, ops });
+    }
 }
 
 #[test]
 fn messages_that_are_not_allowed_never_arrive() {
-    let mut host = Host::start();
-    let mut viewer = host.join("vic", VIEWER);
-    viewer.remote.send(click("save")).unwrap();
-    viewer.remote.send(click("os.permit")).unwrap();
-    // The host handles packets in order. When it knows the place, it has seen the messages.
-    host.server.publish(&desktop("one")).unwrap();
-    viewer.remote.look_at(Some("notes".into())).unwrap();
-    host.wait_for_person("vic", Some("notes"));
-    assert_eq!(host.server.poll(), []);
+    for address in BOTH {
+        let mut host = Host::start(address);
+        let mut viewer = host.join("vic", VIEWER);
+        viewer.remote.send(click("save")).unwrap();
+        viewer.remote.send(click("os.permit")).unwrap();
+        // The host handles packets in order. When it knows the place, it has seen the messages.
+        host.server.publish(&desktop("one")).unwrap();
+        viewer.remote.look_at(Some("notes".into())).unwrap();
+        host.wait_for_person("vic", Some("notes"));
+        assert_eq!(host.server.poll(), []);
 
-    let mut editor = host.join("eve", EDITOR);
-    for msg_type in ["os.permit", "os.deny", "os.accept_ghost", "save"] {
-        editor.remote.send(click(msg_type)).unwrap();
+        let mut editor = host.join("eve", EDITOR);
+        for msg_type in ["os.permit", "os.deny", "os.accept_ghost", "save"] {
+            editor.remote.send(click(msg_type)).unwrap();
+        }
+        let arrived = host.next_messages();
+        assert_eq!(arrived.len(), 1);
+        assert_eq!(arrived[0].msg_type, "save");
     }
-    let arrived = host.next_messages();
-    assert_eq!(arrived.len(), 1);
-    assert_eq!(arrived[0].msg_type, "save");
 }
 
 #[test]
 fn a_wrong_token_closes_the_connection() {
-    let host = Host::start();
-    let (mut transport, signal) = host.connect("eve", "editor-tokem");
-    let reason = wait_for_goodbye(&mut transport, &signal);
-    assert!(reason.contains("wrong token"), "{reason}");
-    assert!(host.server.people().is_empty());
+    for address in BOTH {
+        let host = Host::start(address);
+        let (mut transport, signal) = host.connect("eve", "editor-tokem");
+        let reason = wait_for_goodbye(&mut transport, &signal);
+        assert!(reason.contains("wrong token"), "{reason}");
+        assert!(host.server.people().is_empty());
+    }
 }
 
 #[test]
 fn hello_must_come_first() {
-    let host = Host::start();
-    let url = format!("ws://{}", host.server.address());
-    let stream = TcpStream::connect(host.server.address()).unwrap();
-    let (mut socket, _) = tokio_tungstenite::tungstenite::client(url, stream).unwrap();
-    let subscribe = serde_json::to_string(&NetPacket::Subscribe).unwrap();
-    socket.send(subscribe.into()).unwrap();
-    assert!(socket.read().unwrap().is_close());
+    for address in BOTH {
+        let host = Host::start(address);
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let link = host.link(EDITOR);
+            let (mut sender, mut receiver) = wire::connect(&link, 1_000).await.ok().unwrap();
+            let subscribe = serde_json::to_string(&NetPacket::Subscribe).unwrap();
+            sender.send(subscribe.into()).await.unwrap();
+            let Err(Ended::Closed(reason)) = receiver.next().await else { panic!("still open") };
+            assert_eq!(reason, "the first packet must be HELLO");
+        });
+    }
 }
 
 #[test]
 fn packets_that_are_too_large_end_the_connection() {
-    let mut host = Host::start();
-    let (mut transport, signal) = host.connect("ana", EDITOR);
-    let message = Message { payload: json!("x".repeat(2_000_000)), ..click("save") };
-    transport.send(&NetPacket::Dispatch { message }).unwrap();
-    wait_for_goodbye(&mut transport, &signal);
-    assert_eq!(host.server.poll(), []);
+    for address in BOTH {
+        let mut host = Host::start(address);
+        let (mut transport, signal) = host.connect("ana", EDITOR);
+        let message = Message { payload: json!("x".repeat(2_000_000)), ..click("save") };
+        transport.send(&NetPacket::Dispatch { message }).unwrap();
+        wait_for_goodbye(&mut transport, &signal);
+        assert_eq!(host.server.poll(), []);
+    }
 }
 
 #[test]
 fn guests_see_a_question_without_the_id_that_an_answer_needs() {
-    let mut host = Host::start();
-    let question = |id: &str| UiNode::Permission {
-        id: id.into(),
-        actor: "agent:salmos".into(),
-        action: "The agent wants to delete a.txt".into(),
-        detail: String::new(),
-        lasting: String::new(),
-    };
-    host.server.publish(&Desktop { permission: Some(question("7")), ..desktop("one") }).unwrap();
-    let guest = host.join("ana", EDITOR);
-    assert_eq!(guest.remote.desktop().permission, Some(question("")));
+    for address in BOTH {
+        let mut host = Host::start(address);
+        let question = |id: &str| UiNode::Permission {
+            id: id.into(),
+            actor: "agent:salmos".into(),
+            action: "The agent wants to delete a.txt".into(),
+            detail: String::new(),
+            lasting: String::new(),
+        };
+        host.server
+            .publish(&Desktop { permission: Some(question("7")), ..desktop("one") })
+            .unwrap();
+        let guest = host.join("ana", EDITOR);
+        assert_eq!(guest.remote.desktop().permission, Some(question("")));
+    }
 }
 
 #[test]
 fn people_see_where_the_others_look() {
-    let mut host = Host::start();
-    host.server.publish(&desktop("one")).unwrap();
-    let mut first = host.join("ana", VIEWER);
-    let mut second = host.join("ana", EDITOR);
-    first.remote.look_at(Some("notes".into())).unwrap();
-    second.wait_for(|remote| remote.people().get("ana") == Some(&Some("notes".into())));
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.server.publish(&desktop("one")).unwrap();
+        let mut first = host.join("ana", VIEWER);
+        let mut second = host.join("ana", EDITOR);
+        first.remote.look_at(Some("notes".into())).unwrap();
+        second.wait_for(|remote| remote.people().get("ana") == Some(&Some("notes".into())));
 
-    // The second Ana got another name, and somebody who comes later knows where she is.
-    second.remote.look_at(Some("notes".into())).unwrap();
-    host.wait_for_person("ana 2", Some("notes"));
-    let mut late = host.join("late", VIEWER);
-    late.wait_for(|remote| remote.people().len() == 2);
+        // The second Ana got another name, and somebody who comes later knows where she is.
+        second.remote.look_at(Some("notes".into())).unwrap();
+        host.wait_for_person("ana 2", Some("notes"));
+        let mut late = host.join("late", VIEWER);
+        late.wait_for(|remote| remote.people().len() == 2);
 
-    // A window that doesn't exist counts as nowhere.
-    first.remote.look_at(Some("nonsense".into())).unwrap();
-    host.wait_for_person("ana", None);
-    late.wait_for(|remote| !remote.people().contains_key("ana"));
+        // A window that doesn't exist counts as nowhere.
+        first.remote.look_at(Some("nonsense".into())).unwrap();
+        host.wait_for_person("ana", None);
+        late.wait_for(|remote| !remote.people().contains_key("ana"));
+    }
 }
 
 #[test]
 fn a_client_that_leaves_is_forgotten() {
-    let mut host = Host::start();
-    host.server.publish(&desktop("one")).unwrap();
-    let mut stays = host.join("ana", VIEWER);
-    let leaves = host.join("bob", VIEWER);
-    assert_eq!(host.server.people().len(), 2);
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.server.publish(&desktop("one")).unwrap();
+        let mut stays = host.join("ana", VIEWER);
+        let leaves = host.join("bob", VIEWER);
+        assert_eq!(host.server.people().len(), 2);
 
-    drop(leaves);
-    wait_until(&host.signal, || !host.server.people().contains_key("bob"));
-    host.server.publish(&desktop("two")).unwrap();
-    stays.wait_for(|remote| remote.desktop() == &desktop("two"));
+        drop(leaves);
+        wait_until(&host.signal, || !host.server.people().contains_key("bob"));
+        host.server.publish(&desktop("two")).unwrap();
+        stays.wait_for(|remote| remote.desktop() == &desktop("two"));
+    }
 }
 
 #[test]
 fn clients_notice_when_sharing_stops_and_the_port_is_free_again() {
-    let host = Host::start();
-    let address = host.server.address().to_string();
-    let mut guest = host.join("ana", VIEWER);
-    drop(host);
-    wait_until(&guest.signal, || guest.remote.poll().is_err());
-    DesktopServer::start(&address, VIEWER, EDITOR).unwrap();
+    for address in BOTH {
+        let host = Host::start(address);
+        let scheme = if address.starts_with("quic") { "quic://" } else { "" };
+        let same_port = format!("{scheme}{}", host.server.address());
+        let mut guest = host.join("ana", VIEWER);
+        drop(host);
+        wait_until(&guest.signal, || guest.remote.poll().is_err());
+        DesktopServer::start(&same_port, VIEWER, EDITOR).unwrap();
+    }
 }
 
 #[test]
 fn a_client_that_falls_behind_gets_a_new_snapshot() {
-    let mut host = Host::start();
-    let (mut transport, signal) = host.connect("slow", VIEWER);
-    transport.send(&NetPacket::Subscribe).unwrap();
-    // Far more than the queues and the network buffers hold, while the client reads nothing.
-    let last = 600;
-    for number in 1..=last {
-        host.server.publish(&desktop(&format!("{number}{}", "x".repeat(50_000)))).unwrap();
-    }
-
-    let mut version = 0;
-    let mut snapshots = 0;
-    wait_until(&signal, || {
-        while let Some(packet) = transport.try_recv().unwrap() {
-            match packet {
-                NetPacket::Snapshot { version: new, .. } => {
-                    snapshots += 1;
-                    version = new;
-                }
-                NetPacket::Patch { version: new, .. } => {
-                    assert_eq!(new, version + 1);
-                    version = new;
-                }
-                other => panic!("unexpected {other:?}"),
-            }
+    for address in BOTH {
+        let mut host = Host::start(address);
+        let (mut transport, signal) = host.connect("slow", VIEWER);
+        transport.send(&NetPacket::Subscribe).unwrap();
+        // Far more than the queues and the network buffers hold, while the client reads nothing.
+        let last = 600;
+        for number in 1..=last {
+            host.server.publish(&desktop(&format!("{number}{}", "x".repeat(50_000)))).unwrap();
         }
-        version == last
-    });
-    assert!(snapshots >= 2, "the client was never behind");
+
+        let mut version = 0;
+        let mut snapshots = 0;
+        wait_until(&signal, || {
+            while let Some(packet) = transport.try_recv().unwrap() {
+                match packet {
+                    NetPacket::Snapshot { version: new, .. } => {
+                        snapshots += 1;
+                        version = new;
+                    }
+                    NetPacket::Patch { version: new, .. } => {
+                        assert_eq!(new, version + 1);
+                        version = new;
+                    }
+                    other => panic!("unexpected {other:?}"),
+                }
+            }
+            version == last
+        });
+        assert!(snapshots >= 2, "the client was never behind");
+    }
 }
 
 #[test]
@@ -343,5 +381,17 @@ fn a_missed_patch_leads_to_a_new_snapshot() {
 fn sharing_needs_two_different_tokens() {
     for (viewer, editor) in [("", "b"), ("a", ""), ("same", "same")] {
         assert!(DesktopServer::start("127.0.0.1:0", viewer, editor).is_err());
+    }
+}
+
+#[test]
+fn a_client_that_leaves_at_once_still_gets_its_last_message_through() {
+    for address in BOTH {
+        let mut host = Host::start(address);
+        let (mut transport, _) = host.connect("ana", EDITOR);
+        transport.send(&NetPacket::Dispatch { message: click("save") }).unwrap();
+        drop(transport);
+        assert_eq!(host.next_messages()[0].msg_type, "save");
+        wait_until(&host.signal, || host.server.people().is_empty());
     }
 }
