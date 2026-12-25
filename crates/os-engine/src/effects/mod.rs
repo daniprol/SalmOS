@@ -318,8 +318,17 @@ impl Runtime {
                 }
                 self.finish(*request, result);
             }
-            JobResult::Answer { task_id, answer } => self.take_answer(&task_id, answer),
-            JobResult::Decision { window_id, decision } => self.take_decision(&window_id, decision),
+            JobResult::Answer { task_id, window_id, answer, usage } => {
+                self.note_costs(&window_id, Some(&task_id), usage);
+                self.take_answer(&task_id, answer);
+            }
+            JobResult::Decision { window_id, decision, usage } => {
+                self.note_costs(&window_id, None, usage);
+                self.take_decision(&window_id, decision);
+            }
+            JobResult::Secret { name, is_there, result } => {
+                self.secret_kept(name, is_there, result);
+            }
         }
     }
 

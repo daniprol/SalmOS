@@ -1,65 +1,22 @@
 //! The memory of the OS in one SQLite file: the event bus, the undo history, the journal of the
-//! agents, the timers and the settings. It behaves exactly like `os_core::InMemoryEventStore`,
+//! agents, the timers, the calls to language models and the settings. It behaves exactly like `os_core::InMemoryEventStore`,
 //! but everything is still there after a restart.
 //!
 //! JSON values are stored as text, so that you can read the file with any SQLite program.
 
 use std::path::Path;
 
-use os_core::{Actor, Change, EventRecord, EventStore, JournalStep, Message, OsError, Timer};
-use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
-use serde::de::DeserializeOwned;
+use os_core::{
+    Actor, Change, EventRecord, EventStore, JournalStep, LlmCall, Message, OsError, Timer,
+};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
 
-/// Goes up by one whenever `SCHEMA` changes. SQLite keeps it in the file as `user_version`.
-const SCHEMA_VERSION: i64 = 2;
+mod rows;
+mod schema;
 
-const SCHEMA: &str = "
-CREATE TABLE events (
-    seq       INTEGER PRIMARY KEY,
-    at_ms     INTEGER NOT NULL,
-    actor     TEXT NOT NULL,
-    window_id TEXT NOT NULL,
-    msg_type  TEXT NOT NULL,
-    payload   TEXT NOT NULL
-);
-CREATE TABLE changes (
-    position  INTEGER PRIMARY KEY, -- grows by 1. The first ones are gone in a long history
-    seq       INTEGER NOT NULL,
-    at_ms     INTEGER NOT NULL,
-    actor     TEXT NOT NULL,
-    window_id TEXT NOT NULL,
-    label     TEXT NOT NULL,
-    kind      TEXT NOT NULL
-);
-CREATE TABLE agent_steps (
-    task_id TEXT NOT NULL,
-    step    INTEGER NOT NULL,
-    call    TEXT NOT NULL,
-    result  TEXT, -- NULL until the call finished
-    PRIMARY KEY (task_id, step)
-);
-CREATE TABLE timers (
-    id        INTEGER PRIMARY KEY AUTOINCREMENT, -- never used twice
-    due_ms    INTEGER NOT NULL,
-    actor     TEXT NOT NULL,
-    window_id TEXT NOT NULL,
-    msg_type  TEXT NOT NULL,
-    payload   TEXT NOT NULL
-);
-CREATE INDEX timers_by_due ON timers (due_ms);
-CREATE TABLE settings (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-";
-
-/// From version 1, where only the label said who did something, and only when it was not the person.
-const FROM_VERSION_1: &str = "
-ALTER TABLE changes ADD COLUMN actor TEXT NOT NULL DEFAULT 'human';
-UPDATE changes SET actor = 'agent:salmos' WHERE label LIKE '%the agent%';
-";
+use rows::{journal_step, json, llm_call, message, number, timer, to_integer, word};
+use schema::create_schema;
 
 /// An [`EventStore`] in a SQLite file.
 #[derive(Debug)]
@@ -110,30 +67,6 @@ impl SqliteEventStore {
         statement.execute(params).map_err(store_error)?;
         Ok(())
     }
-}
-
-/// Creates the tables in a new file, and brings an older one up to date. Leaves a file from a newer SalmOS untouched.
-fn create_schema(db: &mut Connection) -> Result<(), OsError> {
-    let transaction =
-        db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(store_error)?;
-    let version: i64 = transaction
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .map_err(store_error)?;
-    match version {
-        SCHEMA_VERSION => {}
-        0 | 1 => {
-            let change = if version == 0 { SCHEMA } else { FROM_VERSION_1 };
-            transaction.execute_batch(change).map_err(store_error)?;
-            transaction.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(store_error)?;
-        }
-        _ => {
-            return Err(OsError::Store(format!(
-                "this file was made by a newer SalmOS (its schema is {version}, and this \
-                 version understands {SCHEMA_VERSION}). Please update SalmOS"
-            )));
-        }
-    }
-    transaction.commit().map_err(store_error)
 }
 
 impl EventStore for SqliteEventStore {
@@ -291,6 +224,42 @@ impl EventStore for SqliteEventStore {
         self.write("DELETE FROM timers WHERE window_id = ?1", [window_id])
     }
 
+    fn add_llm_call(&mut self, call: &LlmCall) -> Result<(), OsError> {
+        let usage = &call.usage;
+        self.write(
+            "INSERT INTO llm_calls (at_ms, window_id, task_id, tier, provider, model, input_tokens,
+                cached_tokens, cache_write_tokens, output_tokens, cost_usd, first_token_ms,
+                latency_ms, status)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            params![
+                to_integer(call.at_ms),
+                call.window_id,
+                call.task_id,
+                word(&usage.tier)?,
+                usage.provider,
+                usage.model,
+                to_integer(usage.input_tokens),
+                to_integer(usage.cached_tokens),
+                to_integer(usage.cache_write_tokens),
+                to_integer(usage.output_tokens),
+                usage.cost_usd,
+                usage.first_token_ms.map(to_integer),
+                to_integer(usage.latency_ms),
+                word(&usage.status)?
+            ],
+        )
+    }
+
+    fn llm_calls_since(&self, at_ms: u64) -> Result<Vec<LlmCall>, OsError> {
+        self.read(
+            "SELECT at_ms, window_id, task_id, tier, provider, model, input_tokens, cached_tokens,
+                cache_write_tokens, output_tokens, cost_usd, first_token_ms, latency_ms, status
+             FROM llm_calls WHERE at_ms >= ?1 ORDER BY at_ms, id",
+            [to_integer(at_ms)],
+            llm_call,
+        )
+    }
+
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
         self.write(
             "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
@@ -304,47 +273,6 @@ impl EventStore for SqliteEventStore {
             .optional()
             .map_err(store_error)
     }
-}
-
-/// SQLite integers are signed. A time too large for them means "never", and stays so.
-fn to_integer(number: u64) -> i64 {
-    i64::try_from(number).unwrap_or(i64::MAX)
-}
-
-fn number(row: &Row, column: usize) -> rusqlite::Result<u64> {
-    row.get::<_, i64>(column).map(|number| number as u64)
-}
-
-/// Reads a message from four columns: actor, window id, message type and payload.
-fn message(row: &Row, first_column: usize) -> rusqlite::Result<Message> {
-    let actor: String = row.get(first_column)?;
-    Ok(Message {
-        actor: actor.into(),
-        window_id: row.get(first_column + 1)?,
-        msg_type: row.get(first_column + 2)?,
-        payload: json(row, first_column + 3)?,
-    })
-}
-
-fn timer(row: &Row) -> rusqlite::Result<Timer> {
-    Ok(Timer { id: number(row, 0)?, due_ms: number(row, 1)?, message: message(row, 2)? })
-}
-
-fn journal_step(row: &Row) -> rusqlite::Result<JournalStep> {
-    let finished = row.get_ref(3)?.data_type() != Type::Null;
-    Ok(JournalStep {
-        task_id: row.get(0)?,
-        step: row.get(1)?,
-        call: json(row, 2)?,
-        result: if finished { Some(json(row, 3)?) } else { None },
-    })
-}
-
-fn json<T: DeserializeOwned>(row: &Row, column: usize) -> rusqlite::Result<T> {
-    let text = row.get_ref(column)?.as_str()?;
-    serde_json::from_str(text).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(error))
-    })
 }
 
 fn store_error(error: rusqlite::Error) -> OsError {

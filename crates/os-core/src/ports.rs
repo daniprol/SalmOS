@@ -9,6 +9,7 @@ use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
 use crate::ui::Desktop;
+use crate::usage::{LlmCall, Usage};
 
 /// Shows the desktop: on a screen, or as text for tests and agents.
 pub trait Renderer {
@@ -47,6 +48,10 @@ pub trait EventStore {
     fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError>;
     fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError>;
 
+    fn add_llm_call(&mut self, call: &LlmCall) -> Result<(), OsError>;
+    /// The calls to language models at or after this moment, oldest first.
+    fn llm_calls_since(&self, at_ms: u64) -> Result<Vec<LlmCall>, OsError>;
+
     /// Small named values, such as the open windows and the chosen theme.
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError>;
     fn value(&self, key: &str) -> Result<Option<Value>, OsError>;
@@ -57,6 +62,11 @@ pub trait Brain: Send {
     /// `state` is `{ model, messages }`: the window's model and the message types it understands.
     fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision;
     fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError>;
+    /// What the calls since the last time cost, also the ones that failed. Brains that cost
+    /// nothing have nothing to say.
+    fn take_usage(&mut self) -> Vec<Usage> {
+        Vec::new()
+    }
     /// Who answers, such as the name of a model. It stands in the middle of a sentence.
     fn name(&self) -> String {
         "an agent".into()

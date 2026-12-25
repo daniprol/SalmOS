@@ -186,6 +186,11 @@ pub enum UiNode {
         /// `Normal` or `Heading`.
         #[serde(default)]
         style: TextStyle,
+        /// For a key: shows stars, and sends the text only when Enter is pressed. Only the OS can
+        /// receive it, with the id `os.secret:<name>`. See [`crate::Secrets`]. Lua has no word for
+        /// it.
+        #[serde(default)]
+        secret: bool,
     },
     /// A command line with its output above it. It fills its window.
     ///
@@ -480,6 +485,7 @@ impl UiNode {
             rows: 1,
             plain: false,
             style: TextStyle::Normal,
+            secret: false,
         }
     }
 

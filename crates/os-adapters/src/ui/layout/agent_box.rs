@@ -220,6 +220,7 @@ fn ask_rows(
         rows: lines as u16,
         plain: true,
         style: TextStyle::Normal,
+        secret: false,
     };
     rows.put(input, Rect::new(0, rows.y, text_w, h));
     rows.y += h;

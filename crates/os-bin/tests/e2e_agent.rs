@@ -70,6 +70,7 @@ impl Desk {
             brain: Some(Box::new(brain)),
             ambient: true,
             browser: None,
+            secrets: None,
         })
         .unwrap();
         Desk { os, now, folder }

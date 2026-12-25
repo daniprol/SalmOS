@@ -174,7 +174,7 @@ impl Question {
             }
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
-            Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
+            Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
                     let what = format!("close {}", title(windows, id));
@@ -182,6 +182,7 @@ impl Question {
                 }
                 "os.undo" => ("undo the last change".into(), String::new()),
                 "os.stop" => ("stop the running command".into(), String::new()),
+                "os.setting" => ("change a setting".into(), payload.to_string()),
                 "os.redo" => ("redo what was undone".into(), String::new()),
                 _ => ("go to another moment in the history".into(), String::new()),
             },

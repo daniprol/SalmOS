@@ -58,6 +58,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         brain,
         ambient: false,
         browser: None,
+        secrets: None,
     })
     .unwrap();
     Desk { os, now, home }

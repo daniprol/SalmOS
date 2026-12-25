@@ -6,6 +6,7 @@ use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
 use crate::ports::EventStore;
+use crate::usage::LlmCall;
 
 /// An [`EventStore`] that forgets everything when the program ends. For tests and demos.
 #[derive(Debug, Default)]
@@ -15,6 +16,7 @@ pub struct InMemoryEventStore {
     steps: BTreeMap<(String, u32), JournalStep>,
     timers: Vec<Timer>,
     next_timer_id: u64,
+    llm_calls: Vec<LlmCall>,
     values: BTreeMap<String, Value>,
 }
 
@@ -88,6 +90,15 @@ impl EventStore for InMemoryEventStore {
     fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError> {
         self.timers.retain(|timer| timer.message.window_id != window_id);
         Ok(())
+    }
+
+    fn add_llm_call(&mut self, call: &LlmCall) -> Result<(), OsError> {
+        self.llm_calls.push(call.clone());
+        Ok(())
+    }
+
+    fn llm_calls_since(&self, at_ms: u64) -> Result<Vec<LlmCall>, OsError> {
+        Ok(self.llm_calls.iter().filter(|call| call.at_ms >= at_ms).cloned().collect())
     }
 
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
