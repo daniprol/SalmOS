@@ -15,7 +15,7 @@ use std::time::UNIX_EPOCH;
 use os_core::{ChangeKind, Command, OsError};
 use serde_json::{Value, json};
 
-use super::safe_write;
+use super::{safe_write, text_file};
 use crate::lua::local_times;
 
 pub(super) const TRASH: &str = ".trash";
@@ -107,6 +107,7 @@ impl Workspace {
     /// Writes a file and creates its folders. Returns the change, unless nothing changed.
     pub fn write(&self, path: &str, content: &str) -> Result<Option<ChangeKind>, OsError> {
         let before = self.current_text(path)?;
+        let content = &*text_file::with_plain_ends(content);
         if before.as_deref() == Some(content) {
             return Ok(None);
         }
@@ -191,7 +192,9 @@ impl Workspace {
         if let Some(folder) = full.parent() {
             fs::create_dir_all(folder).map_err(|error| file_error("write", &path, error))?;
         }
-        safe_write::write(&full, content).map_err(|error| file_error("write", &path, error))?;
+        let old = fs::read(&full).unwrap_or_default();
+        let content = text_file::in_the_style_of(&old, content);
+        safe_write::write(&full, &content).map_err(|error| file_error("write", &path, error))?;
         Ok(made_folder.map(names::with_slashes))
     }
 
@@ -247,9 +250,8 @@ impl Workspace {
             return Err(OsError::File(format!("`{path}` is larger than 1 MB")));
         }
         let bytes = fs::read(&full).map_err(|error| file_error("read", &path, error))?;
-        let text = String::from_utf8(bytes)
-            .map_err(|_| OsError::File(format!("`{path}` is not a text file")))?;
-        Ok(Some(text))
+        let text = text_file::read(bytes);
+        text.map(Some).ok_or_else(|| OsError::File(format!("`{path}` is not a text file")))
     }
 
     fn deletable(&self, path: &str) -> Result<PathBuf, OsError> {

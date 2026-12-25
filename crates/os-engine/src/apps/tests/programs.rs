@@ -64,7 +64,11 @@ fn terminal() -> Desk {
 #[test]
 fn a_program_talks_with_the_person() {
     let mut desk = terminal();
-    desk.start("printf 'Name: '; read name; echo \"Hi $name\"", "Name:");
+    let command = by_system(
+        "printf 'Name: '; read name; echo \"Hi $name\"",
+        "$name = Read-Host 'Name'; echo \"Hi $name\"",
+    );
+    desk.start(command, "Name:");
     let shown = desk.terminal_shown();
     assert_eq!((shown.program, shown.cursor), (true, Some(Cursor { line: 1, letter: 6 })));
     desk.type_text("Ana\n");
@@ -86,7 +90,11 @@ fn colors_are_kept_after_the_program_and_a_new_start() {
 #[test]
 fn an_editor_has_the_whole_window_and_gives_it_back() {
     let mut desk = terminal();
-    let editor = "printf '\\033[?1049h\\033[2J\\033[Hediting'; read _; printf '\\033[?1049l'";
+    let editor = by_system(
+        "printf '\\033[?1049h\\033[2J\\033[Hediting'; read _; printf '\\033[?1049l'",
+        "$e = [char]27; Write-Host -NoNewline \"$e[?1049h$e[2J$e[Hediting\"
+         $null = [Console]::ReadLine(); Write-Host -NoNewline \"$e[?1049l\"",
+    );
     desk.start("echo before", "before");
     assert!(desk.os.run_until_idle(LONG));
     let size = json!({ "value": editor, "submit": true, "cols": 40, "rows": 6 });
@@ -103,7 +111,10 @@ fn an_editor_has_the_whole_window_and_gives_it_back() {
 #[test]
 fn what_the_person_types_into_a_program_is_not_remembered() {
     let mut desk = terminal();
-    let ask = "stty -echo; echo Password:; read secret; stty echo; echo ${#secret} letters";
+    let ask = by_system(
+        "stty -echo; echo Password:; read secret; stty echo; echo ${#secret} letters",
+        "echo Password:; $secret = Read-Host -AsSecureString; echo \"$($secret.Length) letters\"",
+    );
     desk.start(ask, "Password:");
     desk.type_text("hunter2\n");
     assert!(desk.os.run_until_idle(LONG));
@@ -117,7 +128,11 @@ fn what_the_person_types_into_a_program_is_not_remembered() {
 #[test]
 fn nobody_else_can_type_into_a_program() {
     let mut desk = terminal();
-    desk.start("echo ready; read answer; echo \"got $answer\"", "ready");
+    let command = by_system(
+        "echo ready; read answer; echo \"got $answer\"",
+        "echo ready; $answer = Read-Host; echo \"got $answer\"",
+    );
+    desk.start(command, "ready");
     for other in [Actor::Remote("ana".into()), Actor::Agent("salmos".into()), Actor::System] {
         let error = desk.type_as(other, json!({ "text": "evil\n" })).unwrap_err();
         assert!(error.contains("only the person at this computer"), "{error}");
@@ -138,11 +153,9 @@ fn nobody_else_can_type_into_a_program() {
 fn closing_the_window_or_salmos_stops_the_program_and_its_children() {
     for quits in [false, true] {
         let mut desk = terminal();
-        // The child has the same open file. The lock is free as soon as nobody has it.
-        let program = "mkfifo pipe; (sleep 1000 > pipe) & echo ready; wait";
-        desk.start(program, "ready");
-        let pipe = desk.home.path().join("pipe");
-        let mut end = std::fs::File::open(pipe).unwrap();
+        let sleeper = Sleeper::new(desk.home.path());
+        desk.start(&sleeper.command, "ready");
+        let connection = sleeper.connect();
         let home = if quits {
             let Desk { os, home, .. } = desk;
             drop(os);
@@ -153,8 +166,7 @@ fn closing_the_window_or_salmos_stops_the_program_and_its_children() {
                 .unwrap();
             desk.home
         };
-        // Reading ends when the last writer is gone.
-        std::io::Read::read_to_end(&mut end, &mut Vec::new()).unwrap();
+        wait_for_the_end(connection);
         drop(home);
     }
 }

@@ -13,6 +13,9 @@ mod programs;
 mod reach;
 mod safe_write;
 mod shell;
+#[cfg(test)]
+pub(crate) mod test_shell;
+mod text_file;
 mod web;
 mod workspace;
 

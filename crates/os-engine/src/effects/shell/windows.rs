@@ -43,9 +43,10 @@ pub const ENVIRONMENT: &[&str] = &[
 ];
 /// No black window appears for a command without a terminal.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-/// Runs before the command. Without it the output has the old letters of the country.
-const SETUP: &str =
-    "[Console]::OutputEncoding = $OutputEncoding = New-Object Text.UTF8Encoding $false";
+/// Runs before the command. Without it the output has the old letters of the country, and `>` makes
+/// files that only Windows can read.
+const SETUP: &str = "[Console]::OutputEncoding = $OutputEncoding = New-Object Text.UTF8Encoding $false; \
+     $PSDefaultParameterValues['*:Encoding'] = 'utf8'";
 /// Runs after it. PowerShell itself doesn't pass on the code of a program.
 const END: &str =
     "if ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }";
@@ -161,15 +162,22 @@ impl Terminal {
         shell.cwd(folder);
         shell.env_clear();
         environment().for_each(|(name, value)| shell.env(name, value));
-        let child = pair.slave.spawn_command(shell).map_err(io::Error::other)?;
-        let process = child.as_raw_handle().ok_or_else(|| io::Error::other("it ended at once"))?;
-        let family = Family::with(process)?;
-        let output = pair.master.try_clone_reader().map_err(io::Error::other)?;
-        let keyboard = pair.master.take_writer().map_err(io::Error::other)?;
+        let mut child = pair.slave.spawn_command(shell).map_err(io::Error::other)?;
+        let (family, output, keyboard) =
+            connect(&*child, &*pair.master).inspect_err(|_| drop(child.kill()))?;
         let console: Console = Arc::new(Mutex::new(Some(pair.master)));
         let size = Resizer(console.clone());
         Ok(Terminal { family, output, keyboard, size, program: Program { child, console } })
     }
+}
+
+type Connected = (Family, Box<dyn Read + Send>, Box<dyn Write + Send>);
+
+fn connect(child: &dyn portable_pty::Child, console: &dyn MasterPty) -> io::Result<Connected> {
+    let process = child.as_raw_handle().ok_or_else(|| io::Error::other("it ended at once"))?;
+    let output = console.try_clone_reader().map_err(io::Error::other)?;
+    let keyboard = console.take_writer().map_err(io::Error::other)?;
+    Ok((Family::with(process)?, output, keyboard))
 }
 
 fn size(cols: u16, rows: u16) -> PtySize {

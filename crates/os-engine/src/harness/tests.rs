@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::MockBrain;
 use super::brains::Seen;
+use crate::effects::test_shell::{self, by_system};
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
@@ -33,6 +34,11 @@ fn patch(window_id: &str, lua: &str) -> ToolCall {
 
 fn send(window_id: &str, msg_type: &str, payload: Value) -> ToolCall {
     ToolCall::SendMessage { window_id: window_id.into(), msg_type: msg_type.into(), payload }
+}
+
+/// A command that writes a file.
+fn writes(text: &str, path: &str) -> ToolCall {
+    shell(&test_shell::writes(text, path))
 }
 
 fn shell(command: &str) -> ToolCall {
