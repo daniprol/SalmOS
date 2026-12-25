@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::mode::Mode;
+
 /// Tier 2, intuition: what a small, fast model says about an event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "decision", rename_all = "SCREAMING_SNAKE_CASE")]
@@ -40,6 +42,9 @@ pub struct AgentRequest {
     /// Nobody typed this just now: it is a task for this time, and nobody may be there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub background: bool,
+    /// What will wait for the person's yes.
+    #[serde(default)]
+    pub mode: Mode,
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,

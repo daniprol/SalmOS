@@ -185,7 +185,8 @@ impl Question {
             None => format!("{}?", capitalized(&what)),
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
-        UiNode::Permission { id, actor, action, detail, lasting: lasting.into(), diff }
+        let (lasting, because) = (lasting.into(), String::new());
+        UiNode::Permission { id, actor, action, because, detail, lasting, diff }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.

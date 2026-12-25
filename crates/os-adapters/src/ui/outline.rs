@@ -196,12 +196,16 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             let fix = if *fix { " fix" } else { "" };
             format!("terminal #{id} {}{state}{fix}", quote(format!("{prompt} {value}").trim_end()))
         }
-        UiNode::Permission { id, action, detail, diff, .. } => {
+        UiNode::Permission { id, action, because, detail, diff, .. } => {
             let diff = match diff.is_empty() {
                 true => String::new(),
                 false => format!(" diff {}", lines_changed(diff)),
             };
-            format!("permission #{id} {} {}{diff}", quote(action), quote(detail))
+            let because = match because.as_str() {
+                "" => String::new(),
+                because => format!(" because {}", quote(because)),
+            };
+            format!("permission #{id} {} {}{because}{diff}", quote(action), quote(detail))
         }
     };
     Some(line)

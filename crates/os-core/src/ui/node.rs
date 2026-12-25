@@ -142,6 +142,7 @@ mod tests {
             id: "p".into(),
             actor: "human".into(),
             action: "Delete".into(),
+            because: String::new(),
             detail: String::new(),
             lasting: String::new(),
             diff: Vec::new(),
