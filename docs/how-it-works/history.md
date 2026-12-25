@@ -9,6 +9,7 @@ in whichever window.
 - Changes to the code of an app, made by an agent.
 - Files that were written, renamed or deleted.
 - Files in the workspace that a command of the agent changed.
+- What you save, tag, import or remove in the [app drawer](../apps/drawer.md).
 - Windows that were closed. Undo opens them again with everything in them: unsaved text, changes by
   the agent, and also a whole app that the agent made.
 - What an agent arranged on the desktop: a window that it opened, moved, resized or hid, and a new
@@ -37,6 +38,9 @@ something new, the undone steps are gone.
 Only you can end them. While you look at the past, a clock goes on ticking without a step in the
 history, and an agent that wants to change something is refused and told why. If you want its help
 from there, ask it: a new request is a new start.
+
+The search in the toolbar shows only the steps with your words. ++ctrl+k++ finds steps too, and opens
+History with the one that you choose.
 
 The two arrows in the taskbar undo and redo one step. Rest the mouse on one to read which step that is.
 

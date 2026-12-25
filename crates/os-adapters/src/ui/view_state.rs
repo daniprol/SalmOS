@@ -4,12 +4,16 @@
 
 use std::collections::HashMap;
 
+use os_core::Found;
 use os_look::widgets::Act;
 
 use super::rect::Rect;
 
 /// The widget id of the input in the agent box.
 pub const BOX_INPUT: &str = "box.input";
+
+/// How many results the agent box shows.
+pub const MAX_FOUND: usize = 6;
 
 /// The window id of the agent box and of the Ask button, and of messages to the whole desktop.
 /// The box is not in the tree, because every screen has its own.
@@ -114,6 +118,12 @@ pub struct BoxState {
     pub is_pointing: bool,
     /// The id of the exchange whose answer is showing.
     pub answer: Option<String>,
+    /// This screen can search. A guest's can't: the files are on another computer.
+    pub can_search: bool,
+    /// What the search found for the draft, best first, at most [`MAX_FOUND`].
+    pub found: Vec<Found>,
+    /// The result that Enter opens. `None` means that Enter asks the agent.
+    pub picked: Option<usize>,
 }
 
 impl ViewState {

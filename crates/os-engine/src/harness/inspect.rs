@@ -110,7 +110,7 @@ impl Runtime {
         json!({
             "windows": windows.collect::<Vec<_>>(),
             "free_space": self.windows.area(),
-            "apps": system.apps.iter().map(|app| &app.id).collect::<Vec<_>>(),
+            "apps": self.app_ids(),
             "theme": system.theme,
             "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
             "scheduled": system.schedule,

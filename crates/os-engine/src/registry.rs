@@ -32,6 +32,10 @@ impl Registry {
         }
     }
 
+    pub fn has(&self, id: &str) -> bool {
+        self.entries.iter().any(|entry| entry.info.id == id)
+    }
+
     /// Starts the app called `id`.
     pub fn open(&self, id: &str) -> Result<Box<dyn App>, OsError> {
         let entry = self.entries.iter().find(|entry| entry.info.id == id);
