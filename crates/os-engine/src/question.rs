@@ -177,6 +177,7 @@ impl Question {
                     (what, "Undo opens it again, with everything in it.".into())
                 }
                 "os.undo" => ("undo the last change".into(), String::new()),
+                "os.stop" => ("stop the running command".into(), String::new()),
                 "os.redo" => ("redo what was undone".into(), String::new()),
                 _ => ("go to another moment in the history".into(), String::new()),
             },

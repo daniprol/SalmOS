@@ -24,11 +24,6 @@ pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
     UiNode::Scroll { id: id.into(), follow: false, children }
 }
 
-/// Shows its end first, for output that grows.
-pub fn log(id: &str, children: Vec<UiNode>) -> UiNode {
-    UiNode::Scroll { id: id.into(), follow: true, children }
-}
-
 pub fn tabs(labels: &[&str], selected_index: usize, children: Vec<UiNode>) -> UiNode {
     let labels = labels.iter().map(|label| label.to_string()).collect();
     UiNode::Tabs { id: "tab".into(), labels, selected_index, children }

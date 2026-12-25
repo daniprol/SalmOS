@@ -128,7 +128,9 @@ define_widget("Input", "input", { "id", "value" }, { id = text },
   { value = text, placeholder = text, rows = position,
     plain = flag, style = one_of { "normal", "heading" } }) -- `plain` has no box
 define_widget("Terminal", "terminal", { "id" }, { id = text },
-  { lines = check.list, prompt = text, value = text, busy = flag }) -- fills a `flush` window
+  { lines = check.list, prompt = text, value = text, busy = flag,
+    fix = flag }) -- fills a `flush` window. A line is `{ text = "a", style = "output" }`, or the
+-- style "command", "error" or "dim". Only the OS sets `fix`
 define_widget("Checkbox", "checkbox", { "id", "label" }, { id = text, label = text },
   { checked = flag, done_style = flag }) -- `done_style` strikes a finished task through
 define_widget("Slider", "slider", { "id", "value" }, { id = text, value = number },

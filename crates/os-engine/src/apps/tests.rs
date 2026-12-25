@@ -1,6 +1,8 @@
 //! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
 //! would: only through widgets that are on the screen.
 
+mod terminal;
+
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -129,12 +131,6 @@ impl Desk {
         assert!(self.os.run_until_idle(Duration::from_secs(20)));
     }
 
-    /// Everything in a window as text, to look for words.
-    #[track_caller]
-    fn text(&mut self, window: &str) -> String {
-        serde_json::to_string(&self.window(window)).unwrap()
-    }
-
     #[track_caller]
     fn window(&mut self, id: &str) -> UiNode {
         let Desktop { bar, windows, .. } = self.os.desktop();
@@ -235,101 +231,6 @@ fn files_shows_no_error_for_pictures_and_survives_a_lost_folder() {
     desk.open("terminal");
     desk.run("true");
     assert_eq!(desk.items("files", "pick"), ["photo.png"]);
-}
-
-#[test]
-fn the_terminal_runs_commands_and_offers_to_fix_failures() {
-    let mut desk = desk(&[]);
-    desk.open("terminal");
-    desk.write("terminal", "line", "echo h");
-    desk.run("echo hi");
-    assert!(desk.text("terminal").contains(r"$ echo hi\nhi"));
-    assert_eq!(desk.model("terminal")["draft"], "");
-
-    desk.run("echo oops >&2; exit 3");
-    assert!(desk.window("terminal").find("os.dismiss_error").is_some());
-    assert!(desk.text("terminal").contains("`echo oops >&2; exit 3` failed with code 3…"));
-    let error = desk.os.windows.get("terminal").unwrap().error.clone();
-    assert_eq!(error.unwrap(), "`echo oops >&2; exit 3` failed with code 3\noops", "for the agent");
-
-    desk.choose("terminal", "recent", "echo hi");
-    assert_eq!(desk.model("terminal")["draft"], "echo hi");
-    desk.click("terminal", "run");
-    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
-    assert!(
-        desk.window("terminal").find("os.dismiss_error").is_none(),
-        "a good command clears the error"
-    );
-}
-
-#[test]
-fn the_terminal_shows_that_a_command_is_running() {
-    let mut desk = desk(&[]);
-    desk.open("terminal");
-    desk.act("terminal", "line", Interaction::Submit("true".into()));
-    assert!(desk.text("terminal").contains("Running true"));
-    desk.act("terminal", "line", Interaction::Submit("echo two".into()));
-    assert_eq!(desk.model("terminal")["draft"], "echo two", "the second command has to wait");
-    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
-    desk.click("terminal", "run");
-    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
-    assert!(desk.text("terminal").contains(r"$ echo two\ntwo"));
-}
-
-#[test]
-fn cd_stays_inside_the_workspace() {
-    let mut desk = desk(&[("it's here/a.txt", "a")]);
-    desk.open("terminal");
-    desk.run("cd \"it's here\"");
-    desk.run("ls");
-    assert!(desk.text("terminal").contains(r"it's here $ ls\na.txt"));
-    for refused in ["cd ../..", "cd /etc", "cd missing"] {
-        desk.run(refused);
-        assert_eq!(desk.model("terminal")["folder"], "it's here");
-        assert!(desk.window("terminal").find("os.dismiss_error").is_some(), "{refused}");
-    }
-    desk.run("cd");
-    assert!(desk.window("terminal").find("os.dismiss_error").is_none());
-    assert_eq!(desk.model("terminal")["folder"], ".");
-}
-
-#[test]
-fn an_agent_needs_permission_in_the_terminal() {
-    let mut desk = desk(&[]);
-    desk.open("terminal");
-    let agent = Actor::Agent("claude".into());
-    let payload = json!({ "value": "touch made" });
-    desk.os.dispatch(Message::new(agent, "terminal", "run", payload)).unwrap();
-    desk.answer("os.deny");
-    assert_eq!(desk.model("terminal")["running"], Value::Null);
-    assert_eq!(desk.file("made"), None);
-}
-
-#[test]
-fn a_press_on_run_is_no_consent_to_the_words_of_others() {
-    let mut desk = desk(&[]);
-    desk.open("terminal");
-    desk.run("echo mine");
-    let (agent, guest) = (Actor::Agent("claude".into()), Actor::Remote("ana".into()));
-    for other in [agent, guest] {
-        let send = |desk: &mut Desk, msg_type: &str, payload: Value| {
-            desk.os.dispatch(Message::new(other.clone(), "terminal", msg_type, payload)).unwrap();
-        };
-        send(&mut desk, "line", json!({ "value": "touch made" }));
-        desk.click("terminal", "run");
-        desk.answer("os.deny");
-        send(&mut desk, "run", json!({ "value": "touch made" }));
-        assert!(desk.os.desktop().permission.is_none(), "after a no it can't ask again");
-        assert_eq!(desk.items("terminal", "recent"), ["echo mine"]);
-
-        send(&mut desk, "recent", json!({ "index": 0 }));
-        desk.click("terminal", "run");
-        desk.answer("os.deny");
-    }
-    assert_eq!(desk.file("made"), None);
-    desk.choose("terminal", "recent", "echo mine");
-    desk.click("terminal", "run");
-    assert!(desk.os.desktop().permission.is_none(), "these are the person's own words");
 }
 
 #[test]

@@ -24,7 +24,7 @@ You get one request at a time, with the live state of one window (or of the whol
 | Widget | Payload |
 | :-- | :-- |
 | button | `{}` |
-| input | `{ "value": "new text" }`, with `"submit": true` to press Enter |
+| input, terminal | `{ "value": "new text" }`, with `"submit": true` to press Enter |
 | checkbox | `{ "checked": true }` |
 | slider | `{ "value": 40 }` |
 | list, table, menu, select, radio, tabs | `{ "index": 0 }`, with `"open": true` for a double click |

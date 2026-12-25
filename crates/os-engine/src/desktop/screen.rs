@@ -1,6 +1,7 @@
 //! Builds the [`Desktop`] that people see and agents read: every app's view, plus the parts
 //! that only the OS adds.
 
+use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
     Actor, ButtonKind, Capability, Command, Desktop, IconName, OsError, SystemInfo, TextStyle,
     UiNode, WindowInfo,
@@ -172,13 +173,13 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
     *id = window.id.clone();
     (*x, *y, *w, *h) = (window.rect.x, window.rect.y, window.rect.w, window.rect.h);
 
-    // A terminal shows its errors itself.
     let mut terminals = children.iter_mut().filter_map(|child| match child {
-        UiNode::Terminal { fix, .. } => Some(fix),
+        UiNode::Terminal { lines, fix, .. } => Some((lines, fix)),
         _ => None,
     });
-    if let Some(fix) = terminals.next() {
+    if let Some((lines, fix)) = terminals.next() {
         *fix = window.error.is_some() && has_agent;
+        lines.extend(window.error.as_deref().and_then(|error| missing_line(lines, error)));
     } else if let Some(error) = &window.error {
         let mut line = vec![error_text(first_line(error))];
         if has_agent {
@@ -191,6 +192,17 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         children.push(UiNode::button("os.accept_ghost", &hint.label, ButtonKind::Ghost));
     }
     view
+}
+
+/// A terminal shows its errors in its output. The app has written most of them there already: then
+/// its last line is a part of the error. The others get a line from the OS.
+fn missing_line(lines: &[TerminalLine], error: &str) -> Option<TerminalLine> {
+    let is_told = lines.last().is_some_and(|line| {
+        !matches!(line.style, LineStyle::Output | LineStyle::Command)
+            && !line.text.is_empty()
+            && error.contains(&line.text)
+    });
+    (!is_told).then(|| TerminalLine { text: first_line(error), style: LineStyle::Error })
 }
 
 /// The start of an error. The agent gets all of it, and with it the output of a program that the

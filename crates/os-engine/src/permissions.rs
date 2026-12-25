@@ -67,7 +67,7 @@ pub fn check(attempt: &Attempt) -> Verdict {
         {
             let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
             match msg_type.as_str() {
-                "os.undo" | "os.redo" | "os.travel" => Verdict::Ask,
+                "os.undo" | "os.redo" | "os.travel" | "os.stop" => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -100,7 +100,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
-        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" => is_from_person(actor),
+        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),
         _ => true,
     }
 }
@@ -289,10 +289,18 @@ mod tests {
     }
 
     #[test]
+    fn only_people_stop_a_running_command() {
+        assert!(may_send(&Actor::Human, "os.stop"));
+        assert!(may_send(&Actor::Remote("dani".into()), "os.stop"));
+        assert!(!may_send(&agent(), "os.stop"));
+    }
+
+    #[test]
     fn code_of_an_agent_and_apps_by_themselves_ask_before_they_disturb_other_work() {
         for (command, verdict) in [
             (send(Some("desktop"), "os.undo"), Verdict::Ask),
             (send(None, "os.travel"), Verdict::Ask),
+            (send(None, "os.stop"), Verdict::Ask),
             (send(Some("todo"), "os.close"), Verdict::Ask),
             (send(Some("notes"), "os.close"), Verdict::Allow),
             (send(Some("desktop"), "os.theme"), Verdict::Allow),
