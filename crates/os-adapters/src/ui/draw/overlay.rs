@@ -5,6 +5,7 @@ use os_core::UiNode;
 use os_core::theme::Bevel;
 
 use super::shapes::raised;
+use super::smooth::hover_patch;
 use crate::ui::canvas::Canvas;
 use crate::ui::canvas::color::Fill;
 use crate::ui::font::LETTER;
@@ -80,8 +81,13 @@ fn smooth_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
         let mut color = colors.menu_text;
         if popup.highlighted == Some(index) {
             let row = Rect::new(x + 3, y, w - 6, h);
-            canvas.round(row, i32::from(theme.radius.min(5)), colors.select);
-            color = colors.select_text;
+            let radius = i32::from(theme.radius.min(5));
+            if popup.is_pointed {
+                hover_patch(canvas, row, radius as f32, colors.select);
+            } else {
+                canvas.round(row, radius, colors.select);
+                color = colors.select_text;
+            }
         }
         let text_y = y + centered(h, LETTER);
         canvas.text(x + 9, text_y, &item.label, theme.body_font.into(), color);

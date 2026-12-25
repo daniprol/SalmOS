@@ -1,12 +1,14 @@
 //! Uses the built-in apps and the Lua apps together in the real runtime, the way a person
 //! would: only through widgets that are on the screen.
 
+mod notes;
+
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use os_core::{Actor, Desktop, InMemoryEventStore, Interaction, Message, UiNode};
+use os_core::{Actor, Desktop, IconName, InMemoryEventStore, Interaction, Message, UiNode};
 use serde_json::{Value, json};
 
 use super::add_built_in;
@@ -76,6 +78,12 @@ impl Desk {
     #[track_caller]
     fn write(&mut self, window: &str, widget: &str, text: &str) {
         self.act(window, widget, Interaction::Type(text.into()));
+    }
+
+    /// Lets time go by, and what waited for it happen.
+    fn pause(&mut self, ms: u64) {
+        self.now.set(self.now.get() + ms);
+        self.os.tick();
     }
 
     #[track_caller]
@@ -164,16 +172,34 @@ fn a_file_opens_in_notes_and_an_edit_can_be_undone() {
     assert_eq!(desk.model("notes")["body"], "one");
 
     desk.write("notes", "body", "two");
-    desk.click("notes", "save");
+    desk.pause(1000);
     assert_eq!(desk.file("docs/plan.txt").unwrap(), "two");
     assert_eq!(desk.model("files")["preview"], "two", "the preview follows the file");
 
     desk.os("os.undo", json!({}));
     assert_eq!(desk.file("docs/plan.txt").unwrap(), "one");
     assert_eq!(desk.model("files")["preview"], "one");
-    assert_eq!(desk.model("notes")["body"], "two", "the text itself is not lost");
-    desk.os("os.undo", json!({}));
-    assert_eq!(desk.model("notes")["body"], "one");
+    assert_eq!(desk.model("notes")["body"], "one", "what is saved is what is on the page");
+}
+
+#[test]
+fn files_shows_the_folder_and_looks_inside_text_files_only() {
+    let mut desk = desk(&[("docs/plan.txt", "one"), ("b.png", "\u{1}"), ("c.txt", "words")]);
+    desk.open("files");
+    assert!(desk.text("files").contains(r#""content":"workspace""#));
+    let has_preview = |desk: &mut Desk| desk.window("files").find("preview").is_some();
+    let Some(UiNode::Table { icons, .. }) = desk.window("files").find("pick").cloned() else {
+        panic!("no table")
+    };
+    assert_eq!(icons, [IconName::Folder, IconName::File, IconName::File]);
+    for (row, is_shown) in [(0, false), (2, true), (1, false)] {
+        desk.act("files", "pick", Interaction::Pick(row));
+        assert_eq!(has_preview(&mut desk), is_shown, "row {row}");
+    }
+    desk.double_click("docs");
+    assert!(desk.text("files").contains(r#""content":"workspace/docs""#));
+    desk.click("files", "up");
+    assert_eq!(desk.items("files", "pick"), ["docs", "b.png", "c.txt"]);
 }
 
 #[test]
@@ -348,7 +374,9 @@ fn notes_and_todo_load_when_they_open_and_follow_their_files() {
     assert_eq!(desk.model("todo")["tasks"], json!([]));
 
     desk.write("notes", "body", "my words");
-    desk.run("echo other > notes/a.txt");
+    std::fs::write(desk.home.path().join("notes/a.txt"), "other").unwrap();
+    desk.os.announce_changed_files();
+    desk.os.settle().unwrap();
     assert_eq!(desk.model("notes")["body"], "my words", "unsaved text is never replaced");
 }
 

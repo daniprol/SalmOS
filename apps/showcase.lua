@@ -19,12 +19,16 @@ function init()
     color = 1,
     fruit = 1,
     row = 2,
+    file = 1,
+    task = true,
+    line = "",
   }
 end
 
 sizes = { "Small", "Medium", "Large" }
 colors = { "Red", "Green", "Blue" }
 fruits = { "Apple", "Banana", "Cherry", "Fig", "Grape", "Kiwi", "Lemon", "Mango" }
+files = { { "photos", "Folder" }, { "budget.csv", "12 KB" }, { "ideas.txt", "2 KB" } }
 people = { { "Ada", "1815" }, { "Grace", "1906" }, { "Alan", "1912" } }
 
 function update(m, msg)
@@ -39,9 +43,12 @@ function update(m, msg)
   elseif msg.type == "color" then m.color = msg.index
   elseif msg.type == "fruit" then m.fruit = msg.index
   elseif msg.type == "row" then m.row = msg.index
+  elseif msg.type == "file" then m.file = msg.index
+  elseif msg.type == "task" then m.task = msg.checked
+  elseif msg.type == "line" then m.line = msg.submit and "" or msg.value
   elseif msg.type == "dialog" then m.asking = true
   elseif msg.type == "cancel" then m.asking = false
-  elseif msg.type == "reset" or msg.type == "file" and msg.index == 4 then return init()
+  elseif msg.type == "reset" or msg.type == "menu" and msg.index == 4 then return init()
   end
   return m
 end
@@ -54,15 +61,17 @@ function describe(msg)
   return text
 end
 
-tabs = { "Buttons", "Fields", "Lists", "Text", "Pictures" }
+tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures" }
 
 function view(m)
   if m.asking then return dialog() end
-  local pages = { buttons_page, fields_page, lists_page, text_page, pictures_page }
+  local pages = {
+    buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
+  }
   return Window("Showcase", {
     w = 360, h = 330,
     Row { -- a row that starts with a menu is a menu bar
-      Menu { id = "file", label = "File", items = { "New", "Open", "-", "Reset" } },
+      Menu { id = "menu", label = "File", items = { "New", "Open", "-", "Reset" } },
       Menu { id = "help", label = "Help", items = { "About" } },
     },
     Tabs { id = "tab", labels = tabs, selected_index = m.tab, pages[m.tab](m) },
@@ -89,28 +98,44 @@ function buttons_page(m)
     Row {
       Button { id = "press:normal", label = "Normal" },
       Button { id = "press:primary", label = "Primary", kind = "primary" },
+      Button { id = "press:accent", label = "Accent", kind = "accent" },
       Button { id = "press:off", label = "Disabled", disabled = true },
     },
     Row {
       Button { id = "press:ghost", label = "Suggestion", ghost = true },
       Button { id = "press:fix", label = "Fix", kind = "fix" },
+      Button { id = "press:plain", label = "Plain", kind = "plain" },
+    },
+    Row { -- a button with only an icon needs a tip. The quiet one shows when the mouse is here
+      gap = 2,
+      Button { id = "press:plus", icon = "plus", tip = "Add" },
+      Button { id = "press:undo", icon = "undo", tip = "Undo", disabled = true },
+      Button { id = "press:target", icon = "target", tip = "Point", active = true },
+      Text("Icons for toolbars", "dim"),
+      Button { id = "press:close", icon = "close", tip = "Remove", kind = "quiet" },
     },
     Button { id = "dialog", label = "Open a dialog" },
     Separator(),
-    Text("Pressed " .. m.clicks .. " times"),
+    Row {
+      Text("Pressed " .. m.clicks .. " times"),
+      Text { m.clicks % 11 .. " of 10", "dim", align = "right" },
+    },
     Progress { value = m.clicks % 11, max = 10 },
   }
 end
 
 function fields_page(m)
   return {
-    Input { id = "name", value = m.name, placeholder = "Your name" },
+    Input { id = "name", value = m.name, placeholder = "Your name", plain = true,
+      style = "heading" },
     Input { id = "story", value = m.story, rows = 3 },
     Row {
       Checkbox { id = "sound", label = "Sound", checked = m.sound },
       Slider { id = "volume", value = m.volume, step = 5 },
       Text(m.volume .. "%", "dim"),
     },
+    Checkbox { id = "task", label = "A task, struck through when it is done", checked = m.task,
+      done_style = true },
     Row {
       Group("Size", { Radio { id = "size", options = sizes, selected_index = m.size } }),
       Column {
@@ -121,11 +146,16 @@ function fields_page(m)
   }
 end
 
+-- The last column of a table is at the right when it holds numbers, or when the rows have icons.
 function lists_page(m)
   return SplitPane {
-    ratio = 0.4,
+    ratio = 0.35,
     List { id = "fruit", items = fruits, selected_index = m.fruit },
-    Table { id = "row", headers = { "Name", "Born" }, rows = people, selected_index = m.row },
+    Column {
+      Table { id = "row", headers = { "Name", "Born" }, rows = people, selected_index = m.row },
+      Table { id = "file", headers = { "File", "Size" }, rows = files,
+        icons = { "folder", "file", "notes" }, selected_index = m.file },
+    },
   }
 end
 
@@ -139,22 +169,47 @@ function text_page()
       Text(", and goes on after the link in the same line."),
     },
     Text("Dim text for hints", "dim"),
+    Text { "Text at the right", align = "right" },
     Text("Mono text: 0123456789", "mono"),
     Text("Error text", "error"),
   }
 end
 
-function pictures_page()
-  local rows = {}
-  for i, name in ipairs {
-    "folder", "file", "notes", "terminal", "globe", "gear",
-    "trash", "computer", "agent", "info", "warning", "question",
-  } do
-    local row = (i - 1) // 4 + 1
-    rows[row] = rows[row] or {}
-    table.insert(rows[row], Icon { id = "icon:" .. name, name = name, label = name })
+-- A grid has cells of the same size. Keys fill it, pictures keep their size.
+function grids_page(m)
+  local buttons = {}
+  for i, key in ipairs { "7", "8", "9", "+", "4", "5", "6", "-" } do
+    local kind = tonumber(key) and "normal" or "accent"
+    buttons[i] = Button { id = "press:" .. key, label = key, kind = kind }
   end
-  return { Row(rows[1]), Row(rows[2]), Row(rows[3]), gradient(96, 24) }
+  return {
+    Grid { cols = 4, gap = 4, buttons },
+    Grid {
+      cols = 2,
+      Preview { id = "theme:aurora", theme = "aurora", label = "Aurora", selected = true },
+      Preview { id = "theme:win95", theme = "win95", label = "Windows 95" },
+    },
+  }
+end
+
+function terminal_page(m)
+  local lines = {
+    { style = "command", text = "~ $ ls" },
+    { style = "output", text = "notes  todo.txt" },
+    { style = "error", text = "An error" },
+  }
+  return Terminal { id = "line", lines = lines, prompt = "~ $", value = m.line }
+end
+
+function pictures_page()
+  local icons = {}
+  for i, name in ipairs {
+    "folder", "file", "notes", "terminal", "globe", "gear", "trash", "computer",
+    "agent", "info", "warning", "question", "calculator", "todo", "clock",
+  } do
+    icons[i] = Icon { id = "icon:" .. name, name = name, label = name }
+  end
+  return { Grid { cols = 5, icons }, gradient(96, 24) }
 end
 
 -- A picture is a list of numbers, one 0xRRGGBB color per pixel, row by row.

@@ -1,16 +1,14 @@
-//! Files: the workspace as a table, with a look inside the selected file.
+//! Files: the workspace as a table, with a look inside the selected text file.
 //!
 //! The app never touches a file itself. It asks for a listing, and shows it when `dir_listed`
 //! arrives. The OS sends `files_changed` whenever anybody changes a file, so the table is
 //! always up to date.
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode};
+use os_core::{App, AppState, Capability, Command, IconName, Message, OsError, TextStyle, UiNode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::widgets::{
-    button, column, dim, input, main_button, row, scroll, send, shorten, split, text, window,
-};
+use super::widgets::{column, dim, input, page, row, scroll, send, shorten, split, text};
 use super::{FILES_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -243,56 +241,58 @@ impl Model {
     }
 
     fn view(&self) -> UiNode {
-        let title = match self.folder.as_str() {
-            ROOT => "Files".into(),
-            folder => format!("Files: {folder}"),
+        let content = match self.preview() {
+            _ if self.entries.is_empty() => dim("This folder is empty"),
+            Some(preview) => split(0.55, self.table(), preview),
+            None => self.table(),
         };
-        let content = split(0.55, self.table(), self.preview());
-        window(title, 380, 250, vec![self.toolbar(), content])
+        page("Files", 440, 260, vec![self.toolbar(), UiNode::Separator, content])
     }
 
     fn toolbar(&self) -> UiNode {
         if let Some(name) = &self.new_name {
-            let problem = self.problem_with(name.trim());
+            // Enter creates the file.
             let naming = row(vec![
                 input("name", name, "Name of the new file"),
-                main_button("create", "Create", problem.is_none()),
-                button("cancel", "Cancel", true),
+                UiNode::icon_button("cancel", IconName::Close, "Cancel", true),
             ]);
+            let problem = self.problem_with(name.trim()).filter(|_| !name.is_empty());
             return column(std::iter::once(naming).chain(problem.map(dim)).collect());
         }
-        let selected = self.selected_entry();
-        row(vec![
-            button("up", "Up", self.folder != ROOT),
-            button("new_file", "New file", true),
-            button("open", "Open", selected.is_some_and(|entry| entry.is_dir || is_text(entry))),
-            button("delete", "Delete", selected.is_some()),
-        ])
+        let folder = match self.folder.as_str() {
+            ROOT => "workspace".into(),
+            folder => format!("workspace/{folder}"),
+        };
+        let children = vec![
+            UiNode::icon_button("up", IconName::Up, "Up", self.folder != ROOT),
+            text(folder, TextStyle::Normal),
+            UiNode::icon_button("new_file", IconName::Plus, "New file", true),
+            UiNode::icon_button("delete", IconName::Trash, "Delete", self.selected.is_some()),
+        ];
+        UiNode::Row { gap: Some(2), children }
     }
 
     fn table(&self) -> UiNode {
         let selected = self.selected.as_deref();
+        let icon = |entry: &Entry| if entry.is_dir { IconName::Folder } else { IconName::File };
         UiNode::Table {
-            icons: Vec::new(),
             id: "pick".into(),
             headers: vec!["Name".into(), "Size".into()],
             rows: self.entries.iter().map(|e| vec![e.name.clone(), size_text(e)]).collect(),
+            icons: self.entries.iter().map(icon).collect(),
             selected_index: self.entries.iter().position(|e| Some(e.name.as_str()) == selected),
         }
     }
 
-    fn preview(&self) -> UiNode {
-        match (self.selected_entry(), &self.preview) {
-            (None, _) if self.entries.is_empty() => dim("This folder is empty."),
-            (None, _) => dim("Select a file to look inside."),
-            (Some(entry), _) if entry.is_dir => dim("A folder. Open it to see what is inside."),
-            (Some(entry), _) if !is_text(entry) => dim("No preview for this file."),
-            (Some(_), Some(content)) if content.is_empty() => dim("An empty file."),
-            (Some(_), Some(content)) => {
-                scroll("preview", vec![text(content.clone(), TextStyle::Normal)])
-            }
-            (Some(_), None) => dim("Reading..."),
-        }
+    /// The start of the selected file, when it is a text.
+    fn preview(&self) -> Option<UiNode> {
+        let content = self.preview.as_ref()?;
+        let content = if content.is_empty() {
+            dim("An empty file")
+        } else {
+            text(content.clone(), TextStyle::Normal)
+        };
+        Some(scroll("preview", vec![content]))
     }
 }
 

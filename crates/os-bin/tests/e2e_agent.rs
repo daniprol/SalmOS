@@ -43,9 +43,14 @@ struct Desk {
 
 impl Desk {
     fn new(brain: impl Brain + 'static) -> Self {
+        Desk::with_apps("../../apps", brain)
+    }
+
+    /// `apps` is a folder, seen from this crate.
+    fn with_apps(apps: &str, brain: impl Brain + 'static) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let mut registry = Registry::new();
-        let apps_folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
+        let apps_folder = Path::new(env!("CARGO_MANIFEST_DIR")).join(apps);
         let (lua_apps, problems) = lua::find_apps(&apps_folder);
         assert_eq!(problems, []);
         lua_apps.into_iter().for_each(|(info, make)| registry.add(info, make, false));
@@ -68,10 +73,13 @@ impl Desk {
         Desk { os, now, folder }
     }
 
-    /// Haiku answers again what it answered in a live session.
+    /// Haiku answers again what it answered in a live session, about the Notes of that time.
     fn with_haiku(recording: &str) -> Self {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/haiku");
-        Desk::new(ReplayBrain::from_file(&folder.join(recording)).unwrap())
+        Desk::with_apps(
+            "tests/haiku/apps",
+            ReplayBrain::from_file(&folder.join(recording)).unwrap(),
+        )
     }
 
     /// The person does something, and everything that follows from it happens.

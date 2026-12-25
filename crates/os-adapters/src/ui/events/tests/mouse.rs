@@ -142,6 +142,7 @@ fn a_menu_works_with_press_drag_and_release_and_slides_to_the_next() {
     let (x, y) = person.popup_item(1);
     person.moves(x, y);
     assert_eq!(person.view().popup_item, Some(1));
+    assert!(person.see(|_, _, layout| layout.popup.as_ref().unwrap().is_pointed));
     assert_sent(&person.releases_mouse(x, y), &[r#"os_bar theme {"index":1}"#]);
 
     person.clicks("", "theme");
@@ -203,4 +204,31 @@ fn a_double_click_selects_a_word() {
     person.presses(Key::End);
     let sent = person.presses_ctrl(Key::Char('v'));
     assert_sent(&sent, &[r#"notes title {"value":"Fresh salmon todaysalmon"}"#]);
+}
+
+#[test]
+fn a_quiet_button_shows_only_in_the_row_under_the_mouse_or_with_the_keyboard() {
+    let row = |n: usize| {
+        json!({ "type": "row", "children": [
+            { "type": "checkbox", "id": format!("toggle:{n}"), "label": "Milk" },
+            { "type": "text", "content": "" },
+            { "type": "button", "id": format!("remove:{n}"), "label": "", "icon": "close", "kind": "quiet" }
+        ] })
+    };
+    let tasks = json!([{ "type": "scroll", "id": "tasks", "children": [row(1), row(2)] }]);
+    let mut person = person(vec![window("todo", [50, 50, 200, 200], tasks)]);
+    let shown = |person: &mut Person| {
+        let view = person.view();
+        ["remove:1", "remove:2"].map(|id| view.is_near("todo", id))
+    };
+    assert_eq!(shown(&mut person), [false, false]);
+    let (x, y) = person.middle_of("todo", "toggle:2");
+    person.moves(x, y);
+    assert_eq!(shown(&mut person), [false, true]);
+    person.does(Input::MouseLeave);
+    assert_eq!(shown(&mut person), [false, false]);
+
+    person.controller.view.focus = Some(key("todo", "remove:1"));
+    assert_eq!(shown(&mut person), [true, false]);
+    assert_sent(&person.clicks("todo", "remove:2"), &[r#"todo remove {"arg":"2"}"#]);
 }

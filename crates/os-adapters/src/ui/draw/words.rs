@@ -76,7 +76,7 @@ fn link_color(theme: &Theme, surface: Surface) -> Color {
     let colors = &theme.colors;
     let ground = match surface {
         Surface::Desktop => colors.desktop,
-        Surface::Face => colors.face,
+        Surface::Face | Surface::Page => colors.face,
         Surface::MenuBar => colors.menu,
         Surface::Field => colors.field,
     };

@@ -10,6 +10,8 @@ use crate::ui::view_state::WidgetKey;
 
 /// The button that Escape presses in a dialog.
 const CANCEL: &str = "cancel";
+/// The id of the button that Backspace presses, such as the one of a calculator.
+const BACK: &str = "back";
 
 impl Controller {
     /// A letter, when no text has the keyboard. The first empty input takes it. In a window
@@ -24,12 +26,23 @@ impl Controller {
         if find::input_where(front, &|_, _| true).is_some() {
             return Vec::new();
         }
-        let Some(button) = button_where(front, &|label, _| label.trim() == text) else {
+        let Some(button) = button_where(front, &|label, _| label.trim().eq_ignore_ascii_case(text))
+        else {
             return Vec::new();
         };
         // Enter now means the main button, and not the one that the mouse pressed before.
         self.view.focus = None;
         vec![message(scene.desktop, &WidgetKey::new(id, button), Interaction::Click)]
+    }
+
+    /// Backspace, when no text has the keyboard.
+    pub(super) fn press_back(&self, scene: Scene) -> Option<Message> {
+        let front = find::front_window(scene.desktop)?;
+        let back = WidgetKey::new(front.id()?, BACK);
+        let has_input = find::input_where(front, &|_, _| true).is_some();
+        let node = find::node(scene.desktop, &back);
+        let can_press = !has_input && matches!(node, Some(UiNode::Button { disabled: false, .. }));
+        can_press.then(|| message(scene.desktop, &back, Interaction::Click))
     }
 
     pub(super) fn press_main_button(&self, scene: Scene) -> Option<Message> {

@@ -44,8 +44,12 @@ pub fn split_pane(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
 
 pub fn scroll(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
     let Parts::Scroll(area) = &placed.parts else { return };
-    field(canvas, theme, placed.rect);
-    scroll_bar(canvas, theme, area);
+    if placed.surface != Surface::Page {
+        field(canvas, theme, placed.rect);
+    }
+    if area.bar.w > 0 {
+        scroll_bar(canvas, theme, area);
+    }
 }
 
 pub fn group(canvas: &mut Canvas, theme: &Theme, placed: &Placed, label: &str) {

@@ -1,7 +1,7 @@
 //! Widgets that only show something.
 
 use os_core::theme::{Bevel, WallpaperKind};
-use os_core::{IconName, TextStyle, Theme};
+use os_core::{IconName, TextAlign, TextStyle, Theme};
 
 use super::shapes::{field, is_flat};
 use super::smooth::{self, hover_patch};
@@ -14,7 +14,14 @@ use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
 use crate::ui::view_state::ViewState;
 
-pub fn text(canvas: &mut Canvas, theme: &Theme, placed: &Placed, content: &str, style: TextStyle) {
+pub fn text(
+    canvas: &mut Canvas,
+    theme: &Theme,
+    placed: &Placed,
+    content: &str,
+    style: TextStyle,
+    align: TextAlign,
+) {
     let Parts::Lines(lines) = &placed.parts else { return };
     let (face, scale) = text_look(theme, style);
     let line_h = line_height(theme);
@@ -44,7 +51,12 @@ pub fn text(canvas: &mut Canvas, theme: &Theme, placed: &Placed, content: &str, 
             break;
         }
         if y + line_h * scale > clip.y {
-            canvas.scaled_text(x, y, &content[line.clone()], face, color, scale);
+            let line = &content[line.clone()];
+            let line_x = match align {
+                TextAlign::Left => x,
+                TextAlign::Right => placed.rect.right() - text_width(face, line) * scale,
+            };
+            canvas.scaled_text(line_x, y, line, face, color, scale);
         }
         y += line_h * scale;
     }

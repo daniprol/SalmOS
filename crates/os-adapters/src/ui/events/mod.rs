@@ -171,6 +171,7 @@ impl Controller {
             Input::MouseUp { x, y } => self.mouse_up(x, y, scene),
             Input::MouseLeave => {
                 self.view.hovered = None;
+                self.view.near.clear();
                 Vec::new()
             }
             Input::Wheel { dy } => {

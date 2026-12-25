@@ -133,11 +133,11 @@ fn draw_widget(
             containers::tabs(canvas, theme, view, placed, labels, *selected_index);
         }
 
-        UiNode::Text { content, style, .. } => match &placed.parts {
+        UiNode::Text { content, style, align } => match &placed.parts {
             Parts::Fragments(pieces) => {
                 words::text(canvas, theme, placed, pieces, content, *style);
             }
-            _ => content::text(canvas, theme, placed, content, *style),
+            _ => content::text(canvas, theme, placed, content, *style, *align),
         },
         UiNode::Link { label, style, .. } => {
             words::link(canvas, theme, view, placed, label, *style);
@@ -166,9 +166,7 @@ fn draw_widget(
         UiNode::Input { placeholder, .. } => {
             inputs::input(canvas, theme, view, placed, placeholder);
         }
-        UiNode::Checkbox { label, checked, .. } => {
-            buttons::checkbox(canvas, theme, view, placed, label, *checked);
-        }
+        UiNode::Checkbox { .. } => buttons::checkbox(canvas, theme, view, placed),
         UiNode::Radio { options, selected_index, .. } => {
             buttons::radio(canvas, theme, view, placed, options, *selected_index);
         }
@@ -181,9 +179,7 @@ fn draw_widget(
         UiNode::List { items, selected_index, .. } => {
             rows::list(canvas, theme, view, placed, items, *selected_index);
         }
-        UiNode::Table { headers, rows, selected_index, .. } => {
-            rows::table(canvas, theme, view, placed, headers, rows, *selected_index);
-        }
+        UiNode::Table { .. } => rows::table(canvas, theme, view, placed),
         UiNode::Column { .. } => agent_box::ground(canvas, theme, view, placed),
         // Drawn by the workers' parts.
         UiNode::Terminal { .. } | UiNode::Preview { .. } => {}
@@ -207,7 +203,7 @@ fn is_pressed(view: &ViewState, placed: &Placed) -> bool {
 fn ink(theme: &Theme, surface: Surface) -> Color {
     match surface {
         Surface::Desktop => theme.colors.desktop_text,
-        Surface::Face => theme.colors.text,
+        Surface::Face | Surface::Page => theme.colors.text,
         Surface::MenuBar => theme.colors.menu_text,
         Surface::Field => theme.colors.field_text,
     }

@@ -60,6 +60,8 @@ pub struct ViewState {
     pub hovered: Option<WidgetKey>,
     /// The row, tab or option of the hovered widget that is under the mouse.
     pub hovered_item: Option<usize>,
+    /// The quiet buttons in the row under the mouse.
+    pub near: Vec<WidgetKey>,
     /// The title button under the mouse, with the id of its window.
     pub hovered_title: Option<(String, WindowAction)>,
     /// The button that the mouse is holding down.
@@ -115,6 +117,11 @@ impl ViewState {
 
     pub fn is_hovered(&self, window: &str, widget: &str) -> bool {
         is_key(&self.hovered, window, widget)
+    }
+
+    /// Whether a quiet button shows: the mouse is in its row, or the keyboard is on it.
+    pub fn is_near(&self, window: &str, widget: &str) -> bool {
+        self.is_focused(window, widget) || self.near.iter().any(|key| key.is(window, widget))
     }
 
     pub fn is_open(&self, window: &str, widget: &str) -> bool {

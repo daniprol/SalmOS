@@ -7,7 +7,7 @@ use os_core::theme::{Color, Glyph};
 use super::{is_focused, is_hovered};
 use crate::ui::canvas::Canvas;
 use crate::ui::canvas::color::{Fill, mix};
-use crate::ui::font::{Face, LETTER, shorten, text_width};
+use crate::ui::font::{Face, LETTER, text_width};
 use crate::ui::layout::{Parts, Placed};
 use crate::ui::rect::{FineRect, Rect, centered};
 use crate::ui::view_state::ViewState;
@@ -35,7 +35,7 @@ pub fn state_color(color: Color, hovered: bool, pressed: bool) -> Color {
 
 /// A light patch behind a menu, row or title button under the mouse.
 pub fn hover_patch(canvas: &mut Canvas, rect: Rect, radius: f32, ink: Color) {
-    canvas.fill_round(rect, radius, Fill { alpha: 0.1, ..Fill::solid(ink) });
+    canvas.fill_round(rect, radius, Fill { alpha: 0.12, ..Fill::solid(ink) });
 }
 
 /// Around the widget that has the keyboard, with a small gap.
@@ -68,14 +68,13 @@ fn box_outline(canvas: &mut Canvas, theme: &Theme, rect: Rect, radius: f32, hove
     }
 }
 
-pub fn checkbox(
+/// The box of a checkbox. Its label is drawn already.
+pub fn check_mark(
     canvas: &mut Canvas,
     theme: &Theme,
     view: &ViewState,
     placed: &Placed,
-    label: &str,
     checked: bool,
-    ink: Color,
 ) {
     let colors = &theme.colors;
     let Rect { x, y, .. } = placed.rect;
@@ -93,8 +92,6 @@ pub fn checkbox(
     if !checked || theme.line > 1 {
         box_outline(canvas, theme, square, radius, hovered);
     }
-    let face = theme.body_font.into();
-    canvas.text(x + 17, y + 2, &shorten(face, label, placed.rect.w - 17), face, ink);
     if is_focused(view, placed) {
         focus_ring(canvas, theme, square, radius);
     }
