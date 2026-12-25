@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use os_adapters::ui::HeadlessRenderer;
 use os_core::{Actor, OsError};
+use os_engine::effects::Workspace;
 use os_engine::runtime::Runtime;
 
 use crate::options::{BrainChoice, Options};
@@ -88,6 +89,8 @@ struct Headless {
     sharing: Option<Sharing>,
     /// Whose commands these are.
     actor: Actor,
+    /// Where the commands of a guest can read and make files. The person's can do it everywhere.
+    guest_files: Option<Workspace>,
     /// Whether stdout is only for JSON, because the stdio brain asks its questions there.
     json_lines: bool,
     screenshot_scale: u32,
@@ -105,11 +108,13 @@ impl Headless {
         let json_lines = options.brain == BrainChoice::Stdio;
         // Whoever answers as the model also types the commands, so they are not the person.
         let is_guest = json_lines && !options.allow_permit;
+        let guest_files = is_guest.then(|| Workspace::open(&options.workspace)).transpose()?;
         Ok(Headless {
             runtime,
             renderer: HeadlessRenderer::new(themes, width, height),
             sharing,
             actor: if is_guest { Actor::Remote("stdio".into()) } else { Actor::Human },
+            guest_files,
             json_lines,
             screenshot_scale: options.scale.unwrap_or(DEFAULT_SCREENSHOT_SCALE),
             failed: false,

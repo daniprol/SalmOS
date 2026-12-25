@@ -203,6 +203,57 @@ fn a_screenshot_is_a_png_of_the_right_size() {
 }
 
 #[test]
+fn a_workspace_with_the_apps_or_the_data_in_it_is_refused() {
+    let computer = Computer::new();
+    std::os::unix::fs::symlink(computer.path("."), computer.path("link")).unwrap();
+    for flags in [["--workspace", "."], ["--workspace", "link"], ["--workspace", ".salmos"]] {
+        let output = computer.run(&flags, &["tree"]);
+        assert!(!output.status.success(), "{flags:?}");
+        let error = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(error.contains("Choose another folder with --workspace"), "{error}");
+    }
+}
+
+#[test]
+fn a_mistake_in_an_app_costs_no_text() {
+    let computer = Computer::new();
+    computer.run_ok(&[], &["type notes body unsaved words"]);
+    fs::create_dir(computer.path("broken")).unwrap();
+    fs::write(computer.path("broken/notes.lua"), "function (").unwrap();
+    // The last `--apps` counts.
+    let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
+    let start = |apps: &Path, command: &str| {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_salmos"));
+        program.current_dir(computer.folder.path()).args(["--headless", "--run", command]);
+        program.arg("--apps").arg(apps).output().unwrap()
+    };
+    let output = start(&computer.path("broken"), "assert This app can't start");
+    assert!(output.status.success(), "{output:?}");
+    let output = start(&apps, "assert unsaved words");
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+fn a_program_that_is_not_the_person_reaches_only_the_workspace() {
+    let computer = Computer::new();
+    fs::write(computer.path("secret.lua"), "secret words").unwrap();
+    let mut pipes = Pipes::open(computer.salmos(&["--brain", "stdio", "--no-suggestions"]));
+    for (command, answer) in [
+        ("screenshot ../secret.lua", "outside the workspace"),
+        ("screenshot notes/Welcome.txt", "already exists"),
+        ("screenshot shot.png", "saved shot.png"),
+        ("screenshot shot.png", "already exists"),
+        ("patch notes ../secret.lua", "outside the workspace"),
+    ] {
+        pipes.write(command);
+        let output = pipes.output();
+        assert!(output.contains(answer), "{command}: {output}");
+    }
+    assert!(computer.path("workspace/shot.png").exists());
+    assert_eq!(fs::read_to_string(computer.path("secret.lua")).unwrap(), "secret words");
+}
+
+#[test]
 fn a_recorded_session_plays_again_without_its_brain() {
     let (first, second) = (Computer::new(), Computer::new());
     let trace = first.path("trace.jsonl");
