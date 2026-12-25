@@ -16,7 +16,7 @@ use super::size::{Size, line_height, natural_size, text_lines};
 use super::talk::{answer_rows, talk_rows};
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
-use crate::ui::agent_box::{BoxContent, GROW, POINT, RESUME, STOP, content};
+use crate::ui::agent_box::{BoxContent, GROW, POINT, RESUME, STOP, WORK_STEPS, content};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{BOX_INPUT, DESKTOP, ViewState};
@@ -151,15 +151,25 @@ fn rows_below(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, 
 fn work_row(rows: &mut Rows, stage: Stage, line: &str, inner: i32, theme: &Theme) {
     let is_paused = stage == Stage::Paused;
     let (id, label) = if is_paused { (RESUME, "Continue") } else { (STOP, "Stop") };
-    let stop = UiNode::button(id, label, ButtonKind::Plain);
-    let Size { w: stop_w, h } = natural_size(&stop, inner, theme);
+    let mut buttons = vec![UiNode::button(id, label, ButtonKind::Plain)];
+    if !is_paused {
+        buttons.push(UiNode::button(WORK_STEPS, "Steps", ButtonKind::Plain));
+    }
+    let sizes = buttons.iter().map(|button| natural_size(button, inner, theme));
+    let sizes: Vec<Size> = sizes.collect();
+    let h = sizes[0].h;
+    let buttons_w: i32 = sizes.iter().map(|size| size.w).sum();
     let line_h = line_height(theme, TextStyle::Normal);
-    let text_w = inner - INDENT - stop_w - GAP;
+    let text_w = inner - INDENT - buttons_w - GAP;
     let line = shorten(line, theme.body, text_w as f32);
     rows.part.work = Some((Rect::new(0, rows.y + centered(h, 16), 16, 16), stage));
     let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
     rows.put(UiNode::text(line, TextStyle::Normal), text);
-    rows.put(stop, Rect::new(inner - stop_w, rows.y, stop_w, h));
+    let mut right = inner;
+    for (button, size) in buttons.into_iter().zip(sizes) {
+        right -= size.w;
+        rows.put(button, Rect::new(right, rows.y, size.w, h));
+    }
     rows.y += h + GAP;
 }
 

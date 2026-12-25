@@ -11,7 +11,7 @@ fn found(title: &str, by_name: bool) -> Found {
     Found { icon: IconName::File, title, detail, by_name, message }
 }
 
-const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false };
+const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false, meta: false };
 
 impl Person {
     /// The screen sends the words away, as the window does after each input.
