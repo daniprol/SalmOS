@@ -5,6 +5,7 @@ use os_core::{Actor, Capability, Command, UiNode};
 use serde_json::Value;
 
 use crate::effects::{Request, command_name};
+use crate::harness::agent;
 
 /// Everything the gate needs to know about one command.
 #[derive(Clone, Copy)]
@@ -48,6 +49,10 @@ pub fn check(attempt: &Attempt) -> Verdict {
         {
             Verdict::Deny(format!("only a person can send `{msg_type}`"))
         }
+        // The agent used an app that asks the agent. It could go on like that forever.
+        Command::AskAgent { .. } if *attempt.actor == agent() => {
+            Verdict::Deny("the agent can't ask itself".into())
+        }
         Command::DeletePath { .. } => Verdict::Ask,
         Command::RunShell { .. } if !trusted => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
@@ -56,11 +61,14 @@ pub fn check(attempt: &Attempt) -> Verdict {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions. Undo and redo are open to everybody, because they can be reversed.
+/// questions. Agents can't move through the history: undoing a person's work and then changing
+/// something would make it impossible to redo. The OS's own agent can't give itself work.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" => *actor == Actor::Human,
         "os.accept_ghost" => matches!(actor, Actor::Human | Actor::Remote(_)),
+        "os.undo" | "os.redo" | "os.travel" => !matches!(actor, Actor::Agent(_)),
+        "os.ask" | "os.fix" | "os.cancel" => *actor != agent(),
         _ => true,
     }
 }
@@ -220,5 +228,24 @@ mod tests {
         assert!(may_send(&Actor::Human, "os.permit"));
         assert!(!may_send(&Actor::Remote("dani".into()), "os.permit"));
         assert!(!may_send(&Actor::System, "os.permit"));
+    }
+
+    #[test]
+    fn agents_leave_the_history_of_a_person_alone() {
+        for msg_type in ["os.undo", "os.redo", "os.travel"] {
+            assert!(may_send(&Actor::Human, msg_type));
+            assert!(may_send(&Actor::Remote("dani".into()), msg_type));
+            assert!(!may_send(&Actor::Agent("hint".into()), msg_type));
+        }
+    }
+
+    #[test]
+    fn the_agent_cannot_ask_itself() {
+        let ask = Command::AskAgent { prompt: "again".into() };
+        assert!(matches!(check(&attempt(&agent(), &ask)), Verdict::Deny(_)));
+        assert!(!may_send(&agent(), "os.ask"));
+        let hint = Actor::Agent("hint".into());
+        assert!(may_send(&hint, "os.ask"), "a person accepted a hint");
+        assert_eq!(check(&attempt(&Actor::Human, &ask)), Verdict::Allow);
     }
 }

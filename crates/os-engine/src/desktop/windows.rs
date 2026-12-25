@@ -187,6 +187,11 @@ impl Windows {
         self.place(id, Rect { w, h, ..rect })
     }
 
+    /// The width and height of the desktop.
+    pub fn screen(&self) -> (i32, i32) {
+        self.screen
+    }
+
     /// Changes the size of the desktop and brings back windows that would be lost.
     pub fn set_screen(&mut self, w: i32, h: i32) {
         self.screen = (w, h);

@@ -14,16 +14,7 @@ const MAGIC_BAR_HINT: &str = "Ask the agent to change this window";
 impl Runtime {
     /// The whole screen as it is now.
     pub fn desktop(&mut self) -> Desktop {
-        if self.observed_version != self.version {
-            self.observed_version = self.version;
-            let system = self.system_info();
-            for window in self.windows.iter_mut() {
-                window.app.observe(&system);
-            }
-            if let Some(bar) = &mut self.bar {
-                bar.observe(&system);
-            }
-        }
+        self.observe();
         let icons = self.registry.infos().into_iter().map(|app| UiNode::Icon {
             id: format!("os.open:{}", app.id),
             name: app.icon,
@@ -39,8 +30,23 @@ impl Runtime {
         }
     }
 
+    /// Shows the system apps what changed. Their views need it.
+    pub(crate) fn observe(&mut self) {
+        if self.observed_version == self.version {
+            return;
+        }
+        self.observed_version = self.version;
+        let system = self.system_info();
+        for window in self.windows.iter_mut() {
+            window.app.observe(&system);
+        }
+        if let Some(bar) = &mut self.bar {
+            bar.observe(&system);
+        }
+    }
+
     /// What system apps can see.
-    fn system_info(&self) -> SystemInfo {
+    pub(crate) fn system_info(&self) -> SystemInfo {
         let front = self.windows.front().map(|window| &window.id);
         let windows = self.windows.iter().map(|window| WindowInfo {
             id: window.id.clone(),

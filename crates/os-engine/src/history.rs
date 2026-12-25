@@ -10,7 +10,7 @@ use crate::effects::Request;
 use crate::runtime::Runtime;
 
 /// Keystrokes that are closer together than this are one change.
-const TYPING_PAUSE_MS: u64 = 1500;
+pub(crate) const TYPING_PAUSE_MS: u64 = 1500;
 
 /// One thing that somebody did, with everything that came from it. A click that opens a file is
 /// one step, although the text arrives later in a message of its own.
@@ -140,7 +140,7 @@ fn app_label(message: &Message) -> String {
     label
 }
 
-fn is_typing(message: &Message) -> bool {
+pub(crate) fn is_typing(message: &Message) -> bool {
     message.text("value").is_some() && message.payload.get("submit").is_none()
 }
 
@@ -223,7 +223,10 @@ impl Runtime {
             return self.workspace.apply(&change.kind, back).map(|()| true);
         };
         match self.windows.get_mut(&change.window_id) {
-            Some(window) => window.app.restore(if back { before } else { after }).map(|()| true),
+            Some(window) => {
+                window.hint = None;
+                window.app.restore(if back { before } else { after }).map(|()| true)
+            }
             None => Ok(false),
         }
     }

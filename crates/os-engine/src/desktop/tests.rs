@@ -1,7 +1,10 @@
-use os_core::{Actor, Command, OsError, UiNode};
+use std::time::Duration;
+
+use os_core::{Actor, Command, InMemoryEventStore, OsError, UiNode};
 use serde_json::{Value, json};
 
 use super::Hint;
+use crate::harness::MockBrain;
 use crate::runtime::test_app::TestDesk;
 
 fn rect(window: &UiNode) -> (i32, i32, i32, i32) {
@@ -125,16 +128,21 @@ fn an_accepted_hint_has_the_rights_of_an_agent() {
 
 #[test]
 fn the_magic_bar_and_the_fix_button_reach_the_agent() {
-    let mut desk = TestDesk::new();
+    let brain = MockBrain::new(vec![]);
+    let seen = brain.seen();
+    let store = Box::new(InMemoryEventStore::default());
+    let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
     desk.open("one");
     let ask = json!({ "value": "add a clock", "target": "add" });
     desk.person("one", "os.ask", ask);
     desk.os.set_error("one", Some("it broke".into()));
     desk.person("one", "os.fix", json!({}));
-    let prompts = desk.os.take_prompts();
-    assert_eq!(prompts[0].prompt, "add a clock");
-    assert_eq!(prompts[0].target.as_deref(), Some("add"));
-    assert_eq!(prompts[1].prompt, "Fix this error: it broke");
+    assert!(desk.window("one").find("os.fix").is_none());
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    let requests = &seen.lock().unwrap().requests;
+    assert_eq!(requests[0].prompt, "add a clock");
+    assert_eq!(requests[0].target.as_deref(), Some("add"));
+    assert_eq!(requests[1].prompt, "Fix this error: it broke");
     assert!(desk.send(Actor::Human, "one", "os.ask", json!({ "value": " " })).is_err());
 }
 

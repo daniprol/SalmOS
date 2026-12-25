@@ -1,14 +1,9 @@
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::time::Duration;
 
-use os_core::{
-    Actor, Change, Command, EventRecord, EventStore, InMemoryEventStore, JournalStep, Message,
-    OsError, Timer,
-};
-use serde_json::{Value, json};
+use os_core::{Actor, Command, OsError};
+use serde_json::json;
 
-use super::test_app::{ALL, TestDesk};
+use super::test_app::{ALL, SharedStore, TestDesk};
 
 const LONG: Duration = Duration::from_secs(20);
 const BUTTON: &str = r#"{ "type": "button", "id": "add", "label": "More" }"#;
@@ -301,49 +296,6 @@ fn an_app_written_by_an_agent_opens_and_never_gets_a_persons_rights() {
     assert_eq!(desk.os.open_app_from_source(claude(), "timer", BUTTON).unwrap(), "timer-2");
     desk.run("timer", shell("echo hi"));
     assert!(desk.question().is_some());
-}
-
-/// A store that outlives the runtime, like a database file.
-#[derive(Clone, Default)]
-struct SharedStore(Rc<RefCell<InMemoryEventStore>>);
-
-impl EventStore for SharedStore {
-    fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError> {
-        self.0.borrow_mut().append(at_ms, message)
-    }
-    fn events_since(&self, seq: u64) -> Result<Vec<EventRecord>, OsError> {
-        self.0.borrow().events_since(seq)
-    }
-    fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
-        self.0.borrow_mut().push_change(change)
-    }
-    fn truncate_changes(&mut self, len: usize) -> Result<(), OsError> {
-        self.0.borrow_mut().truncate_changes(len)
-    }
-    fn changes(&self) -> Result<Vec<Change>, OsError> {
-        self.0.borrow().changes()
-    }
-    fn put_step(&mut self, step: &JournalStep) -> Result<(), OsError> {
-        self.0.borrow_mut().put_step(step)
-    }
-    fn steps(&self, task_id: &str) -> Result<Vec<JournalStep>, OsError> {
-        self.0.borrow().steps(task_id)
-    }
-    fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError> {
-        self.0.borrow().unfinished_steps()
-    }
-    fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError> {
-        self.0.borrow_mut().add_timer(due_ms, message)
-    }
-    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError> {
-        self.0.borrow_mut().take_due_timers(now_ms)
-    }
-    fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
-        self.0.borrow_mut().set_value(key, value)
-    }
-    fn value(&self, key: &str) -> Result<Option<Value>, OsError> {
-        self.0.borrow().value(key)
-    }
 }
 
 #[test]

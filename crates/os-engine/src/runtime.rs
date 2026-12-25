@@ -18,16 +18,15 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use os_core::{App, EventRecord, EventStore, Message, OsError, ToolResult};
+use os_core::{App, Brain, EventRecord, EventStore, Message, OsError, ToolResult};
 
 use crate::desktop::{BAR_ID, Windows};
 use crate::effects::{Request, Workspace};
+use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
 use crate::permissions::Question;
 use crate::registry::Registry;
-
-pub use agent_api::AgentPrompt;
 
 /// The most messages that one message can lead to. Two apps that keep answering each other
 /// stop here.
@@ -50,6 +49,10 @@ pub struct RuntimeConfig {
     pub themes: Vec<(String, String)>,
     /// Milliseconds since 1970.
     pub clock: Box<dyn Fn() -> u64>,
+    /// The AI. Without one, the magic bar only says that it is missing.
+    pub brain: Option<Box<dyn Brain>>,
+    /// Whether the brain may look at what the person does, to offer suggestions.
+    pub ambient: bool,
 }
 
 /// Where a message comes from. The history needs this to know what belongs together.
@@ -84,8 +87,8 @@ pub struct Runtime {
     pub(crate) jobs: Jobs,
     /// Commands that wait for a person. Only the first one is on the screen.
     pub(crate) questions: VecDeque<Question>,
-    /// What the harness has to collect.
-    pub(crate) prompts: VecDeque<AgentPrompt>,
+    pub(crate) harness: Harness,
+    /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
     pub(crate) version: u64,
@@ -113,13 +116,14 @@ impl Runtime {
             queue: VecDeque::new(),
             jobs: Jobs::default(),
             questions: VecDeque::new(),
-            prompts: VecDeque::new(),
+            harness: Harness::new(config.brain, config.ambient),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
             last_id: 0,
         };
         runtime.restore_session()?;
+        runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
         runtime.settle()?;
         Ok(runtime)
@@ -130,6 +134,13 @@ impl Runtime {
     /// The result is about this message. Problems further down the chain appear as an error on
     /// the window they belong to.
     pub fn dispatch(&mut self, message: Message) -> Result<(), OsError> {
+        let result = self.perform(message);
+        self.drive_agent();
+        result
+    }
+
+    /// [`Runtime::dispatch`] for the agent itself, which goes on when the message is done.
+    pub(crate) fn perform(&mut self, message: Message) -> Result<(), OsError> {
         let result = self.handle(message, Origin::Action);
         let settled = self.settle();
         result.and(settled)
@@ -151,6 +162,7 @@ impl Runtime {
             }
             self.settle_and_show_errors();
         }
+        self.drive_agent();
         self.version != version
     }
 
@@ -202,6 +214,7 @@ impl Runtime {
         if message.msg_type.starts_with("os.") {
             return self.handle_os_message(message);
         }
+        let is_action = matches!(origin, Origin::Action);
         let step = match origin {
             Origin::Action => Some(Step::new(&event, false)),
             Origin::Timer => Some(Step::new(&event, true)),
@@ -222,12 +235,19 @@ impl Runtime {
         let before = app.snapshot();
         let commands = app.update(message.clone());
         let after = app.snapshot();
+        let changed = before != after;
 
         if let Some(step) = &step
-            && before != after
+            && changed
             && !is_bar
         {
             self.history.record_app(self.store.as_mut(), &event, step, before, after)?;
+        }
+        if is_action {
+            if changed {
+                self.set_hint(&message.window_id, None);
+            }
+            self.notice(&event);
         }
         for command in commands {
             let request = Request {
@@ -264,11 +284,9 @@ impl Runtime {
     }
 
     /// For work that nobody waits for: a problem is shown on the front window instead.
-    fn settle_and_show_errors(&mut self) {
-        if let Err(error) = self.settle()
-            && let Some(front) = self.windows.front().map(|window| window.id.clone())
-        {
-            self.set_error(&front, Some(error.to_string()));
+    pub(crate) fn settle_and_show_errors(&mut self) {
+        if let Err(error) = self.settle() {
+            self.show_error("", error.to_string());
         }
     }
 

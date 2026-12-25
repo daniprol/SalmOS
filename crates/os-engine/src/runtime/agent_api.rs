@@ -1,5 +1,5 @@
 //! What the agent harness needs besides [`Runtime::dispatch`]: run commands and wait for their
-//! results, collect prompts, and change or create apps.
+//! results, and change or create apps.
 
 use os_core::{Actor, Capability, Change, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::json;
@@ -8,15 +8,6 @@ use super::Runtime;
 use crate::desktop::check_view;
 use crate::effects::Request;
 use crate::history::Step;
-
-/// A prompt for the AI agent. See [`Runtime::take_prompts`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct AgentPrompt {
-    pub window_id: String,
-    pub prompt: String,
-    /// The widget that the person pointed at.
-    pub target: Option<String>,
-}
 
 impl Runtime {
     /// Runs a command for an agent's tool, through the same gate as every app. Returns a ticket:
@@ -52,11 +43,6 @@ impl Runtime {
         self.results.drain(..).collect()
     }
 
-    /// What people and apps asked the agent since the last call.
-    pub fn take_prompts(&mut self) -> Vec<AgentPrompt> {
-        self.prompts.drain(..).collect()
-    }
-
     /// Changes a running app with Lua code. The app stays as it was when the code fails or its
     /// new view is not allowed. This can be undone.
     pub fn patch_app(&mut self, actor: Actor, window_id: &str, lua: &str) -> Result<(), OsError> {
@@ -70,6 +56,7 @@ impl Runtime {
             window.app.restore(&before)?;
             return Err(error);
         }
+        window.hint = None;
         let after = window.app.snapshot();
         let label = format!("{actor}: patch");
         let event = self.log(Message::new(actor, window_id, "os.patch", json!({ "lua": lua })))?;
