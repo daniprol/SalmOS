@@ -44,6 +44,11 @@ The picture shows the question for a delete. **Deny** is chosen until you move, 
 The output of the command is in **History**, in the list of events: choose `os.result`. The demo
 knows only these few sentences. A real model understands your own words, and answers questions in the box.
 
+The timer is gone when you close it, unless you keep it: open **App drawer** and press **Save**. Read more in [The app drawer](../apps/drawer.md).
+
+The box also finds things. Press ++ctrl+k++, type `cal`, and ++enter++ opens Calculator. More in [Find
+things](finding.md).
+
 The box shows which window you ask about. Read more about it in [Working with the
 agent](../agents/overview.md).
 

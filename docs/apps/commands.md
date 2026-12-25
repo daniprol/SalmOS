@@ -17,12 +17,16 @@ Paths are relative to the workspace.
 | :-- | :-- | :-- | :-- |
 | `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content` |
 | `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size, changed }`, where `changed` is a time such as `2026-12-25 19:30` |
+| `cmd.find_files(words, path)` | `fs_read` | `files_found` | `path`, `words`, and `found`: a list of `{ path, is_dir, line, text }` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
 | `cmd.rename(path, new_path)` | `fs_write` | `path_renamed` | `path`, `new_path` |
 | `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |
 | `cmd.shell(command)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code`, `stopped` |
 
 - `"."` is the workspace itself. `write_file` creates missing folders.
+- `find_files` looks below the folder `path`, which can be left out. It finds files with the words in their
+  name, and in a line of their text. `line` is the number of that line and `text` what it says; both are
+  missing when only the name fits. It skips hidden files and what a `.gitignore` names, and stops at 200.
 - `rename` never replaces another file. It fails when `new_path` exists.
 - Reading a file that doesn't exist is an error. List the folder first if you are not sure.
 - A shell command runs with `sh` in the workspace, for at most 30 seconds. The code
@@ -66,7 +70,7 @@ Treat something as saved only when `file_written` arrives, because the disk can 
 ## Hearing about changed files
 
 List `files_changed` in `app.messages`, and the app gets that message when it opens and whenever
-anybody changes a file in SalmOS. It has no fields, so look again with `cmd.list_dir`.
+a file in the workspace changes, in SalmOS or by another program. It has no fields, so look again with `cmd.list_dir`.
 
 ## Before the window closes
 

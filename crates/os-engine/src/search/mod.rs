@@ -153,7 +153,7 @@ impl Runtime {
         });
         let windows: Vec<_> = windows.collect();
         let windows = windows.into_iter().filter_map(|(names, icon, detail, message)| {
-            named(&mut self.search.words, names, icon, detail.into(), message)
+            named(&mut self.search.words, names, &[], icon, detail.into(), message)
         });
         windows.collect()
     }
@@ -162,17 +162,17 @@ impl Runtime {
         // An app that is open is found as its window.
         let is_open = |id: &str, code| self.windows.latest_of(id, code).is_some();
         let installed = self.registry.infos().into_iter().filter(|app| !is_open(&app.id, None));
-        let installed = installed.map(|app| (app, "App".to_string()));
+        let installed = installed.map(|app| (app, "App".to_string(), Vec::new()));
         let saved = self.drawer.apps();
         let saved = saved.filter(|app| !is_open(&app.info.id, self.drawer.code(&app.info.id)));
         let saved = saved.map(|app| {
             let tags = app.tags.iter().map(|tag| format!(", {tag}")).collect::<String>();
-            (app.info.clone(), format!("Your app{tags}"))
+            (app.info.clone(), format!("Your app{tags}"), app.tags.clone())
         });
         let apps = installed.chain(saved).collect::<Vec<_>>().into_iter();
-        let apps = apps.filter_map(|(app, detail)| {
+        let apps = apps.filter_map(|(app, detail, tags)| {
             let message = to_desktop("os.open", json!({ "app": app.id }));
-            named(&mut self.search.words, [app.title, app.id], app.icon, detail, message)
+            named(&mut self.search.words, [app.title, app.id], &tags, app.icon, detail, message)
         });
         apps.collect()
     }
@@ -225,15 +225,17 @@ fn rank((score, found): &Named) -> impl Ord + use<> {
     Reverse((found.by_name, *score))
 }
 
-/// A result for something with a title and an id, if one of them fits.
+/// A result for something with a title and an id, if one of them or a tag fits. A tag is no name, so
+/// Enter doesn't open what was found by it.
 fn named(
     words: &mut Words,
     names: [String; 2],
+    tags: &[String],
     icon: IconName,
     detail: String,
     message: Message,
 ) -> Option<Named> {
-    let score = names.iter().filter_map(|name| words.score(name)).max()?;
+    let score = names.iter().chain(tags).filter_map(|name| words.score(name)).max()?;
     let by_name = names.iter().any(|name| words.start_a_word_of(name));
     let [title, _] = names;
     Some((score, Found { icon, title, detail, by_name, message }))

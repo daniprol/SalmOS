@@ -63,7 +63,7 @@ impl Model {
                     return Vec::new();
                 };
                 let payload = import_payload(path, &app.code);
-                self.importing = None;
+                (self.importing, self.expects_app) = (None, true);
                 return vec![send("os.import_app", payload)];
             }
             _ => {}

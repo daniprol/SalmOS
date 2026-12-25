@@ -9,9 +9,10 @@
 | :-- | :-- | :-- |
 | `--theme <ID>` | the last one | The id of a [theme](../themes/gallery.md). With `--connect` it changes only your view |
 | `--scale <N>` | suits the screen | How many real pixels wide each pixel is, from 1 to 8 |
-| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The next three can't be inside it |
+| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The files and folders of the next four flags can't be inside it |
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | The Lua apps |
+| `--drawer <FOLDER>` | `./.salmos/apps` | The apps that you saved in the [app drawer](../apps/drawer.md) |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
 | `--browser <PROGRAM>` | looks in the usual places | The Chromium or Chrome for the [Browser app](../get-started/browser.md) |
 

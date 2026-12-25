@@ -1,12 +1,13 @@
 //! What the window shows.
 
-use os_core::{ButtonKind, Capability, IconName, SavedApp, TextStyle, UiNode};
+use os_core::{ButtonKind, Capability, IconName, TextStyle, UiNode};
 
 use super::Drawer;
+use super::choosing::{Item, Shelf};
 use super::importing::{Candidate, Importing};
-use crate::apps::widgets::{column, dim, icon_list, input, page, row, scroll, split, text};
+use crate::apps::widgets::{button, column, dim, icon_list, input, page, row, scroll, split, text};
 
-const EMPTY: &str = "Ask the agent for an app with Ctrl+K. When you like it, save it here.";
+const NO_APPS: &str = "Ask the agent for an app with Ctrl+K. When you like it, save it here.";
 
 impl Drawer {
     pub fn default_view(&self) -> UiNode {
@@ -14,71 +15,99 @@ impl Drawer {
             Some(importing) => (import_toolbar(importing), importing.view(), importing.status()),
             None => (self.toolbar(), self.apps(), self.status()),
         };
-        page("App drawer", 660, 420, vec![toolbar, content, dim(status)])
+        // In a smaller window, some themes have no room for the three buttons.
+        page("App drawer", 800, 440, vec![toolbar, content, dim(status)])
     }
 
     fn toolbar(&self) -> UiNode {
-        if let Some(tags) = &self.model.new_tags {
-            return row(vec![
-                input("tags", tags, "Tags, separated by commas"),
-                UiNode::icon_button("edit_tags", IconName::Close, "Cancel", true),
-            ]);
-        }
-        let is_chosen = self.selected().is_some();
-        let title = self.selected().map_or("Your apps", |app| &app.info.title);
         row(vec![
-            text(title, TextStyle::Normal),
-            UiNode::icon_button("open", IconName::Play, "Open", is_chosen),
-            UiNode::icon_button("edit_tags", IconName::Pencil, "Change the tags", is_chosen),
-            UiNode::icon_button("export", IconName::Save, "Export to a file", is_chosen),
-            UiNode::icon_button("remove", IconName::Trash, "Remove", is_chosen),
-            UiNode::icon_button("import", IconName::Plus, "Import from a file", true),
+            UiNode::icon_button("import", IconName::Import, "Import an app from a file", true),
+            input("find", &self.model.words, "Find an app"),
         ])
     }
 
     fn apps(&self) -> UiNode {
-        let unsaved = self.system.windows.iter().filter(|window| window.unsaved);
-        let mut children: Vec<UiNode> = unsaved
-            .map(|window| {
-                let save =
-                    UiNode::button(&format!("save:{}", window.id), "Save", ButtonKind::Primary);
-                row(vec![text(format!("{} is not saved", window.title), TextStyle::Normal), save])
-            })
-            .collect();
-        children.push(if self.system.saved_apps.is_empty() { dim(EMPTY) } else { self.table() });
-        let tags = self.all_tags();
-        if tags.is_empty() {
-            return column(children);
-        }
-        let selected = self.model.tag.as_ref().and_then(|tag| tags.iter().position(|it| it == tag));
-        let selected = selected.map_or(0, |index| index + 1);
-        let all = [(IconName::Shapes, "All apps".to_string())];
-        let places = all.into_iter().chain(tags.into_iter().map(|tag| (IconName::Star, tag)));
-        split(0.25, icon_list("tag", places, Some(selected)), column(children))
+        let shelves = self.shelves();
+        let chosen = shelves.iter().position(|shelf| *shelf == self.shelf());
+        let shelves = shelves.into_iter().map(|shelf| match shelf {
+            Shelf::All => (IconName::Apps, "All apps".into()),
+            Shelf::Unsaved => (IconName::Agent, "Not saved".into()),
+            Shelf::Tag(tag) => (IconName::Tag, tag),
+        });
+        let content = match self.selected() {
+            Some(item) => split(0.5, self.table(&item), self.about(&item)),
+            None => dim(self.why_empty()),
+        };
+        split(0.22, icon_list("shelf", shelves, chosen), content)
     }
 
-    fn table(&self) -> UiNode {
-        let row = |app: &SavedApp| {
-            vec![app.info.title.clone(), app.tags.join(", "), abilities(&app.capabilities)]
+    fn table(&self, selected: &Item) -> UiNode {
+        let shown = self.shown();
+        let icon = |item: &Item| match item {
+            Item::App(app) => app.info.icon,
+            Item::Window(window) => window.icon,
         };
-        let selected = self.model.selected.as_ref();
         UiNode::Table {
             id: "pick".into(),
-            headers: ["Name", "Tags", "It can"].map(String::from).to_vec(),
-            rows: self.shown().map(row).collect(),
-            icons: self.shown().map(|app| app.info.icon).collect(),
-            selected_index: self.shown().position(|app| Some(&app.info.id) == selected),
+            headers: ["Name", "Tags"].map(String::from).to_vec(),
+            rows: shown.iter().map(|it| vec![it.title().into(), it.tags().join(", ")]).collect(),
+            icons: shown.iter().map(icon).collect(),
+            selected_index: shown.iter().position(|item| item.id() == selected.id()),
+        }
+    }
+
+    /// The selected app and what can be done with it.
+    fn about(&self, item: &Item) -> UiNode {
+        let (icon, line) = match item {
+            Item::App(app) => (app.info.icon, format!("It can {}", abilities(&app.capabilities))),
+            Item::Window(window) => (window.icon, "Open now, and gone when you close it".into()),
+        };
+        let icon = UiNode::Icon { id: "picture".into(), name: icon, label: String::new() };
+        let title = text(item.title(), TextStyle::Heading);
+        let names = UiNode::Column { gap: Some(2), children: vec![title, dim(line)] };
+        let mut children = vec![row(vec![icon, names])];
+        match item {
+            Item::App(app) => {
+                let typed = self.model.new_tags.as_ref().filter(|(id, _)| *id == app.info.id);
+                let tags = typed.map_or_else(|| app.tags.join(", "), |(_, tags)| tags.clone());
+                children.extend([
+                    row(vec![
+                        UiNode::button("open", "Open", ButtonKind::Primary),
+                        button("export", "Export", true),
+                        button("remove", "Remove", true),
+                    ]),
+                    UiNode::Separator,
+                    dim("Tags, with commas. Enter keeps them"),
+                    input("tags", &tags, "time, kitchen"),
+                ]);
+            }
+            Item::Window(_) => children.push(row(vec![
+                UiNode::button("save", "Save", ButtonKind::Primary),
+                button("show", "Show", true),
+            ])),
+        }
+        scroll("about", children)
+    }
+
+    fn why_empty(&self) -> &'static str {
+        match self.shelf() {
+            _ if !self.model.words.trim().is_empty() => "No app has this name",
+            Shelf::Unsaved => "Every open app of the agent is saved",
+            _ => NO_APPS,
         }
     }
 
     fn status(&self) -> String {
-        if self.model.new_tags.is_some() {
-            return "Enter keeps the tags".into();
+        if !self.model.news.is_empty() {
+            return self.model.news.clone();
         }
-        match (self.model.news.as_str(), self.shown().count()) {
-            ("", 1) => "1 app".into(),
-            ("", count) => format!("{count} apps"),
-            (news, _) => news.into(),
+        let count = match self.system.saved_apps.len() {
+            1 => "1 app".into(),
+            count => format!("{count} apps"),
+        };
+        match self.unsaved().count() {
+            0 => count,
+            open => format!("{count}, and {open} not saved"),
         }
     }
 }
@@ -124,7 +153,7 @@ impl Candidate {
     fn view(&self) -> UiNode {
         let (title, line) = match &self.about {
             Ok((title, capabilities)) => {
-                let line = format!("It can: {}", abilities(capabilities));
+                let line = format!("It can {}", abilities(capabilities));
                 (title.as_str(), text(line, TextStyle::Normal))
             }
             Err(problem) => ("This is no app", text(problem.clone(), TextStyle::Error)),

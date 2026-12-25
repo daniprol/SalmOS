@@ -15,7 +15,7 @@ os-bin ──► os-engine ──► os-core
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
-| `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua |
+| `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, and `ignore` and `nucleo-matcher` for the search |
 | `os-adapters` | The plumbing: layout and drawing, SQLite, WebSockets, LLM clients, Chromium | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
@@ -49,6 +49,9 @@ person, agent, remote viewer, timer
   can do only what its capabilities list, and a Lua patch can't add to that list.
 - **Code of an agent acts as an agent.** Whatever makes patched or agent-written code run, a click,
   a timer or a result, its commands come from `agent:<window>`.
+- **A saved app stays an agent's code.** What the person keeps in the app drawer, or imports from
+  somebody else, opens with the same sandbox and the same questions (`drawer/mod.rs`). Only
+  `Actor::Human` can change what is in the drawer, and its files are outside of the workspace.
 - **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
   typed them into an app whose code was not patched. The same goes for all that sends something to a
   website: an address, a form, a function of the site. Only `Actor::Human` can answer. After a no, the
@@ -69,7 +72,8 @@ person, agent, remote viewer, timer
 - **Nothing keeps the person out.** An app that can't start gets a stand-in that keeps its data, and
   an app that goes in circles is stopped on its own.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
-  They are not in the tree and never go over the network.
+  They are not in the tree and never go over the network. The same goes for what a person types in the
+  agent box and what it finds: `Runtime::search` is called directly, and no event says so.
 - **No LLM call in the loop.** The brain runs on a background thread.
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 

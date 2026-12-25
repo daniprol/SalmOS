@@ -48,7 +48,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
-    add(registry, DRAWER_ID, "App drawer", IconName::Shapes, || Box::new(Drawer::default()));
+    add(registry, DRAWER_ID, "App drawer", IconName::Apps, || Box::new(Drawer::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
     add(registry, BAR_ID, "Taskbar", IconName::Computer, || Box::new(OsBar::default()));

@@ -3,6 +3,7 @@
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
+mod choosing;
 mod importing;
 mod view;
 
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 use super::widgets::{send, send_to};
 use super::{DRAWER_ID, patches_only};
 use crate::lua::LuaHooks;
+use choosing::{Item, Shelf};
 use importing::Importing;
 
 #[derive(Default)]
@@ -24,14 +26,19 @@ pub struct Drawer {
 
 #[derive(Default, Serialize)]
 struct Model {
-    /// Only the apps with this tag are showing.
-    tag: Option<String>,
-    /// The id of the selected app.
+    /// What the person chose at the side. Without a choice, the OS shows what is there.
+    shelf: Option<Shelf>,
+    /// Only the apps with these words in their name or a tag are showing.
+    words: String,
+    /// The id of the chosen app, or of the window when it isn't saved.
     selected: Option<String>,
-    /// The tags of the selected app while the person changes them.
-    new_tags: Option<String>,
+    /// The tags that the person is typing, and the id of the app that they are for.
+    new_tags: Option<(String, String)>,
     /// What the last action did.
     news: String,
+    /// The next app that is new in the drawer gets selected.
+    #[serde(skip)]
+    expects_app: bool,
     /// While the person chooses a file, it is shown instead of the apps.
     importing: Option<Importing>,
 }
@@ -51,17 +58,8 @@ impl App for Drawer {
 
     fn available_messages(&self) -> Vec<String> {
         let names = [
-            "tag",
-            "pick",
-            "open",
-            "save",
-            "edit_tags",
-            "tags",
-            "export",
-            "remove",
-            "import",
-            "file",
-            "add",
+            "shelf", "find", "pick", "open", "tags", "export", "remove", "show", "save", "import",
+            "file", "add",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -93,14 +91,17 @@ impl App for Drawer {
     }
 
     fn observe(&mut self, system: &SystemInfo) {
+        let is_new = |app: &&SavedApp| {
+            self.system.saved_apps.iter().all(|known| known.info.id != app.info.id)
+        };
+        if self.model.expects_app
+            && let Some(app) = system.saved_apps.iter().find(is_new)
+        {
+            self.model.selected = Some(app.info.id.clone());
+            (self.model.shelf, self.model.expects_app) = (Some(Shelf::All), false);
+            self.model.words.clear();
+        }
         self.system = system.clone();
-        let is_there = |id: &String| system.saved_apps.iter().any(|app| app.info.id == *id);
-        if !self.model.selected.as_ref().is_some_and(is_there) {
-            (self.model.selected, self.model.new_tags) = (None, None);
-        }
-        if self.model.tag.as_ref().is_some_and(|tag| !self.all_tags().contains(tag)) {
-            self.model.tag = None;
-        }
     }
 }
 
@@ -112,36 +113,38 @@ impl Drawer {
             self.model.news.clear();
         }
         match msg.msg_type.as_str() {
-            "tag" => {
-                let tag = index.and_then(|index| index.checked_sub(1));
-                self.model.tag = tag.and_then(|index| self.all_tags().into_iter().nth(index));
+            "shelf" => {
+                self.model.shelf = index.and_then(|index| self.shelves().into_iter().nth(index));
+                self.model.selected = None;
             }
+            "find" if msg.payload.get("submit").is_some() => return self.open(),
+            "find" => self.model.words = msg.text("value").unwrap_or_default().into(),
             "pick" => {
-                let app = index.and_then(|index| self.shown().nth(index));
-                self.model.selected = app.map(|app| app.info.id.clone());
-                self.model.new_tags = None;
+                let item = index.and_then(|index| self.shown().into_iter().nth(index));
+                self.model.selected = item.map(|item| item.id().into());
                 if msg.payload.get("open").is_some() {
                     return self.open();
                 }
             }
-            "open" => return self.open(),
+            "open" | "show" => return self.open(),
             "save" => {
-                let window = msg.text("arg").unwrap_or_default();
-                return vec![send_to(window, "os.save_app", json!({}))];
-            }
-            "edit_tags" => {
-                let tags = self.selected().map(|app| app.tags.join(", "));
-                self.model.new_tags = if self.model.new_tags.is_none() { tags } else { None };
-            }
-            "tags" => {
-                self.model.new_tags = msg.text("value").map(String::from);
-                if msg.payload.get("submit").is_some() {
-                    let tags = self.model.new_tags.take();
-                    return self.about_selected("os.tag_app", json!({ "tags": tags }));
+                if let Some(Item::Window(window)) = self.selected() {
+                    let save = send_to(&window.id, "os.save_app", json!({}));
+                    self.model.expects_app = true;
+                    return vec![save];
                 }
             }
-            "export" => return self.about_selected("os.export_app", json!({})),
-            "remove" => return self.about_selected("os.remove_app", json!({})),
+            "tags" => {
+                let tags = msg.text("value").unwrap_or_default().to_string();
+                if msg.payload.get("submit").is_some() {
+                    self.model.new_tags = None;
+                    return self.about_app("os.tag_app", json!({ "tags": tags }));
+                }
+                let id = self.selected().map(|item| item.id().to_string());
+                self.model.new_tags = id.map(|id| (id, tags));
+            }
+            "export" => return self.about_app("os.export_app", json!({})),
+            "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();
                 self.model.news = format!("Written to {path}. Give that file to anybody");
@@ -151,34 +154,18 @@ impl Drawer {
         Vec::new()
     }
 
+    /// Opens the selected app, or shows its window.
     fn open(&self) -> Vec<Command> {
-        self.about_selected("os.open", json!({ "reuse": true }))
+        match self.selected() {
+            Some(Item::Window(window)) => vec![send_to(&window.id, "os.focus", json!({}))],
+            _ => self.about_app("os.open", json!({ "reuse": true })),
+        }
     }
 
     /// A message to the OS about the selected app.
-    fn about_selected(&self, msg_type: &str, mut payload: Value) -> Vec<Command> {
-        let Some(app) = self.selected() else { return Vec::new() };
+    fn about_app(&self, msg_type: &str, mut payload: Value) -> Vec<Command> {
+        let Some(Item::App(app)) = self.selected() else { return Vec::new() };
         payload["app"] = json!(app.info.id);
         vec![send(msg_type, payload)]
-    }
-
-    fn selected(&self) -> Option<&SavedApp> {
-        let id = self.model.selected.as_ref()?;
-        self.system.saved_apps.iter().find(|app| app.info.id == *id)
-    }
-
-    /// The apps with the chosen tag.
-    fn shown(&self) -> impl Iterator<Item = &SavedApp> {
-        let has_tag =
-            |app: &&SavedApp| self.model.tag.as_ref().is_none_or(|t| app.tags.contains(t));
-        self.system.saved_apps.iter().filter(has_tag)
-    }
-
-    fn all_tags(&self) -> Vec<String> {
-        let apps = self.system.saved_apps.iter();
-        let mut tags: Vec<String> = apps.flat_map(|app| app.tags.clone()).collect();
-        tags.sort_by_key(|tag| tag.to_lowercase());
-        tags.dedup();
-        tags
     }
 }

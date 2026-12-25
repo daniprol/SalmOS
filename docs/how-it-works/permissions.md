@@ -8,7 +8,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 
 | Capability | Allows |
 | :-- | :-- |
-| `fs_read` | List folders and read files |
+| `fs_read` | List folders, find files and read them |
 | `fs_write` | Create and overwrite files |
 | `fs_delete` | Move files and folders to the trash |
 | `shell` | Run shell commands |
@@ -54,6 +54,13 @@ itself.
 After you press **Deny**, the window can't ask again until you use it: type in it or press one of its
 buttons. So no app can wear you down.
 
+## Apps from somebody else
+
+An app that you [import](../apps/drawer.md#share-an-app) is Lua code that a stranger may have written.
+SalmOS treats it like an app of the agent, from the first time you open it and for ever: the same sandbox,
+and the same questions as for "everybody else". Before it is in your drawer, you see its code and what it
+may do. An agent can't put anything in your drawer, change what is there, or import an app.
+
 ## Closing windows
 
 An agent can close only the apps that it made. You and your guests can close every window, and undo
@@ -65,7 +72,7 @@ Apps and agents reach one folder, the workspace. A path that leaves it is refuse
 symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
 back. Only text files up to 1 MB can be read and written.
 
-The workspace can't contain the folder with the apps, the themes or SalmOS's own data. An agent could
+The workspace can't contain the folder with the apps, the app drawer, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
 
 ## Lua code

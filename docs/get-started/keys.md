@@ -6,7 +6,7 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 
 | Keys | What they do |
 | :-- | :-- |
-| ++ctrl+k++ | Open or close the [agent box](../agents/overview.md#ask) |
+| ++ctrl+k++ | Open or close the [agent box](../agents/overview.md#ask), where you also [find things](finding.md) |
 | ++tab++ | Accept the suggestion of the front window. Without one: go to the next widget |
 | ++shift+tab++ | Go to the widget before |
 | ++escape++ | Dismiss the suggestion, close the menu, cancel a dialog, or leave the widget |
@@ -20,8 +20,10 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 
 | Keys | What they do |
 | :-- | :-- |
-| ++enter++ | Send the request. ++shift+enter++ starts a new line |
-| ++up++, ++down++ | Bring back an earlier or a later request, when the box is empty |
+| ++enter++ | Open what is highlighted, or ask the agent. The word before the key in the box says which |
+| ++ctrl+enter++ | Always ask the agent |
+| ++shift+enter++ | Start a new line |
+| ++up++, ++down++ | Choose from what was found. In the empty box: bring back an earlier or a later request |
 | ++backspace++ in the empty box | Ask about the whole desktop, not about the window |
 | ++ctrl+z++ | Take back what you wrote. Again: bring it back |
 | ++escape++ | Close the box. When it is empty and the agent works: stop the agent |

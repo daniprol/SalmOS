@@ -100,7 +100,10 @@ impl Finding {
             _ if self.words.trim().is_empty() => format!("Searches names and texts in {place}"),
             _ if self.answered != self.words => "Searching…".into(),
             0 => format!("Nothing found in {place}"),
-            1 => format!("1 found in {place}"),
+            1 => format!("1 found in {place}. Enter opens it"),
+            count if self.selected.is_none() => {
+                format!("{count} found in {place}. Enter opens the first one")
+            }
             count => format!("{count} found in {place}"),
         }
     }
@@ -116,10 +119,11 @@ impl Finding {
         let name = |hit: &Hit| hit.path.rsplit('/').next().unwrap_or_default().to_string();
         UiNode::Table {
             id: "hit".into(),
-            headers: ["Name", "Folder", "Text"].map(String::from).to_vec(),
+            headers: ["Name", "Folder", "Line"].map(String::from).to_vec(),
             rows: self.hits.iter().map(row).collect(),
             icons: self.hits.iter().map(|hit| file_icon(&name(hit), hit.is_dir)).collect(),
-            selected_index: self.selected,
+            // Enter opens the first one, so it looks chosen.
+            selected_index: self.selected.or(Some(0)),
         }
     }
 }

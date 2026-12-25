@@ -32,7 +32,7 @@ fn files_searches_names_and_texts_below_the_open_folder() {
     desk.click("files", "search");
     assert_eq!(status(&mut desk), "Searches names and texts in Home");
     assert_eq!(desk.finds("milk"), ["milk.txt", "list.txt"]);
-    assert_eq!(status(&mut desk), "2 found in Home");
+    assert_eq!(status(&mut desk), "2 found in Home. Enter opens the first one");
     assert!(desk.text("files").contains("oat milk"));
 
     desk.act("files", "hit", Interaction::Open(1));
