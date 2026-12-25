@@ -5,6 +5,7 @@ mod follow;
 mod keys;
 mod mouse;
 mod scrolling;
+mod sliding;
 mod stray;
 mod typing;
 

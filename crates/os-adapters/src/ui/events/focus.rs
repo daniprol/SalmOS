@@ -102,6 +102,7 @@ impl Controller {
                 };
                 (index < choices.len()).then(|| pick(index)).flatten()
             }
+            UiNode::Slider { .. } => self.slider_key(key, &focus, scene),
             UiNode::Select { .. } if matches!(key, Key::Up | Key::Down) => {
                 self.activate(&focus, scene)
             }
@@ -185,6 +186,7 @@ fn can_focus(placed: &Placed) -> bool {
             | UiNode::Checkbox { .. }
             | UiNode::Radio { .. }
             | UiNode::Select { .. }
+            | UiNode::Slider { .. }
             | UiNode::List { .. }
             | UiNode::Table { .. }
             | UiNode::Tabs { .. }

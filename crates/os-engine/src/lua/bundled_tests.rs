@@ -262,7 +262,7 @@ fn showcase_shows_every_widget_and_reacts() {
         shown += &serde_json::to_string(&app.view()).unwrap();
     }
     for widget in "window row column split_pane group scroll tabs text icon progress separator \
-         bitmap_box button input checkbox radio select menu list table"
+         bitmap_box button input checkbox slider radio select menu list table"
         .split_whitespace()
     {
         let found = shown.contains(&format!("\"type\":\"{widget}\""));
@@ -274,8 +274,16 @@ fn showcase_shows_every_widget_and_reacts() {
     assert_eq!(app.state_json()["clicks"], 1);
     act(&mut app, "tab", Interaction::Pick(1));
     act(&mut app, "size", Interaction::Pick(2));
+    act(&mut app, "volume", Interaction::Slide(75.0));
+    assert!(matches!(app.view().find("volume"), Some(UiNode::Slider { value: 75.0, .. })));
     act(&mut app, "sound", Interaction::Toggle(false));
     assert!(matches!(app.view().find("size"), Some(UiNode::Radio { selected_index: 2, .. })));
-    act(&mut app, "file", Interaction::Pick(3));
-    assert_eq!(app.state_json()["clicks"], 0, "File > Reset starts again");
+    act(&mut app, "tab", Interaction::Pick(0));
+    click(&mut app, "dialog");
+    click(&mut app, "cancel");
+    assert_eq!(app.state_json()["clicks"], 1);
+    click(&mut app, "dialog");
+    assert!(matches!(app.view(), UiNode::Window { modal: true, .. }));
+    click(&mut app, "reset");
+    assert_eq!(app.state_json()["clicks"], 0);
 }

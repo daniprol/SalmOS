@@ -70,7 +70,7 @@ pub fn input_where<'n>(node: &'n UiNode, is_right: &dyn Fn(&str, u16) -> bool) -
 /// The widget that was hit, if it was one.
 pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
     match hit {
-        Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) => Some(key),
+        Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key) => Some(key),
         Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. } => Some(key),
         _ => None,
     }

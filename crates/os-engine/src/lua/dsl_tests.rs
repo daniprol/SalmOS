@@ -76,6 +76,14 @@ fn every_widget_can_be_built() {
         "Checkbox { id = 'c', label = 'C', checked = true }",
         json!({ "type": "checkbox", "id": "c", "label": "C", "checked": true }),
     );
+    assert_widget(
+        "Slider { id = 's', value = 2, min = 1, max = 3, step = 0.5 }",
+        json!({ "type": "slider", "id": "s", "value": 2.0, "min": 1.0, "max": 3.0, "step": 0.5 }),
+    );
+    assert_widget(
+        "Slider('s', 40)",
+        json!({ "type": "slider", "id": "s", "value": 40.0, "min": 0.0, "max": 100.0, "step": 1.0 }),
+    );
     for name in ["Radio", "Select"] {
         assert_widget(
             &format!("{name} {{ id = 'r', options = {{ 'A', 'B' }}, selected_index = 2 }}"),
@@ -174,7 +182,7 @@ fn mistakes_are_explained() {
         ("Row { { label = 'x' } }", "not a table with the field `label`"),
         ("Column('hi')", "Column takes at most 0 values without a name"),
         ("Window('Inner', {})", "a Window can't be inside another widget"),
-        ("{ type = 'slider' }", "there is no widget of type the text \"slider\""),
+        ("{ type = 'spinner' }", "there is no widget of type the text \"spinner\""),
         (
             "{ type = 'button', id = 'b', label = 'B', colour = 'red' }",
             "Button \"b\" has no field `colour`",

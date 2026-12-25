@@ -13,6 +13,8 @@ function init()
     name = "Ada",
     story = "Two lines\nof text",
     sound = true,
+    volume = 40,
+    asking = false, -- true while the dialog is open
     size = 2,
     color = 1,
     fruit = 1,
@@ -32,11 +34,14 @@ function update(m, msg)
   elseif msg.type == "name" then m.name = msg.value
   elseif msg.type == "story" then m.story = msg.value
   elseif msg.type == "sound" then m.sound = msg.checked
+  elseif msg.type == "volume" then m.volume = msg.value
   elseif msg.type == "size" then m.size = msg.index
   elseif msg.type == "color" then m.color = msg.index
   elseif msg.type == "fruit" then m.fruit = msg.index
   elseif msg.type == "row" then m.row = msg.index
-  elseif msg.type == "file" and msg.index == 4 then return init()
+  elseif msg.type == "dialog" then m.asking = true
+  elseif msg.type == "cancel" then m.asking = false
+  elseif msg.type == "reset" or msg.type == "file" and msg.index == 4 then return init()
   end
   return m
 end
@@ -52,6 +57,7 @@ end
 tabs = { "Buttons", "Fields", "Lists", "Text", "Pictures" }
 
 function view(m)
+  if m.asking then return dialog() end
   local pages = { buttons_page, fields_page, lists_page, text_page, pictures_page }
   return Window("Showcase", {
     w = 360, h = 330,
@@ -61,6 +67,20 @@ function view(m)
     },
     Tabs { id = "tab", labels = tabs, selected_index = m.tab, pages[m.tab](m) },
     Text(m.last, "dim"),
+  })
+end
+
+-- A modal window dims everything behind it. Enter presses its primary button, and Escape the one
+-- with the id `cancel`.
+function dialog()
+  return Window("Showcase", {
+    w = 360, h = 330, modal = true,
+    Text("Start again?", "heading"),
+    Text("Everything that you changed in this window goes back to how it was."),
+    Row {
+      Button { id = "reset", label = "Start again", kind = "primary" },
+      Button { id = "cancel", label = "Cancel" },
+    },
   })
 end
 
@@ -75,6 +95,7 @@ function buttons_page(m)
       Button { id = "press:ghost", label = "Suggestion", ghost = true },
       Button { id = "press:fix", label = "Fix", kind = "fix" },
     },
+    Button { id = "dialog", label = "Open a dialog" },
     Separator(),
     Text("Pressed " .. m.clicks .. " times"),
     Progress { value = m.clicks % 11, max = 10 },
@@ -85,7 +106,11 @@ function fields_page(m)
   return {
     Input { id = "name", value = m.name, placeholder = "Your name" },
     Input { id = "story", value = m.story, rows = 3 },
-    Checkbox { id = "sound", label = "Sound", checked = m.sound },
+    Row {
+      Checkbox { id = "sound", label = "Sound", checked = m.sound },
+      Slider { id = "volume", value = m.volume, step = 5 },
+      Text(m.volume .. "%", "dim"),
+    },
     Row {
       Group("Size", { Radio { id = "size", options = sizes, selected_index = m.size } }),
       Column {

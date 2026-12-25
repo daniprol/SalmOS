@@ -114,6 +114,9 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Checkbox { id, label, checked } => {
             format!("checkbox #{id} {} {}", quote(label), if *checked { "on" } else { "off" })
         }
+        UiNode::Slider { id, value, min, max, .. } => {
+            format!("slider #{id} {value} ({min} to {max})")
+        }
         UiNode::Radio { id, options, selected_index } => {
             format!("radio #{id} {}", choices(options, *selected_index))
         }

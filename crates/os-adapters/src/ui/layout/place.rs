@@ -13,6 +13,7 @@ use super::size::{
     bar_height, gap_or_default, group_top, is_menu_bar, is_tall, is_wide, key_face, magic_bar_pad,
     natural_size, tab_page, text_lines,
 };
+use super::slider::{SliderPart, SliderRange};
 use super::text_area::TextArea;
 use super::window::{WindowPart, content_top, split_content};
 use super::{Parts, Placed, Surface};
@@ -125,6 +126,11 @@ impl<'a, 'v> Placer<'a, 'v> {
                 } else {
                     TextArea::single_line(value, rect, rect.inset(2), caret, theme)
                 })
+            }
+            UiNode::Slider { id, value, min, max, step } => {
+                let range = SliderRange { min: *min, max: *max, step: *step };
+                let sliding = view.sliding.as_ref().filter(|(key, _)| key.is(window, id));
+                Parts::Slider(SliderPart::new(rect, sliding.map_or(*value, |it| it.1), range))
             }
             UiNode::MagicBar { value, busy, .. } => {
                 let (field, key) = magic_bar_boxes(rect, theme, magic_bar_key(window, *busy, view));

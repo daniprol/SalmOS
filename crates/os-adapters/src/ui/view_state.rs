@@ -74,6 +74,8 @@ pub struct ViewState {
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
     pub popup_item: Option<usize>,
+    /// A slider that is being moved, and its value for now.
+    pub sliding: Option<(WidgetKey, f64)>,
     /// What is being typed in the magic bar of each window, by window id.
     pub drafts: HashMap<String, String>,
     /// The widget chosen with "point at a widget", outlined in the agent's color.

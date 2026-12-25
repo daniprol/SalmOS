@@ -15,6 +15,7 @@
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
 //! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
+//! - [`sliding`]: the mouse and the keys on a slider.
 //! - [`typing`]: keys for inputs and the magic bar, and the text that is not in the desktop yet.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
@@ -25,6 +26,7 @@ mod follow;
 mod keys;
 mod mouse;
 mod scrolling;
+mod sliding;
 mod stray;
 #[cfg(test)]
 mod tests;
@@ -41,6 +43,7 @@ use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use follow::{Dropped, Question};
 use mouse::{Click, Press};
+use sliding::Slid;
 use typing::Typed;
 
 /// The `window_id` of messages from the menu bar.
@@ -118,6 +121,8 @@ pub struct Controller {
     last_click: Option<Click>,
     /// Where a dragged window was let go, until the desktop shows it there.
     dropped: Option<Dropped>,
+    /// Where a slider was let go, until the desktop has the new value.
+    slid: Option<Slid>,
     typed: Option<Typed>,
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions and the drafts in their magic bars are kept.
@@ -181,7 +186,7 @@ impl Controller {
     /// True while the screen shows something that the desktop does not say yet. It ends by
     /// itself after a moment, so the screen has to be drawn again then.
     pub fn is_waiting(&self) -> bool {
-        self.typed.is_some() || self.dropped.is_some()
+        self.typed.is_some() || self.dropped.is_some() || self.slid.is_some()
     }
 
     fn focus_on(&mut self, key: WidgetKey) {

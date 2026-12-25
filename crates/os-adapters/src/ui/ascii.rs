@@ -207,6 +207,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             let done = (cells * progress_share(*value, *max)).round() as usize;
             grid.field(rect, '[', &"#".repeat(done), '.', ']');
         }
+        (UiNode::Slider { .. }, Parts::Slider(slider)) => {
+            let cells = (columns_of(rect).count() as i32 - 3).max(0) as f32;
+            let before = "=".repeat((cells * slider.share).round() as usize);
+            grid.field(rect, '|', &format!("{before}O"), '-', '|');
+        }
         (UiNode::Separator, _) => {
             let line = "-".repeat(columns_of(rect).count());
             grid.text(x, middle(rect), &line);
