@@ -1,0 +1,104 @@
+//! How each widget looks. A painter gets a box, a theme and a state, and nothing else.
+
+mod buttons;
+mod fields;
+mod marks;
+mod panels;
+mod tabs;
+mod window;
+
+pub use tabs::tab_boxes;
+pub use window::{Act, WindowBoxes, window_boxes};
+
+use vello_cpu::kurbo::{Circle, Shape};
+
+use crate::canvas::*;
+use crate::icons::{mark, picture, tool as line_icon};
+use crate::skin::*;
+use crate::theme::*;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Normal,
+    Primary,
+    Ghost,
+    Fix,
+    Plain,
+    Accent,
+}
+
+/// A canvas and a theme: what every painter needs.
+pub struct Ui<'a> {
+    pub c: &'a mut Canvas,
+    pub t: &'a Theme,
+    /// Whether the window being drawn is in front.
+    pub front: bool,
+}
+
+impl Ui<'_> {
+    pub fn is(&self, family: Family) -> bool {
+        self.t.family == family
+    }
+
+    pub(super) fn dot(&mut self, cx: f32, cy: f32, r: f32, fill: &Fill) {
+        self.c.path(&Circle::new((0., 0.), 1.).to_path(0.002), cx, cy, r, fill)
+    }
+
+    /// Shows which widget has the keyboard.
+    pub fn focus(&mut self, r: Rect, radius: f32) {
+        match self.t.focus {
+            Focus::Dotted => {
+                let q = r.inset(if self.is(Family::Win95) { 4. } else { 3. });
+                let l = 1.;
+                let mut x = q.x;
+                let k = self.t.text.a(70);
+                while x < q.right() {
+                    self.c.rect(rect(x, q.y, l, l), k);
+                    self.c.rect(rect(x, q.bottom() - l, l, l), k);
+                    x += 2.
+                }
+                let mut y = q.y;
+                while y < q.bottom() {
+                    self.c.rect(rect(q.x, y, l, l), k);
+                    self.c.rect(rect(q.right() - l, y, l, l), k);
+                    y += 2.
+                }
+            }
+            Focus::Ring { gap, width, color } => {
+                let g = r.grow(gap + width);
+                self.c.ring(g, [radius + gap + width; 4], width, &Fill::Solid(color))
+            }
+        }
+    }
+
+    pub fn icon(&mut self, name: &str, r: Rect, color: Rgba) {
+        let s = self.t.icon;
+        let q = r.middle(s, s);
+        line_icon(self.c, self.t, name, q.x, q.y, s, color)
+    }
+
+    /// The sign of an app in one colour.
+    pub fn sign(&mut self, app: &str, x: f32, y: f32, size: f32, ink: Rgba, back: Rgba) {
+        if app == "salmon" {
+            mark(self.c, x, y - 1., size + 2., ink, back)
+        } else {
+            line_icon(self.c, self.t, glyph(app), x, y, size, ink)
+        }
+    }
+}
+
+/// The line icon that stands for an app.
+pub fn glyph(app: &str) -> &'static str {
+    match app {
+        "files" => "folder",
+        "notes" => "notebook-pen",
+        "terminal" => "square-terminal",
+        "browser" => "globe",
+        "todo" => "list-checks",
+        "calculator" => "calculator",
+        "settings" => "settings",
+        "history" => "history",
+        "showcase" => "shapes",
+        _ => "fish",
+    }
+}

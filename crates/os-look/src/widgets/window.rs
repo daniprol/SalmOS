@@ -1,0 +1,266 @@
+//! Windows: the frame, the title and its buttons.
+
+use vello_cpu::kurbo::BezPath;
+
+use super::*;
+
+/// What a button in the title does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Minimize,
+    /// Fill the screen, or go back.
+    Zoom,
+    Close,
+}
+
+/// The parts of a window. What is drawn and what is clicked are the same boxes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowBoxes {
+    pub title: Rect,
+    pub buttons: Vec<(Act, Rect)>,
+    /// The room for the app.
+    pub content: Rect,
+}
+
+/// `plain` windows ask something. They have no buttons in the title.
+pub fn window_boxes(t: &Theme, r: Rect, plain: bool) -> WindowBoxes {
+    let line = t.window.border.0;
+    let title = match t.family {
+        Family::Xp => rect(r.x, r.y, r.w, t.title_h + 1.),
+        Family::Win95 => rect(r.x + 3., r.y + 3., r.w - 6., t.title_h),
+        _ => rect(r.x + line, r.y + line, r.w - line * 2., t.title_h),
+    };
+    let side = if t.family == Family::Win95 { 4. } else { line };
+    let top = title.bottom() + below_title(t);
+    let content =
+        rect(r.x + side, top, (r.w - side * 2.).max(0.), (r.bottom() - side - top).max(0.));
+    WindowBoxes { title, buttons: if plain { Vec::new() } else { buttons(t, title) }, content }
+}
+
+fn below_title(t: &Theme) -> f32 {
+    match t.family {
+        Family::Win95 | Family::Shadcn | Family::Breeze => 1.,
+        Family::Contrast => 2.,
+        Family::Pop => 2.5,
+        _ => 0.,
+    }
+}
+
+fn buttons(t: &Theme, title: Rect) -> Vec<(Act, Rect)> {
+    if t.caption == Caption::Lights {
+        let at = |i: f32| rect(title.x + 8. + i * 20., title.y + title.h / 2. - 6., 12., 12.);
+        return vec![(Act::Close, at(0.)), (Act::Minimize, at(1.)), (Act::Zoom, at(2.))];
+    }
+    let (w, h, gap, end) = match t.family {
+        Family::Win95 => (16., 14., 0., 2.),
+        Family::Xp => (21., 21., 2., 6.),
+        Family::Breeze => (18., 18., 7., 7.),
+        Family::Material => (28., 28., 4., 8.),
+        Family::Pop => (22., 22., 6., 8.),
+        Family::Manga => (28., title.h, 0., 2.),
+        Family::Xfce => (22., 20., 2., 5.),
+        _ => (26., 26., 2., 8.),
+    };
+    let lower = if t.family == Family::Xp { 1. } else { 0. };
+    let y = (title.y + (title.h - h) / 2.).round() + lower;
+    let mut x = title.right() - end;
+    let mut list = Vec::new();
+    for act in [Act::Close, Act::Zoom, Act::Minimize] {
+        x -= w;
+        list.push((act, rect(x, y, w, h)));
+        x -= gap;
+        if act == Act::Close && t.family == Family::Win95 {
+            x -= 2.;
+        }
+    }
+    list
+}
+
+/// What a window's title says, and how it stands.
+#[derive(Debug, Clone, Copy)]
+pub struct Title<'a> {
+    pub text: &'a str,
+    pub icon: &'a str,
+    /// Themes with many title colours give each app its own.
+    pub color: usize,
+    pub hovered: Option<Act>,
+}
+
+const ICON: f32 = 16.;
+
+impl Ui<'_> {
+    /// The frame and the title. `self.front` says whether the window is in front.
+    pub fn window(&mut self, r: Rect, parts: &WindowBoxes, title: Title) {
+        let t = self.t;
+        self.c.skin(r, if self.front { &t.window } else { &t.window_off });
+        let look = if self.front { &t.titles[title.color % t.titles.len()] } else { &t.title_off };
+        let bar = parts.title;
+        let round = match t.family {
+            Family::Xp => 8.,
+            _ => (t.window.radius[0] - t.window.border.0).max(0.),
+        };
+        self.c.skin(bar, &look.clone().corners([round, round, 0., 0.]));
+        self.title_line(bar);
+        for (act, b) in &parts.buttons {
+            self.title_button(*act, *b, look.ink, title.hovered == Some(*act));
+        }
+        self.title_text(bar, look, title, &parts.buttons);
+    }
+
+    /// Between the title and the content.
+    fn title_line(&mut self, bar: Rect) {
+        let t = self.t;
+        let (width, color) = match t.family {
+            Family::Mac => (1., hex(if self.front { 0xb2b2b2 } else { 0xd8d8d8 })),
+            Family::Pop => (2.5, t.text),
+            Family::Breeze => (1., hex(0xcdd0d2)),
+            Family::Manga if !self.front => (2., t.text),
+            Family::Contrast => (2., if self.front { t.accent } else { WHITE }),
+            Family::Shadcn => (1., t.line),
+            _ => return,
+        };
+        let up = if matches!(t.family, Family::Mac | Family::Manga) { width } else { 0. };
+        self.c.rect(rect(bar.x, bar.bottom() - up, bar.w, width), color);
+    }
+
+    fn title_text(&mut self, bar: Rect, look: &Skin, title: Title, buttons: &[(Act, Rect)]) {
+        let t = self.t;
+        let lower = if t.family == Family::Xp { 1. } else { 0. };
+        let (left, between) = match t.family {
+            Family::Win95 => (3., 3.),
+            Family::Xp => (8., 5.),
+            Family::Manga | Family::Pop | Family::Material | Family::Shadcn => (12., 9.),
+            _ => (9., 9.),
+        };
+        let x = bar.x + left;
+        let y = (bar.y + lower + (bar.h - ICON) / 2.).round();
+        if t.family == Family::Manga && !self.front {
+            // White paper behind the words, so that the dots don't disturb them.
+            let w = self.c.measure(title.text, t.title) + 40.;
+            self.c.rect(rect(bar.x, bar.y, w.min(bar.w) + 8., bar.h - 2.), WHITE);
+        }
+        let back = match look.fill {
+            Fill::Solid(color) => color,
+            _ => WHITE,
+        };
+        match t.family {
+            Family::Mac => {}
+            Family::Material | Family::Manga | Family::Contrast => {
+                self.sign(title.icon, x, y, ICON, look.ink, back)
+            }
+            _ => picture(self.c, t, title.icon, x, y, ICON),
+        }
+        let first = buttons.iter().map(|b| b.1.x).fold(bar.right(), f32::min);
+        let last = buttons.iter().map(|b| b.1.right()).fold(bar.x, f32::max);
+        let room = if t.title_center {
+            // As far from both sides, so that the title is in the middle of the window.
+            let side =
+                if t.caption == Caption::Lights { last - bar.x } else { bar.right() - first };
+            let side = side.max(left + ICON) + 8.;
+            rect(bar.x + side, bar.y + lower, bar.w - side * 2., bar.h)
+        } else {
+            let start = x + ICON + between;
+            rect(start, bar.y + lower, first - 6. - start, bar.h)
+        };
+        if t.family == Family::Xp && self.front {
+            let shade = hex(0x0a1f6b).a(75);
+            self.c.label_cut(room.shift(1., 1.), title.text, t.title, shade, 0.);
+        }
+        let align = if t.title_center { 0.5 } else { 0. };
+        self.c.label_cut(room, title.text, t.title, look.ink, align);
+    }
+
+    fn title_button(&mut self, act: Act, b: Rect, ink: Rgba, hovered: bool) {
+        let t = self.t;
+        if t.caption == Caption::Lights {
+            return self.light(act, b, hovered);
+        }
+        let states = if act == Act::Close { &t.close } else { &t.min };
+        let mut s = states.get(if hovered { State::Hover } else { State::Normal }).clone();
+        if matches!(s.fill, Fill::None) {
+            s.ink = ink;
+        }
+        let faded = !self.front && !hovered && t.family == Family::Xp;
+        if faded {
+            self.c.fade(0.6);
+        }
+        self.c.skin(b, &s);
+        if faded {
+            self.c.unfade();
+        }
+        self.title_sign(act, b, s.ink);
+    }
+
+    /// One of three round lights. It shows its sign under the mouse.
+    fn light(&mut self, act: Act, b: Rect, hovered: bool) {
+        let (fill, rim, sign) = match act {
+            Act::Close => (0xff5f57, 0xe0443e, "M8 8L16 16M16 8L8 16"),
+            Act::Minimize => (0xffbd2e, 0xdea123, "M7 12h10"),
+            Act::Zoom => (0x28c940, 0x1aab29, "M12 7v10M7 12h10"),
+        };
+        let (fill, rim) = if self.front || hovered { (fill, rim) } else { (0xdcdcdc, 0xc6c6c6) };
+        let (x, y) = (b.x + b.w / 2., b.y + b.h / 2.);
+        self.dot(x, y, 6., &hex(rim).into());
+        self.dot(x, y, 5.4, &two(hex(fill).mix(WHITE, 0.12), hex(fill)));
+        if hovered {
+            self.line(sign, b.x, b.y, 0.5, 1.3, BLACK.a(65));
+        }
+    }
+
+    fn title_sign(&mut self, act: Act, b: Rect, ink: Rgba) {
+        let (x, y) = (b.x, b.y);
+        match (self.t.family, act) {
+            (Family::Win95, Act::Minimize) => self.c.rect(rect(x + 4., y + 9., 6., 2.), ink),
+            (Family::Win95, Act::Zoom) => {
+                self.c.ring(rect(x + 3., y + 2., 9., 9.), [0.; 4], 1., &ink.into());
+                self.c.rect(rect(x + 3., y + 2., 9., 2.), ink);
+            }
+            (Family::Win95, Act::Close) => {
+                for i in 0..7 {
+                    let i = i as f32;
+                    self.c.rect(rect(x + 4. + i, y + 3. + i, 2., 1.), ink);
+                    self.c.rect(rect(x + 10. - i, y + 3. + i, 2., 1.), ink);
+                }
+            }
+            (Family::Xp, Act::Minimize) => self.c.rect(rect(x + 5., y + 13., 7., 3.), ink),
+            (Family::Xp, Act::Zoom) => {
+                self.c.ring(rect(x + 5., y + 5., 11., 11.), [0.; 4], 1., &ink.into());
+                self.c.rect(rect(x + 5., y + 5., 11., 3.), ink);
+            }
+            (Family::Xp, Act::Close) => self.line("M0 0L9 9M9 0L0 9", x + 6., y + 6., 1., 2.2, ink),
+            (family, _) => {
+                let size = match family {
+                    Family::Breeze => 12.,
+                    Family::Material => 18.,
+                    Family::Pop => 14.,
+                    _ => 15.,
+                };
+                let width = match family {
+                    Family::Pop | Family::Manga | Family::Contrast => 2.4,
+                    Family::Material => 2.,
+                    _ => 1.5,
+                };
+                let q = b.middle(size, size);
+                let sign = match act {
+                    Act::Minimize => "M4 12h16",
+                    Act::Zoom => "M5 5h14v14h-14z",
+                    Act::Close => "M5 5L19 19M19 5L5 19",
+                };
+                self.line(sign, q.x, q.y, size / 24., width, ink);
+            }
+        }
+    }
+
+    /// A few strokes, written as an SVG path.
+    pub(super) fn line(&mut self, d: &'static str, x: f32, y: f32, k: f32, width: f32, ink: Rgba) {
+        let path: BezPath = crate::icons::path(d);
+        self.c.stroke(&path, x, y, k, width, ink);
+    }
+
+    /// Keeps what an app draws inside of the round corners of its window.
+    pub fn inside(&mut self, content: Rect) {
+        let line = self.t.window.border.0;
+        let [_, _, right, left] = self.t.window.radius;
+        self.c.clip(content, [0., 0., (right - line).max(0.), (left - line).max(0.)]);
+    }
+}
