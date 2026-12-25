@@ -156,6 +156,8 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 - **It can see that a file exists** outside of the workspace, how large it is, and which programs run. If a file is
   yours, it can change who may open it. It can't read or change what is in it.
 - **It can stop your other programs** on a Linux before 6.12.
+- **A few programs don't work inside**, such as `multiprocessing` in Python, because they share memory in a place that
+  is for all programs. Run them yourself in Terminal.
 - **Text can try to fool the agent.** A file or web text can contain instructions. The agent is told
   to ignore them, and models sometimes fail at that. The questions above are what protects you.
   Agents follow links without a question, so a page could learn a little from *which* of its links an
