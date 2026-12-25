@@ -10,11 +10,13 @@ use std::time::Duration;
 
 use os_core::{BouncerDecision, OsError, ToolCall, Usage};
 
-use crate::effects::{Outcome, Request};
+use crate::effects::{Latest, Outcome, Request};
 use crate::search::files::{FileHit, FileName};
 
-/// What a finished job hands to the runtime.
+/// What a job hands to the runtime when it has finished.
 pub enum JobResult {
+    /// The only one that comes before the end: a program shows something new.
+    Output { request: Box<Request>, latest: Latest },
     /// A command that an app or an agent asked for.
     Command { request: Box<Request>, result: Result<Outcome, OsError> },
     /// The next tool calls of the large model.
@@ -26,6 +28,8 @@ pub enum JobResult {
     },
     /// What the small model says about an event in a window.
     Decision { window_id: String, decision: BouncerDecision, usage: Vec<Usage> },
+    /// Whether the agent of this number can be reached.
+    Checked { agent: u64, result: Result<(), OsError> },
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
     /// Everything in the workspace that a search can find.
@@ -76,23 +80,39 @@ impl Jobs {
         });
     }
 
+    /// For a job that has something to show before it ends.
+    pub fn reporter(&self) -> impl Fn(JobResult) + Send + 'static {
+        let (sender, wake) = (self.sender.clone(), self.wake.clone());
+        move |result| {
+            let _ = sender.send(result);
+            if let Some(wake) = &wake {
+                wake();
+            }
+        }
+    }
+
     /// How many jobs have not been collected yet.
     pub fn pending(&self) -> usize {
         self.pending
     }
 
-    /// A finished job, if there is one. Never waits.
+    /// A finished job, or something that a job shows, if there is one. Never waits.
     pub fn finished(&mut self) -> Option<JobResult> {
         let result = self.receiver.try_recv().ok()?;
-        self.pending -= 1;
-        Some(result)
+        Some(self.count(result))
     }
 
-    /// Blocks until a job finishes. `None` when that takes longer than `timeout`.
+    fn count(&mut self, result: JobResult) -> JobResult {
+        if !matches!(result, JobResult::Output { .. }) {
+            self.pending -= 1;
+        }
+        result
+    }
+
+    /// Blocks until a job finishes or shows something. `None` when that takes longer than `timeout`.
     pub fn wait(&mut self, timeout: Duration) -> Option<JobResult> {
         let result = self.receiver.recv_timeout(timeout).ok()?;
-        self.pending -= 1;
-        Some(result)
+        Some(self.count(result))
     }
 }
 

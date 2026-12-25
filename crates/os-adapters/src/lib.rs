@@ -6,13 +6,16 @@
 //! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
-//! - [`brain_stdio`], [`brain_http`]: connections to language models.
+//! - [`gateway`]: the only way to the providers of language models.
+//! - [`secrets`]: keeps the keys for them.
+//! - [`brain_stdio`]: a language model at the other end of a pipe.
 
-pub mod brain_http;
 pub mod brain_stdio;
 pub mod browser;
+pub mod gateway;
 pub mod net;
 pub mod picture;
+pub mod secrets;
 pub mod store_sqlite;
 pub mod ui;
 pub mod watch;

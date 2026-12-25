@@ -32,6 +32,9 @@ pub struct TerminalPart {
     pub x: i32,
     pub y: i32,
     pub line_h: i32,
+    /// How many letters fit next to each other, and how many lines below each other. Programs want
+    /// to know.
+    pub size: (u16, u16),
     /// Where in `text` the typed part starts.
     pub typed_at: usize,
     /// The letter under the caret. `None` when its row doesn't show.
@@ -109,24 +112,23 @@ fn terminal(
     view: &ViewState,
     theme: &Theme,
 ) -> (TerminalPart, Option<(i32, i32)>) {
-    let (lines, prompt, value, busy) = match node {
-        UiNode::Terminal { lines, prompt, value, busy, .. } => {
-            (lines.as_slice(), prompt.as_str(), value.as_str(), *busy)
-        }
-        _ => (&[][..], "", "", false),
+    let (value, program) = match node {
+        UiNode::Terminal { value, program, .. } => (value.as_str(), *program),
+        _ => ("", false),
     };
     let font = text_font(theme, TextStyle::Mono);
     let line_h = line_height(theme, TextStyle::Mono);
     let visible = ((rect.h - PAD * 2) / line_h).max(1) as usize;
 
     let mut text = Text::new(font, rect.w - PAD * 2, fix_w);
-    text.write_all(lines, prompt, value, busy);
+    text.write_all(node);
+    let beside_bar = rect.w - PAD - PAD.max(rect.right() - bar.x + 4);
     if text.rows.len() > visible {
-        let right = PAD.max(rect.right() - bar.x + 4);
-        text = Text::new(font, rect.w - PAD - right, fix_w);
-        text.write_all(lines, prompt, value, busy);
+        text = Text::new(font, beside_bar, fix_w);
+        text.write_all(node);
     }
-    let Text { text, rows, typed_at, fix, .. } = text;
+    let cols = (beside_bar as f32 / text_length(font, " ") + 0.01).max(1.0) as u16;
+    let Text { text, rows, typed_at, fix, cursor, .. } = text;
 
     let is_focused = view.focus.as_ref() == Some(key);
     let byte_at = |position: usize| {
@@ -135,7 +137,8 @@ fn terminal(
     };
     let caret_at = byte_at(if is_focused { view.caret.position } else { usize::MAX });
     let anchor = if is_focused { byte_at(view.caret.anchor) } else { caret_at };
-    let caret_row = rows.iter().rposition(|row| row.range.start <= caret_at).unwrap_or(0);
+    let typed_row = rows.iter().rposition(|row| row.range.start <= caret_at).unwrap_or(0);
+    let caret_row = cursor.map_or(typed_row, |(row, _)| row);
 
     let last = rows.len().saturating_sub(visible);
     let mut offset = view.scroll.get(key).copied().unwrap_or(SCROLL_END);
@@ -155,6 +158,7 @@ fn terminal(
         x: rect.x + PAD,
         y: rect.y + PAD,
         line_h,
+        size: (cols, visible as u16),
         typed_at,
         caret: None,
         selection: caret_at.min(anchor)..caret_at.max(anchor),
@@ -168,8 +172,13 @@ fn terminal(
         part.selection = from.min(to)..from.max(to);
     }
     let y_of = |row: usize| part.y + (row - part.shown.start) as i32 * line_h;
-    if part.shown.contains(&caret_row) {
-        let x = px(part.x_of(&part.rows[caret_row], caret_at));
+    // A program can hide its cursor.
+    let has_caret = cursor.is_some() || !program;
+    if part.shown.contains(&caret_row) && has_caret {
+        let x = match cursor {
+            Some((_, x)) => px(part.x as f32 + x),
+            None => px(part.x_of(&part.rows[caret_row], caret_at)),
+        };
         let w = px(text_length(font, " "));
         part.caret = Some(Rect::new(x, y_of(caret_row) + 1, w, line_h - 2));
     }

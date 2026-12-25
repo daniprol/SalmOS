@@ -5,10 +5,10 @@ use super::*;
 mod provider_json;
 mod round_trip;
 
-fn config(provider: Provider) -> HttpBrainConfig {
-    HttpBrainConfig {
-        provider,
-        api_key: Some("sk-secret".into()),
+fn config(provider: Provider) -> GatewayConfig {
+    GatewayConfig {
+        architect_model: "large".into(),
+        bouncer_model: "small".into(),
         system_prompt: "You are SalmOS.".into(),
         bouncer_prompt: "Decide.".into(),
         tools: json!([{
@@ -16,7 +16,7 @@ fn config(provider: Provider) -> HttpBrainConfig {
             "description": "Look at a window",
             "input_schema": { "type": "object", "properties": {} }
         }]),
-        ..HttpBrainConfig::default()
+        ..GatewayConfig::new(provider, Arc::new(|| Ok(Some("sk-secret".into()))))
     }
 }
 
@@ -27,6 +27,8 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         prompt: "Add a counter".into(),
         now: String::new(),
         target: None,
+        small_model: false,
+        input: None,
         state: json!({ "text": "hi" }),
         ui_tree: json!({}),
         messages: vec!["type".into()],

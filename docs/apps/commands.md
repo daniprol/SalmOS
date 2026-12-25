@@ -30,7 +30,7 @@ Paths are relative to the workspace.
 - `rename` never replaces another file. It fails when `new_path` exists.
 - Reading a file that doesn't exist is an error. List the folder first if you are not sure.
 - A shell command runs with `sh` in the workspace, for at most 30 seconds. The code
-  is then 124.
+  is then 124. Of an output longer than 256 KB, the middle is left out.
 - `cmd.send("os.stop")` needs `desktop` too. It ends the shell commands of your window, with everything that they started. They
   get half a second to clean up. Then `shell_done` comes with `stopped == true`, usually with the code 130.
 
@@ -38,11 +38,14 @@ Paths are relative to the workspace.
 
 | Command | Needs | What it does |
 | :-- | :-- | :-- |
-| `cmd.ask(prompt)` | `ask_agent` | Asks the agent for help with this window. Code from an agent can do this only when a person clicked |
+| `cmd.ask(prompt, input)` | `ask_agent` | Asks the agent for help with this window. `input` is text that it is about, such as the content of a file. Code from an agent can do this only when a person clicked |
 | `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
 | `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
+
+The answer of the agent appears in the agent box. An app that lists `"agent_done"` in `app.messages` gets it as
+a message instead: `request`, `reply`, `steps` (what the agent did, in words), and `problem` if something went wrong.
 
 A message that starts with `os.` controls the desktop and always needs `desktop`. All of them are in
 the [list of OS messages](../reference/os-messages.md):

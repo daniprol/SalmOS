@@ -7,7 +7,8 @@
 //! - [`film`]: pictures of a whole session.
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
-//! result. A question for a person is no work: the command ends, and the next one can answer.
+//! result. A question for a person is no work: the command ends, and the next one can answer. The same
+//! goes for a program in a terminal that waits for the keyboard.
 
 mod commands;
 mod film;
@@ -19,13 +20,14 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use os_adapters::ui::HeadlessRenderer;
 use os_core::{Actor, OsError};
 use os_engine::effects::Workspace;
 use os_engine::runtime::Runtime;
 
+use crate::brains::AgentParts;
 use crate::options::{BrainChoice, Options};
 use crate::sharing::Sharing;
 use crate::{brains, start};
@@ -36,6 +38,10 @@ use input::Input;
 const TICK: Duration = Duration::from_millis(250);
 /// How long remote people wait at most for news while a command is running.
 const NEWS: Duration = Duration::from_millis(50);
+/// A program in a terminal that shows nothing new for this long waits for the person.
+const QUIET: Duration = Duration::from_secs(1);
+/// How long to look at one that always shows something new, such as `top`.
+const PATIENCE: Duration = Duration::from_secs(5);
 const DEFAULT_SCREENSHOT_SCALE: u32 = 2;
 
 pub fn run(options: &Options) -> Result<ExitCode, OsError> {
@@ -45,9 +51,9 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
 
     let (sender, inputs) = channel();
     let (answers, brain_answers) = channel();
-    let brain = brains::connect(options, brain_answers)?;
+    let agent = brains::connect(options, brain_answers)?;
     let _lock = start::lock_data(options)?;
-    let mut headless = Headless::start(options, brain)?;
+    let mut headless = Headless::start(options, agent)?;
     headless.runtime.on_wake(input::waker(&sender));
     let waking = sender.clone();
     if let Some(sharing) = &headless.sharing {
@@ -116,10 +122,10 @@ struct Headless {
 }
 
 impl Headless {
-    fn start(options: &Options, brain: Option<Box<dyn os_core::Brain>>) -> Result<Self, OsError> {
+    fn start(options: &Options, agent: AgentParts) -> Result<Self, OsError> {
         let themes = start::load_themes(options)?;
         let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
-        let mut runtime = start::start_runtime(options, &themes, brain)?;
+        let mut runtime = start::start_runtime(options, &themes, agent)?;
         let (width, height) = start::DESKTOP_SIZE;
         start::fit_to_screen(&mut runtime, &themes, (width, height));
         let json_lines = options.brain == BrainChoice::Stdio;
@@ -160,13 +166,25 @@ impl Headless {
         Ok(true)
     }
 
-    /// Works until nothing is left to do, and keeps the remote people up to date meanwhile.
     fn settle(&mut self) -> Result<(), OsError> {
+        self.settle_for(QUIET)
+    }
+
+    /// Works until nothing is left to do, and keeps the remote people up to date meanwhile. A program
+    /// in a terminal may go on for ever, so it only has to be quiet for a while, and not even that.
+    fn settle_for(&mut self, quiet: Duration) -> Result<(), OsError> {
+        let started = Instant::now();
+        let mut last_news = (self.runtime.version(), started);
         loop {
-            let is_idle = self.runtime.run_until_idle(NEWS);
+            let mut is_idle = self.runtime.run_until_idle(NEWS);
             if let Some(found) = self.runtime.new_found() {
                 self.renderer.controller.show_found(found, &self.runtime.desktop());
             }
+            if self.runtime.version() != last_news.0 {
+                last_news = (self.runtime.version(), Instant::now());
+            }
+            let is_quiet = last_news.1.elapsed() >= quiet || started.elapsed() >= PATIENCE;
+            is_idle |= is_quiet && self.runtime.runs_only_terminals();
             start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
             if let Some(film) = &mut self.film {
                 film.look(&mut self.runtime, &mut self.renderer)?;

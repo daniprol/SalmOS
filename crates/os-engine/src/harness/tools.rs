@@ -2,7 +2,7 @@
 //! is a model that tries again.
 
 use os_core::agent::FsOp;
-use os_core::{Command, Message, OsError, ToolCall};
+use os_core::{Command, Message, OsError, ShellMode, ToolCall};
 use serde_json::{Value, json};
 
 use super::{AGENT_CAPABILITIES, agent};
@@ -17,6 +17,10 @@ pub(super) enum Ran {
     Later(u64),
     /// An app got a message. The result is there when everything that followed from it is done.
     Followed,
+}
+
+fn shell(command: String) -> Command {
+    Command::RunShell { command, ask_first: false, mode: ShellMode::Quick }
 }
 
 impl Runtime {
@@ -49,9 +53,7 @@ impl Runtime {
                 };
                 self.start_command(window_id, command)
             }
-            ToolCall::RunCommand { command } => {
-                self.start_command(window_id, Command::RunShell { command, ask_first: false })
-            }
+            ToolCall::RunCommand { command } => self.start_command(window_id, shell(command)),
             ToolCall::ScheduleEvent { window_id, delay_ms, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 let Message { msg_type, payload, .. } = message;

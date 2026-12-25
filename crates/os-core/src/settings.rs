@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::usage::{Period, UsageReport};
 
 /// Every setting that lasts, with its default. The theme is not here, because `os.theme` is a
 /// message of its own.
@@ -17,11 +18,116 @@ use crate::error::OsError;
 pub struct Settings {
     /// Whether the agent may look at what the person does, and offer something.
     pub suggestions: bool,
+    pub agent: AgentSettings,
+    pub budget: Budget,
+}
+
+/// Which language model is the agent.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgentSettings {
+    /// The `id` of a [`Provider`]. Without one there is no agent.
+    pub provider: String,
+    /// Where the provider is, when the person has to say it.
+    pub address: String,
+    /// The model that works on requests. Empty for the usual one of the provider.
+    pub large_model: String,
+    /// The model that offers suggestions. Empty for the usual one.
+    pub small_model: String,
+}
+
+/// How much the agent may use. A limit of zero is no limit. The money is an estimate, so a limit
+/// is no promise about the bill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Budget {
+    pub daily_usd: f64,
+    pub monthly_usd: f64,
+    /// For one request, from the question to the last answer.
+    pub request_tokens: u64,
+    /// Whether work that nobody waits for gets the small model when a limit is near.
+    pub save: bool,
+    /// The day on which the person said to go on although a limit is reached, like
+    /// [`crate::UsageReport::day`].
+    pub go_on: String,
+}
+
+impl Default for Budget {
+    fn default() -> Self {
+        Budget {
+            daily_usd: 5.0,
+            monthly_usd: 50.0,
+            request_tokens: 1_000_000,
+            save: true,
+            go_on: String::new(),
+        }
+    }
+}
+
+impl Budget {
+    /// How much of the daily and of the monthly limit is used. 1 is all of it.
+    pub fn used(&self, report: &UsageReport) -> [f64; 2] {
+        let share = |period: &Period, limit: f64| {
+            if limit > 0.0 { period.total.cost_usd / limit } else { 0.0 }
+        };
+        [share(&report.today, self.daily_usd), share(&report.month, self.monthly_usd)]
+    }
+
+    /// Whether only the person can decide to go on, and has not done so today.
+    pub fn is_used_up(&self, report: &UsageReport) -> bool {
+        self.go_on != report.day && self.used(report).iter().any(|used| *used >= 1.0)
+    }
+
+    /// Whether at least 80 % of a limit are used.
+    pub fn is_low(&self, report: &UsageReport) -> bool {
+        self.used(report).iter().any(|used| *used >= 0.8)
+    }
+}
+
+/// Somebody whose language models can be the agent, as the settings show them.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Provider {
+    /// Also the name of its key.
+    pub id: String,
+    /// For people.
+    pub name: String,
+    /// The models to choose from. Without any, the person writes their names.
+    pub models: Vec<String>,
+    pub large_model: String,
+    pub small_model: String,
+    /// The web page where people get a key. Empty when it works without one.
+    pub key_page: String,
+    /// The environment variable that has a key now. Empty when there is none.
+    pub key_variable: String,
+    /// What to write as the address, when the person has to say it. Empty when it is known.
+    pub address: String,
+}
+
+/// How the person can choose the agent, for the settings.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AgentSetup {
+    pub providers: Vec<Provider>,
+    /// Where a key goes, in words.
+    pub keys_go_to: String,
+    pub connection: Connection,
+}
+
+/// What came of the last try to reach the agent.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Connection {
+    /// Nobody tried yet.
+    #[default]
+    Untried,
+    Trying,
+    Works,
+    /// Why not.
+    Failed(String),
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { suggestions: true }
+        Settings { suggestions: true, agent: AgentSettings::default(), budget: Budget::default() }
     }
 }
 
@@ -33,6 +139,8 @@ impl Default for Settings {
 pub struct Secrets {
     /// The names of the keys that are there.
     pub names: Vec<String>,
+    /// Where they go, in words, to stand after `The key is kept in`.
+    pub place: String,
     pub keep: KeepSecret,
 }
 

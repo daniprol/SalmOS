@@ -19,11 +19,11 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let themes = start::load_themes(options)?;
     // Only the stdio brain listens to these answers, and it needs --headless.
     let (_, answers) = std::sync::mpsc::channel();
-    let brain = brains::connect(options, answers)?;
+    let agent = brains::connect(options, answers)?;
     let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
     let window = new_window(options, "SalmOS".into())?;
     let _lock = start::lock_data(options)?;
-    let runtime = start::start_runtime(options, &themes, brain)?;
+    let runtime = start::start_runtime(options, &themes, agent)?;
 
     let files_changed = Arc::new(AtomicBool::new(false));
     start::watch_files(options, files_changed.clone(), window.waker());

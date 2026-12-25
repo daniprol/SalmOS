@@ -31,6 +31,9 @@ The answer appears in the box, also when you had closed it. It never takes the k
   not only the last step.
 - When something went wrong, the box says why, and **Try again** sends the request once more.
 
+The answer to a question that you asked [in the terminal](../get-started/terminal.md) with `| ?` is there, and not in
+the box.
+
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
 
@@ -46,7 +49,7 @@ After you do something in an app, a small model may offer a next step. It appear
 ![A dotted button with the text "Count the words" and the key Tab](../images/suggestion.png)
 
 ++tab++ accepts it and ++escape++ removes it. After 20 seconds it goes away by itself. Nothing happens until you accept. To turn suggestions off,
-start with `--no-suggestions`.
+use **Settings**, **Privacy**, or start with `--no-suggestions`.
 
 ## Fix an error
 

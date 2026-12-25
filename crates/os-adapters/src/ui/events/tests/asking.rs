@@ -17,6 +17,7 @@ fn exchange(id: &str, reply: &str, outcome: Outcome) -> Exchange {
         steps: Vec::new(),
         reply: reply.into(),
         outcome,
+        shown_in_window: false,
         undo_to: Some(4),
     }
 }
@@ -276,4 +277,18 @@ fn opening_an_app_puts_an_empty_box_away() {
     person.desktop.windows.push(new("made by the agent"));
     assert!(person.box_is_open());
     assert!(person.controller.is_waiting(), "the dots move");
+}
+
+#[test]
+fn an_answer_in_the_terminal_does_not_open_the_box() {
+    let mut person = notes_and_files();
+    let shown = |id: &str, undo_to| Exchange {
+        shown_in_window: true,
+        undo_to,
+        ..exchange(id, "Two files.", Outcome::Done)
+    };
+    person.agent_says(shown("1", None));
+    assert!(!person.box_is_open());
+    person.agent_says(shown("2", Some(3)));
+    assert!(person.box_is_open() && person.has(UNDO), "what changed can be undone here");
 }

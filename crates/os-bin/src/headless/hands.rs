@@ -5,8 +5,8 @@ use os_adapters::ui::events::{Input, Key, Mods};
 use os_core::{OsError, UiNode};
 use os_engine::desktop::BAR_ID;
 
-use super::Headless;
 use super::commands::{Answer, first_word, news, text};
+use super::{Headless, NEWS};
 
 impl Headless {
     pub(super) fn key(&mut self, name: &str) -> Answer {
@@ -48,7 +48,7 @@ impl Headless {
             if let Some(words) = self.renderer.controller.new_search() {
                 self.runtime.search(&words);
             }
-            self.settle().map_err(text)?;
+            self.settle_for(NEWS).map_err(text)?;
         }
         self.outcome(&known)
     }

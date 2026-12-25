@@ -113,6 +113,7 @@ fn an_earlier_request_that_comes_back_is_no_search() {
         reply: String::new(),
         outcome: os_core::ui::Outcome::Done,
         undo_to: None,
+        shown_in_window: false,
     });
     person.presses_ctrl(Key::Char('k'));
     assert_eq!(person.searched().as_deref(), Some(""));

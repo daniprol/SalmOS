@@ -64,6 +64,11 @@ Type as soon as the window is in front. You don't have to click anywhere.
 | ++ctrl+l++, or the command `clear` | Empty the window |
 | ++page-up++, ++page-down++, or the wheel | Read what is above. Typing goes back to the end |
 
+While a program runs, all of these go to the program, and more, such as ++ctrl+d++, ++ctrl+z++ and ++tab++. Only
+++ctrl+v++, ++ctrl+shift+c++, and ++ctrl+c++ with a selection still copy and paste, and ++page-up++ reads what is above
+when there is more than fits in the window. ++ctrl+k++, ++f6++, ++ctrl+tab++ and ++f10++ always belong
+to SalmOS. More about it: [Use the terminal](terminal.md).
+
 Drag with the mouse to select, and double click to select a word or a path. On a Mac, ++ctrl+c++ and
 ++ctrl+l++ work as well as ++cmd+c++ and ++cmd+l++.
 

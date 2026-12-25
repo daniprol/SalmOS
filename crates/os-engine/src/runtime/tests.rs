@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use os_core::{Actor, Command, OsError};
+use os_core::{Actor, Command, OsError, ShellMode};
 use serde_json::json;
 
 use super::test_app::{ALL, SharedStore, TestDesk};
@@ -22,7 +22,7 @@ fn delete(path: &str) -> Command {
 }
 
 fn shell(command: &str) -> Command {
-    Command::RunShell { command: command.into(), ask_first: false }
+    Command::RunShell { command: command.into(), ask_first: false, mode: ShellMode::Quick }
 }
 
 fn write(path: &str, content: &str) -> Command {

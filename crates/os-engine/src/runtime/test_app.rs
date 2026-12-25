@@ -221,6 +221,7 @@ impl TestDesk {
             browser: None,
             pictures: None,
             secrets: None,
+            agents: None,
         })
         .unwrap();
         TestDesk { os, now, folder }

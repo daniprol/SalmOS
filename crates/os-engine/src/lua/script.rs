@@ -10,8 +10,8 @@ use super::library::error_at_call;
 use super::sandbox::{Sandbox, readable};
 
 pub struct Script {
-    sandbox: Sandbox,
-    check_view: Function,
+    pub(super) sandbox: Sandbox,
+    pub(super) check_view: Function,
     check_commands: Function,
 }
 

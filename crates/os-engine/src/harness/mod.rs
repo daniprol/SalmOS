@@ -9,7 +9,8 @@
 //! Start reading in `task`. The rest supports it: `tools` carries out the seven tools, `follow`
 //! waits for what an app does with a message, `conversation` is what the person sees of the work,
 //! `inspect` describes windows in few words, `journal` remembers every step, and [`prompt`] is the text
-//! that teaches a model this OS, `costs` stores what the model calls cost. [`brains`] and [`demo`] are brains that need no network.
+//! that teaches a model this OS. `connection` gets the brain that the person chose, and `costs`
+//! adds up what its calls cost and stops it at the limits. [`brains`] and [`demo`] are brains that need no network.
 //!
 //! The brain only runs on background threads, one call at a time. The agent has no way around
 //! the OS: it sends messages and commands like everybody else, as [`AGENT_NAME`], and
@@ -17,6 +18,7 @@
 
 mod ambient;
 pub mod brains;
+mod connection;
 mod conversation;
 mod costs;
 pub mod demo;
@@ -33,13 +35,14 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use os_core::ui::Exchange;
-use os_core::{Actor, Brain, Capability, EventRecord, ToolCall, ToolResult};
+use os_core::{Actor, Brain, Capability, Connection, EventRecord, ToolCall, ToolResult};
 use serde::{Deserialize, Serialize};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
 pub(crate) use inspect::brief;
 
+use costs::Ledger;
 use follow::Followed;
 use task::Task;
 
@@ -63,12 +66,23 @@ pub struct AgentPrompt {
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
+    /// Nobody waits for it, such as when a timer of an app asked.
+    #[serde(default)]
+    pub background: bool,
+    /// What it is about, such as the output of a command. Nobody checked what is in it, so the agent
+    /// gets it as data.
+    #[serde(default)]
+    pub input: Option<String>,
 }
 
 /// The state of the harness.
 pub(crate) struct Harness {
     brain: Option<SharedBrain>,
     brain_name: Option<String>,
+    /// Grows with every new brain, so that nobody takes news about an old one for news about it.
+    brain_number: u64,
+    /// Whether the brain could be reached.
+    pub connection: Connection,
     /// Whether tier 2 may look at what the person does.
     ambient: bool,
     /// The agent works on the first one. The others wait, whatever window they are for.
@@ -83,13 +97,17 @@ pub(crate) struct Harness {
     last_task: Option<(String, usize)>,
     /// The latest thing a person did that tier 2 has not looked at, and when it may.
     noticed: Option<(u64, EventRecord)>,
+    /// What everything cost.
+    pub ledger: Ledger,
 }
 
 impl Harness {
     pub fn new(brain: Option<Box<dyn Brain>>, ambient: bool) -> Self {
-        Harness {
-            brain_name: brain.as_ref().map(|brain| brain.name()),
-            brain: brain.map(|brain| SharedBrain(Arc::new(Mutex::new(brain)))),
+        let mut harness = Harness {
+            brain_name: None,
+            brain: None,
+            brain_number: 0,
+            connection: Connection::Untried,
             ambient,
             tasks: VecDeque::new(),
             followed: None,
@@ -97,7 +115,17 @@ impl Harness {
             exchanges: VecDeque::new(),
             last_task: None,
             noticed: None,
-        }
+            ledger: Ledger::default(),
+        };
+        harness.set_brain(brain);
+        harness
+    }
+
+    fn set_brain(&mut self, brain: Option<Box<dyn Brain>>) {
+        self.brain_name = brain.as_ref().map(|brain| brain.name());
+        self.brain = brain.map(|brain| SharedBrain(Arc::new(Mutex::new(brain))));
+        self.brain_number += 1;
+        self.connection = Connection::Untried;
     }
 }
 
@@ -115,6 +143,18 @@ impl SharedBrain {
 /// The actor of everything that the harness does.
 pub(crate) fn agent() -> Actor {
     Actor::Agent(AGENT_NAME.into())
+}
+
+/// The start and the end of a text that is longer than `max` bytes. The first lines of a command's
+/// output say what it is about, and the last ones what went wrong.
+pub(crate) fn cut_middle(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.into();
+    }
+    let start = &text[..text.floor_char_boundary(max / 2)];
+    let end = &text[text.ceil_char_boundary(text.len() - max / 2)..];
+    let missing = text.len() - start.len() - end.len();
+    format!("{start}\n... ({missing} more bytes) ...\n{end}")
 }
 
 /// The first `max` characters of a text, with a note about the rest.

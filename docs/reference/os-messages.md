@@ -45,6 +45,7 @@ Only the person at this computer can send these. In a window whose code an agent
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.stop` | | Ends the shell commands that the window runs. Agents can't send it |
+| `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window. A key is a name such as `enter`, `up` or `ctrl+c`. `cols` and `rows` are the size of the terminal. Only the person at this computer. It is never stored, because it can be a password |
 
 ## The agent
 
@@ -65,7 +66,7 @@ Only the person at this computer can send these. In a window whose code an agent
 | `os.secret` | `name`, `value` | Keeps a key for a service of the agent, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
-No app can send `os.permit`, `os.deny` or `os.accept_ghost`, or show a button that does. Code from an
+No app can send `os.permit`, `os.deny`, `os.type` or `os.accept_ghost`, or show a button that does. Code from an
 agent has to ask before it changes a setting, and can never ask for a key. Guests on another computer can't send them
 either.
 

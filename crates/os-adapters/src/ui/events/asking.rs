@@ -255,7 +255,10 @@ impl Controller {
         let is_first_look = self.talk.finished.is_none();
         if self.talk.finished.as_ref() != Some(&id) {
             self.talk.finished = Some(id.clone());
-            if let Some(exchange) = finished.filter(|_| !is_first_look) {
+            // The terminal shows the answers to its own questions. Only what can be undone is here too.
+            let is_news =
+                |it: &&Exchange| !is_first_look && (!it.shown_in_window || it.undo_to.is_some());
+            if let Some(exchange) = finished.filter(is_news) {
                 self.view.agent_box.open = true;
                 self.view.agent_box.answer = id;
                 let goes_away = !is_worth_reading(exchange);

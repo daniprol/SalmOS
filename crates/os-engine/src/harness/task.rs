@@ -23,7 +23,7 @@ use crate::lua::local_time;
 use crate::question::refusal;
 use crate::runtime::Runtime;
 
-const NO_BRAIN: &str = "No agent is connected. Restart SalmOS with --brain demo (needs no key) or --brain http (Claude, or a model of your own)";
+const NO_BRAIN: &str = "No agent is connected. Choose one in Settings, on the page Agent";
 const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
 /// How often the brain is asked for one task.
 const MAX_TURNS: usize = 12;
@@ -58,8 +58,13 @@ enum Wait {
 }
 
 impl Runtime {
-    /// Asks the agent something. When there is no brain, the answer says so.
-    pub(crate) fn ask_agent(&mut self, mut prompt: AgentPrompt) -> Result<(), OsError> {
+    /// Asks the agent something. When there is no brain, the answer says so. `by_app` tells whether
+    /// an app asks, which may want the answer in its own window.
+    pub(crate) fn ask_agent(
+        &mut self,
+        mut prompt: AgentPrompt,
+        by_app: bool,
+    ) -> Result<(), OsError> {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
         }
@@ -69,7 +74,8 @@ impl Runtime {
         }
         if self.harness.brain.is_none() {
             let id = format!("task-{}", self.next_id());
-            self.add_exchange(&id, &prompt, Outcome::Failed(NO_BRAIN.into()));
+            self.add_exchange(&id, &prompt, by_app);
+            self.end_exchange(&id, Outcome::Failed(NO_BRAIN.into()));
             return Ok(());
         }
         // An app that asks again and again must not fill the queue.
@@ -77,7 +83,7 @@ impl Runtime {
             return Ok(());
         }
         let id = format!("task-{}-{}", self.last_seq(), self.next_id());
-        self.add_exchange(&id, &prompt, Outcome::Waiting);
+        self.add_exchange(&id, &prompt, by_app);
         self.harness.tasks.push_back(Task {
             id,
             prompt,
@@ -127,8 +133,11 @@ impl Runtime {
                 self.end_task(Some(format!("it was not done after {MAX_TURNS} turns")));
             }
             Wait::Nothing => {
-                if let Err(error) = self.think() {
-                    self.end_task(Some(error.to_string()));
+                let thinks = self
+                    .check_limits()
+                    .and_then(|()| self.think().map_err(|error| error.to_string()));
+                if let Err(problem) = thinks {
+                    self.end_task(Some(problem));
                 }
             }
         }
@@ -137,12 +146,10 @@ impl Runtime {
 
     /// Asks the brain what to do next, on a background thread.
     fn think(&mut self) -> Result<(), OsError> {
-        let (Some(brain), Some(task)) =
-            (self.harness.brain.clone(), self.harness.tasks.front_mut())
-        else {
-            return Ok(());
-        };
-        let AgentPrompt { window_id, prompt, target } = task.prompt.clone();
+        let brain = self.harness.brain.clone();
+        let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
+        let Some(task) = self.harness.tasks.front_mut() else { return Ok(()) };
+        let AgentPrompt { window_id, prompt, target, input, background } = task.prompt.clone();
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
             task.earlier = task.history.len();
@@ -157,8 +164,10 @@ impl Runtime {
             task_id: task_id.clone(),
             window_id: window_id.clone(),
             prompt,
+            input,
             now: local_time((self.clock)())?,
             target,
+            small_model: background && self.must_save(),
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,
@@ -173,6 +182,23 @@ impl Runtime {
             },
         );
         Ok(())
+    }
+
+    /// Whether the first task may ask the brain once more.
+    fn check_limits(&mut self) -> Result<(), String> {
+        let Some(task) = self.harness.tasks.front() else { return Ok(()) };
+        let (task_id, window_id) = (task.id.clone(), task.prompt.window_id.clone());
+        let (used, limit) = (self.tokens_of(&task_id), self.settings.budget.request_tokens);
+        let result = match self.check_budget() {
+            Ok(()) if limit > 0 && used >= limit => Err(format!(
+                "this request used {used} tokens, and the limit in Settings is {limit}"
+            )),
+            result => result,
+        };
+        if result.is_err() {
+            self.note_blocked(&window_id, &task_id);
+        }
+        result
     }
 
     /// The brain answered. The answer to a task that was cancelled is dropped.
@@ -266,7 +292,7 @@ impl Runtime {
     fn end_task(&mut self, failure: Option<String>) {
         let Some(task) = self.harness.tasks.pop_front() else { return };
         let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
-        self.change_exchange(&task.id, |exchange| exchange.outcome = outcome);
+        self.end_exchange(&task.id, outcome);
         self.harness.last_task = Some((task.id.clone(), task.from));
         self.harness.remember(task);
         self.tasks_changed();
@@ -300,7 +326,7 @@ impl Runtime {
         }
         self.harness.tasks.retain(|task| !is_for_it(task));
         for id in ids {
-            self.change_exchange(&id, |exchange| exchange.outcome = Outcome::Stopped);
+            self.end_exchange(&id, Outcome::Stopped);
         }
         self.tasks_changed();
     }

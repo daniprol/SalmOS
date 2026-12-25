@@ -24,6 +24,7 @@
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | | Stops everything that the agent is doing for the window |
 //! | `os.stop` | | Stops the shell commands that the window runs. Only a person, here or remote |
+//! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the agent box, and the agent forgets its earlier steps. Only a person, here or remote |
 //! | `os.dismiss_error` | | Removes the error |
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
@@ -62,6 +63,8 @@ const HINT_MS: u64 = 20_000;
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
+
+const FIX_PROMPT: &str = "Fix the error of this window";
 
 const DEFAULT_THEME: &str = "shadcn";
 
@@ -192,16 +195,30 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
-                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target })?;
+                let prompt = AgentPrompt {
+                    window_id: id.clone(),
+                    prompt,
+                    target,
+                    input: None,
+                    background: false,
+                };
+                self.ask_agent(prompt, false)?;
             }
             "os.fix" => {
                 let error = self.windows.find_mut(id)?.error.take();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
-                let prompt = format!("Fix this error: {error}");
-                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target: None })?;
+                // It can quote the output of a program, so it is not a part of the request.
+                let prompt = AgentPrompt {
+                    window_id: id.clone(),
+                    prompt: FIX_PROMPT.to_string(),
+                    target: None,
+                    input: Some(error),
+                    background: false,
+                };
+                self.ask_agent(prompt, false)?;
             }
             "os.cancel" => self.cancel_tasks(id),
-            "os.stop" => self.stop_shells(id),
+            "os.stop" => self.stop_programs(id),
             "os.clear_chat" => self.clear_conversation(),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),

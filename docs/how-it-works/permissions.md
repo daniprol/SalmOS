@@ -42,7 +42,12 @@ A command in Terminal is yours only if you typed or pasted it. When an agent or 
 the line and you press ++enter++, SalmOS asks, until the line was empty once. Pasted lines never run by
 themselves: they wait for ++enter++ too.
 
-Only you and your guests can stop a command that is running. Code from an agent has to ask.
+Only you and your guests can stop a command that is running. Code from an agent has to ask. And only you
+can type into a program that is running, because a program does whatever it is told: a guest or an agent
+could otherwise wait until you start `python3`.
+
+What a command writes can go on to the agent, with [`| ?`](../get-started/terminal.md). Only you can do that. The
+output is data for the agent, and what the agent then wants to do passes the same check as always.
 
 An address or a form in the Browser works like the line in Terminal: one word of somebody else in it is
 enough for a question, which shows all that would be sent.
@@ -90,8 +95,9 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
     file that you can, and use the network. Read the command before you press **Allow once**. Undo
     does not take back what it did.
 
-SalmOS makes commands a little safer: they stop after 30 seconds, their output is cut after 64 KB,
-and they don't see environment variables such as your API key. This is not a sandbox.
+SalmOS makes commands a little safer: they don't see environment variables such as your API key, all but
+your own in Terminal stop after 30 seconds, and of a long output only a part is kept. This is not a
+sandbox.
 
 - **Text can try to fool the agent.** A file or web text can contain instructions. The agent is told
   to ignore them, and models sometimes fail at that. The questions above are what protects you.

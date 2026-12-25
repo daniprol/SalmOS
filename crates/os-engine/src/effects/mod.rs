@@ -6,30 +6,29 @@
 //! app does next because of a result gets no person's rights.
 
 mod picture;
+mod programs;
 mod safe_write;
 mod shell;
 mod web;
 mod workspace;
 
-use std::time::Duration;
-
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
-use crate::harness::{AgentPrompt, brief};
+use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::{Step, in_the_past};
 use crate::jobs::JobResult;
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::{Question, refusal};
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 use crate::search::files;
-use shell::Shell;
 
-pub(crate) use shell::Stopper;
+pub use programs::Latest;
+pub(crate) use programs::{Program, SHELL_OUTPUT};
 pub use workspace::Workspace;
 
-/// How long a shell command may run.
-const SHELL_TIMEOUT: Duration = Duration::from_secs(30);
+/// How much of the output of a command the agent gets, in bytes.
+const MAX_INPUT: usize = 20_000;
 
 /// How many files one search of an app can find.
 const MAX_FOUND_FILES: usize = 200;
@@ -131,19 +130,7 @@ impl Runtime {
     /// Runs a request that is allowed.
     pub(crate) fn execute(&mut self, request: Request) {
         let result = match &request.command {
-            Command::RunShell { command, .. } => {
-                let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
-                let shell = Shell::new();
-                self.shells.push((request.clone(), shell.stopper()));
-                return self.run_in_background(request, move || {
-                    shell.run(&command, &folder, SHELL_TIMEOUT).map(|payload| Outcome {
-                        msg_type: "shell_done",
-                        payload,
-                        files_changed: true,
-                        ..Outcome::default()
-                    })
-                });
-            }
+            Command::RunShell { .. } => return self.run_shell(request),
             Command::Browse { action, .. } => {
                 let action = action.clone();
                 return self.browse(request, action);
@@ -209,15 +196,6 @@ impl Runtime {
         self.finish(request, result);
     }
 
-    /// Stops the shell commands that a window runs. Their results come as always, with
-    /// `stopped`. What an agent's tool runs for the window goes on.
-    pub(crate) fn stop_shells(&self, window_id: &str) {
-        let is_ours =
-            |request: &Request| request.window_id == window_id && request.ticket.is_none();
-        let ours = self.shells.iter().filter(|(request, _)| is_ours(request));
-        ours.for_each(|(_, stopper)| stopper.stop());
-    }
-
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
     fn run_in_background(
         &mut self,
@@ -253,9 +231,14 @@ impl Runtime {
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
                 self.store.add_timer(due_ms, &message)?;
             }
-            Command::AskAgent { prompt } => {
+            Command::AskAgent { prompt, input } => {
                 let window_id = window_id.clone();
-                self.ask_agent(AgentPrompt { window_id, prompt, target: None })?;
+                // An app that goes on by itself, after a timer or a result, waits for no one.
+                let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                let background = from_timer || !is_from_person(&request.actor);
+                let input = input.map(|input| cut_middle(&input, MAX_INPUT));
+                let prompt = AgentPrompt { window_id, prompt, target: None, input, background };
+                self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
@@ -340,11 +323,10 @@ impl Runtime {
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
                 }
-                if let Some(index) = self.shells.iter().position(|(ran, _)| *ran == *request) {
-                    self.shells.swap_remove(index);
-                }
+                self.program_ended(&request);
                 self.finish(*request, result);
             }
+            JobResult::Output { request, latest } => self.show_output(&request, &latest),
             JobResult::Answer { task_id, window_id, answer, usage } => {
                 self.note_costs(&window_id, Some(&task_id), usage);
                 self.take_answer(&task_id, answer);
@@ -353,6 +335,7 @@ impl Runtime {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);
             }
+            JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);
             }

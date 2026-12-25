@@ -22,14 +22,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Brain, Browser, EventRecord, EventStore, Message, OsError, PictureReader, Secrets,
-    Settings, ToolResult,
+    Actor, AgentSettings, App, Brain, Browser, EventRecord, EventStore, Message, OsError,
+    PictureReader, Provider, Secrets, Settings, ToolResult,
 };
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::drawer::Shelf;
-use crate::effects::{Request, Stopper, Workspace};
+use crate::effects::{Program, Request, SHELL_OUTPUT, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
@@ -67,6 +67,8 @@ pub struct RuntimeConfig {
     pub clock: Box<dyn Fn() -> u64>,
     /// The AI. Without one, the agent box only says that it is missing.
     pub brain: Option<Box<dyn Brain>>,
+    /// Lets the person choose the AI in the settings. It takes the place of `brain`.
+    pub agents: Option<Agents>,
     /// Whether the brain may look at what the person does, to offer suggestions.
     pub ambient: bool,
     /// Reads web pages for the Browser app.
@@ -76,6 +78,16 @@ pub struct RuntimeConfig {
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
 }
+
+/// The agents that a person can choose.
+pub struct Agents {
+    pub providers: Vec<Provider>,
+    pub connect: Connect,
+}
+
+/// Makes the agent that the settings describe. `None` when they don't name one, or when a key or
+/// an address is missing. Must not wait for anything.
+pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
 
 /// Where a message comes from. The history needs this to know what belongs together.
 pub(crate) enum Origin {
@@ -99,6 +111,7 @@ pub struct Runtime {
     pub(crate) browser: Option<Browser>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
+    pub(crate) agents: Option<Agents>,
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
@@ -124,8 +137,8 @@ pub struct Runtime {
     pub(crate) drawer: Shelf,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
-    /// The shell commands that run now, and how to stop them.
-    pub(crate) shells: Vec<(Request, Stopper)>,
+    /// The shell commands that run now.
+    pub(crate) programs: Vec<Program>,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -150,6 +163,7 @@ impl Runtime {
             browser: config.browser,
             pictures: config.pictures,
             secrets: config.secrets,
+            agents: config.agents,
             theme: String::new(),
             settings: Settings::default(),
             windows: Windows::default(),
@@ -165,7 +179,7 @@ impl Runtime {
             search: Search::default(),
             drawer: Shelf::open(config.drawer, config.from_source),
             running: Vec::new(),
-            shells: Vec::new(),
+            programs: Vec::new(),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
@@ -173,6 +187,8 @@ impl Runtime {
         };
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
+        runtime.connect_agent();
+        runtime.look_at_date()?;
         runtime.restore_session()?;
         runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
@@ -223,6 +239,9 @@ impl Runtime {
             self.settle_and_show_errors();
         }
         self.end_old_hints();
+        if let Err(error) = self.look_at_date() {
+            self.show_error("", error.to_string());
+        }
         self.drive_agent();
         self.version != version
     }
@@ -230,10 +249,23 @@ impl Runtime {
     /// Works until no background job is left. Returns false when that takes longer than
     /// `timeout`. For tests and the headless mode.
     pub fn run_until_idle(&mut self, timeout: Duration) -> bool {
+        self.run_until(timeout, |os| os.jobs.pending() == 0)
+    }
+
+    /// Works until `is_done` says so. Returns false when that takes longer than `timeout`, or can't
+    /// happen anymore because no background job is left.
+    pub fn run_until(
+        &mut self,
+        timeout: Duration,
+        mut is_done: impl FnMut(&mut Runtime) -> bool,
+    ) -> bool {
         let deadline = Instant::now() + timeout;
         self.tick();
-        while self.jobs.pending() > 0 {
+        while !is_done(self) {
             let time_left = deadline.saturating_duration_since(Instant::now());
+            if self.jobs.pending() == 0 {
+                return false;
+            }
             let Some(job) = self.jobs.wait(time_left) else {
                 return false;
             };
@@ -294,11 +326,14 @@ impl Runtime {
 
     /// Makes one message happen. What follows from it waits in the queue.
     fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
-        if message.msg_type == settings::SECRET {
-            return self.keep_secret(message);
+        match message.msg_type.as_str() {
+            "os.type" => return self.type_in_program(&message),
+            settings::SECRET => return self.keep_secret(message),
+            _ => {}
         }
         let picture = take_pixels(&mut message);
-        let event = self.log(message)?;
+        let is_live_output = message.actor == Actor::System && message.msg_type == SHELL_OUTPUT;
+        let event = if is_live_output { self.unlogged(message) } else { self.log(message)? };
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
             return self.handle_os_message(message);
@@ -371,6 +406,12 @@ impl Runtime {
         }
         self.version += 1;
         Ok(event)
+    }
+
+    /// A message that is not worth remembering.
+    fn unlogged(&mut self, message: Message) -> EventRecord {
+        self.version += 1;
+        EventRecord { seq: self.last_seq(), at_ms: (self.clock)(), message }
     }
 
     pub(crate) fn last_seq(&self) -> u64 {
