@@ -74,6 +74,47 @@ fn changes_are_replaced_after_an_undo() {
 }
 
 #[test]
+fn old_events_and_changes_are_forgotten_and_the_rest_goes_on() {
+    on_both_stores(|store| {
+        for at in 0..5 {
+            store.append(at, &message_from(Actor::Human, "save")).unwrap();
+        }
+        store.keep_events(2).unwrap();
+        store.keep_events(9).unwrap();
+        let seqs = |store: &dyn EventStore| -> Vec<u64> {
+            store.events_since(0).unwrap().iter().map(|event| event.seq).collect()
+        };
+        assert_eq!(seqs(store), [4, 5]);
+        assert_eq!(store.append(9, &message_from(Actor::Human, "save")).unwrap().seq, 6);
+
+        for label in ["one", "two", "three", "four"] {
+            store.push_change(&change(label)).unwrap();
+        }
+        store.drop_oldest_changes(2).unwrap();
+        assert_eq!(labels(store), ["three", "four"]);
+        store.truncate_changes(1).unwrap();
+        store.push_change(&change("five")).unwrap();
+        assert_eq!(labels(store), ["three", "five"]);
+        store.drop_oldest_changes(9).unwrap();
+        assert!(labels(store).is_empty());
+    });
+}
+
+#[test]
+fn timers_are_found_by_window_and_taken_in_portions() {
+    on_both_stores(|store| {
+        let message = |window_id: &str| Message::new(Actor::System, window_id, "tick", json!({}));
+        let first = store.add_timer(1, &message("clock")).unwrap();
+        let second = store.add_timer(2, &message("notes")).unwrap();
+        let third = store.add_timer(3, &message("clock")).unwrap();
+        assert_eq!(store.timers_of("clock").unwrap(), [first.clone(), third]);
+        assert_eq!(store.take_due_timers(9, 1).unwrap(), [first]);
+        store.remove_timers_of("clock").unwrap();
+        assert_eq!(store.take_due_timers(9, 9).unwrap(), [second]);
+    });
+}
+
+#[test]
 fn a_finished_step_replaces_the_unfinished_one() {
     on_both_stores(|store| {
         let done = || Some(ToolResult::ok("files"));
@@ -99,10 +140,10 @@ fn due_timers_are_taken_once_and_in_order() {
         let third = store.add_timer(200, &message).unwrap();
         let never = store.add_timer(u64::MAX, &message).unwrap();
 
-        assert_eq!(store.take_due_timers(99).unwrap(), []);
-        assert_eq!(store.take_due_timers(200).unwrap(), [first, second, third]);
-        assert_eq!(store.take_due_timers(200).unwrap(), []);
-        assert_eq!(store.take_due_timers(300).unwrap(), [late]);
+        assert_eq!(store.take_due_timers(99, 100).unwrap(), []);
+        assert_eq!(store.take_due_timers(200, 100).unwrap(), [first, second, third]);
+        assert_eq!(store.take_due_timers(200, 100).unwrap(), []);
+        assert_eq!(store.take_due_timers(300, 100).unwrap(), [late]);
         // Ids are not used again, even when there are no timers with a higher one left.
         assert_eq!(store.add_timer(400, &message).unwrap().id, never.id + 1);
     });
@@ -132,7 +173,7 @@ fn everything_is_still_there_after_reopening() {
     store.put_step(&step("a", 1, None)).unwrap();
     let timer = store.add_timer(100, &message).unwrap();
     store.add_timer(50, &message).unwrap();
-    store.take_due_timers(50).unwrap();
+    store.take_due_timers(50, 100).unwrap();
     store.set_value("theme", &json!("mac")).unwrap();
     drop(store);
 
@@ -141,7 +182,7 @@ fn everything_is_still_there_after_reopening() {
     assert_eq!(store.append(6, &message).unwrap().seq, 2);
     assert_eq!(store.changes().unwrap(), [change("one")]);
     assert_eq!(store.unfinished_steps().unwrap(), [step("a", 1, None)]);
-    assert_eq!(store.take_due_timers(1_000).unwrap(), [timer]);
+    assert_eq!(store.take_due_timers(1_000, 100).unwrap(), [timer]);
     assert_eq!(store.value("theme").unwrap(), Some(json!("mac")));
 }
 
@@ -164,9 +205,9 @@ fn timers_stay_when_one_of_them_cannot_be_read() {
     store.add_timer(1, &message_from(Actor::Human, "ring")).unwrap();
     store.add_timer(2, &message_from(Actor::Human, "ring")).unwrap();
     store.db.execute("UPDATE timers SET payload = 'broken' WHERE id = 2", []).unwrap();
-    assert!(store.take_due_timers(10).is_err());
+    assert!(store.take_due_timers(10, 100).is_err());
     store.db.execute("UPDATE timers SET payload = '{}' WHERE id = 2", []).unwrap();
-    assert_eq!(store.take_due_timers(10).unwrap().len(), 2);
+    assert_eq!(store.take_due_timers(10, 100).unwrap().len(), 2);
 }
 
 #[test]

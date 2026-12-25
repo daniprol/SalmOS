@@ -11,8 +11,8 @@ use mlua::{
 };
 use os_core::OsError;
 
+use super::library;
 use super::meter::Meter;
-use super::{string_lib, table_lib};
 
 pub const MAX_MEMORY: usize = 64 * 1024 * 1024;
 /// How many instructions pass between two looks at the limits.
@@ -35,8 +35,7 @@ impl Sandbox {
 
     fn lock_down(&self) -> mlua::Result<()> {
         self.lua.set_memory_limit(MAX_MEMORY)?;
-        string_lib::install(&self.lua, &self.meter)?;
-        table_lib::install(&self.lua)?;
+        library::install(&self.lua, &self.meter)?;
 
         let meter = self.meter.clone();
         let after_pcall = self.lua.create_function(move |lua, results: MultiValue| {

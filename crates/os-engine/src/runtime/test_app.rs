@@ -169,6 +169,15 @@ impl TestDesk {
 
     /// Also has the Lua app `pad`.
     pub fn with_brain(store: Box<dyn EventStore>, brain: Option<Box<dyn Brain>>) -> Self {
+        Self::start(store, brain, true)
+    }
+
+    /// As if the file of `pad` were broken.
+    pub fn without_pad(store: Box<dyn EventStore>) -> Self {
+        Self::start(store, None, false)
+    }
+
+    fn start(store: Box<dyn EventStore>, brain: Option<Box<dyn Brain>>, has_pad: bool) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let now = Rc::new(Cell::new(1_000_000));
         let clock = now.clone();
@@ -185,7 +194,9 @@ impl TestDesk {
         add("dialog", &[], true);
         add(super::BAR_ID, &ALL, true);
         let info = AppInfo { id: "pad".into(), title: "Pad".into(), icon: IconName::Notes };
-        registry.add(info, Box::new(|| Ok(Box::new(lua::load("pad", PAD)?))), true);
+        if has_pad {
+            registry.add(info, Box::new(|| Ok(Box::new(lua::load("pad", PAD)?))), true);
+        }
         let os = Runtime::new(RuntimeConfig {
             store,
             workspace: folder.path().join("home"),
@@ -275,11 +286,17 @@ impl EventStore for SharedStore {
     fn events_since(&self, seq: u64) -> Result<Vec<EventRecord>, OsError> {
         self.0.borrow().events_since(seq)
     }
+    fn keep_events(&mut self, count: usize) -> Result<(), OsError> {
+        self.0.borrow_mut().keep_events(count)
+    }
     fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
         self.0.borrow_mut().push_change(change)
     }
     fn truncate_changes(&mut self, len: usize) -> Result<(), OsError> {
         self.0.borrow_mut().truncate_changes(len)
+    }
+    fn drop_oldest_changes(&mut self, count: usize) -> Result<(), OsError> {
+        self.0.borrow_mut().drop_oldest_changes(count)
     }
     fn changes(&self) -> Result<Vec<Change>, OsError> {
         self.0.borrow().changes()
@@ -296,8 +313,14 @@ impl EventStore for SharedStore {
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError> {
         self.0.borrow_mut().add_timer(due_ms, message)
     }
-    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError> {
-        self.0.borrow_mut().take_due_timers(now_ms)
+    fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError> {
+        self.0.borrow_mut().take_due_timers(now_ms, max)
+    }
+    fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError> {
+        self.0.borrow().timers_of(window_id)
+    }
+    fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError> {
+        self.0.borrow_mut().remove_timers_of(window_id)
     }
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
         self.0.borrow_mut().set_value(key, value)

@@ -98,20 +98,47 @@ fn notes_opens_and_edits_a_note() {
     ));
     type_text(&mut app, "body", "new");
     assert_eq!(click(&mut app, "save"), [write("notes/b.txt", "new")]);
+    assert_eq!(app.state_json()["changed"], true, "nobody knows yet whether it worked");
+    reply(&mut app, "file_written", json!({ "path": "notes/b.txt" }));
+    assert_eq!(app.state_json()["changed"], false);
 }
 
 #[test]
 fn notes_never_loses_or_overwrites_text() {
     let mut app = notes_with_files();
     type_text(&mut app, "body", "Shopping: milk\nbread");
-    let commands = act(&mut app, "pick", Interaction::Pick(0));
-    let saved = write("notes/Shopping- milk.txt", "Shopping: milk\nbread");
-    assert_eq!(commands, [saved, read("notes/a.txt")]);
+    let path = "notes/Shopping- milk.txt";
+    let save = write(path, "Shopping: milk\nbread");
+    assert_eq!(act(&mut app, "pick", Interaction::Pick(0)), [save]);
+    let next = reply(&mut app, "file_written", json!({ "path": path }));
+    assert_eq!(next, [read("notes/a.txt")], "the other note comes only after that");
+    reply(&mut app, "file_read", json!({ "path": "notes/a.txt", "content": "a" }));
 
-    click(&mut app, "new");
+    assert_eq!(click(&mut app, "new"), []);
     type_text(&mut app, "title", "a");
     assert_eq!(click(&mut app, "new"), [write("notes/a 2.txt", "")]);
+    reply(&mut app, "file_written", json!({ "path": "notes/a 2.txt" }));
     assert_eq!(app.state_json()["title"], "");
+}
+
+#[test]
+fn notes_keeps_the_text_when_it_cannot_be_saved() {
+    let mut app = notes_with_files();
+    type_text(&mut app, "body", "my words");
+    for next in ["new", "save", "pick"] {
+        match next {
+            "pick" => act(&mut app, next, Interaction::Pick(0)),
+            _ => click(&mut app, next),
+        };
+        reply(&mut app, "effect_failed", json!({ "cmd": "write_file", "error": "disk full" }));
+        let state = app.state_json();
+        assert_eq!((&state["body"], &state["changed"]), (&json!("my words"), &json!(true)));
+    }
+    // A refresh, or an answer that comes too late, doesn't replace the text.
+    let files = json!({ "path": "notes", "entries": [file("my words.txt")] });
+    assert_eq!(reply(&mut app, "dir_listed", files), []);
+    reply(&mut app, "file_read", json!({ "path": "notes/a.txt", "content": "other" }));
+    assert_eq!(app.state_json()["body"], "my words");
 }
 
 #[test]

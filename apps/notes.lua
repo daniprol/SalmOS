@@ -26,6 +26,8 @@ function init()
     title = "",
     body = "",
     changed = false, -- true while the editor has something that is not saved
+    saving = nil,    -- what is being written: { path, title, body }
+    next = nil,      -- where to go after that: the path of a note, or "" for a new one
   }
 end
 
@@ -41,26 +43,30 @@ function update(m, msg)
   elseif msg.type == "body" then
     m.body, m.changed = msg.value, true
 
-  elseif msg.type == "new" then
-    local saved = save_changes(m)
-    clear(m)
-    return m, { saved }
   elseif msg.type == "save" then
     return m, { save(m) }
+  elseif msg.type == "file_written" and m.saving and msg.path == m.saving.path then
+    return m, { saved(m) }
+  elseif msg.type == "effect_failed" and msg.cmd == "write_file" then
+    -- The disk may be full. What the person wrote stays in the editor, as not saved.
+    m.saving, m.next = nil, nil
+
+  elseif msg.type == "new" then
+    return m, { leave_for(m, "") }
+  elseif msg.type == "pick" then
+    return m, { leave_for(m, "notes/" .. m.files[msg.index]) }
+  elseif msg.type == "open_file" then
+    -- Sent by the file manager, for any text file.
+    return m, { leave_for(m, msg.path) }
+  elseif msg.type == "file_read" and not m.changed then
+    m.path, m.title, m.body = msg.path, title_of(msg.path), msg.content
+
   elseif msg.type == "delete" and m.path ~= "" then
     -- The OS asks the person first. The file is gone only when `path_deleted` arrives.
     return m, { cmd.delete(m.path) }
   elseif msg.type == "path_deleted" then
     if msg.path == m.path then clear(m) end
     return m, { cmd.list_dir("notes") }
-
-  elseif msg.type == "pick" then
-    return m, { save_changes(m), cmd.read_file("notes/" .. m.files[msg.index]) }
-  elseif msg.type == "open_file" then
-    -- Sent by the file manager, for any text file.
-    return m, { save_changes(m), cmd.read_file(msg.path) }
-  elseif msg.type == "file_read" then
-    m.path, m.title, m.body, m.changed = msg.path, title_of(msg.path), msg.content, false
   end
   return m
 end
@@ -92,18 +98,36 @@ function show_folder(m, msg)
   return commands
 end
 
-function save_changes(m)
+-- Shows another note, or a new one for "". Changes are saved first: if that fails, the person
+-- stays where they are.
+function leave_for(m, path)
+  m.next = path
   if m.changed then return save(m) end
+  return go_on(m)
 end
 
+function go_on(m)
+  local path = m.next
+  m.next = nil
+  if path == "" then clear(m) end
+  if path and path ~= "" then return cmd.read_file(path) end
+end
+
+-- The note counts as saved only when `file_written` arrives.
 function save(m)
-  m.path = path_to_save(m)
-  m.title = title_of(m.path)
-  m.changed = false
-  if not m.path:find("^notes/") then return cmd.write_file(m.path, m.body) end
-  local name = m.path:sub(#"notes/" + 1)
-  if not position_of(m.files, name) then table.insert(m.files, name) end
-  return cmd.write_file(m.path, m.body)
+  m.saving = { path = path_to_save(m), title = m.title, body = m.body }
+  return cmd.write_file(m.saving.path, m.saving.body)
+end
+
+function saved(m)
+  local done = m.saving
+  m.saving, m.path = nil, done.path
+  local name = done.path:match("^notes/(.*)")
+  if name and not position_of(m.files, name) then table.insert(m.files, name) end
+  -- The person may have gone on writing while the OS asked whether this may be saved.
+  if m.title ~= done.title or m.body ~= done.body then return end
+  m.title, m.changed = title_of(done.path), false
+  return go_on(m)
 end
 
 -- A note keeps its file while its title stays the same. A new title makes a new file.

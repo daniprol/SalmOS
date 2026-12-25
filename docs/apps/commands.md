@@ -29,10 +29,10 @@ Paths are relative to the workspace.
 
 | Command | Needs | What it does |
 | :-- | :-- | :-- |
-| `cmd.ask(prompt)` | `ask_agent` | Asks the agent for help with this window |
+| `cmd.ask(prompt)` | `ask_agent` | Asks the agent for help with this window. Code from an agent can do this only when a person clicked |
 | `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
-| `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart |
+| `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
 
 A message that starts with `os.` controls the desktop and always needs `desktop`. All of them are in
@@ -52,7 +52,10 @@ The window shows the error, and the app gets this message:
 | :-- | :-- |
 | `effect_failed` | `cmd`: the name of the command, such as `read_file`. `error`: what went wrong |
 
-The message also arrives when a person answers **Deny**, but then the window shows no error. In `cmd`, three names differ from the ones in Lua:
+The message also arrives when a person answers **Deny**, but then the window shows no error. Don't just
+ask again: until the person uses the window, every further question gets a no without being shown.
+
+Treat something as saved only when `file_written` arrives, because the disk can be full. In `cmd`, three names differ from the ones in Lua:
 `delete_path`, `run_shell` and `ask_agent`.
 
 ## Hearing about changed files

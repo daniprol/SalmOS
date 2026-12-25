@@ -302,6 +302,33 @@ fn an_agent_needs_permission_in_the_terminal() {
 }
 
 #[test]
+fn a_press_on_run_is_no_consent_to_the_words_of_others() {
+    let mut desk = desk(&[]);
+    desk.open("terminal");
+    desk.run("echo mine");
+    let (agent, guest) = (Actor::Agent("claude".into()), Actor::Remote("ana".into()));
+    for other in [agent, guest] {
+        let send = |desk: &mut Desk, msg_type: &str, payload: Value| {
+            desk.os.dispatch(Message::new(other.clone(), "terminal", msg_type, payload)).unwrap();
+        };
+        send(&mut desk, "line", json!({ "value": "touch made" }));
+        desk.click("terminal", "run");
+        desk.answer("os.deny");
+        send(&mut desk, "run", json!({ "value": "touch made" }));
+        assert!(desk.os.desktop().permission.is_none(), "after a no it can't ask again");
+        assert_eq!(desk.items("terminal", "recent"), ["echo mine"]);
+
+        send(&mut desk, "recent", json!({ "index": 0 }));
+        desk.click("terminal", "run");
+        desk.answer("os.deny");
+    }
+    assert_eq!(desk.file("made"), None);
+    desk.choose("terminal", "recent", "echo mine");
+    desk.click("terminal", "run");
+    assert!(desk.os.desktop().permission.is_none(), "these are the person's own words");
+}
+
+#[test]
 fn notes_and_todo_load_when_they_open_and_follow_their_files() {
     let mut desk = desk(&[("notes/a.txt", "a"), ("todo.txt", "[ ] milk\n[x] bread\n")]);
     desk.open("notes");
@@ -359,13 +386,55 @@ fn the_bar_says_what_undo_and_redo_do() {
     desk.open("notes");
     desk.write("notes", "title", "ideas");
     desk.click("notes", "save");
-    let save = "notes: save, write notes/ideas.…";
+    let save = "Notes: save, created notes/idea…";
     assert_eq!(desk.items(BAR_ID, "edit"), [&format!("Undo {save}"), "Nothing to redo"]);
     desk.act(BAR_ID, "edit", Interaction::Pick(0));
     assert_eq!(desk.file("notes/ideas.txt"), None);
-    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo notes: title", &format!("Redo {save}")]);
+    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo Notes: typed in title", &format!("Redo {save}")]);
     desk.act(BAR_ID, "edit", Interaction::Pick(1));
     assert!(desk.file("notes/ideas.txt").is_some());
+
+    desk.os("os.open", json!({ "app": "todo" }));
+    desk.act("todo", "draft", Interaction::Type("milk".into()));
+    desk.choose(BAR_ID, "windows", "Close window");
+    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo Closed To-do", "Nothing to redo"]);
+    desk.act(BAR_ID, "edit", Interaction::Pick(0));
+    assert_eq!(desk.model("todo")["draft"], "milk");
+    assert_eq!(desk.items(BAR_ID, "edit"), ["Undo To-do: typed in draft", "Redo Closed To-do"]);
+}
+
+#[test]
+fn a_note_that_was_saved_is_still_saved_after_undo_and_redo() {
+    let mut desk = desk(&[("notes/a.txt", "a")]);
+    desk.open("notes");
+    desk.write("notes", "body", "my words");
+    desk.act("notes", "pick", Interaction::Pick(0));
+    assert_eq!(desk.model("notes")["body"], "a");
+    desk.os("os.undo", json!({}));
+    let model = desk.model("notes");
+    assert_eq!((&model["body"], &model["changed"]), (&json!("my words"), &json!(true)));
+    assert_eq!(desk.file("notes/my words.txt"), None);
+    desk.os("os.redo", json!({}));
+    let model = desk.model("notes");
+    assert_eq!((&model["body"], &model["changed"]), (&json!("a"), &json!(false)));
+    assert_eq!(desk.file("notes/my words.txt").unwrap(), "my words");
+}
+
+#[test]
+fn a_failed_save_keeps_the_text_in_notes() {
+    let mut desk = desk(&[("notes/a.txt", "a")]);
+    desk.open("notes");
+    // No file can be written where a folder is.
+    std::fs::create_dir(desk.home.path().join("notes/plan.txt")).unwrap();
+    desk.write("notes", "title", "plan");
+    desk.write("notes", "body", "my words");
+    desk.act("notes", "pick", Interaction::Pick(0));
+    desk.os("os.open", json!({ "app": "files" }));
+    desk.os.announce_changed_files();
+    desk.os.settle().unwrap();
+    let model = desk.model("notes");
+    assert_eq!((&model["body"], &model["changed"]), (&json!("my words"), &json!(true)));
+    assert!(desk.window("notes").find("os.fix").is_some());
 }
 
 #[test]
@@ -376,8 +445,8 @@ fn looking_at_the_history_never_changes_it() {
         desk.act("todo", "draft", Interaction::Submit(task.into()));
     }
     desk.open("history");
-    let label = |mark: &str| format!("todo: draft (enter), write todo.txt{mark}");
-    let expected = [label(""), label(""), "The beginning".into()];
+    let (one, two) = ("To-do: entered one, created todo.txt", "To-do: entered two, saved todo.txt");
+    let expected = [two, one, "The beginning"];
     assert_eq!(desk.items("history", "travel"), expected);
 
     desk.act("history", "travel", Interaction::Pick(1));
@@ -393,7 +462,8 @@ fn looking_at_the_history_never_changes_it() {
     assert_eq!(desk.os.desktop().theme, "studio");
 
     desk.act("history", "tab", Interaction::Pick(0));
-    let expected = [label(" (undone)"), label(""), "The beginning".into()];
+    let undone = format!("{two} (undone)");
+    let expected = [undone.as_str(), one, "The beginning"];
     assert_eq!(desk.items("history", "travel"), expected, "the undone future is still there");
     desk.click("history", "redo");
     assert_eq!(desk.file("todo.txt").unwrap(), "[ ] one\n[ ] two\n");
@@ -445,10 +515,10 @@ fn an_agent_can_patch_the_menu_bar() {
     desk.choose(BAR_ID, "windows", "Close window");
     desk.answer("os.deny");
     assert_eq!(desk.os.desktop().windows.len(), 1);
-    desk.choose(BAR_ID, "edit", "Undo os_bar: patch (agent:claude)");
+    desk.choose(BAR_ID, "edit", "Undo Menu bar: changed by the agent");
     desk.answer("os.permit");
     assert!(desk.window(BAR_ID).find("hello").is_none());
-    desk.choose(BAR_ID, "edit", "Redo os_bar: patch (agent:claude)");
+    desk.choose(BAR_ID, "edit", "Redo Menu bar: changed by the agent");
     assert!(desk.window(BAR_ID).find("hello").is_some());
     desk.os("os.undo", json!({}));
     desk.choose(BAR_ID, "windows", "Close window");

@@ -30,15 +30,34 @@ app is agent code, so the second part applies.
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
 You can't know what a button does after somebody rewrote it, so your click is not a yes. The question
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
+It makes no difference what made that code run: a click, a timer or the result of a command.
 
-Only the person at this computer can answer. A remote guest sees the question without buttons. No app, agent or remote guest can send that answer, and
-the OS rejects an app that tries to create the question itself.
+Such code also asks before it closes another window or moves through your history. A widget with an
+`os.` id has the same limits as a command, so a button called *Save* can't be an undo.
+
+A command in Terminal is yours only if you typed it. When an agent or a guest wrote it there and you
+press **Run**, SalmOS asks.
+
+Only the person at this computer can answer. A remote guest sees the question without buttons. No app,
+agent or remote guest can send that answer, and the OS rejects an app that tries to create the question
+itself.
+
+After you press **Deny**, the window can't ask again until you use it: type in it or press one of its
+buttons. So no app can wear you down.
+
+## Closing windows
+
+An agent can close only the apps that it made. You and your guests can close every window, and undo
+opens it again.
 
 ## Files
 
 Apps and agents reach one folder, the workspace. A path that leaves it is refused, also through a
 symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
 back. Only text files up to 1 MB can be read and written.
+
+The workspace can't contain the folder with the apps, the themes or SalmOS's own data. An agent could
+otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
 
 ## Lua code
 
@@ -61,6 +80,6 @@ and they don't see environment variables such as your API key. This is not a san
   goes to your model's provider. Don't put secrets there.
 - **Sharing is not encrypted.** The connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
-- **The history is not encrypted either.** `.salmos/salmos.db` holds every event, with the text
-  that you typed.
+- **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
+  the text that you typed.
 - **Unix only.** The shell and the workspace use features of Linux and macOS.

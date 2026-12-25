@@ -4,7 +4,9 @@
 use os_core::{Actor, Capability, Command};
 use serde_json::Value;
 
-use crate::harness::agent;
+/// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
+/// they get an agent's rights.
+pub const HINT_NAME: &str = "hint";
 
 /// Everything the gate needs to know about one command.
 #[derive(Clone, Copy)]
@@ -32,51 +34,66 @@ pub enum Verdict {
 /// an agent could have patched `Save` to delete files. Everybody else, including the OS when
 /// it delivers a result, has to ask before anything destructive.
 pub fn check(attempt: &Attempt) -> Verdict {
+    let Attempt { actor, window_id, code_was_patched, .. } = *attempt;
     if let Some(needed) = needed_capability(attempt)
         && !attempt.capabilities.contains(&needed)
     {
         return Verdict::Deny(format!(
-            "`{}` needs the `{}` capability for this",
-            attempt.window_id,
+            "`{window_id}` needs the `{}` capability for this",
             capability_name(needed)
         ));
     }
-    let trusted = *attempt.actor == Actor::Human && !attempt.code_was_patched;
+    let trusted = *actor == Actor::Human && !code_was_patched;
     match attempt.command {
         Command::Send { msg_type, .. } | Command::Schedule { msg_type, .. }
             if is_personal(msg_type) =>
         {
             Verdict::Deny(format!("only a person can send `{msg_type}`"))
         }
-        // The agent used an app that asks the agent. It could go on like that forever.
-        Command::AskAgent { .. } if *attempt.actor == agent() => {
-            Verdict::Deny("the agent can't ask itself".into())
-        }
         Command::DeletePath { .. } => Verdict::Ask,
-        Command::RunShell { .. } if !trusted => Verdict::Ask,
+        Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
-        // An agent has no right to do this, but wrote the code that a person clicked on.
-        Command::Send { window_id, msg_type, .. } if *attempt.actor == Actor::Human && !trusted => {
-            let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);
+        // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
+        // code, or the app does it by itself.
+        Command::Send { window_id: target, msg_type, .. }
+            if code_was_patched || *actor == Actor::System =>
+        {
+            let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
             match msg_type.as_str() {
                 "os.undo" | "os.redo" | "os.travel" => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
         }
+        // The agent, or code that it wrote, could give the agent work for ever.
+        Command::AskAgent { .. }
+            if !is_from_person(actor) && (code_was_patched || *actor != Actor::System) =>
+        {
+            Verdict::Deny("the agent can't ask itself".into())
+        }
         _ => Verdict::Allow,
     }
 }
 
+/// Whether a person did it: here, as a guest, or by accepting a suggestion of the agent.
+pub fn is_from_person(actor: &Actor) -> bool {
+    match actor {
+        Actor::Human | Actor::Remote(_) => true,
+        Actor::Agent(name) => name == HINT_NAME,
+        Actor::System => false,
+    }
+}
+
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions. Agents can't move through the history: undoing a person's work and then changing
-/// something would make it impossible to redo. The OS's own agent can't give itself work.
+/// questions. Agents and apps can't move through the history: undoing a person's work and then
+/// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" => *actor == Actor::Human,
-        "os.accept_ghost" => matches!(actor, Actor::Human | Actor::Remote(_)),
-        "os.undo" | "os.redo" | "os.travel" => !matches!(actor, Actor::Agent(_)),
-        "os.ask" | "os.fix" | "os.cancel" => *actor != agent(),
+        "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
+            matches!(actor, Actor::Human | Actor::Remote(_))
+        }
+        "os.ask" | "os.fix" | "os.cancel" => is_from_person(actor),
         _ => true,
     }
 }
@@ -116,6 +133,7 @@ fn capability_name(capability: Capability) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::harness::agent;
 
     const EVERYTHING: [Capability; 6] = [
         Capability::FsRead,
@@ -155,10 +173,12 @@ mod tests {
 
     #[test]
     fn the_shell_is_free_only_for_a_person_in_original_code() {
-        let shell = Command::RunShell { command: "ls".into() };
+        let shell = Command::RunShell { command: "ls".into(), ask_first: false };
         let human = attempt(&Actor::Human, &shell);
         assert_eq!(check(&human), Verdict::Allow);
         assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
+        let foreign = Command::RunShell { command: "ls".into(), ask_first: true };
+        assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
         for actor in [Actor::System, Actor::Agent("claude".into()), Actor::Remote("dani".into())] {
             assert_eq!(check(&attempt(&actor, &shell)), Verdict::Ask);
         }
@@ -216,11 +236,12 @@ mod tests {
             assert!(may_send(&Actor::Human, msg_type));
             assert!(may_send(&Actor::Remote("dani".into()), msg_type));
             assert!(!may_send(&Actor::Agent("hint".into()), msg_type));
+            assert!(!may_send(&Actor::System, msg_type));
         }
     }
 
     #[test]
-    fn a_click_on_patched_code_asks_before_it_disturbs_other_work() {
+    fn code_of_an_agent_and_apps_by_themselves_ask_before_they_disturb_other_work() {
         for (command, verdict) in [
             (send(Some("desktop"), "os.undo"), Verdict::Ask),
             (send(None, "os.travel"), Verdict::Ask),
@@ -230,17 +251,32 @@ mod tests {
         ] {
             let original = attempt(&Actor::Human, &command);
             assert_eq!(check(&original), Verdict::Allow);
-            assert_eq!(check(&Attempt { code_was_patched: true, ..original }), verdict);
+            assert_eq!(check(&Attempt { actor: &Actor::System, ..original }), verdict);
+            for actor in [Actor::Human, Actor::System, Actor::Remote("ana".into()), agent()] {
+                let patched = Attempt { actor: &actor, code_was_patched: true, ..original };
+                assert_eq!(check(&patched), verdict, "{actor}");
+            }
         }
     }
 
     #[test]
     fn the_agent_cannot_ask_itself() {
         let ask = Command::AskAgent { prompt: "again".into() };
-        assert!(matches!(check(&attempt(&agent(), &ask)), Verdict::Deny(_)));
-        assert!(!may_send(&agent(), "os.ask"));
+        let salmos = agent();
+        assert!(matches!(check(&attempt(&salmos, &ask)), Verdict::Deny(_)));
+        assert!(!may_send(&salmos, "os.ask"));
         let hint = Actor::Agent("hint".into());
         assert!(may_send(&hint, "os.ask"), "a person accepted a hint");
-        assert_eq!(check(&attempt(&Actor::Human, &ask)), Verdict::Allow);
+        for person in [Actor::Human, Actor::Remote("ana".into()), hint] {
+            let original = attempt(&person, &ask);
+            assert_eq!(check(&original), Verdict::Allow);
+            assert_eq!(check(&Attempt { code_was_patched: true, ..original }), Verdict::Allow);
+        }
+        // Code of an agent acts under the name of its window, or goes on after a result.
+        let code = Actor::Agent("clock".into());
+        assert!(!may_send(&code, "os.ask"));
+        assert!(matches!(check(&attempt(&code, &ask)), Verdict::Deny(_)));
+        let result = Attempt { code_was_patched: true, ..attempt(&Actor::System, &ask) };
+        assert!(matches!(check(&result), Verdict::Deny(_)));
     }
 }

@@ -11,7 +11,7 @@ A message about one window goes to that window. For the others, use `desktop` as
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.open` | `app`, `message?` | Opens an app in a new window. `message` is `{ msg_type, payload }`, sent to the new app |
-| `os.close` | | Closes the window |
+| `os.close` | | Closes the window. Undo opens it again. Agents can only close the apps that they made |
 | `os.focus` | | Brings the window to the front, also when it was minimized |
 | `os.minimize` | | Hides the window until the next `os.focus` |
 | `os.zoom` | | Fills the desktop, or goes back to the old place |
@@ -23,14 +23,14 @@ A message about one window goes to that window. For the others, use `desktop` as
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.undo`, `os.redo` | | One step. Not for agents |
-| `os.travel` | `position` | The moment after that many changes. Not for agents |
+| `os.undo`, `os.redo` | | One step. Only a person, here or remote |
+| `os.travel` | `position` | The moment after that many changes. Only a person, here or remote |
 
 ## The agent
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. The agent can't ask itself |
+| `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
 | `os.cancel` | | Stops everything that the agent is doing for the window |
 | `os.fix` | | Asks the agent to repair the error of the window |
 | `os.dismiss_error` | | Removes the error |
@@ -49,4 +49,5 @@ either.
 ## In a widget
 
 A widget can have such an id if its app has the capability `desktop`. The part after the colon is the
-main field: `os.open:notes`, `os.theme:win95`.
+main field: `os.open:notes`, `os.theme:win95`. In code from an agent, `os.undo`, `os.redo` and `os.travel`
+are not possible as a widget. Return `cmd.send` instead, and SalmOS asks the person.

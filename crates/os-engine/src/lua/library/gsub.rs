@@ -9,10 +9,10 @@ use std::rc::Rc;
 use mlua::{Error, Function, LuaString, MultiValue, Table, Value};
 
 use super::arguments::{Arguments, type_name};
-use super::meter::Meter;
 use super::pattern::{Captured, Matcher};
-use super::sandbox::MAX_MEMORY;
 use super::string_lib::{capture, captures, explain, match_at, split_anchor};
+use crate::lua::meter::Meter;
+use crate::lua::sandbox::MAX_MEMORY;
 
 enum Replacement {
     /// `%0` to `%9` in it stand for the match and its captures.

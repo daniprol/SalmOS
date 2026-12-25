@@ -3,7 +3,7 @@
 
 use mlua::{Function, Lua, LuaString};
 
-use super::sandbox::Sandbox;
+use crate::lua::sandbox::Sandbox;
 
 /// Calls every function with one combination and describes all results and errors in a text.
 const TRY_EVERYTHING: &str = r#"

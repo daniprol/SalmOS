@@ -5,8 +5,8 @@ use mlua::{Function, Lua, MultiValue, Value as LuaValue};
 use os_core::{Command, Message, OsError, UiNode};
 use serde_json::Value;
 
-use super::arguments::error_at_call;
 use super::data;
+use super::library::error_at_call;
 use super::sandbox::{Sandbox, readable};
 
 pub struct Script {

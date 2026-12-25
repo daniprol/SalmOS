@@ -8,7 +8,7 @@ use os_core::{
 };
 use serde_json::{Value, json};
 
-use super::inspector::{Moment, current, moments};
+use super::inspector::{Moment, moments};
 use super::settings::ABOUT;
 use super::widgets::{dim, row, send_to, shorten, window};
 use super::{HISTORY_ID, SETTINGS_ID, patches_only};
@@ -136,7 +136,10 @@ impl OsBar {
         }
         let mut windows: Vec<_> = self.system.windows.iter().collect();
         windows.sort_by_key(|window| &window.id);
-        items.extend(windows.into_iter().map(window_item));
+        for (index, window) in windows.iter().enumerate() {
+            let same = windows[..index].iter().filter(|other| other.title == window.title);
+            items.push(window_item(window, same.count() + 1));
+        }
         if items.is_empty() {
             items.push(item("No open windows", Vec::new()));
         }
@@ -146,8 +149,10 @@ impl OsBar {
     /// The front window gets the message, so that it shows the error if this fails.
     fn edit_items(&self) -> Vec<Item> {
         let target = self.front().map_or(DESKTOP_ID, |window| &window.id);
-        let moments = moments(&self.system);
-        let now = current(&moments, &self.system);
+        let (moments, position) = (moments(&self.system), self.system.position);
+        // A moment has the label of the step before it.
+        let undone = moments.iter().find(|moment| position > 0 && moment.position >= position);
+        let redone = moments.iter().find(|moment| moment.position > position);
         let choice = |name: &str, action: &str, moment: Option<&Moment>| match moment {
             Some(moment) => {
                 let command = send_to(target, &format!("os.{action}"), json!({}));
@@ -155,10 +160,7 @@ impl OsBar {
             }
             None => item(&format!("Nothing to {action}"), Vec::new()),
         };
-        vec![
-            choice("Undo", "undo", moments.get(now).filter(|moment| moment.position > 0)),
-            choice("Redo", "redo", moments.get(now + 1)),
-        ]
+        vec![choice("Undo", "undo", undone), choice("Redo", "redo", redone)]
     }
 
     fn theme_items(&self) -> Vec<Item> {
@@ -185,11 +187,10 @@ fn show(app_id: &str, tab: usize) -> Vec<Command> {
     vec![send_to(DESKTOP_ID, "os.open", payload)]
 }
 
-/// The second Notes window has the id `notes-2` and is called `Notes 2` here.
-fn window_item(window: &WindowInfo) -> Item {
-    let number = window.id.rsplit_once('-').map(|(_, end)| end);
+/// The second of the open Notes windows is called `Notes 2`, whatever its id is.
+fn window_item(window: &WindowInfo, number: usize) -> Item {
     let mut label = window.title.clone();
-    if let Some(number) = number.filter(|end| end.parse::<u32>().is_ok()) {
+    if number > 1 {
         label = format!("{label} {number}");
     }
     if window.minimized {

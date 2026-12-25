@@ -242,7 +242,7 @@ fn every_command_can_be_built() {
             Command::WriteFile { path: path(), content: "b".into() },
             Command::ListDir { path: ".".into() },
             Command::DeletePath { path: path() },
-            Command::RunShell { command: "ls".into() },
+            Command::RunShell { command: "ls".into(), ask_first: false },
             Command::AskAgent { prompt: "help".into() },
             Command::Send {
                 window_id: None,

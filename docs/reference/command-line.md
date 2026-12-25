@@ -9,8 +9,8 @@
 | :-- | :-- | :-- |
 | `--theme <ID>` | the last one | The id of a [theme](../themes/gallery.md). With `--connect` it changes only your view |
 | `--scale <N>` | suits the screen | How many real pixels wide each pixel is, from 1 to 8 |
-| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write |
-| `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and all events |
+| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The next three can't be inside it |
+| `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | The Lua apps |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
 

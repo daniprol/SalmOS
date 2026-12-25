@@ -51,5 +51,6 @@ never starts to work in your windows without your request.
 
 ## Who did what
 
-The agent appears as `agent:salmos` in the history, and as *the agent* in questions. Everything it changes in your apps
+The agent appears as *the agent* in the history and in questions, and as `agent:salmos` in the list of
+events. Everything it changes in your apps
 and files is in the [history](../how-it-works/history.md), so ++ctrl+z++ works on the agent's changes too.

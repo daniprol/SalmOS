@@ -10,6 +10,8 @@ use std::path::{Component, Path, PathBuf};
 use os_core::{ChangeKind, Command, OsError};
 use serde_json::{Value, json};
 
+use super::safe_write;
+
 const TRASH: &str = ".trash";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
@@ -81,8 +83,18 @@ impl Workspace {
         if content.len() as u64 > MAX_FILE_BYTES {
             return Err(OsError::File(format!("`{path}` would be larger than 1 MB")));
         }
-        self.save(path, content)?;
-        Ok(Some(ChangeKind::FileWritten { path: path.into(), before, after: content.into() }))
+        let made_folder = self.save(path, content)?;
+        let after = content.into();
+        Ok(Some(ChangeKind::FileWritten { path: path.into(), before, after, made_folder }))
+    }
+
+    /// The full path for a new file. Fails when there is something already.
+    pub fn new_file(&self, path: &str) -> Result<PathBuf, OsError> {
+        let full = self.resolve(path)?;
+        if is_present(&full) {
+            return Err(OsError::File(format!("`{path}` already exists")));
+        }
+        Ok(full)
     }
 
     /// Moves a file or a folder to the trash.
@@ -95,10 +107,10 @@ impl Workspace {
     /// that undo never destroys newer work.
     pub fn apply(&self, change: &ChangeKind, back: bool) -> Result<(), OsError> {
         match change {
-            ChangeKind::App { .. } => Ok(()),
+            ChangeKind::App { .. } | ChangeKind::WindowClosed { .. } => Ok(()),
             ChangeKind::FileTrashed { path, trash_path } if back => self.move_to(trash_path, path),
             ChangeKind::FileTrashed { path, trash_path } => self.move_to(path, trash_path),
-            ChangeKind::FileWritten { path, before, after } => {
+            ChangeKind::FileWritten { path, before, after, made_folder } => {
                 let after = Some(after);
                 let (from, to) =
                     if back { (after, before.as_ref()) } else { (before.as_ref(), after) };
@@ -106,19 +118,39 @@ impl Workspace {
                     return Err(OsError::File(format!("`{path}` was changed by something else")));
                 }
                 match to {
-                    Some(content) => self.save(path, content),
-                    None => self.throw_away(path, "undone").map(drop),
+                    Some(content) => self.save(path, content).map(drop),
+                    None => {
+                        self.throw_away(path, "undone")?;
+                        self.remove_empty_folders(path, made_folder.as_deref())
+                    }
                 }
             }
         }
     }
 
-    fn save(&self, path: &str, content: &str) -> Result<(), OsError> {
+    /// Returns the outermost folder that it had to make.
+    fn save(&self, path: &str, content: &str) -> Result<Option<String>, OsError> {
         let full = self.resolve(path)?;
+        let folders = Path::new(path).ancestors().skip(1);
+        let made_folder = folders.take_while(|f| !is_present(&self.root.join(f))).last();
         if let Some(folder) = full.parent() {
             fs::create_dir_all(folder).map_err(|error| file_error("write", &path, error))?;
         }
-        fs::write(&full, content).map_err(|error| file_error("write", &path, error))
+        safe_write::write(&full, content).map_err(|error| file_error("write", &path, error))?;
+        Ok(made_folder.map(|folder| folder.to_string_lossy().into_owned()))
+    }
+
+    /// Removes the folders that were made for the file `path`, unless something else is in them.
+    fn remove_empty_folders(&self, path: &str, outermost: Option<&str>) -> Result<(), OsError> {
+        let Some(outermost) = outermost else { return Ok(()) };
+        for folder in Path::new(path).ancestors().skip(1) {
+            if !folder.starts_with(outermost)
+                || fs::remove_dir(self.inside(&folder.to_string_lossy())?).is_err()
+            {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Renames inside the workspace. Never replaces anything.
@@ -233,84 +265,4 @@ fn file_error(action: &str, path: &dyn std::fmt::Display, error: io::Error) -> O
 }
 
 #[cfg(test)]
-mod tests {
-    use std::os::unix::fs::symlink;
-
-    use super::*;
-
-    fn workspace() -> (tempfile::TempDir, Workspace) {
-        let folder = tempfile::tempdir().unwrap();
-        let workspace = Workspace::open(&folder.path().join("home")).unwrap();
-        (folder, workspace)
-    }
-
-    #[test]
-    fn paths_cannot_leave_the_workspace() {
-        let (folder, workspace) = workspace();
-        fs::write(folder.path().join("secret.txt"), "secret").unwrap();
-        symlink(folder.path(), workspace.root().join("up")).unwrap();
-        symlink(folder.path().join("new.txt"), workspace.root().join("dangling")).unwrap();
-
-        for path in ["../secret.txt", "/etc/passwd", "a/../../secret.txt", "up/secret.txt"] {
-            assert!(matches!(workspace.read(path), Err(OsError::Denied(_))), "{path}");
-        }
-        for path in ["../new.txt", "up/new.txt", "up/deep/new.txt", "dangling"] {
-            assert!(matches!(workspace.write(path, "x"), Err(OsError::Denied(_))), "{path}");
-        }
-        assert!(workspace.delete("up/secret.txt").is_err());
-        assert!(!folder.path().join("new.txt").exists());
-        assert!(folder.path().join("secret.txt").exists());
-    }
-
-    #[test]
-    fn folders_come_first_and_the_trash_is_hidden() {
-        let (_folder, workspace) = workspace();
-        for path in ["beta.txt", "Alpha.txt", "zoo/lion.txt", "old.txt"] {
-            workspace.write(path, "text").unwrap();
-        }
-        workspace.delete("old.txt").unwrap();
-
-        let listing = workspace.list(".").unwrap();
-        let names: Vec<&str> = listing["entries"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|e| e["name"].as_str().unwrap())
-            .collect();
-        assert_eq!(names, ["zoo", "Alpha.txt", "beta.txt"]);
-        assert_eq!(listing["entries"][1], json!({"name": "Alpha.txt", "is_dir": false, "size": 4}));
-        assert!(workspace.list(".trash").is_err());
-        assert!(workspace.read("./.TRASH/deleted-1-old.txt").is_err());
-    }
-
-    #[test]
-    fn a_deleted_folder_comes_back_whole() {
-        let (_folder, workspace) = workspace();
-        workspace.write("docs/a.txt", "a").unwrap();
-        let change = workspace.delete("docs").unwrap();
-        assert!(!workspace.exists("docs"));
-        workspace.apply(&change, true).unwrap();
-        assert_eq!(workspace.read("docs/a.txt").unwrap(), "a");
-        workspace.apply(&change, false).unwrap();
-        assert!(!workspace.exists("docs"));
-    }
-
-    #[test]
-    fn undo_refuses_to_destroy_newer_work() {
-        let (_folder, workspace) = workspace();
-        let change = workspace.write("a.txt", "one").unwrap().unwrap();
-        fs::write(workspace.root().join("a.txt"), "edited elsewhere").unwrap();
-        assert!(workspace.apply(&change, true).is_err());
-        assert_eq!(workspace.read("a.txt").unwrap(), "edited elsewhere");
-    }
-
-    #[test]
-    fn files_that_are_not_text_are_left_alone() {
-        let (_folder, workspace) = workspace();
-        fs::write(workspace.root().join("photo.png"), [0x89, 0xff, 0x00]).unwrap();
-        assert!(workspace.read("photo.png").is_err());
-        assert!(workspace.write("photo.png", "text").is_err());
-        assert_eq!(fs::read(workspace.root().join("photo.png")).unwrap(), [0x89, 0xff, 0x00]);
-        assert!(workspace.delete(".").is_err());
-    }
-}
+mod tests;

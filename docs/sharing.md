@@ -26,14 +26,15 @@ Use the whole link, in quotes. `--theme win95` changes the theme on your screen 
 | | Watcher | Guest who uses it |
 | :-- | :-- | :-- |
 | See all windows, live | Yes | Yes |
-| Use apps, move windows, undo | No | Yes |
+| Use apps, move and close windows, undo | No | Yes |
 | Ask your agent | No | Yes, with your model and your key |
 | Run a command, or overwrite a file | No | Only after *you* allow it |
 | Answer permission questions | No | No |
 
 While SalmOS asks *you* something, your guests see the question without buttons and wait for your answer.
 
-Everybody works in the same windows. What a guest does appears in the history as `remote:Ana`. Scrolling,
+Everybody works in the same windows. What a guest does has their name in the history, such as
+*Notes: typed in body (Ana)*, and undo works on it too. Scrolling,
 open menus and the text cursor are private to each screen.
 
 ## Keep it safe

@@ -1,7 +1,6 @@
 //! The commands of the headless mode. They use the widgets that are on the screen, like a person
 //! does: a button that is not there or is disabled can't be clicked.
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use os_core::{ButtonKind, Desktop, Interaction, Message, Renderer, TextStyle, UiNode, WindowInfo};
@@ -172,7 +171,10 @@ impl Headless {
 
     fn patch(&mut self, rest: &str) -> Answer {
         let (window_id, path) = first_word(rest);
-        let lua = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
+        let lua = match &self.guest_files {
+            Some(workspace) => workspace.read(path).map_err(text)?,
+            None => std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?,
+        };
         self.runtime.patch_app(self.actor.clone(), window_id, &lua).map_err(text)?;
         self.outcome(&[])
     }
@@ -190,7 +192,11 @@ impl Headless {
                 .filter(|scale| (1..=8).contains(scale))
                 .ok_or("the scale is a number from 1 to 8")?,
         };
-        self.look()?.screenshot(Path::new(path), scale).map_err(text)?;
+        let file = match &self.guest_files {
+            Some(workspace) => workspace.new_file(path).map_err(text)?,
+            None => path.into(),
+        };
+        self.look()?.screenshot(&file, scale).map_err(text)?;
         Ok(format!("saved {path}"))
     }
 

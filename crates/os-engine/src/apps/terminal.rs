@@ -3,7 +3,7 @@
 //! Every command gets a shell of its own, so `cd` can't be a shell command. The app remembers
 //! the folder and starts the next command there.
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode};
+use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -29,10 +29,14 @@ struct Model {
     /// Where commands run, relative to the workspace. `.` is the workspace itself.
     folder: String,
     draft: String,
+    /// The person at this computer wrote the draft. Anybody else can write there too, and a
+    /// press on Run is no consent to their words, so then the OS asks.
+    #[serde(default)]
+    draft_is_own: bool,
     lines: Vec<Line>,
     /// The command that has not finished, or waits for a person's permission.
     running: Option<String>,
-    /// The last commands, newest first.
+    /// The person's last commands, newest first.
     recent: Vec<String>,
 }
 
@@ -47,6 +51,7 @@ impl Default for Model {
         Model {
             folder: ROOT.into(),
             draft: String::new(),
+            draft_is_own: false,
             lines: Vec::new(),
             running: None,
             recent: Vec::new(),
@@ -107,16 +112,21 @@ impl Model {
     fn update(&mut self, msg: &Message) -> Vec<Command> {
         match msg.msg_type.as_str() {
             "line" => {
-                self.draft = msg.text("value").unwrap_or_default().into();
+                self.write_draft(msg.text("value").unwrap_or_default().into(), msg);
                 if msg.payload.get("submit").is_some() {
-                    return self.run(self.draft.clone());
+                    return self.run(self.draft.clone(), self.draft_is_own);
                 }
             }
             // The button sends no value. An agent can send `run` with `{"value": "ls"}`.
-            "run" => return self.run(msg.text("value").unwrap_or(&self.draft).into()),
+            "run" => match msg.text("value") {
+                Some(value) => return self.run(value.into(), msg.actor == Actor::Human),
+                None => return self.run(self.draft.clone(), self.draft_is_own),
+            },
             "recent" => {
                 let command = msg.index("index").and_then(|index| self.recent.get(index));
-                self.draft = command.unwrap_or(&self.draft).clone();
+                if let Some(command) = command.cloned() {
+                    self.write_draft(command, msg);
+                }
             }
             "clear" => self.lines.clear(),
             "shell_done" => return self.finish(msg),
@@ -135,21 +145,32 @@ impl Model {
         Vec::new()
     }
 
-    fn run(&mut self, command: String) -> Vec<Command> {
+    fn write_draft(&mut self, text: String, msg: &Message) {
+        self.draft = text;
+        self.draft_is_own = msg.actor == Actor::Human;
+    }
+
+    /// `is_own` tells whether the person at this computer wrote the command.
+    fn run(&mut self, command: String, is_own: bool) -> Vec<Command> {
         let command = command.trim().to_string();
         if command.is_empty() || self.running.is_some() {
             return Vec::new();
         }
         self.print(&format!("{}$ {command}", self.folder_prefix()), false);
-        self.recent.retain(|earlier| *earlier != command);
-        self.recent.insert(0, command.clone());
-        self.recent.truncate(MAX_RECENT);
+        // Commands of others stay out of the menu, because choosing one makes it the person's.
+        if is_own {
+            self.recent.retain(|earlier| *earlier != command);
+            self.recent.insert(0, command.clone());
+            self.recent.truncate(MAX_RECENT);
+        }
         self.draft.clear();
         self.running = Some(command.clone());
 
         vec![match folder_after_cd(&command, &self.folder) {
             Some(path) => Command::ListDir { path },
-            None => Command::RunShell { command: in_folder(&command, &self.folder) },
+            None => {
+                Command::RunShell { command: in_folder(&command, &self.folder), ask_first: !is_own }
+            }
         }]
     }
 

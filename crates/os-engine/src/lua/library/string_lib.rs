@@ -9,9 +9,9 @@ use mlua::{Error, Lua, MultiValue, Table, Value};
 
 use super::arguments::Arguments;
 use super::gsub::gsub;
-use super::meter::{Meter, TooLong};
 use super::pattern::{Captured, Matcher, PatternError};
-use super::sandbox::MAX_MEMORY;
+use crate::lua::meter::{Meter, TooLong};
+use crate::lua::sandbox::MAX_MEMORY;
 
 type StringFunction = fn(&Arguments, &Rc<Meter>) -> mlua::Result<MultiValue>;
 

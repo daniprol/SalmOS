@@ -1,13 +1,14 @@
 //! Brings the OS up: themes, apps, memory, and a welcome at the very first start.
 
 use std::fs::{self, File, TryLockError};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::Themes;
 use os_core::{Actor, Brain, Message, OsError};
 use os_engine::desktop::DESKTOP_ID;
+use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
 use os_engine::runtime::{Runtime, RuntimeConfig};
 use os_engine::{apps, lua};
@@ -61,6 +62,7 @@ pub fn start_runtime(
     themes: &Themes,
     brain: Option<Box<dyn Brain>>,
 ) -> Result<Runtime, OsError> {
+    check_workspace(options)?;
     let mut runtime = Runtime::new(RuntimeConfig {
         store: Box::new(SqliteEventStore::open(&options.data)?),
         workspace: options.workspace.clone(),
@@ -80,6 +82,35 @@ pub fn start_runtime(
     Ok(runtime)
 }
 
+/// Agents may create files in the workspace without a question. If the apps were in it, an agent
+/// could install one that has the trust of the person at the next start.
+fn check_workspace(options: &Options) -> Result<(), OsError> {
+    let workspace = real_path(&options.workspace);
+    for (flag, path) in
+        [("--apps", &options.apps), ("--themes", &options.themes), ("--data", &options.data)]
+    {
+        if real_path(path).starts_with(&workspace) {
+            return Err(OsError::Invalid(format!(
+                "the workspace {} contains {}, and agents can write everywhere in the workspace. \
+                 Choose another folder with --workspace, or move the other one with {flag}",
+                options.workspace.display(),
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The full path without links. The end of it may not exist yet.
+fn real_path(path: &Path) -> PathBuf {
+    let full = std::path::absolute(path).unwrap_or_else(|_| path.into());
+    let real = full.ancestors().find_map(|part| {
+        let rest = full.strip_prefix(part).ok()?;
+        Some(part.canonicalize().ok()?.join(rest))
+    });
+    real.unwrap_or(full)
+}
+
 /// Lua apps come first, because they are what people came for. A broken one is reported and
 /// left out.
 fn find_apps(options: &Options) -> Registry {
@@ -95,8 +126,10 @@ fn find_apps(options: &Options) -> Registry {
 
 /// The first thing that a new person sees: a note that says where they are.
 fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
-    write_welcome_note(options)
-        .map_err(|error| OsError::File(format!("{}: {error}", options.workspace.display())))?;
+    let workspace = Workspace::open(&options.workspace)?;
+    if !workspace.exists(WELCOME_PATH) {
+        workspace.write(WELCOME_PATH, WELCOME.trim_end())?;
+    }
     let show = json!({ "msg_type": "open_file", "payload": { "path": WELCOME_PATH } });
     let open = json!({ "app": "notes", "message": show });
     match runtime.dispatch(desktop_message("os.open", open)) {
@@ -112,15 +145,6 @@ fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
             runtime.dispatch(window("os.move", json!({ "x": 150, "y": 48 })))
         }
     }
-}
-
-fn write_welcome_note(options: &Options) -> std::io::Result<()> {
-    let path = options.workspace.join(WELCOME_PATH);
-    if path.exists() {
-        return Ok(());
-    }
-    path.parent().map_or(Ok(()), fs::create_dir_all)?;
-    fs::write(path, WELCOME.trim_end())
 }
 
 fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {

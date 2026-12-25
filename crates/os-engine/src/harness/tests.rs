@@ -321,8 +321,8 @@ fn an_answer_that_comes_after_the_cancel_is_dropped() {
     desk.wait();
     desk.ask("one", "something else");
     desk.wait();
-    assert!(desk.window("pad").find("count").is_none());
-    assert_eq!(desk.busy("pad"), None);
+    assert!(desk.window("pad-2").find("count").is_none());
+    assert_eq!(desk.busy("pad-2"), None);
     assert!(desk.error("one").is_some(), "the next task got the next answer");
 }
 

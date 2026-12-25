@@ -6,7 +6,7 @@
 //! the original, the matcher sees a zero byte when it looks beyond the end of either.
 
 use super::byte_class::{in_class, in_set};
-use super::meter::{Meter, TooLong};
+use crate::lua::meter::{Meter, TooLong};
 
 const MAX_CAPTURES: usize = 32;
 /// How deeply the matcher may call itself, so that it can't use up the stack.
