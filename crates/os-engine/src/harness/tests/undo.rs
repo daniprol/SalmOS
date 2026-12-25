@@ -70,7 +70,7 @@ fn new_app(id: &str) -> ToolCall {
 /// The desk where `first` waits for an answer while `second` does all of its work.
 fn interleaved() -> TestDesk {
     let first = vec![
-        vec![write("a.txt", "1"), shell("echo 1 > c.txt")],
+        vec![write("a.txt", "1"), writes("1\n", "c.txt")],
         vec![patch("pad", WORD_COUNT)],
         vec![reply("Done.")],
     ];
@@ -273,7 +273,7 @@ fn what_an_app_saves_by_itself_belongs_to_the_change_of_the_agent() {
 
 #[test]
 fn a_command_without_copies_is_named() {
-    let calls = vec![patch("pad", WORD_COUNT), shell("echo new > b.txt")];
+    let calls = vec![patch("pad", WORD_COUNT), writes("new\n", "b.txt")];
     let (mut desk, _) = busy_desk(vec![("run", vec![calls, vec![reply("Done.")]])]);
     // There is no place for copies.
     desk.write(".trash", "");

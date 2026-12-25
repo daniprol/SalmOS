@@ -29,6 +29,19 @@ jobs:
       - name: Build the desktop program
         run: cargo build
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --workspace --no-default-features --no-fail-fast
+      - name: Lint the desktop build
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Open a page in the browser of this computer
+        run: cargo run -- --headless --run "open browser" --run "submit browser address https://example.com" --run "assert Example Domain"
+
   docs:
     runs-on: ubuntu-latest
     steps:

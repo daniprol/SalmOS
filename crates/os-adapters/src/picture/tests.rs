@@ -1,10 +1,8 @@
-use std::fs;
 use std::io::Write as _;
 
 use image::{ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 
 use super::decode::decode;
-use super::*;
 
 fn encoded(image: impl Into<image::DynamicImage>, format: ImageFormat) -> Vec<u8> {
     let mut file = std::io::Cursor::new(Vec::new());
@@ -98,7 +96,9 @@ fn a_file_that_makes_no_sense_is_explained() {
 
 #[cfg(unix)]
 mod reader {
-    use super::*;
+    use std::fs;
+
+    use super::super::*;
 
     /// Opens a file with a shell script in place of the reader.
     fn with_script(script: &str, timeout: Duration) -> Result<OpenedPicture, OsError> {

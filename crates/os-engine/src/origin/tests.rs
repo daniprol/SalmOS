@@ -3,11 +3,17 @@ use std::time::Duration;
 use os_core::{ChangeKind, InMemoryEventStore, ShellMode, Source};
 
 use super::*;
+use crate::effects::test_shell::by_system;
 use crate::harness::agent;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 /// Nobody knows what `sh` does, so its output could be from anywhere.
-const WRITES: &str = "sh -c 'echo hi | tee page.md; mkdir site; echo hi > site/a.md'";
+fn writes() -> &'static str {
+    by_system(
+        "sh -c 'echo hi | tee page.md; mkdir site; echo hi > site/a.md'",
+        "cmd /c 'echo hi > page.md & mkdir site & echo hi > site\\a.md & echo hi'",
+    )
+}
 
 fn shell(command: &str, ask_first: bool) -> Command {
     Command::RunShell { command: command.into(), ask_first, mode: ShellMode::Quick }
@@ -54,7 +60,7 @@ fn a_mark_goes_from_a_command_to_files_and_windows_and_lasts() {
     let mut desk = TestDesk::with_store(Box::new(store.clone()));
     ["one", "two", "weak"].into_iter().for_each(|app| desk.open(app));
     desk.write("mine.md", "mine");
-    desk.allow("one", shell(WRITES, true));
+    desk.allow("one", shell(writes(), true));
     assert!(!desk.os.foreign_in("one").is_empty(), "it got the output");
 
     desk.run("two", read("mine.md"));
@@ -119,14 +125,13 @@ fn a_site_is_known_by_its_name() {
     assert_eq!(site_of(""), None);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_file_with_a_mark_has_it_under_every_name() {
     let mut desk = TestDesk::new();
     let home = desk.folder.path().join("home");
     std::fs::create_dir(home.join("site")).unwrap();
     desk.write("site/a.md", "theirs");
-    std::os::unix::fs::symlink("site", home.join("link")).unwrap();
+    crate::effects::links::link_folder(home.join("site"), home.join("link")).unwrap();
     desk.os.mark_files(["link/a.md"], &[Source::input("")]);
     for path in ["site/a.md", "link/a.md", "./site//a.md", "SITE/A.md"] {
         assert!(!desk.os.foreign_file(path).is_empty(), "{path}");

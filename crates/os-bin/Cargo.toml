@@ -19,6 +19,7 @@ os-engine.workspace = true
 os-adapters.workspace = true
 serde_json.workspace = true
 clap.workspace = true
+getrandom.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

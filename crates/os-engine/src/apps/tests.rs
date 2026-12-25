@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 
 use super::add_built_in;
 use crate::desktop::BAR_ID;
+use crate::effects::test_shell::{Sleeper, by_system, wait_for_the_end};
 use crate::lua::{find_apps, load};
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};

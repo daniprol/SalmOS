@@ -1,7 +1,5 @@
 //! `--server`: lets people on other computers see or use this desktop.
 
-use std::fs::File;
-use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
 use os_adapters::net::{DesktopServer, Link, People, Wake};
@@ -66,9 +64,8 @@ impl Sharing {
 /// 128 bits from the random number generator of the operating system.
 fn random_token() -> Result<String, OsError> {
     let mut bytes = [0; 16];
-    File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut bytes))
-        .map_err(|error| OsError::File(format!("/dev/urandom: {error}")))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|error| OsError::Invalid(format!("no random numbers: {error}")))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 

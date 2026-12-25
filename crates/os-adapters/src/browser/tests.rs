@@ -260,6 +260,8 @@ fn a_browser_that_ends_is_an_error_and_not_a_crash() {
     assert!(!tab.is_alive());
 }
 
+/// On Windows the salmos program is part of this, so its own tests do the same.
+#[cfg(unix)]
 #[test]
 fn a_program_that_is_not_there_is_an_error() {
     let browser = super::connect(Some("/no/such/program".into()));

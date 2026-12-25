@@ -152,7 +152,7 @@ fn an_agent_is_not_stopped_by_its_own_work() {
             write("a.txt", "1"),
             send("one", "run", by_app.clone()),
             write("a.txt", "3"),
-            shell("echo 4 > a.txt"),
+            writes("4", "a.txt"),
             write("a.txt", "5"),
             delete("a.txt"),
             write("a.txt", "6"),
