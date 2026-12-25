@@ -23,9 +23,7 @@ impl Person {
     fn has_mode(&mut self, id: &str, mode: Mode) {
         let conversations = &mut self.desktop.agent.conversations;
         conversations.retain(|it| it.id != id);
-        let yolo_from = (mode == Mode::Yolo).then_some(3);
-        let id = id.into();
-        conversations.push(Conversation { id, mode, yolo_from, ..Conversation::default() });
+        conversations.push(Conversation { id: id.into(), mode, ..Conversation::default() });
     }
 }
 
@@ -92,6 +90,13 @@ fn the_taskbar_shows_yolo_and_the_choice_can_take_it_back() {
     assert_eq!(person.ask_label(), "YOLO");
     person.agent_says(run("1", "", Outcome::Working));
     assert_eq!(person.ask_label(), "Working");
+    person.clicks(DESKTOP, MODE);
+    assert!(!person.has(BOX_UNDO_YOLO), "nothing has changed yet");
+    person.presses(Key::Escape);
+
+    // Going back to Ask doesn't take away the way back.
+    person.has_mode("notes", Mode::Ask);
+    person.desktop.agent.conversations.last_mut().unwrap().can_undo_yolo = true;
     person.clicks(DESKTOP, MODE);
     let sent = person.clicks(DESKTOP, BOX_UNDO_YOLO);
     assert_sent(&sent, &[r#"desktop os.undo_run {"conversation":"notes"}"#]);

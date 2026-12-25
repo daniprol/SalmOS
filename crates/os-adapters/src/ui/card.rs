@@ -4,11 +4,16 @@
 
 use os_core::{ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode};
 
+use super::at_work::place_of;
+use super::view_state::DESKTOP;
+
 // The ids of the answers, on the window `desktop`.
 pub const BOX_DENY: &str = "box.deny";
 pub const BOX_ALLOW: &str = "box.allow";
 /// A yes that counts for more than this one time.
 pub const BOX_ALWAYS: &str = "box.always";
+/// A yes that also ends the questions about where the agent's knowledge is from.
+pub const BOX_TRUST: &str = "box.trust";
 /// Stops the request that asks.
 pub const BOX_STOP: &str = "box.stop_asker";
 
@@ -18,6 +23,8 @@ const MAX_REQUEST: usize = 60;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Card {
     pub sign: IconName,
+    /// The id of the conversation that it comes from.
+    pub about: String,
     pub title: String,
     /// More about it, in sentences.
     pub sentences: Vec<(String, TextStyle)>,
@@ -54,13 +61,23 @@ pub fn is_waiting(run: &Run, desktop: &Desktop) -> bool {
     })
 }
 
-/// The oldest question in the agent box.
-pub fn question(desktop: &Desktop) -> Option<Card> {
-    let UiNode::Permission { id, run, action, because, detail, lasting, diff, .. } =
-        waiting(desktop).next()?
+/// The question that the agent box shows: one from the conversation `about`, or the oldest.
+pub fn next_question<'d>(desktop: &'d Desktop, about: &str) -> Option<&'d UiNode> {
+    let is_about = |question: &&UiNode| {
+        request_of(question, desktop).is_some_and(|run| run.conversation == about)
+    };
+    waiting(desktop).find(is_about).or_else(|| waiting(desktop).next())
+}
+
+/// The card for [`next_question`].
+pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
+    let asked = next_question(desktop, about)?;
+    let UiNode::Permission { id, run, action, because, detail, lasting, trust, diff, .. } = asked
     else {
         return None;
     };
+    let from = request_of(asked, desktop);
+    let from_elsewhere = from.filter(|run| run.conversation != about);
     let mut sentences = Vec::new();
     if !because.is_empty() {
         sentences.push((because.clone(), TextStyle::Normal));
@@ -71,7 +88,11 @@ pub fn question(desktop: &Desktop) -> Option<Card> {
         sentences.push((remark.into(), TextStyle::Normal));
     }
     if let Some(run) = desktop.agent.run(run) {
-        sentences.push((format!("For “{}”", short(&run.request)), TextStyle::Dim));
+        let mut whose = format!("For “{}”", short(&run.request));
+        if let Some(request) = from_elsewhere.filter(|it| it.conversation != DESKTOP) {
+            whose += &format!(" in {}", place_of(request, desktop));
+        }
+        sentences.push((whose, TextStyle::Dim));
     }
     let more = waiting(desktop).count() - 1;
     if more > 0 {
@@ -88,17 +109,26 @@ pub fn question(desktop: &Desktop) -> Option<Card> {
         if !lasting.is_empty() {
             answers.push(UiNode::button(BOX_ALWAYS, lasting, ButtonKind::Normal));
         }
+        if !trust.is_empty() {
+            answers.push(UiNode::button(BOX_TRUST, trust, ButtonKind::Normal));
+        }
     }
     let stop = UiNode::button(BOX_STOP, "Stop", ButtonKind::Plain);
     let stop = (!id.is_empty()).then_some(stop);
     let (title, detail, diff) = (action.clone(), detail.into(), diff.clone());
+    let about = from.map_or(about, |run| &run.conversation).to_string();
     let sign = IconName::Question;
-    Some(Card { sign, title, sentences, detail, diff, answers, stop })
+    Some(Card { sign, about, title, sentences, detail, diff, answers, stop })
 }
 
-/// The run that asks the oldest question, or the one that it helps.
-pub fn asking_run(desktop: &Desktop) -> Option<&Run> {
-    let asker = desktop.agent.run(run_of(waiting(desktop).next()?))?;
+/// The request that [`next_question`] is about.
+pub fn asking_run<'d>(desktop: &'d Desktop, about: &str) -> Option<&'d Run> {
+    request_of(next_question(desktop, about)?, desktop)
+}
+
+/// The run that asks, or the one that it helps.
+fn request_of<'d>(question: &UiNode, desktop: &'d Desktop) -> Option<&'d Run> {
+    let asker = desktop.agent.run(run_of(question))?;
     let parent = asker.parent.as_deref().and_then(|parent| desktop.agent.run(parent));
     Some(parent.unwrap_or(asker))
 }
@@ -111,7 +141,8 @@ fn run_of(question: &UiNode) -> &str {
     }
 }
 
-fn short(request: &str) -> String {
+/// The first line of a request, or its beginning.
+pub fn short(request: &str) -> String {
     let line = request.lines().next().unwrap_or_default();
     let mut short: String = line.chars().take(MAX_REQUEST).collect();
     if short.len() < request.len() {

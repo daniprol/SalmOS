@@ -1,49 +1,24 @@
 //! The agent box: opening and closing it, its buttons, and sending a request. The box belongs to
 //! this screen. The desktop only knows the requests and their answers.
 
-use os_core::{Desktop, Message, UiNode};
-use os_core::{Outcome, Run};
-use os_look::widgets::TURNS;
+use os_core::{Desktop, Message, Run, UiNode};
 use serde_json::json;
 
+use super::news::is_worth_reading;
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
     ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN, POINT,
     RESUME, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP, SUGGESTION, UNDO, WIDGET, WINDOW,
-    WORK_STEPS, asked_about, shown, working,
+    WORK_STEPS, asked_about, conversation_id, shown,
 };
-use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, asking_run};
+use crate::ui::at_work::working;
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
 use crate::ui::hit::widget_at;
 use crate::ui::mode::{BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, MODE};
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
-/// An answer without words goes away by itself.
-const DONE_MS: u64 = 6000;
-/// How long the turning sign stays in one place while the agent works.
-const BEAT_MS: u64 = 160;
 /// The page of Settings that explains how to connect an agent.
 const AGENT_PAGE: usize = 1;
-
-/// What the controller remembers about the conversation.
-#[derive(Default)]
-pub struct Conversation {
-    /// The last request that is over. `None` before the first look at the desktop.
-    finished: Option<Option<String>>,
-    /// When the answer goes away.
-    until_ms: Option<u64>,
-    /// How many requests Up went back.
-    recalled: usize,
-    /// The windows that were there at the last look.
-    windows: Vec<String>,
-    /// The sign turns.
-    is_working: bool,
-}
-
-impl Conversation {
-    pub fn is_moving(&self) -> bool {
-        self.until_ms.is_some() || self.is_working
-    }
-}
 
 impl Controller {
     /// The shortcut for the agent, and the Ask button.
@@ -112,7 +87,8 @@ impl Controller {
             return None;
         }
         let can_stop = self.view.is_asking() && self.card.is_none();
-        let working = working(desktop).filter(|_| can_stop);
+        let about = conversation_id(desktop, &self.view);
+        let working = working(desktop, about).filter(|_| can_stop);
         if let Some(working) = working.filter(|_| self.view.agent_box.draft.is_empty()) {
             return Some(os_message(&working.window_id, "os.cancel", json!({})));
         }
@@ -199,6 +175,7 @@ impl Controller {
     pub(super) fn press_in_box(&mut self, button: &str, scene: Scene) -> Option<Message> {
         let desktop = scene.desktop;
         let answer = shown(desktop, &self.view);
+        let about = conversation_id(desktop, &self.view);
         match button {
             ASK => self.toggle_box(desktop),
             LEAVE_FULL_SCREEN => self.view.full_screen = false,
@@ -213,13 +190,13 @@ impl Controller {
                 }
             }
             STOP => {
-                let window = &working(desktop)?.window_id;
+                let window = &working(desktop, about)?.window_id;
                 return Some(os_message(window, "os.cancel", json!({})));
             }
             STEPS => return Some(show_steps(answer?)),
-            WORK_STEPS => return Some(show_steps(working(desktop)?)),
+            WORK_STEPS => return Some(show_steps(working(desktop, about)?)),
             BOX_STOP => {
-                let run = &asking_run(desktop)?.id;
+                let run = &asking_run(desktop, about)?.id;
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
             }
             RESUME => return Some(os_message(DESKTOP, "os.resume_agent", json!({}))),
@@ -264,7 +241,9 @@ impl Controller {
                 self.forget_found();
             }
             SUGGESTION => return accept_suggestion(desktop),
-            BOX_DENY | BOX_ALLOW | BOX_ALWAYS => return self.answer_card(button, scene),
+            BOX_DENY | BOX_ALLOW | BOX_ALWAYS | BOX_TRUST => {
+                return self.answer_card(button, scene);
+            }
             other if other.starts_with(MODE) => return self.press_mode(other, scene),
             BOX_START_YOLO | BOX_NO_YOLO | BOX_UNDO_YOLO => return self.press_mode(button, scene),
             other => {
@@ -289,52 +268,6 @@ impl Controller {
                 && find::node(scene.desktop, key).is_some()
         });
     }
-
-    /// Opens the box when an answer comes, and closes it again when the answer was only "Done".
-    pub(super) fn follow_conversation(&mut self, desktop: &Desktop, now_ms: u64) {
-        let agent = &desktop.agent;
-        let ids = || desktop.windows.iter().filter_map(UiNode::id);
-        let is_new = |id| !self.talk.windows.iter().any(|known| known == id);
-        // The person opened an app, so they are done here. The agent opens windows while it works.
-        if self.view.agent_box.open && !self.talk.is_working && ids().any(is_new) {
-            self.click_beside_box(desktop);
-        }
-        self.talk.windows = ids().map(String::from).collect();
-        self.talk.is_working = agent.working().is_some();
-        self.view.beat = agent.working().map_or(0, |_| (now_ms / BEAT_MS % u64::from(TURNS)) as u8);
-        let finished = agent.runs.iter().rfind(|run| !run.outcome.is_open());
-        let id = finished.map(|run| run.id.clone());
-        let is_first_look = self.talk.finished.is_none();
-        if self.talk.finished.as_ref() != Some(&id) {
-            self.talk.finished = Some(id.clone());
-            // The terminal shows the answers to its own questions. Only what can be undone is here too.
-            let is_news = |it: &&Run| !is_first_look && (!it.shown_in_window || it.can_undo);
-            if let Some(run) = finished.filter(is_news) {
-                self.view.agent_box.open = true;
-                self.view.agent_box.answer = id;
-                let about = asked_about(desktop, &self.view).and_then(UiNode::id);
-                if self.view.agent_box.is_grown && run.conversation == about.unwrap_or(DESKTOP) {
-                    return;
-                }
-                // The answer to a request about something else.
-                self.view.agent_box.is_grown = false;
-                let goes_away = !is_worth_reading(run);
-                self.talk.until_ms = goes_away.then_some(now_ms + DONE_MS);
-            }
-        }
-        if self.talk.until_ms.is_some_and(|until| now_ms >= until) {
-            self.talk.until_ms = None;
-            self.view.agent_box.answer = None;
-            if !self.view.is_asking() && self.view.agent_box.draft.is_empty() {
-                self.close_box();
-            }
-        }
-    }
-}
-
-/// Words and problems stay until the person closes them.
-fn is_worth_reading(run: &Run) -> bool {
-    !run.reply.is_empty() || matches!(run.outcome, Outcome::Failed(_))
 }
 
 /// Accepts the OS's suggestion for the front window.

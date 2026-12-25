@@ -53,6 +53,9 @@ impl Runtime {
         let Some((_, event)) = self.harness.noticed.take_if(|(due_ms, _)| *due_ms <= now) else {
             return;
         };
+        if self.private_in(&event.message.window_id).is_some() {
+            return;
+        }
         let (Some(brain), Ok(look)) = (brain, self.look_at(&event.message.window_id)) else {
             return;
         };

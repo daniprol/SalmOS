@@ -171,7 +171,11 @@ impl Headless {
         let payload = match (answer, how) {
             (_, "") => json!({ "arg": id }),
             ("permit", "always") => json!({ "arg": id, "always": true }),
-            _ => return Err("the answers are `permit`, `permit always` and `deny`".into()),
+            ("permit", "trust") => json!({ "arg": id, "trust": true }),
+            _ => {
+                let answers = "`permit`, `permit always`, `permit trust` and `deny`";
+                return Err(format!("the answers are {answers}"));
+            }
         };
         self.send(DESKTOP_ID, &format!("os.{answer}"), payload).map_err(|error| {
             let is_guest = self.actor != os_core::Actor::Human;

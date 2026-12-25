@@ -3,7 +3,7 @@
 
 use os_core::{ButtonKind, Conversation, Desktop, IconName, Mode, TextStyle, UiNode, YOLO_WARNING};
 
-use super::agent_box::asked_about;
+use super::agent_box::conversation_id;
 use super::card::Card;
 use super::view_state::{DESKTOP, ViewState};
 
@@ -22,11 +22,6 @@ pub struct Choosing {
     pub conversation: String,
     /// They want YOLO, and read what that means.
     pub is_warned: bool,
-}
-
-/// The id of the conversation that the box is about.
-pub fn conversation_id<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
-    asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP)
 }
 
 fn conversation<'d>(desktop: &'d Desktop, id: &str) -> Option<&'d Conversation> {
@@ -56,7 +51,8 @@ pub fn mode_button(mode: Mode, is_choosing: bool) -> UiNode {
     button
 }
 
-/// One row for each mode, and in YOLO one to take back what the agent did.
+/// One row for each mode, and one to take back what the agent did in YOLO. That is still possible
+/// when YOLO is over.
 pub fn mode_rows(now: Mode, desktop: &Desktop, choosing: &Choosing) -> Vec<UiNode> {
     let row = |id: &str, label: &str, icon, chosen| {
         let mut row = UiNode::button(id, label, ButtonKind::Normal);
@@ -67,8 +63,7 @@ pub fn mode_rows(now: Mode, desktop: &Desktop, choosing: &Choosing) -> Vec<UiNod
     };
     let mode_row = |mode: Mode| row(&row_id(mode), mode.name(), icon_of(mode), mode == now);
     let mut rows: Vec<UiNode> = Mode::ALL.map(mode_row).into();
-    let began = conversation(desktop, &choosing.conversation).and_then(|it| it.yolo_from);
-    if now == Mode::Yolo && began.is_some() {
+    if conversation(desktop, &choosing.conversation).is_some_and(|it| it.can_undo_yolo) {
         let label = "Undo everything since YOLO began";
         rows.push(row(BOX_UNDO_YOLO, label, IconName::Undo, false));
     }
@@ -93,10 +88,11 @@ fn icon_of(mode: Mode) -> IconName {
 }
 
 /// What the person reads before YOLO begins.
-pub fn warning(now: Mode) -> Card {
+pub fn warning(now: Mode, conversation: &str) -> Card {
     let sentences = YOLO_WARNING.map(|sentence| (sentence.to_string(), TextStyle::Normal));
     Card {
         sign: IconName::Warning,
+        about: conversation.into(),
         title: "Let the agent do everything without asking?".into(),
         sentences: sentences.into(),
         answers: vec![

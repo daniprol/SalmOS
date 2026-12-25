@@ -8,7 +8,7 @@ use os_look::widgets::{Task, bar_boxes};
 use super::Painter;
 use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, LEAVE_FULL_SCREEN, WIDGET, WINDOW};
 use crate::ui::icons::{app_picture, sign};
-use crate::ui::layout::{Parts, Placed, is_window_button};
+use crate::ui::layout::{Parts, Placed, is_window_button, window_of_button};
 use crate::ui::mode::{BOX_UNDO_YOLO, MODE};
 
 impl Painter<'_> {
@@ -42,6 +42,7 @@ impl Painter<'_> {
                 title: label,
                 front: *active,
                 away: *kind == os_core::ButtonKind::Plain,
+                news: self.has_news(&placed.node),
             };
             // The line of some themes is at the lower edge of the bar.
             let bar = bar_boxes(self.ui.t, self.ui.c.w, self.ui.c.h).bar;
@@ -53,6 +54,12 @@ impl Painter<'_> {
             }
             _ => self.button(placed),
         }
+    }
+
+    /// Whether an agent finished something in the window of this button, and nobody looked yet.
+    fn has_news(&self, button: &UiNode) -> bool {
+        let window = window_of_button(button);
+        self.view.unread.iter().any(|unread| Some(unread.window.as_str()) == window)
     }
 
     /// The OS's own buttons: Ask, and those in the agent box.
@@ -85,7 +92,8 @@ impl Painter<'_> {
             _ => return,
         };
         let state = self.state(placed, false, false);
-        self.ui.dock_icon(placed.rect.into(), app_picture(icon), runs, state);
+        let news = self.has_news(node);
+        self.ui.dock_icon(placed.rect.into(), app_picture(icon), runs, news, state);
         if let (State::Hover, UiNode::Icon { label, .. }) = (state, node) {
             // Icons in the dock have no name below them.
             let theme = self.ui.t;

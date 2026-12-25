@@ -7,6 +7,7 @@ mod finding;
 mod follow;
 mod keys;
 mod mouse;
+mod news;
 mod previews;
 mod program;
 mod scrolling;

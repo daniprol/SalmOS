@@ -53,13 +53,20 @@ const BROWSER_ID: &str = "browser";
 const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
-const SCHEDULE_ID: &str = "schedule";
+pub(crate) const SCHEDULE_ID: &str = "schedule";
 pub(crate) const ACTIVITY_ID: &str = "activity";
 pub(crate) const AGENTS_ID: &str = "agents";
 pub(crate) const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
+
+/// Whether a second window of an original app would only show the same again, because the app is about
+/// the whole OS. Then the first one comes to the front.
+pub(crate) fn needs_one_window(app_id: &str) -> bool {
+    [DRAWER_ID, AGENTS_ID, SCHEDULE_ID, ACTIVITY_ID, HISTORY_ID, USAGE_ID, SETTINGS_ID]
+        .contains(&app_id)
+}
 
 /// Installs the built-in apps, in the order of their desktop icons.
 pub fn add_built_in(registry: &mut Registry) {

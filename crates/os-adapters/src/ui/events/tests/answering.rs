@@ -4,7 +4,7 @@ use os_core::{Outcome, Run};
 
 use super::asking::run;
 use super::*;
-use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP};
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST};
 use crate::ui::layout::CARD_DETAIL;
 use crate::ui::view_state::DESKTOP;
 
@@ -58,6 +58,25 @@ fn a_question_comes_into_the_box_and_the_person_can_go_on() {
     assert_sent(&sent, &[r#"desktop os.permit {"always":true,"arg":"8"}"#]);
     person.agent_asks(&[]);
     assert!(!person.has(BOX_ALLOW));
+}
+
+#[test]
+fn trust_is_the_last_answer_and_never_the_first_one() {
+    let mut person = writing_while_it_asks();
+    let mut asked = question("7");
+    if let UiNode::Permission { lasting, trust, .. } = &mut asked {
+        (*lasting, *trust) = (String::new(), "Allow, and trust a.example here".into());
+    }
+    person.desktop.questions = vec![asked];
+    assert!(person.has(BOX_TRUST) && !person.has(BOX_ALWAYS));
+    person.waits();
+    person.clicks(DESKTOP, "box.input");
+    while !person.view().is_focused(DESKTOP, BOX_DENY) {
+        person.presses(Key::Tab);
+        assert!(!person.view().is_focused(DESKTOP, BOX_TRUST), "the safe answer comes first");
+    }
+    let sent = person.clicks(DESKTOP, BOX_TRUST);
+    assert_sent(&sent, &[r#"desktop os.permit {"arg":"7","trust":true}"#]);
 }
 
 #[test]

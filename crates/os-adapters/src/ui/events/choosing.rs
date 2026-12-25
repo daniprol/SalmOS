@@ -4,8 +4,9 @@ use os_core::{Desktop, Message, Mode};
 use serde_json::json;
 
 use super::{Controller, Scene, os_message};
+use crate::ui::agent_box::conversation_id;
 use crate::ui::mode::{
-    BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, Choosing, MODE, conversation_id, mode, mode_of_row,
+    BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, Choosing, MODE, mode, mode_of_row,
 };
 use crate::ui::view_state::DESKTOP;
 

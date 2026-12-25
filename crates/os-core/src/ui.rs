@@ -332,6 +332,11 @@ pub enum UiNode {
         /// Empty when a yes only counts once.
         #[serde(default)]
         lasting: String,
+        /// Another answer for an agent that has read something that is not from the person, such as
+        /// `Allow, and trust a.example here`: `os.permit` with `"trust": true`. Usually empty. It
+        /// must never be the first choice.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        trust: String,
         /// What changes in the files that this is about.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         diff: Vec<DiffLine>,
