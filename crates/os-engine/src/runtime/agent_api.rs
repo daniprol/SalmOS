@@ -46,6 +46,7 @@ impl Runtime {
     /// Changes a running app, or the taskbar, with Lua code. The app stays as it was when the
     /// code fails or its new view is not allowed. This can be undone.
     pub fn patch_app(&mut self, actor: Actor, window_id: &str, lua: &str) -> Result<(), OsError> {
+        self.refuse_trial(window_id)?;
         self.check_moment(&actor)?;
         let app = self.app_mut(window_id)?;
         let before = app.snapshot();

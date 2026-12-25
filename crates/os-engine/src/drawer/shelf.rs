@@ -166,7 +166,7 @@ pub fn slug(name: &str) -> String {
 }
 
 /// Whether the name of a file can be the id of an app.
-fn is_safe(id: &str) -> bool {
+pub fn is_safe(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|it| it.is_ascii_alphanumeric() || "-_".contains(it))
 }
 

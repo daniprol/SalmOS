@@ -33,6 +33,20 @@ Only the person at this computer can send these. In a window whose code an agent
 
 `os.open` opens the apps of the drawer too.
 
+## Builds
+
+A build is an app that the agent makes in the background. Nothing installs itself, so only the person at
+this computer can send these. No code from an agent can, not even after a question.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.try_build` | `build` | Opens the app in a window of its own, with fresh practice files. If it is open already, it comes to the front with the current code |
+| `os.install_build` | `build`, `version` | Puts the app in the [app drawer](../apps/drawer.md). `version` is the one that the person saw, and it must still be the current one. Undo takes the app out again |
+| `os.remove_build` | `build` | Deletes the build, but not while the agent works on it. An installed app stays. Undo doesn't bring the build back |
+
+While you try an app, it can change only its practice files. It can't run commands, ask the agent, or control
+the desktop. A trial is not in the history, and it is over after a restart.
+
 ## History
 
 | Message | Fields | |

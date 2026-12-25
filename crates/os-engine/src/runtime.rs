@@ -260,7 +260,9 @@ impl Runtime {
             return self.handle_os_message(message);
         }
         let is_action = matches!(origin, Origin::Action);
-        if is_action {
+        // Whatever happens in a trial is not in the history, and can't end the undone future.
+        let is_trial = self.is_trial(&message.window_id);
+        if is_action && !is_trial {
             self.check_moment(&message.actor)?;
         }
         let code_was_patched = self.runs_agent_code(&message.window_id);
@@ -286,6 +288,7 @@ impl Runtime {
         if let Some(step) = &step
             && changed
             && message.window_id != BAR_ID
+            && !is_trial
         {
             self.history.record_app(self.store.as_mut(), &event, step, before, after)?;
         }
@@ -296,7 +299,9 @@ impl Runtime {
             if changed {
                 self.set_hint(&message.window_id, None);
             }
-            self.notice(&event);
+            if !is_trial {
+                self.notice(&event);
+            }
         }
         for command in commands {
             let request = Request {

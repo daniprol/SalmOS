@@ -80,7 +80,14 @@ impl Room {
             Command::RunShell { .. } => "run commands",
             Command::AskAgent { .. } => "ask the agent",
             Command::Browse { .. } => "use the web",
-            Command::Send { .. } => "send messages to other windows",
+            Command::OpenPicture { .. } => "open pictures",
+            Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
+                "send messages to other windows"
+            }
+            Command::Send { .. }
+            | Command::Schedule { .. }
+            | Command::ReadChanges { .. }
+            | Command::ReadBuild { .. } => "control the desktop",
             _ => return files::carry_out(&self.workspace, command),
         };
         Err(OsError::Denied(format!("an app can't {what} before it is installed")))
