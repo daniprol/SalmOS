@@ -126,8 +126,8 @@ fn desktop(asks_permission: bool) -> Result<Desktop, serde_json::Error> {
         ]
     });
     let question = json!({
-        "type": "permission", "id": "question", "actor": "The Files agent",
-        "action": "delete 3 files.", "detail": "photo-01.bmp\nphoto-02.bmp\nphoto-03.bmp"
+        "type": "permission", "id": "question", "actor": "agent:salmos",
+        "action": "The agent wants to delete 3 files", "detail": "photo-01.bmp\nphoto-02.bmp\nphoto-03.bmp"
     });
     Ok(Desktop {
         bar: Some(node(json!({ "type": "row", "children": [

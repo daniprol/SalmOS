@@ -26,7 +26,7 @@ use crate::effects::{Request, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
-use crate::permissions::Question;
+use crate::question::Question;
 use crate::registry::Registry;
 
 /// The most messages that one message can lead to. Two apps that keep answering each other

@@ -213,6 +213,20 @@ fn packets_that_are_too_large_end_the_connection() {
 }
 
 #[test]
+fn guests_see_a_question_without_the_id_that_an_answer_needs() {
+    let mut host = Host::start();
+    let question = |id: &str| UiNode::Permission {
+        id: id.into(),
+        actor: "agent:salmos".into(),
+        action: "The agent wants to delete a.txt".into(),
+        detail: String::new(),
+    };
+    host.server.publish(&Desktop { permission: Some(question("7")), ..desktop("one") }).unwrap();
+    let guest = host.join("ana", EDITOR);
+    assert_eq!(guest.remote.desktop().permission, Some(question("")));
+}
+
+#[test]
 fn people_see_where_the_others_look() {
     let mut host = Host::start();
     host.server.publish(&desktop("one")).unwrap();

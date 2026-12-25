@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, OsError, Role};
+use os_core::{Desktop, Message, NetPacket, OsError, Role, UiNode};
 use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
@@ -120,6 +120,7 @@ impl DesktopServer {
 
     /// Sends what changed to everybody. Does nothing when nothing changed.
     pub fn publish(&mut self, desktop: &Desktop) -> Result<(), OsError> {
+        let desktop = &for_guests(desktop);
         if *self.hub.published().desktop == *desktop {
             return Ok(());
         }
@@ -160,6 +161,16 @@ impl Drop for DesktopServer {
             let _ = thread.join();
         }
     }
+}
+
+/// Guests see the permission question, but only the person at this computer can answer. Without
+/// its id, the question has no buttons.
+fn for_guests(desktop: &Desktop) -> Desktop {
+    let mut desktop = desktop.clone();
+    if let Some(UiNode::Permission { id, .. }) = &mut desktop.permission {
+        id.clear();
+    }
+    desktop
 }
 
 async fn accept_clients(listener: TcpListener, hub: Arc<Hub>) {

@@ -132,14 +132,15 @@ fn window_rect(node: &UiNode, theme: &Theme, view: &ViewState, screen: Rect) -> 
 }
 
 /// The one window that an app can't draw. The separator at the top keeps the place of the
-/// hazard band. The detail, for example a long command, is shown in full or scrolls.
+/// hazard band. The detail, for example a long command, is shown in full or scrolls. A question
+/// without an id is for somebody at another computer, so it has no buttons.
 fn permission<'a>(
     question: &'a UiNode,
     theme: &Theme,
     view: &ViewState,
     screen: Rect,
 ) -> Vec<Placed<'a>> {
-    let UiNode::Permission { id, actor, action, detail } = question else { return Vec::new() };
+    let UiNode::Permission { id, action, detail, .. } = question else { return Vec::new() };
     let w = PERMISSION_W.min(screen.w - 14);
     let inner_w = w - (i32::from(theme.border) + i32::from(theme.pad)) * 2;
     let text_w = editor_text_width(inner_w, theme);
@@ -150,27 +151,29 @@ fn permission<'a>(
         kind,
         disabled: false,
     };
+    let (answers, note) = if id.is_empty() {
+        (None, "The person at that computer is being asked.")
+    } else {
+        let deny = button(DENY, "Deny", ButtonKind::Primary);
+        let allow = button(ALLOW, "Allow once", ButtonKind::Normal);
+        let answers = UiNode::Row { gap: None, children: vec![deny, allow] };
+        (Some(answers), "Only a person can answer this.")
+    };
     let mut children = vec![
         UiNode::Separator,
-        UiNode::Text { content: format!("{actor} wants to {action}"), style: TextStyle::Normal },
+        UiNode::Text { content: action.clone(), style: TextStyle::Normal },
         UiNode::Input {
             id: PERMISSION_DETAIL.into(),
             value: detail.clone(),
             placeholder: String::new(),
             rows: detail_lines.min(1000) as u16,
         },
-        UiNode::Row {
-            gap: None,
-            children: vec![
-                button(DENY, "Deny", ButtonKind::Primary),
-                button(ALLOW, "Allow once", ButtonKind::Normal),
-            ],
-        },
-        UiNode::Text { content: "Only a person can answer this.".into(), style: TextStyle::Dim },
     ];
     if detail.is_empty() {
-        children.remove(2);
+        children.pop();
     }
+    children.extend(answers);
+    children.push(UiNode::Text { content: note.into(), style: TextStyle::Dim });
     let node = UiNode::Window {
         id: id.clone(),
         title: "Permission needed".into(),

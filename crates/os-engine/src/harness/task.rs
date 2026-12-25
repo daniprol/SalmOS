@@ -18,6 +18,7 @@ use super::tools::Ran;
 use super::{AgentPrompt, Harness, cut};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::jobs::JobResult;
+use crate::question::refusal;
 use crate::runtime::Runtime;
 
 const NO_BRAIN: &str = "No brain is connected. Start SalmOS with --brain to get help from an agent";
@@ -166,6 +167,8 @@ impl Runtime {
                 let failure = match results.rfind(|result| result.output != SKIPPED) {
                     None => Some("it answered without doing anything".into()),
                     Some(ToolResult { ok: true, .. }) => None,
+                    // The person knows that they said no, and nothing is broken.
+                    Some(result) if result.output == refusal().to_string() => None,
                     Some(ToolResult { output, .. }) => {
                         Some(output.as_str().map_or_else(|| output.to_string(), String::from))
                     }

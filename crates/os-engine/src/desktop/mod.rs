@@ -36,6 +36,7 @@ use serde_json::Value;
 use crate::effects::files_changed;
 use crate::harness::AgentPrompt;
 use crate::permissions::may_send;
+use crate::question::refusal;
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
@@ -225,8 +226,7 @@ impl Runtime {
             question.request.code_was_patched = false;
             self.execute(question.request);
         } else {
-            let refused = OsError::Denied("the person said no".into());
-            self.report_failure(&question.request, &refused);
+            self.report_failure(&question.request, &refusal());
         }
         Ok(())
     }

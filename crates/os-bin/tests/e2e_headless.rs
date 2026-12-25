@@ -206,7 +206,7 @@ fn a_model_plays_both_sides_over_one_pipe() {
     pipes.write(json!({ "id": question["id"], "tools": [delete] }));
 
     let result = pipes.output();
-    assert!(result.contains("agent:salmos wants to: Delete notes/Welcome.txt"), "{result}");
+    assert!(result.contains("question: The agent wants to delete notes/Welcome.txt"), "{result}");
     let refusal = pipes.output();
     assert!(refusal.contains("--allow-permit"), "{refusal}");
 
@@ -230,7 +230,7 @@ fn with_allow_permit_the_pipe_speaks_for_the_person() {
     let question = pipes.read_json();
     let delete = json!({ "tool": "fs_ops", "op": "delete", "path": "notes/Welcome.txt" });
     pipes.write(json!({ "id": question["id"], "tools": [delete] }));
-    assert!(pipes.output().contains("question: agent:salmos"));
+    assert!(pipes.output().contains("question: The agent wants to"));
 
     pipes.write("permit");
     let question = pipes.read_json();

@@ -117,7 +117,10 @@ fn only_the_person_can_answer_an_agent() {
     assert!(desk.os.take_results().is_empty(), "nothing happens before the answer");
 
     let (id, actor, action) = desk.question().unwrap();
-    assert_eq!((actor.as_str(), action.as_str()), ("agent:claude", "Delete a.txt"));
+    assert_eq!(
+        (actor.as_str(), action.as_str()),
+        ("agent:claude", "The agent claude wants to delete a.txt")
+    );
     for actor in [claude(), Actor::System, Actor::Remote("dani".into())] {
         let answer = desk.send(actor, "desktop", "os.permit", json!({ "arg": id }));
         assert!(matches!(answer, Err(OsError::Denied(_))));

@@ -5,8 +5,7 @@ use os_core::agent::FsOp;
 use os_core::{Command, Message, OsError, ToolCall};
 use serde_json::{Value, json};
 
-use super::inspect::shorten_state;
-use super::{AGENT_CAPABILITIES, agent};
+use super::{AGENT_CAPABILITIES, agent, brief};
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
@@ -131,7 +130,7 @@ impl Runtime {
             return Ok(json!("sent, but nothing is done until the person allows it"));
         }
         let state = self.app(&window_id).map(|app| app.state_json());
-        Ok(json!({ "state": state.map(|state| shorten_state(&state)) }))
+        Ok(json!({ "state": state.map(|state| brief(&state)) }))
     }
 
     /// The error in words, with the names that would have worked.

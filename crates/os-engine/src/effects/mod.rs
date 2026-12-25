@@ -13,10 +13,11 @@ use std::time::Duration;
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
-use crate::harness::AgentPrompt;
+use crate::harness::{AgentPrompt, brief};
 use crate::history::Step;
 use crate::jobs::JobResult;
-use crate::permissions::{Attempt, Question, Verdict, check};
+use crate::permissions::{Attempt, Verdict, check};
+use crate::question::Question;
 use crate::runtime::{Origin, Runtime};
 
 pub use workspace::Workspace;
@@ -182,6 +183,11 @@ impl Runtime {
         let result = result.and_then(|mut outcome| {
             if let Some(change) = outcome.change.take() {
                 self.record_file_change(&request, change)?;
+            }
+            // No window shows what the agent's commands print, so the person finds it in History.
+            if request.ticket.is_some() && matches!(request.command, Command::RunShell { .. }) {
+                let output = brief(&outcome.payload);
+                self.log(Message::new(Actor::System, &request.window_id, "os.result", output))?;
             }
             Ok(outcome)
         });

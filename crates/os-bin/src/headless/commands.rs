@@ -153,8 +153,9 @@ impl Headless {
         let mut lines = vec!["ok".to_string()];
         let errors = shown_errors(&desktop);
         lines.extend(errors.into_iter().filter(|error| !known_errors.contains(error)));
-        if let Some(UiNode::Permission { actor, action, detail, .. }) = &desktop.permission {
-            lines.push(format!("question: {actor} wants to: {action}. {detail}"));
+        if let Some(UiNode::Permission { action, detail, .. }) = &desktop.permission {
+            lines.push(format!("question: {action}"));
+            lines.extend((!detail.is_empty()).then(|| detail.clone()));
         }
         Ok(lines.join("\n"))
     }

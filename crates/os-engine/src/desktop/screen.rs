@@ -28,7 +28,7 @@ impl Runtime {
             icons: icons.collect(),
             windows: self.windows.iter().filter(|w| !w.minimized).map(window_view).collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
-            permission: self.questions.front().map(|question| question.view()),
+            permission: self.questions.front().map(|question| question.view(&self.windows)),
         }
     }
 
