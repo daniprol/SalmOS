@@ -53,9 +53,12 @@ A call that needs your permission waits until you answer. Your "no" goes back to
 
 It has the same tools, but they mean something else. `fs_ops` works on the files of the build, `check_app` runs the
 tests, and `reply` ends the work. SalmOS refuses the first `reply` as long as the tests of the current code don't
-pass. Everything that would reach your windows, files or programs is an error, so this agent asks you nothing while it works.
+pass. `plan` works as usual. Everything that would reach your windows, files or programs is an error, also looking at
+them, so this agent asks you nothing while it works. It has no helpers.
 
-It may answer up to 80 times instead of 12. Before each answer it sees the current text of its files, up to 48 kB,
+The agent that starts a build can give it copies of your files as `samples`, but no private ones, such as `.env`.
+
+It may answer up to 80 times instead of 30. Before each answer it sees the current text of its files, up to 48 kB,
 and of the others the names of their functions. Its instructions are in
 `crates/os-engine/src/harness/build_prompt.md`.
 

@@ -124,7 +124,7 @@ pub struct Options {
     pub drawer: PathBuf,
 
     /// The folder with the apps that an agent is making for you
-    #[arg(long, value_name = "FOLDER", default_value = "./.salmos/builds")]
+    #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().builds)]
     pub builds: PathBuf,
 
     /// A folder with your own themes, one JSON file each

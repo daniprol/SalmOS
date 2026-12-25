@@ -45,6 +45,9 @@ A character that would be invisible is shown as �.
 
 ## Install it
 
+If the agent had read something that is not from you, such as a web page, the build lists it below
+**What the agent read elsewhere**, and the app counts as [foreign](../agents/modes.md) after you install it.
+
 **Install…** first shows what you say yes to: what the app may do, how many tests passed, and which version it
 is. Only the button **Install version 7** puts it in the app drawer, and only that version. If the agent changes
 the app while you read, the question goes away, and nothing is installed.
@@ -61,7 +64,10 @@ Only you can try, change, install and remove a build. The agent and your guests 
 Write what should be different into **Ask for a change** and press ++enter++. While you try the app, ++ctrl+k++
 does the same, and so does **Fix** below an error. The agent goes on with the same
 files and tests. This also works for an app that you installed. The version in the drawer stays as it is, until
-the new one is ready and you install it. It then replaces the old one.
+the new one is ready and you install it. It then replaces the old one, and an open window of the old one closes if the
+app [remembers](rules.md#what-an-app-remembers) something. Undo brings both back.
+
+If you stop the agent before it changed anything, the finished version stays ready.
 
 The button with the bin removes a build with its code, tests and practice files, after one more question. An app
 that you installed stays in the drawer.
@@ -99,14 +105,15 @@ Each test has a new window with the practice data.
 | :-- | :-- |
 | `app:send(id, payload)` | Uses a widget that is on the screen, with the fields that `update` gets: `{ value = "Rome" }`, `{ checked = true }`, `{ index = 1 }`. It also sends what is in `app.messages` |
 | `app:wait(ms)` | Lets time go by, so that timers go off. Nobody really waits |
-| `app:reopen()` | Closes the window and opens a new one |
+| `app:reopen()` | Closes the window and opens a new one, in which the code starts again |
 | `app:shows(text)`, `app:tree()` | Whether a text is on the screen, and all widgets as text |
 | `app.model`, `app.error` | A copy of the model, and the error that the window shows |
 | `app:file(path)` | The text of a file, or `nil` |
 | `app:answer_shell(command, text)`, `app:answer_agent(text)` | What a command prints and what the agent says. Neither really runs in a test |
 | `assert(condition, text)`, `equals(actual, expected)`, `print(...)` | |
 
-Before the tests, SalmOS uses every widget of the first screens once by itself, and looks for errors, for text and
+Before the tests, SalmOS uses every widget of the first screens once by itself, of a list or table only the first
+row, and looks for errors, for text and
 buttons that are cut off, and for commands that the app is not allowed to use. A build has at most 100 tests, and
 all of them together may take 20 seconds.
 

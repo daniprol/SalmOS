@@ -274,3 +274,13 @@ fn a_build_needs_a_goal_and_an_agent() {
     send(&mut desk, goal).unwrap();
     assert_eq!(desk.build("count-things").title, "count things");
 }
+
+#[test]
+fn a_new_version_without_a_name_has_that_of_its_app() {
+    let (mut desk, _) = desk(vec![vec![reply("Done.")]]);
+    let first = desk.finished_build();
+    desk.install(&first).unwrap();
+    let order = json!({ "goal": "a new version that can search", "app": "diary" });
+    desk.person("desktop", "os.build", order);
+    assert_eq!(desk.build("diary-2").title, "Diary");
+}

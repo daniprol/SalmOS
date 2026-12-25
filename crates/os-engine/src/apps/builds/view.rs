@@ -1,14 +1,14 @@
 //! What the window shows. It changes nothing: which buttons there are follows from the state.
 
 use os_core::ui::{Stage, StepItem};
-use os_core::{Build, BuildState, ButtonKind, DiffLine, IconName, Run, TextStyle, UiNode};
+use os_core::{Build, BuildState, ButtonKind, IconName, Run, TextStyle, UiNode};
 
-use super::code::{Code, CodeText};
+use super::code_view::{code_page, code_status, code_tools};
 use super::{Builds, Question, can_remove, can_try, has_code};
 use crate::apps::agents::plan;
-use crate::apps::app_words::{abilities, shown_code};
+use crate::apps::app_words::abilities;
 use crate::apps::widgets::{
-    button, dim, icon_list, input, note, row, scroll, shorten, spaced, split, table, text,
+    button, dim, input, note, row, scroll, shorten, spaced, split, table, text,
 };
 
 /// The title is up to the agent, so it can be of any length.
@@ -223,7 +223,7 @@ impl Builds {
     }
 }
 
-fn title(build: &Build) -> String {
+pub fn title(build: &Build) -> String {
     let title = build.title.trim();
     shorten(if title.is_empty() { &build.id } else { title }, MAX_TITLE)
 }
@@ -238,7 +238,7 @@ fn part(name: &str, children: Vec<UiNode>) -> UiNode {
 }
 
 /// Such as `1 test` or `12 tests`.
-fn count(number: usize, name: &str) -> String {
+pub fn count(number: usize, name: &str) -> String {
     format!("{number} {name}{}", if number == 1 { "" } else { "s" })
 }
 
@@ -292,51 +292,4 @@ fn parts(build: &Build) -> UiNode {
     let rows = build.parts.iter().map(|part| vec![part.name.clone(), size(part.lines)]);
     let icons = build.parts.iter().map(|_| IconName::File).collect();
     table("part", &["File", "Size"], rows.collect(), icons, None)
-}
-
-fn code_tools(build: &Build, code: &Code) -> Vec<UiNode> {
-    let mut children = vec![
-        UiNode::icon_button("back", IconName::Back, "Back to the app", true),
-        text(format!("The code of {}", title(build)), TextStyle::Normal),
-    ];
-    if code.text.as_ref().is_some_and(|text| text.version != build.version) {
-        children.push(UiNode::button("reload", "Show the new version", ButtonKind::Primary));
-    }
-    children
-}
-
-fn code_page(build: &Build, code: &Code) -> UiNode {
-    let Some(text) = &code.text else { return dim("Looking at the code…") };
-    let everything = if build.replaces.is_some() { "What is new" } else { "The whole app" };
-    let names = text.files.iter().map(|file| (IconName::File, file.name.clone()));
-    let rows = [(IconName::Apps, everything.into())].into_iter().chain(names);
-    let shown = code.shown();
-    let row = text.files.iter().position(|file| shown.is_some_and(|it| it.name == file.name));
-    let content = match shown {
-        Some(file) => code_text(file.text.as_str()),
-        None => UiNode::Diff { lines: all_lines(text) },
-    };
-    // The place where one stopped to read belongs to the file.
-    let id = format!("code:{}", shown.map_or("", |file| &file.name));
-    let list = icon_list("file", rows, Some(row.map_or(0, |row| row + 1)));
-    split(0.25, list, scroll(&id, vec![content]))
-}
-
-fn code_text(code: &str) -> UiNode {
-    text(shown_code(code), TextStyle::Mono)
-}
-
-fn all_lines(text: &CodeText) -> Vec<DiffLine> {
-    let shown = |line: &DiffLine| DiffLine { text: shown_code(&line.text), ..line.clone() };
-    text.lines.iter().map(shown).collect()
-}
-
-fn code_status(code: &Code) -> String {
-    match (&code.text, code.shown()) {
-        (None, _) => String::new(),
-        (Some(text), Some(file)) => {
-            format!("Version {}, {}", text.version, count(file.text.lines().count(), "line"))
-        }
-        (Some(text), None) => format!("Version {}, all parts together", text.version),
-    }
 }

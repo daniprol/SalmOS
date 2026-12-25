@@ -5,6 +5,7 @@
 //! asks for starts with a click of the person at this computer: see [`Builds::change`].
 
 mod code;
+mod code_view;
 mod view;
 
 pub use view::ALL_STEPS;

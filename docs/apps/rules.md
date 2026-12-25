@@ -63,7 +63,9 @@ capability and no file for that, and nobody is asked. Undo goes for them too.
 - Such an app has only one window. Opening it again brings that window to the front.
 - It works for apps that are installed or in the [app drawer](drawer.md), and only for the app itself: an app of an agent
   with the same name gets nothing.
-- A new version gets the data of the old one, so it has to understand them.
+- A new version gets the data of the old one, so it has to understand them. Fields that it doesn't name any more stay in
+  the file, in case you go back to the old version.
+- Only what is in the model counts. A `local` outside of the functions is gone with the window.
 - The data are in the folder `memory` of the drawer, one JSON file for each app. They stay when you remove the app, and
   are there again when you undo that.
 

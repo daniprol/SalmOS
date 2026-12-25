@@ -16,6 +16,7 @@ pub struct Folders {
     pub data: PathBuf,
     pub apps: PathBuf,
     pub drawer: PathBuf,
+    pub builds: PathBuf,
     pub themes: PathBuf,
 }
 
@@ -41,6 +42,7 @@ impl Folders {
             data: own.join("salmos.db"),
             apps: own.join("apps"),
             drawer: own.join("drawer"),
+            builds: own.join("builds"),
             themes: own.join("themes"),
         }
     }
@@ -52,6 +54,7 @@ impl Folders {
             data: "./.salmos/salmos.db".into(),
             apps: "./apps".into(),
             drawer: "./.salmos/apps".into(),
+            builds: "./.salmos/builds".into(),
             themes: "./themes".into(),
         }
     }
@@ -82,7 +85,8 @@ mod tests {
         let home = Path::new("/home/ana");
         let folders = Folders::installed("/opt/salmos/apps".into(), home, data_home(home));
         assert_eq!(folders.workspace, home.join("SalmOS"));
-        for path in [&folders.data, &folders.apps, &folders.drawer, &folders.themes] {
+        let Folders { data, apps, drawer, builds, themes, .. } = &folders;
+        for path in [data, apps, drawer, builds, themes] {
             assert!(!path.starts_with(&folders.workspace), "{path:?}");
         }
     }

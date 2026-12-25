@@ -26,6 +26,7 @@ so its defaults are in your home:
 | Open windows, history and the last events | `~/.local/share/salmos/salmos.db` |
 | Your Lua apps, beside the bundled ones. One with the same name wins | `~/.local/share/salmos/apps` |
 | The app drawer | `~/.local/share/salmos/drawer` |
+| The apps that the agent is making | `~/.local/share/salmos/builds` |
 | Your own themes | `~/.local/share/salmos/themes` |
 
 `XDG_DATA_HOME` counts, if you have set it.

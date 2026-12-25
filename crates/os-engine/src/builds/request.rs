@@ -26,10 +26,13 @@ impl Runtime {
         let goal = message.text("goal").or_else(|| message.text("value")).map(str::trim);
         let goal = goal.filter(|goal| !goal.is_empty());
         let goal = goal.ok_or_else(|| OsError::Invalid("the message needs `goal`".into()))?;
+        let app = message.text("app");
         let words: Vec<&str> = goal.split_whitespace().take(NAME_WORDS).collect();
-        let name = message.text("name").map_or_else(|| words.join(" "), String::from);
+        // Without a name, a new version has that of its app.
+        let usual = if app.is_some() { String::new() } else { words.join(" ") };
+        let name = message.text("name").map_or(usual, String::from);
         let foreign = asked_by(&message.actor, goal);
-        self.begin_build(&name, goal, message.text("app"), Files::new(), foreign).map(drop)
+        self.begin_build(&name, goal, app, Files::new(), foreign).map(drop)
     }
 
     /// The tool `start_build`. The agent that calls it doesn't wait for the app. What it has read may
