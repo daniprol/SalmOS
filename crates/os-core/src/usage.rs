@@ -19,7 +19,8 @@ pub struct Usage {
     /// `None` when nobody knows the price, such as for a model on a server of one's
     /// own. A model on this computer costs nothing.
     pub cost_usd: Option<f64>,
-    /// From the question to the first word. `None` when the answer came in one piece.
+    /// From the question to the first sign of an answer: a thought, a word or a tool call. `None`
+    /// when there was none, or when the answer came in one piece, as from the small model.
     pub first_token_ms: Option<u64>,
     /// From the question to the end of the answer.
     pub latency_ms: u64,

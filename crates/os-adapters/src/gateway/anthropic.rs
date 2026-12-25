@@ -24,11 +24,13 @@ pub(super) fn headers(api_key: Option<&str>) -> Vec<(&'static str, String)> {
 
 /// The first `cache_control` covers the tools and the system prompt, which are the same for all
 /// tasks. The second one follows the end of the conversation.
+///
+/// Without `display`, the thinking is empty. The summary costs nothing extra.
 pub(super) fn architect_body(config: &GatewayConfig, model: &str, messages: &[Value]) -> Value {
     let mut body = json!({
         "model": model,
         "max_tokens": config.max_tokens,
-        "thinking": { "type": "adaptive" },
+        "thinking": { "type": "adaptive", "display": "summarized" },
         "output_config": { "effort": "medium" },
         "cache_control": { "type": "ephemeral" },
         "tools": config.tools,
@@ -44,6 +46,14 @@ pub(super) fn architect_body(config: &GatewayConfig, model: &str, messages: &[Va
         body["fallbacks"] = json!("default");
     }
     body
+}
+
+/// Without this field, the input of a call only arrives when a whole value is ready, and the code of
+/// an app is one value. Then nobody but us checks that the input is JSON.
+pub(super) fn stream_inputs(body: &mut Value) {
+    for tool in body["tools"].as_array_mut().into_iter().flatten() {
+        tool["eager_input_streaming"] = json!(true);
+    }
 }
 
 /// Thinking stays on, because the model can skip it for easy events by itself.
@@ -79,7 +89,7 @@ pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {
         return Err(OsError::Brain(problem));
     }
 
-    let blocks = response["content"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let blocks = without_abandoned(response["content"].as_array().cloned().unwrap_or_default());
     let of_type = |kind: &'static str| blocks.iter().filter(move |block| block["type"] == kind);
     let calls = of_type("tool_use")
         .map(|block| {
@@ -87,14 +97,48 @@ pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {
             Call::new(field("id"), field("name"), block["input"].clone())
         })
         .collect();
-    let text =
-        of_type("text").next_back().and_then(|block| block["text"].as_str()).unwrap_or_default();
-    Ok(Answer {
-        // All blocks go back as they came, because the thinking blocks are signed.
-        messages: vec![json!({ "role": "assistant", "content": blocks })],
-        calls,
-        text: text.into(),
-    })
+    let text = last_text(&blocks);
+    // All blocks go back as they came, because the thinking blocks are signed. Only an input that is
+    // no JSON would be rejected.
+    let mut content = blocks;
+    for block in content.iter_mut().filter(|block| block["type"] == "tool_use") {
+        if !block["input"].is_object() {
+            block["input"] = json!({ "INVALID_JSON": block["input"] });
+        }
+    }
+    Ok(Answer { messages: vec![json!({ "role": "assistant", "content": content })], calls, text })
+}
+
+/// When a safety filter stops a model in the middle of a stream, its blocks stay before the
+/// `fallback` block. The next model knows only their text, so the calls must not run, and Anthropic
+/// wants neither them nor the thinking back.
+fn without_abandoned(mut blocks: Vec<Value>) -> Vec<Value> {
+    let fallback = blocks.iter().rposition(|block| block["type"] == "fallback").unwrap_or(0);
+    let mut place = 0;
+    blocks.retain(|block| {
+        place += 1;
+        place > fallback || block["type"] == "text" || block["type"] == "fallback"
+    });
+    blocks
+}
+
+/// The last text is the answer. After a `fallback` block, the next model goes on with the text of the
+/// one before.
+fn last_text(blocks: &[Value]) -> String {
+    let mut text = String::new();
+    let mut goes_on = false;
+    for block in blocks {
+        if block["type"] == "fallback" {
+            goes_on = true;
+        } else if let Some(new) = block["text"].as_str() {
+            if !goes_on {
+                text.clear();
+            }
+            text.push_str(new);
+            goes_on = false;
+        }
+    }
+    text
 }
 
 /// When a safety filter stops the first model, another one goes on. Then `iterations` has what each
