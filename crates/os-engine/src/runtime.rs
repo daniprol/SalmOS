@@ -30,6 +30,7 @@ use os_core::{
 use serde_json::Value;
 
 use crate::desktop::{BAR_ID, Windows, was_patched};
+use crate::drawer::Shelf;
 use crate::effects::{Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
@@ -37,6 +38,7 @@ use crate::jobs::Jobs;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
+use crate::search::Search;
 use queue::Queued;
 use schedule::Schedule;
 
@@ -60,6 +62,8 @@ pub struct RuntimeConfig {
     pub registry: Registry,
     /// Starts apps that agents wrote, normally `LuaApp::load`.
     pub from_source: AppFromSource,
+    /// The folder with the apps in the drawer. It must be outside of the workspace.
+    pub drawer: PathBuf,
     /// `(id, name)` of every theme.
     pub themes: Vec<(String, String)>,
     /// Milliseconds since 1970.
@@ -136,6 +140,8 @@ pub struct Runtime {
     /// What windows may do without asking again.
     pub(crate) grants: Vec<Grant>,
     pub(crate) harness: Harness,
+    pub(crate) search: Search,
+    pub(crate) drawer: Shelf,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
     /// The shell commands that run now.
@@ -184,6 +190,8 @@ impl Runtime {
             refused: BTreeSet::new(),
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
+            search: Search::default(),
+            drawer: Shelf::open(config.drawer, config.from_source),
             running: Vec::new(),
             programs: Vec::new(),
             results: VecDeque::new(),
@@ -284,6 +292,12 @@ impl Runtime {
             self.tick();
         }
         true
+    }
+
+    /// Something outside of the OS may have changed a file in the workspace.
+    pub fn files_changed(&mut self) {
+        self.announce_changed_files();
+        self.settle_and_show_errors();
     }
 
     /// Grows with everything that could change the screen. The same number means that there is

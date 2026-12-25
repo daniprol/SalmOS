@@ -9,7 +9,8 @@ Press ++ctrl+k++ anywhere, or click on **Ask** in the taskbar. The agent box ope
 
 ![The agent box above the taskbar, with the window Notes and the text "add a word count"](../images/ask.png)
 
-Write what you want and press ++enter++. The box shows what the request is about: the window in front. The
+Write what you want and press ++enter++. While you type, the box also [finds things](../get-started/finding.md).
+When one of them is highlighted, ++ctrl+enter++ asks the agent instead of opening it. The box shows what the request is about: the window in front. The
 agent sees the data and the widgets of this window, as they are now.
 
 - To ask about something else, click on another window while the box is open.

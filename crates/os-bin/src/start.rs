@@ -2,10 +2,14 @@
 
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, work_area};
+use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, picture};
 use os_core::{Actor, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
@@ -68,6 +72,7 @@ pub fn start_runtime(
     let mut runtime = Runtime::new(RuntimeConfig {
         store: Box::new(SqliteEventStore::open(&options.data)?),
         workspace: options.workspace.clone(),
+        drawer: options.drawer.clone(),
         registry: find_apps(options),
         from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
@@ -89,6 +94,17 @@ pub fn start_runtime(
     Ok(runtime)
 }
 
+/// Sets `changed` and calls `wake` whenever another program changes a file in the workspace.
+/// Without it, everything works but windows with files can be out of date.
+pub fn watch_files(options: &Options, changed: Arc<AtomicBool>, wake: impl Fn() + Send + 'static) {
+    let folder = options.workspace.clone();
+    let tell = move || {
+        changed.store(true, Ordering::Relaxed);
+        wake();
+    };
+    thread::spawn(move || watch(&folder, tell).inspect_err(|error| eprintln!("{error}")));
+}
+
 /// Tells the desktop how much space its windows have. The taskbar is not the same in every theme,
 /// so this is needed after a change of the theme too.
 pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i32, i32)) {
@@ -103,6 +119,7 @@ fn check_workspace(options: &Options) -> Result<(), OsError> {
     let keys = keys_file(options);
     for (flag, path) in [
         ("--apps", &options.apps),
+        ("--drawer", &options.drawer),
         ("--themes", &options.themes),
         ("--data", &options.data),
         ("--keys", &keys),

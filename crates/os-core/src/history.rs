@@ -46,6 +46,9 @@ pub enum ChangeKind {
     WindowPlaced { before: Place, after: Place },
     /// An agent chose another theme.
     ThemeChanged { before: String, after: String },
+    /// The person saved, tagged, imported or removed an app in the drawer. These are the texts of
+    /// its file, or `None` while there is none.
+    DrawerChanged { app: String, before: Option<String>, after: Option<String> },
 }
 
 /// All that it takes to open a window again exactly as it was.

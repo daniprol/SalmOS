@@ -10,7 +10,7 @@
 #[cfg(feature = "gui")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use os_adapters::ui::Themes;
-    use os_adapters::window::{DesktopWindow, UiEvent, WindowOptions};
+    use os_adapters::window::{DesktopWindow, News, UiEvent, WindowOptions};
 
     let mut arguments = std::env::args().skip(1);
     let theme = arguments.next().unwrap_or("win95".into());
@@ -33,9 +33,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             UiEvent::Message(message) => {
                 println!("{} {} {}", message.window_id, message.msg_type, message.payload);
             }
+            UiEvent::Search(words) => println!("search {words}"),
             UiEvent::Tick => {}
         }
-        Ok(first.take())
+        Ok(News { desktop: first.take(), found: None })
     })?;
     Ok(())
 }

@@ -13,7 +13,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{dim, note, page, send, shorten, table};
+use super::widgets::{dim, input, note, page, row, send, shorten, table};
 use super::{HISTORY_ID, patches_only};
 use crate::lua::{LuaHooks, local_times};
 
@@ -37,6 +37,8 @@ struct Model {
     tab: usize,
     /// The `seq` of the event whose details are showing.
     event: Option<u64>,
+    /// Only the steps with these words are showing. `None` when the person doesn't search.
+    words: Option<String>,
 }
 
 impl App for History {
@@ -53,7 +55,8 @@ impl App for History {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["tab", "travel", "event", "undo", "redo"], &self.view())
+        self.hooks
+            .messages(&["tab", "travel", "event", "undo", "redo", "search", "find"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -67,6 +70,15 @@ impl App for History {
                 let other = if self.model.tab == EVENTS { CHANGES } else { EVENTS };
                 self.model.tab = index.unwrap_or(other);
             }
+            "search" => {
+                self.model.tab = CHANGES;
+                self.model.words =
+                    if self.model.words.is_none() { Some(String::new()) } else { None };
+            }
+            "find" => {
+                self.model.tab = CHANGES;
+                self.model.words = msg.text("value").map(String::from);
+            }
             "undo" => return vec![send("os.undo", json!({}))],
             "redo" => return vec![send("os.redo", json!({}))],
             "event" => {
@@ -75,7 +87,8 @@ impl App for History {
             }
             "travel" => {
                 let moments = moments(&self.system);
-                let moment = index.and_then(|index| moments.iter().rev().nth(index));
+                let mut shown = moments.iter().rev().filter(|moment| self.shows(moment));
+                let moment = index.and_then(|index| shown.nth(index));
                 let travel =
                     |moment: &Moment| send("os.travel", json!({ "position": moment.position }));
                 return moment.map(travel).into_iter().collect();
@@ -118,6 +131,12 @@ impl History {
     }
 
     fn toolbar(&self) -> UiNode {
+        if let Some(words) = &self.model.words {
+            return row(vec![
+                input("find", words, "What happened"),
+                UiNode::icon_button("search", IconName::Close, "Close the search", true),
+            ]);
+        }
         let SystemInfo { changes, events, position, .. } = &self.system;
         let shows_events = self.model.tab == EVENTS;
         let count = match (shows_events, moments(&self.system).len() - 1) {
@@ -135,6 +154,7 @@ impl History {
             UiNode::icon_button("undo", IconName::Undo, "Undo", *position > 0),
             UiNode::icon_button("redo", IconName::Redo, "Redo", *position < changes.len()),
             count,
+            UiNode::icon_button("search", IconName::Search, "Search in the history", true),
             switch,
         ];
         UiNode::Row { gap: None, children }
@@ -144,18 +164,28 @@ impl History {
     fn changes(&self) -> Vec<UiNode> {
         let moments = moments(&self.system);
         let now = current(&moments, &self.system);
+        let shown = || moments.iter().enumerate().rev().filter(|(_, moment)| self.shows(moment));
         let row = |(index, moment): (usize, &Moment)| {
             let undone = if index > now { " (undone)" } else { "" };
             let time = moment.at_ms.map_or(String::new(), |at_ms| self.time(at_ms));
             vec![time, moment.who.clone(), format!("{}{undone}", moment.label)]
         };
-        let rows = moments.iter().enumerate().rev().map(row).collect();
-        let icons = moments.iter().rev().map(|moment| self.icon_of(&moment.label)).collect();
-        let selected = Some(moments.len() - 1 - now);
-        vec![
-            table("travel", &["Time", "Who", "What"], rows, icons, selected),
-            dim("Click a line to go back to that moment"),
-        ]
+        let rows: Vec<_> = shown().map(row).collect();
+        let icons = shown().map(|(_, moment)| self.icon_of(&moment.label)).collect();
+        let selected = shown().position(|(index, _)| index == now);
+        let hint = if rows.is_empty() {
+            "Nothing found"
+        } else {
+            "Click a line to go back to that moment"
+        };
+        vec![table("travel", &["Time", "Who", "What"], rows, icons, selected), dim(hint)]
+    }
+
+    /// Whether a step has the words that the person searches for.
+    fn shows(&self, moment: &Moment) -> bool {
+        let label = moment.label.to_lowercase();
+        let words = self.model.words.as_deref().unwrap_or_default().to_lowercase();
+        words.split_whitespace().all(|word| label.contains(word))
     }
 
     fn events(&self) -> Vec<UiNode> {

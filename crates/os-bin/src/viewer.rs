@@ -2,7 +2,7 @@
 //! another theme and another scale than on their screen.
 
 use os_adapters::net::{Link, NetworkTransport, RemoteDesktop};
-use os_adapters::window::UiEvent;
+use os_adapters::window::{News, UiEvent};
 use os_core::OsError;
 
 use crate::options::Options;
@@ -24,7 +24,7 @@ pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
             remote.send(message)?;
         }
         if !remote.poll()? {
-            return Ok(None);
+            return Ok(News::default());
         }
         let mut desktop = remote.desktop().clone();
         if desktop.focused != looking_at {
@@ -35,6 +35,6 @@ pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
         if let Some(theme) = &theme {
             desktop.theme = theme.clone();
         }
-        Ok(Some(desktop))
+        Ok(News { desktop: Some(desktop), found: None })
     })
 }

@@ -84,7 +84,7 @@ pub struct Options {
     #[cfg(feature = "gui")]
     #[arg(long, value_name = "LINK", conflicts_with_all = [
         "headless", "run", "brain", "record_brain", "no_suggestions", "server", "workspace",
-        "data", "apps", "browser", "keys",
+        "data", "apps", "drawer", "browser", "keys",
     ])]
     pub connect: Option<String>,
 
@@ -116,6 +116,10 @@ pub struct Options {
     /// The folder with the Lua apps
     #[arg(long, value_name = "FOLDER", default_value = "./apps")]
     pub apps: PathBuf,
+
+    /// The folder with the apps that you saved in the drawer
+    #[arg(long, value_name = "FOLDER", default_value = "./.salmos/apps")]
+    pub drawer: PathBuf,
 
     /// A folder with your own themes, one JSON file each
     #[arg(long, value_name = "FOLDER", default_value = "./themes")]

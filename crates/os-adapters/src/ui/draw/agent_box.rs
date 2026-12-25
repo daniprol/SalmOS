@@ -6,6 +6,8 @@ use os_look::icons;
 use os_look::widgets::SMALL_ICON;
 
 use super::Painter;
+use crate::ui::agent_box::FOUND;
+use crate::ui::font::text_width;
 use crate::ui::icons::app_picture;
 use crate::ui::layout::{BoxPart, Placed};
 use crate::ui::rect::Rect;
@@ -28,7 +30,51 @@ impl Painter<'_> {
         if let Some((input, key)) = part.input {
             self.ui.field(input.into(), self.view.is_asking());
             self.ui.key(key.into(), "Enter");
+            let word = Rect { x: key.x - 6, w: 0, ..key };
+            self.ui.c.label(word.into(), part.enter, theme.small, theme.dim, 1.0);
         }
+    }
+
+    /// A result of the search, or the row that asks the agent.
+    pub(super) fn found_row(&mut self, placed: &Placed) {
+        let UiNode::Button { id, label, icon, active, kind, .. } = &*placed.node else { return };
+        let theme = self.ui.t;
+        let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
+        if *active {
+            self.ui.c.skin(placed.rect.into(), &theme.menu_on);
+            (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.a(75));
+        } else if self.is_hovered(placed) {
+            self.ui.c.skin(placed.rect.into(), &theme.hover);
+        }
+        let Rect { x, y, w, h } = placed.rect;
+        let icon_y = (y as f32 + (h as f32 - SMALL_ICON) / 2.0).round();
+        let icon_x = x as f32 + 8.0;
+        let index = id.strip_prefix(FOUND).and_then(|index| index.strip_prefix(':')?.parse().ok());
+        let found = index.and_then(|index: usize| self.view.agent_box.found.get(index));
+        match (found, icon) {
+            (Some(_), Some(icon)) => {
+                let on = active.then_some(&theme.menu_on);
+                self.ui.small_picture(app_picture(*icon), icon_x, icon_y, SMALL_ICON, on);
+            }
+            _ => {
+                let ink = if *active { ink } else { theme.agent };
+                icons::tool(self.ui.c, theme, "sparkles", icon_x, icon_y, SMALL_ICON, ink);
+            }
+        }
+        let detail = match found {
+            Some(found) => &found.detail,
+            None if *kind == ButtonKind::Plain => "How to connect one",
+            None => "",
+        };
+        let left = x + 34;
+        let room = x + w - 10 - left;
+        // The name comes first. The detail gets what is left.
+        let wanted = text_width(theme.body, label) + 1;
+        let label_w = if detail.is_empty() { room } else { wanted.min(room * 2 / 3) };
+        let word = Rect::new(left, y, label_w, h);
+        self.ui.c.label_cut(word.into(), label, theme.body, ink, 0.0);
+        let rest = Rect::new(left + label_w + 14, y, room - label_w - 14, h);
+        self.ui.c.label_cut(rest.into(), detail, theme.small, dim, 1.0);
     }
 
     /// The window or the widget that a request is about. A click on it drops it.

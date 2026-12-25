@@ -12,11 +12,14 @@
 //! - [`registry`]: which apps exist and how to start them.
 //! - [`lua`]: apps and live patches written in Lua.
 //! - [`harness`]: the AI agent and its six tools.
+//! - [`drawer`]: the saved apps.
+//! - [`search`]: what the Ctrl+K box finds.
 //! - [`apps`]: the built-in Rust apps.
 
 pub mod apps;
 mod compare;
 pub mod desktop;
+pub mod drawer;
 pub mod effects;
 pub mod harness;
 pub mod history;
@@ -26,3 +29,4 @@ pub mod permissions;
 mod question;
 pub mod registry;
 pub mod runtime;
+pub mod search;

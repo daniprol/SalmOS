@@ -9,6 +9,8 @@
 
 mod activity;
 mod browser;
+mod drawer;
+mod file_kinds;
 mod file_manager;
 mod history;
 mod os_bar;
@@ -32,6 +34,8 @@ use crate::registry::Registry;
 
 use activity::Activity;
 use browser::Browser;
+use drawer::Drawer;
+pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
 use history::History;
 use os_bar::OsBar;
@@ -44,11 +48,12 @@ use viewer::Viewer;
 
 const FILES_ID: &str = "files";
 const BROWSER_ID: &str = "browser";
+const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
 const SCHEDULE_ID: &str = "schedule";
 pub(crate) const ACTIVITY_ID: &str = "activity";
-const HISTORY_ID: &str = "history";
+pub(crate) const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
@@ -59,6 +64,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, VIEWER_ID, "Viewer", IconName::Picture, || Box::new(Viewer::default()));
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
+    add(registry, DRAWER_ID, "App drawer", IconName::Apps, || Box::new(Drawer::default()));
     add(registry, SCHEDULE_ID, "Scheduled", IconName::Calendar, || Box::new(Scheduled::default()));
     add(registry, ACTIVITY_ID, "Activity", IconName::Pulse, || Box::new(Activity::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));

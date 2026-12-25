@@ -13,7 +13,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Window, WindowId};
 
-use super::{UiEvent, WindowOptions, input, pixels, screen_error};
+use super::{News, UiEvent, WindowOptions, input, pixels, screen_error};
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
 
@@ -57,7 +57,7 @@ impl Shown {
     }
 }
 
-impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
+impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     pub fn new(options: WindowOptions, themes: Themes, step: F) -> Self {
         Screen {
             options,
@@ -105,10 +105,15 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
     }
 
     fn tell(&mut self, event: UiEvent) -> Result<(), OsError> {
-        if let Some(desktop) = (self.step)(event)? {
-            self.desktop = desktop;
-            self.request_redraw();
+        let News { desktop, found } = (self.step)(event)?;
+        if desktop.is_none() && found.is_none() {
+            return Ok(());
         }
+        self.desktop = desktop.unwrap_or_else(|| std::mem::take(&mut self.desktop));
+        if let Some(found) = found {
+            self.controller.show_found(found, &self.desktop);
+        }
+        self.request_redraw();
         Ok(())
     }
 
@@ -177,7 +182,8 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         if is_typing || self.controller.view != before {
             shown.window.request_redraw();
         }
-        messages.into_iter().try_for_each(|message| self.tell(UiEvent::Message(message)))
+        messages.into_iter().try_for_each(|message| self.tell(UiEvent::Message(message)))?;
+        self.controller.new_search().map_or(Ok(()), |words| self.tell(UiEvent::Search(words)))
     }
 
     fn draw(&mut self) -> Result<(), OsError> {
@@ -240,7 +246,7 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
     }
 }
 
-impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> ApplicationHandler for Screen<F> {
+impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.shown.is_some() {
             return;

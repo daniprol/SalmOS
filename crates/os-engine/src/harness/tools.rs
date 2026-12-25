@@ -113,9 +113,7 @@ impl Runtime {
             OsError::UnknownWindow(_) => {
                 (self.windows.iter().map(|window| window.id.clone()).collect(), "open windows")
             }
-            OsError::UnknownApp(_) => {
-                (self.registry.infos().into_iter().map(|app| app.id).collect(), "apps")
-            }
+            OsError::UnknownApp(_) => (self.app_ids(), "apps"),
             _ => return error.to_string(),
         };
         let names = if names.is_empty() { "(none)".into() } else { names.join(", ") };

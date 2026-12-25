@@ -1,11 +1,12 @@
 //! The real window on the screen, for the desktop of this computer and for somebody else's.
 //!
 //! It knows nothing about the OS behind it. It tells one function, `step`, what happened, and
-//! draws the desktop that the function returns:
+//! draws the desktop and the search results that the function returns:
 //!
 //! ```text
 //! mouse, keyboard ──► Controller ──► UiEvent::Message ─┐
-//! new window size ─────────────────► UiEvent::Resized ─┼──► step ──► Some(Desktop) ──► draw
+//! new window size ─────────────────► UiEvent::Resized ─┼──► step ──► News ──► draw
+//! words in the agent box ───────────► UiEvent::Search ──┤
 //! timer, waker ────────────────────► UiEvent::Tick ────┘
 //! ```
 //!
@@ -17,7 +18,7 @@ mod input;
 mod pixels;
 mod screen;
 
-use os_core::{Desktop, Message, OsError};
+use os_core::{Desktop, Found, Message, OsError};
 use winit::event_loop::EventLoop;
 
 use crate::ui::Themes;
@@ -42,8 +43,19 @@ pub enum UiEvent {
     Resized { w: i32, h: i32 },
     /// The person did something.
     Message(Message),
+    /// The person looks for something with the agent box. Without words, it was only opened.
+    Search(String),
     /// Some time went by, or somebody called the waker.
     Tick,
+}
+
+/// What the window has to show after an event.
+#[derive(Debug, Default)]
+pub struct News {
+    /// The desktop, when it changed.
+    pub desktop: Option<Desktop>,
+    /// What the last search found, when there is more of it.
+    pub found: Option<Vec<Found>>,
 }
 
 /// Wakes the window from any thread, for example when a background job is done or a packet
@@ -72,12 +84,12 @@ impl DesktopWindow {
         })
     }
 
-    /// Shows the window until the person closes it. `step` returns the desktop when it changed.
+    /// Shows the window until the person closes it. `step` returns what changed.
     /// An error from `step` closes the window.
     pub fn run(
         self,
         themes: Themes,
-        step: impl FnMut(UiEvent) -> Result<Option<Desktop>, OsError>,
+        step: impl FnMut(UiEvent) -> Result<News, OsError>,
     ) -> Result<(), OsError> {
         let mut screen = Screen::new(self.options, themes, step);
         self.event_loop.run_app(&mut screen).map_err(screen_error)?;

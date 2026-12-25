@@ -109,3 +109,20 @@ fn looking_at_the_history_never_changes_it() {
     desk.act("history", "travel", Interaction::Pick(2));
     assert_eq!(desk.file("todo.txt"), None);
 }
+
+#[test]
+fn a_search_in_the_history_shows_fewer_steps_and_still_goes_to_the_right_one() {
+    let mut desk = desk(&[]);
+    desk.open("todo");
+    for task in ["milk", "bread", "tea"] {
+        desk.act("todo", "draft", Interaction::Submit(task.into()));
+    }
+    desk.open("history");
+    desk.click("history", "search");
+    desk.write("history", "find", "ENTERED bread");
+    assert_eq!(steps(&mut desk), ["To-do: entered bread, saved todo.txt"]);
+    desk.act("history", "travel", Interaction::Pick(0));
+    assert_eq!(desk.file("todo.txt").unwrap(), "[ ] milk\n[ ] bread\n");
+    desk.click("history", "search");
+    assert_eq!(steps(&mut desk).len(), 4);
+}

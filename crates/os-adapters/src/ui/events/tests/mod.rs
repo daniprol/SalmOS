@@ -1,6 +1,7 @@
 //! A person at a small desktop. The tests say what they do and look at the messages.
 
 mod asking;
+mod finding;
 mod follow;
 mod keys;
 mod mouse;

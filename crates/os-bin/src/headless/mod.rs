@@ -17,6 +17,8 @@ mod input;
 
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -53,6 +55,7 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     let _lock = start::lock_data(options)?;
     let mut headless = Headless::start(options, agent)?;
     headless.runtime.on_wake(input::waker(&sender));
+    let waking = sender.clone();
     if let Some(sharing) = &headless.sharing {
         headless.print(&sharing.invitation())?;
         sharing.on_wake(input::waker(&sender));
@@ -62,6 +65,11 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     }
 
     headless.settle()?;
+    // A script must always give the same result, so nothing from outside may come between.
+    let files_changed = Arc::new(AtomicBool::new(false));
+    if !is_script && !has_stdio_brain {
+        start::watch_files(options, files_changed.clone(), input::waker(&waking));
+    }
     if is_script {
         for command in &options.run {
             if !headless.obey(command)? {
@@ -85,6 +93,9 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
             // A shared desktop without a terminal goes on until somebody stops the program.
             Ok(Input::End) if headless.sharing.is_none() => break,
             Ok(Input::End | Input::Wake) | Err(RecvTimeoutError::Timeout) => {
+                if files_changed.swap(false, Ordering::Relaxed) {
+                    headless.runtime.files_changed();
+                }
                 headless.runtime.tick();
                 headless.share()?;
             }
@@ -166,6 +177,9 @@ impl Headless {
         let mut last_news = (self.runtime.version(), started);
         loop {
             let mut is_idle = self.runtime.run_until_idle(NEWS);
+            if let Some(found) = self.runtime.new_found() {
+                self.renderer.controller.show_found(found, &self.runtime.desktop());
+            }
             if self.runtime.version() != last_news.0 {
                 last_news = (self.runtime.version(), Instant::now());
             }
