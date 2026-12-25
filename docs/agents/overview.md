@@ -42,7 +42,7 @@ start with `--no-suggestions`.
 
 ## Fix an error
 
-An error in a window has a **Fix** button. It gives the error to the agent. In Terminal, a command that
+When an agent is connected, an error in a window has a **Fix** button. It gives the error to the agent. In Terminal, a command that
 failed shows its last lines this way.
 
 ## Three tiers
