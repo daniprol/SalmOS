@@ -6,6 +6,7 @@ use os_core::theme::Primary;
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
 use super::fit::{heights, row_sizes, split_widths, total};
+use super::slider::SLIDER_H;
 use super::window::window_height;
 use crate::ui::font::{Face, text_width, wrap};
 use crate::ui::rect::Rect;
@@ -175,6 +176,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::List { items, .. } => full_width(items.len() as i32 * row_h + 4),
         UiNode::Table { rows, .. } => full_width((rows.len() as i32 + 1) * row_h + 7),
+        UiNode::Slider { .. } => full_width(SLIDER_H),
         UiNode::Progress { .. } => full_width(12),
         UiNode::BitmapBox { w, h, .. } => {
             Size { w: (*w).min(MAX_PICTURE) as i32 + 4, h: (*h).min(MAX_PICTURE) as i32 + 4 }

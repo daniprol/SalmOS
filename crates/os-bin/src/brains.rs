@@ -16,7 +16,7 @@ pub fn connect(
 ) -> Result<Option<Box<dyn Brain>>, OsError> {
     let brain: Box<dyn Brain> = match &options.brain {
         BrainChoice::None => return Ok(None),
-        BrainChoice::Mock => Box::new(DemoBrain::default()),
+        BrainChoice::Demo => Box::new(DemoBrain::default()),
         BrainChoice::Stdio => Box::new(StdioBrain::new(Box::new(std::io::stdout()), answers)),
         BrainChoice::Http => {
             let config = http_config(|name| std::env::var(name).ok().filter(|it| !it.is_empty()))?;
@@ -56,7 +56,7 @@ fn http_config(variable: impl Fn(&str) -> Option<String>) -> Result<HttpBrainCon
     } else {
         return Err(missing(
             "--brain http needs ANTHROPIC_API_KEY, or SALMOS_BRAIN_URL and SALMOS_MODEL for \
-             another server. Without a key, try --brain mock",
+             another server. Without a key, try --brain demo",
         ));
     }
     config.bouncer_model = variable("SALMOS_BOUNCER_MODEL").unwrap_or(config.bouncer_model);

@@ -163,6 +163,7 @@ fn files_go_through_the_same_gate() {
     let (mut desk, seen) = desk(answers);
     desk.write("a.txt", "keep me");
     desk.ask("desktop", "clean up");
+    assert_eq!(desk.os.desktop().busy.as_deref(), Some("clean up"));
     desk.wait();
     assert_eq!(desk.question().unwrap().2, "The agent wants to delete a.txt");
     let history = requests(&seen)[1].history.clone();
@@ -417,6 +418,6 @@ fn without_a_brain_the_window_says_so() {
     let mut desk = TestDesk::new();
     desk.open("pad");
     desk.ask("pad", "help");
-    assert!(desk.error("pad").unwrap().starts_with("No brain is connected"));
+    assert!(desk.error("pad").unwrap().contains("--brain demo (needs no key) or --brain http"));
     assert_eq!(desk.busy("pad"), None);
 }

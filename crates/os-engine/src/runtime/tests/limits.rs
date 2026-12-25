@@ -22,8 +22,8 @@ fn an_app_that_goes_in_circles_cannot_stop_the_start() {
 
         let mut desk = TestDesk::with_store(Box::new(store));
         assert_eq!(desk.model("one")["text"], "unsaved words");
-        assert!(desk.window("one").find("os.fix").is_none());
-        assert!(desk.window("clock").find("os.fix").is_some(), "the guilty one shows it");
+        assert!(desk.window("one").find("os.dismiss_error").is_none());
+        assert!(desk.window("clock").find("os.dismiss_error").is_some(), "the guilty one shows it");
     }
 }
 
@@ -54,7 +54,7 @@ fn timers_cannot_multiply_without_end() {
         desk.os.tick();
         assert!(desk.os.store().timers_of("clock").unwrap().len() <= MAX_TIMERS);
     }
-    assert!(desk.window("clock").find("os.fix").is_some());
+    assert!(desk.window("clock").find("os.dismiss_error").is_some());
 }
 
 #[test]

@@ -12,6 +12,11 @@ use super::rect::Rect;
 /// ids that apps choose.
 pub const MAGIC_BAR: &str = "os.magic_bar";
 
+/// The window id of the desktop's own magic bar, which is for requests about no window. While it
+/// has the keyboard it is open: in the middle of the screen, above everything. It is not in the
+/// tree, because every screen has its own.
+pub const DESKTOP: &str = "desktop";
+
 /// The widget id of a window's content, when it is too tall for the window and scrolls.
 pub const WINDOW_BODY: &str = "os.body";
 
@@ -30,6 +35,10 @@ pub struct WidgetKey {
 impl WidgetKey {
     pub fn new(window: impl Into<String>, widget: impl Into<String>) -> Self {
         WidgetKey { window: window.into(), widget: widget.into() }
+    }
+
+    pub fn desktop_bar() -> Self {
+        WidgetKey::new(DESKTOP, MAGIC_BAR)
     }
 
     pub fn is(&self, window: &str, widget: &str) -> bool {
@@ -65,6 +74,8 @@ pub struct ViewState {
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
     pub popup_item: Option<usize>,
+    /// A slider that is being moved, and its value for now.
+    pub sliding: Option<(WidgetKey, f64)>,
     /// What is being typed in the magic bar of each window, by window id.
     pub drafts: HashMap<String, String>,
     /// The widget chosen with "point at a widget", outlined in the agent's color.
@@ -76,6 +87,11 @@ pub struct ViewState {
 impl ViewState {
     pub fn is_focused(&self, window: &str, widget: &str) -> bool {
         is_key(&self.focus, window, widget)
+    }
+
+    /// The magic bar of the desktop is open.
+    pub fn is_asking(&self) -> bool {
+        self.is_focused(DESKTOP, MAGIC_BAR)
     }
 
     pub fn is_pressed(&self, window: &str, widget: &str) -> bool {

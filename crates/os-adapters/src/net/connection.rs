@@ -162,7 +162,11 @@ impl Connection<'_> {
         let others = self.hub.people().clone();
         self.version = Some(published.version);
         let desktop = published.desktop.as_ref().clone();
-        self.send(to_text(&NetPacket::Snapshot { version: published.version, desktop })?).await?;
+        self.send(to_text(&NetPacket::Snapshot {
+            version: published.version,
+            desktop: desktop.into(),
+        })?)
+        .await?;
         for (name, window_id) in others {
             if name != self.name && window_id.is_some() {
                 self.send(to_text(&NetPacket::Presence { name, window_id })?).await?;

@@ -77,7 +77,7 @@ pub enum NetPacket {
     /// Viewer to host: do this. The host replaces the actor and checks the role.
     Dispatch { message: Message },
     /// Host to viewer: the whole desktop.
-    Snapshot { version: u64, desktop: Desktop },
+    Snapshot { version: u64, desktop: Box<Desktop> },
     /// Host to viewer: what changed since `version - 1`.
     Patch { version: u64, ops: Vec<PatchOp> },
     /// Both ways: where somebody is looking.

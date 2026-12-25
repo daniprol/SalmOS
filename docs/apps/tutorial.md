@@ -166,10 +166,11 @@ at once. The app looks at the folder first because reading a file that doesn't e
 
 ## 5. Try it without the mouse
 
-The same app works as text, which is handy for tests:
+The same app works as text, which is handy for tests. The two temporary folders keep your real desktop
+and your real `water.txt` out of it:
 
 ```bash
-cargo run -- --headless --data /tmp/water.db \
+cargo run -- --headless --workspace "$(mktemp -d)" --data "$(mktemp -d)/water.db" \
   --run 'open water' --run 'click water drink' --run 'state water'
 ```
 

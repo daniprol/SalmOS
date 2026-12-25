@@ -38,7 +38,7 @@ pub(crate) const MAX_TIMERS: usize = 100;
 /// every start and after `FORGET_EVERY` new ones.
 const KEPT_EVENTS: usize = 2000;
 const FORGET_EVERY: u64 = 500;
-/// How many events system apps such as the inspector can see.
+/// How many events system apps such as the history can see.
 pub(crate) const RECENT_EVENTS: usize = 100;
 
 /// Makes an app from its id and source code.

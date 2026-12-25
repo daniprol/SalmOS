@@ -227,7 +227,7 @@ fn results_come_back_as_documented() {
     desk.run("one", Command::ReadFile { path: "../a.txt".into() });
     let (name, payload) = desk.result("one");
     assert_eq!((name.as_str(), &payload["cmd"]), ("effect_failed", &json!("read_file")));
-    assert!(desk.window("one").find("os.fix").is_some(), "the window shows the error");
+    assert!(desk.window("one").find("os.dismiss_error").is_some(), "the window shows the error");
 }
 
 #[test]

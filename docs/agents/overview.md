@@ -1,7 +1,7 @@
 # Working with the agent
 
 The agent is not a chat window next to your work. It lives in the windows and uses them as you do. You
-need a [model](../get-started/models.md) for it, or the demo with `--brain mock`.
+need a [model](../get-started/models.md) for it, or the demo with `--brain demo`.
 
 ## Ask in any window
 
@@ -16,6 +16,15 @@ The output of a shell command that you allowed is in **SalmOS > History**, on th
 `os.result`.
 
 The agent works on one request at a time. Others wait for their turn.
+
+## Ask on the desktop
+
+A request can also be about no window, such as "make a timer" or "open my notes and the calculator". Press
+++ctrl+shift+k++ to open the magic bar of the desktop. When no window is open, ++ctrl+k++ does the same,
+and so does a click on the quiet line at the bottom of the screen. ++escape++ closes it and keeps what you
+wrote.
+
+![The magic bar of the desktop above three windows, with the text "make a timer"](../images/ask.png)
 
 ## Point at a widget
 

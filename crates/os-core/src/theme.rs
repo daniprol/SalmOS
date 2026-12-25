@@ -8,9 +8,6 @@ use serde::{Deserialize, Serialize};
 pub struct Theme {
     pub id: String,
     pub name: String,
-    /// The year or family, shown next to the name in Settings.
-    #[serde(default)]
-    pub era: String,
     /// How corners, letters and icons are rendered.
     pub look: Look,
     pub colors: Colors,
@@ -210,7 +207,6 @@ impl From<Color> for String {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Colors {
     pub desktop: Color,
-    pub desktop_alt: Color,
     pub desktop_text: Color,
     /// Window and dialog background.
     pub face: Color,

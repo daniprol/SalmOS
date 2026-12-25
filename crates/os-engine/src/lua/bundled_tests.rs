@@ -121,6 +121,35 @@ fn notes_never_loses_or_overwrites_text() {
     assert_eq!(app.state_json()["title"], "");
 }
 
+fn save_label(app: &LuaApp) -> String {
+    match app.view().find("save") {
+        Some(UiNode::Button { label, .. }) => label.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_new_title_makes_a_new_note_only_with_the_button_that_says_so() {
+    let mut app = notes_with_files();
+    let open = json!({ "path": "notes/a.txt", "content": "text" });
+    reply(&mut app, "file_read", open.clone());
+    type_text(&mut app, "title", "plan");
+    assert_eq!(save_label(&app), "Save as new note");
+    assert_eq!(click(&mut app, "new"), [], "a title alone is not a change to a.txt");
+
+    reply(&mut app, "file_read", open.clone());
+    type_text(&mut app, "title", "plan");
+    type_text(&mut app, "body", "more text");
+    assert_eq!(click(&mut app, "new"), [write("notes/a.txt", "more text")]);
+    reply(&mut app, "file_written", json!({ "path": "notes/a.txt" }));
+
+    reply(&mut app, "file_read", open);
+    type_text(&mut app, "title", "plan");
+    assert_eq!(click(&mut app, "save"), [write("notes/plan.txt", "text")]);
+    reply(&mut app, "file_written", json!({ "path": "notes/plan.txt" }));
+    assert_eq!(save_label(&app), "Save");
+}
+
 #[test]
 fn notes_keeps_the_text_when_it_cannot_be_saved() {
     let mut app = notes_with_files();
@@ -262,7 +291,7 @@ fn showcase_shows_every_widget_and_reacts() {
         shown += &serde_json::to_string(&app.view()).unwrap();
     }
     for widget in "window row column split_pane group scroll tabs text icon progress separator \
-         bitmap_box button input checkbox radio select menu list table"
+         bitmap_box button input checkbox slider radio select menu list table"
         .split_whitespace()
     {
         let found = shown.contains(&format!("\"type\":\"{widget}\""));
@@ -274,8 +303,16 @@ fn showcase_shows_every_widget_and_reacts() {
     assert_eq!(app.state_json()["clicks"], 1);
     act(&mut app, "tab", Interaction::Pick(1));
     act(&mut app, "size", Interaction::Pick(2));
+    act(&mut app, "volume", Interaction::Slide(75.0));
+    assert!(matches!(app.view().find("volume"), Some(UiNode::Slider { value: 75.0, .. })));
     act(&mut app, "sound", Interaction::Toggle(false));
     assert!(matches!(app.view().find("size"), Some(UiNode::Radio { selected_index: 2, .. })));
-    act(&mut app, "file", Interaction::Pick(3));
-    assert_eq!(app.state_json()["clicks"], 0, "File > Reset starts again");
+    act(&mut app, "tab", Interaction::Pick(0));
+    click(&mut app, "dialog");
+    click(&mut app, "cancel");
+    assert_eq!(app.state_json()["clicks"], 1);
+    click(&mut app, "dialog");
+    assert!(matches!(app.view(), UiNode::Window { modal: true, .. }));
+    click(&mut app, "reset");
+    assert_eq!(app.state_json()["clicks"], 0);
 }

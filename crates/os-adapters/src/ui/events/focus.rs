@@ -45,12 +45,19 @@ impl Controller {
         if self.view.pointed.take().is_some() {
             return None;
         }
+        if self.view.is_asking() {
+            self.stop_asking();
+            return None;
+        }
         let front = find::front_window(scene.desktop)?;
         if last_ghost(front) == Some("os.accept_ghost") {
             return Some(os_message(front.id()?, "os.dismiss_ghost", json!({})));
         }
-        self.view.focus = None;
-        None
+        let left = self.leave_dialog(scene);
+        if left.is_none() {
+            self.view.focus = None;
+        }
+        left
     }
 
     /// Enter or a click on a widget that does one thing.
@@ -71,6 +78,9 @@ impl Controller {
         let focus = self.view.focus.clone();
         let node = focus.as_ref().and_then(|focus| find::node(scene.desktop, focus));
         let (Some(focus), Some(node)) = (focus, node) else {
+            if key == Key::Enter {
+                return self.press_main_button(scene);
+            }
             self.scroll_window(key, scene);
             return None;
         };
@@ -85,12 +95,14 @@ impl Controller {
             UiNode::Radio { options: choices, selected_index, .. }
             | UiNode::Tabs { labels: choices, selected_index, .. } => {
                 let index = match key {
+                    Key::Enter => return self.press_main_button(scene),
                     Key::Left | Key::Up => selected_index.checked_sub(1)?,
                     Key::Right | Key::Down => selected_index + 1,
                     _ => return None,
                 };
                 (index < choices.len()).then(|| pick(index)).flatten()
             }
+            UiNode::Slider { .. } => self.slider_key(key, &focus, scene),
             UiNode::Select { .. } if matches!(key, Key::Up | Key::Down) => {
                 self.activate(&focus, scene)
             }
@@ -174,6 +186,7 @@ fn can_focus(placed: &Placed) -> bool {
             | UiNode::Checkbox { .. }
             | UiNode::Radio { .. }
             | UiNode::Select { .. }
+            | UiNode::Slider { .. }
             | UiNode::List { .. }
             | UiNode::Table { .. }
             | UiNode::Tabs { .. }

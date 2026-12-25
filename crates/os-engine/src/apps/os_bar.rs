@@ -3,12 +3,13 @@
 //! [`OsBar::menus`] is the only place that knows what is in the menus. The view shows the
 //! labels, and `update` runs the commands of the item that was chosen.
 
+use os_core::ui::ASK_THE_AGENT;
 use os_core::{
     App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, WindowInfo,
 };
 use serde_json::{Value, json};
 
-use super::inspector::{Moment, moments};
+use super::history::{Moment, moments};
 use super::settings::ABOUT;
 use super::widgets::{dim, row, send_to, shorten, window};
 use super::{HISTORY_ID, SETTINGS_ID, patches_only};
@@ -116,6 +117,7 @@ impl OsBar {
     fn salmos_items(&self) -> Vec<Item> {
         vec![
             item("About SalmOS", show(SETTINGS_ID, ABOUT)),
+            item(ASK_THE_AGENT, Vec::new()),
             divider(),
             item("Settings", show(SETTINGS_ID, 0)),
             item("History", show(HISTORY_ID, 0)),

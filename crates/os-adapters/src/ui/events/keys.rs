@@ -1,11 +1,12 @@
 //! Decides where a key goes: to the question, the open menu, a shortcut, a text or a widget.
 
+use os_core::ui::ASK_THE_AGENT;
 use os_core::{Interaction, Message, UiNode};
 use serde_json::json;
 
-use super::{Controller, DESKTOP_ID, Key, Mods, Scene, find, message, os_message};
+use super::{Controller, Key, Mods, Scene, find, message, os_message};
 use crate::ui::layout::{ALLOW, Placed, Popup};
-use crate::ui::view_state::WidgetKey;
+use crate::ui::view_state::{DESKTOP, MAGIC_BAR, WidgetKey};
 
 /// A question ignores answers for this long, so that nobody answers one that they had no time
 /// to see: they were typing, or clicking on what was there before.
@@ -36,7 +37,7 @@ impl Controller {
         message.into_iter().collect()
     }
 
-    /// Characters go to the focused text. Elsewhere only the space bar does something.
+    /// Characters go to the focused text. The space bar also uses the focused widget.
     pub(super) fn text(&mut self, text: &str, scene: Scene) -> Vec<Message> {
         let is_space = text == " ";
         if self.question.is_some() || self.view.open.is_some() {
@@ -50,7 +51,7 @@ impl Controller {
             return messages;
         }
         if !is_space {
-            return Vec::new();
+            return self.stray_text(text, scene);
         }
         if let Some(pointed) = self.view.pointed.clone() {
             self.focus_magic_bar(&pointed.window, scene.desktop);
@@ -64,15 +65,17 @@ impl Controller {
     fn shortcut(&mut self, key: Key, mods: Mods, scene: Scene) -> Option<Vec<Message>> {
         let front = scene.desktop.focused.as_deref();
         let message = match key {
+            Key::Char('z' | 'y') if mods.ctrl && self.undo_draft(scene.desktop) => None,
             Key::Char('z') if mods.ctrl && !mods.shift => {
-                Some(os_message(DESKTOP_ID, "os.undo", json!({})))
+                Some(os_message(DESKTOP, "os.undo", json!({})))
             }
-            Key::Char('z' | 'y') if mods.ctrl => Some(os_message(DESKTOP_ID, "os.redo", json!({}))),
+            Key::Char('z' | 'y') if mods.ctrl => Some(os_message(DESKTOP, "os.redo", json!({}))),
             Key::Char('w') if mods.ctrl => front.map(|id| os_message(id, "os.close", json!({}))),
             Key::Char('k') if mods.ctrl => {
-                if let Some(window) = front {
-                    self.focus_magic_bar(window, scene.desktop);
-                }
+                let in_front = front.map(|window| WidgetKey::new(window, MAGIC_BAR));
+                let in_front = in_front.filter(|bar| find::node(scene.desktop, bar).is_some());
+                let bar = in_front.filter(|_| !mods.shift);
+                self.focus_on(bar.unwrap_or_else(WidgetKey::desktop_bar));
                 None
             }
             Key::F6 => next_window(scene),
@@ -105,7 +108,7 @@ impl Controller {
     pub(super) fn answer(&self, allow: bool, scene: Scene) -> Option<Message> {
         let question = self.question.as_ref().filter(|_| self.can_answer(scene))?;
         let msg_type = if allow { "os.permit" } else { "os.deny" };
-        Some(os_message(DESKTOP_ID, msg_type, json!({ "arg": question.id })))
+        Some(os_message(DESKTOP, msg_type, json!({ "arg": question.id })))
     }
 
     /// Never on a guest's screen, where the question has no id.
@@ -123,6 +126,16 @@ impl Controller {
             self.view.open = Some(first);
             self.view.popup_item = Some(0);
         }
+    }
+
+    /// An item of the open menu or select was chosen.
+    pub(super) fn choose(&mut self, popup: &Popup, index: usize, scene: Scene) -> Option<Message> {
+        let item = popup.items.get(index)?;
+        if popup.owner.window.is_empty() && item.label == ASK_THE_AGENT {
+            self.focus_on(WidgetKey::desktop_bar());
+            return None;
+        }
+        Some(message(scene.desktop, &popup.owner, Interaction::Pick(index)))
     }
 
     fn popup_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
@@ -146,8 +159,7 @@ impl Controller {
             }
             Key::Enter => {
                 self.close_popup();
-                let index = popup.highlighted.filter(|index| *index < popup.items.len())?;
-                return Some(message(scene.desktop, &popup.owner, Interaction::Pick(index)));
+                return self.choose(popup, popup.highlighted?, scene);
             }
             Key::Escape | Key::Tab => self.close_popup(),
             _ => {}

@@ -20,7 +20,7 @@ pub struct Press {
     at: (i32, i32),
     /// The mouse moved far enough to be dragging something.
     moved: bool,
-    grab: Grab,
+    pub grab: Grab,
 }
 
 /// What the mouse button is holding.
@@ -43,6 +43,7 @@ pub enum Grab {
         key: WidgetKey,
         offset: i32,
     },
+    Slider(WidgetKey),
     /// Selecting text in the focused input.
     Text(WidgetKey),
     Menu {
@@ -89,6 +90,9 @@ impl Controller {
             self.view.focus = None;
             return Vec::new();
         };
+        if self.view.is_asking() && find::key_of(&hit) != Some(&WidgetKey::desktop_bar()) {
+            self.stop_asking();
+        }
         let mut messages = bring_to_front(&hit, scene);
         messages.extend(self.press_on(hit, is_double, mods, scene));
         messages
@@ -125,6 +129,11 @@ impl Controller {
             }
             Hit::Input { key, position } => {
                 self.press_in_text(key, position, is_double, mods, scene);
+            }
+            Hit::Slider(key) => {
+                self.view.focus = Some(key.clone());
+                self.slide_to_mouse(&key, scene);
+                self.hold(Grab::Slider(key));
             }
             Hit::ScrollBar { key, part } => self.press_scroll_bar(key, part, scene),
             Hit::TitleButton { .. } => self.hold(Grab::TitleButton(hit)),
@@ -165,6 +174,7 @@ impl Controller {
                     self.scroll_to(key, area.offset_for_thumb(y - offset), scene);
                 }
             }
+            Some((Grab::Slider(key), ..)) => self.slide_to_mouse(&key, scene),
             Some((Grab::Text(key), _, true)) => {
                 let placed = find::placed(scene.layout, &key);
                 if let Some(Parts::TextArea(area)) = placed.map(|placed| &placed.parts) {
@@ -194,6 +204,10 @@ impl Controller {
                 self.answer(allow, scene)
             }
             Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
+            Grab::Slider(key) => {
+                self.slide_to_mouse(&key, scene);
+                self.let_slider_go(&key, scene)
+            }
             Grab::Menu { just_opened } => {
                 // A popup can open right under the mouse. That is not a choice yet.
                 if just_opened && !press.moved {
@@ -208,9 +222,9 @@ impl Controller {
 
     fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
         match hit {
-            Some(Hit::PopupItem { owner, index }) => {
+            Some(Hit::PopupItem { index, .. }) => {
                 self.close_popup();
-                Some(message(scene.desktop, &owner, Interaction::Pick(index)))
+                self.choose(scene.layout.popup.as_ref()?, index, scene)
             }
             // On the menu itself or on a dividing line.
             Some(Hit::Opener(_) | Hit::Blocked) => None,

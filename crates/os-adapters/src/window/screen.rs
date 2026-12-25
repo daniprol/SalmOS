@@ -76,15 +76,13 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let monitor =
             event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next());
         let monitor = monitor.map(|monitor| monitor.size()).filter(|size| size.width > 0);
-        let scale = pixels::choose_scale(self.options.scale, monitor.map(Into::into));
-        let mut size = PhysicalSize::new(self.options.width * scale, self.options.height * scale);
-        if let Some(monitor) = monitor {
-            size.width = size.width.min(monitor.width);
-            size.height = size.height.min(monitor.height);
-        }
+        let monitor = monitor.map(Into::into);
+        let scale = pixels::choose_scale(self.options.scale, monitor);
+        let least = (self.options.width, self.options.height);
+        let (width, height) = pixels::window_size(least, scale, monitor);
         let attributes = Window::default_attributes()
             .with_title(&self.options.title)
-            .with_inner_size(size)
+            .with_inner_size(PhysicalSize::new(width, height))
             .with_min_inner_size(PhysicalSize::new(240 * scale, 160 * scale));
         let window = Rc::new(event_loop.create_window(attributes).map_err(screen_error)?);
         window.set_ime_allowed(true);

@@ -153,7 +153,7 @@ fn publishing_sends_a_patch_only_when_something_changed() {
         });
         packet.unwrap()
     };
-    assert_eq!(next(), NetPacket::Snapshot { version: 1, desktop: desktop("one") });
+    assert_eq!(next(), NetPacket::Snapshot { version: 1, desktop: desktop("one").into() });
     host.server.publish(&desktop("one")).unwrap();
     host.server.publish(&desktop("two")).unwrap();
     let path = "/windows/0/children/0/content".into();
@@ -313,7 +313,7 @@ fn a_missed_patch_leads_to_a_new_snapshot() {
         NetPacket::Patch { version, ops: vec![PatchOp::Set { path, value: json!(text) }] }
     };
 
-    host_end.send(&NetPacket::Snapshot { version: 1, desktop: desktop("one") }).unwrap();
+    host_end.send(&NetPacket::Snapshot { version: 1, desktop: desktop("one").into() }).unwrap();
     host_end.send(&patch(1, "old news")).unwrap();
     host_end.send(&patch(2, "two")).unwrap();
     assert!(remote.poll().unwrap());
@@ -326,7 +326,7 @@ fn a_missed_patch_leads_to_a_new_snapshot() {
     assert_eq!(host_end.try_recv().unwrap(), Some(NetPacket::Subscribe));
     assert_eq!(host_end.try_recv().unwrap(), None);
 
-    host_end.send(&NetPacket::Snapshot { version: 5, desktop: desktop("five") }).unwrap();
+    host_end.send(&NetPacket::Snapshot { version: 5, desktop: desktop("five").into() }).unwrap();
     assert!(remote.poll().unwrap());
     assert_eq!(remote.desktop(), &desktop("five"));
 

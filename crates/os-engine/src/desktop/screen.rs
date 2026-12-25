@@ -19,6 +19,7 @@ impl Runtime {
     /// The whole screen as it is now.
     pub fn desktop(&mut self) -> Desktop {
         self.observe();
+        let has_agent = self.has_agent();
         let icons = self.registry.infos().into_iter().map(|app| UiNode::Icon {
             id: format!("os.open:{}", app.id),
             name: app.icon,
@@ -28,9 +29,15 @@ impl Runtime {
             theme: self.theme.clone(),
             bar: self.bar_view(),
             icons: icons.collect(),
-            windows: self.windows.iter().filter(|w| !w.minimized).map(window_view).collect(),
+            windows: self
+                .windows
+                .iter()
+                .filter(|w| !w.minimized)
+                .map(|w| window_view(w, has_agent))
+                .collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
             permission: self.questions.front().map(|question| question.view(&self.windows)),
+            busy: self.desktop_task(),
         }
     }
 
@@ -146,8 +153,8 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
 }
 
 /// An app's view in its place on the screen, with the parts that the OS adds at the end: the
-/// error, the agent's hint and the magic bar.
-fn window_view(window: &Window) -> UiNode {
+/// error, the agent's hint and the magic bar. Only an agent can fix an error.
+fn window_view(window: &Window, has_agent: bool) -> UiNode {
     let view = window.app.view();
     let (title, modal, mut children) =
         match check_view(&view, &window.id, &window.app.capabilities(), window.runs_agent_code()) {
@@ -164,7 +171,9 @@ fn window_view(window: &Window) -> UiNode {
     let mut offers = Vec::new();
     if let Some(error) = &window.error {
         children.push(error_text(first_line(error)));
-        offers.push(button("os.fix", "Fix", ButtonKind::Fix));
+        if has_agent {
+            offers.push(button("os.fix", "Fix", ButtonKind::Fix));
+        }
         offers.push(button("os.dismiss_error", "Dismiss", ButtonKind::Normal));
     }
     if let Some(hint) = &window.hint {

@@ -43,6 +43,7 @@ pub enum Hit {
         key: WidgetKey,
         index: usize,
     },
+    Slider(WidgetKey),
     /// An input or a magic bar, and the caret position closest to the mouse.
     Input {
         key: WidgetKey,
@@ -117,7 +118,9 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
 /// for the mouse.
 pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
     view.hovered = match hit {
-        Some(Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key)) => Some(key.clone()),
+        Some(Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key)) => {
+            Some(key.clone())
+        }
         Some(Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. }) => {
             Some(key.clone())
         }
@@ -162,6 +165,9 @@ pub fn widget_at(layout: &ScreenLayout, x: i32, y: i32) -> Option<WidgetKey> {
 fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l [Placed<'a>]> {
     if !layout.permission.is_empty() {
         return Some(&layout.permission);
+    }
+    if layout.asking.iter().any(|bar| bar.rect.contains(x, y)) {
+        return Some(&layout.asking);
     }
     if layout.bar.first().is_some_and(|bar| bar.rect.contains(x, y)) {
         return Some(&layout.bar);
@@ -221,6 +227,7 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         (UiNode::Checkbox { checked, .. }, _) => {
             Some(Hit::Checkbox { key: key(placed), checked: *checked })
         }
+        (UiNode::Slider { .. }, _) => Some(Hit::Slider(key(placed))),
         (_, Parts::TextArea(text)) => {
             Some(Hit::Input { key: key(placed), position: text.position_at(x, y) })
         }

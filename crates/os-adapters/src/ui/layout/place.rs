@@ -13,13 +13,14 @@ use super::size::{
     bar_height, gap_or_default, group_top, is_menu_bar, is_tall, is_wide, key_face, magic_bar_pad,
     natural_size, tab_page, text_lines,
 };
+use super::slider::{SliderPart, SliderRange};
 use super::text_area::TextArea;
 use super::window::{WindowPart, content_top, split_content};
 use super::{Parts, Placed, Surface};
 use crate::ui::font::{LETTER, text_width};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
-use crate::ui::view_state::{MAGIC_BAR, SCROLL_END, ViewState, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{DESKTOP, MAGIC_BAR, SCROLL_END, ViewState, WINDOW_BODY, WidgetKey};
 
 /// What the widgets inside a container have in common.
 #[derive(Clone, Copy)]
@@ -126,8 +127,13 @@ impl<'a, 'v> Placer<'a, 'v> {
                     TextArea::single_line(value, rect, rect.inset(2), caret, theme)
                 })
             }
+            UiNode::Slider { id, value, min, max, step } => {
+                let range = SliderRange { min: *min, max: *max, step: *step };
+                let sliding = view.sliding.as_ref().filter(|(key, _)| key.is(window, id));
+                Parts::Slider(SliderPart::new(rect, sliding.map_or(*value, |it| it.1), range))
+            }
             UiNode::MagicBar { value, busy, .. } => {
-                let (field, key) = magic_bar_boxes(rect, theme, *busy);
+                let (field, key) = magic_bar_boxes(rect, theme, magic_bar_key(window, *busy, view));
                 let left = field.x + 2;
                 let text_view = Rect::new(left, field.y, key.x - 3 - left, field.h);
                 let draft = view.drafts.get(window).unwrap_or(value);
@@ -276,18 +282,24 @@ impl<'a, 'v> Placer<'a, 'v> {
 }
 
 /// The word on the key at the end of the magic bar.
-pub fn magic_bar_key(busy: bool) -> &'static str {
-    if busy { "Working" } else { "Enter" }
+pub fn magic_bar_key(window: &str, busy: bool, view: &ViewState) -> &'static str {
+    match window {
+        _ if busy => "Working",
+        DESKTOP if view.is_asking() => "Enter",
+        DESKTOP if cfg!(target_os = "macos") => "Cmd+Shift+K",
+        DESKTOP => "Ctrl+Shift+K",
+        _ => "Enter",
+    }
 }
 
 /// The input of a magic bar, and the key at its end.
-pub fn magic_bar_boxes(bar: Rect, theme: &Theme, busy: bool) -> (Rect, Rect) {
+pub fn magic_bar_boxes(bar: Rect, theme: &Theme, key: &str) -> (Rect, Rect) {
     let pad = magic_bar_pad(theme);
     let left = bar.x + pad + 16;
     let field_w = bar.right() - 4 - pad / 3 - left;
     let field = Rect::new(left, bar.y + 5 + pad / 2, field_w, bar.h - 7 - pad);
     let (space, key_h) = if is_smooth(theme) { (6, 12) } else { (7, 10) };
-    let key_w = text_width(key_face(theme), magic_bar_key(busy)) + space;
+    let key_w = text_width(key_face(theme), key) + space;
     let key_y = field.y + centered(field.h, key_h);
     (field, Rect::new(field.right() - 3 - key_w, key_y, key_w, key_h))
 }

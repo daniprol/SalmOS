@@ -22,6 +22,7 @@ You get one request at a time, with the live state of one window (or of the whol
 | button | `{}` |
 | input | `{ "value": "new text" }`, with `"submit": true` to press Enter |
 | checkbox | `{ "checked": true }` |
+| slider | `{ "value": 40 }` |
 | list, table, menu, select, radio, tabs | `{ "index": 0 }`, with `"open": true` for a double click |
 
 Positions in payloads and in the JSON that you read count from 0. An id such as `remove:3` is the message `remove` with `{ "arg": "3" }`.

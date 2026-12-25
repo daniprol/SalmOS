@@ -5,8 +5,9 @@ use std::borrow::Cow;
 
 use os_core::{Desktop, UiNode};
 
+use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
-use crate::ui::view_state::WidgetKey;
+use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The permission question on the screen.
 pub struct Question {
@@ -31,6 +32,7 @@ impl Controller {
         self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_dropped_window(desktop, now_ms);
+        self.follow_slider(desktop, now_ms);
         self.with_typed_text(desktop, now_ms)
     }
 
@@ -56,10 +58,11 @@ impl Controller {
         self.close_popup();
     }
 
-    /// A window that comes to the front gets the keyboard, in its first input. Not when the person
-    /// is pointing at something in it: then the space bar leads to the magic bar.
+    /// A window that comes to the front gets the keyboard, where a person most likely wants to
+    /// write: in the first empty input, at the start of the text editor, or in the first input. Not
+    /// when the person is pointing at something in it: then the space bar leads to the magic bar.
     fn follow_front_window(&mut self, desktop: &Desktop) {
-        if self.question.is_some() || self.front == desktop.focused {
+        if self.question.is_some() || self.view.is_asking() || self.front == desktop.focused {
             return;
         }
         self.front = desktop.focused.clone();
@@ -69,10 +72,11 @@ impl Controller {
         if is_in_use(&self.view.focus) || is_in_use(&self.view.pointed) {
             return;
         }
-        match find::first_input(window) {
-            Some(input) => self.focus_on(WidgetKey::new(id, input)),
-            None => self.view.focus = None,
-        }
+        let empty = find::input_where(window, &|value, _| value.is_empty());
+        let editor = || find::input_where(window, &|_, rows| rows > 1);
+        let input = empty.or_else(editor).or_else(|| find::input_where(window, &|_, _| true));
+        self.view.focus = input.map(|input| WidgetKey::new(id, input));
+        self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
     }
 
     fn forget_what_is_gone(&mut self, desktop: &Desktop, now_ms: u64) {
@@ -85,14 +89,20 @@ impl Controller {
             &mut view.open,
             &mut view.pointed,
         ] {
-            key.take_if(|key| question != Some(&key.window) && find::node(desktop, key).is_none());
+            key.take_if(|key| {
+                question != Some(&key.window)
+                    && *key != WidgetKey::desktop_bar()
+                    && find::node(desktop, key).is_none()
+            });
         }
         // A window that was just minimized may still be in the desktop for a moment.
         self.minimized.retain(|id, since_ms| {
             find::window(desktop, id).is_none() || now_ms < *since_ms + PATIENCE_MS
         });
         let is_open = |id: &str| {
-            id.is_empty() || find::window(desktop, id).is_some() || self.minimized.contains_key(id)
+            ["", DESKTOP].contains(&id)
+                || find::window(desktop, id).is_some()
+                || self.minimized.contains_key(id)
         };
         view.drafts.retain(|window, _| is_open(window));
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));

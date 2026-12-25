@@ -12,7 +12,7 @@ use serde_json::json;
 use super::text::TextEdit;
 use super::{Controller, Key, Mods, PATIENCE_MS, Scene, find, message, os_message};
 use crate::ui::layout::{Parts, TextArea};
-use crate::ui::view_state::{Caret, MAGIC_BAR, WidgetKey};
+use crate::ui::view_state::{Caret, DESKTOP, MAGIC_BAR, WidgetKey};
 
 /// The text of an input that is ahead of the desktop.
 pub struct Typed {
@@ -84,6 +84,14 @@ impl Controller {
     /// Where typing goes now. `None` when something else than a text has the focus.
     pub(super) fn focused_field(&self, desktop: &Desktop) -> Option<Field> {
         let key = self.view.focus.clone()?;
+        if key == WidgetKey::desktop_bar() {
+            let text = self.view.drafts.get(DESKTOP).cloned().unwrap_or_default();
+            return Some(Field {
+                key,
+                text,
+                kind: FieldKind::MagicBar { busy: desktop.busy.is_some() },
+            });
+        }
         let (text, kind) = match find::node(desktop, &key)? {
             UiNode::MagicBar { busy, .. } => {
                 let draft = self.view.drafts.get(&key.window).cloned();
@@ -163,6 +171,27 @@ impl Controller {
         self.view.caret = edit.caret();
     }
 
+    /// Undo in a magic bar is about the request in it, not about the desktop: it clears the draft,
+    /// and once more brings it back. Returns false when there is no draft to clear or bring back.
+    pub(super) fn undo_draft(&mut self, desktop: &Desktop) -> bool {
+        let Some(Field { key, text, kind: FieldKind::MagicBar { .. } }) =
+            self.focused_field(desktop)
+        else {
+            return false;
+        };
+        let after = if text.is_empty() {
+            let cleared = self.cleared_draft.take_if(|(window, _)| *window == key.window);
+            let Some((_, draft)) = cleared else { return false };
+            draft
+        } else {
+            self.cleared_draft = Some((key.window.clone(), text));
+            String::new()
+        };
+        self.view.drafts.insert(key.window, after);
+        self.view.caret = caret_at_end();
+        true
+    }
+
     fn copy(&mut self, edit: &TextEdit) {
         if !edit.selection().is_empty() {
             self.clipboard = edit.selected_text();
@@ -179,6 +208,7 @@ impl Controller {
         }
         if let FieldKind::MagicBar { .. } = field.kind {
             self.view.drafts.insert(field.key.window, text);
+            self.cleared_draft = None;
             return Vec::new();
         }
         let key = field.key;
@@ -212,7 +242,11 @@ impl Controller {
                     payload["target"] = target.widget.into();
                 }
                 self.view.drafts.remove(window);
+                self.cleared_draft = None;
                 self.view.caret = Caret::default();
+                if window == DESKTOP {
+                    self.stop_asking();
+                }
                 vec![os_message(window, "os.ask", payload)]
             }
             _ => {

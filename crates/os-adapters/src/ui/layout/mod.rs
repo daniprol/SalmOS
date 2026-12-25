@@ -3,7 +3,7 @@
 //! - [`size`]: how large a widget wants to be.
 //! - [`place`]: gives every widget its box.
 //! - [`window`]: the title bar and the content of a window.
-//! - [`rows`], [`text_area`], [`scroll`], [`popup`]: the clickable parts inside widgets.
+//! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
 //! - [`screen`]: the whole desktop.
 
 mod fit;
@@ -13,6 +13,7 @@ pub mod rows;
 mod screen;
 pub mod scroll;
 mod size;
+pub mod slider;
 pub mod text_area;
 pub mod window;
 
@@ -27,6 +28,7 @@ pub use rows::RowsPart;
 pub use screen::{ALLOW, DENY, PERMISSION_DETAIL, ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use size::{bar_height, key_face, line_height, tab_height, tab_key_width, text_look};
+pub use slider::SliderPart;
 pub use text_area::TextArea;
 pub use window::{TitleButton, WindowPart};
 
@@ -72,6 +74,7 @@ pub enum Parts {
     Options(Vec<Rect>),
     /// `Input` and `MagicBar`.
     TextArea(TextArea),
+    Slider(SliderPart),
     /// The dividing line of a `SplitPane`.
     Divider(Rect),
 }

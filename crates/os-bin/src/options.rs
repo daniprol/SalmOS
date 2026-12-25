@@ -8,7 +8,7 @@ use clap::{CommandFactory, Parser};
 const EXAMPLES: &str = "\
 Examples:
   salmos                                    Open the desktop
-  salmos --brain mock                       Try the agent without a language model
+  salmos --brain demo                       Try the agent without a language model
   salmos --brain http                       Use Claude, or your own model (see below)
   salmos --server 0.0.0.0:7070              Share the desktop. Prints two links
   salmos --connect 'ws://host:7070/?token=...'
@@ -47,7 +47,7 @@ pub struct Options {
     #[arg(long, value_name = "COMMAND")]
     pub run: Vec<String>,
 
-    /// The AI: none, mock (a small demo), http, stdio or replay:<PATH>
+    /// The AI: none, demo (knows a few requests), http, stdio or replay:<PATH>
     #[arg(long, value_name = "BRAIN", default_value = "none", value_parser = parse_brain)]
     pub brain: BrainChoice,
 
@@ -108,7 +108,7 @@ pub struct Options {
 #[derive(Debug, Clone, PartialEq)]
 pub enum BrainChoice {
     None,
-    Mock,
+    Demo,
     Stdio,
     Http,
     Replay(PathBuf),
@@ -145,12 +145,12 @@ impl Options {
 fn parse_brain(text: &str) -> Result<BrainChoice, String> {
     match text {
         "none" => Ok(BrainChoice::None),
-        "mock" => Ok(BrainChoice::Mock),
+        "demo" | "mock" => Ok(BrainChoice::Demo),
         "stdio" => Ok(BrainChoice::Stdio),
         "http" => Ok(BrainChoice::Http),
         _ => match text.strip_prefix("replay:") {
             Some(path) if !path.is_empty() => Ok(BrainChoice::Replay(path.into())),
-            _ => Err("choose none, mock, stdio, http or replay:<PATH>".into()),
+            _ => Err("choose none, demo, stdio, http or replay:<PATH>".into()),
         },
     }
 }
@@ -177,8 +177,8 @@ mod tests {
             (vec!["--brain", "stdio"], "--brain stdio needs --headless"),
             (vec!["--headless", "--allow-permit"], "only for --brain stdio"),
             (vec!["--record-brain", "a.jsonl"], "needs a --brain"),
-            (vec!["--brain", "gpt"], "choose none, mock"),
-            (vec!["--brain", "replay:"], "choose none, mock"),
+            (vec!["--brain", "gpt"], "choose none, demo"),
+            (vec!["--brain", "replay:"], "choose none, demo"),
         ] {
             let problem = problem(&flags).unwrap_or_default();
             assert!(problem.contains(reason), "{flags:?}: {problem}");
@@ -186,11 +186,17 @@ mod tests {
     }
 
     #[test]
+    fn the_demo_brain_has_two_names() {
+        assert_eq!(parse_brain("demo"), Ok(BrainChoice::Demo));
+        assert_eq!(parse_brain("mock"), parse_brain("demo"));
+    }
+
+    #[test]
     #[cfg(feature = "gui")]
     fn a_viewer_has_no_desktop_of_its_own() {
         let link = "ws://localhost:1/?token=x";
         assert_eq!(problem(&["--connect", link, "--name", "ana", "--theme", "win95"]), None);
-        assert!(problem(&["--connect", link, "--brain", "mock"]).is_some());
+        assert!(problem(&["--connect", link, "--brain", "demo"]).is_some());
         assert!(problem(&["--connect", link, "--headless"]).is_some());
         assert!(problem(&["--name", "ana"]).is_some());
     }

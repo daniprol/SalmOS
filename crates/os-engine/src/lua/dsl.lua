@@ -112,6 +112,8 @@ define_widget("Input", "input", { "id", "value" }, { id = text },
   { value = text, placeholder = text, rows = position })
 define_widget("Checkbox", "checkbox", { "id", "label" }, { id = text, label = text },
   { checked = flag })
+define_widget("Slider", "slider", { "id", "value" }, { id = text, value = number },
+  { min = number, max = number, step = number }) -- 0, 100 and 1 without them
 define_widget("Radio", "radio", { "id", "options" }, { id = text, options = texts },
   { selected_index = position })
 define_widget("Select", "select", { "id", "options" }, { id = text, options = texts },

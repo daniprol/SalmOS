@@ -94,6 +94,13 @@ fn nasty_desktop() -> Desktop {
         modal: true,
         children: vec![
             UiNode::Progress { value: f32::NAN, max: f32::INFINITY },
+            UiNode::Slider {
+                id: "nan".into(),
+                value: f64::NAN,
+                min: f64::NAN,
+                max: f64::INFINITY,
+                step: 0.0,
+            },
             UiNode::SplitPane {
                 ratio: f32::NAN,
                 left: Box::new(UiNode::Separator),

@@ -21,7 +21,7 @@ use crate::jobs::JobResult;
 use crate::question::refusal;
 use crate::runtime::Runtime;
 
-const NO_BRAIN: &str = "No brain is connected. Start SalmOS with --brain to get help from an agent";
+const NO_BRAIN: &str = "No agent is connected. Restart SalmOS with --brain demo (needs no key) or --brain http (Claude, or a model of your own)";
 const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
 /// How often the brain is asked for one task.
 const MAX_TURNS: usize = 12;
@@ -261,11 +261,24 @@ impl Runtime {
         self.harness.noticed.take_if(|(_, event)| event.message.window_id == window_id);
     }
 
+    /// Whether anybody answers when a person asks.
+    pub(crate) fn has_agent(&self) -> bool {
+        self.harness.brain.is_some()
+    }
+
+    /// The request about the whole desktop that the agent works on.
+    pub(crate) fn desktop_task(&self) -> Option<String> {
+        let mut tasks = self.harness.tasks.iter();
+        let task = tasks.find(|task| task.prompt.window_id == DESKTOP_ID)?;
+        Some(task.prompt.prompt.clone())
+    }
+
     /// Updates the magic bar, and what a restart has to know.
     fn tasks_changed(&mut self, window_id: &str) {
         let next = self.harness.tasks.iter().find(|task| task.prompt.window_id == window_id);
         let prompt = next.map(|task| task.prompt.prompt.clone());
         self.set_busy(window_id, prompt);
+        self.version += 1;
         if let Err(error) = self.save_tasks() {
             self.show_error(window_id, error.to_string());
         }

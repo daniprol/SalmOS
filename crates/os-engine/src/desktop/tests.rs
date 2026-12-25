@@ -151,7 +151,7 @@ fn errors_hints_and_the_magic_bar_come_after_the_app() {
     assert_eq!(children[1]["content"], "it broke…", "only the first line");
     let offers = children[2]["children"].as_array().unwrap();
     let offers: Vec<_> = offers.iter().map(|offer| offer["id"].as_str().unwrap()).collect();
-    assert_eq!(offers, ["os.fix", "os.dismiss_error", "os.accept_ghost"]);
+    assert_eq!(offers, ["os.dismiss_error", "os.accept_ghost"], "nobody is there to fix it");
     assert_eq!(children[3]["value"], "make it blue");
 
     desk.open("dialog");
@@ -186,7 +186,7 @@ fn the_magic_bar_and_the_fix_button_reach_the_agent() {
     desk.person("one", "os.ask", ask);
     desk.os.set_error("one", Some("it broke".into()));
     desk.person("one", "os.fix", json!({}));
-    assert!(desk.window("one").find("os.fix").is_none());
+    assert!(desk.window("one").find("os.dismiss_error").is_none());
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
     let requests = &seen.lock().unwrap().requests;
     assert_eq!(requests[0].prompt, "add a clock");

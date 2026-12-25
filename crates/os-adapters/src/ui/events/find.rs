@@ -5,7 +5,7 @@ use os_core::{Desktop, UiNode};
 
 use crate::ui::hit::Hit;
 use crate::ui::layout::{Parts, Placed, ScreenLayout};
-use crate::ui::view_state::{MAGIC_BAR, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{DESKTOP, MAGIC_BAR, WINDOW_BODY, WidgetKey};
 
 pub fn window<'d>(desktop: &'d Desktop, id: &str) -> Option<&'d UiNode> {
     desktop.windows.iter().find(|window| window.id() == Some(id))
@@ -59,18 +59,18 @@ pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String>
     }
 }
 
-/// The first input in a window, where typing goes when the window comes to the front.
-pub fn first_input(node: &UiNode) -> Option<&str> {
+/// The first input whose value and number of rows are right.
+pub fn input_where<'n>(node: &'n UiNode, is_right: &dyn Fn(&str, u16) -> bool) -> Option<&'n str> {
     match node {
-        UiNode::Input { id, .. } => Some(id),
-        _ => node.children().into_iter().find_map(first_input),
+        UiNode::Input { id, value, rows, .. } if is_right(value, *rows) => Some(id),
+        _ => node.children().into_iter().find_map(|child| input_where(child, is_right)),
     }
 }
 
 /// The widget that was hit, if it was one.
 pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
     match hit {
-        Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) => Some(key),
+        Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key) => Some(key),
         Hit::Checkbox { key, .. } | Hit::Item { key, .. } | Hit::Input { key, .. } => Some(key),
         _ => None,
     }
@@ -84,7 +84,9 @@ pub fn window_of(hit: &Hit) -> Option<&str> {
         | Hit::ResizeCorner { window }
         | Hit::Window { window } => Some(window),
         Hit::ScrollBar { key, .. } => Some(&key.window),
-        _ => key_of(hit).map(|key| key.window.as_str()).filter(|window| !window.is_empty()),
+        _ => key_of(hit)
+            .map(|key| key.window.as_str())
+            .filter(|window| !window.is_empty() && *window != DESKTOP),
     }
 }
 

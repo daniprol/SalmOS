@@ -2,7 +2,7 @@
 
 use os_core::Theme;
 use os_core::UiNode;
-use os_core::theme::Bevel;
+use os_core::theme::{Bevel, Color};
 
 use super::shapes::raised;
 use crate::ui::canvas::Canvas;
@@ -14,6 +14,7 @@ use crate::ui::themes::is_smooth;
 
 /// The items of an open menu or select.
 pub fn popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
+    floating_box(canvas, theme, popup.rect, theme.colors.frame);
     if is_smooth(theme) {
         smooth_popup(canvas, theme, popup);
     } else {
@@ -21,11 +22,26 @@ pub fn popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
     }
 }
 
-fn pixel_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
+/// The ground of something that floats above the desktop. Smooth themes have a `line` around it.
+pub fn floating_box(canvas: &mut Canvas, theme: &Theme, rect: Rect, line: Color) {
     let colors = &theme.colors;
-    let rect = popup.rect;
+    let shadow = Rect { x: rect.x + 2, y: rect.y + 2, ..rect };
+    if is_smooth(theme) {
+        let radius = theme.window_radius.min(8);
+        canvas.soft_shadow(rect, i32::from(radius), colors.dark, theme.soft_shadow);
+        if theme.shadow > 0 {
+            canvas.round(shadow, radius.into(), colors.dark);
+        }
+        // More solid than windows, because it has to be read at a glance.
+        let glass = theme.glass.saturating_add(20).min(100);
+        let radius = f32::from(radius);
+        canvas.fill_round(rect, radius, Fill { glass, ..Fill::solid(colors.menu) });
+        let width = canvas.hair(f32::from(theme.line.max(1)));
+        canvas.ring(rect, radius, width, line, 1.0);
+        return;
+    }
     if theme.shadow > 0 || theme.bevel == Bevel::Flat {
-        canvas.rect(Rect { x: rect.x + 2, y: rect.y + 2, ..rect }, colors.dark);
+        canvas.rect(shadow, colors.dark);
     }
     if theme.bevel == Bevel::Drop {
         canvas.rect(rect, colors.menu);
@@ -33,6 +49,10 @@ fn pixel_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
     } else {
         raised(canvas, theme, rect, colors.menu, false, 0);
     }
+}
+
+fn pixel_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
+    let colors = &theme.colors;
     for (index, item) in popup.items.iter().enumerate() {
         let Rect { x, y, w, h } = item.rect;
         if item.is_divider() {
@@ -51,18 +71,6 @@ fn pixel_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
 
 fn smooth_popup(canvas: &mut Canvas, theme: &Theme, popup: &Popup) {
     let colors = &theme.colors;
-    let rect = popup.rect;
-    let radius = theme.window_radius.min(8);
-    canvas.soft_shadow(rect, i32::from(radius), colors.dark, theme.soft_shadow);
-    if theme.shadow > 0 {
-        canvas.round(Rect { x: rect.x + 2, y: rect.y + 2, ..rect }, radius.into(), colors.dark);
-    }
-    // More solid than windows, because the items have to be read at a glance.
-    let glass = theme.glass.saturating_add(20).min(100);
-    let radius = f32::from(radius);
-    canvas.fill_round(rect, radius, Fill { glass, ..Fill::solid(colors.menu) });
-    let line = canvas.hair(f32::from(theme.line.max(1)));
-    canvas.ring(rect, radius, line, colors.frame, 1.0);
     for (index, item) in popup.items.iter().enumerate() {
         let Rect { x, y, w, h } = item.rect;
         if item.is_divider() {

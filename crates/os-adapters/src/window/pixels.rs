@@ -13,6 +13,17 @@ pub fn choose_scale(wanted: Option<u32>, monitor: Option<(u32, u32)>) -> u32 {
     wanted.unwrap_or_else(suitable).clamp(1, MAX_SCALE)
 }
 
+/// How large the window opens, in real pixels: most of the monitor, but not less than `least`,
+/// which is in logical pixels. No logical pixel at the edge is cut off.
+pub fn window_size(least: (u32, u32), scale: u32, monitor: Option<(u32, u32)>) -> (u32, u32) {
+    let length = |least: u32, monitor: Option<u32>| {
+        let least = least * scale;
+        let length = monitor.map_or(least, |monitor| (monitor / 5 * 4).max(least).min(monitor));
+        (length / scale).max(1) * scale
+    };
+    (length(least.0, monitor.map(|it| it.0)), length(least.1, monitor.map(|it| it.1)))
+}
+
 /// Copies the canvas to the screen. `target` has rows of `width` real pixels. When the window is
 /// not a whole number of logical pixels large, the canvas is a little larger, and what does not
 /// fit is cut off.
@@ -38,6 +49,17 @@ mod tests {
         assert_eq!(choose_scale(None, None), 2);
         assert_eq!(choose_scale(Some(3), Some((1920, 1080))), 3);
         assert_eq!(choose_scale(Some(0), None), 1);
+    }
+
+    #[test]
+    fn the_window_opens_on_most_of_the_screen() {
+        let size = |scale, monitor| window_size((640, 400), scale, Some(monitor));
+        assert_eq!(size(1, (1280, 800)), (1024, 640));
+        assert_eq!(size(2, (1920, 1080)), (1536, 864));
+        assert_eq!(size(4, (3840, 2160)), (3072, 1728));
+        assert_eq!(size(1, (700, 420)), (640, 400), "at least this much");
+        assert_eq!(size(3, (1280, 800)), (1278, 798), "never larger than the screen");
+        assert_eq!(window_size((640, 400), 2, None), (1280, 800));
     }
 
     #[test]

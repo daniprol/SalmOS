@@ -35,6 +35,7 @@ pub use os_core::Rect;
 use os_core::{Actor, App, Message, OsError};
 use serde_json::Value;
 
+use crate::apps::SETTINGS_ID;
 use crate::effects::files_changed;
 use crate::harness::AgentPrompt;
 use crate::permissions::{HINT_NAME, may_send};
@@ -79,8 +80,14 @@ impl Runtime {
         self.change_window(window_id, |window| window.error = error);
     }
 
-    /// Shows an error on the front window when its own window is gone.
+    /// Shows an error on the front window when its own window is gone. An empty desktop has no
+    /// place for words, so Settings opens to say it.
     pub(crate) fn show_error(&mut self, window_id: &str, error: String) {
+        if self.windows.front().is_none()
+            && let Ok(settings) = self.registry.open(SETTINGS_ID)
+        {
+            self.open_window(SETTINGS_ID, settings, None);
+        }
         let front = self.windows.front().map(|window| window.id.clone()).unwrap_or_default();
         let is_open = self.windows.get(window_id).is_some();
         self.set_error(if is_open { window_id } else { &front }, Some(error));

@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use os_core::{ButtonKind, Desktop, Interaction, Message, Renderer, TextStyle, UiNode, WindowInfo};
+use os_core::{Desktop, Interaction, Message, Renderer, TextStyle, UiNode, WindowInfo};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
 use serde_json::{Value, json};
 
@@ -24,6 +24,7 @@ Use. <window> is an id from `tree`, `os_bar` for the menu bar or `desktop` for t
   type <window> <widget> <text>      replace the text of an input. \\n starts a new line
   submit <window> <widget> <text>    type into an input and press Enter
   toggle <window> <widget>           switch a checkbox
+  slide <window> <widget> <value>    move a slider
   pick <window> <widget> <n>         choose an entry of a list, table, menu, select, radio or
                                      tabs. The first one is 0
   double-click <window> <widget> <n> open an entry of a list or table
@@ -86,6 +87,12 @@ impl Headless {
             "toggle" => self.interact(rest, |node, _| match node {
                 UiNode::Checkbox { checked, .. } => Ok(Interaction::Toggle(!checked)),
                 _ => Err("this is not a checkbox".into()),
+            }),
+            "slide" => self.interact(rest, |node, n| match node {
+                UiNode::Slider { .. } => {
+                    n.parse().map(Interaction::Slide).map_err(|_| format!("`{n}` is not a number"))
+                }
+                _ => Err("this is not a slider".into()),
             }),
             "pick" => self.interact(rest, |node, n| entry(node, n).map(Interaction::Pick)),
             "double-click" => self.interact(rest, |node, n| match node {
@@ -276,14 +283,14 @@ fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
     if index < length { Ok(index) } else { Err(format!("there are only {length} entries")) }
 }
 
-/// The errors on all windows that the OS put there: they come with a `[Fix]` button.
+/// The errors on all windows that the OS put there: they come with a `Dismiss` button.
 fn shown_errors(desktop: &Desktop) -> Vec<String> {
     let mut errors = Vec::new();
     for window in &desktop.windows {
         let children = window.children();
         for pair in children.windows(2) {
             if let UiNode::Text { content, style: TextStyle::Error } = pair[0]
-                && has_fix_button(pair[1])
+                && can_be_dismissed(pair[1])
             {
                 errors.push(format!("{} shows: {content}", window.id().unwrap_or_default()));
             }
@@ -292,7 +299,6 @@ fn shown_errors(desktop: &Desktop) -> Vec<String> {
     errors
 }
 
-fn has_fix_button(node: &UiNode) -> bool {
-    let children = node.children();
-    children.iter().any(|child| matches!(child, UiNode::Button { kind: ButtonKind::Fix, .. }))
+fn can_be_dismissed(node: &UiNode) -> bool {
+    node.children().iter().any(|child| child.id() == Some("os.dismiss_error"))
 }

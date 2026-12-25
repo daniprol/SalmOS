@@ -2,7 +2,8 @@
 //!
 //! - [`shapes`]: raised and sunken boxes, scroll bars.
 //! - [`window`]: frames and title bars.
-//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`rows`]: one small function per widget.
+//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`]: one small function
+//!   per widget.
 //! - [`smooth`]: what Smooth themes draw differently.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
 
@@ -13,6 +14,7 @@ mod inputs;
 mod overlay;
 mod rows;
 mod shapes;
+mod slider;
 mod smooth;
 mod window;
 
@@ -45,6 +47,7 @@ pub fn paint_layout(layout: &ScreenLayout, theme: &Theme, view: &ViewState, canv
         draw_all(canvas, theme, view, boxes, layout.focused == Some(frame.window));
     }
     draw_all(canvas, theme, view, &layout.bar, false);
+    draw_all(canvas, theme, view, &layout.asking, false);
     if !layout.permission.is_empty() {
         canvas.set_clip(screen);
         canvas.dim(screen);
@@ -147,6 +150,7 @@ fn draw_widget(
             let chosen = options.get(*selected_index).map_or("", String::as_str);
             inputs::select(canvas, theme, view, placed, chosen);
         }
+        UiNode::Slider { .. } => slider::slider(canvas, theme, view, placed),
         UiNode::Menu { label, .. } => inputs::menu(canvas, theme, view, placed, label),
         UiNode::List { items, selected_index, .. } => {
             rows::list(canvas, theme, view, placed, items, *selected_index);

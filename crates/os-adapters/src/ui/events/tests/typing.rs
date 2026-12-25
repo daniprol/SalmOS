@@ -156,3 +156,16 @@ fn control_characters_are_not_text() {
     person.clicks("notes", "title");
     assert_sent(&person.types("\u{8}\r\u{1b}"), &[]);
 }
+
+#[test]
+fn undo_in_a_magic_bar_is_about_the_draft() {
+    let mut person = notes_and_files();
+    person.clicks("notes", MAGIC_BAR);
+    person.types("add tags");
+    assert_sent(&person.presses_ctrl(Key::Char('z')), &[]);
+    assert_eq!(person.reads("notes", MAGIC_BAR), "");
+    assert_sent(&person.presses_ctrl(Key::Char('z')), &[]);
+    assert_eq!(person.reads("notes", MAGIC_BAR), "add tags");
+    person.presses(Key::Enter);
+    assert_sent(&person.presses_ctrl(Key::Char('z')), &["desktop os.undo {}"]);
+}

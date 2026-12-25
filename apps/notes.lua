@@ -39,7 +39,8 @@ function update(m, msg)
     return m, show_folder(m, msg)
 
   elseif msg.type == "title" then
-    m.title, m.changed = msg.value, true
+    -- The title of a note is the name of its file. Another title is for "Save as new note".
+    m.title, m.changed = msg.value, m.changed or m.path == ""
   elseif msg.type == "body" then
     m.body, m.changed = msg.value, true
 
@@ -76,6 +77,10 @@ function title_of(path)
   return (path:match("[^/]*$"):gsub("%.txt$", ""))
 end
 
+function has_new_title(m)
+  return m.path ~= "" and m.title ~= title_of(m.path)
+end
+
 function clear(m)
   m.path, m.title, m.body, m.changed = "", "", "", false
 end
@@ -93,17 +98,19 @@ function show_folder(m, msg)
       table.insert(m.files, entry.name)
     end
     -- Somebody else may have changed the open file. What the person wrote is never replaced.
-    if path == m.path and not m.changed then table.insert(commands, cmd.read_file(path)) end
+    local is_safe = not m.changed and not has_new_title(m)
+    if path == m.path and is_safe then table.insert(commands, cmd.read_file(path)) end
   end
   return commands
 end
 
 -- Shows another note, or a new one for "". Changes are saved first: if that fails, the person
--- stays where they are.
+-- stays where they are. Only the button makes a new note of one that has a file.
 function leave_for(m, path)
   m.next = path
-  if m.changed then return save(m) end
-  return go_on(m)
+  if not m.changed then return go_on(m) end
+  if m.path ~= "" then m.title = title_of(m.path) end
+  return save(m)
 end
 
 function go_on(m)
@@ -130,9 +137,8 @@ function saved(m)
   return go_on(m)
 end
 
--- A note keeps its file while its title stays the same. A new title makes a new file.
 function path_to_save(m)
-  if m.path ~= "" and m.title == title_of(m.path) then return m.path end
+  if m.path ~= "" and not has_new_title(m) then return m.path end
   local title = m.title:match("%S") and m.title or m.body:match("%S[^\n]*") or ""
   title = title:sub(1, (utf8.offset(title, 41) or 0) - 1) -- at most 40 characters
   title = title:gsub("[/\\:*?\"<>|%c]", "-"):gsub("^[%s.]+", ""):gsub("%s+$", "")
@@ -155,14 +161,21 @@ function view(m)
     w = 360, h = 270,
     toolbar(m),
     SplitPane { ratio = 0.35, note_list(m), editor(m) },
-    Text(m.changed and "Not saved yet" or m.path, "dim"),
+    Text(status(m), "dim"),
   })
 end
 
+function status(m)
+  if has_new_title(m) then return m.path .. " stays as it was" end
+  return m.changed and "Not saved yet" or m.path
+end
+
 function toolbar(m)
+  local label = has_new_title(m) and "Save as new note" or "Save"
+  local nothing_to_save = not m.changed and not has_new_title(m)
   return Row {
     Button { id = "new", label = "New" },
-    Button { id = "save", label = "Save", kind = "primary", disabled = not m.changed },
+    Button { id = "save", label = label, kind = "primary", disabled = nothing_to_save },
     Button { id = "delete", label = "Delete", disabled = m.path == "" },
   }
 end

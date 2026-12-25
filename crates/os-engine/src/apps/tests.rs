@@ -227,7 +227,7 @@ fn files_shows_no_error_for_pictures_and_survives_a_lost_folder() {
     let mut desk = desk(&[("photo.png", "\u{1}"), ("docs/plan.txt", "one")]);
     desk.open("files");
     desk.double_click("photo.png");
-    assert!(desk.window("files").find("os.fix").is_none());
+    assert!(desk.window("files").find("os.dismiss_error").is_none());
 
     desk.double_click("docs");
     std::fs::remove_dir_all(desk.home.path().join("docs")).unwrap();
@@ -246,7 +246,7 @@ fn the_terminal_runs_commands_and_offers_to_fix_failures() {
     assert_eq!(desk.model("terminal")["draft"], "");
 
     desk.run("echo oops >&2; exit 3");
-    assert!(desk.window("terminal").find("os.fix").is_some());
+    assert!(desk.window("terminal").find("os.dismiss_error").is_some());
     assert!(desk.text("terminal").contains("`echo oops >&2; exit 3` failed with code 3…"));
     let error = desk.os.windows.get("terminal").unwrap().error.clone();
     assert_eq!(error.unwrap(), "`echo oops >&2; exit 3` failed with code 3\noops", "for the agent");
@@ -255,7 +255,10 @@ fn the_terminal_runs_commands_and_offers_to_fix_failures() {
     assert_eq!(desk.model("terminal")["draft"], "echo hi");
     desk.click("terminal", "run");
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
-    assert!(desk.window("terminal").find("os.fix").is_none(), "a good command clears the error");
+    assert!(
+        desk.window("terminal").find("os.dismiss_error").is_none(),
+        "a good command clears the error"
+    );
 }
 
 #[test]
@@ -282,10 +285,10 @@ fn cd_stays_inside_the_workspace() {
     for refused in ["cd ../..", "cd /etc", "cd missing"] {
         desk.run(refused);
         assert_eq!(desk.model("terminal")["folder"], "it's here");
-        assert!(desk.window("terminal").find("os.fix").is_some(), "{refused}");
+        assert!(desk.window("terminal").find("os.dismiss_error").is_some(), "{refused}");
     }
     desk.run("cd");
-    assert!(desk.window("terminal").find("os.fix").is_none());
+    assert!(desk.window("terminal").find("os.dismiss_error").is_none());
     assert_eq!(desk.model("terminal")["folder"], ".");
 }
 
@@ -379,6 +382,13 @@ fn the_bar_opens_a_system_app_only_once() {
 }
 
 #[test]
+fn settings_open_to_say_that_there_is_no_agent() {
+    let mut desk = desk(&[]);
+    desk.os("os.ask", json!({ "prompt": "help" }));
+    assert!(format!("{:?}", desk.window("settings")).contains("--brain demo"));
+}
+
+#[test]
 fn the_bar_says_what_undo_and_redo_do() {
     let mut desk = desk(&[]);
     assert_eq!(desk.items(BAR_ID, "edit"), ["Nothing to undo", "Nothing to redo"]);
@@ -434,7 +444,7 @@ fn a_failed_save_keeps_the_text_in_notes() {
     desk.os.settle().unwrap();
     let model = desk.model("notes");
     assert_eq!((&model["body"], &model["changed"]), (&json!("my words"), &json!(true)));
-    assert!(desk.window("notes").find("os.fix").is_some());
+    assert!(desk.window("notes").find("os.dismiss_error").is_some());
 }
 
 #[test]

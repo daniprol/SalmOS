@@ -3,7 +3,7 @@
 Start SalmOS with its demo agent, which needs no model and no key:
 
 ```bash
-cargo run --release -- --brain mock
+cargo run --release -- --brain demo
 ```
 
 On a Mac, use ++cmd++ wherever this page says ++ctrl++.
@@ -43,6 +43,9 @@ The picture shows the question for a delete. **Deny** is chosen until you move, 
 The output of the command is in **SalmOS > History**, on the tab *Events*: choose `os.result`. The demo
 knows only these few sentences. A real model understands your own words and can show its answer in a
 window.
+
+Nothing open? Press ++ctrl+k++ all the same, or click on *Ask the agent* at the bottom of the empty
+desktop. ++ctrl+shift+k++ opens this line above your windows, for wishes that are about none of them.
 
 ## 4. Travel in time
 

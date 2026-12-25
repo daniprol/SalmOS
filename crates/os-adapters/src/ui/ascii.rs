@@ -20,6 +20,7 @@ pub fn ascii(layout: &ScreenLayout) -> String {
         draw_window(&mut grid, boxes, layout.focused);
     }
     layout.bar.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    layout.asking.iter().for_each(|placed| draw_widget(&mut grid, placed));
     draw_window(&mut grid, &layout.permission, None);
     if let Some(popup) = &layout.popup {
         draw_popup(&mut grid, popup);
@@ -206,6 +207,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             let done = (cells * progress_share(*value, *max)).round() as usize;
             grid.field(rect, '[', &"#".repeat(done), '.', ']');
         }
+        (UiNode::Slider { .. }, Parts::Slider(slider)) => {
+            let cells = (columns_of(rect).count() as i32 - 3).max(0) as f32;
+            let before = "=".repeat((cells * slider.share).round() as usize);
+            grid.field(rect, '|', &format!("{before}O"), '-', '|');
+        }
         (UiNode::Separator, _) => {
             let line = "-".repeat(columns_of(rect).count());
             grid.text(x, middle(rect), &line);
@@ -251,6 +257,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::MagicBar { hint, busy, .. }, Parts::TextArea(area)) => {
             let text = if area.text.is_empty() { hint } else { &area.text };
             let left = if *busy { '~' } else { '*' };
+            grid.fill(rect, ' ');
             grid.field(rect.inset(CELL_W), left, &format!(" {text}"), '_', '>');
         }
         (UiNode::List { items, selected_index, .. }, Parts::Rows(part)) => {

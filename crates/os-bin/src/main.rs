@@ -7,6 +7,7 @@
 //! - [`sharing`]: `--server`, for the window and for the headless mode.
 //! - `local`: this computer's desktop in a window.
 //! - `viewer`: somebody else's desktop in a window, `--connect`.
+//! - `people`: who else is here, in the menu bar of both.
 //! - [`headless`]: the desktop as text, driven by commands.
 
 mod brains;
@@ -14,6 +15,8 @@ mod headless;
 #[cfg(feature = "gui")]
 mod local;
 mod options;
+#[cfg(feature = "gui")]
+mod people;
 mod sharing;
 mod start;
 #[cfg(feature = "gui")]

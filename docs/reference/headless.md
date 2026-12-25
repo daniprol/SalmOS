@@ -37,6 +37,7 @@ new files in the workspace only, and `patch` reads its file from there.
 | `type <window> <widget> <text>` | Replace the text of an input. `\n` starts a new line |
 | `submit <window> <widget> <text>` | Type into an input and press ++enter++ |
 | `toggle <window> <widget>` | Switch a checkbox |
+| `slide <window> <widget> <value>` | Move a slider |
 | `pick <window> <widget> <n>` | Choose an entry of a list, table, menu, select, radio or tabs. The first is 0 |
 | `double-click <window> <widget> <n>` | Open an entry of a list or table |
 | `send <window> <msg_type> [json]` | Send any message, such as `send notes os.close` |

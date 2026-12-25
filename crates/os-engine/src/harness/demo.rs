@@ -5,8 +5,9 @@
 use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, ToolCall};
 use serde_json::{Value, json};
 
-const HELP: &str = "this is a demo without a language model. Try \"add a word count\" in the notes, \
-                    \"make a timer\", \"use the windows 95 theme\" or \"run date\"";
+/// The examples come first, because a window shows only the beginning of a long error.
+const HELP: &str = "try \"make a timer\", \"add a word count\", \"use the windows 95 theme\" or \
+                    \"run date\".";
 
 /// It also leaves a mark in the model, where [`DemoBrain`] sees that the words are counted.
 const WORD_COUNT: &str = r#"local old_init, old_view = init, view

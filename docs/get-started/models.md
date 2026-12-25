@@ -4,7 +4,7 @@ SalmOS starts without a model. Choose one with `--brain`.
 
 ## Without a key
 
-`--brain mock` is a small demo. It understands a few sentences and answers with real changes to
+`--brain demo` is a small demo. It understands a few sentences and answers with real changes to
 the desktop. The [tour](tour.md) uses it.
 
 ## Claude
