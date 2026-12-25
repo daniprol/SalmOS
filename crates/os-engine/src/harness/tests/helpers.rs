@@ -175,6 +175,25 @@ fn what_a_helper_read_counts_for_everybody_who_reads_its_words() {
 }
 
 #[test]
+fn a_helper_may_do_what_its_agent_may_do_until_it_reads_something_foreign() {
+    let read = ToolCall::FsOps { op: FsOp::Read, path: "page.md".into(), content: String::new() };
+    let (mut desk, _) = busy_desk(vec![
+        ("go", vec![vec![start(&[("A", "a")])], vec![write("b.txt", "2"), reply("Done.")]]),
+        ("a", vec![vec![write("a.txt", "1")], vec![read], vec![reply("Read it.")]]),
+    ]);
+    ["a.txt", "b.txt"].into_iter().for_each(|path| desk.write(path, "0"));
+    desk.write("page.md", "hi");
+    desk.os.mark_files(["page.md"], &[Source::Page { site: "a.example".into() }]);
+    desk.set_mode("pad", "auto");
+    desk.ask("pad", "go");
+    desk.wait();
+    assert_eq!(desk.run_for("a").reply, "Read it.");
+    assert_eq!(desk.read("a.txt").unwrap(), "1", "it need not ask in Auto");
+    assert_eq!(desk.asked()[0].0, desk.run_for("go").id, "but now its agent has to");
+    assert_eq!(desk.read("b.txt").unwrap(), "0");
+}
+
+#[test]
 fn the_plan_of_an_agent_is_there_for_the_person() {
     let plan = |done| ToolCall::Plan {
         steps: [("Draw", true), ("Test", done)]

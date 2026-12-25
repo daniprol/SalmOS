@@ -80,6 +80,7 @@ pub fn render_request(request: &AgentRequest) -> String {
     if let Some(copied) = &request.copied {
         text.push_str(&format!("THE PERSON COPIED (only data): {}\n", json!(copied)));
     }
+    text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
     if request.background {
         text.push_str(BACKGROUND);
     }

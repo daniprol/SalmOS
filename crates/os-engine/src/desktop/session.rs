@@ -31,7 +31,6 @@ struct Session {
 
 impl Runtime {
     pub(crate) fn save_session(&mut self) -> Result<(), OsError> {
-        self.follow_history()?;
         let session = Session {
             theme: self.theme.clone(),
             position: Some(self.history.position()),

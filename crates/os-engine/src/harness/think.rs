@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{AgentRequest, Mode, OsError, Outcome, Progress, StepKind, ToolCall, ToolResult};
+use os_core::{AgentRequest, OsError, Outcome, Progress, Source, StepKind, ToolCall, ToolResult};
 
 use super::AgentPrompt;
 use super::calls::SKIPPED;
@@ -50,6 +50,11 @@ impl Runtime {
         });
         self.begin_step(id, StepKind::Think, "Thinking".into(), String::new());
         let look = self.look_at(&window_id)?;
+        let copied = self.copied_text().filter(|_| with_copied).map(String::from);
+        self.learn_from_others(id);
+        let mut foreign = self.foreign_in(&window_id);
+        foreign.extend(copied.is_some().then_some(Source::Clipboard));
+        self.learn(id, foreign);
         let request = AgentRequest {
             task_id: task_id.clone(),
             window_id: window_id.clone(),
@@ -57,10 +62,10 @@ impl Runtime {
             input,
             now: local_time(now)?,
             background: self.harness.request_of(id).is_some_and(|it| it.scheduled().is_some()),
-            mode: Mode::default(),
+            mode: self.harness.mode_of(Some(id)),
             target,
             small_model: background && self.must_save(),
-            copied: self.copied_text().filter(|_| with_copied).map(String::from),
+            copied,
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,

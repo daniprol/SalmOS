@@ -9,7 +9,6 @@
 //! can be taken back while later changes stay, and `labels` has the words that people read.
 
 mod labels;
-mod moves;
 pub(crate) mod revert;
 #[cfg(test)]
 mod tests;
@@ -23,7 +22,6 @@ use os_core::{
 
 use crate::harness::agent;
 pub(crate) use labels::{TOOK_BACK, closed_label, file_label, patch_label, took_back_label};
-use moves::Moves;
 pub(crate) use travel::{HISTORY_CHANGED, in_the_past};
 
 /// Keystrokes that are closer together than this are one change.
@@ -84,20 +82,24 @@ pub struct History {
     goes_on: bool,
     /// Grows with every change to the line of changes or to the position. Never 0.
     version: u64,
-    /// See [`History::take_moves`].
-    moves: Option<Moves>,
 }
 
 impl History {
     pub fn load(store: &dyn EventStore, position: Option<usize>) -> Result<Self, OsError> {
         let changes = store.changes()?;
         let position = position.unwrap_or(changes.len()).min(changes.len());
-        Ok(History { changes, position, goes_on: false, version: 1, moves: None })
+        Ok(History { changes, position, goes_on: false, version: 1 })
     }
 
     /// How many changes are in effect.
     pub fn position(&self) -> usize {
         self.position
+    }
+
+    /// The position before the first change that came after the event `seq`.
+    pub fn after(&self, seq: u64) -> usize {
+        let later = self.changes[..self.position].iter().position(|change| change.seq > seq);
+        later.unwrap_or(self.position)
     }
 
     /// The changes between two positions.
@@ -148,7 +150,6 @@ impl History {
         if self.is_in_the_past() {
             store.truncate_changes(self.position)?;
             self.changes.truncate(self.position);
-            self.add_moves(self.position, 0);
         }
         self.version += 1;
         store.push_change(&change)?;
@@ -166,7 +167,6 @@ impl History {
         store.drop_oldest_changes(at_least + more)?;
         self.changes.drain(..at_least + more);
         self.position -= at_least + more;
-        self.add_moves(usize::MAX, at_least + more);
         Ok(())
     }
 

@@ -17,6 +17,7 @@ use crate::runtime::test_app::{SharedStore, TestDesk};
 mod clipboard;
 mod helpers;
 mod live;
+mod modes;
 mod pause;
 mod review;
 mod scheduled;

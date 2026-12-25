@@ -171,13 +171,7 @@ fn a_long_history_forgets_whole_steps_at_its_start() {
     assert_eq!(recorder.store.changes().unwrap(), recorder.history.changes);
     assert_eq!(recorder.history.changes[0].seq, 51);
     assert_eq!(recorder.history.changes[1].seq, 51);
-    let moves = recorder.history.take_moves().unwrap();
-    assert_eq!((moves.follow(150), moves.follow(50)), (49, 0));
-
-    // Something new after an undo, and nothing of what was undone.
-    recorder.history.position = 100;
-    add(&mut recorder.history, &mut recorder.store, 10_000);
-    let moves = recorder.history.take_moves().unwrap();
-    assert_eq!((moves.follow(500), moves.follow(50)), (100, 50));
-    assert!(recorder.history.take_moves().is_none());
+    let history = &recorder.history;
+    assert_eq!((history.after(3), history.after(51)), (0, 2));
+    assert_eq!(history.after(9999), history.position());
 }

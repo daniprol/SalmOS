@@ -51,7 +51,7 @@ mod stand_in;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{Actor, App, Message, OsError};
+use os_core::{Actor, App, Message, OsError, Source};
 use serde_json::Value;
 
 use crate::apps::SETTINGS_ID;
@@ -228,11 +228,19 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
+                let foreign = match &message.actor {
+                    Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
+                    // The person saw only the label of the suggestion.
+                    Actor::Agent(_) => vec![Source::Suggestion],
+                    Actor::Human | Actor::System => Vec::new(),
+                };
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
                     target,
                     with_copied: !is_guest,
+                    by_person: message.actor == Actor::Human,
+                    foreign,
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -246,6 +254,7 @@ impl Runtime {
                     prompt: FIX_PROMPT.to_string(),
                     input: Some(error),
                     with_copied: !is_guest,
+                    by_person: message.actor == Actor::Human,
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -262,6 +271,7 @@ impl Runtime {
                 Some(conversation) => self.undo_yolo(conversation, &by.actor)?,
                 None => self.undo_run(text(message, "arg")?, &by.actor)?,
             },
+            "os.mode" => self.change_mode(message)?,
             "os.pause_agent" | "os.resume_agent" => {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {

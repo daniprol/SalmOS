@@ -43,7 +43,7 @@ For a long job, an agent can start helpers, which each do a part of it at the sa
 what it cost. There you can pause or stop one of them. The others go on, and the agent that started it hears
 that you stopped it. When you pause, stop or undo a request, that counts for its helpers too.
 
-- Helpers ask for permission like every agent.
+- A helper may do without asking only what the agent that started it may do.
 - A helper can't start others. One call starts up to 6, and one request up to 12.
 - What helpers use counts for the token limit of the request, and for your limits for a day and a month.
 - An agent can show a plan for a long job, and mark what is done.

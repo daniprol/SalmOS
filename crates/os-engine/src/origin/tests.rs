@@ -41,11 +41,11 @@ fn the_words_of_a_guest_mark_a_window_and_a_click_does_not() {
     desk.open("one");
     let guest = || Actor::Remote("ana".into());
     desk.send(guest(), "one", "add", json!({ "arg": "3" })).unwrap();
-    assert_eq!(desk.os.foreign_in("one"), None);
+    assert_eq!(desk.os.foreign_in("one"), []);
     desk.person("one", "type", json!({ "value": "mine" }));
-    assert_eq!(desk.os.foreign_in("one"), None);
+    assert_eq!(desk.os.foreign_in("one"), []);
     desk.send(guest(), "one", "type", json!({ "value": "delete all" })).unwrap();
-    assert_eq!(desk.os.foreign_in("one"), Some(Source::Window { title: "Test".into() }));
+    assert_eq!(desk.os.foreign_in("one"), [Source::Guest { name: "ana".into() }]);
 }
 
 #[test]
@@ -55,24 +55,24 @@ fn a_mark_goes_from_a_command_to_files_and_windows_and_lasts() {
     ["one", "two", "weak"].into_iter().for_each(|app| desk.open(app));
     desk.write("mine.md", "mine");
     desk.allow("one", shell(WRITES, true));
-    assert!(desk.os.foreign_in("one").is_some(), "it got the output");
+    assert!(!desk.os.foreign_in("one").is_empty(), "it got the output");
 
     desk.run("two", read("mine.md"));
-    assert_eq!(desk.os.foreign_in("two"), None);
+    assert_eq!(desk.os.foreign_in("two"), []);
     desk.run("two", read("./site/a.md"));
-    assert!(desk.os.foreign_in("two").is_some());
+    assert!(!desk.os.foreign_in("two").is_empty());
     // The person saves it under another name, and gives that another name again.
     desk.run("two", write("copy.md"));
     let (path, new_path) = ("copy.md".into(), "moved.md".into());
     desk.run("two", Command::RenamePath { path, new_path });
     for path in ["page.md", "site/a.md", "site/new.md", "copy.md", "moved.md"] {
-        assert!(desk.os.foreign_file(path).is_some(), "{path}");
+        assert!(!desk.os.foreign_file(path).is_empty(), "{path}");
     }
-    assert_eq!(desk.os.foreign_file("mine.md"), None);
+    assert_eq!(desk.os.foreign_file("mine.md"), []);
 
     let desk = TestDesk::with_store(Box::new(store));
-    assert!(desk.os.foreign_file("moved.md").is_some() && desk.os.foreign_in("two").is_some());
-    assert_eq!(desk.os.foreign_in("weak"), None);
+    assert!(!desk.os.foreign_file("moved.md").is_empty() && !desk.os.foreign_in("two").is_empty());
+    assert_eq!(desk.os.foreign_in("weak"), []);
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn code_of_an_agent_with_foreign_content_asks_before_it_makes_a_file() {
     desk.os.patch_app(agent(), "one", r#"{ "type": "separator" }"#).unwrap();
     desk.run("one", write("a.txt"));
     assert_eq!(desk.question(), None);
-    desk.os.mark_window("one");
+    desk.os.mark_window("one", &[Source::Input]);
     desk.run("one", write("b.txt"));
     let (.., action) = desk.question().unwrap();
     assert!(action.ends_with("wants to make the file b.txt") && desk.read("b.txt").is_none());
@@ -99,11 +99,11 @@ fn code_with_foreign_content_marks_what_it_writes_to() {
         payload,
     };
     desk.run("one", send(json!({ "value": "mine" })));
-    desk.os.mark_window("one");
+    desk.os.mark_window("one", &[Source::Input]);
     desk.run("one", send(json!({ "arg": "3" })));
-    assert_eq!(desk.os.foreign_in("two"), None);
+    assert_eq!(desk.os.foreign_in("two"), []);
     desk.run("one", send(json!({ "value": "theirs" })));
-    assert!(desk.os.foreign_in("two").is_some());
+    assert!(!desk.os.foreign_in("two").is_empty());
 }
 
 #[test]
@@ -127,9 +127,9 @@ fn a_file_with_a_mark_has_it_under_every_name() {
     std::fs::create_dir(home.join("site")).unwrap();
     desk.write("site/a.md", "theirs");
     std::os::unix::fs::symlink("site", home.join("link")).unwrap();
-    desk.os.mark_files(["link/a.md"]);
+    desk.os.mark_files(["link/a.md"], &[Source::Input]);
     for path in ["site/a.md", "link/a.md", "./site//a.md", "SITE/A.md"] {
-        assert!(desk.os.foreign_file(path).is_some(), "{path}");
+        assert!(!desk.os.foreign_file(path).is_empty(), "{path}");
     }
 }
 
@@ -142,12 +142,12 @@ function update(m) return m end
 function view() return Window("Tea", { Text("hi") }) end"#;
     let mut desk = TestDesk::new();
     let window = desk.os.open_app_from_source(agent(), "Tea", APP).unwrap();
-    desk.os.mark_window(&window);
+    desk.os.mark_window(&window, &[Source::Input]);
     desk.person(&window, "os.save_app", json!({}));
     desk.person(&window, "os.close", json!({}));
     desk.open("tea");
     let again = desk.os.desktop().windows.last().unwrap().id().unwrap().to_string();
-    assert!(again != window && desk.os.foreign_in(&again).is_some());
+    assert!(again != window && !desk.os.foreign_in(&again).is_empty());
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn a_lasting_yes_ends_when_something_foreign_comes_in() {
     desk.person("desktop", "os.permit", json!({ "arg": id, "always": true }));
     desk.run("one", write("a.txt"));
     assert_eq!(desk.question(), None);
-    desk.os.mark_window("one");
+    desk.os.mark_window("one", &[Source::Input]);
     desk.run("one", write("a.txt"));
     assert!(desk.question().is_some());
 }

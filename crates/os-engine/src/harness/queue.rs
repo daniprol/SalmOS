@@ -82,6 +82,7 @@ impl Runtime {
     /// A window was closed.
     pub(crate) fn forget_window(&mut self, window_id: &str) {
         self.stop_runs(|run| run.window_id == window_id);
+        self.forget_choices(window_id);
         self.harness.noticed.take_if(|(_, event)| event.message.window_id == window_id);
     }
 

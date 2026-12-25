@@ -10,7 +10,6 @@ use os_core::{Outcome, Run, ToolResult};
 use serde_json::{Value, json};
 
 use super::AgentPrompt;
-use super::memory::add_new;
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
@@ -42,12 +41,10 @@ impl Runtime {
             };
             let run = self.new_run(&prompt, false);
             ids.push(run.id.clone());
-            // Its goal can have words that the other agent has read somewhere.
-            let mut foreign = run.foreign.clone();
-            add_new(&mut foreign, &parent.foreign);
             let (parent, name) = (Some(parent.id.clone()), name.trim().into());
             let id = run.id.clone();
-            self.add_run(Run { parent, name, foreign, mode: None, ..run });
+            // Without a mode of its own, it has the one of its parent.
+            self.add_run(Run { parent, name, mode: None, ..run });
             self.add_task(&id, prompt);
         }
         Ok(ids)
@@ -81,16 +78,11 @@ impl Runtime {
     }
 
     /// What the helpers said. `None` while one of them still works.
-    pub(super) fn result_of_helpers(&mut self, ids: &[String]) -> Option<ToolResult> {
+    pub(super) fn result_of_helpers(&self, ids: &[String]) -> Option<ToolResult> {
         let runs: Vec<Run> = ids.iter().filter_map(|id| self.harness.run(id)).cloned().collect();
         if runs.iter().any(|run| run.outcome.is_open()) {
             return None;
         }
-        // Whoever reads their words has read what they read.
-        let parent = runs.first().and_then(|run| run.parent.clone()).unwrap_or_default();
-        self.change_run(&parent, |parent| {
-            runs.iter().for_each(|run| add_new(&mut parent.foreign, &run.foreign));
-        });
         Some(ToolResult::ok(runs.iter().map(report).collect::<Vec<Value>>()))
     }
 }

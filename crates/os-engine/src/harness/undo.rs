@@ -4,7 +4,9 @@
 //! of it again. Otherwise the history gets new changes that take back the old ones, so that the work
 //! of everybody else stays. `history/revert.rs` knows what would destroy such work.
 
-use os_core::{Actor, Change, ChangeKind, OsError, Outcome, Run, RunStep, StepKind, StepState};
+use os_core::{
+    Actor, Change, ChangeKind, Conversation, OsError, Outcome, Run, RunStep, StepKind, StepState,
+};
 
 use crate::compare::has_text;
 use crate::effects::changed_paths;
@@ -40,25 +42,31 @@ impl Runtime {
         self.take_back(id, &family, 0, actor)
     }
 
-    /// Takes back everything that the runs of a conversation changed since YOLO began.
-    pub(crate) fn undo_yolo(&mut self, id: &str, actor: &Actor) -> Result<(), OsError> {
-        let from = self.conversation(id).yolo_from;
-        let from = from.ok_or_else(|| OsError::Invalid(format!("`{id}` is not in YOLO")))?;
-        let is_request = |run: &&Run| run.conversation == id && run.parent.is_none();
-        let requests = self.harness.runs.iter().filter(is_request);
-        let ids: Vec<String> = requests.map(|run| run.id.clone()).collect();
-        let latest = ids.last().cloned().unwrap_or_default();
-        let runs: Vec<String> = ids.iter().flat_map(|id| self.harness.family(id)).collect();
-        self.take_back(&latest, &runs, from, actor)
+    pub(super) fn can_undo_yolo(&self, conversation: &Conversation) -> bool {
+        let Some(from) = conversation.yolo_from else { return false };
+        let family = self.runs_of(&conversation.id);
+        let changes = self.history.part(self.history.after(from)..self.history.position());
+        deeds(changes, &family).any(|deed| deed.obstacle.is_none())
     }
 
-    /// The conversations remember where in the history YOLO began.
-    pub(crate) fn follow_history(&mut self) -> Result<(), OsError> {
-        let Some(moves) = self.history.take_moves() else { return Ok(()) };
-        for conversation in &mut self.harness.conversations {
-            conversation.yolo_from = conversation.yolo_from.map(|from| moves.follow(from));
-        }
-        self.store_conversations()
+    /// Takes back everything that the agents of a conversation changed since YOLO began there.
+    pub(crate) fn undo_yolo(&mut self, id: &str, actor: &Actor) -> Result<(), OsError> {
+        let conversation = self.conversation(id);
+        let Some(from) = conversation.yolo_from.filter(|_| self.can_undo_yolo(&conversation))
+        else {
+            return Err(OsError::Invalid(format!("there is nothing to undo for `{id}`")));
+        };
+        self.stop_runs(|run| run.conversation == id);
+        let is_request = |run: &&Run| run.conversation == id && run.parent.is_none();
+        let latest = self.harness.runs.iter().rfind(is_request).map(|run| run.id.clone());
+        let from = self.history.after(from);
+        self.take_back(&latest.unwrap_or_default(), &self.runs_of(id), from, actor)
+    }
+
+    /// The ids of all runs of a conversation, together with their helpers.
+    fn runs_of(&self, conversation: &str) -> Vec<String> {
+        let runs = self.harness.runs.iter().filter(|run| run.conversation == conversation);
+        runs.map(|run| run.id.clone()).collect()
     }
 
     /// Takes back what these runs changed after the first `from` changes. `id` is the run that tells

@@ -325,9 +325,8 @@ fn everything_since_yolo_began_goes_at_once() {
     let payload = json!({ "conversation": "pad" });
     desk.done("pad", "before");
     let undo = desk.send(Actor::Human, "desktop", "os.undo_run", payload.clone());
-    assert!(undo.unwrap_err().to_string().contains("not in YOLO"));
-    let from = desk.os.history.position();
-    desk.os.change_conversation("pad", |it| it.yolo_from = Some(from)).unwrap();
+    assert!(undo.unwrap_err().to_string().contains("nothing to undo"));
+    desk.set_mode("pad", "yolo");
     desk.done("pad", "first");
     desk.done("one", "other");
     desk.done("pad", "second");
@@ -339,8 +338,6 @@ fn everything_since_yolo_began_goes_at_once() {
     assert_eq!(there, [true, false, true, false]);
     assert!(desk.can_undo("before") && !desk.can_undo("first") && !desk.can_undo("second"));
 
-    // A position after the end of the history is the end.
-    desk.os.change_conversation("pad", |it| it.yolo_from = Some(9000)).unwrap();
     let undo = desk.send(Actor::Human, "desktop", "os.undo_run", payload);
     assert!(undo.unwrap_err().to_string().contains("nothing to undo"));
 }

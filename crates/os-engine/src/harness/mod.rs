@@ -13,7 +13,7 @@
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
-//! takes one back. `inspect` describes windows in few words, and
+//! takes one back. `modes` knows how much each of them may do. `inspect` describes windows in few words, and
 //! [`prompt`] is the text that teaches a model this OS. `connection` gets the brain that the person
 //! chose, and `costs` adds up what its calls cost and stops it at the limits. [`brains`] and [`demo`]
 //! are brains that need no network.
@@ -33,6 +33,7 @@ mod follow;
 mod helpers;
 mod inspect;
 mod memory;
+mod modes;
 mod pause;
 mod progress;
 pub mod prompt;
@@ -49,7 +50,7 @@ mod undo;
 
 use std::collections::VecDeque;
 
-use os_core::{Actor, Brain, Capability, Connection, Conversation, EventRecord, Run};
+use os_core::{Actor, Brain, Capability, Connection, Conversation, EventRecord, Run, Source};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
@@ -93,6 +94,10 @@ pub struct AgentPrompt {
     pub scheduled: Option<u64>,
     /// The person at this computer asked, so the agent may see what they copied.
     pub with_copied: bool,
+    /// They asked, also through an app. Everybody else gets the mode Ask.
+    pub by_person: bool,
+    /// Whose words are in it, other than the person's.
+    pub foreign: Vec<Source>,
     /// How often the brain may be asked for it, when that is not the usual number.
     pub max_turns: Option<usize>,
 }
