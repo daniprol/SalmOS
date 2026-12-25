@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::activity::{Reading, Work};
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
+use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::settings::{AgentSetup, Settings};
 use crate::shortcut::Shortcuts;
@@ -107,6 +108,10 @@ pub struct SystemInfo {
     pub schedule: Vec<ScheduledTask>,
     /// What runs now.
     pub work: Work,
+    /// What the agents did, with all details, oldest first. Only while the app `agents` is on the
+    /// screen.
+    #[serde(default)]
+    pub runs: Vec<Run>,
     /// How busy the computer was, oldest first. Only while an activity monitor is on the screen.
     pub readings: Vec<Reading>,
 }

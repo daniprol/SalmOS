@@ -3,6 +3,7 @@
 
 use os_core::{Desktop, UiNode};
 
+use crate::ui::agent_box::ANSWER;
 use crate::ui::hit::Hit;
 use crate::ui::layout::{Parts, Placed, ScreenLayout};
 use crate::ui::view_state::{DESKTOP, FIX, WINDOW_BODY, WidgetKey};
@@ -42,12 +43,13 @@ pub fn terminal(node: &UiNode) -> Option<&str> {
     }
 }
 
-/// The box of a widget, or of a whole window for [`WINDOW_BODY`].
+/// The box of a widget, of a whole window for [`WINDOW_BODY`], or of the agent box for [`ANSWER`].
 pub fn placed<'l, 'd>(layout: &'l ScreenLayout<'d>, key: &WidgetKey) -> Option<&'l Placed<'d>> {
     layout.all().find(|placed| {
         placed.window == key.window
             && match placed.parts {
                 Parts::Window(_) => key.widget == WINDOW_BODY,
+                Parts::AgentBox(_) => key.widget == ANSWER,
                 _ => placed.id() == Some(&key.widget),
             }
     })

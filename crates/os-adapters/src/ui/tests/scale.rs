@@ -15,7 +15,7 @@ fn picture(desktop: &Desktop, theme: &str, scale: u32) -> Picture {
 fn desktop() -> Desktop {
     let back = window("back", [220, 60, 250, 200], serde_json::json!([]));
     let mut desktop = desktop_with(vec![back, notes()]);
-    desktop.permission = Some(question("a.txt"));
+    desktop.questions = vec![question("a.txt")];
     desktop
 }
 

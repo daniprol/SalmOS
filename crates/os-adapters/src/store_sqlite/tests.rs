@@ -25,6 +25,7 @@ fn change(label: &str) -> Change {
         window_id: "notes".into(),
         label: label.into(),
         why: Some("because of a request".into()),
+        run: Some("task-1".into()),
         kind: ChangeKind::App {
             before: AppState::default(),
             after: AppState { model: json!({ "n": 1 }), patches: vec!["x = 1".into()] },
@@ -241,7 +242,7 @@ fn a_file_from_version_3_keeps_its_history() {
     let path = folder.path().join("salmos.db");
     let db = Connection::open(&path).unwrap();
     db.execute_batch(&schema_up_to_3()).unwrap();
-    let old = Change { why: None, ..change("old") };
+    let old = Change { why: None, run: None, ..change("old") };
     let sql = "INSERT INTO changes (seq, at_ms, actor, window_id, label, kind)
         VALUES (7, 1000, 'remote:ana', 'notes', 'old', ?1)";
     db.execute(sql, [json!(old.kind).to_string()]).unwrap();
@@ -253,9 +254,36 @@ fn a_file_from_version_3_keeps_its_history() {
     assert_eq!(store.changes().unwrap(), [old, change("new")]);
 }
 
-/// The tables as they were before a change remembered why.
+#[test]
+fn a_file_from_version_4_can_store_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("salmos.db");
+    let db = Connection::open(&path).unwrap();
+    let without_run = SCHEMA.lines().filter(|line| !line.trim_start().starts_with("run "));
+    db.execute_batch(&without_run.collect::<Vec<_>>().join("\n")).unwrap();
+    db.pragma_update(None, "user_version", 4).unwrap();
+    drop(db);
+
+    let run = |id: &str, reply: &str| Run { id: id.into(), reply: reply.into(), ..Run::default() };
+    let mut store = SqliteEventStore::open(&path).unwrap();
+    store.push_change(&change("new")).unwrap();
+    for run in [run("b", ""), run("a", "one"), run("c", ""), run("b", "two")] {
+        store.put_run(&run).unwrap();
+    }
+    store.put_step(&step("c", 1, None)).unwrap();
+    store.remove_run("c").unwrap();
+    drop(store);
+    let store = SqliteEventStore::open(&path).unwrap();
+    assert_eq!(store.changes().unwrap(), [change("new")]);
+    assert_eq!(store.runs().unwrap(), [run("b", "two"), run("a", "one")]);
+    assert_eq!(store.steps("c").unwrap(), []);
+}
+
+/// The tables as they were before a change remembered why, and what led to it.
 fn schema_up_to_3() -> String {
-    let lines = SCHEMA.lines().filter(|line| !line.trim_start().starts_with("why "));
+    let is_new =
+        |line: &&str| ["why ", "run "].iter().any(|name| line.trim_start().starts_with(name));
+    let lines = SCHEMA.lines().filter(|line| !is_new(line));
     lines.collect::<Vec<_>>().join("\n")
 }
 

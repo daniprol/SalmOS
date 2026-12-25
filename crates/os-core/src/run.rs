@@ -1,0 +1,232 @@
+//! What agents work on: a run for each request, with every step, and the conversations they belong
+//! to.
+//!
+//! The runs of one conversation go one after the other. Different conversations go on at the same
+//! time, and so do the agents that a run starts to help it.
+
+use serde::{Deserialize, Serialize};
+
+use crate::mode::{Mode, Source};
+use crate::usage::Used;
+
+/// What the person and the agent said about one thing. It lasts over a restart.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Conversation {
+    /// The id of a window, `desktop`, or a word and a name, such as `schedule:3`.
+    pub id: String,
+    /// For people. Empty for `desktop`.
+    pub title: String,
+    #[serde(default)]
+    pub mode: Mode,
+    /// What the person said is fine to read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trusted: Vec<Source>,
+    /// The position in the history when YOLO began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yolo_from: Option<usize>,
+}
+
+/// One request to an agent, and everything that came of it.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Run {
+    /// Stays the same while the rest changes.
+    pub id: String,
+    /// The run that started this one for help. `None` for what a person, an app or the clock asked.
+    pub parent: Option<String>,
+    /// The id of the [`Conversation`].
+    pub conversation: String,
+    /// What the helper of another agent is called, such as `Tests`. Empty for all others.
+    pub name: String,
+    /// The window that the request is about, or `desktop`.
+    pub window_id: String,
+    /// The title that the window had then. Empty for `desktop`.
+    pub window_title: String,
+    /// The words of the person, or what a helper has to do.
+    pub request: String,
+    /// What the agent wants to do, for a long run.
+    pub plan: Vec<PlanItem>,
+    /// Oldest first. The last one is what happens now.
+    pub steps: Vec<RunStep>,
+    /// What the agent said.
+    pub reply: String,
+    pub outcome: Outcome,
+    /// The person paused this one. It goes on when they want it to.
+    pub paused: bool,
+    /// `None` while it waits for its turn.
+    pub started_ms: Option<u64>,
+    pub ended_ms: Option<u64>,
+    /// What it cost so far, without its helpers.
+    pub used: Used,
+    /// The window that asked shows the answer itself, so the agent box need not open for it.
+    pub shown_in_window: bool,
+    /// Whether `os.undo_run:<id>` can take back something that it or its helpers changed.
+    pub can_undo: bool,
+    /// Where in the history its first and last change of texts, code or data are, for
+    /// [`crate::Command::ReadChanges`].
+    pub changed: Option<(usize, usize)>,
+    /// `None` when it has the mode of its parent or its conversation.
+    pub mode: Option<Mode>,
+    /// What it has read that is not from the person.
+    pub foreign: Vec<Source>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    /// Another request comes first.
+    #[default]
+    Waiting,
+    Working,
+    Done,
+    /// The person stopped it, or closed the window.
+    Stopped,
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanItem {
+    pub text: String,
+    #[serde(default)]
+    pub done: bool,
+}
+
+/// One thing that an agent does.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunStep {
+    pub kind: StepKind,
+    /// `Reading a.txt` while it happens, and `Read a.txt` afterwards.
+    pub label: String,
+    pub state: StepState,
+    /// When it began.
+    pub at_ms: u64,
+    pub took_ms: Option<u64>,
+    /// What exactly the agent wants. Short in [`crate::Desktop`], and longer in
+    /// [`crate::SystemInfo`].
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub input: String,
+    /// What came of it. For [`StepKind::Think`] it is the thinking, and only if the provider shows
+    /// it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output: String,
+}
+
+/// So that every kind can have its icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepKind {
+    /// The model works on its answer.
+    Think,
+    /// It looks at a window, a file or a folder.
+    Look,
+    /// It uses an app, or arranges the desktop.
+    Use,
+    /// It makes an app, or changes the code of one.
+    Make,
+    /// It writes or deletes a file.
+    File,
+    /// It runs a shell command.
+    Command,
+    /// Its helpers work.
+    Agents,
+    /// It makes its plan, or goes on in it.
+    Plan,
+    /// It says something to the person.
+    Say,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepState {
+    Running,
+    /// The person has to allow it first.
+    Asking,
+    Done,
+    Failed,
+}
+
+impl Outcome {
+    /// Whether there is more to come.
+    pub fn is_open(&self) -> bool {
+        matches!(self, Outcome::Waiting | Outcome::Working)
+    }
+}
+
+impl Run {
+    /// What it did, in a few words each. What it only looked at is no news, and what failed it
+    /// tried again.
+    pub fn deeds(&self) -> Vec<&str> {
+        let is_deed = |step: &&RunStep| {
+            step.state == StepState::Done
+                && !matches!(
+                    step.kind,
+                    StepKind::Think | StepKind::Look | StepKind::Plan | StepKind::Say
+                )
+        };
+        let mut deeds: Vec<&str> =
+            self.steps.iter().filter(is_deed).map(|step| step.label.as_str()).collect();
+        deeds.dedup();
+        deeds
+    }
+
+    /// The agent's words, or else what it did: `Done. Changed Notes, wrote a.txt.`
+    pub fn said(&self) -> String {
+        /// A longer list says how much is missing.
+        const MAX_DEEDS: usize = 4;
+        if !self.reply.is_empty() {
+            return self.reply.clone();
+        }
+        let deeds = self.deeds();
+        let Some((first, others)) = deeds.split_first() else { return "Done.".into() };
+        let mut said = format!("Done. {first}");
+        for deed in others.iter().take(MAX_DEEDS - 1) {
+            let mut letters = deed.chars();
+            let first = letters.next().map(|first| first.to_lowercase().to_string());
+            said += &format!(", {}{}", first.unwrap_or_default(), letters.as_str());
+        }
+        match deeds.len().saturating_sub(MAX_DEEDS) {
+            0 => said + ".",
+            more => format!("{said}, and {more} more."),
+        }
+    }
+
+    /// What happens now, for one line. `None` while it waits and when it is over.
+    pub fn now(&self) -> Option<&RunStep> {
+        let is_now = |step: &&RunStep| matches!(step.state, StepState::Running | StepState::Asking);
+        self.steps.last().filter(is_now)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn step(kind: StepKind, label: &str, state: StepState) -> RunStep {
+        let (label, input, output) = (label.into(), String::new(), String::new());
+        RunStep { kind, label, state, at_ms: 1, took_ms: None, input, output }
+    }
+
+    #[test]
+    fn a_run_without_a_reply_says_what_it_did() {
+        let mut run = Run::default();
+        assert_eq!(run.said(), "Done.");
+        run.steps = vec![
+            step(StepKind::Look, "Read a.txt", StepState::Done),
+            step(StepKind::Make, "Changed Notes", StepState::Done),
+            step(StepKind::Make, "Changed Notes", StepState::Done),
+            step(StepKind::File, "Write b.txt", StepState::Failed),
+            step(StepKind::File, "Wrote b.txt", StepState::Done),
+        ];
+        assert_eq!(run.said(), "Done. Changed Notes, wrote b.txt.");
+        run.steps.extend(["A", "B", "C"].map(|label| step(StepKind::Use, label, StepState::Done)));
+        assert_eq!(run.said(), "Done. Changed Notes, wrote b.txt, a, b, and 1 more.");
+        run.reply = "Here it is.".into();
+        assert_eq!(run.said(), "Here it is.");
+    }
+
+    #[test]
+    fn a_run_that_was_stored_can_miss_new_fields() {
+        let run: Run = serde_json::from_str(r#"{ "id": "task-1", "outcome": "done" }"#).unwrap();
+        assert_eq!((run.id.as_str(), run.outcome), ("task-1", Outcome::Done));
+    }
+}

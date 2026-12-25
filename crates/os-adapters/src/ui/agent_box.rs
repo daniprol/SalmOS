@@ -3,9 +3,11 @@
 //!
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
-use os_core::ui::{AgentStatus, Exchange, Outcome};
+use os_core::ui::AgentStatus;
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
+use os_core::{Outcome, Run};
 
+use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, ViewState};
 
 // The ids of the buttons, on the window `desktop`.
@@ -22,6 +24,8 @@ pub const SETUP: &str = "box.setup";
 pub const WINDOW: &str = "box.window";
 pub const WIDGET: &str = "box.widget";
 pub const POINT: &str = "box.point";
+/// Shows the conversation about the window, or puts it away.
+pub const GROW: &str = "box.grow";
 pub const SUGGESTION: &str = "box.suggestion";
 /// A result of the search, with its number, such as `box.found:0`. A click opens it.
 pub const FOUND: &str = "box.found";
@@ -40,6 +44,10 @@ const MAX_NAME: usize = 24;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BoxContent {
     pub answer: Option<Answer>,
+    /// The conversation about the window, oldest first. Instead of an answer.
+    pub talk: Vec<Said>,
+    /// There is a conversation, so the box can grow.
+    pub can_grow: bool,
     /// What the search found, and below it the row that asks the agent. Instead of an answer.
     pub rows: Vec<UiNode>,
     /// What Enter does, when there are rows to choose from: `Open` or `Ask`.
@@ -77,17 +85,37 @@ pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiN
     desktop.windows.iter().find(|window| window.id() == Some(front))
 }
 
+/// The requests about the same thing as the next one, oldest first.
+pub fn conversation<'d>(
+    desktop: &'d Desktop,
+    view: &ViewState,
+) -> impl DoubleEndedIterator<Item = &'d Run> {
+    let about = asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP);
+    let runs = desktop.agent.runs.iter();
+    runs.filter(move |run| run.conversation == about && run.parent.is_none())
+}
+
+/// The request whose answer has its buttons in the box now.
+pub fn shown<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d Run> {
+    if view.agent_box.is_grown {
+        return conversation(desktop, view).rfind(|run| !run.outcome.is_open());
+    }
+    let id = view.agent_box.answer.as_ref()?;
+    desktop.agent.run(id)
+}
+
 pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let agent = &desktop.agent;
-    let shown = view.agent_box.answer.as_ref();
-    let shown = shown.and_then(|id| agent.exchanges.iter().find(|exchange| exchange.id == *id));
+    let is_grown = view.agent_box.is_grown;
     let mut content = BoxContent {
-        answer: shown.and_then(answer),
+        answer: shown(desktop, view).and_then(answer),
+        talk: if is_grown { talk(conversation(desktop, view)) } else { Vec::new() },
+        can_grow: conversation(desktop, view).next().is_some(),
         work: work_line(agent),
         is_paused: agent.paused.is_some(),
         ..BoxContent::default()
     };
-    if desktop.permission.is_some() {
+    if !desktop.questions.is_empty() {
         content.notice = Some(("Waiting for your answer".into(), None));
         return content;
     }
@@ -168,21 +196,21 @@ pub fn suggestion_of(window: &UiNode) -> Option<&str> {
 }
 
 /// `None` while the agent still works on it.
-fn answer(exchange: &Exchange) -> Option<Answer> {
-    let (text, failed) = match &exchange.outcome {
+fn answer(run: &Run) -> Option<Answer> {
+    let (text, failed) = match &run.outcome {
         Outcome::Waiting | Outcome::Working => return None,
         Outcome::Failed(problem) => (problem.clone(), true),
-        Outcome::Stopped if exchange.reply.is_empty() => ("Stopped.".into(), false),
-        Outcome::Stopped | Outcome::Done => (exchange.said(), false),
+        Outcome::Stopped if run.reply.is_empty() => ("Stopped.".into(), false),
+        Outcome::Stopped | Outcome::Done => (run.said(), false),
     };
     let mut buttons = Vec::new();
     if failed {
         buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
     }
-    if exchange.compare_to.is_some() {
+    if run.changed.is_some() && run.can_undo {
         buttons.push(UiNode::button(SHOW_CHANGES, "Show changes", ButtonKind::Normal));
     }
-    if exchange.undo_to.is_some() {
+    if run.can_undo {
         buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
     }
     let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
@@ -194,17 +222,17 @@ fn work_line(agent: &AgentStatus) -> Option<String> {
     let mut line = match (&agent.paused, agent.working()) {
         (Some(reason), _) => reason.clone(),
         (None, Some(working)) => match (working.steps.last(), &working.window_title) {
-            (Some(step), _) => step.clone(),
+            (Some(step), _) => step.label.clone(),
             (None, title) if title.is_empty() => "Working".into(),
             (None, title) => format!("Working on {title}"),
         },
         (None, None) => return None,
     };
-    let is_waiting = |it: &&Exchange| match agent.paused {
+    let is_waiting = |it: &&Run| match agent.paused {
         Some(_) => it.outcome.is_open(),
         None => it.outcome == Outcome::Waiting,
     };
-    let waiting = agent.exchanges.iter().filter(is_waiting).count();
+    let waiting = agent.runs.iter().filter(is_waiting).count();
     if waiting > 0 {
         line += &format!(", {waiting} waiting");
     }

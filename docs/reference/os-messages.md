@@ -40,6 +40,7 @@ Only the person at this computer can send these. In a window whose code an agent
 | :-- | :-- | :-- |
 | `os.undo`, `os.redo` | | One step. Only a person, here or remote |
 | `os.travel` | `position` | The moment after that many changes. Only a person, here or remote |
+| `os.undo_run` | `arg`: the id of a request to the agent | Takes back what the agent changed for it. Only a person, here or remote |
 
 ## Shell commands
 

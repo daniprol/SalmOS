@@ -65,7 +65,7 @@ fn proposed(key: &str, value: Value) -> (TestDesk, Option<String>) {
     let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
     desk.person("desktop", "os.ask", json!({ "prompt": "give me a shortcut" }));
     assert!(desk.os.run_until_idle(LONG));
-    let question = desk.os.desktop().permission.map(|question| format!("{question:?}"));
+    let question = desk.os.desktop().questions.first().map(|question| format!("{question:?}"));
     (desk, question)
 }
 

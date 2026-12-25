@@ -13,7 +13,7 @@ mod shell;
 mod web;
 mod workspace;
 
-use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
+use os_core::{Actor, Capability, Change, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
 use crate::compare::compare_changes;
@@ -151,9 +151,11 @@ impl Runtime {
                 let (path, page) = (path.clone(), *page);
                 return self.open_picture(request, path, page);
             }
-            Command::ReadChanges { from, to } => {
-                let changes = self.history.part(*from..*to);
-                let lines = compare_changes(changes, &self.workspace);
+            Command::ReadChanges { from, to, run } => {
+                let changes = self.history.part(*from..*to).iter();
+                let is_wanted = |change: &&Change| run.is_none() || change.run == *run;
+                let changes: Vec<Change> = changes.filter(is_wanted).cloned().collect();
+                let lines = compare_changes(&changes, &self.workspace);
                 Ok(Outcome {
                     msg_type: CHANGES_READ,
                     payload: json!({ "from": from, "to": to, "lines": lines }),

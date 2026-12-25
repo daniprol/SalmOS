@@ -7,7 +7,7 @@ fn say(desk: &mut Desk, actor: Actor, msg_type: &str, payload: Value) {
 }
 
 fn is_asking(desk: &mut Desk) -> bool {
-    desk.os.desktop().permission.is_some()
+    !desk.os.desktop().questions.is_empty()
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_patched_notes_asks_once_when_the_person_says_always() {
     desk.write("notes", "body", "two");
     desk.pause(1000);
     assert_eq!(desk.file("notes/a.txt").unwrap(), "one");
-    let id = match desk.os.desktop().permission {
+    let id = match desk.os.desktop().questions.into_iter().next() {
         Some(UiNode::Permission { id, .. }) => id,
         other => panic!("no question: {other:?}"),
     };

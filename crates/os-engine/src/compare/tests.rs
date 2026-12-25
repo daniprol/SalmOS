@@ -25,6 +25,7 @@ fn change(kind: ChangeKind) -> Change {
         window_id: "notes".into(),
         label,
         why: None,
+        run: None,
         kind,
     }
 }

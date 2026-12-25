@@ -53,8 +53,12 @@ impl Controller {
         if self.view.focus.as_ref() == Some(&key) {
             self.view.caret.scrolled_away = true;
         }
-        let follows =
-            matches!(placed.parts, Parts::Scroll(_) | Parts::Terminal(_)) && offset >= area.max;
+        let can_follow = match placed.parts {
+            Parts::Scroll(_) | Parts::Terminal(_) => true,
+            Parts::AgentBox(_) => self.view.agent_box.is_grown,
+            _ => false,
+        };
+        let follows = can_follow && offset >= area.max;
         let offset = if follows { SCROLL_END } else { offset.clamp(0, area.max) };
         self.view.scroll.insert(key, offset);
     }

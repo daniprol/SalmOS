@@ -1,8 +1,7 @@
 //! The requests that the agent has not finished: what they are, and how to stop them.
 
 use os_core::agent::FsOp;
-use os_core::ui::Outcome;
-use os_core::{Actor, Command, ToolCall, ToolResult, WorkItem, WorkKind};
+use os_core::{Actor, Command, Outcome, ToolCall, ToolResult, WorkItem, WorkKind};
 
 use super::AgentPrompt;
 use super::conversation::cut_line;
@@ -40,7 +39,7 @@ impl Runtime {
         }
         self.harness.tasks.retain(|task| !is_for_it(task));
         for (id, scheduled) in ids {
-            self.end_exchange(&id, scheduled, Outcome::Stopped);
+            self.end_run(&id, scheduled, Outcome::Stopped);
         }
         self.tasks_changed();
     }
@@ -66,6 +65,11 @@ impl Runtime {
             writes.push(Command::WriteFile { path: path.clone(), content: content.clone() });
         }
         writes
+    }
+
+    /// The run that this actor works on.
+    pub(crate) fn run_of(&self, actor: &Actor) -> Option<String> {
+        self.current_task().filter(|_| *actor == super::agent())
     }
 
     /// What the agent does something for now, to go after `The agent did this`.

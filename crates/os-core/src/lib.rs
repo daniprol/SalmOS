@@ -16,7 +16,8 @@
 //! 13. [`usage`]: what the language models cost.
 //! 14. [`activity`]: what the computer and the agent are busy with.
 //! 15. [`mode`]: how much the agent may do without a question.
-//! 16. [`ports`]: the traits that connect the engine to the outside world.
+//! 16. [`run`]: what the agents work on, step by step.
+//! 17. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -31,6 +32,7 @@ pub mod mode;
 pub mod page;
 pub mod picture;
 pub mod ports;
+pub mod run;
 pub mod schedule;
 pub mod settings;
 pub mod shortcut;
@@ -39,7 +41,7 @@ pub mod ui;
 pub mod usage;
 
 pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
-pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
+pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
 pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;
@@ -53,6 +55,7 @@ pub use mode::{Mode, Source, YOLO_WARNING};
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
+pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, KeepSecret, Provider, Secrets, Settings,

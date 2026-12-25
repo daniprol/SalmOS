@@ -47,13 +47,13 @@ pub fn refusal() -> OsError {
 }
 
 impl Runtime {
-    /// A person answered the question on the screen. The id proves that they saw this one, and
-    /// not another that took its place just before the click.
+    /// A person answered a question. The id proves that they saw this one, and not another that
+    /// took its place just before the click.
     pub(crate) fn answer(&mut self, message: &Message) -> Result<(), OsError> {
         let id = text(message, "arg")?;
-        let is_front = self.questions.front().is_some_and(|front| front.id.to_string() == id);
-        let Some(mut question) = self.questions.pop_front_if(|_| is_front) else {
-            return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
+        let index = self.questions.iter().position(|question| question.id.to_string() == id);
+        let Some(mut question) = index.and_then(|index| self.questions.remove(index)) else {
+            return Err(OsError::Invalid(format!("there is no question `{id}`")));
         };
         if message.msg_type == "os.permit" {
             // The person may have edited a file while the question was open.
@@ -135,15 +135,24 @@ impl Runtime {
         self.workspace.read(path).ok()
     }
 
-    /// The question on the screen.
-    pub(crate) fn question_view(&self) -> Option<UiNode> {
-        let question = self.questions.front()?;
-        let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
-            Some(Until::OtherCode(_)) => "Always for this file",
-            Some(Until::EndOfTask(_)) => "Allow for this request",
-            None => "",
+    /// What the person has to decide, oldest first.
+    pub(crate) fn question_views(&self) -> Vec<UiNode> {
+        let shortcuts = self.shortcuts();
+        let view = |question: &Question| {
+            let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
+                Some(Until::OtherCode(_)) => "Always for this file",
+                Some(Until::EndOfTask(_)) => "Allow for this request",
+                None => "",
+            };
+            question.view(
+                &self.windows,
+                &self.schedule,
+                &shortcuts,
+                lasting,
+                self.run_of(&question.request.actor),
+            )
         };
-        Some(question.view(&self.windows, &self.schedule, &self.shortcuts(), lasting))
+        self.questions.iter().map(view).collect()
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,
@@ -186,6 +195,7 @@ impl Question {
         schedule: &Schedule,
         shortcuts: &Shortcuts,
         lasting: &str,
+        run: Option<String>,
     ) -> UiNode {
         let (what, detail) = self.what_and_detail(windows, schedule, shortcuts);
         let actor = self.request.acting_as();
@@ -195,7 +205,8 @@ impl Question {
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let (lasting, because) = (lasting.into(), String::new());
-        UiNode::Permission { id, actor, action, because, detail, lasting, diff }
+        let run = run.unwrap_or_default();
+        UiNode::Permission { id, actor, run, action, because, detail, lasting, diff }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -336,7 +347,8 @@ mod tests {
             };
             let question =
                 Question { id: 1, request, also: Vec::new(), before: Vec::new(), diff: Vec::new() };
-            let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
+            let view =
+                question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "", None);
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }
