@@ -87,8 +87,13 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
     if !remark.is_empty() {
         sentences.push((remark.into(), TextStyle::Normal));
     }
-    if let Some(run) = desktop.agent.run(run) {
-        let mut whose = format!("For “{}”", short(&run.request));
+    if let (Some(run), Some(request)) = (desktop.agent.run(run), from) {
+        let request = short(&request.request);
+        // A helper has a name, and the person only knows their own request.
+        let mut whose = match run.name.as_str() {
+            "" => format!("For “{request}”"),
+            name => format!("{name}, for “{request}”"),
+        };
         if let Some(request) = from_elsewhere.filter(|it| it.conversation != DESKTOP) {
             whose += &format!(" in {}", place_of(request, desktop));
         }

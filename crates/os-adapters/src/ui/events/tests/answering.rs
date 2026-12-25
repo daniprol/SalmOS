@@ -84,8 +84,10 @@ fn stop_ends_the_request_that_the_asking_agent_helps() {
     let mut person = writing_while_it_asks();
     let other = Run { conversation: "files".into(), ..run("0", "", Outcome::Working) };
     person.desktop.agent.runs.insert(0, other);
-    person.desktop.agent.runs[1].parent = Some("main".into());
+    let helper = &mut person.desktop.agent.runs[1];
+    (helper.parent, helper.name) = (Some("main".into()), "Docs".into());
     person.agent_says(run("main", "", Outcome::Working));
+    assert!(person.finds("Docs, for “request main”").is_some());
     let sent = person.clicks(DESKTOP, BOX_STOP);
     assert_sent(&sent, &[r#"desktop os.cancel {"id":"main"}"#]);
     assert!(person.finds("Working on Notes").is_some(), "the other one goes on");
