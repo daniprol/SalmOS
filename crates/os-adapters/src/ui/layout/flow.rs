@@ -42,8 +42,8 @@ pub fn is_words(node: &UiNode) -> bool {
 }
 
 pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
-    let mut pen = Pen { width: width.max(1), ..Pen::default() };
     let (line_h, gap) = (line_height(theme), i32::from(theme.gap));
+    let mut pen = Pen { width: width.max(1), below: line_h - 9, ..Pen::default() };
     for (index, child) in children.iter().enumerate() {
         pen.flowed.pieces.push(Vec::new());
         match words_of(child) {
@@ -53,7 +53,7 @@ pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
     }
     pen.end_line();
     // Like a `Text`: without the space below the letters of the last line.
-    pen.flowed.height = pen.y - if pen.last_is_text { line_h - 9 } else { gap };
+    pen.flowed.height = pen.y - if pen.last_is_text { pen.below } else { gap };
     pen.flowed
 }
 
@@ -61,6 +61,8 @@ pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
 #[derive(Default)]
 struct Pen {
     width: i32,
+    /// The space below the letters of a line.
+    below: i32,
     x: f32,
     y: i32,
     /// The child and the fragment of everything on the current line.
@@ -139,19 +141,22 @@ impl Pen {
 
     /// Goes to the next line. What is less high than the line is in the middle of it.
     fn end_line(&mut self) {
-        let highest = self.line.iter().map(|(child, piece)| self.rect(*child, *piece).h).max();
-        for (child, piece) in std::mem::take(&mut self.line) {
-            let rect = self.rect(child, piece);
-            let (right, down) = (rect.right(), centered(highest.unwrap_or(0), rect.h));
-            self.flowed.pieces[child][piece].rect.y += down;
-            self.flowed.width = self.flowed.width.max(right);
+        let heights: Vec<i32> = self
+            .line
+            .iter()
+            .map(|(child, piece)| {
+                let Fragment { rect, range } = &self.flowed.pieces[*child][*piece];
+                if range.is_empty() { rect.h } else { rect.h - self.below }
+            })
+            .collect();
+        let highest = heights.iter().copied().max().unwrap_or(0);
+        for ((child, piece), height) in std::mem::take(&mut self.line).into_iter().zip(heights) {
+            let rect = &mut self.flowed.pieces[child][piece].rect;
+            rect.y += centered(highest, height);
+            self.flowed.width = self.flowed.width.max(rect.right());
         }
         self.y += self.line_h;
         (self.x, self.line_h) = (0.0, 0);
-    }
-
-    fn rect(&self, child: usize, piece: usize) -> Rect {
-        self.flowed.pieces[child][piece].rect
     }
 }
 

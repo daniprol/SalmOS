@@ -27,6 +27,7 @@ For Claude, set `ANTHROPIC_API_KEY` and use `--brain http`. Models on your own c
 ## Learn more
 
 - [A five minute tour](docs/get-started/tour.md)
+- [Browse the web](docs/get-started/browser.md) with native widgets
 - [Write your first app](docs/apps/tutorial.md), in one Lua file
 - [The 17 themes](docs/themes/gallery.md), from Windows 95 to frosted glass
 - [Permissions and safety](docs/how-it-works/permissions.md), with the limits
@@ -37,6 +38,6 @@ To read the documentation as a website, run `uvx zensical serve`.
 
 ## Status
 
-This is a first version. It is developed and tested on Linux. A web browser app comes next.
+This is a first version. It is developed and tested on Linux.
 
 [MIT license](LICENSE). The fonts have their own licenses, [next to them](crates/os-adapters/src/ui/assets).

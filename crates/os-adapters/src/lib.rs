@@ -4,10 +4,12 @@
 //! - `window`: the real window on your screen (only with the `gui` feature).
 //! - [`store_sqlite`]: the event bus and history on disk.
 //! - [`net`]: sharing a desktop over WebSockets.
+//! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`brain_stdio`], [`brain_http`]: connections to language models.
 
 pub mod brain_http;
 pub mod brain_stdio;
+pub mod browser;
 pub mod net;
 pub mod store_sqlite;
 pub mod ui;

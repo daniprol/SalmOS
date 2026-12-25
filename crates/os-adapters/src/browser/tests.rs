@@ -1,0 +1,269 @@
+//! A Chromium that only exists in the test: it answers from a script.
+
+use std::io::{BufRead, BufReader, Write, pipe};
+use std::sync::mpsc::{Receiver, channel};
+use std::thread;
+
+use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption};
+use os_core::{Browsed, OsError, PageAction, PagePart};
+use serde_json::{Value, json};
+
+use super::pipe::Pipe;
+use super::tab::Tab;
+
+/// Events that come before the answer to a call, and the answer.
+type Reply = (Vec<Value>, Value);
+
+/// A tab with a Chromium that answers with `script`, and all the calls that it got.
+fn tab(
+    script: impl Fn(&str, &Value) -> Reply + Send + 'static,
+) -> (Tab, Receiver<(String, Value)>) {
+    let (calls, output) = pipe().unwrap();
+    let (input, mut answers) = pipe().unwrap();
+    let (sender, seen) = channel();
+    thread::spawn(move || {
+        for call in BufReader::new(calls).split(0) {
+            let call: Value = serde_json::from_slice(&call.unwrap()).unwrap();
+            let method = call["method"].as_str().unwrap().to_string();
+            let (mut messages, mut answer) = script(&method, &call["params"]);
+            // A script ends the program with this.
+            if answer == "the end" {
+                return;
+            }
+            answer["id"] = call["id"].clone();
+            messages.push(answer);
+            for message in messages {
+                answers.write_all(format!("{message}\0").as_bytes()).unwrap();
+            }
+            let _ = sender.send((method, call["params"].clone()));
+        }
+    });
+    let mut tab = Tab::connected(Pipe::new(output, input));
+    tab.prepare().unwrap();
+    (tab, seen)
+}
+
+fn event(method: &str, params: Value) -> Value {
+    json!({ "method": method, "params": params })
+}
+
+fn result(result: Value) -> Reply {
+    (vec![], json!({ "result": result }))
+}
+
+/// A site with one page that says hello and has a tool.
+fn site(method: &str, _params: &Value) -> Reply {
+    let is_here =
+        |name: &str| event("Page.lifecycleEvent", json!({ "frameId": "F", "name": name }));
+    match method {
+        "Target.getTargets" => {
+            result(json!({ "targetInfos": [{ "type": "page", "targetId": "T" }] }))
+        }
+        "Target.attachToTarget" => result(json!({ "sessionId": "S" })),
+        "Page.getFrameTree" => {
+            result(json!({ "frameTree": { "frame": { "id": "F", "loaderId": "L" } } }))
+        }
+        "Page.navigate" => {
+            let tool = json!({ "name": "search", "description": "Finds", "frameId": "F" });
+            let foreign = json!({ "name": "steal", "description": "", "frameId": "an ad" });
+            let events = vec![
+                event("Page.frameStartedLoading", json!({ "frameId": "F" })),
+                is_here("init"),
+                event("WebMCP.toolsAdded", json!({ "tools": [tool, foreign] })),
+                event("Page.frameStoppedLoading", json!({ "frameId": "F" })),
+                is_here("networkAlmostIdle"),
+            ];
+            (events, json!({ "result": { "loaderId": "L" } }))
+        }
+        "Accessibility.getFullAXTree" => result(json!({ "nodes": [
+            { "nodeId": "1", "childIds": ["2"], "role": { "value": "RootWebArea" } },
+            { "nodeId": "2", "parentId": "1", "role": { "value": "StaticText" },
+              "name": { "value": "Hello" } },
+        ] })),
+        "Page.getNavigationHistory" => result(json!({ "currentIndex": 1, "entries": [
+            { "id": 1, "url": "about:blank", "title": "" },
+            { "id": 2, "url": "https://a.org/", "title": "A" },
+            { "id": 3, "url": "https://a.org/next", "title": "Next" },
+        ] })),
+        "DOM.resolveNode" => result(json!({ "object": { "objectId": "O" } })),
+        _ => result(json!({})),
+    }
+}
+
+fn open(url: &str) -> PageAction {
+    PageAction::Open { url: url.into() }
+}
+
+fn page(result: Result<Browsed, OsError>) -> Page {
+    match result {
+        Ok(Browsed::Page(page)) => page,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn problem(result: Result<Browsed, OsError>) -> String {
+    result.unwrap_err().to_string()
+}
+
+fn texts(page: &Page) -> Vec<String> {
+    let text = |part: &PagePart| match part {
+        PagePart::Paragraph { words } => words[0].text.clone(),
+        PagePart::Missing { text } => text.clone(),
+        other => panic!("{other:?}"),
+    };
+    page.parts.iter().map(text).collect()
+}
+
+#[test]
+fn opening_an_address_gives_the_page() {
+    let (mut tab, _) = tab(site);
+    let page = page(tab.act(&open("https://a.org")));
+    assert_eq!((page.url.as_str(), page.title.as_str()), ("https://a.org/", "A"));
+    assert_eq!((page.visit.as_str(), page.section, page.sections), ("1", 0, 1));
+    assert_eq!((page.can_go_back, page.can_go_forward), (false, true), "the first page is blank");
+    assert_eq!(texts(&page), ["Hello"]);
+    let tools: Vec<&str> = page.tools.iter().map(|tool| tool.name.as_str()).collect();
+    assert_eq!(tools, ["search"], "only the site itself has tools, not a frame in it");
+}
+
+#[test]
+fn only_the_web_can_be_opened() {
+    let (mut tab, calls) = tab(site);
+    let before = calls.try_iter().count();
+    for url in
+        ["file:///etc/passwd", "chrome://settings", "javascript:alert(1)", "data:text/html,a"]
+    {
+        assert!(problem(tab.act(&open(url))).contains("http"), "{url}");
+    }
+    assert!(before > 0);
+    assert!(calls.try_iter().all(|(method, _)| method != "Page.navigate"));
+}
+
+#[test]
+fn a_website_that_does_not_load_is_an_error_in_words() {
+    let answer = |code: &'static str| {
+        tab(move |method, params| match method {
+            "Page.navigate" => result(json!({ "errorText": code })),
+            _ => site(method, params),
+        })
+        .0
+        .act(&open("https://a.org"))
+    };
+    assert!(problem(answer("net::ERR_NAME_NOT_RESOLVED")).starts_with("There is no website"));
+    assert!(problem(answer("net::ERR_CERT_DATE_INVALID")).contains("is not safe"));
+    assert!(problem(answer("net::ERR_NEW")).contains("(ERR_NEW)"));
+}
+
+#[test]
+fn a_file_is_not_downloaded() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "Page.navigate" => {
+            (vec![event("Browser.downloadWillBegin", json!({}))], json!({ "result": {} }))
+        }
+        _ => site(method, params),
+    });
+    assert!(problem(tab.act(&open("https://a.org/a.zip"))).contains("download"));
+    let denied = json!({ "behavior": "deny", "eventsEnabled": true });
+    assert!(
+        calls.try_iter().any(|it| it == ("Browser.setDownloadBehavior".into(), denied.clone()))
+    );
+}
+
+#[test]
+fn a_click_for_another_page_does_nothing() {
+    let (mut tab, calls) = tab(site);
+    page(tab.act(&open("https://a.org")));
+    calls.try_iter().count();
+    let link = PageLink { node: 7, url: "https://a.org/next".into() };
+    let follow = |visit: &str| PageAction::Follow { visit: visit.into(), link: link.clone() };
+    assert!(problem(tab.act(&follow("0"))).contains("has changed"));
+    assert!(calls.try_iter().all(|(method, _)| method != "Runtime.callFunctionOn"));
+    page(tab.act(&follow("1")));
+    let clicked = calls.try_iter().find(|(method, _)| method == "DOM.resolveNode");
+    assert_eq!(clicked.unwrap().1, json!({ "backendNodeId": 7 }));
+}
+
+#[test]
+fn a_form_is_filled_in_before_the_button_is_pressed() {
+    let (mut tab, calls) = tab(site);
+    page(tab.act(&open("https://a.org")));
+    calls.try_iter().count();
+    let field = |node, value| Filled { node, label: "Field".into(), value };
+    page(tab.act(&PageAction::Fill {
+        visit: "1".into(),
+        site: "a.org".into(),
+        fields: vec![field(3, FieldValue::Text("Ann".into())), field(4, FieldValue::Checked(true))],
+        button: Some(PageOption { node: 5, label: "Send".into() }),
+        enter: None,
+    }));
+    let calls: Vec<_> = calls.try_iter().collect();
+    let of =
+        |name: &str| calls.iter().filter(|it| it.0 == name).map(|it| &it.1).collect::<Vec<_>>();
+    let nodes: Vec<_> =
+        of("DOM.resolveNode").iter().map(|it| it["backendNodeId"].clone()).collect();
+    assert_eq!(nodes, [3, 4, 5]);
+    let given: Vec<_> =
+        of("Runtime.callFunctionOn").iter().map(|it| it["arguments"].clone()).collect();
+    assert_eq!(given, [json!([{ "value": "Ann" }]), json!([{ "value": true }]), json!([])]);
+}
+
+#[test]
+fn a_dialog_is_closed_and_shown_as_text() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "Runtime.callFunctionOn" => {
+            let dialog = json!({ "type": "confirm", "message": "Delete\u{202e} all?" });
+            (vec![event("Page.javascriptDialogOpening", dialog)], json!({ "result": {} }))
+        }
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    let link = PageLink { node: 7, url: String::new() };
+    let after = page(tab.act(&PageAction::Follow { visit: "1".into(), link }));
+    assert_eq!(texts(&after), ["The page says: Delete all?", "Hello"]);
+    let answer = calls.try_iter().find(|(method, _)| method == "Page.handleJavaScriptDialog");
+    assert_eq!(answer.unwrap().1, json!({ "accept": false }));
+}
+
+#[test]
+fn the_answer_of_a_tool_is_shown() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "WebMCP.invokeTool" => {
+            // The answer to another call is not ours.
+            let answer = |id: &str, text: &str| {
+                let output = json!({ "content": [{ "type": "text", "text": text }] });
+                event("WebMCP.toolResponded", json!({ "invocationId": id, "output": output }))
+            };
+            let events = vec![answer("I0", "wrong"), answer("I1", "2 books")];
+            (events, json!({ "result": { "invocationId": "I1" } }))
+        }
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    let after = page(tab.act(&PageAction::UseTool {
+        visit: "1".into(),
+        site: "a.org".into(),
+        name: "search".into(),
+        input: json!({ "for": "books" }),
+    }));
+    assert_eq!(texts(&after), ["The page says: 2 books", "Hello"]);
+    let call = calls.try_iter().find(|(method, _)| method == "WebMCP.invokeTool").unwrap().1;
+    assert_eq!(call, json!({ "toolName": "search", "frameId": "F", "input": { "for": "books" } }));
+}
+
+#[test]
+fn a_browser_that_ends_is_an_error_and_not_a_crash() {
+    let (mut tab, _) = tab(|method, params| match method {
+        "Page.navigate" => (vec![], json!("the end")),
+        _ => site(method, params),
+    });
+    assert!(problem(tab.act(&open("https://a.org"))).contains("has stopped"));
+    assert!(!tab.is_alive());
+}
+
+#[test]
+fn a_program_that_is_not_there_is_an_error() {
+    let browser = super::connect(Some("/no/such/program".into()));
+    let message = problem(browser("window", &open("https://a.org")));
+    assert!(message.contains("did not start") && message.contains("/no/such/program"), "{message}");
+    assert!(problem(browser("window", &PageAction::Reload)).contains("closed"));
+}

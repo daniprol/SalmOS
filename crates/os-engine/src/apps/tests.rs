@@ -49,6 +49,7 @@ fn desk(files: &[(&str, &str)]) -> Desk {
         clock: Box::new(move || clock.get()),
         brain: None,
         ambient: false,
+        browser: None,
     })
     .unwrap();
     Desk { os, now, home }

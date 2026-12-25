@@ -27,6 +27,7 @@ tokio-tungstenite = "0.30"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 ureq = { version = "3", features = ["json"] }
 png = "0.18"
+base64 = "0.23"
 fontdue = "0.9"
 winit = "0.30"
 softbuffer = "0.4"
@@ -34,7 +35,7 @@ softbuffer = "0.4"
 # os-bin
 clap = { version = "4", features = ["derive"] }
 
-# tests
+# os-adapters, and tests everywhere
 tempfile = "3"
 
 [workspace.lints.rust]

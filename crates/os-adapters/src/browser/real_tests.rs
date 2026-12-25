@@ -1,0 +1,165 @@
+//! The same with a real Chromium and a small website on this computer. Run it after a change of
+//! this module: `cargo test -p os-adapters -- --ignored real`. It needs a Chromium on the `PATH`.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::thread;
+
+use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Words};
+use os_core::{Browsed, OsError, PageAction, PagePart};
+use serde_json::json;
+
+const SHOP: &str = r#"<!doctype html><title>Shop</title>
+<nav aria-label="Main"><a href="/">Home</a><a href="/thanks">Thanks</a></nav>
+<h1>Fish <a href="/thanks" target="_blank">today</a></h1>
+<p>Fresh <b>sal</b>mon and <code>code</code>.</p>
+<form action="/thanks">
+  <label>Name <input name="name"></label>
+  <input type="password" aria-label="PIN" value="1234">
+  <label><input type="checkbox" name="gift"> Gift</label>
+  <select name="size" aria-label="Size"><option>Small</option><option>Large</option></select>
+  <button>Send</button>
+</form>
+<button onclick="this.textContent = confirm('Sure?') ? 'yes' : 'no'">Ask</button>
+<a href="/fish.zip">Catalog</a>
+<button onclick="history.pushState({}, '', '/news'); document.body.textContent = 'News'">News</button>
+<script>document.modelContext?.registerTool({
+  name: 'price', description: 'The price of a fish',
+  inputSchema: { type: 'object', properties: { fish: { type: 'string' } } },
+  execute: async ({ fish }) => ({ content: [{ type: 'text', text: fish + ' costs 9' }] }),
+});</script>"#;
+
+/// Starts the website and returns its address.
+fn website() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    thread::spawn(move || {
+        for connection in listener.incoming() {
+            let mut connection = connection.unwrap();
+            thread::spawn(move || {
+                let mut lines = BufReader::new(connection.try_clone().unwrap()).lines();
+                // Chromium also opens connections that it never uses.
+                let Some(Ok(request)) = lines.next() else { return };
+                lines.take_while(|line| line.as_ref().is_ok_and(|line| !line.is_empty())).count();
+                let path = request.split(' ').nth(1).unwrap_or_default();
+                let (kind, body) = match path {
+                    "/" => ("text/html", SHOP.to_string()),
+                    "/fish.zip" => ("application/zip", "PK".into()),
+                    path => ("text/html", format!("<title>Thanks</title><p>{path}</p>")),
+                };
+                let length = body.len();
+                let _ = write!(
+                    connection,
+                    "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {length}\r\n\
+                     Connection: close\r\n\r\n{body}"
+                );
+            });
+        }
+    });
+    address
+}
+
+fn page(result: Result<Browsed, OsError>) -> Page {
+    match result {
+        Ok(Browsed::Page(page)) => page,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// All the text of a page.
+fn text(page: &Page) -> String {
+    let words = |words: &[Words]| words.iter().map(|it| it.text.as_str()).collect::<String>();
+    let part = |part: &PagePart| match part {
+        PagePart::Heading { words: it } | PagePart::Paragraph { words: it } => words(it),
+        PagePart::Missing { text } => text.clone(),
+        other => format!("{other:?}"),
+    };
+    page.parts.iter().map(part).collect::<Vec<_>>().join("\n")
+}
+
+fn button(page: &Page, wanted: &str) -> PageOption {
+    let found = page.parts.iter().find_map(|part| match part {
+        PagePart::Button { node, label, .. } if label == wanted => Some(*node),
+        _ => None,
+    });
+    page.button(found.unwrap()).unwrap()
+}
+
+fn link(page: &Page, wanted: &str) -> PageLink {
+    let words = page.parts.iter().flat_map(|part| match part {
+        PagePart::Heading { words } | PagePart::Paragraph { words } => &words[..],
+        PagePart::Menu { links, .. } => links,
+        _ => &[],
+    });
+    words.clone().find(|it| it.text == wanted).unwrap().link.clone().unwrap()
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_pages_can_be_read_and_used() {
+    let site = website();
+    let browser = super::connect(None);
+    let act = |action| browser("window", &action);
+    let open = || page(act(PageAction::Open { url: format!("{site}/") }));
+    let fill = |page: &Page, fields, button| PageAction::Fill {
+        visit: page.visit.clone(),
+        site: "here".into(),
+        fields,
+        button: Some(button),
+        enter: None,
+    };
+
+    let shop = open();
+    assert_eq!((shop.title.as_str(), shop.can_go_back), ("Shop", false));
+    let all = text(&shop);
+    assert!(all.contains("Fish today") && all.contains("Fresh salmon and code."), "{all}");
+    assert!(all.contains("so it has no field for: PIN") && !all.contains("1234"), "{all}");
+
+    // The form, with all kinds of fields.
+    let mut fields = Vec::new();
+    for part in &shop.parts {
+        let (node, value) = match part {
+            PagePart::Field { node, .. } => (*node, FieldValue::Text("Bea & co".into())),
+            PagePart::Check { node, .. } => (*node, FieldValue::Checked(true)),
+            PagePart::Choice { options, .. } => {
+                (options[1].node, FieldValue::Chosen("Large".into()))
+            }
+            _ => continue,
+        };
+        fields.push(Filled { node, label: String::new(), value });
+    }
+    let thanks = page(act(fill(&shop, fields, button(&shop, "Send"))));
+    assert_eq!(text(&thanks), "/thanks?name=Bea+%26+co&gift=on&size=Large");
+    let old_link = PageAction::Follow { visit: shop.visit.clone(), link: link(&shop, "Thanks") };
+    assert!(act(old_link).unwrap_err().to_string().contains("has changed"));
+    assert_eq!(page(act(PageAction::Back)).title, "Shop");
+
+    // A link for a new window, a question of the page, and a page that only changes its address.
+    let shop = open();
+    let follow = |page: &Page, name: &str| {
+        act(PageAction::Follow { visit: page.visit.clone(), link: link(page, name) })
+    };
+    assert_eq!(text(&page(follow(&shop, "today"))), "/thanks");
+    let shop = open();
+    let asked = page(act(fill(&shop, vec![], button(&shop, "Ask"))));
+    assert!(text(&asked).starts_with("The page says: Sure?"));
+    button(&asked, "no");
+    assert!(follow(&asked, "Catalog").unwrap_err().to_string().contains("download"));
+    let news = page(act(fill(&asked, vec![], button(&asked, "News"))));
+    assert_eq!((text(&news).as_str(), news.url), ("News", format!("{site}/news")));
+    assert_ne!(news.visit, asked.visit);
+
+    let Ok(Browsed::Picture(picture)) = act(PageAction::Look) else { panic!("no picture") };
+    assert_eq!(picture.pixels.len(), (picture.w * picture.h) as usize);
+
+    // Only a new Chromium lets sites have tools.
+    let shop = open();
+    if let Some(tool) = shop.tools.first() {
+        let input = json!({ "fish": "Salmon" });
+        let (visit, name) = (shop.visit.clone(), tool.name.clone());
+        let after = page(act(PageAction::UseTool { visit, site: "here".into(), name, input }));
+        assert!(text(&after).starts_with("The page says: Salmon costs 9"));
+    } else {
+        eprintln!("this Chromium has no WebMCP");
+    }
+}
