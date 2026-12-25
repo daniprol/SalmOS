@@ -29,12 +29,19 @@ app is agent code, so the second part applies.
 | Follow a link, go back, reload, look at a page | Runs | Runs |
 | Open an address, send a form, press a button of a page | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
+| Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
+| Read a private file, such as `.env` | Runs | Asks |
 | Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
 You can't know what a button does after somebody rewrote it, so your click is not a yes. The question
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
+
+**Content that is not from you.** SalmOS marks the files and windows that got something from a web page, from a command
+that may use the network, or from a guest. Code of an agent that has such a mark also asks before it makes
+a new file, and an earlier **Allow for this request** no longer counts for it. The marks are names of files, so a copy that you make in another
+program has none.
 
 Before a file is overwritten, the question shows the change: the old text beside the new one, and only
 the parts that differ. If the agent wants to overwrite several files in one go, they are all in one
@@ -112,8 +119,8 @@ sandbox.
   to ignore them, and models sometimes fail at that. The questions above are what protects you.
   Agents follow links without a question, so a page could learn a little from *which* of its links an
   agent chooses.
-- **Reading is not asked.** An agent can read every text file in the workspace, and what it reads
-  goes to your model's provider. Don't put secrets there.
+- **Reading is hardly ever asked.** An agent can read every text file in the workspace but those whose names look
+  private, and what it reads goes to your model's provider. Don't put secrets there.
 - **Sharing is encrypted only with `quic://`.** Without it, the connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with

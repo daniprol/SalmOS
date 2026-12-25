@@ -167,6 +167,14 @@ define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
 define_widget("Table", "table", { "id", "headers", "rows" },
   { id = text, headers = texts, rows = list_of(texts) },
   { icons = list_of(one_of(icons)), selected_index = position })
+-- Lines with a sign for how far each one is: the steps of an agent, or a plan. `detail` is short
+-- and at the right, such as "12 s". `depth` puts a line below another one. `follow = true` shows the end
+define_widget("Steps", "steps", { "id", "items" },
+  { id = text, items = list_of(check.record(
+    { label = text, stage = one_of { "waiting", "working", "paused", "asking", "done", "stopped",
+      "failed" } },
+    { detail = text, depth = size })) },
+  { selected_index = position, follow = flag })
 
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})

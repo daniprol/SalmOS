@@ -287,6 +287,26 @@ impl Workspace {
         Ok(full)
     }
 
+    /// Models like to write the whole path of a file. The same path, from the workspace.
+    pub fn from_root<'a>(&self, path: &'a str) -> &'a str {
+        let rest = self.root.to_str().and_then(|root| path.strip_prefix(root));
+        match rest.map(|rest| rest.strip_prefix('/').unwrap_or(rest)) {
+            Some("") => ".",
+            // `/home/dani-2` is not in `/home/dani`.
+            Some(rest) if path.len() - rest.len() > self.root.as_os_str().len() => rest,
+            _ => path,
+        }
+    }
+
+    /// Where something really is after following links, from the workspace. `None` for what is out of
+    /// reach.
+    pub fn real(&self, path: &str) -> Option<String> {
+        let full = self.resolve(path).ok()?;
+        let exists = full.ancestors().find(|part| is_present(part))?;
+        let real = deepest_real_path(&full)?.join(full.strip_prefix(exists).ok()?);
+        Some(real.strip_prefix(&self.root).ok()?.to_string_lossy().into_owned())
+    }
+
     /// The full path of something in the workspace, which may not exist yet.
     pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));

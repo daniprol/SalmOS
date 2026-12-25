@@ -3,13 +3,13 @@
 
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
-    Actor, ButtonKind, Capability, Command, Desktop, IconName, OsError, SystemInfo, TextStyle,
-    UiNode, WindowInfo,
+    Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
+    TextStyle, UiNode, WindowInfo,
 };
 use serde_json::Value;
 
 use super::{BAR_ID, Window, was_patched};
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Reach, Verdict, check};
 use crate::runtime::Runtime;
 
 /// One or two lines in a window of the usual size.
@@ -139,6 +139,10 @@ pub(crate) fn check_view(
             capabilities,
             code_was_patched,
             overwrites: false,
+            mode: Mode::Ask,
+            has_foreign: false,
+            is_for_person: false,
+            reach: Reach::default(),
         });
         match verdict {
             Verdict::Allow => {}

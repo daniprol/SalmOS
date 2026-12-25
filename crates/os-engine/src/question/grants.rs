@@ -54,7 +54,11 @@ impl Runtime {
 
     /// Whether the person agreed to this before. A yes to one text is used up by it.
     pub(crate) fn use_grant(&mut self, request: &Request) -> bool {
-        if self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant)) {
+        // What somebody else wrote may have changed what the agent wants since the person agreed.
+        let has_foreign = !self.foreign_for_agent(request).is_empty();
+        if !has_foreign
+            && self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant))
+        {
             return true;
         }
         let single = self.single_grant(request);

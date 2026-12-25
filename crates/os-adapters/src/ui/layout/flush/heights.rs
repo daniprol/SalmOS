@@ -57,7 +57,7 @@ pub fn sides(width: i32, ratio: f32, left: &UiNode) -> (i32, i32, bool) {
     }
     let ratio = if ratio.is_finite() { ratio.clamp(0.0, 1.0) } else { 0.5 };
     let left_w = px(width as f32 * ratio);
-    let is_side = has(|node| matches!(node, UiNode::List { .. }));
+    let is_side = has(|node| matches!(node, UiNode::List { .. } | UiNode::Steps { .. }));
     let left_w = if is_side { left_w.min(SIDE_W) } else { left_w };
     (left_w, (width - left_w).max(0), is_side)
 }
@@ -79,7 +79,9 @@ pub fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -
             left_h.max(natural_height(right, right_w, false, theme))
         }
         UiNode::Separator => 1,
-        UiNode::List { .. } | UiNode::Table { .. } => page_rows_height(node, at_side, theme),
+        UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
+            page_rows_height(node, at_side, theme)
+        }
         UiNode::Input { plain: true, rows, style, .. } if *rows > 1 => {
             page_look(theme, *style).height(i32::from(*rows))
         }
