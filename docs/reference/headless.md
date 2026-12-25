@@ -10,6 +10,10 @@ salmos --headless --run 'open calculator' --run 'click calculator digit:7' --run
 Each command waits until everything that it caused is done. A script therefore gives the same result
 every time.
 
+A program in the terminal may wait for the keyboard, or never end. So the command also ends when such a
+program has written nothing for one second, or after five seconds, and says that the program still runs. Type into it with
+`write` and `key`, or give it more time with `wait 60`.
+
 `<window>` is an id such as `notes`. Use `os_bar` for the taskbar and `desktop` for the icons.
 `<widget>` is the id of a widget. `tree` shows both.
 

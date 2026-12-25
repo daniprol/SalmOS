@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use os_core::{Actor, Command, InMemoryEventStore, OsError, Rect, UiNode};
+use os_core::{Actor, Command, InMemoryEventStore, OsError, Rect, ShellMode, UiNode};
 use serde_json::{Value, json};
 
 use super::Hint;
@@ -168,7 +168,8 @@ fn a_hint_that_nobody_wants_goes_away() {
 fn an_accepted_hint_has_the_rights_of_an_agent() {
     let mut desk = TestDesk::new();
     desk.open("one");
-    let commands = [Command::RunShell { command: "echo hi".into(), ask_first: false }];
+    let commands =
+        [Command::RunShell { command: "echo hi".into(), ask_first: false, mode: ShellMode::Quick }];
     let payload = json!({ "commands": commands });
     let hint = Hint { label: "Summarize".into(), msg_type: "run".into(), payload };
     desk.os.set_hint("one", Some(hint));
@@ -197,7 +198,8 @@ fn requests_and_the_fix_button_reach_the_agent() {
     let requests = &seen.lock().unwrap().requests;
     assert_eq!(requests[0].prompt, "add a clock");
     assert_eq!(requests[0].target.as_deref(), Some("add"));
-    assert_eq!(requests[1].prompt, "Fix this error: it broke");
+    assert_eq!(requests[1].prompt, "Fix the error of this window");
+    assert_eq!(requests[1].input.as_deref(), Some("it broke"), "it may quote a program");
     assert!(desk.send(Actor::Human, "one", "os.ask", json!({ "value": " " })).is_err());
 }
 

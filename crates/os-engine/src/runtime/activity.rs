@@ -32,8 +32,8 @@ impl Runtime {
 
     /// What the agent and the shell do now.
     pub(crate) fn work(&self) -> Work {
-        let commands = self.shells.iter().map(|shell| {
-            let Request { window_id, command, ticket, .. } = &shell.request;
+        let commands = self.programs.iter().map(|program| {
+            let Request { window_id, command, ticket, .. } = &program.request;
             let what = match command {
                 Command::RunShell { command, .. } => command.clone(),
                 _ => String::new(),
@@ -42,10 +42,10 @@ impl Runtime {
             let by = if ticket.is_some() { "The agent" } else { title };
             WorkItem {
                 kind: WorkKind::Command,
-                id: shell.id.to_string(),
+                id: program.id.to_string(),
                 what,
                 by: by.into(),
-                since_ms: Some(shell.since_ms),
+                since_ms: Some(program.since_ms),
             }
         });
         let items = self.agent_work().into_iter().chain(commands).collect();

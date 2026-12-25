@@ -15,7 +15,7 @@ os-bin ──► os-engine ──► os-core
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
-| `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua |
+| `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, a PTY and `vt100` |
 | `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
@@ -70,6 +70,10 @@ person, agent, remote viewer, timer
   belongs to that change, so an app that saves by itself adds no steps. System apps such as Files and Settings record only
   changes to their code, so that looking around is never a step to undo. The next start still brings
   back the open folder and the lines of the terminal. What a shell command did can't be undone.
+- **A program gets the keys and nobody else.** Each command in the terminal has a PTY of its own
+  (`effects/shell`). `os.type` goes from the keyboard to the program, only for `Actor::Human`, and
+  never on the event bus. The live output is not stored either, only what `shell_done` has.
+- **Piped output is data.** `| ?` gives it to the agent in `AgentRequest.input`, apart from the request.
 - **A key is never written down.** It goes from an input with stars to the function in `Secrets`
   (`os.secret`, in `runtime/settings.rs`). It is in no window, no event and no recording, and only
   the names of the keys can be read.

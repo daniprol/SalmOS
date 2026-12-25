@@ -3,6 +3,8 @@
 
 mod activity;
 mod notes;
+mod pipes;
+mod programs;
 mod scheduled;
 mod system_apps;
 mod terminal;

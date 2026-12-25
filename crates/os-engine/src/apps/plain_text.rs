@@ -9,6 +9,27 @@ pub fn plain_lines(output: &str) -> Vec<String> {
     without_escapes(output).lines().map(plain_line).collect()
 }
 
+/// Breaks long lines between two words.
+pub fn wrapped(text: &str, columns: usize) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for paragraph in text.lines() {
+        lines.push(String::new());
+        for word in paragraph.split(' ') {
+            let used = lines.last().map_or(0, |line| line.chars().count());
+            if used > 0 && used + 1 + word.chars().count() > columns {
+                lines.push(String::new());
+            }
+            if let Some(line) = lines.last_mut() {
+                if !line.is_empty() {
+                    line.push(' ');
+                }
+                line.push_str(word);
+            }
+        }
+    }
+    lines.join("\n")
+}
+
 /// A program that draws a progress bar goes back to the start of the line with `\r` and writes
 /// over it. Only the last version counts.
 fn plain_line(line: &str) -> String {
@@ -78,6 +99,12 @@ mod tests {
         ] {
             assert_eq!(plain_lines(output), [expected], "{output:?}");
         }
+    }
+
+    #[test]
+    fn a_reply_breaks_between_words() {
+        assert_eq!(wrapped("one two three\n\nfour", 8), "one two\nthree\n\nfour");
+        assert_eq!(wrapped("incomprehensible word", 8), "incomprehensible\nword");
     }
 
     #[test]

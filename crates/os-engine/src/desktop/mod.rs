@@ -25,6 +25,7 @@
 //! | `os.cancel` | `id?` | Stops everything that the agent is doing for the window, or the one request with this id |
 //! | `os.pause_agent`, `os.resume_agent` | | The agent keeps its requests, but starts nothing until it may go on. Only a person, here or remote |
 //! | `os.stop` | `id?` | Stops the shell commands that the window runs, or the one with this number. Only a person, here or remote |
+//! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the agent box, and the agent forgets its earlier steps. Only a person, here or remote |
 //! | `os.schedule` | `prompt`, `repeat`, `time`, `day?`, `id?` | Gives the agent a task for a certain time, or changes one. The fields are those of [`os_core::Plan`] |
 //! | `os.schedule_switch` | `id` or `arg`, `checked` | Turns a task on or off |
@@ -63,6 +64,8 @@ const HINT_MS: u64 = 20_000;
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
+
+const FIX_PROMPT: &str = "Fix the error of this window";
 
 const DEFAULT_THEME: &str = "shadcn";
 
@@ -188,31 +191,28 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
-                self.ask_agent(AgentPrompt {
-                    window_id: id.clone(),
-                    prompt,
-                    target,
-                    scheduled: None,
-                })?;
+                let window_id = id.clone();
+                let prompt =
+                    AgentPrompt { window_id, prompt, target, input: None, scheduled: None };
+                self.ask_agent(prompt, false)?;
             }
             "os.fix" => {
                 let error = self.windows.find_mut(id)?.error.take();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
-                let prompt = format!("Fix this error: {error}");
-                self.ask_agent(AgentPrompt {
-                    window_id: id.clone(),
-                    prompt,
-                    target: None,
-                    scheduled: None,
-                })?;
+                // It can quote the output of a program, so it is not a part of the request.
+                let (window_id, prompt) = (id.clone(), FIX_PROMPT.to_string());
+                let input = Some(error);
+                let prompt =
+                    AgentPrompt { window_id, prompt, target: None, input, scheduled: None };
+                self.ask_agent(prompt, false)?;
             }
             "os.cancel" => match message.text("id") {
                 Some(task) => self.cancel_tasks(|it| it.id == task),
                 None => self.cancel_tasks(|it| it.prompt.window_id == *id),
             },
             "os.stop" => match message.text("id") {
-                Some(shell) => self.stop_shell(shell)?,
-                None => self.stop_shells(id),
+                Some(program) => self.stop_program(program)?,
+                None => self.stop_programs(id),
             },
             "os.pause_agent" => self.pause_agent(Some(BY_PERSON))?,
             "os.resume_agent" => self.pause_agent(None)?,

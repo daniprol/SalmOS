@@ -22,6 +22,9 @@ impl Controller {
             }
             self.close_popup();
         }
+        if let Some(messages) = self.program_key(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.shortcut(key, mods, scene) {
             return messages;
         }
@@ -49,6 +52,9 @@ impl Controller {
             } else {
                 Vec::new()
             };
+        }
+        if let Some(messages) = self.text_for_program(text, scene) {
+            return messages;
         }
         if let Some(messages) = self.insert_text(text, scene) {
             return messages;

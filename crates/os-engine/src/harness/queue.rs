@@ -34,8 +34,7 @@ impl Runtime {
         }
         self.harness.tasks.retain(|task| !is_for_it(task));
         for (id, scheduled) in ids {
-            self.change_exchange(&id, |exchange| exchange.outcome = Outcome::Stopped);
-            self.scheduled_task_ended(scheduled, Outcome::Stopped, String::new());
+            self.end_exchange(&id, scheduled, Outcome::Stopped);
         }
         self.tasks_changed();
     }

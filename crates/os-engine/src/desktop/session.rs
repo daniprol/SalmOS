@@ -116,6 +116,7 @@ impl Runtime {
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
         self.windows.close(id)?;
         self.close_page(id);
+        self.stop_programs(id);
         self.refused.remove(id);
         self.questions.retain(|question| {
             question.request.ticket.is_some() || question.request.window_id != id

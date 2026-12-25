@@ -207,6 +207,7 @@ mod tests {
             now: String::new(),
             background: false,
             target: None,
+            input: None,
             state: json!({}),
             ui_tree: json!({}),
             messages: vec![],

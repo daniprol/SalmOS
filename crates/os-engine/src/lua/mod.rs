@@ -2,8 +2,9 @@
 //!
 //! - [`app`]: an app that is one Lua file. Start reading here.
 //! - [`hooks`]: Lua patches for the built-in Rust apps.
+//! - [`console`]: a line of Lua in the terminal.
 //! - `dsl.lua`: the widgets and commands that Lua code can use; `check.lua` explains mistakes.
-//! - `script`: a sandbox with an app's code loaded, shared by the first two.
+//! - `script`: a sandbox with an app's code loaded, shared by these three.
 //! - `sandbox`: the locked-down Lua state and its limits, which `meter` counts.
 //! - `library`: a few functions of Lua's own library that respect those limits. Skip it at first.
 //! - `data`: moves models, widgets, messages and commands between Rust and Lua.
@@ -15,6 +16,7 @@ use os_core::{App, AppInfo, OsError, Plan};
 use serde_json::{Value, json};
 
 pub mod app;
+pub mod console;
 mod data;
 pub mod hooks;
 mod library;

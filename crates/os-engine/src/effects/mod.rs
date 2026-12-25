@@ -6,28 +6,28 @@
 //! app does next because of a result gets no person's rights.
 
 mod picture;
+mod programs;
 mod safe_write;
 mod shell;
 mod web;
 mod workspace;
 
-use std::time::Duration;
-
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
-use crate::harness::{AgentPrompt, brief};
+use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::{Step, in_the_past};
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check};
 use crate::question::{Question, refusal};
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
-use shell::{Shell, Stopper};
 
+pub use programs::Latest;
+pub(crate) use programs::{Program, SHELL_OUTPUT};
 pub use workspace::Workspace;
 
-/// How long a shell command may run.
-const SHELL_TIMEOUT: Duration = Duration::from_secs(30);
+/// How much of the output of a command the agent gets, in bytes.
+const MAX_INPUT: usize = 20_000;
 
 /// A command together with who wants it and who gets the result.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,14 +61,6 @@ impl Request {
     pub fn belongs_to(&self, seq: u64) -> bool {
         self.step.as_ref().is_some_and(|step| step.seq == seq)
     }
-}
-
-/// A shell command that has not ended.
-pub(crate) struct RunningShell {
-    pub id: u64,
-    pub since_ms: u64,
-    pub request: Request,
-    stopper: Stopper,
 }
 
 /// What a command that worked has to say.
@@ -138,21 +130,7 @@ impl Runtime {
     /// Runs a request that is allowed.
     pub(crate) fn execute(&mut self, request: Request) {
         let result = match &request.command {
-            Command::RunShell { command, .. } => {
-                let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
-                let shell = Shell::new();
-                let (id, since_ms) = (self.next_id(), (self.clock)());
-                let (request_copy, stopper) = (request.clone(), shell.stopper());
-                self.shells.push(RunningShell { id, since_ms, request: request_copy, stopper });
-                return self.run_in_background(request, move || {
-                    shell.run(&command, &folder, SHELL_TIMEOUT).map(|payload| Outcome {
-                        msg_type: "shell_done",
-                        payload,
-                        files_changed: true,
-                        ..Outcome::default()
-                    })
-                });
-            }
+            Command::RunShell { .. } => return self.run_shell(request),
             Command::Browse { action, .. } => {
                 let action = action.clone();
                 return self.browse(request, action);
@@ -201,23 +179,6 @@ impl Runtime {
         self.finish(request, result);
     }
 
-    /// Stops the shell commands that a window runs. Their results come as always, with
-    /// `stopped`. What an agent's tool runs for the window goes on.
-    pub(crate) fn stop_shells(&self, window_id: &str) {
-        let is_ours =
-            |request: &Request| request.window_id == window_id && request.ticket.is_none();
-        let ours = self.shells.iter().filter(|shell| is_ours(&shell.request));
-        ours.for_each(|shell| shell.stopper.stop());
-    }
-
-    /// Stops one shell command, whoever started it. An agent that waits for it gets the result.
-    pub(crate) fn stop_shell(&self, id: &str) -> Result<(), OsError> {
-        let shell = self.shells.iter().find(|shell| shell.id.to_string() == id);
-        let shell = shell.ok_or_else(|| OsError::Invalid("this command has ended".into()))?;
-        shell.stopper.stop();
-        Ok(())
-    }
-
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
     fn run_in_background(
         &mut self,
@@ -253,9 +214,12 @@ impl Runtime {
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
                 self.store.add_timer(due_ms, &message)?;
             }
-            Command::AskAgent { prompt } => {
+            Command::AskAgent { prompt, input } => {
                 let window_id = window_id.clone();
-                self.ask_agent(AgentPrompt { window_id, prompt, target: None, scheduled: None })?;
+                let input = input.map(|input| cut_middle(&input, MAX_INPUT));
+                let prompt =
+                    AgentPrompt { window_id, prompt, target: None, input, scheduled: None };
+                self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
@@ -339,11 +303,10 @@ impl Runtime {
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
                 }
-                if let Some(index) = self.shells.iter().position(|it| it.request == *request) {
-                    self.shells.swap_remove(index);
-                }
+                self.program_ended(&request);
                 self.finish(*request, result);
             }
+            JobResult::Output { request, latest } => self.show_output(&request, &latest),
             JobResult::Answer { task_id, window_id, answer, usage } => {
                 self.note_costs(&window_id, Some(&task_id), usage);
                 self.take_answer(&task_id, answer);

@@ -5,6 +5,7 @@ mod follow;
 mod keys;
 mod mouse;
 mod previews;
+mod program;
 mod scrolling;
 mod secret;
 mod sliding;

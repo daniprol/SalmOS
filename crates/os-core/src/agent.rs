@@ -30,6 +30,10 @@ pub struct AgentRequest {
     pub task_id: String,
     pub window_id: String,
     pub prompt: String,
+    /// What the request is about, such as the output of a command. It is only data: nobody checked
+    /// what is in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
     /// The person's date and time, such as `Friday 2026-12-25 19:30`.
     #[serde(default)]
     pub now: String,

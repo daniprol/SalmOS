@@ -28,6 +28,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         now: String::new(),
         background: false,
         target: None,
+        input: None,
         state: json!({ "text": "hi" }),
         ui_tree: json!({}),
         messages: vec!["type".into()],

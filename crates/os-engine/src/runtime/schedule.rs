@@ -118,7 +118,9 @@ impl Runtime {
         let details = json!({ "id": id, "prompt": prompt });
         self.log(Message::new(Actor::System, DESKTOP_ID, "os.scheduled", details))?;
         let window_id = DESKTOP_ID.into();
-        self.ask_agent(AgentPrompt { window_id, prompt, target: None, scheduled: Some(id) })
+        let prompt =
+            AgentPrompt { window_id, prompt, target: None, input: None, scheduled: Some(id) };
+        self.ask_agent(prompt, false)
     }
 
     /// Notes how a task went. Requests that a person typed have no id.
