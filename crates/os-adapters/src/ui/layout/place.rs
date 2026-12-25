@@ -62,7 +62,9 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let mut child_x = x;
                 for (child, size) in children.iter().zip(row_sizes(children, w, gap, theme)) {
                     let child_h = if is_tall(child) { h } else { size.h };
-                    let child_y = y + centered(h, child_h);
+                    // Columns start at the top, so that a table made of them has straight lines.
+                    let is_column = matches!(child, UiNode::Column { .. });
+                    let child_y = if is_column { y } else { y + centered(h, child_h) };
                     self.place(child, Rect::new(child_x, child_y, size.w, child_h), inside);
                     child_x += size.w + gap;
                 }
