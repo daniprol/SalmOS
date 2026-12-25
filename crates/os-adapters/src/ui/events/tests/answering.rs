@@ -1,0 +1,160 @@
+//! Questions of the agent in the agent box.
+
+use os_core::{Outcome, Run};
+
+use super::asking::run;
+use super::*;
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP};
+use crate::ui::layout::{CARD_DETAIL, QUESTION};
+use crate::ui::view_state::DESKTOP;
+
+fn question(id: &str) -> UiNode {
+    node(json!({
+        "type": "permission", "id": id, "actor": "agent:salmos", "run": "1",
+        "action": format!("The agent wants to do {id}"), "because": "It has read a.example.",
+        "detail": "line\n".repeat(30), "lasting": "Allow for this request"
+    }))
+}
+
+impl Person {
+    /// While the person writes a note, the agent works on a request and asks `ids`.
+    fn agent_asks(&mut self, ids: &[&str]) {
+        self.desktop.questions = ids.iter().map(|id| question(id)).collect();
+        self.view();
+    }
+
+    fn ask_label(&mut self) -> String {
+        self.see(|_, _, layout| match &*layout.find(DESKTOP, "box.ask").unwrap().node {
+            UiNode::Button { label, .. } => label.clone(),
+            other => panic!("{other:?}"),
+        })
+    }
+}
+
+fn writing_while_it_asks() -> Person {
+    let mut person = notes_and_files();
+    person.clicks("notes", "body");
+    person.agent_says(run("1", "", Outcome::Working));
+    person.agent_asks(&["7", "8"]);
+    person
+}
+
+#[test]
+fn a_question_comes_into_the_box_and_the_person_can_go_on() {
+    let mut person = writing_while_it_asks();
+    assert!(person.box_is_open());
+    for words in ["The agent wants to do 7", "It has read a.example.", "For “request 1”"] {
+        assert!(person.finds(words).is_some(), "{words}");
+    }
+    assert!(person.finds("1 more question waits").is_some());
+    let sent = person.types("x");
+    assert_eq!((sent.len(), sent[0].window_id.as_str()), (1, "notes"));
+
+    person.waits();
+    assert_sent(&person.clicks(DESKTOP, BOX_ALLOW), &[r#"desktop os.permit {"arg":"7"}"#]);
+    person.agent_asks(&["8"]);
+    person.waits();
+    let sent = person.clicks(DESKTOP, BOX_ALWAYS);
+    assert_sent(&sent, &[r#"desktop os.permit {"always":true,"arg":"8"}"#]);
+    person.agent_asks(&[]);
+    assert!(!person.has(BOX_ALLOW));
+}
+
+#[test]
+fn stop_ends_the_request_that_the_asking_agent_helps() {
+    let mut person = writing_while_it_asks();
+    let other = Run { conversation: "files".into(), ..run("0", "", Outcome::Working) };
+    person.desktop.agent.runs.insert(0, other);
+    person.desktop.agent.runs[1].parent = Some("main".into());
+    person.agent_says(run("main", "", Outcome::Working));
+    let sent = person.clicks(DESKTOP, BOX_STOP);
+    assert_sent(&sent, &[r#"desktop os.cancel {"id":"main"}"#]);
+    assert!(person.finds("Working on Notes").is_some(), "the other one goes on");
+}
+
+#[test]
+fn nobody_answers_a_question_that_has_only_just_come() {
+    let mut person = writing_while_it_asks();
+    assert_sent(&person.clicks(DESKTOP, BOX_ALLOW), &[]);
+    person.waits();
+    // The next one takes the place of the first one between two clicks.
+    let (x, y) = person.middle_of(DESKTOP, BOX_ALLOW);
+    person.presses_mouse(x, y);
+    person.agent_asks(&["8"]);
+    assert_sent(&person.releases_mouse(x, y), &[]);
+}
+
+#[test]
+fn a_question_waits_in_the_taskbar_when_the_box_is_closed() {
+    let mut person = writing_while_it_asks();
+    assert_eq!(person.ask_label(), QUESTION);
+    person.clicks("notes", "body");
+    assert!(person.box_is_open(), "a click beside it does not hide it");
+    assert_sent(&person.presses(Key::Escape), &[]);
+    assert!(!person.box_is_open());
+    assert_eq!(person.ask_label(), QUESTION);
+    person.agent_asks(&["8"]);
+    assert!(!person.box_is_open(), "the person knows about it");
+    person.agent_asks(&["8", "9"]);
+    assert!(person.box_is_open());
+}
+
+#[test]
+fn the_keyboard_answers_only_after_it_was_moved_there() {
+    let mut person = writing_while_it_asks();
+    person.opens_the_box();
+    person.waits();
+    assert_sent(&person.presses(Key::Enter), &[]);
+    let is_on = |person: &mut Person, widget| person.view().is_focused(DESKTOP, widget);
+    for _ in 0..20 {
+        person.presses(Key::Tab);
+        if is_on(&mut person, BOX_DENY) {
+            break;
+        }
+    }
+    assert_sent(&person.presses(Key::Enter), &[r#"desktop os.deny {"arg":"7"}"#]);
+    person.agent_asks(&["8"]);
+    assert!(person.view().is_asking(), "the next question needs a new decision");
+    person.agent_asks(&["8"]);
+    person.presses_shift(Key::Tab);
+    person.agent_asks(&[]);
+    assert_sent(&person.types("hi"), &[]);
+    assert!(person.view().is_asking());
+}
+
+#[test]
+fn a_long_command_scrolls_and_nobody_writes_in_it() {
+    let mut person = writing_while_it_asks();
+    let (x, y) = person.middle_of(DESKTOP, CARD_DETAIL);
+    let offset = |person: &mut Person| person.view().scroll_offset(DESKTOP, CARD_DETAIL);
+    person.does(Input::MouseMove { x, y });
+    person.does(Input::Wheel { dy: 40 });
+    assert_eq!(offset(&mut person), 40);
+    person.clicks_at(x, y);
+    assert_eq!(person.view().focus, Some(key("notes", "body")));
+}
+
+#[test]
+fn a_guest_sees_that_somebody_is_asked_and_has_no_buttons() {
+    let mut person = notes_and_files();
+    person.agent_says(run("1", "", Outcome::Working));
+    person.agent_asks(&[""]);
+    assert!(!person.box_is_open());
+    assert_eq!(person.ask_label(), "Working");
+    person.opens_the_box();
+    assert!(person.finds("The person at that computer is being asked.").is_some());
+    assert!(!person.has(BOX_ALLOW) && !person.has(BOX_DENY));
+}
+
+#[test]
+fn a_question_of_an_app_still_covers_the_desktop() {
+    let mut person = writing_while_it_asks();
+    person.desktop.questions.push(node(json!({
+        "type": "permission", "id": "9", "actor": "app", "action": "delete", "detail": ""
+    })));
+    person.waits();
+    person.view();
+    person.waits();
+    assert!(!person.has(BOX_ALLOW));
+    assert_sent(&person.presses(Key::Escape), &[r#"desktop os.deny {"arg":"9"}"#]);
+}

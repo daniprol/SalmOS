@@ -85,6 +85,8 @@ Drag with the mouse to select, and double click to select a word or a path. On a
 
 ## The permission question
 
-++escape++ and ++enter++ mean **Deny**. Use ++tab++ or the arrows to move to **Allow once**, or to the third
-button if there is one: it allows the same thing again without a question. A question
-ignores you for the first 0.4 seconds, so that you can't answer one that you had no time to read.
+A question of the agent waits in the agent box. ++tab++ goes from the input to its buttons, and ++enter++
+presses the one that you are on. The question of an app covers the desktop: there ++escape++ and ++enter++
+mean **Deny**. Use ++tab++ or the arrows to move to **Allow once**, or to the third button if there is one:
+it allows the same thing again without a question. A question ignores you for the first 0.4 seconds, so that
+you can't answer one that you had no time to read.

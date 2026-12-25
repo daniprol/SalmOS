@@ -43,6 +43,28 @@ impl Theme {
         }
     }
 
+    /// The ground of a question that waits in a conversation.
+    pub fn question(&self) -> Skin {
+        let strong = match &self.fix.fill {
+            Fill::Solid(color) => *color,
+            Fill::Down(colors) => colors.last().map_or(self.warn, |(_, color)| *color),
+            _ => self.warn,
+        };
+        let (paper, ink) = match self.family {
+            Family::Contrast => (BLACK, WHITE),
+            Family::Win95 => (hex(0xffffe1), BLACK),
+            Family::Shadcn => (strong.mix(WHITE, 0.55), self.text),
+            _ => (strong.mix(WHITE, 0.86), self.text),
+        };
+        let edge = match self.family {
+            Family::Shadcn => self.fix.border.1.clone(),
+            Family::Pop | Family::Manga | Family::Win95 => self.text.into(),
+            _ => strong.into(),
+        };
+        let radius = self.agent_box.radius[0].min(10.);
+        skin(paper, ink).round(radius).line(self.line_w(), edge)
+    }
+
     /// The label of a mode with its icon, and an arrow that opens the choice.
     pub fn mode_w(&self, label: &str) -> f32 {
         (crate::text::measure(label, self.small) + 50.).ceil()
@@ -104,30 +126,6 @@ impl Ui<'_> {
         self.c.label_cut(rect(r.x + 27., r.y, r.w - 47., r.h), label, t.small, look.ink, 0.);
         let turn = if is_open { "chevron-up" } else { "chevron-down" };
         line_icon(self.c, t, turn, r.right() - 19., y + 1., 12., look.ink);
-    }
-
-    /// The ground of a question that waits in a conversation. Returns the color for its text.
-    pub fn question(&mut self, r: Rect) -> Rgba {
-        let t = self.t;
-        let strong = match &t.fix.fill {
-            Fill::Solid(color) => *color,
-            Fill::Down(colors) => colors.last().map_or(t.warn, |(_, color)| *color),
-            _ => t.warn,
-        };
-        let (paper, ink) = match t.family {
-            Family::Contrast => (BLACK, WHITE),
-            Family::Win95 => (hex(0xffffe1), BLACK),
-            Family::Shadcn => (strong.mix(WHITE, 0.55), t.text),
-            _ => (strong.mix(WHITE, 0.86), t.text),
-        };
-        let radius = t.agent_box.radius[0].min(10.);
-        let edge = match t.family {
-            Family::Shadcn => t.fix.border.1.clone(),
-            Family::Pop | Family::Manga | Family::Win95 => t.text.into(),
-            _ => strong.into(),
-        };
-        self.c.skin(r, &skin(paper, ink).round(radius).line(t.line_w(), edge));
-        ink
     }
 }
 
