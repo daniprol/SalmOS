@@ -49,9 +49,11 @@ pub(super) fn answer_rows(
     rows.spark(0, line_h, answer.failed);
     let rect = Rect::new(INDENT, -offset, text_w, content_h);
     rows.widgets.push(Row { node, rect, clip: Some(shown), surface: Surface::Face });
-    let close = UiNode::icon_button(CLOSE_ANSWER, IconName::Close, "Close the answer", true);
-    let close_y = centered(line_h, TOOL_W);
-    rows.put(close, Rect::new(inner - TOOL_W + 4, close_y, TOOL_W, TOOL_W));
+    if !answer.is_growing {
+        let close = UiNode::icon_button(CLOSE_ANSWER, IconName::Close, "Close the answer", true);
+        let close_y = centered(line_h, TOOL_W);
+        rows.put(close, Rect::new(inner - TOOL_W + 4, close_y, TOOL_W, TOOL_W));
+    }
 
     rows.y = shown_h + GAP;
     buttons(rows, &answer.buttons(lines), INDENT, inner, theme);
