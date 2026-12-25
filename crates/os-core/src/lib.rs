@@ -28,5 +28,6 @@ pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use ui::{
-    AgentStatus, ButtonKind, Desktop, IconName, Interaction, TextAlign, TextStyle, UiNode,
+    AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, TextAlign, TextStyle,
+    UiNode,
 };
