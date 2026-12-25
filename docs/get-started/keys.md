@@ -86,7 +86,7 @@ then a question shows you the keys. It can never propose a saved request.
 | ++up++, ++down++ | Choose from what was found. In the empty box: bring back an earlier or a later request |
 | ++backspace++ in the empty box | Ask about the whole desktop, not about the window |
 | ++ctrl+z++ | Take back what you wrote. Again: bring it back |
-| ++escape++ | Close the box. When it is empty and the agent works: stop the agent |
+| ++escape++ | Close the box. When it is empty and the agent works on what the box is about: stop the agent |
 
 ## On widgets
 

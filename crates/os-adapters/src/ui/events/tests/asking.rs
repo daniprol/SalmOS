@@ -301,6 +301,17 @@ fn work_can_be_stopped_with_the_button_or_with_escape() {
 }
 
 #[test]
+fn escape_does_not_stop_an_agent_that_works_on_something_else() {
+    let mut person = notes_and_files();
+    let other = Run { conversation: "files".into(), window_id: "files".into(), ..Run::default() };
+    person.agent_says(Run { id: "1".into(), outcome: Outcome::Working, ..other });
+    person.opens_the_box();
+    assert!(person.has(STOP), "the button stops it, because the line says what it is");
+    assert_sent(&person.presses(Key::Escape), &[]);
+    assert!(!person.box_is_open());
+}
+
+#[test]
 fn undo_in_the_box_is_about_its_words() {
     let mut person = notes_and_files();
     person.opens_the_box();
