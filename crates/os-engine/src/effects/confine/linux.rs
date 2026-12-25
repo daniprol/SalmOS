@@ -100,7 +100,7 @@ impl Confinement {
 
     /// From now on this thread can open only what is listed here.
     fn limit_files(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let mut readable = places::system();
+        let mut readable = places::system(&self.workspace);
         if let Some(home) = env::home_dir() {
             readable.extend(places::programs(&home));
             readable.extend(places::in_home(self.network).map(|folder| home.join(folder)));

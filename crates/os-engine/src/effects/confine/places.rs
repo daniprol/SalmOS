@@ -41,9 +41,11 @@ const TOOLS: [&str; 9] = [
 /// could not add anything to these.
 const PACKAGES: [&str; 4] = [".cargo/registry", ".cargo/git", "go/pkg/mod", ".m2/repository"];
 
-/// The places of the system that this computer has.
-pub fn system() -> Vec<PathBuf> {
-    let mut places: Vec<PathBuf> = SYSTEM.into_iter().map(PathBuf::from).collect();
+/// The places of the system. Somebody may work on SalmOS in a folder such as `/opt/salmos`. Then its
+/// data is next to the workspace, so all of `/opt` is left out.
+pub fn system(workspace: &Path) -> Vec<PathBuf> {
+    let places = SYSTEM.into_iter().filter(|place| !workspace.starts_with(place));
+    let mut places: Vec<PathBuf> = places.map(PathBuf::from).collect();
     // Often a link into /run, and without it there are no names in the network.
     places.extend(Path::new("/etc/resolv.conf").canonicalize());
     places
@@ -60,4 +62,15 @@ pub fn programs(home: &Path) -> Vec<PathBuf> {
     let folders = env::split_paths(&path).filter_map(|folder| folder.canonicalize().ok());
     let home = home.canonicalize().unwrap_or_else(|_| home.into());
     folders.filter(|folder| !home.starts_with(folder)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_around_the_workspace_can_be_read() {
+        let has_opt = |workspace: &str| system(Path::new(workspace)).contains(&"/opt".into());
+        assert!(has_opt("/home/ana/SalmOS") && !has_opt("/opt/salmos/workspace"));
+    }
 }
