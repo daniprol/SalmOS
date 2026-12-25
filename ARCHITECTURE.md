@@ -59,6 +59,9 @@ person, agent, remote viewer, timer
 - **A scheduled task gets no rights from the clock.** `runtime/schedule.rs` gives it to the agent like
   a typed request, and what needs a yes waits for the person. Only the person makes tasks; for everybody
   else `os.schedule` is a question.
+- **Every request is a run.** It belongs to a conversation: a window, the desktop, or a scheduled task.
+  Runs of one conversation wait for each other, all others go on at the same time (`harness/queue.rs`).
+  Everything that follows from a run carries its id, in `Step.run`, and nobody guesses which run is meant.
 - **A paused agent starts nothing.** The check is at one place, in `harness/task.rs`, before the next
   model call or tool.
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
@@ -101,7 +104,7 @@ person, agent, remote viewer, timer
    messages.
 3. `crates/os-engine/src/permissions.rs` decides who may do what, in one function.
 4. `apps/todo.lua` is a complete app, and `crates/os-engine/src/lua/dsl.lua` the language it uses.
-5. `crates/os-engine/src/harness/task.rs` is how the agent works on a request.
+5. `crates/os-engine/src/harness/task.rs` is how an agent works on a request.
 6. `crates/os-adapters/src/ui/mod.rs` is the way from the widget tree to pixels.
 7. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
    `crates/os-engine/src/apps/browser` shows it.

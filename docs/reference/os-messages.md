@@ -53,8 +53,9 @@ Only the person at this computer can send these. In a window whose code an agent
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
-| `os.cancel` | `id?` | Stops everything that the agent is doing for the window, or the one request with this id |
-| `os.pause_agent`, `os.resume_agent` | | The agent keeps its requests, but starts nothing until it may go on. Only a person, here or remote |
+| `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
+| `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
+| `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
 | `os.fix` | | Asks the agent to repair the error of the window |
 | `os.dismiss_error` | | Removes the error |
 | `os.dismiss_ghost` | | Removes the suggestion |

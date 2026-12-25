@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::{AGENT_CAPABILITIES, agent};
 use crate::desktop::DESKTOP_ID;
+use crate::history::Author;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
@@ -25,8 +26,13 @@ fn shell(command: String) -> Command {
 }
 
 impl Runtime {
-    /// Runs one tool call for the task of `window_id`.
-    pub(super) fn run_tool(&mut self, window_id: &str, call: &ToolCall) -> Result<Ran, String> {
+    /// Runs one tool call for the task `id`, which is about `window_id`.
+    pub(super) fn run_tool(
+        &mut self,
+        id: &str,
+        window_id: &str,
+        call: &ToolCall,
+    ) -> Result<Ran, String> {
         match call.clone() {
             ToolCall::InspectUi { window_id } => {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
@@ -37,18 +43,18 @@ impl Runtime {
             {
                 let (msg_type, payload) = with_arg(&msg_type, payload)?;
                 let window_id = Some(DESKTOP_ID.into());
-                self.start_command(DESKTOP_ID, Command::Send { window_id, msg_type, payload })
+                self.start_command(id, DESKTOP_ID, Command::Send { window_id, msg_type, payload })
             }
             ToolCall::SendMessage { window_id, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
-                self.send_message(message)
+                self.send_message(id, message)
             }
             ToolCall::PatchWindow { window_id, lua, new_window } => {
                 let patched = if new_window {
-                    let opened = self.open_app_from_source(agent(), &window_id, &lua);
+                    let opened = self.open_app_from_source(Author::run(id), &window_id, &lua);
                     opened.map(|id| json!({ "opened": id }))
                 } else {
-                    self.patch_app(agent(), &window_id, &lua).map(|()| json!("patched"))
+                    self.patch_app(Author::run(id), &window_id, &lua).map(|()| json!("patched"))
                 };
                 patched.map(Ran::Now).map_err(|error| self.explain(error))
             }
@@ -59,13 +65,17 @@ impl Runtime {
                     FsOp::Write => Command::WriteFile { path, content },
                     FsOp::Delete => Command::DeletePath { path },
                 };
-                self.start_command(window_id, command)
+                self.start_command(id, window_id, command)
             }
-            ToolCall::RunCommand { command } => self.start_command(window_id, shell(command)),
+            ToolCall::RunCommand { command } => self.start_command(id, window_id, shell(command)),
             ToolCall::ScheduleEvent { window_id, delay_ms, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 let Message { msg_type, payload, .. } = message;
-                self.start_command(&window_id, Command::Schedule { delay_ms, msg_type, payload })
+                self.start_command(
+                    id,
+                    &window_id,
+                    Command::Schedule { delay_ms, msg_type, payload },
+                )
             }
             // The step itself says it to the person.
             ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),
@@ -73,8 +83,13 @@ impl Runtime {
         }
     }
 
-    fn start_command(&mut self, window_id: &str, command: Command) -> Result<Ran, String> {
-        let ticket = self.request(agent(), window_id, command, &AGENT_CAPABILITIES);
+    fn start_command(
+        &mut self,
+        id: &str,
+        window_id: &str,
+        command: Command,
+    ) -> Result<Ran, String> {
+        let ticket = self.request(Author::run(id), window_id, command, &AGENT_CAPABILITIES);
         ticket.map(Ran::Later).map_err(|error| error.to_string())
     }
 

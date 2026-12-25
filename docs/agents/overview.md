@@ -20,7 +20,16 @@ agent sees the data and the widgets of this window, as they are now.
 - ++escape++ or ++ctrl+k++ closes the box. What you wrote is still there the next time.
 
 While the agent works, the box says what it does and has a **Stop** button. You can close the box and go
-on. The button in the taskbar then says *Working*, and more requests wait for their turn. To make it wait, use **Pause** in [Activity](../get-started/apps.md#activity).
+on. The button in the taskbar then says *Working*. To make all agents wait, use **Pause** in [Activity](../get-started/apps.md#activity).
+
+### Several at once
+
+Requests about different windows go on at the same time, and so do [scheduled tasks](../get-started/apps.md#scheduled).
+Requests of the same conversation wait for each other, because the next one often builds on the one before.
+
+Up to four agents can wait for their model at the same time, and the others wait until one of them has its
+answer. The limits in **Settings**, **Agent** count for all of them together. A question that is under way when
+a limit is reached still ends, so a day can cost a little more than its limit.
 
 ## The answer
 
@@ -46,7 +55,11 @@ agent did for it, and what it said. The buttons below it belong to the last answ
 
 - Every window has a conversation of its own, and so has the whole desktop.
 - The arrow at the right shows the conversation, or hides it. While it is there, the box doesn't search.
-- It keeps your last 20 requests.
+- The agent knows what was said before, and what it did for it. So "make it blue instead" works.
+- It is still there after a restart. A request that the restart interrupted is marked as failed, because
+  nobody knows how far it got. Ask the agent to go on, and it knows what it did.
+- It keeps your last 12 requests, and SalmOS keeps the last 40 of all conversations.
+- A scheduled task has a conversation of its own too, so it knows what it said the last time.
 
 ## Point at a widget
 
