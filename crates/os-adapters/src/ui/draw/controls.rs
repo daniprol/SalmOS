@@ -141,7 +141,8 @@ impl Painter<'_> {
         let picture = app_picture(name);
         if placed.surface == Surface::Desktop || !label.is_empty() {
             let chosen = self.is_focused(placed);
-            return self.ui.desk_icon(placed.rect.into(), picture, label, chosen);
+            let in_window = placed.surface != Surface::Desktop;
+            return self.ui.desk_icon(placed.rect.into(), picture, label, chosen, in_window);
         }
         let size = placed.rect.w.min(placed.rect.h) as f32;
         let (x, y) = (placed.rect.x as f32, placed.rect.y as f32);

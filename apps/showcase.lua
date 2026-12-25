@@ -207,7 +207,7 @@ function pictures_page()
   for i, name in ipairs {
     "folder", "file", "notes", "terminal", "globe", "gear", "trash", "computer",
     "agent", "info", "warning", "question", "calculator", "todo", "clock", "picture", "shapes",
-    "palette", "bell", "lock",
+    "palette", "bell", "chart", "pulse", "calendar", "apps",
   } do
     icons[i] = Icon { id = "icon:" .. name, name = name, label = name }
   end

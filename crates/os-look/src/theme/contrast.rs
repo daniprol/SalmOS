@@ -37,7 +37,7 @@ pub fn theme() -> Theme {
         desk_text: w,
         wall: Wall::Black,
         warn: y,
-        term: Terminal { back: k, text: w, prompt: y, error: y, dim: w },
+        term: Terminal { back: k, text: w, prompt: y, error: y, dim: w, ansi: ansi::CONTRAST },
         icons: Icons::Contrast,
         focus: Focus::Ring { gap: 2., width: 3., color: c },
         window: skin(k, w).round(6.).line(3., y),
