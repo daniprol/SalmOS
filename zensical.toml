@@ -12,6 +12,7 @@ nav = [
     { "Install and run" = "get-started/install.md" },
     { "A five minute tour" = "get-started/tour.md" },
     { "Browse the web" = "get-started/browser.md" },
+    { "More built-in apps" = "get-started/apps.md" },
     { "Keys and mouse" = "get-started/keys.md" },
     { "Connect a model" = "get-started/models.md" },
   ] },

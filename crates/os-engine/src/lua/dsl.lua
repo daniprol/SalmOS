@@ -113,7 +113,9 @@ define_widget("Chart", "chart", { "kind", "values" },
   { labels = texts, max = number, limit = number }) -- `limit` is a dashed line, such as a budget
 define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
-  { w = size, h = size, pixels = check.list }, {}) -- too many to look at each
+  { w = size, h = size, pixels = check.pixels }, -- a list of numbers such as 0xff8800
+  { fit = one_of { "none", "page", "width" } }) -- "page" shows all of it in the space that there
+-- is, "width" makes it as wide as the space, for a `Scroll`
 
 define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, theme = text },
   { label = text, selected = flag }) -- a small picture of a theme

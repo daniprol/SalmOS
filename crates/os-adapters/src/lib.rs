@@ -5,12 +5,14 @@
 //! - [`store_sqlite`]: the event bus and history on disk.
 //! - [`net`]: sharing a desktop over WebSockets.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
+//! - [`picture`]: photos and PDFs, read by a program of their own.
 //! - [`brain_stdio`], [`brain_http`]: connections to language models.
 
 pub mod brain_http;
 pub mod brain_stdio;
 pub mod browser;
 pub mod net;
+pub mod picture;
 pub mod store_sqlite;
 pub mod ui;
 #[cfg(feature = "gui")]

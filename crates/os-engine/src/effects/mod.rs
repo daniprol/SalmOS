@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+mod picture;
 mod safe_write;
 mod shell;
 mod web;
@@ -142,6 +143,10 @@ impl Runtime {
             Command::Browse { action, .. } => {
                 let action = action.clone();
                 return self.browse(request, action);
+            }
+            Command::OpenPicture { path, page } => {
+                let (path, page) = (path.clone(), *page);
+                return self.open_picture(request, path, page);
             }
             Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {
                 msg_type: "dir_listed",

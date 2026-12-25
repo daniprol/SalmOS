@@ -100,6 +100,7 @@ fn desk_with(brain: MockBrain) -> Desk {
         clock: Box::new(|| 1_000_000),
         brain: Some(Box::new(brain)),
         ambient: true,
+        pictures: None,
         secrets: None,
         browser: Some(Arc::new(move |_, action| {
             seen.lock().unwrap().push(action.clone());

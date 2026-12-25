@@ -13,6 +13,7 @@ mod containers;
 mod controls;
 mod inputs;
 mod overlay;
+mod photo;
 mod rows;
 mod terminal;
 mod window;
@@ -22,11 +23,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 pub use controls::progress_share;
-use os_core::{Desktop, IconName, OsError, UiNode};
+use os_core::{Desktop, IconName, OsError, PictureFit, UiNode};
 use os_look::skin::{BLACK, Rgba};
 use os_look::theme::{State, Wall};
 use os_look::widgets::preview;
 use os_look::{Canvas, Theme, Ui};
+use photo::Photo;
 use vello_cpu::Pixmap;
 
 use super::layout::{
@@ -42,13 +44,14 @@ pub struct Sheet {
     wall: Option<(Wall, Arc<Pixmap>)>,
     /// By theme and width.
     previews: HashMap<(String, i32), Arc<Pixmap>>,
+    photos: Vec<Photo>,
 }
 
 impl Sheet {
     /// `width` by `height` logical pixels, with `scale` screen pixels for each.
     pub fn new(width: i32, height: i32, scale: u32) -> Self {
         let canvas = Canvas::new(width as f32, height as f32, scale as f32);
-        Sheet { canvas, wall: None, previews: HashMap::new() }
+        Sheet { canvas, wall: None, previews: HashMap::new(), photos: Vec::new() }
     }
 
     pub fn size(&self) -> (i32, i32) {
@@ -112,10 +115,12 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
     let (width, height) = sheet.size();
     let layout = layout_desktop(desktop, theme, view, width, height);
     sheet.add_previews(&layout, themes);
+    photo::prepare(&mut sheet.photos, &layout, &sheet.canvas);
     sheet.canvas.begin();
     sheet.wallpaper(theme);
-    let Sheet { canvas, previews, .. } = sheet;
-    let mut painter = Painter { ui: Ui { c: canvas, t: theme, front: true }, view, previews };
+    let Sheet { canvas, previews, photos, .. } = sheet;
+    let ui = Ui { c: canvas, t: theme, front: true };
+    let mut painter = Painter { ui, view, previews, photos };
     painter.layout(&layout);
     sheet.canvas.finish();
 }
@@ -125,6 +130,7 @@ struct Painter<'a> {
     ui: Ui<'a>,
     view: &'a ViewState,
     previews: &'a HashMap<(String, i32), Arc<Pixmap>>,
+    photos: &'a [Photo],
 }
 
 impl Painter<'_> {
@@ -152,7 +158,7 @@ impl Painter<'_> {
             let view = with_answer_focused(self.view, layout);
             let Painter { ui, previews, .. } = self;
             let ui = Ui { c: &mut *ui.c, t: ui.t, front: true };
-            let mut painter = Painter { ui, view: &view, previews };
+            let mut painter = Painter { ui, view: &view, previews, photos: &[] };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
         }
@@ -238,7 +244,10 @@ impl Painter<'_> {
                 let line = placed.rect;
                 self.ui.rule(line.x as f32, (line.y + line.h / 2) as f32, line.w as f32);
             }
-            (UiNode::BitmapBox { w, pixels, .. }, _) => self.bitmap(placed.rect, *w, pixels),
+            (UiNode::BitmapBox { w, pixels, fit: PictureFit::None, .. }, _) => {
+                self.bitmap(placed.rect, *w, pixels);
+            }
+            (UiNode::BitmapBox { .. }, _) => self.photo(placed),
             (UiNode::Preview { theme, label, selected, .. }, _) => {
                 self.preview(placed, theme, label, *selected);
             }

@@ -4,12 +4,12 @@
 //! and a number.
 
 use os_core::page::{FieldValue, PageRow, PageTool, Words};
-use os_core::{IconName, Page, PagePart, TextStyle, UiNode};
+use os_core::{IconName, Page, PagePart, PictureFit, TextStyle, UiNode};
 
 use super::Model;
 use super::address::site_of;
 use crate::apps::widgets::{
-    button, column, dim, input, page as page_window, row, scroll, shorten, text,
+    bitmap, button, column, dim, input, page as page_window, row, scroll, shorten, text,
 };
 
 const WELCOME: &str = "Write an address above, or words to search for, and press Enter.
@@ -79,7 +79,7 @@ impl Model {
     fn raw_view(&self) -> Vec<UiNode> {
         match self.picture.clone() {
             Some(picture) => {
-                vec![UiNode::BitmapBox { w: picture.w, h: picture.h, pixels: picture.pixels }]
+                vec![bitmap(picture, PictureFit::None)]
             }
             None => vec![dim("Taking a picture…")],
         }

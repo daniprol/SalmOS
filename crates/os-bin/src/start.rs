@@ -4,9 +4,9 @@ use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use os_adapters::browser;
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, work_area};
+use os_adapters::{browser, picture};
 use os_core::{Actor, Brain, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
@@ -74,6 +74,7 @@ pub fn start_runtime(
         brain,
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
+        pictures: std::env::current_exe().ok().map(picture::connect),
         secrets: None,
     })?;
     if runtime.events().next().is_none() {

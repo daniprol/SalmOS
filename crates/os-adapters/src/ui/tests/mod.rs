@@ -12,6 +12,7 @@ use crate::ui::*;
 
 mod flush;
 mod nasty;
+mod photo;
 mod previews;
 mod scale;
 mod space;

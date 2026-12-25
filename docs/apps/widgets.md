@@ -131,6 +131,9 @@ A thin line.
 A picture, for content that no widget can show. `pixels` is a list of `w * h` numbers like
 `0xff8800`, row by row. Agents don't get the pixels, so don't put anything important there.
 
+It has its own size, unless `fit` says something else: `page` makes all of it fit into the space that is
+there, and `width` makes it as wide as the space.
+
 ### `Preview(id, theme, label)`
 
 A small picture of a desktop in another theme, with `label` below. `theme` is the id of the theme. `selected`

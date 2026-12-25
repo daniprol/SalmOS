@@ -10,9 +10,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::widgets::{send, shorten};
-use super::{FILES_ID, patches_only};
+use super::{FILES_ID, VIEWER_ID, patches_only};
 use crate::lua::LuaHooks;
-use entry::Entry;
+pub use entry::Entry;
 
 mod entry;
 mod view;
@@ -110,7 +110,7 @@ impl App for FileManager {
         self.hooks.restore(&state.patches)
     }
 
-    /// `Desktop` is for opening a file in Notes.
+    /// `Desktop` is for opening a file in Notes or the Viewer.
     fn capabilities(&self) -> Vec<Capability> {
         vec![Capability::FsRead, Capability::FsWrite, Capability::FsDelete, Capability::Desktop]
     }
@@ -223,11 +223,13 @@ impl Model {
         if entry.is_dir {
             return self.go(path);
         }
-        if !entry.is_text() {
-            return Vec::new();
-        }
+        let app = match entry {
+            _ if entry.is_viewable() => VIEWER_ID,
+            _ if entry.is_text() => "notes",
+            _ => return Vec::new(),
+        };
         let message = json!({ "msg_type": "open_file", "payload": { "path": path } });
-        vec![send("os.open", json!({ "app": "notes", "reuse": true, "message": message }))]
+        vec![send("os.open", json!({ "app": app, "reuse": true, "message": message }))]
     }
 
     fn create(&self) -> Vec<Command> {
