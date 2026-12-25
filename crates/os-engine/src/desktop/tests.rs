@@ -51,7 +51,7 @@ fn new_windows_leave_the_title_bars_of_the_others_visible() {
     assert_eq!(places(&mut desk), [(188, 20), (396, 80), (292, 50), (240, 35)]);
     desk.person("one", "os.close", json!({}));
     desk.open("one");
-    assert_eq!(places(&mut desk).last(), Some(&(116, 20)), "the free place is used again");
+    assert_eq!(places(&mut desk).last(), Some(&(188, 20)), "the free place is used again");
 }
 
 #[test]
