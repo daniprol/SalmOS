@@ -6,15 +6,15 @@
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
 //! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true. Then sends it `message` |
-//! | `os.close` | | Closes the window and drops its unanswered questions. Agents can only close the apps that they made |
+//! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
 //! | `os.zoom` | | Fills the desktop, or goes back to the old place |
 //! | `os.move` | `x`, `y` | |
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
-//! | `os.undo`, `os.redo` | | One step in the history. Not for agents |
-//! | `os.travel` | `position` or `arg` | The moment after that many changes. Not for agents |
+//! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
+//! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.permit`, `os.deny` | `arg`: id of the question on the screen | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
@@ -24,24 +24,25 @@
 //! | `os.dismiss_error` | | Removes the error |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
-//! have a widget with an `os.` id.
+//! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents.
 
 mod screen;
 mod session;
+mod stand_in;
 mod windows;
 
+pub use os_core::Rect;
 use os_core::{Actor, App, Message, OsError};
 use serde_json::Value;
 
 use crate::effects::files_changed;
 use crate::harness::AgentPrompt;
-use crate::permissions::may_send;
-use crate::question::refusal;
+use crate::permissions::{HINT_NAME, may_send};
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
-pub use windows::{Hint, Rect};
-pub(crate) use windows::{Window, Windows};
+pub use windows::Hint;
+pub(crate) use windows::{Window, Windows, was_patched};
 
 /// The registry id of the app that draws the menu bar, and the `window_id` for its messages.
 pub const BAR_ID: &str = "os_bar";
@@ -100,20 +101,7 @@ impl Runtime {
         let id = &message.window_id;
         match message.msg_type.as_str() {
             "os.open" => self.open(message)?,
-            "os.close" => {
-                let is_from_agent = matches!(message.actor, Actor::Agent(_));
-                if is_from_agent && self.windows.find_mut(id)?.source.is_none() {
-                    return Err(OsError::Denied(format!(
-                        "an agent can only close the apps that it made. `{id}` may have unsaved \
-                         work, so ask the person to close it"
-                    )));
-                }
-                self.windows.close(id)?;
-                self.questions.retain(|question| {
-                    question.request.ticket.is_some() || question.request.window_id != *id
-                });
-                self.forget_window(id);
-            }
+            "os.close" => self.close(id, &message.actor)?,
             "os.focus" => self.windows.focus(id)?,
             "os.minimize" => self.windows.find_mut(id)?.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,
@@ -146,9 +134,9 @@ impl Runtime {
                 let hint = self.windows.find_mut(id)?.hint.take();
                 let hint = hint.ok_or_else(|| OsError::Invalid("there is no hint".into()))?;
                 // The person saw only the label, so the message gets an agent's rights.
-                let agent = Actor::Agent("hint".into());
+                let agent = Actor::Agent(HINT_NAME.into());
                 let accepted = Message::new(agent, id, hint.msg_type, hint.payload);
-                self.queue.push_back((accepted, Origin::Action));
+                self.enqueue(accepted, Origin::Action);
             }
             "os.dismiss_ghost" => self.windows.find_mut(id)?.hint = None,
             "os.ask" => {
@@ -193,7 +181,7 @@ impl Runtime {
         };
         if let Some((msg_type, payload)) = first_message {
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
-            self.queue.push_back((first, Origin::Action));
+            self.enqueue(first, Origin::Action);
         }
         Ok(())
     }
@@ -206,34 +194,18 @@ impl Runtime {
         app: Box<dyn App>,
         source: Option<String>,
     ) -> String {
-        let window = self.windows.open(app_id, app, source);
-        if window.wants_files_changed() {
-            self.queue.push_back((files_changed(&window.id), Origin::PartOf(None)));
+        let was_used = |id: &str| self.history.knows_window(id);
+        let window = self.windows.open(app_id, app, source, was_used);
+        let (id, wants_files_changed) = (window.id.clone(), window.wants_files_changed());
+        if wants_files_changed {
+            self.enqueue(files_changed(&id), Origin::PartOf(None));
         }
-        window.id.clone()
-    }
-
-    /// A person answered the question on the screen. The id proves that they saw this one, and
-    /// not another that took its place just before the click.
-    fn answer(&mut self, message: &Message) -> Result<(), OsError> {
-        let id = text(message, "arg")?;
-        let is_front = self.questions.front().is_some_and(|front| front.id.to_string() == id);
-        let Some(mut question) = self.questions.pop_front_if(|_| is_front) else {
-            return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
-        };
-        if message.msg_type == "os.permit" {
-            // Now the person knows what the patched code does, so it is their own decision.
-            question.request.code_was_patched = false;
-            self.execute(question.request);
-        } else {
-            self.report_failure(&question.request, &refusal());
-        }
-        Ok(())
+        id
     }
 }
 
 /// A text from the payload. A widget such as `os.theme:win95` carries it as `arg`.
-fn text<'a>(message: &'a Message, key: &str) -> Result<&'a str, OsError> {
+pub(crate) fn text<'a>(message: &'a Message, key: &str) -> Result<&'a str, OsError> {
     message.text(key).or_else(|| message.text("arg")).ok_or_else(|| missing(key))
 }
 

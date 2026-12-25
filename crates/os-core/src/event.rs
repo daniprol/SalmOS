@@ -112,7 +112,14 @@ pub enum Command {
     /// Asks the AI agent for help with this window.
     AskAgent { prompt: String },
     /// `=> shell_done { command, stdout, stderr, code }`
-    RunShell { command: String },
+    ///
+    /// `ask_first` is for an app that knows that the command is not from the person who runs it,
+    /// for example because somebody else typed it. Then the person has to agree in any case.
+    RunShell {
+        command: String,
+        #[serde(default)]
+        ask_first: bool,
+    },
     /// `=> dir_listed { path, entries: [{ name, is_dir, size }] }`
     ListDir { path: String },
     /// `=> file_read { path, content }`

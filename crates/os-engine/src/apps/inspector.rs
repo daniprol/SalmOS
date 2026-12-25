@@ -187,8 +187,10 @@ pub fn moments(system: &SystemInfo) -> Vec<Moment> {
         position += step.len();
         let mut label = step[0].1.clone();
         for (_, also) in &step[1..] {
-            let action = also.split_once(": ").map_or(also.as_str(), |(_, action)| action);
-            label = format!("{label}, {action}");
+            let mut letters = also.chars();
+            let first = letters.next().map(|letter| letter.to_ascii_lowercase());
+            label.extend([", "]);
+            label.extend(first.into_iter().chain(letters));
         }
         moments.push(Moment { position, label });
     }

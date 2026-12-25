@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+mod safe_write;
 mod shell;
 mod workspace;
 
@@ -14,11 +15,11 @@ use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResu
 use serde_json::{Value, json};
 
 use crate::harness::{AgentPrompt, brief};
-use crate::history::Step;
+use crate::history::{Step, in_the_past};
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check};
-use crate::question::Question;
-use crate::runtime::{Origin, Runtime};
+use crate::question::{Question, refusal};
+use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 
 pub use workspace::Workspace;
 
@@ -42,13 +43,14 @@ pub struct Request {
 }
 
 impl Request {
-    /// The actor for everything that follows from this request. A person who clicks a button
-    /// that an agent wrote doesn't know what it does, so the agent's code acts for itself,
-    /// under the window's name.
+    /// The actor for everything that follows from this request. Nobody knows what code that an
+    /// agent wrote does with a click, a result or a message, so it always acts for itself, as an
+    /// agent with the window's name.
     pub fn acting_as(&self) -> Actor {
-        match self.actor {
-            Actor::Human if self.code_was_patched => Actor::Agent(self.window_id.clone()),
-            _ => self.actor.clone(),
+        if self.code_was_patched {
+            Actor::Agent(self.window_id.clone())
+        } else {
+            self.actor.clone()
         }
     }
 }
@@ -79,7 +81,14 @@ impl Runtime {
             overwrites,
         });
         match verdict {
+            // The answer to a question is a decision of its own, so nothing is asked in vain.
+            Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
+                self.finish(request, Err(in_the_past()));
+            }
             Verdict::Allow => self.execute(request),
+            Verdict::Ask if self.is_refused(&request) => {
+                self.report_failure(&request, &refusal());
+            }
             Verdict::Ask => match self.workspace.check(&request.command) {
                 Ok(()) => {
                     let id = self.next_id();
@@ -91,10 +100,20 @@ impl Runtime {
         }
     }
 
+    /// Whether a file would change although no person did anything new, while they look at the
+    /// past.
+    fn would_end_future(&self, request: &Request) -> bool {
+        let changes_file =
+            matches!(request.command, Command::WriteFile { .. } | Command::DeletePath { .. });
+        let is_by_itself = request.step.as_ref().is_none_or(|step| step.from_timer)
+            || self.check_moment(&request.acting_as()).is_err();
+        changes_file && is_by_itself && self.history.keeps_future()
+    }
+
     /// Runs a request that is allowed.
     pub(crate) fn execute(&mut self, request: Request) {
         let result = match &request.command {
-            Command::RunShell { command } => {
+            Command::RunShell { command, .. } => {
                 let (command, folder) = (command.clone(), self.workspace.root().to_path_buf());
                 self.jobs.spawn(
                     move || shell::run(&command, &folder, SHELL_TIMEOUT),
@@ -151,10 +170,15 @@ impl Runtime {
                 let target = target.unwrap_or_else(|| window_id.clone());
                 self.check_target(&target, &msg_type)?;
                 let message = Message::new(request.acting_as(), target, msg_type, payload);
-                self.queue.push_back((message, Origin::Action));
+                let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                self.enqueue(message, if from_timer { Origin::Timer } else { Origin::Action });
             }
             Command::Schedule { delay_ms, msg_type, payload } => {
                 self.check_target(window_id, &msg_type)?;
+                if self.store.timers_of(window_id)?.len() >= MAX_TIMERS {
+                    let text = format!("`{window_id}` waits for {MAX_TIMERS} timers already");
+                    return Err(OsError::Invalid(text));
+                }
                 let due_ms = (self.clock)().saturating_add(delay_ms);
                 let message =
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
@@ -228,9 +252,11 @@ impl Runtime {
     /// Tells every window that shows files to look again. Those windows understand
     /// `files_changed`, and answer it with a new `ListDir`.
     pub(crate) fn announce_changed_files(&mut self) {
-        for window in self.windows.iter() {
-            if window.wants_files_changed() {
-                self.queue.push_back((files_changed(&window.id), Origin::PartOf(None)));
+        let windows = self.windows.iter().filter(|window| window.wants_files_changed());
+        let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
+        for id in ids {
+            if !self.will_refresh(&id) {
+                self.enqueue(files_changed(&id), Origin::PartOf(None));
             }
         }
     }
@@ -247,7 +273,7 @@ impl Runtime {
     fn reply(&mut self, request: &Request, msg_type: &str, payload: Value) {
         if self.app(&request.window_id).is_some() {
             let message = Message::new(Actor::System, &request.window_id, msg_type, payload);
-            self.queue.push_back((message, Origin::PartOf(request.step.clone())));
+            self.enqueue(message, Origin::PartOf(request.step.clone()));
         }
     }
 }

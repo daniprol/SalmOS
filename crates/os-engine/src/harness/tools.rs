@@ -48,7 +48,7 @@ impl Runtime {
                 self.start_command(window_id, command)
             }
             ToolCall::RunCommand { command } => {
-                self.start_command(window_id, Command::RunShell { command })
+                self.start_command(window_id, Command::RunShell { command, ask_first: false })
             }
             ToolCall::ScheduleEvent { window_id, delay_ms, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;

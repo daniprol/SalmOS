@@ -79,6 +79,7 @@ impl Runtime {
             calls: VecDeque::new(),
             waiting_for: Wait::Nothing,
         });
+        self.history.go_on();
         self.tasks_changed(&window_id);
         Ok(())
     }
@@ -253,7 +254,7 @@ impl Runtime {
         self.tasks_changed(window_id);
     }
 
-    /// A window was closed. Its id may soon belong to a new one.
+    /// A window was closed.
     pub(crate) fn forget_window(&mut self, window_id: &str) {
         self.cancel_tasks(window_id);
         self.harness.threads.remove(window_id);

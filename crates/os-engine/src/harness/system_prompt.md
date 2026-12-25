@@ -32,7 +32,7 @@ These messages control the desktop itself. Send them to the window they are abou
 | :-- | :-- |
 | `os.open` | `{ "app": "notes" }`, returns the id of the new window. With `"reuse": true` it uses one that is open |
 | `os.focus`, `os.minimize`, `os.zoom` | `{}` |
-| `os.close` | `{}`. Only for apps that you made with `new_window`. The others may have unsaved work, so only the person closes them |
+| `os.close` | `{}`. Only for apps that you made with `new_window`. The others belong to the person, so only they close them |
 | `os.move` | `{ "x": 0, "y": 16 }` |
 | `os.resize` | `{ "w": 320, "h": 200 }` |
 | `os.theme` | `{ "id": "win95" }` |

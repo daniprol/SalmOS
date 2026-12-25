@@ -1,11 +1,15 @@
 //! The question that a person must answer before something destructive happens. It says who
 //! wants what in one sentence, such as `The agent wants to run a shell command`.
 
-use os_core::{Actor, Command, OsError, UiNode};
+use std::collections::VecDeque;
 
-use crate::desktop::Windows;
+use os_core::{Actor, Command, Message, OsError, UiNode};
+
+use crate::desktop::{Windows, text};
 use crate::effects::{Request, command_name};
 use crate::harness::agent;
+use crate::permissions::HINT_NAME;
+use crate::runtime::Runtime;
 
 /// A command that waits for a person's answer.
 pub struct Question {
@@ -16,6 +20,58 @@ pub struct Question {
 /// What whoever asked gets to hear when the person says no.
 pub fn refusal() -> OsError {
     OsError::Denied("the person said no".into())
+}
+
+impl Runtime {
+    /// A person answered the question on the screen. The id proves that they saw this one, and
+    /// not another that took its place just before the click.
+    pub(crate) fn answer(&mut self, message: &Message) -> Result<(), OsError> {
+        let id = text(message, "arg")?;
+        let is_front = self.questions.front().is_some_and(|front| front.id.to_string() == id);
+        let Some(mut question) = self.questions.pop_front_if(|_| is_front) else {
+            return Err(OsError::Invalid(format!("question `{id}` is not on the screen")));
+        };
+        if message.msg_type == "os.permit" {
+            // Now the person knows what would happen, so it is their own decision.
+            question.request.actor = Actor::Human;
+            question.request.code_was_patched = false;
+            self.execute(question.request);
+        } else {
+            self.refuse(question.request);
+        }
+        Ok(())
+    }
+
+    /// The person said no. An app could just ask again, and as its question covers the desktop,
+    /// nothing but a yes would end that. So its window, and the window whose code is behind it,
+    /// can't ask until the person uses them again. An agent's tool hears the no and goes on.
+    fn refuse(&mut self, request: Request) {
+        if request.ticket.is_none() {
+            self.refused.extend(self.askers(&request));
+            let (refused, others): (VecDeque<Question>, _) = std::mem::take(&mut self.questions)
+                .into_iter()
+                .partition(|question| self.is_refused(&question.request));
+            self.questions = others;
+            refused.iter().for_each(|other| self.report_failure(&other.request, &refusal()));
+        }
+        self.report_failure(&request, &refusal());
+    }
+
+    /// The windows that are responsible for a request.
+    fn askers(&self, request: &Request) -> Vec<String> {
+        let mut askers = vec![request.window_id.clone()];
+        if let Actor::Agent(name) = request.acting_as()
+            && self.app(&name).is_some()
+        {
+            askers.push(name);
+        }
+        askers
+    }
+
+    pub(crate) fn is_refused(&self, request: &Request) -> bool {
+        let is_known = |asker: &String| self.refused.contains(asker);
+        request.ticket.is_none() && self.askers(request).iter().any(is_known)
+    }
 }
 
 impl Question {
@@ -39,7 +95,7 @@ impl Question {
             Actor::System => format!("The app {}", title(windows, window_id)),
             Actor::Remote(name) => format!("{name} (remote)"),
             Actor::Agent(_) if *actor == agent() => "The agent".into(),
-            Actor::Agent(name) if name == "hint" => "The suggestion that you accepted".into(),
+            Actor::Agent(name) if name == HINT_NAME => "The suggestion that you accepted".into(),
             // A window's own code, see `Request::acting_as`.
             Actor::Agent(name) if windows.get(name).is_some() => {
                 format!("Code changed by the agent in {}", title(windows, name))
@@ -57,12 +113,12 @@ impl Question {
             Command::WriteFile { path, .. } => {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
             }
-            Command::RunShell { command } => ("run a shell command".into(), command.clone()),
+            Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
                     let what = format!("close {}", title(windows, id));
-                    (what, "Unsaved work in it is lost.".into())
+                    (what, "Undo opens it again, with everything in it.".into())
                 }
                 "os.undo" => ("undo the last change".into(), String::new()),
                 "os.redo" => ("redo what was undone".into(), String::new()),

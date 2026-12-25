@@ -83,7 +83,7 @@ fn agents_can_close_only_the_apps_that_they_made() {
     let source = r#"{ "type": "separator" }"#;
     desk.os.open_app_from_source(agent.clone(), "timer", source).unwrap();
     let refused = desk.send(agent.clone(), "one", "os.close", json!({})).unwrap_err();
-    assert!(refused.to_string().contains("ask the person to close it"), "{refused}");
+    assert!(refused.to_string().contains("ask them to close it"), "{refused}");
     desk.send(agent, "timer", "os.close", json!({})).unwrap();
     assert_eq!(desk.os.desktop().windows.len(), 1);
 }
@@ -162,7 +162,7 @@ fn errors_hints_and_the_magic_bar_come_after_the_app() {
 fn an_accepted_hint_has_the_rights_of_an_agent() {
     let mut desk = TestDesk::new();
     desk.open("one");
-    let commands = [Command::RunShell { command: "echo hi".into() }];
+    let commands = [Command::RunShell { command: "echo hi".into(), ask_first: false }];
     let payload = json!({ "commands": commands });
     let hint = Hint { label: "Summarize".into(), msg_type: "run".into(), payload };
     desk.os.set_hint("one", Some(hint));

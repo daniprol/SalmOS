@@ -5,6 +5,10 @@ use serde_json::json;
 
 use super::test_app::{ALL, SharedStore, TestDesk};
 
+mod consent;
+mod limits;
+mod undo;
+
 const LONG: Duration = Duration::from_secs(20);
 const BUTTON: &str = r#"{ "type": "button", "id": "add", "label": "More" }"#;
 
@@ -17,11 +21,29 @@ fn delete(path: &str) -> Command {
 }
 
 fn shell(command: &str) -> Command {
-    Command::RunShell { command: command.into() }
+    Command::RunShell { command: command.into(), ask_first: false }
 }
 
 fn write(path: &str, content: &str) -> Command {
     Command::WriteFile { path: path.into(), content: content.into() }
+}
+
+/// The source of an app that an agent wrote. `body` is a part of its `update`, which goes on with
+/// the model `m` and the message `msg`. `m.n` starts at 0.
+fn agent_app(capabilities: &str, body: &str) -> String {
+    format!(
+        "app = {{
+           title = 'Clock',
+           capabilities = {{ {capabilities} }},
+           messages = {{ 'files_changed', 'go', 'tick' }},
+         }}
+         function init() return {{ n = 0 }} end
+         function update(m, msg)
+           do {body} end
+           return m
+         end
+         function view(m) return Window('Clock', {{ Text(m.n), Button {{ id = 'go', label = 'Go' }} }}) end"
+    )
 }
 
 #[test]
@@ -57,18 +79,6 @@ fn typing_is_undone_at_once() {
     assert_eq!(desk.model("one")["text"], "");
     desk.person("desktop", "os.redo", json!({}));
     assert_eq!(desk.model("one")["text"], "hey");
-}
-
-#[test]
-fn undo_passes_over_closed_windows() {
-    let mut desk = TestDesk::new();
-    desk.open("one");
-    desk.open("two");
-    desk.person("one", "add", json!({}));
-    desk.person("two", "add", json!({}));
-    desk.person("two", "os.close", json!({}));
-    desk.person("desktop", "os.undo", json!({}));
-    assert_eq!(desk.model("one")["count"], 0);
 }
 
 #[test]

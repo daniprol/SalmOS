@@ -21,11 +21,15 @@ pub trait EventStore {
     fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError>;
     /// Every event with a `seq` greater than `seq`, oldest first.
     fn events_since(&self, seq: u64) -> Result<Vec<EventRecord>, OsError>;
+    /// Keeps the latest `count` events and forgets the older ones.
+    fn keep_events(&mut self, count: usize) -> Result<(), OsError>;
 
     /// Adds a change at the end of the undo history.
     fn push_change(&mut self, change: &Change) -> Result<(), OsError>;
     /// Keeps the first `len` changes and forgets the rest.
     fn truncate_changes(&mut self, len: usize) -> Result<(), OsError>;
+    /// Forgets the oldest `count` changes.
+    fn drop_oldest_changes(&mut self, count: usize) -> Result<(), OsError>;
     /// All changes, oldest first.
     fn changes(&self) -> Result<Vec<Change>, OsError>;
 
@@ -37,8 +41,11 @@ pub trait EventStore {
     fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError>;
 
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError>;
-    /// Removes and returns the timers that are due, earliest first.
-    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError>;
+    /// Removes and returns the timers that are due, earliest first, but not more than `max`.
+    fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError>;
+    /// The timers that a window is waiting for.
+    fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError>;
+    fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError>;
 
     /// Small named values, such as the open windows and the chosen theme.
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError>;

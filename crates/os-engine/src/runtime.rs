@@ -9,29 +9,35 @@
 //! Timers and finished background jobs come in through [`Runtime::tick`].
 
 mod agent_api;
+mod queue;
 #[cfg(test)]
 pub(crate) mod test_app;
 #[cfg(test)]
 mod tests;
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use os_core::{App, Brain, EventRecord, EventStore, Message, OsError, ToolResult};
+use os_core::{Actor, App, Brain, EventRecord, EventStore, Message, OsError, ToolResult};
 
-use crate::desktop::{BAR_ID, Windows};
+use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::effects::{Request, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::Jobs;
+use crate::permissions::is_personal;
 use crate::question::Question;
 use crate::registry::Registry;
+use queue::Queued;
 
-/// The most messages that one message can lead to. Two apps that keep answering each other
-/// stop here.
-const MAX_CHAIN: usize = 100;
+/// How many timers one window can wait for, and how many go off in one tick.
+pub(crate) const MAX_TIMERS: usize = 100;
+/// How many events the store keeps. Each can hold a whole text, so older ones are forgotten at
+/// every start and after `FORGET_EVERY` new ones.
+const KEPT_EVENTS: usize = 2000;
+const FORGET_EVERY: u64 = 500;
 /// How many events system apps such as the inspector can see.
 pub(crate) const RECENT_EVENTS: usize = 100;
 
@@ -60,6 +66,7 @@ pub struct RuntimeConfig {
 pub(crate) enum Origin {
     /// Somebody did something new.
     Action,
+    /// A timer went off, or an app did something because of one.
     Timer,
     /// The result of a command. `None` when the OS itself started it, for example to refresh a
     /// list of files. No person wants to undo that, so it is not in the history.
@@ -83,11 +90,14 @@ pub struct Runtime {
     /// The latest events, oldest first.
     pub(crate) events: VecDeque<EventRecord>,
 
-    /// Messages that wait for their turn.
-    pub(crate) queue: VecDeque<(Message, Origin)>,
+    queue: VecDeque<Queued>,
+    /// The `depth` of the message that is being handled.
+    depth: usize,
     pub(crate) jobs: Jobs,
     /// Commands that wait for a person. Only the first one is on the screen.
     pub(crate) questions: VecDeque<Question>,
+    /// The windows whose question got a no. They can't ask again until the person uses them.
+    pub(crate) refused: BTreeSet<String>,
     pub(crate) harness: Harness,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
@@ -115,18 +125,22 @@ impl Runtime {
             history,
             events: VecDeque::new(),
             queue: VecDeque::new(),
+            depth: 0,
             jobs: Jobs::default(),
             questions: VecDeque::new(),
+            refused: BTreeSet::new(),
             harness: Harness::new(config.brain, config.ambient),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
             last_id: 0,
         };
+        runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.restore_session()?;
         runtime.close_interrupted_tasks()?;
         runtime.announce_changed_files();
-        runtime.settle()?;
+        // Whatever an app does wrong here, the person must get their desktop back.
+        runtime.settle_and_show_errors();
         Ok(runtime)
     }
 
@@ -135,6 +149,10 @@ impl Runtime {
     /// The result is about this message. Problems further down the chain appear as an error on
     /// the window they belong to.
     pub fn dispatch(&mut self, message: Message) -> Result<(), OsError> {
+        let uses_the_app = !message.msg_type.starts_with("os.") || is_personal(&message.msg_type);
+        if message.actor == Actor::Human && uses_the_app {
+            self.refused.remove(&message.window_id);
+        }
         let result = self.perform(message);
         self.drive_agent();
         result
@@ -161,12 +179,10 @@ impl Runtime {
             self.finish_job(job);
             self.settle_and_show_errors();
         }
-        let now = (self.clock)();
-        for timer in self.store.take_due_timers(now).unwrap_or_default() {
-            let window_id = timer.message.window_id.clone();
-            if let Err(error) = self.handle(timer.message, Origin::Timer) {
-                self.set_error(&window_id, Some(error.to_string()));
-            }
+        // All timers share one limit for what follows from them.
+        let due = self.store.take_due_timers((self.clock)(), MAX_TIMERS).unwrap_or_default();
+        if !due.is_empty() {
+            due.into_iter().for_each(|timer| self.enqueue(timer.message, Origin::Timer));
             self.settle_and_show_errors();
         }
         self.drive_agent();
@@ -216,8 +232,10 @@ impl Runtime {
     /// True when an agent wrote the app or a part of it. Then a click doesn't prove that the
     /// person agrees with what the code does.
     fn runs_agent_code(&self, window_id: &str) -> bool {
-        self.windows.get(window_id).is_some_and(|window| window.source.is_some())
-            || self.app(window_id).is_some_and(|app| !app.snapshot().patches.is_empty())
+        match self.windows.get(window_id) {
+            Some(window) => window.runs_agent_code(),
+            None => self.app(window_id).is_some_and(was_patched),
+        }
     }
 
     /// The latest events, oldest first.
@@ -238,14 +256,16 @@ impl Runtime {
             return self.handle_os_message(message);
         }
         let is_action = matches!(origin, Origin::Action);
-        let step = match origin {
-            Origin::Action => Some(Step::new(&event, false)),
-            Origin::Timer => Some(Step::new(&event, true)),
-            Origin::PartOf(step) => step,
-        };
-
+        if is_action {
+            self.check_moment(&message.actor)?;
+        }
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let app = self.app_mut(&message.window_id)?;
+        let step = match origin {
+            Origin::Action => Some(Step::new(&event, app.title(), false)),
+            Origin::Timer => Some(Step::new(&event, app.title(), true)),
+            Origin::PartOf(step) => step,
+        };
         let capabilities = app.capabilities();
         let before = app.snapshot();
         let commands = app.update(message.clone());
@@ -278,39 +298,15 @@ impl Runtime {
         Ok(())
     }
 
-    /// Handles the queue until it is empty and then saves the session, so that a crash loses
-    /// nothing.
-    pub(crate) fn settle(&mut self) -> Result<(), OsError> {
-        let mut result = Ok(());
-        let mut handled = 0;
-        while let Some((message, origin)) = self.queue.pop_front() {
-            let window_id = message.window_id.clone();
-            handled += 1;
-            if handled > MAX_CHAIN {
-                self.queue.clear();
-                let error = format!("stopped after {MAX_CHAIN} messages that caused each other");
-                self.set_error(&window_id, Some(error.clone()));
-                result = Err(OsError::Invalid(error));
-            } else if let Err(error) = self.handle(message, origin) {
-                self.set_error(&window_id, Some(error.to_string()));
-            }
-        }
-        result.and(self.save_session())
-    }
-
-    /// For work that nobody waits for: a problem is shown on the front window instead.
-    pub(crate) fn settle_and_show_errors(&mut self) {
-        if let Err(error) = self.settle() {
-            self.show_error("", error.to_string());
-        }
-    }
-
     /// Puts a message on the event bus.
     pub(crate) fn log(&mut self, message: Message) -> Result<EventRecord, OsError> {
         let event = self.store.append((self.clock)(), &message)?;
         self.events.push_back(event.clone());
         if self.events.len() > RECENT_EVENTS {
             self.events.pop_front();
+        }
+        if event.seq % FORGET_EVERY == 0 {
+            self.store.keep_events(KEPT_EVENTS)?;
         }
         self.version += 1;
         Ok(event)

@@ -25,7 +25,7 @@ CREATE TABLE events (
     payload   TEXT NOT NULL
 );
 CREATE TABLE changes (
-    position  INTEGER PRIMARY KEY, -- 1, 2, 3... with no gaps
+    position  INTEGER PRIMARY KEY, -- grows by 1. The first ones are gone in a long history
     seq       INTEGER NOT NULL,
     at_ms     INTEGER NOT NULL,
     window_id TEXT NOT NULL,
@@ -160,6 +160,13 @@ impl EventStore for SqliteEventStore {
         )
     }
 
+    fn keep_events(&mut self, count: usize) -> Result<(), OsError> {
+        self.write(
+            "DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?1",
+            [to_integer(count as u64)],
+        )
+    }
+
     fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
         self.write(
             "INSERT INTO changes (seq, at_ms, window_id, label, kind) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -174,7 +181,17 @@ impl EventStore for SqliteEventStore {
     }
 
     fn truncate_changes(&mut self, len: usize) -> Result<(), OsError> {
-        self.write("DELETE FROM changes WHERE position > ?1", [to_integer(len as u64)])
+        self.write(
+            "DELETE FROM changes WHERE position >= ?1 + (SELECT MIN(position) FROM changes)",
+            [to_integer(len as u64)],
+        )
+    }
+
+    fn drop_oldest_changes(&mut self, count: usize) -> Result<(), OsError> {
+        self.write(
+            "DELETE FROM changes WHERE position < ?1 + (SELECT MIN(position) FROM changes)",
+            [to_integer(count as u64)],
+        )
     }
 
     fn changes(&self) -> Result<Vec<Change>, OsError> {
@@ -235,24 +252,32 @@ impl EventStore for SqliteEventStore {
         Ok(Timer { id, due_ms, message: message.clone() })
     }
 
-    fn take_due_timers(&mut self, now_ms: u64) -> Result<Vec<Timer>, OsError> {
+    fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError> {
         // The transaction keeps the timers in the file when one of them can't be read.
         let transaction = self.db.unchecked_transaction().map_err(store_error)?;
         let mut due = self.read(
-            "DELETE FROM timers WHERE due_ms <= ?1
+            "DELETE FROM timers WHERE id IN
+                (SELECT id FROM timers WHERE due_ms <= ?1 ORDER BY due_ms, id LIMIT ?2)
              RETURNING id, due_ms, actor, window_id, msg_type, payload",
-            [to_integer(now_ms)],
-            |row| {
-                Ok(Timer {
-                    id: number(row, 0)?,
-                    due_ms: number(row, 1)?,
-                    message: message(row, 2)?,
-                })
-            },
+            [to_integer(now_ms), to_integer(max as u64)],
+            timer,
         )?;
         transaction.commit().map_err(store_error)?;
         due.sort_by_key(|timer| (timer.due_ms, timer.id));
         Ok(due)
+    }
+
+    fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError> {
+        self.read(
+            "SELECT id, due_ms, actor, window_id, msg_type, payload
+             FROM timers WHERE window_id = ?1 ORDER BY due_ms, id",
+            [window_id],
+            timer,
+        )
+    }
+
+    fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError> {
+        self.write("DELETE FROM timers WHERE window_id = ?1", [window_id])
     }
 
     fn set_value(&mut self, key: &str, value: &Value) -> Result<(), OsError> {
@@ -288,6 +313,10 @@ fn message(row: &Row, first_column: usize) -> rusqlite::Result<Message> {
         msg_type: row.get(first_column + 2)?,
         payload: json(row, first_column + 3)?,
     })
+}
+
+fn timer(row: &Row) -> rusqlite::Result<Timer> {
+    Ok(Timer { id: number(row, 0)?, due_ms: number(row, 1)?, message: message(row, 2)? })
 }
 
 fn journal_step(row: &Row) -> rusqlite::Result<JournalStep> {

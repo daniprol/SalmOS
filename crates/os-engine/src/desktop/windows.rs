@@ -1,10 +1,11 @@
 //! The open windows: their order, places and sizes.
 
-use os_core::{App, OsError, UiNode};
-use serde::{Deserialize, Serialize};
+use os_core::{App, OsError, Rect, UiNode};
 use serde_json::Value;
 
 use super::{BAR_HEIGHT, BAR_ID, DESKTOP_ID};
+use crate::harness::AGENT_NAME;
+use crate::permissions::HINT_NAME;
 
 const DEFAULT_SCREEN: (i32, i32) = (640, 400);
 const DEFAULT_SIZE: (i32, i32) = (300, 220);
@@ -15,14 +16,8 @@ const REACHABLE: (i32, i32) = (40, 16);
 const FIRST_PLACE: (i32, i32) = (96, BAR_HEIGHT + 12);
 /// New windows open in one of this many steps from the first place to the bottom right corner.
 const STEPS: i32 = 8;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
-    pub w: i32,
-    pub h: i32,
-}
+/// Names that no window can have, because they mean something else as a window or as an actor.
+const RESERVED: [&str; 4] = [BAR_ID, DESKTOP_ID, AGENT_NAME, HINT_NAME];
 
 /// A suggestion from the agent. Pressing it sends `msg_type` to the window.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +48,15 @@ impl Window {
     pub fn wants_files_changed(&self) -> bool {
         self.app.available_messages().iter().any(|name| name == "files_changed")
     }
+
+    /// Whether an agent wrote the app or a part of it.
+    pub fn runs_agent_code(&self) -> bool {
+        self.source.is_some() || was_patched(self.app.as_ref())
+    }
+}
+
+pub fn was_patched(app: &dyn App) -> bool {
+    !app.snapshot().patches.is_empty()
 }
 
 /// All windows, back to front.
@@ -100,9 +104,9 @@ impl Windows {
         self.list.iter().rfind(is_open).map(|window| window.id.clone())
     }
 
-    /// `notes`, or `notes-2` when there is one already.
-    pub fn free_id(&self, app_id: &str) -> String {
-        let is_free = |id: &str| id != BAR_ID && id != DESKTOP_ID && self.get(id).is_none();
+    /// `notes`, or `notes-2` when there is one already or `was_used` knows one.
+    fn free_id(&self, app_id: &str, was_used: impl Fn(&str) -> bool) -> String {
+        let is_free = |id: &str| !RESERVED.contains(&id) && self.get(id).is_none() && !was_used(id);
         if is_free(app_id) {
             return app_id.into();
         }
@@ -116,8 +120,15 @@ impl Windows {
         }
     }
 
-    /// Opens a window in front, in the size that the app asks for.
-    pub fn open(&mut self, app_id: &str, app: Box<dyn App>, source: Option<String>) -> &mut Window {
+    /// Opens a window in front, in the size that the app asks for. `was_used` says which ids
+    /// belong to earlier windows that undo can bring back.
+    pub fn open(
+        &mut self,
+        app_id: &str,
+        app: Box<dyn App>,
+        source: Option<String>,
+        was_used: impl Fn(&str) -> bool,
+    ) -> &mut Window {
         let (w, h) = match app.view() {
             UiNode::Window { w, h, .. } if w > 0 && h > 0 => (w, h),
             _ => DEFAULT_SIZE,
@@ -125,7 +136,7 @@ impl Windows {
         let (w, h) = self.fitting_size(w, h);
         let rect = self.free_place(w, h);
         self.add(Window {
-            id: self.free_id(app_id),
+            id: self.free_id(app_id, was_used),
             app,
             app_id: app_id.into(),
             source,

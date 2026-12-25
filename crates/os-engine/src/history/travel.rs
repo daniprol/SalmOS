@@ -1,0 +1,123 @@
+//! Moves the desktop along its history, and adds to it what is not about an app's own data.
+
+use os_core::{Actor, Change, ChangeKind, OsError};
+
+use super::file_label;
+use crate::effects::Request;
+use crate::permissions::is_from_person;
+use crate::runtime::Runtime;
+
+/// The ways to move through the history.
+#[derive(Clone, Copy, PartialEq)]
+enum Direction {
+    Back,
+    Forward,
+}
+
+impl Runtime {
+    pub(crate) fn undo(&mut self) -> Result<(), OsError> {
+        self.move_one_step(Direction::Back)
+    }
+
+    pub(crate) fn redo(&mut self) -> Result<(), OsError> {
+        self.move_one_step(Direction::Forward)
+    }
+
+    /// Goes to the moment when the first `position` changes were in effect. Keeps going when a
+    /// change fails, and returns the first error.
+    pub(crate) fn travel(&mut self, position: usize) -> Result<(), OsError> {
+        if position > self.history.changes.len() {
+            return Err(OsError::Invalid(format!("the history has no position {position}")));
+        }
+        let mut result = Ok(());
+        while self.history.position != position {
+            let back = self.history.position > position;
+            let direction = if back { Direction::Back } else { Direction::Forward };
+            result = result.and(self.apply_next(direction));
+        }
+        self.announce_changed_files();
+        result
+    }
+
+    /// One press of undo or redo: every change of one step.
+    fn move_one_step(&mut self, direction: Direction) -> Result<(), OsError> {
+        let Some(seq) = self.next_seq(direction) else {
+            let name = if direction == Direction::Back { "undo" } else { "redo" };
+            return Err(OsError::Invalid(format!("there is nothing to {name}")));
+        };
+        let mut result = Ok(());
+        while self.next_seq(direction) == Some(seq) {
+            result = result.and(self.apply_next(direction));
+        }
+        self.announce_changed_files();
+        result
+    }
+
+    /// The step that the next change in this direction belongs to.
+    fn next_seq(&self, direction: Direction) -> Option<u64> {
+        let index = match direction {
+            Direction::Back => self.history.position.checked_sub(1)?,
+            Direction::Forward => self.history.position,
+        };
+        Some(self.history.changes.get(index)?.seq)
+    }
+
+    /// Moves over one change and applies it. The position also moves when the change fails, so
+    /// that one lost file can't block the rest.
+    fn apply_next(&mut self, direction: Direction) -> Result<(), OsError> {
+        let back = direction == Direction::Back;
+        let index = if back { self.history.position - 1 } else { self.history.position };
+        self.history.position = if back { index } else { index + 1 };
+        self.history.goes_on = false;
+
+        let Change { window_id, kind, .. } = self.history.changes[index].clone();
+        match kind {
+            ChangeKind::App { before, after } => {
+                self.app_mut(&window_id)?.restore(if back { &before } else { &after })?;
+                self.set_hint(&window_id, None);
+                Ok(())
+            }
+            ChangeKind::WindowClosed { window, timers } if back => self.reopen(window, &timers),
+            ChangeKind::WindowClosed { window, .. } => self.remove_window(&window.id),
+            file_change => self.workspace.apply(&file_change, back),
+        }
+    }
+
+    /// Adds a change that belongs to the step `seq`.
+    pub(crate) fn record(
+        &mut self,
+        seq: u64,
+        window_id: &str,
+        label: String,
+        kind: ChangeKind,
+    ) -> Result<(), OsError> {
+        let (at_ms, window_id) = ((self.clock)(), window_id.into());
+        let change = Change { seq, at_ms, window_id, label, kind };
+        self.history.push(self.store.as_mut(), change)
+    }
+
+    pub(crate) fn record_file_change(
+        &mut self,
+        request: &Request,
+        kind: ChangeKind,
+    ) -> Result<(), OsError> {
+        let seq = request.step.as_ref().map_or(self.last_seq(), |step| step.seq);
+        let label = file_label(&kind, &request.acting_as());
+        self.record(seq, &request.window_id, label, kind)
+    }
+
+    /// Refuses a change by an agent that would end the undone future.
+    pub(crate) fn check_moment(&self, actor: &Actor) -> Result<(), OsError> {
+        let is_agent = matches!(actor, Actor::Agent(_)) && !is_from_person(actor);
+        if is_agent && self.history.keeps_future() { Err(in_the_past()) } else { Ok(()) }
+    }
+}
+
+/// What agents and timers hear when they want to change something at the wrong moment.
+pub(crate) fn in_the_past() -> OsError {
+    OsError::Denied(
+        "the person went back in the history and can still redo what they undid. Nothing else can \
+         change until they go forward again, or do something new"
+            .into(),
+    )
+}

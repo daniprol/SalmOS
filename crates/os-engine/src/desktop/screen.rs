@@ -2,11 +2,13 @@
 //! that only the OS adds.
 
 use os_core::{
-    ButtonKind, Capability, Desktop, OsError, SystemInfo, TextStyle, UiNode, WindowInfo,
+    Actor, ButtonKind, Capability, Command, Desktop, OsError, SystemInfo, TextStyle, UiNode,
+    WindowInfo,
 };
+use serde_json::Value;
 
-use super::Window;
-use crate::permissions::is_personal;
+use super::{BAR_ID, Window, was_patched};
+use crate::permissions::{Attempt, Verdict, check};
 use crate::runtime::Runtime;
 
 /// Two or three lines in a window of the usual size.
@@ -71,7 +73,7 @@ impl Runtime {
     fn bar_view(&self) -> Option<UiNode> {
         let bar = self.bar.as_ref()?;
         let view = bar.view();
-        check_view(&view, &bar.capabilities()).ok()?;
+        check_view(&view, BAR_ID, &bar.capabilities(), was_patched(bar.as_ref())).ok()?;
         let UiNode::Window { children, .. } = view else {
             return None;
         };
@@ -80,16 +82,55 @@ impl Runtime {
 }
 
 /// Checks what an app wants to show. The root must be a window, and nothing in it may pretend
-/// to be the OS: neither with a widget that only the OS creates, nor with a button that makes a
-/// person send an `os.` message that the app itself could not.
-pub(crate) fn check_view(view: &UiNode, capabilities: &[Capability]) -> Result<(), OsError> {
+/// to be the OS with a widget that only the OS creates.
+///
+/// A widget whose id starts with `os.` sends that message in the name of whoever clicks on it,
+/// without a command. So it is only shown when the app could send the same message as a command
+/// and nobody would be asked: otherwise an agent could write `os.undo` behind the label `Save`.
+pub(crate) fn check_view(
+    view: &UiNode,
+    window_id: &str,
+    capabilities: &[Capability],
+    code_was_patched: bool,
+) -> Result<(), OsError> {
     if !matches!(view, UiNode::Window { .. }) {
         return Err(OsError::Invalid("the view must return a window".into()));
     }
     if view.contains_os_only() {
         return Err(OsError::Denied("only the OS can show this widget".into()));
     }
-    check_ids(view, capabilities.contains(&Capability::Desktop))
+    let mut ids = Vec::new();
+    collect_os_ids(view, &mut ids);
+    for id in ids {
+        let msg_type = id.split(':').next().unwrap_or_default().to_string();
+        let command = Command::Send { window_id: None, msg_type, payload: Value::Null };
+        let verdict = check(&Attempt {
+            actor: &Actor::Human,
+            window_id,
+            command: &command,
+            capabilities,
+            code_was_patched,
+            overwrites: false,
+        });
+        match verdict {
+            Verdict::Allow => {}
+            Verdict::Ask => {
+                return Err(OsError::Denied(format!(
+                    "code from an agent can't show the widget `{id}`. Give it another id and \
+                     return `cmd.send` from `update`, so that the person is asked"
+                )));
+            }
+            Verdict::Deny(reason) => {
+                return Err(OsError::Denied(format!("the widget `{id}`: {reason}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn collect_os_ids<'a>(node: &'a UiNode, ids: &mut Vec<&'a str>) {
+    ids.extend(node.id().filter(|id| id.starts_with("os.")));
+    node.children().into_iter().for_each(|child| collect_os_ids(child, ids));
 }
 
 /// Checks what a patch made of the menu bar. The rest of its window would never be seen.
@@ -104,32 +145,21 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
     ))
 }
 
-fn check_ids(node: &UiNode, controls_desktop: bool) -> Result<(), OsError> {
-    let id = node.id().unwrap_or_default();
-    let msg_type = id.split(':').next().unwrap_or_default();
-    if is_personal(msg_type) {
-        return Err(OsError::Denied(format!("only the OS can show a widget called `{id}`")));
-    }
-    if msg_type.starts_with("os.") && !controls_desktop {
-        return Err(OsError::Denied(format!("the widget `{id}` needs the `desktop` capability")));
-    }
-    node.children().into_iter().try_for_each(|child| check_ids(child, controls_desktop))
-}
-
 /// An app's view in its place on the screen, with the parts that the OS adds at the end: the
 /// error, the agent's hint and the magic bar.
 fn window_view(window: &Window) -> UiNode {
     let view = window.app.view();
-    let (title, modal, mut children) = match check_view(&view, &window.app.capabilities()) {
-        Ok(()) => match view {
-            UiNode::Window { title, modal, children, .. } => (title, modal, children),
-            _ => (window.app.title().into(), false, Vec::new()),
-        },
-        Err(error) => {
-            let text = format!("This app can't be shown. {error}");
-            (window.app.title().into(), false, vec![error_text(text)])
-        }
-    };
+    let (title, modal, mut children) =
+        match check_view(&view, &window.id, &window.app.capabilities(), window.runs_agent_code()) {
+            Ok(()) => match view {
+                UiNode::Window { title, modal, children, .. } => (title, modal, children),
+                _ => (window.app.title().into(), false, Vec::new()),
+            },
+            Err(error) => {
+                let text = format!("This app can't be shown. {error}");
+                (window.app.title().into(), false, vec![error_text(text)])
+            }
+        };
     // All in one row, because small windows need their space for the app.
     let mut offers = Vec::new();
     if let Some(error) = &window.error {
