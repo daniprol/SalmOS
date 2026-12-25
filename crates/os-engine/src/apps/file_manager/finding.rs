@@ -1,6 +1,6 @@
 //! The search in the open folder and everything below it, by name and by text.
 
-use os_core::{Command, Message, UiNode};
+use os_core::{Actor, Command, Message, UiNode};
 use serde::{Deserialize, Serialize};
 
 use super::{HOME, Model, ROOT};
@@ -46,7 +46,7 @@ impl Model {
                 finding.words = msg.text("value").unwrap_or_default().into();
                 Some(finding.look(&folder))
             }
-            ("files_found", Some(finding)) => {
+            ("files_found", Some(finding)) if msg.actor == Actor::System => {
                 // A slow answer to earlier words is of no use.
                 if msg.text("words") == Some(&finding.words) {
                     let found = msg.payload.get("found").cloned().unwrap_or_default();

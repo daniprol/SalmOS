@@ -61,8 +61,9 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     headless.settle()?;
     // A script must always give the same result, so nothing from outside may come between.
     let files_changed = Arc::new(AtomicBool::new(false));
-    let _watcher = (!is_script && !has_stdio_brain)
-        .then(|| start::watch_files(options, files_changed.clone(), input::waker(&waking)));
+    if !is_script && !has_stdio_brain {
+        start::watch_files(options, files_changed.clone(), input::waker(&waking));
+    }
     if is_script {
         for command in &options.run {
             if !headless.obey(command)? {

@@ -63,6 +63,17 @@ fn a_file_is_shown_before_it_becomes_an_app() {
     let shown = desk.text("drawer");
     assert!(shown.contains("It can read files") && shown.contains("glasses"), "{shown}");
     assert!(add(&mut desk));
+    // Another app can't change what the person is looking at.
+    let other = WATER.replace("glasses", "something else");
+    let lie = json!({ "path": "shared/water.lua", "content": other });
+    for (actor, name, payload) in [
+        (agent(), "file_read", lie.clone()),
+        (Actor::Remote("ana".into()), "file_read", lie),
+        (agent(), "file", json!({ "index": 0 })),
+    ] {
+        let _ = desk.os.dispatch(Message::new(actor, "drawer", name, payload));
+        assert!(desk.text("drawer").contains("glasses"), "{name}");
+    }
     // What counts is what the person saw, not what is in the file now.
     std::fs::write(desk.home.path().join("shared/water.lua"), "app = {}").unwrap();
     desk.click("drawer", "add");

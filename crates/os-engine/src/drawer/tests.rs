@@ -148,3 +148,57 @@ fn an_agent_can_open_a_saved_app_and_undo_closes_it() {
     desk.person("desktop", "os.undo", json!({}));
     assert_eq!(desk.info().windows, []);
 }
+
+/// A name as long as a name can be, and two apps that both want it.
+#[test]
+fn every_saved_app_is_there_after_a_restart_and_none_is_written_over() {
+    let mut desk = TestDesk::new();
+    let names = ["abcdefghijklmnopqrstuvwxyz-abcdefghijkl-end", &"a".repeat(60), &"a".repeat(50)];
+    for (number, name) in names.iter().enumerate() {
+        let source = format!("{TIMER}-- {number}");
+        desk.person("desktop", "os.import_app", json!({ "name": name, "source": source }));
+    }
+    let before = desk.saved();
+    assert_eq!(before.len(), 3);
+    let from_source = |id: &str, code: &str| Ok(Box::new(crate::lua::load(id, code)?) as _);
+    let next_start = super::Shelf::open(desk.folder.path().join("drawer"), from_source);
+    let ids: Vec<&str> = next_start.apps().map(|app| app.info.id.as_str()).collect();
+    assert_eq!(ids, before.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>());
+
+    // A file that nobody can read as an app is still somebody's file.
+    std::fs::write(desk.folder.path().join("drawer/odd.lua"), [0xff]).unwrap();
+    desk.person("desktop", "os.import_app", json!({ "name": "odd", "source": TIMER }));
+    assert!(desk.saved().iter().any(|(id, _)| id == "odd-2"));
+    // Somebody else removed the file already.
+    std::fs::remove_file(desk.folder.path().join("drawer/odd-2.lua")).unwrap();
+    desk.person("desktop", "os.remove_app", json!({ "app": "odd-2" }));
+    assert_eq!(desk.saved(), before);
+}
+
+#[test]
+fn a_patch_adds_no_capabilities_by_being_saved() {
+    let mut desk = TestDesk::new();
+    let before = ["fs_write", "shell"];
+    let window = desk.made_by_agent();
+    let more = "app.capabilities = { 'fs_read', 'fs_delete', 'desktop' }";
+    desk.os.patch_app(agent(), &window, more).unwrap();
+    desk.person(&window, "os.save_app", json!({}));
+    assert_eq!(json!(desk.info().saved_apps[0].capabilities), json!(before));
+
+    let trick = format!("{more}; app = setmetatable({{}}, {{ __index = app, __newindex = init }})");
+    if desk.os.patch_app(agent(), &window, &trick).is_ok() {
+        let _ = desk.send(Actor::Human, &window, "os.save_app", json!({}));
+    }
+    assert_eq!(json!(desk.info().saved_apps[0].capabilities), json!(before));
+}
+
+#[test]
+fn tags_are_the_persons_and_not_the_agents() {
+    let mut desk = TestDesk::new();
+    let source = format!("-- tags: bank, safe\n{TIMER}");
+    let window = desk.os.open_app_from_source(agent(), "egg", &source).unwrap();
+    desk.person(&window, "os.save_app", json!({}));
+    desk.person(&window, "os.save_app", json!({}));
+    assert_eq!(desk.saved(), saved(&[("egg", "")]));
+    assert!(!desk.info().windows[0].unsaved);
+}

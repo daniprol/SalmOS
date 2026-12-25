@@ -161,9 +161,18 @@ impl Candidate {
             }
             Err(problem) => ("This is no app", text(problem.clone(), TextStyle::Error)),
         };
-        let code = scroll("code", vec![text(self.code.clone(), TextStyle::Mono)]);
+        let code = scroll("code", vec![text(shown_code(&self.code), TextStyle::Mono)]);
         column(vec![text(title, TextStyle::Heading), line, code])
     }
+}
+
+/// The code with a mark for each character that nobody could see.
+fn shown_code(code: &str) -> String {
+    let is_hidden = |it: char| {
+        matches!(it, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
+            || matches!(it, '\u{2060}'..='\u{206f}' | '\u{feff}')
+    };
+    code.chars().map(|it| if is_hidden(it) { char::REPLACEMENT_CHARACTER } else { it }).collect()
 }
 
 /// What an app may do, in words.

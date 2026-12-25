@@ -26,7 +26,7 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let runtime = start::start_runtime(options, &themes, brain)?;
 
     let files_changed = Arc::new(AtomicBool::new(false));
-    let _watcher = start::watch_files(options, files_changed.clone(), window.waker());
+    start::watch_files(options, files_changed.clone(), window.waker());
     let (size, all) = (start::DESKTOP_SIZE, themes.clone());
     let mut computer = Computer { runtime, themes: all, size, sharing, shown: None, files_changed };
     computer.runtime.on_wake(window.waker());

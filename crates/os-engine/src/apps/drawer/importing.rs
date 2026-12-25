@@ -1,7 +1,7 @@
 //! An app from a file: the person chooses the file, sees the code and what it may do, and only then
 //! puts it in the drawer.
 
-use os_core::{Capability, Command, Message};
+use os_core::{Actor, Capability, Command, Message};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -29,7 +29,13 @@ pub struct Candidate {
 }
 
 impl Model {
+    /// What is on the screen is what gets added. So only the person chooses a file, and only the OS
+    /// says what is in it: another app could otherwise change it just before the click.
     pub fn import(&mut self, msg: &Message) -> Vec<Command> {
+        let is_answer = matches!(msg.msg_type.as_str(), "files_found" | "file_read");
+        if msg.actor != (if is_answer { Actor::System } else { Actor::Human }) {
+            return Vec::new();
+        }
         if msg.msg_type == "import" {
             let starts = self.importing.is_none();
             self.importing = starts.then(Importing::default);

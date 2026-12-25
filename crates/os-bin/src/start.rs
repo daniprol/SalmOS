@@ -4,11 +4,12 @@ use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, work_area};
-use os_adapters::watch::{FileWatcher, watch};
+use os_adapters::watch::watch;
 use os_adapters::{browser, picture};
 use os_core::{Actor, Brain, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
@@ -92,16 +93,13 @@ pub fn start_runtime(
 
 /// Sets `changed` and calls `wake` whenever another program changes a file in the workspace.
 /// Without it, everything works but windows with files can be out of date.
-pub fn watch_files(
-    options: &Options,
-    changed: Arc<AtomicBool>,
-    wake: impl Fn() + Send + 'static,
-) -> Option<FileWatcher> {
-    let watcher = watch(&options.workspace, move || {
+pub fn watch_files(options: &Options, changed: Arc<AtomicBool>, wake: impl Fn() + Send + 'static) {
+    let folder = options.workspace.clone();
+    let tell = move || {
         changed.store(true, Ordering::Relaxed);
         wake();
-    });
-    watcher.inspect_err(|error| eprintln!("{error}")).ok()
+    };
+    thread::spawn(move || watch(&folder, tell).inspect_err(|error| eprintln!("{error}")));
 }
 
 /// Tells the desktop how much space its windows have. The taskbar is not the same in every theme,

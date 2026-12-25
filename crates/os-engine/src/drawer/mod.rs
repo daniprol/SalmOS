@@ -11,7 +11,7 @@ mod shelf;
 #[cfg(test)]
 mod tests;
 
-use os_core::{ChangeKind, Command, Message, OsError, SavedApp};
+use os_core::{Capability, ChangeKind, Command, Message, OsError, SavedApp};
 
 use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
@@ -33,14 +33,19 @@ impl Runtime {
                 "{title} is installed already. The drawer is for apps that the agent made"
             )));
         };
-        let patches = window.app.snapshot().patches;
-        let code = one_file(&source, &patches);
+        let source = read(&source).1;
+        let (patches, capabilities) = (window.app.snapshot().patches, window.app.capabilities());
+        let code = one_file(source, &patches, &capabilities);
         let earlier = (0..=patches.len())
             .rev()
-            .find_map(|count| self.drawer.with_code(&one_file(&source, &patches[..count])));
+            .map(|count| one_file(source, &patches[..count], &capabilities))
+            .find_map(|code| self.drawer.with_code(&code));
         let id = earlier.map_or_else(|| self.free_app_id(&app_id), String::from);
         let tags = self.drawer.text(&id).map(|text| read(text).0).unwrap_or_default();
-        self.check_app(&id, &code)?;
+        let (_, new) = self.check_app(&id, &code)?;
+        if new.iter().any(|capability| !capabilities.contains(capability)) {
+            return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
+        }
         self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))
     }
 
@@ -53,7 +58,7 @@ impl Runtime {
             return Err(OsError::Invalid(format!("the drawer has this app already, as `{id}`")));
         }
         let id = self.free_app_id(name);
-        let title = self.check_app(&id, code)?;
+        let (title, _) = self.check_app(&id, code)?;
         self.put_in_drawer(message, &id, Some(with_tags(&tags, code)), format!("Imported {title}"))
     }
 
@@ -88,7 +93,7 @@ impl Runtime {
                 step: None,
                 ticket: None,
             },
-            &[os_core::Capability::FsWrite],
+            &[Capability::FsWrite],
         );
         Ok(())
     }
@@ -112,7 +117,9 @@ impl Runtime {
     /// Whether the window has an app of an agent that the drawer doesn't have like this.
     pub(crate) fn is_unsaved(&self, window: &Window) -> bool {
         window.source.as_ref().is_some_and(|source| {
-            self.drawer.with_code(&one_file(source, &window.app.snapshot().patches)).is_none()
+            let patches = window.app.snapshot().patches;
+            let code = one_file(read(source).1, &patches, &window.app.capabilities());
+            self.drawer.with_code(&code).is_none()
         })
     }
 
@@ -124,18 +131,18 @@ impl Runtime {
         Ok((app.info.id.clone(), app.info.title.clone()))
     }
 
-    /// Starts the app once, so that only what works gets into the drawer. Returns its title.
-    fn check_app(&self, id: &str, code: &str) -> Result<String, OsError> {
+    /// Starts the app once, so that only what works gets into the drawer. Returns its title and
+    /// what it may do.
+    fn check_app(&self, id: &str, code: &str) -> Result<(String, Vec<Capability>), OsError> {
         let app = (self.from_source)(id, code)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
-        Ok(app.title().into())
+        Ok((app.title().into(), app.capabilities()))
     }
 
     fn free_app_id(&self, name: &str) -> String {
         let id = slug(name);
-        let is_free = |id: &String| {
-            !is_reserved(id) && !self.registry.has(id) && self.drawer.text(id).is_none()
-        };
+        let is_free =
+            |id: &String| !is_reserved(id) && !self.registry.has(id) && self.drawer.is_free(id);
         let numbered = (2..).map(|number| format!("{id}-{number}"));
         std::iter::once(id.clone()).chain(numbered).find(is_free).unwrap_or(id)
     }
