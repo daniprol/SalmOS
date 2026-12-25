@@ -70,6 +70,9 @@ Apps and agents reach one folder, the workspace. A path that leaves it is refuse
 symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
 back. Only text files up to 1 MB can be read and written.
 
+Photos and PDFs are read by a separate process that has none of your keys and little time and memory. See
+[Viewer](../get-started/apps.md#viewer).
+
 The workspace can't contain the folder with the apps, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
 
@@ -95,7 +98,7 @@ sandbox.
   agent chooses.
 - **Reading is not asked.** An agent can read every text file in the workspace, and what it reads
   goes to your model's provider. Don't put secrets there.
-- **Sharing is not encrypted.** The connection is plain `ws://`. See
+- **Sharing is encrypted only with `quic://`.** Without it, the connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
   the text that you typed and the text of the web pages that you opened.

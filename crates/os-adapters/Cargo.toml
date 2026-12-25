@@ -17,6 +17,10 @@ serde_json.workspace = true
 rusqlite.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+quinn.workspace = true
+rcgen.workspace = true
+aws-lc-rs.workspace = true
 futures-util.workspace = true
 ureq.workspace = true
 png.workspace = true
@@ -25,6 +29,11 @@ tempfile.workspace = true
 vello_cpu.workspace = true
 winit = { workspace = true, optional = true }
 softbuffer = { workspace = true, optional = true }
+image.workspace = true
+hayro.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
 
 [lints]
 workspace = true

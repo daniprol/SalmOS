@@ -3,18 +3,13 @@
 
 use std::time::Duration;
 
-use futures_util::{SinkExt, StreamExt};
 use os_core::{Actor, Message, NetPacket, Role};
-use tokio::net::TcpStream;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::time::timeout;
-use tokio_tungstenite::tungstenite::Message as Frame;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
-use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
-use tokio_tungstenite::{WebSocketStream, accept_async_with_config};
 
 use super::server::{Hub, Update};
+use super::wire::{self, Caller, Ended, Receiver, Sender};
 
 /// A new client must say HELLO within this time.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -34,7 +29,8 @@ type Goodbye = &'static str;
 
 struct Connection<'a> {
     hub: &'a Hub,
-    socket: &'a mut WebSocketStream<TcpStream>,
+    sender: &'a mut Sender,
+    receiver: &'a mut Receiver,
     name: String,
     role: Role,
     /// The version of the desktop that the client has. `None` until it subscribes.
@@ -43,23 +39,19 @@ struct Connection<'a> {
 }
 
 /// Serves one client until it leaves or does something wrong.
-pub(super) async fn serve(stream: TcpStream, hub: &Hub) {
-    // Without this, small packets wait for more data. It is only slower when it fails.
-    let _ = stream.set_nodelay(true);
-    let limits = WebSocketConfig::default()
-        .max_message_size(Some(MAX_PACKET_BYTES))
-        .max_frame_size(Some(MAX_PACKET_BYTES));
-    let handshake = timeout(HELLO_TIMEOUT, accept_async_with_config(stream, Some(limits)));
-    let Ok(Ok(mut socket)) = handshake.await else { return };
+pub(super) async fn serve(caller: Caller, hub: &Hub) {
+    let entering = timeout(HELLO_TIMEOUT, caller.let_in(MAX_PACKET_BYTES));
+    let Ok(Ok((mut sender, mut receiver))) = entering.await else { return };
 
-    let hello = timeout(HELLO_TIMEOUT, receive_hello(&mut socket, hub)).await;
+    let hello = timeout(HELLO_TIMEOUT, receive_hello(&mut receiver, hub)).await;
     let goodbye = match hello.unwrap_or(Err("HELLO took too long")) {
         Ok((wanted_name, role)) => {
             let name = join(hub, &wanted_name);
             let updates = hub.updates.subscribe();
             let mut connection = Connection {
                 hub,
-                socket: &mut socket,
+                sender: &mut sender,
+                receiver: &mut receiver,
                 name: name.clone(),
                 role,
                 version: None,
@@ -72,15 +64,12 @@ pub(super) async fn serve(stream: TcpStream, hub: &Hub) {
         Err(goodbye) => goodbye,
     };
     // The client may be gone already, so it doesn't matter whether this works.
-    let _ = timeout(CLOSE_TIMEOUT, say_goodbye(&mut socket, goodbye)).await;
+    let _ = timeout(CLOSE_TIMEOUT, wire::dismiss(sender, receiver, goodbye)).await;
 }
 
 /// The first packet must be HELLO with a valid token.
-async fn receive_hello(
-    socket: &mut WebSocketStream<TcpStream>,
-    hub: &Hub,
-) -> Result<(String, Role), Goodbye> {
-    let Some(Ok(Frame::Text(text))) = socket.next().await else {
+async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<(String, Role), Goodbye> {
+    let Ok(text) = receiver.next().await else {
         return Err("the first packet must be HELLO");
     };
     let Ok(NetPacket::Hello { name, token }) = serde_json::from_str(&text) else {
@@ -90,24 +79,16 @@ async fn receive_hello(
     Ok((clean_name(&name), role))
 }
 
-async fn say_goodbye(socket: &mut WebSocketStream<TcpStream>, reason: Goodbye) {
-    let frame = CloseFrame { code: CloseCode::Policy, reason: reason.into() };
-    if socket.close(Some(frame)).await.is_ok() {
-        // Closing with unread packets would reset the connection and lose the reason.
-        while let Some(Ok(_)) = socket.next().await {}
-    }
-}
-
 impl Connection<'_> {
     async fn run(&mut self) -> Goodbye {
         loop {
             let result = tokio::select! {
-                frame = self.socket.next() => match frame {
-                    Some(Ok(Frame::Text(text))) => self.receive(&text).await,
-                    Some(Ok(Frame::Ping(_) | Frame::Pong(_))) => Ok(()),
-                    Some(Ok(Frame::Close(_))) | None => Err("goodbye"),
-                    Some(Ok(_)) => Err("packets must be text"),
-                    Some(Err(_)) => Err("the connection failed or a packet was too large"),
+                packet = self.receiver.next() => match packet {
+                    Ok(text) => self.receive(&text).await,
+                    Err(Ended::Closed(_)) => Err("goodbye"),
+                    Err(Ended::Failed(_)) => {
+                        Err("the connection failed, or a packet was too large or not text")
+                    }
                 },
                 update = self.updates.recv(), if self.version.is_some() => {
                     self.forward(update).await
@@ -176,7 +157,7 @@ impl Connection<'_> {
     }
 
     async fn send(&mut self, text: Utf8Bytes) -> Result<(), Goodbye> {
-        match timeout(SEND_TIMEOUT, self.socket.send(Frame::Text(text))).await {
+        match timeout(SEND_TIMEOUT, self.sender.send(text)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(_)) => Err("the connection failed"),
             Err(_) => Err("the connection is too slow"),

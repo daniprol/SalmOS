@@ -7,10 +7,11 @@
 //! 4. [`agent`]: what an AI agent sees and the seven tools it has.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
-//! 7. [`terminal`]: colors, the cursor, and how a shell command runs.
-//! 8. [`settings`]: what a person can set, and where keys go.
-//! 9. [`usage`]: what the language models cost.
-//! 10. [`ports`]: the traits that connect the engine to the outside world.
+//! 7. [`picture`]: pictures, and the files that are shown as one.
+//! 8. [`terminal`]: colors, the cursor, and how a shell command runs.
+//! 9. [`settings`]: what a person can set, and where keys go.
+//! 10. [`usage`]: what the language models cost.
+//! 11. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod agent;
 pub mod app;
@@ -20,6 +21,7 @@ pub mod event;
 pub mod history;
 pub mod memory_store;
 pub mod page;
+pub mod picture;
 pub mod ports;
 pub mod settings;
 pub mod terminal;
@@ -34,11 +36,12 @@ pub use event::{Actor, Command, EventRecord, Message};
 pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};
+pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use settings::{KeepSecret, Secrets, Settings};
 pub use terminal::ShellMode;
 pub use ui::{
-    AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, TextAlign, TextStyle,
-    UiNode,
+    AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, PictureFit, TextAlign,
+    TextStyle, UiNode,
 };
 pub use usage::{CallStatus, LlmCall, Tier, Usage};

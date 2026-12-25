@@ -145,6 +145,7 @@ fn is_default(name: &str, value: &Value) -> bool {
         Value::String(text) => match name {
             "content" => text.is_empty(),
             "style" if text == "output" => true,
+            "fit" if text == "none" => true,
             _ => ["", "normal", "left"].contains(&text.as_str()),
         },
         Value::Array(items) => items.is_empty() || ["pixels", "colors"].contains(&name),

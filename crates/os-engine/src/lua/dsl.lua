@@ -119,7 +119,9 @@ define_widget("Diff", "diff", {}, { lines = check.list }, {}) -- what a text was
 -- "same", "removed", "skipped" (the text says how many) or "file" (the text is the path)
 define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
-  { w = size, h = size, pixels = check.list }, {}) -- too many to look at each
+  { w = size, h = size, pixels = check.pixels }, -- a list of numbers such as 0xff8800
+  { fit = one_of { "none", "page", "width" } }) -- "page" shows all of it in the space that there
+-- is, "width" makes it as wide as the space, for a `Scroll`
 
 define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, theme = text },
   { label = text, selected = flag }) -- a small picture of a theme

@@ -15,11 +15,13 @@
 //! - [`server`]: the host's side, and `connection` for what happens with each client.
 //! - [`client`]: the viewer's side.
 //! - [`diff`]: finds and applies what changed.
+//! - [`link`]: the secret link that a host gives away, which also says how to connect.
+//! - `wire`: one connection, over `websocket` or `quic`. Nothing else knows the difference.
 //! - [`local`]: a connection inside one program, for tests.
 //!
-//! The connection is plain `ws://`: anybody on the way can read the desktop and the tokens. Use
-//! it only in a network that you trust, or through an SSH tunnel
-//! (`ssh -L 7070:localhost:7070 host`).
+//! QUIC is always encrypted, and the link says which certificate the host has. WebSocket is plain
+//! `ws://`: anybody on the way can read the desktop and the tokens. Use it only in a network that
+//! you trust, or through an SSH tunnel (`ssh -L 7070:localhost:7070 host`).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
@@ -27,13 +29,18 @@ use std::sync::{Arc, OnceLock};
 pub mod client;
 mod connection;
 pub mod diff;
+pub mod link;
 pub mod local;
+mod quic;
 pub mod server;
+mod websocket;
+mod wire;
 
 #[cfg(test)]
 mod tests;
 
-pub use client::{RemoteDesktop, WebSocketTransport};
+pub use client::{NetworkTransport, RemoteDesktop};
+pub use link::{Link, Protocol};
 pub use local::LocalChannelTransport;
 pub use server::DesktopServer;
 

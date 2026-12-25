@@ -7,7 +7,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use os_adapters::net::{RemoteDesktop, WebSocketTransport};
+use os_adapters::net::{Link, NetworkTransport, RemoteDesktop};
 use os_core::{Actor, Message, UiNode};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -412,9 +412,8 @@ struct Guest {
 impl Guest {
     /// `invitation` is a line that the host printed, with a link at the end.
     fn join(invitation: &str, name: &str) -> Self {
-        let link = invitation.split_whitespace().last().unwrap();
-        let (address, token) = link.split_once("?token=").unwrap();
-        let transport = WebSocketTransport::connect(address, name, token).unwrap();
+        let link: Link = invitation.split_whitespace().last().unwrap().parse().unwrap();
+        let transport = NetworkTransport::connect(&link, name).unwrap();
         let (wake, woke) = channel();
         transport.on_wake(Box::new(move || {
             let _ = wake.send(());
@@ -446,25 +445,27 @@ fn note(remote: &RemoteDesktop) -> &str {
 
 #[test]
 fn an_editor_types_into_a_shared_desktop_and_a_viewer_only_watches() {
-    let computer = Computer::new();
-    let mut host = Pipes::open(computer.salmos(&["--server", "127.0.0.1:0"]));
-    host.read();
-    let (to_watch, to_use) = (host.read(), host.read());
-    let mut viewer = Guest::join(&to_watch, "vera");
-    let mut editor = Guest::join(&to_use, "eddy");
+    for address in ["127.0.0.1:0", "quic://127.0.0.1:0"] {
+        let computer = Computer::new();
+        let mut host = Pipes::open(computer.salmos(&["--server", address]));
+        host.read();
+        let (to_watch, to_use) = (host.read(), host.read());
+        let mut viewer = Guest::join(&to_watch, "vera");
+        let mut editor = Guest::join(&to_use, "eddy");
 
-    // The host reads packets in order, so once it told where vera is, it has read her text too.
-    viewer.type_note("vera was here");
-    viewer.remote.look_at(Some("notes".into())).unwrap();
-    editor.wait_until(|remote| remote.people().contains_key("vera"));
-    assert!(note(&editor.remote).contains("This is your desktop."));
+        // The host reads packets in order, so once it told where vera is, it has read her text too.
+        viewer.type_note("vera was here");
+        viewer.remote.look_at(Some("notes".into())).unwrap();
+        editor.wait_until(|remote| remote.people().contains_key("vera"));
+        assert!(note(&editor.remote).contains("This is your desktop."));
 
-    editor.type_note("eddy was here");
-    viewer.wait_until(|remote| note(remote) == "eddy was here");
-    host.write("events");
-    host.write("quit");
-    let printed: Vec<_> = host.stdout.by_ref().map_while(Result::ok).collect();
-    assert!(printed.contains(&"vera is here".to_string()), "{printed:?}");
-    assert!(printed.iter().any(|line| line.contains("remote:eddy -> notes: body")));
-    assert!(!printed.iter().any(|line| line.contains("vera was here")));
+        editor.type_note("eddy was here");
+        viewer.wait_until(|remote| note(remote) == "eddy was here");
+        host.write("events");
+        host.write("quit");
+        let printed: Vec<_> = host.stdout.by_ref().map_while(Result::ok).collect();
+        assert!(printed.contains(&"vera is here".to_string()), "{printed:?}");
+        assert!(printed.iter().any(|line| line.contains("remote:eddy -> notes: body")));
+        assert!(!printed.iter().any(|line| line.contains("vera was here")));
+    }
 }

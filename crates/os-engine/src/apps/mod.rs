@@ -17,6 +17,7 @@ mod settings;
 mod terminal;
 #[cfg(test)]
 mod tests;
+mod viewer;
 mod widgets;
 
 use os_core::{App, AppInfo, AppState, IconName};
@@ -33,10 +34,12 @@ use os_bar::OsBar;
 use output::Output;
 use settings::Settings;
 use terminal::Terminal;
+use viewer::Viewer;
 
 const FILES_ID: &str = "files";
 const BROWSER_ID: &str = "browser";
 const TERMINAL_ID: &str = "terminal";
+const VIEWER_ID: &str = "viewer";
 const HISTORY_ID: &str = "history";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
@@ -44,6 +47,7 @@ pub(crate) const SETTINGS_ID: &str = "settings";
 /// Installs the built-in apps, in the order of their desktop icons.
 pub fn add_built_in(registry: &mut Registry) {
     add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
+    add(registry, VIEWER_ID, "Viewer", IconName::Picture, || Box::new(Viewer::default()));
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));

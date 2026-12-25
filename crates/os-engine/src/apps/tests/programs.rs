@@ -14,7 +14,7 @@ struct Shown {
 }
 
 impl Desk {
-    fn shown(&mut self) -> Shown {
+    fn terminal_shown(&mut self) -> Shown {
         match self.window("terminal").find("line") {
             Some(UiNode::Terminal { lines, program, cursor, .. }) => Shown {
                 lines: lines.iter().map(|line: &TerminalLine| line.text.clone()).collect(),
@@ -42,7 +42,7 @@ impl Desk {
             matches!(terminal, Some(UiNode::Terminal { lines, .. })
                 if lines.iter().any(|line| line.text == wanted))
         });
-        assert!(is_there, "{:?}", self.shown().lines);
+        assert!(is_there, "{:?}", self.terminal_shown().lines);
     }
 
     fn type_as(&mut self, actor: Actor, payload: Value) -> Result<(), String> {
@@ -65,11 +65,11 @@ fn terminal() -> Desk {
 fn a_program_talks_with_the_person() {
     let mut desk = terminal();
     desk.start("printf 'Name: '; read name; echo \"Hi $name\"", "Name:");
-    let shown = desk.shown();
+    let shown = desk.terminal_shown();
     assert_eq!((shown.program, shown.cursor), (true, Some(Cursor { line: 1, letter: 6 })));
     desk.type_text("Ana\n");
     assert!(desk.os.run_until_idle(LONG));
-    let shown = desk.shown();
+    let shown = desk.terminal_shown();
     assert_eq!(shown.lines[1..], ["Name: Ana", "Hi Ana"]);
     assert_eq!((shown.program, shown.cursor), (false, None));
 }
@@ -92,10 +92,10 @@ fn an_editor_has_the_whole_window_and_gives_it_back() {
     let size = json!({ "value": editor, "submit": true, "cols": 40, "rows": 6 });
     desk.os.dispatch(Message::new(Actor::Human, "terminal", "line", size)).unwrap();
     desk.wait_for("editing");
-    assert_eq!(desk.shown().lines[0], "editing");
+    assert_eq!(desk.terminal_shown().lines[0], "editing");
     desk.type_text("\n");
     assert!(desk.os.run_until_idle(LONG));
-    let lines = desk.shown().lines;
+    let lines = desk.terminal_shown().lines;
     assert_eq!(lines[1], "before");
     assert!(!lines.contains(&"editing".into()), "{lines:?}");
 }
@@ -107,7 +107,7 @@ fn what_the_person_types_into_a_program_is_not_remembered() {
     desk.start(ask, "Password:");
     desk.type_text("hunter2\n");
     assert!(desk.os.run_until_idle(LONG));
-    assert_eq!(desk.shown().lines.last().unwrap(), "7 letters");
+    assert_eq!(desk.terminal_shown().lines.last().unwrap(), "7 letters");
     let events = json!(desk.os.system_info().events).to_string();
     assert!(events.contains("7 letters"));
     assert!(!events.contains("hunter2") && !events.contains("os.type"), "{events}");
@@ -130,7 +130,7 @@ fn nobody_else_can_type_into_a_program() {
     assert!(desk.os.desktop().permission.is_none(), "it is refused without a question");
     desk.type_text("good\n");
     assert!(desk.os.run_until_idle(LONG));
-    let lines = desk.shown().lines;
+    let lines = desk.terminal_shown().lines;
     assert!(lines.contains(&"got good".into()), "{lines:?}");
 }
 

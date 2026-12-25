@@ -29,6 +29,8 @@ const PICTURE_W: i32 = 24;
 pub const CELL_MARGIN: i32 = 8;
 /// Between a column and the next one, when there is enough room.
 const COLUMN_GAP: i32 = 16;
+/// Between the header of a table and the edge of its box, at most.
+const BESIDE_HEADER: i32 = 2;
 
 /// Where the rows of a list go: the whole box with its scroll bar, and the space around the rows.
 #[derive(Clone, Copy)]
@@ -86,7 +88,14 @@ pub fn rows_on_page(
 /// The height of the rows on a page, with their header and the space around them.
 pub fn page_rows_height(node: &UiNode, at_side: bool, theme: &Theme) -> i32 {
     let room = theme.rows_room(at_side);
-    header_height(node, theme) + count(node) * px(room.row_h) + px(room.above) * 2
+    all_rows_height(node, px(room.above), px(room.row_h), theme)
+}
+
+/// The height at which no row has to scroll.
+pub fn all_rows_height(node: &UiNode, above: i32, row_h: i32, theme: &Theme) -> i32 {
+    let header_h = header_height(node, theme);
+    let above_header = if header_h > 0 { above.min(BESIDE_HEADER) } else { 0 };
+    above_header + header_h + count(node) * row_h + above * 2
 }
 
 /// 0 for lists, and for tables whose columns have no names.
@@ -111,7 +120,7 @@ fn count(node: &UiNode) -> i32 {
 fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart {
     let Frame { field, bar, header_h, side, above, row_h } = frame;
     let row_h = row_h.max(1);
-    let has_box = above.min(2);
+    let has_box = above.min(BESIDE_HEADER);
     let header_y = field.y + if header_h > 0 { has_box } else { 0 };
     let top = header_y + header_h + above;
     let mut view = Rect::new(field.x + side, top, field.w - side * 2, field.bottom() - above - top);

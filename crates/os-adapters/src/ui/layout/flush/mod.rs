@@ -32,11 +32,12 @@ impl<'a> Placer<'a, '_> {
         column: Rect,
         inside: Inside<'a>,
     ) {
+        let strips = strips(children, true);
         let mut rect = column;
         let is_paper = |(child, strip): (&UiNode, Option<Strip>)| {
             strip.is_none() && !matches!(child, UiNode::SplitPane { .. })
         };
-        let papers = children.iter().zip(strips(children, true)).map(is_paper);
+        let papers = children.iter().zip(strips.iter().copied()).map(is_paper);
         let mut paper: Option<Rect> = None;
         let mut top = column.y;
         for (is_paper, h) in papers.zip(heights) {
@@ -49,11 +50,14 @@ impl<'a> Placer<'a, '_> {
         if let Some(paper) = paper {
             self.add(window, paper, inside, Parts::Page);
         }
-        let mut above = above_control(children, self.theme);
-        for ((child, strip), h) in children.iter().zip(strips(children, true)).zip(heights) {
+        for (index, (child, h)) in children.iter().zip(heights).enumerate() {
+            let above = match strips[index] {
+                None => above_first(child, index, &strips, self.theme),
+                Some(_) => 0,
+            };
             rect.y += above;
-            rect.h = *h - std::mem::take(&mut above);
-            match strip {
+            rect.h = *h - above;
+            match strips[index] {
                 Some(Strip::Tools) => self.place_tools(child, rect, inside),
                 Some(Strip::Status) => {
                     self.add(child, rect, inside, Parts::Strip(Strip::Status));
@@ -78,7 +82,9 @@ impl<'a> Placer<'a, '_> {
         for (index, (child, size)) in children.iter().zip(sizes).enumerate() {
             let is_wide = is_wide(child);
             let before = if is_wide && index > 0 { BESIDE_TOOLS } else { 0 };
-            let after = if is_wide && index + 1 < children.len() { BESIDE_TOOLS } else { 0 };
+            let is_last = index + 1 == children.len();
+            let is_field = matches!(child, UiNode::Input { .. });
+            let after = if is_wide && !(is_last && is_field) { BESIDE_TOOLS } else { 0 };
             let (h, w) = (size.h.min(room.h), size.w - before - after);
             let rect = Rect::new(x + before, room.y + centered(room.h, h), w, h);
             self.place(child, rect, inside);

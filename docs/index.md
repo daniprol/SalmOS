@@ -20,8 +20,8 @@ An app's code is data as well. An agent can add a button to a program that is ru
 
 ## What is in it
 
-- A desktop with windows, menus and nine apps: Notes, To-do, Calculator, Showcase, Files,
-  Terminal, [Browser](get-started/browser.md), History and Settings.
+- A desktop with windows, menus and ten apps: Notes, To-do, Calculator, Showcase, Files,
+  Terminal, [Browser](get-started/browser.md), [Viewer](get-started/apps.md#viewer), History and Settings.
 - An agent that you call from the bottom line of any window, or from the desktop. It works with Claude, with a model on
   your own computer, or as a small demo without any model.
 - A permission question, answered only by you, before a file is deleted or an agent runs a command.

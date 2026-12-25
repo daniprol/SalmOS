@@ -24,17 +24,28 @@ mod viewer;
 
 use std::process::ExitCode;
 
+use os_adapters::picture;
 use os_core::OsError;
 
 use options::Options;
 
 fn main() -> ExitCode {
+    if let Some(page) = picture_page() {
+        // Whoever started it reads what went wrong from the missing answer.
+        return picture::read_from_stdin(page).map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
+    }
     let options = Options::from_command_line();
     let result = if options.headless { headless::run(&options) } else { open_window(&options) };
     result.unwrap_or_else(|error| {
         eprintln!("salmos: {error}");
         ExitCode::FAILURE
     })
+}
+
+/// SalmOS starts itself a second time to open a photo or a PDF: see [`picture`].
+fn picture_page() -> Option<usize> {
+    let mut arguments = std::env::args().skip(1);
+    (arguments.next()? == picture::READER).then(|| arguments.next()?.parse().ok()).flatten()
 }
 
 #[cfg(feature = "gui")]

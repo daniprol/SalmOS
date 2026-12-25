@@ -139,6 +139,11 @@ pub enum Command {
     ListDir { path: String },
     /// `=> file_read { path, content }`
     ReadFile { path: String },
+    /// Reads a file as a picture: a photo, or a page of a PDF. Lua has no word for it, because the
+    /// pixels would fill the model of an app.
+    ///
+    /// `=> picture_ready { path, picture, page, pages, width, height }`
+    OpenPicture { path: String, page: usize },
     /// `=> file_written { path }`
     WriteFile { path: String, content: String },
     /// `=> path_deleted { path }`
