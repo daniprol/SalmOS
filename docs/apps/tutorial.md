@@ -22,7 +22,7 @@ end
 
 function view(m)
   return Window("Water", {
-    w = 220, h = 140,
+    w = 340,
     Text(m.glasses .. " glasses today", "heading"),
   })
 end
@@ -34,6 +34,8 @@ Every app has these parts:
 - `init` returns the first model, the data of the app.
 - `update` gets the model and a message, and returns the new model.
 - `view` gets the model and returns the window.
+
+The window is 340 pixels wide. Without an `h` it is as high as what is in it.
 
 Start SalmOS. Water has an icon on the desktop now. Its name in the system is the name of the file,
 `water`.
@@ -58,7 +60,7 @@ end
 
 function view(m)
   return Window("Water", {
-    w = 220, h = 140,
+    w = 340,
     Text(m.glasses .. " glasses today", "heading"),
     Button { id = "drink", label = "Drink a glass", kind = "primary" },
   })
@@ -90,7 +92,7 @@ end
 
 function view(m)
   return Window("Water", {
-    w = 260, h = 180,
+    w = 340,
     Text(m.glasses .. " of " .. m.goal .. " glasses", "heading"),
     Progress { value = m.glasses, max = m.goal },
     m.glasses >= m.goal and Text("Goal reached!", "dim"),

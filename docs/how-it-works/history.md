@@ -26,7 +26,7 @@ The history keeps the last 1000 changes, more or less.
 
 ## Go to any moment
 
-Open **History**. The first tab shows every step, newest first, with the time and who did it: *You*,
+Open **History**. It shows every step, newest first, with the time and who did it: *You*,
 *Agent*, or the name of a guest. A step is, for example, *Notes: typed in body*, *Notes: new code* or
 *Deleted notes/a.txt*. Click one, and the whole desktop goes to that moment. The steps after it are marked *undone*, and you can go forward again. As soon as you change
 something new, the undone steps are gone.

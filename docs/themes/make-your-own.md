@@ -1,86 +1,99 @@
 # Make your own theme
 
-A theme is one JSON file in the folder `themes`. The easiest way is to copy a theme and change it.
+A theme is one JSON file in the folder `themes`. It names a theme that it is like, and says only what is
+different.
 
-## 1. Copy one
+## 1. Write a file
 
-This takes Salmon and gives it a new id and name. It needs [jq](https://jqlang.org):
-
-```bash
-mkdir -p themes
-jq '.[] | select(.id == "salmon") | .id = "ocean" | .name = "Ocean"' \
-  crates/os-adapters/src/ui/assets/themes.json > themes/ocean.json
-```
-
-Without jq, open `themes.json` and copy one `{ ... }` block by hand.
-
-## 2. Change some values
+Save this as `themes/ocean.json`:
 
 ```json
-"radius": 4,
-"windowRadius": 6,
-"wallpaper": {
-  "kind": "Mesh",
-  "colors": ["#bfe3f2", "#8ecae6", "#cdeae5", "#a9d6e5"]
-},
+{
+  "id": "ocean",
+  "name": "Ocean",
+  "like": "shadcn",
+
+  "accent": "#0369a1",
+  "link": "#0369a1",
+  "text": "#0b2f42",
+  "desk_text": "#ffffff",
+  "wall": "waves",
+  "side": { "solid": "#e3f2f9" },
+
+  "select": { "fill": { "solid": "#0369a1" }, "ink": "#ffffff" },
+  "primary": {
+    "normal": { "fill": { "solid": "#0369a1" }, "radius": [16, 16, 16, 16] },
+    "hover": { "fill": { "solid": "#075985" }, "radius": [16, 16, 16, 16] }
+  },
+  "check_box": { "on": { "fill": { "solid": "#0369a1" } } },
+  "ask": { "normal": { "fill": { "solid": "#0369a1" }, "radius": [16, 16, 16, 16] } },
+  "bar": { "fill": { "solid": "#e3f2f9" } }
+}
 ```
 
-And in `colors`:
-
-```json
-"button": "#e8f4fa",
-"button_text": "#0b3a52",
-"select": "#0a5f8a",
-"icon_fill": "#1f7fb0",
-```
-
-## 3. Look at it
+## 2. Look at it
 
 ```bash
 cargo run -- --theme ocean
 ```
 
-![Files in the theme Ocean: blue icons, blue selection, a pale blue wallpaper](../images/ocean.png){ width="560" }
+![Files, To-do and Calculator in the theme Ocean: blue buttons, a pale blue taskbar and waves](../images/ocean.png){ width="640" }
 
-It is also at the end of **Settings**, under *Your own*. To see all widgets at once, open the app Showcase. SalmOS
-reads the folder when it starts, so restart it after a change.
+It is also at the end of **Settings**. To see all widgets at once, open the app Showcase. SalmOS reads the
+folder when it starts, so restart it after a change.
 
 If a file has a mistake, the terminal says so and the theme is left out. It also warns you about colors
 that are hard to read:
 
 ```text
-theme ./themes/ocean.json: hard to read: dim on face has contrast 1.4, needs 4.5
+theme ./themes/ocean.json: there is no field window.radii
+theme ./themes/ocean.json: hard to read: dim has contrast 1.4, needs 4.5
 ```
 
 A theme with the id of a built-in one replaces it.
 
-## All fields
+## The fields
 
-All of them are required, and other fields are ignored. Sizes are logical pixels: on most screens one of them is two or
-more real pixels.
+`id`, `name` and `like` are required. `like` is the id of any built-in theme. All others keep the value of
+that theme when they are missing. Sizes are logical pixels: on a sharp screen one of them is two or
+more real pixels. A color is `"#0369a1"`, or `"#0369a180"` for one that lets half of the ground through.
 
-| Field | Values |
+| Fields | Values |
 | :-- | :-- |
-| `id`, `name` | `id` is for `--theme`, `name` for **Settings** |
-| `look` | `Pixel` for hard pixels, `Smooth` for soft edges |
-| `bodyFont`, `controlFont`, `titleFont` | Pixel letters: `Thin`, `Strong`, `Chunky`, `Cell`. Smooth letters: `Sans`, `SansBold`, `SansMono` |
-| `lineH` | The height of a line of text |
-| `bevel` | How the edge of a button is drawn: `Flat`, `Thick`, `Boxed` or `Drop` |
-| `line`, `radius` | The thickness of outlines when `bevel` is `Flat`, and how round controls are |
-| `frame`, `border`, `windowRadius` | `Line`, `Raised` or `Double`, its thickness, and how round windows are |
-| `shadow` | The offset of a hard shadow. 0 for none |
-| `softShadow` | `blur`, `y` and `opacity` in percent |
-| `glass` | How solid windows are, in percent. 100 hides the wallpaper |
-| `sheen` | White at the top of buttons, in percent |
-| `title` | `h`: height. `fill`: `Solid` or `Stripes`. `center`. `tab`: only as wide as the title. `buttons`: `Raised`, `Outline`, `Plain` or `Dots`. `left` and `right`: pairs such as `["Close", "Cross"]` |
-| `primary` | How the main button stands out: `Outline`, `Ring` or `Fill` |
-| `check` | The mark in a checkbox, such as `Tick` or `Cross` |
-| `wallpaper` | `kind`: `Solid`, `Dither`, `Gradient` or `Mesh`, and its `colors` |
-| `scrollbar` | `w`: width. `dither` and `arrows`: `true` or `false` |
-| `controlH`, `rowH`, `pad`, `gap` | The height of controls and of rows, the space at the edge, and between widgets |
-| `colors` | 30 colors, each named after its job |
+| `text`, `dim`, `line`, `accent`, `link` | Colors of texts, thin lines and whatever stands out |
+| `agent`, `on_agent`, `warn` | The color of the agent, texts on it, and errors |
+| `desk_text`, `desk_shadow` | The names of the icons on the desktop |
+| `side`, `view` | What is behind a list at the side, and behind a page. A fill, see below |
+| `term` | The colors `back`, `text`, `prompt`, `error` and `dim` of a terminal |
+| `body`, `strong`, `small`, `heading`, `title`, `control`, `mono` | Letters: `{ "size": 14 }` |
+| `caps` | `true` for capitals on buttons |
+| `line_h`, `control_h`, `row_h`, `title_h`, `toolbar_h`, `bar_h` | The heights of a line of text, a button, a row, and the bars |
+| `pad`, `gap`, `button_pad`, `field_pad`, `frame` | Space at the edge of a window, between widgets, in buttons and in fields, and the frame of a window |
+| `icon`, `stroke`, `check`, `scroll_w` | The size of small icons and their lines, of a checkbox, and of a scroll bar |
+| `icons` | `line`, `flat`, `soft`, `gloss`, `squircle`, `tonal`, `pixel`, `inked`, `manga`, `contrast` |
+| `wall` | `grid`, `ridges`, `sheets`, `facets`, `waves`, `meadow`, `plain`, `dots`, `speed`, `black` |
+| `bar_style` | `full` or `floating` at the bottom, `top`, or `dock` |
+| `tabs` | `segmented`, `underline` or `sheet` |
+| `caption`, `title_center` | `lights` on the left or `glyphs` on the right, and whether the title is in the middle |
 
-The colors that matter most: `face` and `text` for windows, `field` and `field_text` for inputs and
-lists, `button` and `button_text`, `select` and `select_text` for the chosen row, `title` and
-`title_text`, `agent` and `agent_text` for everything that comes from the agent. The whole list, with
-comments, is in `crates/os-core/src/theme.rs`.
+### Boxes
+
+Everything that has a ground or a border is a box, and has these fields:
+
+| Field | |
+| :-- | :-- |
+| `fill` | `{ "solid": "#ffffff" }`, or a gradient from top to bottom: `{ "down": [[0, "#ffffff"], [1, "#e0e0e0"]] }`. `across` and `diagonal` work in the same way |
+| `ink` | The color of the text on it |
+| `radius` | How round the four corners are: `[8, 8, 8, 8]` |
+| `border` | The width and the fill of the line around it: `[1, { "solid": "#e4e4e7" }]` |
+| `shadows` | A list of `{ "x": 0, "y": 4, "blur": 12, "spread": 0, "color": "#00000030" }` |
+
+These are boxes: `window`, `window_off` and `title_off` when it is not in front, `toolbar`, `ghost`, `fix`, `list`, `head`,
+`track`, `fill`, `progress`, `bar_fill`, `tab_strip`, `page`, `group`, `select`, `select_off`, `hover`, `scroll`, `scroll_thumb`, `menu`,
+`menu_on`, `tip`, `bar`, `tray`, `agent_box`, `chip` and `key`.
+
+These have a box for each state, `normal`, `hover`, `down`, `off` and `on`: `button`, `primary`, `tool`,
+`field`, `check_box`, `radio`, `thumb`, `tab`, `min`, `close`, `start`, `task` and `ask`.
+
+The whole list with its comments is in `crates/os-look/src/theme/mod.rs`, and each built-in theme is a file
+next to it.

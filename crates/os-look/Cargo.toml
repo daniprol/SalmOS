@@ -1,0 +1,15 @@
+[package]
+name = "os-look"
+description = "How SalmOS looks: themes, icons, wallpapers and the drawing of every widget"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+harfrust.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+vello_cpu.workspace = true
+
+[lints]
+workspace = true

@@ -3,11 +3,12 @@
 use std::ops::Range;
 
 use os_core::ui::{LineStyle, TerminalLine};
+use os_look::text::shape;
 
-use crate::ui::font::{Face, advance, text_length};
+use crate::ui::font::{Font, text_length};
 
 /// The space between the last output and the Fix button.
-const FIX_GAP: i32 = 8;
+const FIX_GAP: i32 = 12;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TerminalRow {
@@ -23,7 +24,7 @@ pub struct TerminalRow {
 pub struct Text {
     pub text: String,
     pub rows: Vec<TerminalRow>,
-    face: Face,
+    font: Font,
     width: i32,
     /// Where in `text` the typed part starts.
     pub typed_at: usize,
@@ -33,9 +34,9 @@ pub struct Text {
 }
 
 impl Text {
-    pub fn new(face: Face, width: i32, fix_w: Option<i32>) -> Self {
+    pub fn new(font: Font, width: i32, fix_w: Option<i32>) -> Self {
         let text = String::new();
-        Text { text, rows: Vec::new(), face, width, typed_at: 0, fix_w, fix: None }
+        Text { text, rows: Vec::new(), font, width, typed_at: 0, fix_w, fix: None }
     }
 
     pub fn write_all(&mut self, lines: &[TerminalLine], prompt: &str, value: &str, busy: bool) {
@@ -54,8 +55,8 @@ impl Text {
         self.write(&format!("{before}{value}"), LineStyle::Command, before.len());
         // The caret stands behind the last letter, where there may be no place left.
         let last = self.rows.last().map_or(0..0, |row| row.range.clone());
-        let used = text_length(self.face, &self.text[last.clone()]);
-        if !last.is_empty() && used + advance(self.face, ' ') > self.width as f32 {
+        let used = text_length(self.font, &self.text[last.clone()]);
+        if !last.is_empty() && used + text_length(self.font, " ") > self.width as f32 {
             self.add_empty_row(LineStyle::Command);
         }
     }
@@ -66,16 +67,15 @@ impl Text {
         self.text.push_str(text);
         for paragraph in text.split('\n') {
             let end = start + paragraph.len();
-            let mut used = 0.0;
-            for (at, ch) in
-                paragraph.char_indices().map(|(at, ch)| (end - paragraph.len() + at, ch))
-            {
-                let letter_w = advance(self.face, ch);
-                if used + letter_w > self.width as f32 && at > start {
-                    self.rows.push(TerminalRow { range: start..at, style, prompt_end });
-                    (start, used) = (at, 0.0);
+            let letters = shape(paragraph, self.font);
+            let first = start;
+            let mut row_x = 0.0;
+            for (at, letter) in paragraph.char_indices() {
+                let ends = letters.x_at(at + letter.len_utf8());
+                if ends - row_x > self.width as f32 && first + at > start {
+                    self.rows.push(TerminalRow { range: start..first + at, style, prompt_end });
+                    (start, row_x) = (first + at, letters.x_at(at));
                 }
-                used += letter_w;
             }
             self.rows.push(TerminalRow { range: start..end, style, prompt_end });
             start = end + 1;
@@ -86,7 +86,7 @@ impl Text {
     fn leave_room_for_fix(&mut self) {
         let Some(fix_w) = self.fix_w else { return };
         let last = self.rows.last().map_or(0..0, |row| row.range.clone());
-        let x = text_length(self.face, &self.text[last]).ceil() as i32 + FIX_GAP;
+        let x = text_length(self.font, &self.text[last]).ceil() as i32 + FIX_GAP;
         let fits = !self.rows.is_empty() && x + fix_w <= self.width;
         if !fits {
             self.add_empty_row(LineStyle::Output);

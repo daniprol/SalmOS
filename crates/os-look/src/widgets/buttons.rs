@@ -1,0 +1,102 @@
+//! Buttons, with words, with an icon, or both.
+
+use super::*;
+use crate::canvas::*;
+use crate::skin::*;
+use crate::text::Face;
+use crate::theme::*;
+
+impl Ui<'_> {
+    pub fn button(&mut self, r: Rect, label: &str, icon: Option<&str>, kind: Kind, state: State) {
+        let t = self.t;
+        let label = &t.caps(label);
+        let normal = t.button.get(state);
+        let mut s = match (kind, &t.second) {
+            (Kind::Primary, _) => t.primary.get(state).clone(),
+            (Kind::Ghost, _) => t.ghost.clone().ink(t.agent),
+            (Kind::Fix, _) => t.fix.clone(),
+            (Kind::Plain, _) => self.plain(state),
+            (Kind::Accent, Some(second)) if state == State::Normal => second.clone(),
+            (Kind::Accent, None) if state != State::Down => normal.clone().ink(t.link),
+            _ => normal.clone(),
+        };
+        if state == State::Off && matches!(kind, Kind::Accent | Kind::Plain) {
+            s.ink = t.button.get(State::Off).ink;
+        }
+        // Boxes with a hard shadow move onto it when they are pressed.
+        let push = match (state, t.family) {
+            (State::Down, Family::Pop) => 2.5,
+            (State::Down, Family::Win95) => 1.,
+            _ => 0.,
+        };
+        let r = if t.family == Family::Pop { r.shift(push, push) } else { r };
+        self.c.skin(r, &s);
+        if kind == Kind::Ghost {
+            self.c.dashed(r, s.radius[0].min(r.h / 2.), 1.5, [4., 3.], t.agent);
+        }
+        let r = if t.family == Family::Win95 { r.shift(push, push) } else { r };
+        if state == State::Off && t.family == Family::Win95 {
+            self.words(r.shift(1., 1.), label, icon, WHITE);
+        }
+        self.words(r, label, icon, s.ink);
+    }
+
+    /// Only words, until the mouse is on them.
+    fn plain(&self, state: State) -> Skin {
+        let ground = match state {
+            State::Normal | State::Off => Skin::default(),
+            _ if self.is(Family::Win95) => Skin::default(),
+            _ => self.t.tool.get(state).clone(),
+        };
+        ground.ink(self.t.link)
+    }
+
+    /// A key of the calculator: a button with a larger sign on it.
+    pub fn key_cap(&mut self, r: Rect, sign: &str, kind: Kind, state: State) {
+        let mut t = self.t.clone();
+        t.control.size = if t.family == Family::Win95 {
+            11.
+        } else {
+            t.control.size
+                + if sign.chars().all(|c| c.is_ascii_digit() || "().C".contains(c)) {
+                    2.
+                } else {
+                    6.
+                }
+        };
+        if t.family == Family::Win95 {
+            t.control.face = Face::PixelBold
+        }
+        Ui { c: &mut *self.c, t: &t, front: self.front }.button(r, sign, None, kind, state);
+    }
+
+    pub(super) fn words(&mut self, r: Rect, label: &str, icon: Option<&str>, ink: Rgba) {
+        let f = self.t.control;
+        let w = self.c.measure(label, f);
+        let i = icon.map_or(0., |_| self.t.icon + if label.is_empty() { 0. } else { 6. });
+        let x = (r.x + (r.w - w - i) / 2.).round();
+        if let Some(n) = icon {
+            line_icon(
+                self.c,
+                self.t,
+                n,
+                x,
+                (r.y + (r.h - self.t.icon) / 2.).round(),
+                self.t.icon,
+                ink,
+            )
+        }
+        let x = x.max(r.x + 3.);
+        self.c.label_cut(rect(x + i, r.y, w.min(r.right() - x - i), r.h), label, f, ink, 0.);
+    }
+
+    /// An icon in a toolbar.
+    pub fn tool(&mut self, r: Rect, icon: &str, state: State) {
+        let s = self.t.tool.get(state).clone();
+        self.c.skin(r, &s);
+        if state == State::Off && self.is(Family::Win95) {
+            self.icon(icon, r.shift(1., 1.), WHITE)
+        }
+        self.icon(icon, r, s.ink)
+    }
+}

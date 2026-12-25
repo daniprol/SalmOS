@@ -27,8 +27,8 @@ impl Controller {
         if find::input_where(front, &|_, _| true).is_some() {
             return Vec::new();
         }
-        let Some(button) = button_where(front, &|label, _| label.trim().eq_ignore_ascii_case(text))
-        else {
+        let is_key = |label: &str| label.eq_ignore_ascii_case(text) || label == printed(text);
+        let Some(button) = button_where(front, &|label, _| is_key(label.trim())) else {
             return Vec::new();
         };
         // Enter now means the main button, and not the one that the mouse pressed before.
@@ -67,6 +67,16 @@ impl Controller {
         } else {
             os_message(id, "os.close", json!({}))
         })
+    }
+}
+
+/// The sign on a button for one that a keyboard has.
+fn printed(text: &str) -> &str {
+    match text {
+        "*" => "×",
+        "/" => "÷",
+        "-" => "−",
+        text => text,
     }
 }
 

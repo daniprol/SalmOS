@@ -1,0 +1,54 @@
+//! The icons on the desktop.
+
+use super::*;
+use crate::text::{Font, measure};
+use crate::wall::wall;
+
+/// The room for an icon with its name.
+pub const DESK_ICON_W: f32 = 84.;
+pub const DESK_ICON_H: f32 = 76.;
+
+impl Theme {
+    fn desk_font(&self) -> Font {
+        match self.family {
+            Family::Win95 | Family::Xp => self.body,
+            Family::Shadcn | Family::Breeze | Family::Xfce | Family::Material => {
+                self.small.size(12.)
+            }
+            _ => self.small,
+        }
+    }
+
+    fn desk_picture(&self) -> f32 {
+        if self.family == Family::Win95 { 32. } else { 44. }
+    }
+}
+
+impl Ui<'_> {
+    pub fn wallpaper(&mut self) {
+        wall(self.c, self.t.wall);
+    }
+
+    /// `chosen` icons open with the next key or click.
+    pub fn desk_icon(&mut self, r: Rect, icon: &str, name: &str, chosen: bool) {
+        let t = self.t;
+        let (size, font) = (t.desk_picture(), t.desk_font());
+        picture(self.c, t, icon, (r.x + (r.w - size) / 2.).round(), r.y, size);
+        let w = measure(name, font).min(r.w - 4.);
+        let label = rect((r.x + (r.w - w) / 2.).round(), r.y + size + 6., w, 17.);
+        let around = rect(label.x - 6., label.y, label.w + 12., label.h);
+        if chosen {
+            self.c.skin(around, &t.select.clone().flat());
+            return self.c.label_cut(label, name, font, t.select.ink, 0.);
+        }
+        if matches!(t.family, Family::Pop | Family::Manga) {
+            let radius = if t.family == Family::Pop { 5. } else { 0. };
+            self.c.skin(around, &skin(WHITE, t.text).round(radius).line(1.5, t.text));
+        }
+        if t.desk_shadow.3 > 0 {
+            self.c.label_cut(label.shift(0., 1.), name, font, t.desk_shadow, 0.);
+            self.c.label_cut(label.shift(1., 1.), name, font, t.desk_shadow.a(40), 0.);
+        }
+        self.c.label_cut(label, name, font, t.desk_text, 0.);
+    }
+}

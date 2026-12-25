@@ -18,7 +18,7 @@ use serde_json::json;
 use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
-pub const DESKTOP_SIZE: (i32, i32) = (640, 400);
+pub const DESKTOP_SIZE: (i32, i32) = (1280, 720);
 
 /// The note that the first start shows, and where it goes in the workspace.
 const WELCOME: &str = include_str!("welcome.txt");
@@ -150,8 +150,8 @@ fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
         Ok(()) => {
             let window =
                 |msg_type, payload| Message::new(Actor::System, "notes", msg_type, payload);
-            runtime.dispatch(window("os.resize", json!({ "w": 400, "h": 312 })))?;
-            runtime.dispatch(window("os.move", json!({ "x": 150, "y": 48 })))
+            runtime.dispatch(window("os.resize", json!({ "w": 640, "h": 440 })))?;
+            runtime.dispatch(window("os.move", json!({ "x": 320, "y": 96 })))
         }
     }
 }

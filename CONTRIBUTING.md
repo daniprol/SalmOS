@@ -39,7 +39,7 @@ CI runs the same ones.
 | You want to add | Look at |
 | :-- | :-- |
 | An app | `apps/`, one Lua file. No Rust needed. See [the tutorial](docs/apps/tutorial.md) |
-| A theme | `crates/os-adapters/src/ui/assets/themes.json`. See [its fields](docs/themes/make-your-own.md) |
+| A theme | One file in `crates/os-look/src/theme`. The docs explain [the fields](docs/themes/make-your-own.md) |
 | A widget | `os-core/src/ui.rs`, then `lua/dsl.lua`, the layout, the drawing and the outline |
 | An `os.` message | `crates/os-engine/src/desktop/mod.rs` |
 | A page of documentation | `docs/`, and its place in `zensical.toml` |

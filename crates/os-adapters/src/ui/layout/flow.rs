@@ -3,11 +3,12 @@
 
 use std::ops::Range;
 
-use os_core::{TextStyle, Theme, UiNode};
+use os_core::{TextStyle, UiNode};
+use os_look::Theme;
 
-use super::size::{Size, line_height, natural_size, text_look};
-use crate::ui::font::{Face, text_length, wrap};
-use crate::ui::rect::{Rect, centered};
+use super::size::{Size, line_height, natural_size, text_font};
+use crate::ui::font::{Font, text_length, wrap};
+use crate::ui::rect::{Rect, centered, px};
 
 /// A part of a widget that is on one line.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,18 +43,20 @@ pub fn is_words(node: &UiNode) -> bool {
 }
 
 pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
-    let (line_h, gap) = (line_height(theme), i32::from(theme.gap));
-    let mut pen = Pen { width: width.max(1), below: line_h - 9, ..Pen::default() };
+    let gap = px(theme.gap);
+    let mut pen = Pen { width: width.max(1), ..Pen::default() };
     for (index, child) in children.iter().enumerate() {
         pen.flowed.pieces.push(Vec::new());
         match words_of(child) {
-            Some((text, style)) => pen.write(index, text, text_look(theme, style), line_h),
+            Some((text, style)) => {
+                pen.write(index, text, text_font(theme, style), line_height(theme, style));
+            }
             None => pen.put_box(index, natural_size(child, width, theme), gap),
         }
     }
     pen.end_line();
-    // Like a `Text`: without the space below the letters of the last line.
-    pen.flowed.height = pen.y - if pen.last_is_text { pen.below } else { gap };
+    // There is a gap below every line that has more than text.
+    pen.flowed.height = pen.y - if pen.last_is_text { 0 } else { gap };
     pen.flowed
 }
 
@@ -61,8 +64,6 @@ pub fn flow(children: &[UiNode], width: i32, theme: &Theme) -> Flowed {
 #[derive(Default)]
 struct Pen {
     width: i32,
-    /// The space below the letters of a line.
-    below: i32,
     x: f32,
     y: i32,
     /// The child and the fragment of everything on the current line.
@@ -74,9 +75,8 @@ struct Pen {
 }
 
 impl Pen {
-    fn write(&mut self, child: usize, text: &str, (face, scale): (Face, i32), line_h: i32) {
-        let line_h = line_h * scale;
-        let length = |text: &str| text_length(face, text) * scale as f32;
+    fn write(&mut self, child: usize, text: &str, font: Font, line_h: i32) {
+        let length = |text: &str| text_length(font, text);
         let mut start = 0;
         for word in text.split_inclusive([' ', '\n']) {
             let letters = word.trim_end_matches([' ', '\n']);
@@ -88,7 +88,7 @@ impl Pen {
                 self.end_line();
             }
             // Only a word that is too long for a whole line has more than one piece.
-            for piece in wrap(face, letters, self.width / scale) {
+            for piece in wrap(font, letters, self.width) {
                 if piece.start > 0 {
                     self.end_line();
                 }
@@ -144,10 +144,7 @@ impl Pen {
         let heights: Vec<i32> = self
             .line
             .iter()
-            .map(|(child, piece)| {
-                let Fragment { rect, range } = &self.flowed.pieces[*child][*piece];
-                if range.is_empty() { rect.h } else { rect.h - self.below }
-            })
+            .map(|(child, piece)| self.flowed.pieces[*child][*piece].rect.h)
             .collect();
         let highest = heights.iter().copied().max().unwrap_or(0);
         for ((child, piece), height) in std::mem::take(&mut self.line).into_iter().zip(heights) {
@@ -193,32 +190,37 @@ mod tests {
         json!({ "type": "link", "id": "x", "label": label, "style": "mono" })
     }
 
+    /// A width with room for this many letters.
+    fn letters(count: usize) -> i32 {
+        px(text_length(theme("win95").mono, &"m".repeat(count)))
+    }
+
     #[test]
     fn words_and_links_go_on_in_the_next_line() {
         let nodes = json!([mono("See "), link("the long docs"), mono(", and more")]);
         assert_eq!(lines(nodes.clone(), 600), ["See the long docs, and more"]);
-        assert_eq!(lines(nodes.clone(), 8 * 6), ["See the ", "long ", "docs, ", "and more"]);
+        assert_eq!(lines(nodes.clone(), letters(8)), ["See the ", "long ", "docs, ", "and more"]);
         // The comma stays with its link, although there is no room for it.
-        assert_eq!(lines(json!([link("docs"), mono(", x")]), 4 * 6), ["docs, ", "x"]);
+        assert_eq!(lines(json!([link("docs"), mono(", x")]), letters(4)), ["docs, ", "x"]);
         assert_eq!(lines(json!([mono("a\nb"), mono("")]), 600), ["a", "b"]);
-        assert_eq!(lines(json!([mono("abcdefgh i")]), 3 * 6), ["abc", "def", "gh ", "i"]);
+        assert_eq!(lines(json!([mono("abcdefgh i")]), letters(3)), ["abc", "def", "gh ", "i"]);
     }
 
     #[test]
     fn other_widgets_move_as_a_whole() {
         let button = json!({ "type": "button", "id": "b", "label": "OK" });
         let buttons: Vec<UiNode> = serde_json::from_value(json!([button, button, button])).unwrap();
-        let flowed = flow(&buttons, 100, &theme("win95"));
+        let flowed = flow(&buttons, 200, &theme("win95"));
         let place = |index: usize| (flowed.pieces[index][0].rect.x, flowed.pieces[index][0].rect.y);
         assert_eq!(place(0), (0, 0));
-        assert!(place(1).0 > 38 && place(1).1 == 0);
+        assert!(place(1).0 > 75 && place(1).1 == 0);
         assert!(place(2).0 == 0 && place(2).1 > 0);
         assert_eq!(flowed.height, flowed.pieces[2][0].rect.bottom());
     }
 
     #[test]
     fn a_flow_of_text_is_as_high_as_a_text() {
-        for id in ["win95", "aurora"] {
+        for id in ["win95", "shadcn"] {
             let theme = theme(id);
             let text = "Some words that need more than one line";
             let node = UiNode::text(text, TextStyle::Normal);

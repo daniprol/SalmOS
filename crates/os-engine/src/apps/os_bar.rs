@@ -27,6 +27,7 @@ pub struct OsBar {
 
 struct Item {
     label: String,
+    icon: IconName,
     /// Empty for the dividing line.
     commands: Vec<Command>,
 }
@@ -97,8 +98,8 @@ impl App for OsBar {
 
 impl OsBar {
     fn default_view(&self) -> UiNode {
-        let items = self.menu().into_iter().map(|item| item.label).collect();
-        let menu = UiNode::Menu { id: "salmos".into(), label: "SalmOS".into(), items };
+        let (items, icons) = self.menu().into_iter().map(|item| (item.label, item.icon)).unzip();
+        let menu = UiNode::Menu { id: "salmos".into(), label: "SalmOS".into(), items, icons };
         let mut children = vec![menu];
         let mut windows: Vec<_> = self.system.windows.iter().collect();
         // They stay in their places when another one comes to the front.
@@ -118,11 +119,11 @@ impl OsBar {
         let is_system = |app: &&AppInfo| SYSTEM_APPS.contains(&app.id.as_str());
         let apps = self.system.apps.iter().filter(|app| !is_system(app));
         let open = |app: &AppInfo| vec![send_to(DESKTOP_ID, "os.open", json!({ "app": app.id }))];
-        let mut items: Vec<Item> = apps.map(|app| item(&app.title, open(app))).collect();
-        items.push(item("-", Vec::new()));
-        items.push(item("Settings", show(SETTINGS_ID, 0)));
-        items.push(item("History", show(HISTORY_ID, 0)));
-        items.push(item("About SalmOS", show(SETTINGS_ID, ABOUT)));
+        let mut items: Vec<Item> = apps.map(|app| item(&app.title, app.icon, open(app))).collect();
+        items.push(item("-", IconName::Menu, Vec::new()));
+        items.push(item("Settings", IconName::Gear, show(SETTINGS_ID, 0)));
+        items.push(item("History", IconName::Clock, show(HISTORY_ID, 0)));
+        items.push(item("About SalmOS", IconName::Agent, show(SETTINGS_ID, ABOUT)));
         items
     }
 
@@ -159,6 +160,6 @@ fn step_button(action: &str, icon: IconName, moment: Option<&Moment>) -> UiNode 
     UiNode::icon_button(action, icon, &tip, moment.is_some())
 }
 
-fn item(label: &str, commands: Vec<Command>) -> Item {
-    Item { label: label.into(), commands }
+fn item(label: &str, icon: IconName, commands: Vec<Command>) -> Item {
+    Item { label: label.into(), icon, commands }
 }

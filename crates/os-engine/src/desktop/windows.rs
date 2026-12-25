@@ -3,17 +3,18 @@
 use os_core::{App, OsError, Rect, UiNode};
 use serde_json::Value;
 
+use super::room::{is_tall, room_for};
 use super::{BAR_ID, DESKTOP_ID};
 use crate::harness::AGENT_NAME;
 use crate::permissions::HINT_NAME;
 
-const DEFAULT_AREA: Rect = Rect { x: 0, y: 0, w: 640, h: 370 };
-const DEFAULT_SIZE: (i32, i32) = (300, 220);
-const MIN_SIZE: (i32, i32) = (120, 80);
+const DEFAULT_AREA: Rect = Rect { x: 0, y: 0, w: 1280, h: 684 };
+const DEFAULT_SIZE: (i32, i32) = (480, 340);
+const MIN_SIZE: (i32, i32) = (200, 120);
 /// How much of a title bar always stays on the screen, so that it can be dragged back.
-const REACHABLE: (i32, i32) = (40, 16);
+const REACHABLE: (i32, i32) = (72, 28);
 /// The first window opens here in the area for windows, so that the desktop icons at the left stay visible.
-const FIRST_PLACE: (i32, i32) = (96, 12);
+const FIRST_PLACE: (i32, i32) = (116, 20);
 /// New windows open in one of this many steps from the first place to the bottom right corner.
 const STEPS: i32 = 8;
 /// Names that no window can have, because they mean something else as a window or as an actor.
@@ -128,8 +129,8 @@ impl Windows {
         }
     }
 
-    /// Opens a window in front, in the size that the app asks for. `was_used` says which ids
-    /// belong to earlier windows that undo can bring back.
+    /// Opens a window in front, in the size that the app asks for, or larger when its content needs
+    /// more. `was_used` says which ids belong to earlier windows that undo can bring back.
     pub fn open(
         &mut self,
         app_id: &str,
@@ -137,10 +138,7 @@ impl Windows {
         source: Option<String>,
         was_used: impl Fn(&str) -> bool,
     ) -> &mut Window {
-        let (w, h) = match app.view() {
-            UiNode::Window { w, h, .. } if w > 0 && h > 0 => (w, h),
-            _ => DEFAULT_SIZE,
-        };
+        let (w, h) = first_size(&app.view());
         let (w, h) = self.fitting_size(w, h);
         let rect = self.free_place(w, h);
         self.add(Window {
@@ -274,4 +272,18 @@ impl Windows {
         let index = self.list.iter().position(|window| window.id == id);
         index.ok_or_else(|| OsError::UnknownWindow(id.into()))
     }
+}
+
+/// The size that an app asks for. One without a height is as high as its content, or has the usual
+/// height when it contains a list or a page.
+fn first_size(view: &UiNode) -> (i32, i32) {
+    let UiNode::Window { w, h, flush, .. } = view else { return DEFAULT_SIZE };
+    let (least_w, least_h) = room_for(view);
+    let w = if *w > 0 { *w } else { DEFAULT_SIZE.0 };
+    let h = match *h {
+        h if h > 0 => h,
+        _ if *flush || is_tall(view) => DEFAULT_SIZE.1,
+        _ => least_h,
+    };
+    (w.max(least_w), h.max(least_h))
 }

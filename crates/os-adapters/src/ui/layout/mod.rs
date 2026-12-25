@@ -47,14 +47,14 @@ pub use popup::Popup;
 pub use rows::RowsPart;
 pub use screen::{ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
-pub use size::{bar_height, key_face, line_height, tab_height, tab_key_width, text_look};
+pub use size::{bar_height, group_inside, line_height, row_height, text_font, text_margin};
 pub use slider::SliderPart;
-pub use taskbar::{ASK_KEY, ask_key_width, is_window_button, work_area};
+pub use taskbar::{ASK_KEY, is_window_button, work_area};
 pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
 pub use tooltip::Tooltip;
-pub use window::{TitleButton, WindowPart};
+pub use window::WindowPart;
 
 use super::rect::Rect;
 
@@ -83,6 +83,19 @@ pub enum Surface {
     Field,
     /// The ground of a window from edge to edge. Lists and pages on it have no box.
     Page,
+    /// Beside a page, for the list that leads to it.
+    Side,
+    /// The buttons at the top of a window.
+    Tools,
+}
+
+/// The parts of a window that go from its left edge to the right one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strip {
+    /// The buttons below the title.
+    Tools,
+    /// The line at the bottom that says how things are.
+    Status,
 }
 
 /// The boxes inside a widget that are drawn or clicked on their own.
@@ -94,6 +107,8 @@ pub enum Parts {
     MenuBar,
     /// The lines of a `Text`, as byte ranges.
     Lines(Vec<Range<usize>>),
+    /// The clock of the bar.
+    Clock,
     /// The pieces of a `Link`, or of a `Text` in a `Flow`: at least one for each line it is on.
     Fragments(Vec<Fragment>),
     Scroll(ScrollArea),
@@ -106,6 +121,17 @@ pub enum Parts {
     Slider(SliderPart),
     /// The dividing line of a `SplitPane`.
     Divider(Rect),
+    /// The left part of a `SplitPane` with a list on it, which has a ground of its own.
+    Side(Rect),
+    Strip(Strip),
+    /// The paper behind lists and texts that have no box. Its node is what they are in.
+    Page,
+    /// The ground of the dock, and what is on it.
+    Dock,
+    /// The menu at the start of the bar.
+    Start,
+    /// The name of the window in front, on a bar without window buttons.
+    Front,
     /// The ground of the agent box.
     AgentBox(BoxPart),
 }

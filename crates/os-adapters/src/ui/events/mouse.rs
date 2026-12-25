@@ -101,7 +101,7 @@ impl Controller {
 
     fn press_on(&mut self, hit: Hit, is_double: bool, mods: Mods, scene: Scene) -> Option<Message> {
         match hit {
-            Hit::Icon(key) if key.window.is_empty() => {
+            Hit::Icon(key) if key.window.is_empty() && !is_in_dock(&key, scene) => {
                 self.view.focus = Some(key.clone());
                 return is_double.then(|| message(scene.desktop, &key, Interaction::Click));
             }
@@ -319,6 +319,11 @@ impl Controller {
             _ => {}
         }
     }
+}
+
+/// Icons in the dock open with one click, like the buttons of a taskbar.
+fn is_in_dock(key: &WidgetKey, scene: Scene) -> bool {
+    scene.layout.dock.iter().any(|item| item.id() == Some(&key.widget))
 }
 
 /// Clicking on a window behind others brings it to the front. The click itself still counts.

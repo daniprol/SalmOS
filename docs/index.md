@@ -3,7 +3,7 @@
 SalmOS is a desktop where every window is live data. You see widgets, and AI agents read and use
 the same widgets. You can tell any window what to change, and it changes while it is running.
 
-![The SalmOS desktop in the Aurora theme, with Notes, Files and Terminal open](images/desktop.png)
+![The SalmOS desktop in its first theme, with Notes, Files and Terminal open](images/desktop.png)
 
 ## Why "UI as live data" matters
 
@@ -11,7 +11,7 @@ Most desktops are pixels. An agent that wants to help has to take a screenshot, 
 and move the mouse. In SalmOS an app never draws. It returns a tree of widgets, and that tree is the
 whole truth:
 
-- **People** see it drawn in one of [17 themes](themes/gallery.md).
+- **People** see it drawn in one of [ten themes](themes/gallery.md).
 - **Agents** read it as a few lines of JSON, and press a button by sending the same message as you.
 - **Other computers** receive only what changed in it, and draw it themselves.
 

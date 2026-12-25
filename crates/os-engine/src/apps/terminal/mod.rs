@@ -240,7 +240,7 @@ impl Model {
             busy: self.running.is_some(),
             fix: false,
         };
-        let mut window = window("Terminal", 420, 250, vec![terminal]);
+        let mut window = window("Terminal", 640, 360, vec![terminal]);
         if let UiNode::Window { flush, .. } = &mut window {
             *flush = true;
         }

@@ -122,7 +122,8 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
-    /// `=> dir_listed { path, entries: [{ name, is_dir, size }] }`
+    /// `=> dir_listed { path, entries: [{ name, is_dir, size, changed }] }`, where `changed` is a time such
+    /// as `2026-12-25 19:30`
     ListDir { path: String },
     /// `=> file_read { path, content }`
     ReadFile { path: String },

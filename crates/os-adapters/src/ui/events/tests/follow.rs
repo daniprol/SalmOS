@@ -1,3 +1,5 @@
+use os_look::widgets::Act;
+
 use super::*;
 use crate::ui::layout::Parts;
 use crate::ui::view_state::WINDOW_BODY;
@@ -68,7 +70,9 @@ fn a_minimized_window_comes_back_with_its_scroll_position() {
     person.does(Input::Wheel { dy: 33 });
 
     let minimize = person.look_at(&key("files", WINDOW_BODY), |frame| match &frame.parts {
-        Parts::Window(part) => part.buttons[2].target,
+        Parts::Window(part) => {
+            part.buttons.iter().find(|(act, _)| *act == Act::Minimize).unwrap().1
+        }
         _ => panic!("not a window"),
     });
     assert_sent(&person.clicks_at(minimize.x + 3, minimize.y + 3), &["files os.minimize {}"]);

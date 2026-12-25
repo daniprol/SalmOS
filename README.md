@@ -1,6 +1,6 @@
 # SalmOS
 
-![The SalmOS desktop in the Aurora theme, with Notes, Files and Terminal open](docs/images/desktop.png)
+![The SalmOS desktop in its first theme, with Notes, Files and Terminal open](docs/images/desktop.png)
 
 SalmOS is a desktop where every window is live data: you see widgets, and AI agents read and use the same
 widgets, without screenshots. Tell any window what to change, and the agent rewrites the running app while
@@ -29,7 +29,7 @@ For Claude, set `ANTHROPIC_API_KEY` and use `--brain http`. Models on your own c
 - [A five minute tour](docs/get-started/tour.md)
 - [Browse the web](docs/get-started/browser.md) with native widgets
 - [Write your first app](docs/apps/tutorial.md), in one Lua file
-- [The 17 themes](docs/themes/gallery.md), from Windows 95 to frosted glass
+- [The ten themes](docs/themes/gallery.md), from Windows 95 to manga
 - [Permissions and safety](docs/how-it-works/permissions.md), with the limits
 - [Architecture](ARCHITECTURE.md), one page to read before the code
 - [Contributing](CONTRIBUTING.md)
@@ -40,4 +40,4 @@ To read the documentation as a website, run `uvx zensical serve`.
 
 This is a first version. It is developed and tested on Linux.
 
-[MIT license](LICENSE). The fonts have their own licenses, [next to them](crates/os-adapters/src/ui/assets).
+[MIT license](LICENSE). The fonts and line icons have [their own licenses](crates/os-look/licenses/README.md).

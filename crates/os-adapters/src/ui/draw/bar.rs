@@ -1,0 +1,88 @@
+//! The bar at the edge of the screen and the dock, with the Ask button that only the OS can draw.
+
+use os_core::{IconName, UiNode};
+use os_look::canvas::rect;
+use os_look::theme::State;
+use os_look::widgets::{Task, bar_boxes};
+
+use super::Painter;
+use crate::ui::agent_box::{ASK, WIDGET, WINDOW};
+use crate::ui::icons::{app_picture, sign};
+use crate::ui::layout::{ASK_KEY, Placed, is_window_button};
+
+impl Painter<'_> {
+    pub(super) fn bar_ground(&mut self, placed: &Placed) {
+        // The menus of a window are on its face.
+        if placed.window.is_empty() {
+            self.ui.bar(placed.rect.into());
+        }
+    }
+
+    pub(super) fn start(&mut self, placed: &Placed, label: &str) {
+        let state = self.state(placed, false, self.is_open(placed));
+        self.ui.start(placed.rect.into(), label, state);
+    }
+
+    /// The window in front, on a bar without window buttons.
+    pub(super) fn front_title(&mut self, placed: &Placed, title: &str) {
+        let theme = self.ui.t;
+        self.ui.c.label_cut(placed.rect.into(), title, theme.strong, theme.bar.ink, 0.0);
+    }
+
+    pub(super) fn bar_button(&mut self, placed: &Placed) {
+        let UiNode::Button { label, icon, active, disabled, kind, .. } = &*placed.node else {
+            return;
+        };
+        let rect = placed.rect.into();
+        let state = self.state(placed, *disabled, *active);
+        if is_window_button(&placed.node) {
+            let task = Task {
+                icon: app_picture(icon.unwrap_or(IconName::File)),
+                title: label,
+                front: *active,
+                away: *kind == os_core::ButtonKind::Plain,
+            };
+            // The line of some themes is at the lower edge of the bar.
+            let bar = bar_boxes(self.ui.t, self.ui.c.w, self.ui.c.h).bar;
+            return self.ui.task(rect, bar, task, state);
+        }
+        match icon {
+            Some(icon) if label.is_empty() => {
+                self.ui.bar_icon(rect, sign(*icon), state);
+            }
+            _ => self.button(placed),
+        }
+    }
+
+    /// The OS's own buttons: Ask, and those in the agent box.
+    pub(super) fn box_button(&mut self, placed: &Placed) {
+        let UiNode::Button { id, label, active, .. } = &*placed.node else { return };
+        match id.as_str() {
+            ASK => {
+                let state = self.state(placed, false, *active);
+                let is_wide = placed.rect.w as f32 >= self.ui.t.ask_w(label, ASK_KEY);
+                let key = if is_wide && label == "Ask" { ASK_KEY } else { "" };
+                self.ui.ask(placed.rect.into(), label, key, state);
+            }
+            WINDOW | WIDGET => self.chip(placed),
+            _ => self.button(placed),
+        }
+    }
+
+    pub(super) fn dock_icon(&mut self, placed: &Placed, node: &UiNode) {
+        let (icon, runs) = match node {
+            UiNode::Button { icon, .. } => (icon.unwrap_or(IconName::File), true),
+            UiNode::Icon { name, .. } => (*name, false),
+            _ => return,
+        };
+        let state = self.state(placed, false, false);
+        self.ui.dock_icon(placed.rect.into(), app_picture(icon), runs, state);
+        if let (State::Hover, UiNode::Icon { label, .. }) = (state, node) {
+            // Icons in the dock have no name below them.
+            let theme = self.ui.t;
+            let (w, h) = (theme.tip_w(label), theme.tip_h());
+            let x = placed.rect.x as f32 + (placed.rect.w as f32 - w) / 2.0;
+            self.ui.tip(rect(x.round(), placed.rect.y as f32 - h - 8.0, w, h), label);
+        }
+    }
+}

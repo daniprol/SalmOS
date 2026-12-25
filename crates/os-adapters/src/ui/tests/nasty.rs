@@ -1,11 +1,11 @@
 //! Whatever an app or an agent sends, the UI must keep working.
 
-use os_core::theme::{SoftShadow, WindowAction};
 use os_core::{Desktop, UiNode};
+use os_look::Theme;
+use os_look::widgets::Act;
 use serde_json::{Value, json};
 
 use super::{desktop_with, key, node, question, theme, window};
-use crate::ui::canvas::previews::Previews;
 use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, Selected, WINDOW_BODY};
 use crate::ui::*;
 
@@ -77,7 +77,7 @@ fn nasty_terminals() -> Value {
 
 /// Previews of the themes that the test adds, and wrong ones.
 fn nasty_previews() -> Value {
-    let ids = ["zeros", "huge", "smooth_zeros", "smooth_huge", "win95", "no such theme"];
+    let ids = ["zeros0", "zeros1", "huge0", "huge1", "win95", "no such theme"];
     let name = "x".repeat(500);
     let previews = ids.map(|id| json!({ "type": "preview", "id": id, "theme": id, "label": name }));
     json!([
@@ -170,26 +170,25 @@ fn nasty_desktop() -> Desktop {
     Desktop { bar, icons, ..desktop_with(windows) }
 }
 
+/// A theme whose sizes are all the same wrong number.
+fn with_lengths(mut theme: Theme, id: String, length: f32) -> Theme {
+    theme.id = id;
+    (theme.row_h, theme.control_h, theme.title_h, theme.scroll_w) =
+        (length, length, length, length);
+    (theme.pad, theme.gap, theme.bar_h, theme.toolbar_h) = (length, length, length, length);
+    theme.window.radius = [length; 4];
+    theme.button.normal.radius = [length; 4];
+    theme
+}
+
 #[test]
 fn nothing_an_app_sends_makes_the_ui_panic() {
     let mut desktop = nasty_desktop();
-    let mut themes = Themes::built_in().all().to_vec();
-    let mut zeros = theme("win95");
-    (zeros.row_h, zeros.control_h, zeros.title.h, zeros.scrollbar.w) = (0, 0, 0, 0);
-    let mut huge = theme("platinum");
-    (huge.radius, huge.window_radius, huge.border, huge.title.h) = (255, 255, 255, 255);
-    let mut smooth_zeros = theme("aurora");
-    (smooth_zeros.row_h, smooth_zeros.line_h, smooth_zeros.pad, smooth_zeros.glass) = (0, 0, 0, 0);
-    smooth_zeros.wallpaper.colors.clear();
-    let mut smooth_huge = theme("pop");
-    (smooth_huge.radius, smooth_huge.window_radius, smooth_huge.line) = (255, 255, 255);
-    (smooth_huge.sheen, smooth_huge.glass, smooth_huge.shadow) = (255, 255, 255);
-    smooth_huge.soft_shadow = SoftShadow { blur: 255, y: 255, opacity: 255 };
-    zeros.id = "zeros".into();
-    huge.id = "huge".into();
-    smooth_zeros.id = "smooth_zeros".into();
-    smooth_huge.id = "smooth_huge".into();
-    themes.extend([zeros, huge, smooth_zeros, smooth_huge]);
+    let mut themes = Themes::built_in();
+    for (index, base) in ["win95", "shadcn"].into_iter().enumerate() {
+        themes.add(with_lengths(theme(base), format!("zeros{index}"), 0.0));
+        themes.add(with_lengths(theme(base), format!("huge{index}"), 255.0));
+    }
 
     let caret = Caret { position: usize::MAX, anchor: 3, scrolled_away: false };
     let sizes = [(320, 200), (7, 5), (-4, 0)];
@@ -202,7 +201,7 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
             tip: Some(key("w1", "long")),
             hovered: Some(key("w1", "t")),
             hovered_item: Some(1),
-            hovered_title: Some(("w1".into(), WindowAction::Close)),
+            hovered_title: Some(("w1".into(), Act::Close)),
             pressed: Some(key("w1", "long")),
             dragging: Some(("w3".into(), Rect::new(-3, 7, 80, 50))),
             caret,
@@ -221,13 +220,13 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
         }
         desktop.permission = (round == 2).then(|| question(&"long\n".repeat(400)));
         // Each theme gets another size in every round.
-        for (index, theme) in themes.iter().enumerate() {
+        for (index, theme) in themes.all().iter().enumerate() {
             let (width, height) = sizes[(index + round) % sizes.len()];
             let scale = 1 + (index + round) as u32 % 2;
+            desktop.theme.clone_from(&theme.id);
             let layout = layout_desktop(&desktop, theme, &view, width, height);
-            let mut canvas = Canvas::with_scale(width, height, scale);
-            canvas.previews = Previews::new(&themes);
-            paint_layout(&layout, theme, &view, &mut canvas);
+            let mut sheet = Sheet::new(width, height, scale);
+            paint(&desktop, &themes, &view, &mut sheet);
             ascii::ascii(&layout);
             for (x, y) in [(0, 0), (100, 60), (-1, 5), (319, 199), (i32::MAX, i32::MAX)] {
                 hit(&layout, x, y);

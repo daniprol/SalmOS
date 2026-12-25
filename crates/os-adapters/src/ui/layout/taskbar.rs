@@ -1,40 +1,29 @@
 //! The bar at the edge of the screen: the app `os_bar`, and at its end the Ask button and the clock,
-//! which are the OS's own.
+//! which are the OS's own. Some themes also have a dock, with the apps of the desktop.
 
-use os_core::theme::BarPlace;
-use os_core::{ButtonKind, Desktop, IconName, TextStyle, Theme, UiNode};
+use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode};
+use os_look::Theme;
+use os_look::theme::Bar;
+use os_look::widgets::{bar_boxes, dock_box, dock_item};
 
 use super::place::{Inside, Placer};
-use super::size::{key_face, natural_size};
+use super::size::natural_size;
 use super::{Parts, Placed, Surface, owned};
 use crate::ui::agent_box::ASK;
-use crate::ui::font::{LETTER, text_width};
-use crate::ui::rect::{Rect, centered};
-use crate::ui::themes::is_smooth;
+use crate::ui::font::text_width;
+use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{DESKTOP, ViewState};
 
 /// What opens the agent box.
 pub const ASK_KEY: &str = if cfg!(target_os = "macos") { "Cmd K" } else { "Ctrl K" };
 /// On a screen that is narrower than this, there is no clock and no key on the Ask button.
-const NARROW: i32 = 480;
-const WINDOW_W: (i32, i32) = (22, 110);
-const WINDOW_GAP: i32 = 3;
+const NARROW: i32 = 640;
+/// A window on the bar is never narrower than this. It is only a picture then.
+const LEAST_TASK: i32 = 34;
 
-pub fn taskbar_rect(theme: &Theme, screen: Rect) -> Rect {
-    let h = i32::from(theme.control_h) + 8;
-    let y = if theme.bar == BarPlace::Top { 0 } else { screen.h - h };
-    Rect::new(0, y, screen.w, h)
-}
-
-/// The space for windows: everything but the taskbar.
+/// The space for windows: everything but the bar and the dock.
 pub fn work_area(theme: &Theme, w: i32, h: i32) -> Rect {
-    let bar = taskbar_rect(theme, Rect::new(0, 0, w, h));
-    Rect::new(0, if bar.y == 0 { bar.h } else { 0 }, w, h - bar.h)
-}
-
-/// The width of the key on the Ask button.
-pub fn ask_key_width(theme: &Theme) -> i32 {
-    text_width(key_face(theme), ASK_KEY) + 6
+    bar_boxes(theme, w as f32, h as f32).work.into()
 }
 
 pub fn taskbar<'a>(
@@ -43,7 +32,8 @@ pub fn taskbar<'a>(
     view: &ViewState,
     screen: Rect,
 ) -> Vec<Placed<'a>> {
-    let rect = taskbar_rect(theme, screen);
+    let boxes = bar_boxes(theme, screen.w as f32, screen.h as f32);
+    let (rect, inner) = (Rect::from(boxes.bar), Rect::from(boxes.inner));
     let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };
     let mut placer = Placer::new(theme, view);
     let nothing = UiNode::Row { gap: None, children: Vec::new() };
@@ -58,28 +48,28 @@ pub fn taskbar<'a>(
             empty.placed.into_iter().map(|bar| owned(bar, "")).collect()
         }
     };
-    let (y, h) = (rect.y + 4, rect.h - 8);
     let is_wide = screen.w >= NARROW;
 
     // The OS's own part comes first, so that nothing in the row can push it away.
-    let mut right = rect.right() - 6;
-    let mut own = |node: &UiNode, rect: Rect| {
+    let mut right = inner.right();
+    let mut own = |node: &UiNode, rect: Rect, parts: Parts| {
         let mut placer = Placer::new(theme, view);
-        placer.place(node, rect, Inside { window: DESKTOP, ..inside });
+        placer.add(node, rect, Inside { window: DESKTOP, ..inside }, parts);
         placed.extend(placer.placed.into_iter().map(|it| owned(it, DESKTOP)));
     };
     if is_wide && !view.clock.is_empty() {
         let clock = UiNode::text(view.clock.clone(), TextStyle::Normal);
-        let w = text_width(theme.body_font.into(), &view.clock);
+        let w = px(theme.clock_w(&view.clock));
         right -= w;
-        own(&clock, Rect::new(right, y + centered(h, LETTER), w + 2, LETTER));
-        right -= 8;
+        own(&clock, Rect::new(right, inner.y, w, inner.h), Parts::Clock);
+        right -= 6;
     }
     let ask = ask_button(desktop, view);
-    let ask_w = ask_width(&ask, is_wide, theme);
+    let ask_w = px(theme.ask_w(label_of(&ask), if is_wide { key_on(&ask) } else { "" }));
+    let ask_h = px(theme.ask_h(boxes.inner));
     right -= ask_w;
-    own(&ask, Rect::new(right, y, ask_w, h));
-    right -= 6;
+    own(&ask, Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h), Parts::None);
+    right -= 8;
 
     let children = desktop.bar.iter().flat_map(UiNode::children);
     let (windows, others): (Vec<_>, Vec<_>) = children.partition(|child| is_window_button(child));
@@ -87,39 +77,118 @@ pub fn taskbar<'a>(
         Some((menu @ UiNode::Menu { .. }, rest)) => (Some(*menu), rest),
         _ => (None, &others[..]),
     };
-    let mut left = 4;
+    let mut left = inner.x;
     if let Some(menu) = first {
-        let w = if is_wide { natural_size(menu, rect.w, theme).w + 16 } else { 26 };
-        placer.place(menu, Rect::new(left, y, w, h), inside);
-        left += w + 6;
+        let label = if is_wide { label_of(menu) } else { "" };
+        let w = px(theme.start_w(label));
+        placer.add(menu, Rect::new(left, inner.y, w, inner.h), inside, Parts::Start);
+        left += w + px(theme.start_gap());
     }
     for child in others.iter().rev() {
-        let size = natural_size(child, rect.w / 4, theme);
-        let w = match child {
-            UiNode::Text { content, .. } => text_width(theme.body_font.into(), content) + 2,
-            _ => size.w,
+        let is_tool = matches!(child, UiNode::Button { label, .. } if label.is_empty());
+        let side = px(theme.bar_tool(boxes.inner));
+        let (w, h) = match child {
+            _ if is_tool => (side, side),
+            UiNode::Text { content, .. } => (text_width(theme.body, content) + 1, px(theme.line_h)),
+            _ => {
+                let size = natural_size(child, inner.w / 4, theme);
+                (size.w, size.h.min(inner.h))
+            }
         };
         // Whatever finds no room is left out.
         if right - w < left {
             break;
         }
         right -= w;
-        let child_h = size.h.min(h);
-        placer.place(child, Rect::new(right, y + centered(h, child_h), w, child_h), inside);
-        let next_to_icon = matches!(child, UiNode::Button { label, .. } if label.is_empty());
-        right -= if next_to_icon { 0 } else { 6 };
+        placer.place(child, Rect::new(right, inner.y + centered(inner.h, h), w, h), inside);
+        right -= if is_tool { 0 } else { 8 };
     }
-    let share = (right - 6 - left) / (windows.len() as i32).max(1) - WINDOW_GAP;
-    let w = share.clamp(WINDOW_W.0, WINDOW_W.1);
-    for window in windows {
-        if left + w > right {
-            break;
-        }
-        placer.place(window, Rect::new(left, y, w, h), inside);
-        left += w + WINDOW_GAP;
+    let row = Rect::new(left, inner.y, right - 8 - left, inner.h);
+    if theme.bar_style != Bar::Dock {
+        let row = Rect::from(theme.task_box(row.into()));
+        place_windows(&mut placer, &windows, row, inside);
+    } else if let Some(front) = windows.iter().find(|it| is_active(it)) {
+        // In themes with a dock the windows are there. Only the name of the front one is here.
+        let mut name = Placer::new(theme, view);
+        let node = UiNode::text(label_of(front), TextStyle::Normal);
+        name.add(&node, row, inside, Parts::Front);
+        placed.extend(name.placed.into_iter().map(|it| owned(it, "")));
     }
     placed.extend(placer.placed);
     placed
+}
+
+/// The windows share the row. They get narrower when there are many.
+fn place_windows<'a>(
+    placer: &mut Placer<'a, '_>,
+    windows: &[&'a UiNode],
+    row: Rect,
+    inside: Inside<'a>,
+) {
+    let gap = px(placer.theme.task_gap());
+    let share = row.w / (windows.len() as i32).max(1) - gap;
+    let mut left = row.x;
+    for window in windows {
+        let w = px(placer.theme.task_w(label_of(window))).min(share).max(LEAST_TASK);
+        if left + w > row.right() {
+            break;
+        }
+        placer.place(window, Rect::new(left, row.y, w, row.h), inside);
+        left += w + gap;
+    }
+}
+
+/// The apps of the desktop, and the windows of all other apps after them. The first box is the
+/// ground. Empty in themes without a dock.
+pub fn dock<'a>(
+    desktop: &'a Desktop,
+    theme: &Theme,
+    view: &ViewState,
+    screen: Rect,
+) -> Vec<Placed<'a>> {
+    if theme.bar_style != Bar::Dock {
+        return Vec::new();
+    }
+    let windows = desktop.bar.iter().flat_map(UiNode::children).filter(|it| is_window_button(it));
+    let mut windows: Vec<&UiNode> = windows.collect();
+    let mut items: Vec<&UiNode> = Vec::new();
+    for app in &desktop.icons {
+        // An app that runs is there with its window, so that a click brings it to the front.
+        let runs = windows.iter().position(|window| icon_of(window) == icon_of(app));
+        items.push(runs.map_or(app, |index| windows.remove(index)));
+    }
+    items.extend(windows);
+
+    let ground = dock_box(screen.w as f32, screen.h as f32, items.len());
+    let mut placer = Placer::new(theme, view);
+    let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };
+    let nothing = UiNode::Row { gap: None, children: Vec::new() };
+    let mut empty = Placer::new(theme, view);
+    empty.add(&nothing, ground.into(), inside, Parts::Dock);
+    placer.placed.extend(empty.placed.into_iter().map(|it| owned(it, "")));
+    for (index, item) in items.into_iter().enumerate() {
+        placer.add(item, dock_item(ground, index).into(), inside, Parts::Dock);
+    }
+    placer.placed
+}
+
+fn is_active(button: &UiNode) -> bool {
+    matches!(button, UiNode::Button { active: true, .. })
+}
+
+fn icon_of(node: &UiNode) -> Option<IconName> {
+    match node {
+        UiNode::Icon { name, .. } => Some(*name),
+        UiNode::Button { icon, .. } => *icon,
+        _ => None,
+    }
+}
+
+fn label_of(node: &UiNode) -> &str {
+    match node {
+        UiNode::Button { label, .. } | UiNode::Menu { label, .. } => label,
+        _ => "",
+    }
 }
 
 pub fn is_window_button(node: &UiNode) -> bool {
@@ -139,11 +208,7 @@ fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
     }
 }
 
-/// With space for the spark, and for the key while the agent has nothing to do.
-fn ask_width(ask: &UiNode, is_wide: bool, theme: &Theme) -> i32 {
-    let UiNode::Button { label, .. } = ask else { return 0 };
-    let has_key = is_wide && label == "Ask";
-    let key_w = if has_key { ask_key_width(theme) + 5 } else { 0 };
-    let ends = if is_smooth(theme) { 25 } else { 24 };
-    text_width(theme.control_font.into(), label) + ends + key_w
+/// The Ask button shows its key while the agent has nothing to do.
+pub fn key_on(ask: &UiNode) -> &'static str {
+    if label_of(ask) == "Ask" { ASK_KEY } else { "" }
 }

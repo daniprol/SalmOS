@@ -1,6 +1,7 @@
 //! Cells of equal size: the keys of a calculator, or pictures to choose from.
 
-use os_core::{Theme, UiNode};
+use os_core::UiNode;
+use os_look::Theme;
 
 use super::place::{Inside, Placer};
 use super::size::{gap_or_default, is_tall, natural_size};

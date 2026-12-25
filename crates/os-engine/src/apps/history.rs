@@ -1,18 +1,19 @@
 //! History: everything that happened, and a way back to any moment of it.
 //!
-//! The first tab shows the changes that can be undone, the second one the event bus. Each line has
-//! the time and who did it. The app
-//! only knows what it is showing. All the rest comes from the OS through `observe`.
+//! It opens with the changes that can be undone. A button in the toolbar shows the event bus
+//! instead. Each line has the time and who did it. The app only knows what it is showing. All the
+//! rest comes from the OS through `observe`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use os_core::{
-    Actor, App, AppState, Capability, Command, EventRecord, Message, OsError, SystemInfo, UiNode,
+    Actor, App, AppState, Capability, Command, EventRecord, IconName, Message, OsError, SystemInfo,
+    TextAlign, TextStyle, UiNode,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{dim, send, shorten, tabs, window};
+use super::widgets::{dim, page, send, shorten};
 use super::{HISTORY_ID, patches_only};
 use crate::lua::{LuaHooks, local_times};
 
@@ -52,7 +53,7 @@ impl App for History {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["tab", "travel", "event"], &self.view())
+        self.hooks.messages(&["tab", "travel", "event", "undo", "redo"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -61,7 +62,13 @@ impl App for History {
         }
         let index = msg.index("index");
         match msg.msg_type.as_str() {
-            "tab" => self.model.tab = index.unwrap_or(CHANGES),
+            // The button in the toolbar has no index. It goes to the other page.
+            "tab" => {
+                let other = if self.model.tab == EVENTS { CHANGES } else { EVENTS };
+                self.model.tab = index.unwrap_or(other);
+            }
+            "undo" => return vec![send("os.undo", json!({}))],
+            "redo" => return vec![send("os.redo", json!({}))],
             "event" => {
                 let event = index.and_then(|index| self.system.events.iter().rev().nth(index));
                 self.model.event = event.map(|event| event.seq);
@@ -106,8 +113,31 @@ impl App for History {
 
 impl History {
     fn default_view(&self) -> UiNode {
-        let page = if self.model.tab == EVENTS { self.events() } else { self.changes() };
-        window("History", 440, 280, vec![tabs(&["Changes", "Events"], self.model.tab, page)])
+        let content = if self.model.tab == EVENTS { self.events() } else { self.changes() };
+        page("History", 560, 380, [vec![self.toolbar()], content].concat())
+    }
+
+    fn toolbar(&self) -> UiNode {
+        let SystemInfo { changes, events, position, .. } = &self.system;
+        let shows_events = self.model.tab == EVENTS;
+        let count = match (shows_events, moments(&self.system).len() - 1) {
+            (true, _) => format!("The last {} events", events.len()),
+            (false, 1) => "1 step".into(),
+            (false, steps) => format!("{steps} steps"),
+        };
+        let count = UiNode::Text { content: count, style: TextStyle::Dim, align: TextAlign::Right };
+        let mut switch =
+            UiNode::icon_button("tab", IconName::Menu, "Every event, for the curious", true);
+        if let UiNode::Button { active, .. } = &mut switch {
+            *active = shows_events;
+        }
+        let children = vec![
+            UiNode::icon_button("undo", IconName::Undo, "Undo", *position > 0),
+            UiNode::icon_button("redo", IconName::Redo, "Redo", *position < changes.len()),
+            count,
+            switch,
+        ];
+        UiNode::Row { gap: None, children }
     }
 
     /// Newest first. The selected one is where the desktop is now, those above it were undone.
@@ -119,14 +149,12 @@ impl History {
             let time = moment.at_ms.map_or(String::new(), |at_ms| self.time(at_ms));
             vec![time, moment.who.clone(), format!("{}{undone}", moment.label)]
         };
+        let rows = moments.iter().enumerate().rev().map(row).collect();
+        let icons = moments.iter().rev().map(|moment| self.icon_of(&moment.label)).collect();
+        let selected = Some(moments.len() - 1 - now);
         vec![
-            table(
-                "travel",
-                &["Time", "Who", "What"],
-                moments.iter().enumerate().rev().map(row).collect(),
-                Some(moments.len() - 1 - now),
-            ),
-            dim("Click a line to travel to that moment."),
+            table("travel", &["Time", "Who", "What"], rows, icons, selected),
+            dim("Click a line to go back to that moment"),
         ]
     }
 
@@ -135,7 +163,7 @@ impl History {
         let selected = newest_first().position(|event| Some(event.seq) == self.model.event);
         let details = match selected.and_then(|index| newest_first().nth(index)) {
             Some(event) => shorten(&payload_text(&event.message.payload, 200), 400),
-            None => "Click a line to see all of it.".into(),
+            None => "Click a line to see all of it".into(),
         };
         let row = |event: &EventRecord| {
             let Message { actor, window_id, msg_type, payload } = &event.message;
@@ -143,7 +171,21 @@ impl History {
             vec![self.time(event.at_ms), who(actor), window_id.clone(), msg_type.clone(), details]
         };
         let headers = ["Time", "Who", "Window", "Message", "Details"];
-        vec![table("event", &headers, newest_first().map(row).collect(), selected), dim(details)]
+        let rows = newest_first().map(row).collect();
+        let icons = newest_first().map(|event| self.icon_of(&event.message.window_id)).collect();
+        vec![table("event", &headers, rows, icons, selected), dim(details)]
+    }
+
+    /// The icon of the app that a step or a window id starts with, as in `Notes: save` and
+    /// `notes-2`.
+    fn icon_of(&self, text: &str) -> IconName {
+        let starts_with = |name: &str| {
+            text.strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '-']))
+        };
+        let mut apps = self.system.apps.iter();
+        let app = apps.find(|app| starts_with(&app.title) || starts_with(&app.id));
+        app.map_or(IconName::Computer, |app| app.icon)
     }
 
     /// Such as `18:42`, or `12-24 18:42` when it was not today.
@@ -170,12 +212,18 @@ impl History {
     }
 }
 
-fn table(id: &str, headers: &[&str], rows: Vec<Vec<String>>, selected: Option<usize>) -> UiNode {
+fn table(
+    id: &str,
+    headers: &[&str],
+    rows: Vec<Vec<String>>,
+    icons: Vec<IconName>,
+    selected: Option<usize>,
+) -> UiNode {
     UiNode::Table {
         id: id.into(),
         headers: headers.iter().map(|header| header.to_string()).collect(),
         rows,
-        icons: Vec::new(),
+        icons,
         selected_index: selected,
     }
 }

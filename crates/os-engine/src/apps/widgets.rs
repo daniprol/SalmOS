@@ -1,6 +1,6 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
-use os_core::{ButtonKind, Command, TextStyle, UiNode};
+use os_core::{ButtonKind, Command, IconName, TextStyle, UiNode};
 use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
@@ -29,13 +29,18 @@ pub fn split(ratio: f32, left: UiNode, right: UiNode) -> UiNode {
     UiNode::SplitPane { ratio, left: Box::new(left), right: Box::new(right) }
 }
 
-pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
-    UiNode::Scroll { id: id.into(), follow: false, children }
+/// Rows with pictures. The list is a sidebar at the left of a `split` in a window without margins.
+pub fn icon_list(
+    id: &str,
+    rows: impl IntoIterator<Item = (IconName, String)>,
+    selected_index: Option<usize>,
+) -> UiNode {
+    let (icons, items) = rows.into_iter().unzip();
+    UiNode::List { id: id.into(), items, icons, selected_index }
 }
 
-pub fn tabs(labels: &[&str], selected_index: usize, children: Vec<UiNode>) -> UiNode {
-    let labels = labels.iter().map(|label| label.to_string()).collect();
-    UiNode::Tabs { id: "tab".into(), labels, selected_index, children }
+pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
+    UiNode::Scroll { id: id.into(), follow: false, children }
 }
 
 pub fn text(content: impl Into<String>, style: TextStyle) -> UiNode {
@@ -54,15 +59,6 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
     let mut button = UiNode::button(id, label, ButtonKind::Normal);
     if let UiNode::Button { disabled, .. } = &mut button {
         *disabled = !enabled;
-    }
-    button
-}
-
-/// The button that Enter would press.
-pub fn main_button(id: &str, label: &str, enabled: bool) -> UiNode {
-    let mut button = button(id, label, enabled);
-    if let UiNode::Button { kind, .. } = &mut button {
-        *kind = ButtonKind::Primary;
     }
     button
 }

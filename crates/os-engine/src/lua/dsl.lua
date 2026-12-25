@@ -24,7 +24,8 @@
 --     cmd.read_file(path)                  -> file_read { path, content }
 --     cmd.write_file(path, content)        -> file_written { path }
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
---                                             name, is_dir and size
+--                                             name, is_dir, size and changed, a time such as
+--                                             "2026-12-25 19:30"
 --     cmd.delete(path)                     -> path_deleted { path }
 --     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
@@ -75,13 +76,16 @@ local texts, whole, size, position = list_of(text), check.whole(), check.whole(0
 local icons = {
   "folder", "file", "notes", "terminal", "globe", "gear",
   "trash", "computer", "agent", "info", "warning", "question", "calculator", "todo",
-  "clock", "plus", "up", "undo", "redo", "target", "stop", "close",
+  "clock", "plus", "up", "undo", "redo", "target", "stop", "close", "back", "forward", "reload",
+  "home", "star", "search", "save", "pencil", "check", "copy", "menu", "picture", "shapes",
+  "palette", "bell", "lock", "play", "pause", "sun", "moon",
 }
 
 -- Containers
 define_widget("Window", "window", { "title" }, { title = text }, {
   id = text, x = whole, y = whole, w = size, h = size, modal = flag, children = widgets,
-  flush = flag, -- no space around the content, for a page or a terminal
+  flush = flag, -- the content reaches the edges. A `Row` at the top is then a toolbar, a `Text`
+                -- at the bottom a status line, and a `List` at the left of a `SplitPane` a sidebar
 })
 define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
 define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
@@ -99,7 +103,7 @@ define_widget("Tabs", "tabs", { "id" }, { id = text, labels = texts },
 
 -- Content
 define_widget("Text", "text", { "content", "style" }, { content = text },
-  { style = one_of { "normal", "heading", "dim", "mono", "error" },
+  { style = one_of { "normal", "heading", "strong", "dim", "mono", "error" },
     align = one_of { "left", "right" } })
 define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
   { label = text })
@@ -113,7 +117,7 @@ define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, the
 
 -- Controls
 define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = text },
-  { style = one_of { "normal", "heading", "dim", "mono", "error" } }) -- words to click, in a Flow
+  { style = one_of { "normal", "heading", "strong", "dim", "mono", "error" } }) -- words to click, in a Flow
 define_widget("Button", "button", { "id", "label" }, { id = text },
   { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
       "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag },
@@ -141,9 +145,10 @@ define_widget("Radio", "radio", { "id", "options" }, { id = text, options = text
 define_widget("Select", "select", { "id", "options" }, { id = text, options = texts },
   { selected_index = position })
 define_widget("Menu", "menu", { "id", "label", "items" },
-  { id = text, label = text, items = texts }, {}) -- the item "-" is a dividing line
+  { id = text, label = text, items = texts },
+  { icons = list_of(one_of(icons)) }) -- the item "-" is a dividing line, and needs an icon too
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
-  { selected_index = position })
+  { icons = list_of(one_of(icons)), selected_index = position })
 define_widget("Table", "table", { "id", "headers", "rows" },
   { id = text, headers = texts, rows = list_of(texts) },
   { icons = list_of(one_of(icons)), selected_index = position })

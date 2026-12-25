@@ -3,7 +3,7 @@
 -- Each tab is a function that returns its widgets. The line at the bottom shows the last message,
 -- because everything a person does with a widget is a message to `update`.
 
-app = { id = "showcase", title = "Showcase", icon = "question", capabilities = {} }
+app = { id = "showcase", title = "Showcase", icon = "shapes", capabilities = {} }
 
 function init()
   return {
@@ -69,7 +69,7 @@ function view(m)
     buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
   }
   return Window("Showcase", {
-    w = 360, h = 330,
+    w = 600, h = 530,
     Row { -- a row that starts with a menu is a menu bar
       Menu { id = "menu", label = "File", items = { "New", "Open", "-", "Reset" } },
       Menu { id = "help", label = "Help", items = { "About" } },
@@ -83,7 +83,7 @@ end
 -- with the id `cancel`.
 function dialog()
   return Window("Showcase", {
-    w = 360, h = 330, modal = true,
+    w = 600, h = 530, modal = true,
     Text("Start again?", "heading"),
     Text("Everything that you changed in this window goes back to how it was."),
     Row {
@@ -186,7 +186,7 @@ function grids_page(m)
     Grid { cols = 4, gap = 4, buttons },
     Grid {
       cols = 2,
-      Preview { id = "theme:aurora", theme = "aurora", label = "Aurora", selected = true },
+      Preview { id = "theme:shadcn", theme = "shadcn", label = "shadcn", selected = true },
       Preview { id = "theme:win95", theme = "win95", label = "Windows 95" },
     },
   }
@@ -205,7 +205,8 @@ function pictures_page()
   local icons = {}
   for i, name in ipairs {
     "folder", "file", "notes", "terminal", "globe", "gear", "trash", "computer",
-    "agent", "info", "warning", "question", "calculator", "todo", "clock",
+    "agent", "info", "warning", "question", "calculator", "todo", "clock", "picture", "shapes",
+    "palette", "bell", "lock",
   } do
     icons[i] = Icon { id = "icon:" .. name, name = name, label = name }
   end

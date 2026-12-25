@@ -6,11 +6,13 @@
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use os_core::{ChangeKind, Command, OsError};
 use serde_json::{Value, json};
 
 use super::safe_write;
+use crate::lua::local_times;
 
 const TRASH: &str = ".trash";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
@@ -61,12 +63,23 @@ impl Workspace {
             let details = fs::metadata(entry.path()).or_else(|_| entry.metadata());
             let details = details.map_err(failed)?;
             let size = if details.is_dir() { 0 } else { details.len() };
-            entries.push((!details.is_dir(), name.to_lowercase(), name, size));
+            entries.push((
+                !details.is_dir(),
+                name.to_lowercase(),
+                name,
+                size,
+                changed_ms(&details),
+            ));
         }
         entries.sort();
+        let moments: Vec<u64> = entries.iter().map(|entry| entry.4).collect();
+        let times = local_times(&moments)?;
         let entries: Vec<Value> = entries
             .into_iter()
-            .map(|(is_file, _, name, size)| json!({ "name": name, "is_dir": !is_file, "size": size }))
+            .zip(times)
+            .map(|((is_file, _, name, size, _), changed)| {
+                json!({ "name": name, "is_dir": !is_file, "size": size, "changed": changed })
+            })
             .collect();
         Ok(json!({ "path": path, "entries": entries }))
     }
@@ -283,6 +296,12 @@ fn is_trash(name: &str) -> bool {
 
 fn file_error(action: &str, path: &dyn std::fmt::Display, error: io::Error) -> OsError {
     OsError::File(format!("can't {action} `{path}`: {error}"))
+}
+
+/// 0 on a disk that does not know.
+fn changed_ms(details: &fs::Metadata) -> u64 {
+    let changed = details.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok());
+    changed.map_or(0, |since| since.as_millis() as u64)
 }
 
 #[cfg(test)]

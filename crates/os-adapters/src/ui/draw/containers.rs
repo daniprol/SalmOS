@@ -1,137 +1,74 @@
-//! Widgets that hold other widgets. Their children are drawn afterwards, on top.
+//! The grounds of widgets that hold others. Their children are drawn afterwards, on top.
 
-use os_core::Theme;
-use os_core::theme::Bevel;
+use os_look::canvas::rect;
+use os_look::skin::Skin;
 
-use super::shapes::{field, is_flat, panel, raised, scroll_bar};
-use super::{ink, is_focused, smooth};
-use crate::ui::canvas::Canvas;
-use crate::ui::font::{LETTER, text_width};
-use crate::ui::layout::{Parts, Placed, Surface, tab_height};
-use crate::ui::rect::{FineRect, Rect, centered};
-use crate::ui::themes::is_smooth;
-use crate::ui::view_state::ViewState;
+use super::Painter;
+use crate::ui::layout::{Parts, Placed, ScrollArea, Surface};
+use crate::ui::rect::Rect;
 
-/// A `Row` that is a menu bar. Other rows have nothing to draw.
-pub fn menu_bar(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
-    if placed.parts != Parts::MenuBar {
-        return;
-    }
-    let colors = &theme.colors;
-    let Rect { x, w, .. } = placed.rect;
-    let line = match theme.bevel {
-        _ if is_smooth(theme) => colors.frame,
-        Bevel::Thick => colors.shadow,
-        Bevel::Drop => colors.menu,
-        Bevel::Flat | Bevel::Boxed => colors.frame,
-    };
-    if !is_smooth(theme) {
-        canvas.rect(placed.rect, colors.menu);
-    } else if colors.menu != colors.face {
-        // Up to the thin frame.
-        let inset = canvas.hair(f32::from(theme.border)) - f32::from(theme.border);
-        let ground =
-            FineRect { x: x as f32 + inset, w: w as f32 - inset * 2.0, ..placed.rect.into() };
-        canvas.rect(ground, colors.menu);
-    }
-    canvas.rule(Rect::new(x, placed.rect.bottom() - 1, w, 1), line);
-}
-
-pub fn split_pane(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
-    let Parts::Divider(line) = placed.parts else { return };
-    canvas.rule(line, if is_flat(theme) { theme.colors.frame } else { theme.colors.shadow });
-}
-
-pub fn scroll(canvas: &mut Canvas, theme: &Theme, placed: &Placed) {
-    let Parts::Scroll(area) = &placed.parts else { return };
-    if placed.surface != Surface::Page {
-        field(canvas, theme, placed.rect);
-    }
-    if area.bar.w > 0 {
-        scroll_bar(canvas, theme, area);
-    }
-}
-
-pub fn group(canvas: &mut Canvas, theme: &Theme, placed: &Placed, label: &str) {
-    let colors = &theme.colors;
-    if is_smooth(theme) {
-        let on_field = placed.surface == Surface::Field;
-        let ink = if on_field { colors.field_text } else { colors.dim };
-        return smooth::group(canvas, theme, placed, label, ink);
-    }
-    let Rect { x, y, w, h } = placed.rect;
-    let (top, frame_h) = (y + 4, h - 5);
-    if is_flat(theme) {
-        canvas.edge(Rect::new(x, top, w, frame_h), colors.frame, colors.frame);
-    } else {
-        // Two lines, one pixel apart, look like a groove.
-        canvas.edge(Rect::new(x + 1, top + 1, w - 1, frame_h), colors.hilite, colors.hilite);
-        canvas.edge(Rect::new(x, top, w - 1, frame_h), colors.shadow, colors.shadow);
-        canvas.rect(Rect::new(x + w - 1, top, 1, frame_h + 1), colors.hilite);
-    }
-    let ground = if placed.surface == Surface::Field { colors.field } else { colors.face };
-    let face = theme.control_font.into();
-    canvas.rect(Rect::new(x + 6, y, text_width(face, label) + 5, 9), ground);
-    canvas.text(x + 9, y, label, face, ink(theme, placed.surface));
-}
-
-pub fn tabs(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    view: &ViewState,
-    placed: &Placed,
-    labels: &[String],
-    selected: usize,
-) {
-    if is_smooth(theme) {
-        return smooth::tabs(canvas, theme, view, placed, labels, selected);
-    }
-    let Parts::Options(boxes) = &placed.parts else { return };
-    let tab_h = tab_height(theme);
-    let edge = if is_flat(theme) { 1 } else { 2 };
-    let Rect { x, y, w, h } = placed.rect;
-    panel(canvas, theme, Rect::new(x, y + tab_h - edge, w, h - tab_h + edge));
-
-    let clip = canvas.clip();
-    for (index, (tab, label)) in boxes.iter().zip(labels).enumerate() {
-        let on = index == selected;
-        tab_shape(canvas, theme, *tab, on, edge);
-        let colors = &theme.colors;
-        let (color, lower) = match (theme.bevel, on) {
-            (Bevel::Drop, true) => (colors.select_text, 0),
-            (Bevel::Drop, false) => (colors.button_text, 0),
-            (_, true) => (colors.text, 0),
-            (_, false) => (colors.button_text, 1),
-        };
-        let text_y = y + centered(tab_h, LETTER) + lower;
-        canvas.text(tab.x + 6, text_y, label, theme.control_font.into(), color);
-        if on && is_focused(view, placed) {
-            canvas.dotted(Rect::new(tab.x + 3, y + 2, tab.w - 6, tab_h - 4), color);
+impl Painter<'_> {
+    pub(super) fn split_pane(&mut self, placed: &Placed, parts: &Parts) {
+        match parts {
+            Parts::Side(side) => self.ui.side((*side).into()),
+            Parts::Divider(line) => {
+                self.ui.stand(line.x as f32, placed.rect.y as f32, placed.rect.h as f32);
+            }
+            _ => {}
         }
-        canvas.set_clip(clip);
     }
-}
 
-/// The selected tab is higher and open at the bottom, so that it joins its page.
-fn tab_shape(canvas: &mut Canvas, theme: &Theme, tab: Rect, on: bool, edge: i32) {
-    let colors = &theme.colors;
-    let lower = if on { 0 } else { 2 };
-    let shape = Rect::new(tab.x, tab.y + lower, tab.w, tab.h - lower);
-    if theme.bevel == Bevel::Drop {
-        let fill = if on { colors.select } else { colors.button };
-        canvas.rect(Rect { h: shape.h - 1, ..shape }, fill);
-        return;
+    pub(super) fn tabs(&mut self, placed: &Placed, boxes: &[Rect], labels: &[String], on: usize) {
+        let boxes: Vec<_> = boxes.iter().map(|tab| (*tab).into()).collect();
+        self.ui.tabs(placed.rect.into(), &boxes, labels, on);
+        if self.is_focused(placed)
+            && let Some(tab) = boxes.get(on)
+        {
+            self.ui.focus(*tab, self.ui.t.tab.normal.radius[0]);
+        }
     }
-    let clip = canvas.clip();
-    let shown = Rect { h: if on { shape.h } else { shape.h - edge }, ..shape };
-    canvas.set_clip(shown.intersect(clip));
-    let fill = if on { colors.face } else { colors.button };
-    let radius = i32::from(theme.radius).min(2);
-    raised(canvas, theme, Rect { h: shape.h + 6, ..shape }, fill, false, radius);
-    canvas.set_clip(clip);
-    if on {
-        let line = if theme.bevel == Bevel::Flat { i32::from(theme.line) } else { 1 };
-        let opening = Rect::new(tab.x + line, tab.bottom() - edge, tab.w - line * 2, edge);
-        canvas.rect(opening, colors.face);
+
+    pub(super) fn scroll(&mut self, placed: &Placed, area: &ScrollArea) {
+        if placed.surface == Surface::Face {
+            self.ui.c.skin(placed.rect.into(), &self.ui.t.list);
+        }
+        if area.max > 0 {
+            self.scrollbar(area);
+        }
+    }
+
+    /// The line at the bottom of a window.
+    pub(super) fn status(&mut self, placed: &Placed, content: &str) {
+        let theme = self.ui.t;
+        self.ui.status(placed.rect.into());
+        let Rect { x, y, w, h } = placed.rect;
+        let (margin, font, ink) = if theme.is_classic() {
+            (8, theme.body, theme.text)
+        } else {
+            (12, theme.small, theme.dim)
+        };
+        let room = rect((x + margin) as f32, y as f32, (w - margin * 2) as f32, h as f32);
+        self.ui.c.label_cut(room, content, font, ink, 0.0);
+    }
+
+    /// Missing pixels stay empty and extra ones are ignored.
+    pub(super) fn bitmap(&mut self, frame: Rect, width: u32, pixels: &[u32]) {
+        let line = Skin { shadows: Vec::new(), radius: [0.0; 4], ..self.ui.t.list.clone() };
+        self.ui.c.skin(frame.into(), &line);
+        let inside = frame.inset(1);
+        let (w, h) = (width.min(inside.w as u32), inside.h as u32);
+        if w == 0 || h == 0 {
+            return;
+        }
+        let mut rgba = vec![0; (w * h * 4) as usize];
+        for (row, target) in
+            pixels.chunks(width as usize).zip(rgba.chunks_exact_mut(w as usize * 4))
+        {
+            for (pixel, bytes) in row.iter().zip(target.as_chunks_mut::<4>().0) {
+                let [_, red, green, blue] = pixel.to_be_bytes();
+                bytes.copy_from_slice(&[red, green, blue, 255]);
+            }
+        }
+        self.ui.c.picture(inside.into(), w as u16, h as u16, &rgba, false);
     }
 }

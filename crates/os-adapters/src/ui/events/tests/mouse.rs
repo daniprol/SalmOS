@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::events::windows::TITLE_LEFT;
 use crate::ui::layout::Parts;
 use crate::ui::view_state::{Caret, WINDOW_BODY};
 
@@ -30,7 +31,7 @@ fn title_buttons_close_minimize_and_zoom() {
     });
     let mut sent = Vec::new();
     for button in buttons {
-        sent.extend(person.clicks_at(button.target.x + 3, button.target.y + 3));
+        sent.extend(person.clicks_at(button.1.x + 3, button.1.y + 3));
     }
     assert_sent(&sent, &["notes os.close {}", "notes os.zoom {}", "notes os.minimize {}"]);
 }
@@ -43,14 +44,14 @@ fn dragging_a_title_bar_sends_one_move_at_the_end() {
     assert_eq!(person.view().dragging, None, "a shaky click is not a drag");
     person.moves(300, 70);
     person.moves(320, 80);
-    assert_eq!(person.rect("notes", "save").w, 42);
-    let dragged = Some(("notes".to_string(), Rect::new(280, 70, 240, 260)));
+    assert_eq!(person.rect("notes", "save").w, 75, "the content is not laid out again");
+    let dragged = Some(("notes".to_string(), Rect::new(280, 70, 240, 340)));
     assert_eq!(person.view().dragging, dragged);
     assert_sent(&person.releases_mouse(320, 80), &[r#"notes os.move {"x":280,"y":70}"#]);
 
     // Until the desktop agrees, the window does not jump back.
     assert_eq!(person.view().dragging, dragged);
-    person.desktop.windows[1] = window("notes", [280, 70, 240, 260], json!([]));
+    person.desktop.windows[1] = window("notes", [280, 70, 240, 340], json!([]));
     assert_eq!(person.view().dragging, None);
 }
 
@@ -69,11 +70,11 @@ fn a_window_stays_on_the_screen_and_is_never_tiny() {
     let mut person = notes_and_files();
     let up = person.drags((340, 50), (340, -50));
     assert_sent(&up, &[r#"notes os.move {"x":300,"y":0}"#]);
-    person.drags((340, 10), (340, 390));
-    assert_eq!(person.rect("notes", WINDOW_BODY).y, 376 - 16);
+    person.drags((340, 10), (340, 430));
+    assert_eq!(person.rect("notes", WINDOW_BODY).y, 412 - TITLE_LEFT);
     let mut person = notes_and_files();
-    let corner = person.drags((537, 297), (310, 330));
-    assert_sent(&corner, &[r#"notes os.resize {"h":293,"w":120}"#]);
+    let corner = person.drags((537, 377), (310, 410));
+    assert_sent(&corner, &[r#"notes os.resize {"h":373,"w":200}"#]);
 }
 
 #[test]
@@ -102,7 +103,7 @@ fn a_list_picks_with_one_click_and_opens_with_two() {
     let mut person = notes_and_files();
     person.desktop.focused = Some("files".into());
     let at = person.rect("files", "files");
-    let (x, y) = (at.x + 10, at.y + 4 + 11);
+    let (x, y) = (at.x + 10, at.y + 2 + 18 + 4);
     assert_sent(&person.clicks_at(x, y), &[r#"files files {"index":1}"#]);
     assert_sent(&person.clicks_at(x, y), &[r#"files files {"index":1,"open":true}"#]);
 }
@@ -142,7 +143,6 @@ fn a_menu_works_with_press_drag_and_release_and_slides_to_the_next() {
     let (x, y) = person.popup_item(1);
     person.moves(x, y);
     assert_eq!(person.view().popup_item, Some(1));
-    assert!(person.see(|_, _, layout| layout.popup.as_ref().unwrap().is_pointed));
     assert_sent(&person.releases_mouse(x, y), &[r#"os_bar theme {"index":1}"#]);
 
     person.clicks("", "theme");
@@ -155,7 +155,7 @@ fn a_select_opens_and_picks() {
     let mut person = notes_and_files();
     person.clicks("notes", "size");
     let at = person.rect("notes", "size");
-    let sent = person.clicks_at(at.x + 5, at.bottom() + 3 + 13 + 4);
+    let sent = person.clicks_at(at.x + 5, at.bottom() + 4 + 20 + 4);
     assert_sent(&sent, &[r#"notes size {"index":1}"#]);
 }
 

@@ -164,7 +164,8 @@ fn the_mouse_moves_the_caret_in_the_typed_line_and_typing_replaces_what_it_selec
     person.clicks_at(place.0, place.1);
     assert_sent(&person.types("b"), &[r#"term line {"value":"make ball"}"#]);
     let end = person.place_of("ke b");
-    person.drags((end.0 - 30, end.1), (end.0, end.1));
+    let start = person.place_of(" $ ma");
+    person.drags(start, end);
     assert_eq!(person.sees_selected(), " $ ma", "the prompt can only be copied");
 
     let from = person.place_of("ball");
@@ -207,7 +208,8 @@ fn the_output_follows_its_end_until_the_person_reads_above() {
     assert_eq!(first(&mut person), above, "nobody pulls them down");
     let (x, y) = person.middle_of("term", "line");
     person.moves(x, y);
-    person.does(Input::Wheel { dy: -44 });
+    let row = person.sees_terminal(|part| part.line_h);
+    person.does(Input::Wheel { dy: -4 * row });
     assert_eq!(first(&mut person), above - 4);
     let sent = person.types("l");
     assert_eq!(last(&mut person), 0, "typing shows the line");

@@ -1,0 +1,179 @@
+//! Buttons, icons and the other small things that a person clicks.
+
+use os_core::{ButtonKind, IconName, UiNode};
+use os_look::canvas::rect;
+use os_look::skin::{BLACK, Fill};
+use os_look::theme::{Family, State};
+use os_look::widgets::Kind;
+
+use super::Painter;
+use crate::ui::icons::{app_picture, sign};
+use crate::ui::layout::preview::preview_parts;
+use crate::ui::layout::{Placed, SliderPart, Surface};
+use crate::ui::rect::Rect;
+
+impl Painter<'_> {
+    pub(super) fn button(&mut self, placed: &Placed) {
+        let UiNode::Button { id, label, kind, disabled, icon, active, .. } = &*placed.node else {
+            return;
+        };
+        if *kind == ButtonKind::Quiet && !self.view.is_near(placed.window, id) {
+            return;
+        }
+        let theme = self.ui.t;
+        let rect = placed.rect.into();
+        let state = self.state(placed, *disabled, *active);
+        let icon = icon.map(sign);
+        let look = match kind {
+            ButtonKind::Normal => Kind::Normal,
+            ButtonKind::Primary => Kind::Primary,
+            ButtonKind::Ghost => Kind::Ghost,
+            ButtonKind::Fix => Kind::Fix,
+            ButtonKind::Plain | ButtonKind::Quiet => Kind::Plain,
+            ButtonKind::Accent => Kind::Accent,
+        };
+        let mut radius =
+            if look == Kind::Primary { &theme.primary } else { &theme.button }.normal.radius[0];
+        match (kind, icon) {
+            (ButtonKind::Ghost, _) => return self.suggestion(placed, label, state),
+            (ButtonKind::Fix, _) => self.ui.button(rect, label, Some("sparkles"), look, state),
+            // Among the keys of a calculator it is a key too.
+            (_, Some(icon)) if label.is_empty() && rect.w < theme.tool_size() * 1.3 => {
+                radius = theme.tool.normal.radius[0];
+                self.ui.tool(rect, icon, state);
+            }
+            (ButtonKind::Normal | ButtonKind::Primary | ButtonKind::Accent, None)
+                if label.chars().count() == 1 =>
+            {
+                self.ui.key_cap(rect, label, look, state);
+            }
+            _ => self.ui.button(rect, label, icon, look, state),
+        }
+        if self.is_focused(placed) {
+            self.ui.focus(rect, radius);
+        }
+    }
+
+    /// What the agent would do next. The key `Tab` accepts it.
+    fn suggestion(&mut self, placed: &Placed, label: &str, state: State) {
+        let theme = self.ui.t;
+        let all = placed.rect;
+        self.ui.button(all.into(), "", None, Kind::Ghost, state);
+        let (key_w, key_h) = (theme.key_w("Tab"), theme.key_h());
+        let icon = rect((all.x + 10) as f32, all.y as f32, 16.0, all.h as f32);
+        self.ui.icon("sparkles", icon, theme.agent);
+        let word = rect(
+            (all.x + 32) as f32,
+            all.y as f32,
+            (all.w - 32) as f32 - key_w - 16.0,
+            all.h as f32,
+        );
+        self.ui.c.label_cut(word, label, theme.control, theme.agent, 0.0);
+        let y = all.y as f32 + ((all.h as f32 - key_h) / 2.0).round();
+        self.ui.key(rect(all.right() as f32 - key_w - 8.0, y, key_w, key_h), "Tab");
+    }
+
+    pub(super) fn checkbox(&mut self, placed: &Placed, label: &str, checked: bool) {
+        let done = matches!(&*placed.node, UiNode::Checkbox { done_style: true, .. });
+        self.ui.checkbox(placed.rect.into(), label, checked, done);
+        if self.is_focused(placed) {
+            self.mark_focus(self.check_of(placed.rect), self.ui.t.check_box.normal.radius[0]);
+        }
+    }
+
+    pub(super) fn radio(
+        &mut self,
+        placed: &Placed,
+        boxes: &[Rect],
+        options: &[String],
+        selected: usize,
+    ) {
+        for (index, (option, label)) in boxes.iter().zip(options).enumerate() {
+            self.ui.radio((*option).into(), label, index == selected);
+            if index == selected && self.is_focused(placed) {
+                self.mark_focus(self.check_of(*option), self.ui.t.check / 2.0);
+            }
+        }
+    }
+
+    /// The box of a checkbox or an option, without its label.
+    fn check_of(&self, all: Rect) -> os_look::Rect {
+        let size = self.ui.t.check;
+        rect(all.x as f32, (all.y as f32 + (all.h as f32 - size) / 2.0).round(), size, size)
+    }
+
+    /// Dots go inside of a box, so a small one needs them around it.
+    fn mark_focus(&mut self, check: os_look::Rect, radius: f32) {
+        let is_dotted = matches!(self.ui.t.family, Family::Win95 | Family::Xp);
+        self.ui.focus(if is_dotted { check.grow(6.0) } else { check }, radius);
+    }
+
+    pub(super) fn slider(&mut self, placed: &Placed, part: &SliderPart) {
+        self.ui.slider(placed.rect.into(), part.share);
+        if self.is_focused(placed) {
+            let thumb = part.thumb.inset(1);
+            self.ui.focus(thumb.into(), thumb.h as f32 / 2.0);
+        }
+    }
+
+    pub(super) fn select(&mut self, placed: &Placed, chosen: &str) {
+        self.ui.select(placed.rect.into(), chosen, self.is_open(placed));
+        if self.is_focused(placed) && !self.is_open(placed) {
+            self.ui.focus(placed.rect.into(), self.ui.t.button.normal.radius[0]);
+        }
+    }
+
+    /// A menu of an app, in the row below its title.
+    pub(super) fn menu(&mut self, placed: &Placed, label: &str) {
+        let theme = self.ui.t;
+        let ground = placed.rect.inset(1).into();
+        let mut ink = self.ink(placed);
+        if self.is_open(placed) {
+            self.ui.c.skin(ground, &theme.menu_on);
+            ink = theme.menu_on.ink;
+        } else if self.is_hovered(placed) {
+            self.ui.c.skin(ground, &theme.hover);
+        }
+        self.ui.c.label(placed.rect.into(), label, theme.body, ink, 0.5);
+    }
+
+    pub(super) fn icon(&mut self, placed: &Placed, name: IconName, label: &str) {
+        let picture = app_picture(name);
+        if placed.surface == Surface::Desktop || !label.is_empty() {
+            let chosen = self.is_focused(placed);
+            return self.ui.desk_icon(placed.rect.into(), picture, label, chosen);
+        }
+        let size = placed.rect.w.min(placed.rect.h) as f32;
+        let (x, y) = (placed.rect.x as f32, placed.rect.y as f32);
+        os_look::icons::picture(self.ui.c, self.ui.t, picture, x, y, size);
+    }
+
+    /// A theme, as a small desktop with its name below.
+    pub(super) fn preview(&mut self, placed: &Placed, id: &str, label: &str, selected: bool) {
+        let theme = self.ui.t;
+        let (picture, name) = preview_parts(placed.rect);
+        let radius = theme.window.radius[2].min(8.0);
+        let radii = [radius; 4];
+        if let Some(pixels) = self.previews.get(&(id.to_string(), picture.w)) {
+            self.ui.c.clip(picture.into(), radii);
+            self.ui.c.stamp(picture.into(), pixels, false);
+            self.ui.c.unclip();
+        }
+        let around = |by: i32| os_look::Rect::from(picture.inset(-by));
+        let outer = if radius > 0.0 { [radius + 3.0; 4] } else { [0.0; 4] };
+        if selected {
+            self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent));
+        } else if self.is_hovered(placed) || self.is_focused(placed) {
+            self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent.a(45)));
+        }
+        self.ui.c.ring(around(0), radii, 1.0, &Fill::Solid(BLACK.a(25)));
+        let font = if selected { theme.strong } else { theme.body };
+        self.ui.c.label_cut(name.into(), label, font, theme.text, 0.5);
+    }
+}
+
+/// How much is done, from 0 to 1. Numbers that make no sense count as nothing.
+pub fn progress_share(value: f32, max: f32) -> f32 {
+    let share = value / max;
+    if share.is_finite() { share.clamp(0.0, 1.0) } else { 0.0 }
+}

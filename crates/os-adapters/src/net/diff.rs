@@ -272,7 +272,12 @@ mod tests {
                 style: TextStyle::Normal,
             };
             let items = (0..40).map(|n| format!("Note number {n}")).collect();
-            let list = UiNode::List { id: "open".into(), items, selected_index: Some(0) };
+            let list = UiNode::List {
+                id: "open".into(),
+                items,
+                icons: Vec::new(),
+                selected_index: Some(0),
+            };
             let window = UiNode::Window {
                 id: "notes".into(),
                 title: "Notes".into(),

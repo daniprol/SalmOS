@@ -1,85 +1,84 @@
-//! The words of a `Flow`: texts and links that are on more than one line.
+//! Texts and links.
 
-use os_core::theme::Color;
-use os_core::{TextStyle, Theme};
+use std::ops::Range;
 
-use super::smooth::focus_ring;
-use super::{ink, is_focused, is_hovered};
-use crate::ui::canvas::Canvas;
-use crate::ui::layout::{Fragment, Parts, Placed, Surface, text_look};
-use crate::ui::rect::Rect;
-use crate::ui::themes::{MIN_CONTRAST, contrast, is_smooth};
-use crate::ui::view_state::ViewState;
+use os_core::{TextAlign, TextStyle};
+use os_look::canvas::rect;
+use os_look::skin::Rgba;
 
-pub fn text(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    placed: &Placed,
-    pieces: &[Fragment],
-    content: &str,
-    style: TextStyle,
-) {
-    let is_dim = style == TextStyle::Dim && placed.surface == Surface::Face;
-    let color = if is_dim { theme.colors.dim } else { ink(theme, placed.surface) };
-    write(canvas, theme, pieces, content, style, color);
-}
+use super::Painter;
+use crate::ui::layout::{Fragment, Placed, line_height, text_font, text_margin};
 
-/// Links are underlined, so that they can be told apart without colors too.
-pub fn link(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    view: &ViewState,
-    placed: &Placed,
-    label: &str,
-    style: TextStyle,
-) {
-    let Parts::Fragments(pieces) = &placed.parts else { return };
-    let color = link_color(theme, placed.surface);
-    write(canvas, theme, pieces, label, style, color);
-    let (_, scale) = text_look(theme, style);
-    for Fragment { rect, .. } in pieces {
-        let line = Rect::new(rect.x, rect.y + 9 * scale, rect.w, 1);
-        if is_hovered(view, placed) {
-            canvas.rect(line, color);
-        } else {
-            canvas.rule(line, color);
+impl Painter<'_> {
+    pub(super) fn text(
+        &mut self,
+        placed: &Placed,
+        lines: &[Range<usize>],
+        content: &str,
+        style: TextStyle,
+        align: TextAlign,
+    ) {
+        let theme = self.ui.t;
+        let (font, line_h) = (text_font(theme, style), line_height(theme, style) as f32);
+        let ink = match style {
+            TextStyle::Error => self.ui.problem(placed.rect.into()),
+            TextStyle::Dim => self.dim_ink(placed),
+            _ => self.ink(placed),
+        };
+        let (aside, above) = text_margin(style);
+        let (x, y) = ((placed.rect.x + aside) as f32, (placed.rect.y + above) as f32);
+        let w = (placed.rect.w - aside * 2) as f32;
+        let align = if align == TextAlign::Right { 1.0 } else { 0.0 };
+        for (line, row) in lines.iter().zip(0..) {
+            let y = y + row as f32 * line_h;
+            // Long texts scroll, and most of their lines don't show.
+            if y + line_h < placed.clip.y as f32 {
+                continue;
+            }
+            if y > placed.clip.bottom() as f32 {
+                break;
+            }
+            self.ui.c.label(rect(x, y, w, line_h), &content[line.clone()], font, ink, align);
         }
-        if is_focused(view, placed) {
-            let around = Rect::new(rect.x - 2, rect.y - 2, rect.w + 4, 9 * scale + 4);
-            if is_smooth(theme) {
-                focus_ring(canvas, theme, around, 3.0);
-            } else {
-                canvas.dotted(around, color);
+    }
+
+    /// A text that goes on in the next line of a `Flow`.
+    pub(super) fn fragments(
+        &mut self,
+        placed: &Placed,
+        pieces: &[Fragment],
+        content: &str,
+        style: TextStyle,
+    ) {
+        let is_dim = style == TextStyle::Dim;
+        let ink = if is_dim { self.dim_ink(placed) } else { self.ink(placed) };
+        self.write(pieces, content, style, ink);
+    }
+
+    /// Links are underlined, so that they can be told apart without colors too.
+    pub(super) fn link(
+        &mut self,
+        placed: &Placed,
+        pieces: &[Fragment],
+        label: &str,
+        style: TextStyle,
+    ) {
+        let link = self.ui.t.link;
+        self.write(pieces, label, style, link);
+        let line = if self.is_hovered(placed) { link } else { link.a(45) };
+        for Fragment { rect: piece, .. } in pieces {
+            let below = (piece.y + piece.h - 3) as f32;
+            self.ui.c.rect(rect(piece.x as f32, below, piece.w as f32, 1.0), line);
+            if self.is_focused(placed) {
+                self.ui.focus(piece.inset(-1).into(), 3.0);
             }
         }
     }
-}
 
-fn write(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    pieces: &[Fragment],
-    text: &str,
-    style: TextStyle,
-    color: Color,
-) {
-    let (face, scale) = text_look(theme, style);
-    let clip = canvas.clip();
-    let shown = pieces.iter().filter(|it| it.rect.y < clip.bottom() && it.rect.bottom() > clip.y);
-    for Fragment { rect, range } in shown {
-        canvas.scaled_text(rect.x, rect.y, &text[range.clone()], face, color, scale);
+    fn write(&mut self, pieces: &[Fragment], text: &str, style: TextStyle, ink: Rgba) {
+        let font = text_font(self.ui.t, style);
+        for Fragment { rect, range } in pieces {
+            self.ui.c.label((*rect).into(), &text[range.clone()], font, ink, 0.0);
+        }
     }
-}
-
-/// The color of a selection, where that can be read as text.
-fn link_color(theme: &Theme, surface: Surface) -> Color {
-    let colors = &theme.colors;
-    let ground = match surface {
-        Surface::Desktop => colors.desktop,
-        Surface::Face | Surface::Page => colors.face,
-        Surface::MenuBar => colors.menu,
-        Surface::Field => colors.field,
-    };
-    let is_readable = contrast(colors.select, ground) >= MIN_CONTRAST;
-    if is_readable { colors.select } else { ink(theme, surface) }
 }

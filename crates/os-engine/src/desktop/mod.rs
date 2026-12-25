@@ -28,6 +28,7 @@
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents.
 
+mod room;
 mod screen;
 mod session;
 mod stand_in;
@@ -54,7 +55,7 @@ pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
 
-const DEFAULT_THEME: &str = "aurora";
+const DEFAULT_THEME: &str = "shadcn";
 
 impl Runtime {
     /// Tells the OS which part of the screen is for windows, in logical pixels: all of it but the

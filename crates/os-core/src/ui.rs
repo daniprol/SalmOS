@@ -66,7 +66,7 @@ pub enum UiNode {
         #[serde(default)]
         children: Vec<UiNode>,
     },
-    /// A frame with a label.
+    /// A frame with a label. Without a label it is a box, such as a display.
     Group {
         label: String,
         #[serde(default)]
@@ -225,10 +225,16 @@ pub enum UiNode {
         label: String,
         /// The item `"-"` is a dividing line.
         items: Vec<String>,
+        /// One per item, also for the lines, or none at all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        icons: Vec<IconName>,
     },
     List {
         id: String,
         items: Vec<String>,
+        /// One per item, or none at all.
+        #[serde(default)]
+        icons: Vec<IconName>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
     },
@@ -267,6 +273,8 @@ pub enum TextStyle {
     #[default]
     Normal,
     Heading,
+    /// For the most important words among others.
+    Strong,
     Dim,
     Mono,
     Error,
@@ -342,6 +350,26 @@ pub enum IconName {
     Target,
     Stop,
     Close,
+    Back,
+    Forward,
+    Reload,
+    Home,
+    Star,
+    Search,
+    Save,
+    Pencil,
+    Check,
+    Copy,
+    Menu,
+    Picture,
+    Shapes,
+    Palette,
+    Bell,
+    Lock,
+    Play,
+    Pause,
+    Sun,
+    Moon,
 }
 
 fn one() -> u16 {

@@ -1,8 +1,8 @@
 //! What is under the mouse. It looks only at the boxes from the layout, so it always agrees
 //! with what is drawn.
 
-use os_core::theme::WindowAction;
 use os_core::{ButtonKind, UiNode};
+use os_look::widgets::Act;
 
 use super::agent_box::ANSWER;
 use super::layout::{ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
@@ -19,7 +19,7 @@ pub enum Hit {
     },
     TitleButton {
         window: String,
-        action: WindowAction,
+        action: Act,
     },
     TitleBar {
         window: String,
@@ -103,10 +103,10 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
     if !part.contains(x, y) && !part.grip.contains(x, y) {
         return Some(Hit::Blocked);
     }
-    if let Some(button) = part.buttons.iter().find(|button| button.target.contains(x, y)) {
-        return Some(Hit::TitleButton { window, action: button.action });
+    if let Some((action, _)) = part.buttons.iter().find(|(_, target)| target.contains(x, y)) {
+        return Some(Hit::TitleButton { window, action: *action });
     }
-    if part.title_bar.contains(x, y) || part.tab.is_some_and(|tab| tab.contains(x, y)) {
+    if part.title_bar.contains(x, y) {
         return Some(Hit::TitleBar { window });
     }
     if part.grip.contains(x, y) {
@@ -195,6 +195,9 @@ fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l 
     }
     if layout.bar.first().is_some_and(|bar| bar.rect.contains(x, y)) {
         return Some(&layout.bar);
+    }
+    if layout.dock.first().is_some_and(|dock| dock.rect.contains(x, y)) {
+        return Some(&layout.dock);
     }
     if layout.suggestion.first().is_some_and(|it| it.rect.contains(x, y)) {
         return Some(&layout.suggestion);

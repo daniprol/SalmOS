@@ -1,112 +1,69 @@
 //! The agent box: its ground, and the chips that say what a request is about.
 
-use os_core::theme::{Bevel, SoftShadow};
-use os_core::{ButtonKind, IconName, Theme, UiNode};
+use os_core::{ButtonKind, UiNode};
+use os_look::canvas::rect;
+use os_look::icons;
+use os_look::widgets::SMALL_ICON;
 
-use super::buttons::key_cap;
-use super::is_hovered;
-use super::shapes::{field, field_outline, raised, scroll_bar};
-use super::smooth::input_glow;
-use crate::ui::canvas::Canvas;
-use crate::ui::canvas::color::Fill;
-use crate::ui::font::{LETTER, shorten};
-use crate::ui::icons::{ICON_SIZE, TOOL_SIZE};
-use crate::ui::layout::{Parts, Placed};
-use crate::ui::rect::{Rect, centered};
-use crate::ui::themes::is_smooth;
-use crate::ui::view_state::ViewState;
+use super::Painter;
+use crate::ui::icons::app_picture;
+use crate::ui::layout::{BoxPart, Placed};
+use crate::ui::rect::Rect;
 
-/// The least opacity of the shadow, because the box is above everything.
-const SHADOW: u8 = 26;
-
-pub fn ground(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed) {
-    let Parts::AgentBox(part) = &placed.parts else { return };
-    let (colors, rect) = (&theme.colors, placed.rect);
-    if is_smooth(theme) {
-        let radius = i32::from(theme.window_radius.min(14));
-        let opacity = theme.soft_shadow.opacity.max(SHADOW);
-        let shadow = SoftShadow { opacity, ..theme.soft_shadow };
-        canvas.soft_shadow(rect, radius, colors.dark, shadow);
-        if theme.bevel == Bevel::Drop {
-            canvas.round(Rect { x: rect.x + 4, y: rect.y + 4, ..rect }, radius, colors.dark);
+impl Painter<'_> {
+    pub(super) fn agent_box(&mut self, placed: &Placed, part: &BoxPart) {
+        let theme = self.ui.t;
+        self.ui.c.skin(placed.rect.into(), &theme.agent_box);
+        for (spark, failed) in &part.sparks {
+            let (icon, ink) =
+                if *failed { ("triangle-alert", theme.warn) } else { ("sparkles", theme.agent) };
+            self.ui.icon(icon, (*spark).into(), ink);
         }
-        canvas.fill_round(rect, radius as f32, Fill::solid(colors.face));
-        let width = canvas.hair(f32::from(theme.line).max(1.6));
-        canvas.ring(rect, radius as f32, width, colors.agent, 1.0);
-    } else {
-        if matches!(theme.bevel, Bevel::Flat | Bevel::Drop) {
-            canvas.rect(Rect { x: rect.x + 3, y: rect.y + 3, ..rect }, colors.dark);
-            canvas.rect(rect, colors.frame);
-            canvas.rect(rect.inset(1), colors.face);
-        } else {
-            raised(canvas, theme, rect, colors.face, false, 0);
+        if let Some(line) = part.line {
+            self.ui.rule(line.x as f32, line.y as f32, line.w as f32);
         }
-        canvas.edge(rect.inset(2), colors.agent, colors.agent);
-    }
-    for (x, y, failed) in &part.sparks {
-        let color = if *failed { colors.warn } else { colors.agent };
-        canvas.spark(*x as f32, *y as f32, color);
-    }
-    if let Some(line) = part.line {
-        canvas.rule(line, colors.frame);
-    }
-    if let Some(scroll) = &part.scroll {
-        scroll_bar(canvas, theme, scroll);
-    }
-    let Some((input, key)) = part.input else { return };
-    let has_keyboard = view.is_asking();
-    if has_keyboard && is_smooth(theme) {
-        input_glow(canvas, theme, input);
-    }
-    field(canvas, theme, input);
-    if has_keyboard && is_smooth(theme) {
-        field_outline(canvas, theme, input, colors.agent);
-    }
-    canvas.spark((input.x + 7) as f32, (key.y + 3) as f32, colors.agent);
-    let text_y = key.y + centered(key.h, LETTER);
-    key_cap(canvas, theme, key, "Enter", if is_smooth(theme) { 3 } else { 2 }, text_y);
-}
-
-/// The window or the widget that a request is about. A click on it drops it.
-pub fn chip(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed) {
-    let UiNode::Button { label, icon, kind, .. } = &*placed.node else { return };
-    let (colors, rect) = (&theme.colors, placed.rect);
-    let is_everything = *kind == ButtonKind::Plain;
-    let tone = if is_everything { colors.dim } else { colors.agent };
-    if is_smooth(theme) {
-        let radius = f32::from(theme.radius.min(7));
-        let alpha = if is_hovered(view, placed) { 0.2 } else { 0.12 };
-        canvas.fill_round(rect, radius, Fill { alpha, ..Fill::solid(tone) });
-        if theme.line > 1 {
-            canvas.ring(rect, radius, canvas.hair(1.0), colors.frame, 1.0);
+        if let Some(scroll) = &part.scroll {
+            self.scrollbar(scroll);
         }
-    } else {
-        canvas.edge(rect, colors.dim, colors.dim);
+        if let Some((input, key)) = part.input {
+            self.ui.field(input.into(), self.view.is_asking());
+            self.ui.key(key.into(), "Enter");
+        }
     }
-    let mut text_x = rect.x + 7;
-    if let Some(icon) = icon {
-        canvas.icon(rect.x + 3, rect.y + centered(rect.h, ICON_SIZE), *icon, theme);
-        text_x = rect.x + 23;
-    }
-    let close_w = if is_everything { 0 } else { TOOL_SIZE + 5 };
-    let face = theme.body_font.into();
-    let text = shorten(face, label, rect.right() - close_w - 4 - text_x);
-    canvas.text(text_x, rect.y + centered(rect.h, LETTER), &text, face, colors.text);
-    if !is_everything {
-        let y = rect.y + centered(rect.h, TOOL_SIZE);
-        let x = rect.right() - TOOL_SIZE - 5;
-        canvas.tool(x as f32, y as f32, IconName::Close, colors.dim);
-    }
-}
 
-/// What is behind the suggestion at the corner of a window, so that it can be read above anything.
-pub fn suggestion_ground(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
-    let colors = &theme.colors;
-    if is_smooth(theme) {
-        let shadow = SoftShadow { blur: 10, y: 3, opacity: 22 };
-        canvas.soft_shadow(rect, i32::from(theme.radius), colors.dark, shadow);
-        canvas.fill_round(rect, f32::from(theme.radius), Fill::solid(colors.face));
-    } else {
-        canvas.rect(rect, colors.face);
+    /// The window or the widget that a request is about. A click on it drops it.
+    pub(super) fn chip(&mut self, placed: &Placed) {
+        let UiNode::Button { label, icon, kind, .. } = &*placed.node else { return };
+        let theme = self.ui.t;
+        let Rect { x, y, w, h } = placed.rect;
+        let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
+        let is_everything = *kind == ButtonKind::Plain;
+        if is_everything {
+            let word = rect(x, y, w, h);
+            let ink = if self.is_hovered(placed) { theme.text } else { theme.dim };
+            self.ui.c.label_cut(word, label, theme.small, ink, 0.0);
+            return;
+        }
+        self.ui.c.skin(placed.rect.into(), &theme.chip);
+        let ink = theme.chip.ink;
+        let mut left = x + 10.0;
+        if let Some(icon) = icon {
+            let y = y + ((h - SMALL_ICON) / 2.0).round();
+            icons::picture(self.ui.c, theme, app_picture(*icon), x + 7.0, y, SMALL_ICON);
+            left = x + 28.0;
+        }
+        let word = rect(left, y, x + w - 22.0 - left, h);
+        self.ui.c.label_cut(word, label, theme.small, ink, 0.0);
+        let cross = if self.is_hovered(placed) { ink } else { ink.a(70) };
+        icons::tool(self.ui.c, theme, "x", x + w - 18.0, y + (h / 2.0).round() - 6.0, 12.0, cross);
+    }
+
+    /// What is behind the suggestion at the corner of a window, so that it can be read above
+    /// anything.
+    pub(super) fn suggestion_ground(&mut self, place: Rect) {
+        let theme = self.ui.t;
+        let mut ground = theme.menu.clone();
+        ground.radius = theme.ghost.radius;
+        self.ui.c.skin(place.into(), &ground);
     }
 }

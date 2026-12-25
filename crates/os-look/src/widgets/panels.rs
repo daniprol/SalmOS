@@ -1,0 +1,215 @@
+//! Groups, the heads of tables, menus, tips, keys and lines.
+
+use super::sizes::SMALL_ICON;
+use super::*;
+use crate::text::Font;
+
+impl Ui<'_> {
+    /// A frame with a name.
+    pub fn group(&mut self, r: Rect, name: &str) {
+        let t = self.t;
+        if name.is_empty() {
+            return self.c.skin(r, &t.display());
+        }
+        let above = t.group_above();
+        if !t.has_name_on_frame() {
+            let font = if t.family == Family::Mac { t.small } else { t.strong };
+            let left = if t.family == Family::Mac { 2. } else { 0. };
+            self.c.label(rect(r.x + left, r.y, r.w, above - 4.), name, font, t.text, 0.);
+            return self.c.skin(rect(r.x, r.y + above, r.w, r.h - above), &t.group);
+        }
+        let font = t.name_font();
+        let frame = rect(r.x, r.y + above, r.w, r.h - above);
+        let w = self.c.measure(name, font);
+        // The frame stops for the name.
+        let (from, to) = (r.x + 9., r.x + 17. + w);
+        let parts = [
+            rect(r.x - 2., r.y, from - r.x + 2., above * 2.),
+            rect(to, r.y, r.right() - to + 6., above * 2.),
+            rect(r.x - 2., r.y + above * 2., r.w + 8., r.h),
+        ];
+        for part in parts {
+            self.c.clip(part, [0.; 4]);
+            if t.family == Family::Win95 {
+                let q = rect(frame.x, frame.y, frame.w - 1., frame.h - 1.);
+                self.c.ring(q.shift(1., 1.), [0.; 4], 1., &WHITE.into());
+                self.c.ring(q, [0.; 4], 1., &hex(0x808080).into());
+            } else {
+                self.c.skin(frame, &Skin { fill: Fill::None, ..t.group.clone() });
+            }
+            self.c.unclip();
+        }
+        self.c.label(rect(from + 4., r.y, w, above * 2.), name, font, t.group.ink, 0.);
+    }
+
+    pub fn head(&mut self, r: Rect, cells: &[(&str, f32, f32)]) {
+        let t = self.t;
+        let mut x = r.x;
+        let f = match t.family {
+            Family::Mac => t.small,
+            Family::Shadcn | Family::Material => t.control.track(0.),
+            Family::Pop | Family::Manga | Family::Contrast | Family::Breeze => t.strong,
+            _ => t.body,
+        };
+        let f = Font { size: if t.family == Family::Shadcn { 12.5 } else { f.size }, ..f };
+        if t.family != Family::Win95 {
+            self.c.skin(r, &t.head)
+        }
+        for (i, (name, w, align)) in cells.iter().enumerate() {
+            let b = rect(x, r.y, *w, r.h);
+            if t.family == Family::Win95 {
+                self.c.skin(b, &t.head)
+            }
+            self.c.label_cut(rect(b.x + 8., b.y, b.w - 16., b.h), name, f, t.head.ink, *align);
+            if i + 1 < cells.len() && matches!(t.family, Family::Mac | Family::Breeze | Family::Xp)
+            {
+                self.c.rect(rect(b.right() - 1., b.y + 3., 1., b.h - 6.), t.line)
+            }
+            x += w
+        }
+        if t.family != Family::Win95 {
+            let l = if matches!(t.family, Family::Pop | Family::Manga | Family::Contrast) {
+                2.
+            } else {
+                1.
+            };
+            self.c.rect(rect(r.x, r.bottom() - l, r.w, l), t.line)
+        }
+    }
+
+    pub fn menu(&mut self, r: Rect) {
+        self.c.skin(r, &self.t.menu);
+    }
+
+    /// `r` goes from edge to edge.
+    pub fn menu_rule(&mut self, r: Rect) {
+        let t = self.t;
+        let y = r.y + 4.;
+        if t.family == Family::Win95 {
+            return self.rule(r.x + 4., y, r.w - 8.);
+        }
+        let side = match t.family {
+            Family::Mac | Family::Material => 0.,
+            _ => t.menu_pad() + 3.,
+        };
+        let color = if t.is_bold() { t.text } else { t.line };
+        let h = t.menu.border.0.clamp(1., 2.);
+        self.c.rect(rect(r.x + side, y, r.w - side * 2., h), color);
+    }
+
+    /// `r` goes from edge to edge.
+    pub fn menu_row(&mut self, r: Rect, icon: Option<&str>, label: &str, key: &str, on: bool) {
+        let t = self.t;
+        let side = match t.family {
+            Family::Mac | Family::Material => t.menu.border.0.min(1.),
+            _ => t.menu_pad() + t.menu.border.0.min(1.),
+        };
+        let b = rect(r.x + side, r.y, r.w - side * 2., r.h);
+        let look = if on { &t.menu_on } else { &t.menu };
+        if on {
+            self.c.skin(b, look);
+        }
+        let mut x = b.x + t.menu_inset();
+        if let Some(icon) = icon {
+            let y = (b.y + (b.h - SMALL_ICON) / 2.).round();
+            if is_picture(icon) {
+                self.small_picture(icon, x, y, SMALL_ICON, on.then_some(look));
+            } else {
+                line_icon(self.c, t, icon, x, y, SMALL_ICON, look.ink);
+            }
+            x += t.menu_icon_w();
+        }
+        self.c.label_cut(rect(x, b.y, b.right() - x - 4., b.h), label, t.body, look.ink, 0.);
+        if !key.is_empty() {
+            let ink = if on { look.ink } else { t.dim };
+            self.c.label(rect(b.x, b.y, b.w - 10., b.h), key, t.small, ink, 1.);
+        }
+    }
+
+    /// The ground of what went wrong. Returns the color for its text.
+    pub fn problem(&mut self, r: Rect) -> Rgba {
+        let t = self.t;
+        let (paper, ink) = match t.family {
+            Family::Contrast => (BLACK, t.warn),
+            _ => (t.warn.mix(WHITE, 0.9), t.warn.mix(BLACK, 0.35)),
+        };
+        let radius = t.button.normal.radius[0].min(8.);
+        self.c.skin(r, &skin(paper, ink).round(radius).line(t.line_w(), t.warn.mix(paper, 0.4)));
+        ink
+    }
+
+    pub fn tip(&mut self, r: Rect, text: &str) {
+        self.c.skin(r, &self.t.tip);
+        self.c.label(r, text, self.t.small, self.t.tip.ink, 0.5);
+    }
+
+    pub fn rule(&mut self, x: f32, y: f32, w: f32) {
+        let t = self.t;
+        if t.family == Family::Win95 {
+            self.c.rect(rect(x, y, w, 1.), hex(0x808080));
+            self.c.rect(rect(x, y + 1., w, 1.), WHITE)
+        } else {
+            self.c.rect(rect(x, y, w, if t.stroke > 2. { 2. } else { 1. }), t.line)
+        }
+    }
+
+    pub fn stand(&mut self, x: f32, y: f32, h: f32) {
+        let t = self.t;
+        if t.family == Family::Win95 {
+            self.c.rect(rect(x, y, 1., h), hex(0x808080));
+            self.c.rect(rect(x + 1., y, 1., h), WHITE)
+        } else {
+            self.c.rect(rect(x, y, if t.stroke > 2. { 2. } else { 1. }, h), t.line)
+        }
+    }
+
+    /// The name of a key, such as `Enter`.
+    pub fn key(&mut self, r: Rect, name: &str) {
+        self.c.skin(r, &self.t.key);
+        self.c.label(r, name, self.t.small, self.t.key.ink, 0.5);
+    }
+}
+
+impl Theme {
+    /// The name of a group is on its frame. In the other themes it is above it.
+    fn has_name_on_frame(&self) -> bool {
+        self.is_classic() || self.family == Family::Manga
+    }
+
+    fn name_font(&self) -> Font {
+        if self.family == Family::Manga { self.strong } else { self.body }
+    }
+
+    /// From the top of a group to its frame.
+    fn group_above(&self) -> f32 {
+        if self.has_name_on_frame() {
+            (self.name_font().size * 0.6).round()
+        } else if self.family == Family::Mac {
+            18.
+        } else {
+            26.
+        }
+    }
+
+    /// The box of a group without a name, such as the display of a calculator.
+    fn display(&self) -> Skin {
+        match self.family {
+            Family::Shadcn => self.tab_strip.clone().round(8.),
+            _ => self.field.normal.clone(),
+        }
+    }
+
+    /// The room inside of a group.
+    pub fn group_inside(&self, r: Rect, name: &str) -> Rect {
+        if name.is_empty() {
+            return rect(r.x + 12., r.y + 8., r.w - 24., r.h - 16.);
+        }
+        let above = self.group_above();
+        let inside = rect(r.x, r.y + above, r.w, r.h - above).inset(self.pad);
+        if self.has_name_on_frame() {
+            rect(inside.x, inside.y + 4., inside.w, inside.h - 4.)
+        } else {
+            inside
+        }
+    }
+}

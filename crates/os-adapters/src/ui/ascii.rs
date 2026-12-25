@@ -1,18 +1,17 @@
 //! The screen as text: the real boxes from the layout, drawn with characters. It lets an agent
 //! or a test see where things are without looking at pixels.
 
-use os_core::theme::WindowAction;
 use os_core::{ButtonKind, UiNode};
+use os_look::widgets::Act;
 
 use super::draw::progress_share;
-use super::font::LETTER;
 use super::icons::icon_name;
 use super::layout::{Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart};
 use super::rect::Rect;
 
 /// The size of one character in screen pixels.
-const CELL_W: i32 = 6;
-const CELL_H: i32 = 11;
+const CELL_W: i32 = 7;
+const CELL_H: i32 = 16;
 
 pub fn ascii(layout: &ScreenLayout) -> String {
     let mut grid = Grid::new(layout.width, layout.height);
@@ -22,6 +21,7 @@ pub fn ascii(layout: &ScreenLayout) -> String {
     }
     layout.suggestion.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.bar.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    layout.dock.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.agent_box.iter().for_each(|placed| draw_widget(&mut grid, placed));
     draw_window(&mut grid, &layout.permission, None);
     if let Some(popup) = &layout.popup {
@@ -73,9 +73,9 @@ impl Grid {
         }
     }
 
-    /// Text whose letters start at this pixel.
+    /// Text with the middle of its letters at `y`.
     fn text(&mut self, x: i32, y: i32, text: &str) {
-        let row = (y + LETTER / 2).div_euclid(CELL_H);
+        let row = y.div_euclid(CELL_H);
         for (ch, column) in text.chars().zip(x.div_euclid(CELL_W)..self.columns) {
             self.put(column, row, if ch.is_control() { ' ' } else { ch });
         }
@@ -121,9 +121,8 @@ fn rows_of(rect: Rect) -> std::ops::Range<i32> {
     rect.y.div_euclid(CELL_H)..(rect.bottom() - 1).div_euclid(CELL_H) + 1
 }
 
-/// Where text starts when it is in the middle of a box.
 fn middle(rect: Rect) -> i32 {
-    rect.y + (rect.h - LETTER) / 2
+    rect.y + rect.h / 2
 }
 
 fn draw_window(grid: &mut Grid, boxes: &[Placed], focused: Option<&str>) {
@@ -138,18 +137,23 @@ fn draw_window(grid: &mut Grid, boxes: &[Placed], focused: Option<&str>) {
 /// The title is part of the top line. The window with the keyboard has a double line.
 fn draw_frame(grid: &mut Grid, frame: &Placed, part: &WindowPart, focused: bool) {
     let title_y = middle(part.title_bar);
-    let top = title_y + LETTER / 2;
-    let rect = Rect::new(frame.rect.x, top, frame.rect.w, frame.rect.bottom() - top);
+    let rect = Rect::new(frame.rect.x, title_y, frame.rect.w, frame.rect.bottom() - title_y);
     grid.fill(rect, ' ');
     grid.frame(rect, if focused { '=' } else { '-' });
-    grid.text(part.title_x - CELL_W, title_y, &format!(" {} ", part.title));
-    for button in &part.buttons {
-        let mark = match button.action {
-            WindowAction::Close => "x",
-            WindowAction::Minimize => "_",
-            WindowAction::Zoom => "^",
+    if let UiNode::Window { title, .. } = &*frame.node {
+        // The buttons are on the left in some themes.
+        let is_left = |x: i32| x < rect.x + rect.w / 2;
+        let buttons = part.buttons.iter().map(|(_, target)| target.right());
+        let left = buttons.filter(|right| is_left(*right)).max().unwrap_or(rect.x + CELL_W);
+        grid.text(left, title_y, &format!(" {title} "));
+    }
+    for (act, target) in &part.buttons {
+        let mark = match act {
+            Act::Close => "x",
+            Act::Minimize => "_",
+            Act::Zoom => "^",
         };
-        grid.text(button.face.x + button.face.w / 2, title_y, mark);
+        grid.text(target.x + target.w / 2, title_y, mark);
     }
     draw_scroll(grid, part.scroll.as_ref());
 }
@@ -185,10 +189,13 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.frame(rect, '*');
         }
         (UiNode::Window { .. } | UiNode::Column { .. } | UiNode::Permission { .. }, _) => {}
-        (UiNode::Row { .. }, Parts::MenuBar) => grid.fill(Rect { h: CELL_H, ..rect }, ' '),
+        (UiNode::Row { .. }, Parts::MenuBar | Parts::Dock) => grid.fill(rect, ' '),
+        (UiNode::Text { content, .. }, Parts::Strip(_) | Parts::Front) => {
+            grid.text(x + CELL_W, middle(rect), content);
+        }
         (UiNode::SplitPane { .. }, Parts::Divider(line)) => grid.fill(*line, '|'),
         (UiNode::Group { label, .. }, _) => {
-            grid.frame(Rect::new(x, y + 4, rect.w, rect.h - 5), '-');
+            grid.frame(rect, '-');
             grid.text(x + CELL_W, y, &format!(" {label} "));
         }
         (UiNode::Tabs { labels, selected_index, .. }, Parts::Options(boxes)) => {
@@ -198,10 +205,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
                 grid.text(tab.x, middle(*tab), &label);
             }
         }
+        (UiNode::Text { content, .. }, Parts::Clock) => grid.text(x, middle(rect), content),
         (UiNode::Text { content, .. }, Parts::Lines(lines)) => {
-            let step = (rect.h + 3) / (lines.len() as i32).max(1);
+            let step = rect.h / (lines.len() as i32).max(1);
             for (line, row) in lines.iter().zip(0..) {
-                grid.text(x, y + row * step + step / 2 - LETTER / 2, &content[line.clone()]);
+                grid.text(x, y + row * step + step / 2, &content[line.clone()]);
             }
         }
         (
@@ -209,12 +217,12 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             Parts::Fragments(pieces),
         ) => {
             for piece in pieces {
-                grid.text(piece.rect.x, piece.rect.y, &text[piece.range.clone()]);
+                grid.text(piece.rect.x, middle(piece.rect), &text[piece.range.clone()]);
             }
         }
         (UiNode::Icon { label, .. }, _) => {
-            grid.text(x + rect.w / 2 - CELL_W, y + LETTER / 2, "{#}");
-            grid.text(x + 3, y + 19, label);
+            grid.text(x + rect.w / 2 - CELL_W, y + CELL_H, "{#}");
+            grid.text(x + 3, rect.bottom() - CELL_H / 2, label);
         }
         (UiNode::Progress { value, max }, _) => {
             let cells = (columns_of(rect).count() as i32 - 2).max(0) as f32;
@@ -252,7 +260,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::Radio { options, selected_index, .. }, Parts::Options(boxes)) => {
             for (index, (option, label)) in boxes.iter().zip(options).enumerate() {
                 let mark = if index == *selected_index { 'o' } else { ' ' };
-                grid.text(x, option.y + 2, &format!("({mark}) {label}"));
+                grid.text(x, middle(*option), &format!("({mark}) {label}"));
             }
         }
         (UiNode::Select { options, selected_index, .. }, _) => {
@@ -268,7 +276,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.sides(rect);
             grid.clip = area.view.intersect(placed.clip);
             for (line, row) in area.lines.iter().zip(0..) {
-                grid.text(area.x + 1, area.y + row * area.line_h, &area.text[line.clone()]);
+                grid.text(
+                    area.x + 1,
+                    area.y + row * area.line_h + area.line_h / 2,
+                    &area.text[line.clone()],
+                );
             }
             grid.clip = placed.clip;
             draw_scroll(grid, area.scroll.as_ref());
@@ -288,7 +300,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         }
         (UiNode::Terminal { .. }, Parts::Terminal(part)) => {
             for (row, row_y) in part.shown_rows() {
-                grid.text(part.x, row_y, &part.text[row.range.clone()]);
+                grid.text(part.x, row_y + part.line_h / 2, &part.text[row.range.clone()]);
             }
             draw_scroll(grid, part.scroll.as_ref());
         }

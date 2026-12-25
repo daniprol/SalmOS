@@ -1,8 +1,6 @@
 //! Settings and History: what the OS says about itself.
 
-use os_core::{
-    AgentRequest, App, BouncerDecision, EventRecord, IconName, OsError, SystemInfo, ToolCall,
-};
+use os_core::{AgentRequest, BouncerDecision, EventRecord, IconName, OsError, ToolCall};
 
 use super::*;
 use crate::harness::MockBrain;
@@ -41,19 +39,6 @@ fn a_click_on_a_picture_changes_the_theme() {
     desk.click("settings", "theme:win95");
     assert_eq!(desk.os.desktop().theme, "win95");
     assert_eq!(previews(&desk.window("settings")), ["salmon", "studio", "win95*"]);
-    assert!(!desk.text("settings").contains("Your own"));
-}
-
-#[test]
-fn themes_of_the_person_have_their_own_group() {
-    let mut settings = super::super::settings::Settings::default();
-    let themes = [("ocean", "Ocean"), ("dos", "DOS"), ("aurora", "Aurora")];
-    let themes = themes.map(|(id, name)| (id.into(), name.into())).to_vec();
-    settings.observe(&SystemInfo { themes, ..SystemInfo::default() });
-    let view = settings.view();
-    assert_eq!(previews(&view), ["aurora", "dos", "ocean"], "modern first");
-    let view = serde_json::to_string(&view).unwrap();
-    assert!(view.contains("Your own") && view.contains("The 80s and 90s"));
 }
 
 /// Opens the page like the button in the agent box does.

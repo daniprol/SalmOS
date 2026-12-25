@@ -1,24 +1,25 @@
 //! The parts of a `Preview`: a picture of a desktop, and the name of its theme below.
 
-use os_core::Theme;
+use os_core::TextStyle;
+use os_look::Theme;
 
-use super::size::Size;
+use super::size::{Size, line_height};
 use crate::ui::rect::Rect;
-use crate::ui::themes::is_smooth;
 
-pub const PICTURE_W: i32 = 116;
-pub const PICTURE_H: i32 = 64;
+/// The widest a picture gets. It is always half as high as it is wide.
+const WIDEST: i32 = 220;
+const ABOVE_LABEL: i32 = 4;
 
-pub fn preview_size(label: &str, theme: &Theme) -> Size {
-    let label_h = match (label.is_empty(), is_smooth(theme)) {
-        (true, _) => 0,
-        (false, true) => 17,
-        (false, false) => 14,
-    };
-    Size { w: PICTURE_W, h: PICTURE_H + label_h }
+pub fn preview_size(label: &str, width: i32, theme: &Theme) -> Size {
+    let w = width.min(WIDEST);
+    let line_h = line_height(theme, TextStyle::Normal);
+    Size { w, h: w / 4 * 2 + if label.is_empty() { 0 } else { ABOVE_LABEL + line_h } }
 }
 
-/// The picture in the box of a `Preview`. The rest is for the name.
-pub fn picture_rect(preview: Rect) -> Rect {
-    Rect { h: preview.h.min(PICTURE_H), ..preview }
+/// The picture in the box of a `Preview`, and the place of the name.
+pub fn preview_parts(preview: Rect) -> (Rect, Rect) {
+    // The names of a grid are in line, even if the cells differ by a pixel.
+    let picture = Rect { h: preview.h.min(preview.w / 4 * 2), ..preview };
+    let top = picture.bottom() + ABOVE_LABEL;
+    (picture, Rect::new(preview.x, top, preview.w, preview.bottom() - top))
 }

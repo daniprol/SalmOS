@@ -32,7 +32,7 @@ function init()
     body = "",
     changed = false, -- true while the page has something that is not saved
     edits = 0,       -- counts up with every change, so that an old timer can be told apart
-    status = "",     -- the line at the bottom: one of the texts below, or nothing
+    status = "",     -- the words in the toolbar: one of the texts below, or nothing
     saving = nil,    -- what is being written: { path, title, body }
     next = nil,      -- where to go after that: { path }, { title, body } or {} for a new note
   }
@@ -98,7 +98,13 @@ end
 
 -- "notes/ideas.txt" becomes "ideas".
 function title_of(path)
-  return (path:match("[^/]*$"):gsub("%.txt$", ""))
+  local name = path:match("[^/]*$")
+  return name:sub(1, #name - #ending_of(name))
+end
+
+-- The endings that a title leaves out.
+function ending_of(path)
+  return path:match("%.txt$") or path:match("%.md$") or ""
 end
 
 function clear(m)
@@ -172,7 +178,7 @@ end
 -- gives the file another name.
 function path_to_save(m)
   local is_new = m.path == ""
-  local ending = is_new and ".txt" or m.path:match("%.txt$") or ""
+  local ending = is_new and ".txt" or ending_of(m.path)
   local has_title = m.title:find("%S")
   if not is_new and (m.title == title_of(m.path) or not has_title and ending == "") then
     return m.path
@@ -220,9 +226,10 @@ end
 ---------------------------------------------------------------------------------------------------
 
 function view(m)
-  return Window("Notes", {
-    w = 440, h = 270, flush = true,
-    SplitPane { ratio = 0.34, Column { toolbar(m), note_list(m) }, page(m) },
+  return Window(m.title ~= "" and m.title or "Notes", {
+    w = 620, h = 400, flush = true,
+    toolbar(m),
+    SplitPane { ratio = 0.3, note_list(m), page(m) },
   })
 end
 
@@ -231,28 +238,24 @@ function toolbar(m)
     gap = 2,
     Button { id = "new", icon = "plus", tip = "New note" },
     Button { id = "delete", icon = "trash", tip = "Delete note", disabled = m.path == "" },
+    Text { m.status, "dim", align = "right" },
+    (m.status == NOT_SAVED or m.status == FAILED)
+      and Button { id = "save", label = "Save now" },
   }
 end
 
 function note_list(m)
-  local titles, selected = {}, nil
+  local titles, icons, selected = {}, {}, nil
   for i, name in ipairs(m.files) do
-    titles[i] = title_of(name)
+    titles[i], icons[i] = title_of(name), "file"
     if m.path == "notes/" .. name then selected = i end
   end
-  return List { id = "pick", items = titles, selected_index = selected }
+  return List { id = "pick", items = titles, icons = icons, selected_index = selected }
 end
 
 function page(m)
   return Column {
     Input { id = "title", value = m.title, placeholder = "Title", plain = true, style = "heading" },
     Input { id = "body", value = m.body, placeholder = "Write here", plain = true, rows = 8 },
-    status_line(m),
   }
-end
-
-function status_line(m)
-  local text = Text { m.status, "dim", align = "right" }
-  if m.status ~= NOT_SAVED and m.status ~= FAILED then return text end
-  return Row { text, Button { id = "save", label = "Save now", kind = "plain" } }
 end

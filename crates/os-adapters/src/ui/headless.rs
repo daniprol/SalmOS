@@ -7,9 +7,7 @@ use std::time::Duration;
 use os_core::{Desktop, Message, OsError, Renderer};
 
 use super::ascii::ascii;
-use super::canvas::Canvas;
-use super::canvas::previews::Previews;
-use super::draw::paint;
+use super::draw::{Sheet, paint};
 use super::events::{Controller, Input};
 use super::layout::layout_desktop;
 use super::outline::outline;
@@ -85,15 +83,9 @@ impl HeadlessRenderer {
 
     /// A PNG picture, drawn with `scale` screen pixels per logical pixel.
     pub fn png(&self, scale: u32) -> Result<Vec<u8>, OsError> {
-        let mut canvas = Canvas::with_scale(self.width, self.height, scale);
-        canvas.previews = Previews::new(self.themes.all());
-        paint(
-            &self.desktop,
-            self.themes.find(&self.desktop.theme),
-            &self.controller.view,
-            &mut canvas,
-        );
-        canvas.to_png()
+        let mut sheet = Sheet::new(self.width, self.height, scale);
+        paint(&self.desktop, &self.themes, &self.controller.view, &mut sheet);
+        sheet.to_png()
     }
 
     pub fn screenshot(&self, path: &Path, scale: u32) -> Result<(), OsError> {

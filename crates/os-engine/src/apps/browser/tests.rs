@@ -181,7 +181,7 @@ fn an_address_opens_a_page_made_of_widgets() {
     assert_eq!(desk.actions(), [PageAction::Open { url: "https://shop.example".into() }]);
     let window = desk.window();
     let UiNode::Window { title, .. } = &window else { panic!() };
-    assert_eq!(title, "Browser: Shop");
+    assert_eq!(title, "Shop");
     assert!(matches!(window.find("address"),
         Some(UiNode::Input { value, .. }) if value == "https://shop.example/"));
     for id in ["menu:0", "link:2", "field:3", "check:4", "choice:5", "press:7", "row:6", "tool:0"] {
@@ -301,7 +301,7 @@ fn the_persons_press_is_no_consent_to_the_words_of_somebody_else() {
     assert_eq!(desk.model()["drafts"].as_object().unwrap().len(), 2, "nothing is lost");
 
     desk.send(ann(), "address", json!({ "value": "evil.example" }));
-    desk.act("go", Interaction::Click);
+    desk.send(Actor::Human, "go", json!({}));
     assert_eq!(desk.question().unwrap().1, "https://evil.example");
 }
 

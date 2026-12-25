@@ -1,0 +1,119 @@
+//! The parts of a window that go from edge to edge: the toolbar, the list at the side, the page
+//! and the line at the bottom.
+
+use super::*;
+
+/// The room around the rows of a list that has no box of its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RowsRoom {
+    pub side: f32,
+    pub above: f32,
+    pub row_h: f32,
+}
+
+impl Theme {
+    /// `at_side` for the list at the side of a window, which leads to what is beside it.
+    pub fn rows_room(&self, at_side: bool) -> RowsRoom {
+        let room = |side, above, row_h| RowsRoom { side, above, row_h };
+        match (self.family, at_side) {
+            (Family::Win95, _) => room(4., 4., self.row_h),
+            (Family::Xp, true) => room(15., 16., 22.),
+            (Family::Material, true) => room(0., 8., 40.),
+            (Family::Mac | Family::Xfce, true) => room(0., 8., self.row_h),
+            (Family::Xp | Family::Material | Family::Mac | Family::Xfce, false) => {
+                room(0., 0., self.row_h)
+            }
+            (_, true) => room(8., 8., self.row_h),
+            (_, false) => room(4., 4., self.row_h),
+        }
+    }
+
+    /// The distance between a page and its edges.
+    pub fn page_pad(&self) -> f32 {
+        if self.is_classic() { 12. } else { 20. }
+    }
+
+    /// The color of a text at the side of a window.
+    pub fn side_ink(&self) -> Rgba {
+        if self.family == Family::Xp { WHITE } else { self.dim }
+    }
+}
+
+impl Ui<'_> {
+    pub fn toolbar(&mut self, r: Rect) {
+        let t = self.t;
+        self.c.skin(r, &t.toolbar);
+        if t.family == Family::Win95 {
+            return self.rule(r.x, r.bottom() - 2., r.w);
+        }
+        let color = if t.family == Family::Mac { hex(0xb4b4b4) } else { t.line };
+        self.c.rect(rect(r.x, r.bottom() - t.line_w(), r.w, t.line_w()), color);
+    }
+
+    /// The ground of the list at the side, with the line that ends it. `rows` is how high the
+    /// rows are together.
+    pub fn side(&mut self, r: Rect) {
+        let t = self.t;
+        self.c.skin(r, &Skin { fill: t.side.clone(), ..Skin::default() });
+        match t.family {
+            Family::Win95 => {
+                self.c.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 4.), &t.list);
+            }
+            Family::Xp => {}
+            _ => self.stand(r.right() - t.line_w(), r.y, r.h),
+        }
+    }
+
+    /// Windows XP has a light card around the rows at the side.
+    pub fn side_card(&mut self, r: Rect, rows_h: f32) {
+        if self.is(Family::Xp) && rows_h > 0. {
+            let card = rect(r.x + 10., r.y + 10., r.w - 20., (rows_h + 12.).min(r.h - 20.));
+            self.c.skin(card, &skin(hex(0xd6dff7), BLACK).line(1., WHITE).round(3.));
+        }
+    }
+
+    pub fn page(&mut self, r: Rect) {
+        let t = self.t;
+        self.c.skin(r, &Skin { fill: t.view.clone(), ..Skin::default() });
+        if t.family == Family::Win95 {
+            self.c.rect(r, hex(0xc0c0c0));
+            self.c.skin(r.inset(2.), &t.list);
+        }
+    }
+
+    /// The ground of the line at the bottom. Returns the room for its text.
+    pub fn status(&mut self, r: Rect) {
+        if self.is(Family::Win95) {
+            self.c.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 2.), &self.t.tray);
+        } else {
+            self.rule(r.x, r.y, r.w);
+        }
+    }
+
+    /// The ground of a row. Returns the color for its text.
+    pub fn row(&mut self, r: Rect, at_side: bool, on: bool, hover: bool) -> Rgba {
+        let t = self.t;
+        let ink = if at_side && t.family == Family::Xp { hex(0x215dc6) } else { t.text };
+        if on {
+            let s = if self.front { &t.select } else { &t.select_off };
+            self.c.skin(r, s);
+            return s.ink;
+        }
+        if hover && t.hover.fill != Fill::None {
+            self.c.skin(r, &t.hover);
+        }
+        ink
+    }
+
+    /// Between two rows of a table.
+    pub fn row_line(&mut self, r: Rect, index: usize) {
+        let t = self.t;
+        match t.family {
+            Family::Mac if index % 2 == 1 => self.c.rect(r, hex(0xf4f6fa)),
+            Family::Shadcn | Family::Material => {
+                self.c.rect(rect(r.x, r.bottom() - 1., r.w, 1.), t.line);
+            }
+            _ => {}
+        }
+    }
+}

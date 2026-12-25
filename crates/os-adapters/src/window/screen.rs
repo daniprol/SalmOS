@@ -14,9 +14,8 @@ use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Window, WindowId};
 
 use super::{UiEvent, WindowOptions, input, pixels, screen_error};
-use crate::ui::canvas::previews::Previews;
 use crate::ui::events::{Controller, Input};
-use crate::ui::{Canvas, Hit, Themes, hit, layout_desktop, paint};
+use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
 
 /// How often `step` can look at its timers. Everything urgent calls the waker instead.
 const TICK: Duration = Duration::from_millis(250);
@@ -47,7 +46,7 @@ struct Shown {
     /// Real pixels per logical pixel.
     scale: u32,
     size: PhysicalSize<u32>,
-    canvas: Canvas,
+    sheet: Sheet,
 }
 
 impl Shown {
@@ -87,15 +86,14 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let attributes = Window::default_attributes()
             .with_title(&self.options.title)
             .with_inner_size(PhysicalSize::new(width, height))
-            .with_min_inner_size(PhysicalSize::new(240 * scale, 160 * scale));
+            .with_min_inner_size(PhysicalSize::new(960 * scale, 600 * scale));
         let window = Rc::new(event_loop.create_window(attributes).map_err(screen_error)?);
         window.set_ime_allowed(true);
         let context = Context::new(window.clone()).map_err(screen_error)?;
         let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
         let size = window.inner_size();
-        let mut canvas = Canvas::with_scale(0, 0, scale);
-        canvas.previews = Previews::new(self.themes.all());
-        Ok(Shown { window, surface, scale, size, canvas })
+        let sheet = Sheet::new(1, 1, scale);
+        Ok(Shown { window, surface, scale, size, sheet })
     }
 
     /// Ends the program's main loop when something can't go on.
@@ -188,18 +186,15 @@ impl<F: FnMut(UiEvent) -> Result<Option<Desktop>, OsError>> Screen<F> {
         let (w, h) = shown.logical_size();
         let size = (NonZeroU32::new(shown.size.width), NonZeroU32::new(shown.size.height));
         let (Some(width), Some(height)) = size else { return Ok(()) };
-        if (shown.canvas.width, shown.canvas.height) != (w, h) {
-            let previews = std::mem::take(&mut shown.canvas.previews);
-            shown.canvas = Canvas::with_scale(w, h, shown.scale);
-            shown.canvas.previews = previews;
+        if shown.sheet.size() != (w, h) {
+            shown.sheet = Sheet::new(w, h, shown.scale);
         }
         let desktop = self.controller.follow(&self.desktop, now_ms);
-        let theme = self.themes.find(&desktop.theme);
-        paint(&desktop, theme, &self.controller.view, &mut shown.canvas);
+        paint(&desktop, &self.themes, &self.controller.view, &mut shown.sheet);
 
         shown.surface.resize(width, height).map_err(screen_error)?;
         let mut buffer = shown.surface.buffer_mut().map_err(screen_error)?;
-        pixels::present(&shown.canvas, &mut buffer, width.get() as usize);
+        pixels::present(shown.sheet.pixels(), shown.sheet.row(), &mut buffer, width.get() as usize);
         shown.window.pre_present_notify();
         buffer.present().map_err(screen_error)
     }

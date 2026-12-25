@@ -1,18 +1,19 @@
 //! How widgets share the space that they have: heights in a stack and widths in a row.
 
-use os_core::{Theme, UiNode};
+use os_core::UiNode;
+use os_look::Theme;
 
 use super::size::{Size, gap_or_default, is_tall, is_wide, natural_size, tab_page_space};
-use crate::ui::themes::is_smooth;
+use crate::ui::rect::px;
 
 /// A list, a log or an editor is never less high than this, or it would be of no use. When there
 /// is not even that much space, the window scrolls. One with little content needs less.
-const MIN_TALL: i32 = 36;
-const MIN_TALL_SHORT: i32 = 20;
+const MIN_TALL: i32 = 72;
+const MIN_TALL_SHORT: i32 = 36;
 /// Buttons and checkboxes in a crowded row get narrower, down to this.
-const MIN_LABEL: i32 = 38;
+const MIN_LABEL: i32 = 48;
 /// The least width for a widget that takes the space the others leave.
-const MIN_WIDE: i32 = 24;
+const MIN_WIDE: i32 = 40;
 /// The lengths of things in a line, with a gap between them.
 pub fn total(lengths: &[i32], gap: i32) -> i32 {
     lengths.iter().sum::<i32>() + gap * (lengths.len() as i32 - 1).max(0)
@@ -35,7 +36,7 @@ pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
         UiNode::Column { gap, children } => stacked(children, width, gap_or_default(*gap, theme)),
         UiNode::Tabs { children, .. } => {
             let (page_w, around) = tab_page_space(width, theme);
-            around + stacked(children, page_w, i32::from(theme.gap))
+            around + stacked(children, page_w, px(theme.gap))
         }
         UiNode::Row { gap, children } => {
             let sizes = row_sizes(children, width, gap_or_default(*gap, theme), theme);
@@ -127,7 +128,7 @@ fn cut_labels(children: &[UiNode], sizes: &mut [Option<Size>], mut missing: i32)
 
 /// The space between the two sides of a `SplitPane`, with a line in its middle.
 pub fn split_gap(theme: &Theme) -> i32 {
-    if is_smooth(theme) { i32::from(theme.gap) * 2 + 1 } else { 5 }
+    px(theme.gap) * 2 + 1
 }
 
 /// The widths of the two sides of a `SplitPane`.

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use os_core::theme::WindowAction;
+use os_look::widgets::Act;
 
 use super::rect::Rect;
 
@@ -75,7 +75,7 @@ pub struct ViewState {
     /// The quiet buttons in the row under the mouse.
     pub near: Vec<WidgetKey>,
     /// The title button under the mouse, with the id of its window.
-    pub hovered_title: Option<(String, WindowAction)>,
+    pub hovered_title: Option<(String, Act)>,
     /// The button that the mouse is holding down.
     pub pressed: Option<WidgetKey>,
     pub focus: Option<WidgetKey>,

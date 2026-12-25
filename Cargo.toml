@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/os-core", "crates/os-engine", "crates/os-adapters", "crates/os-bin"]
+members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin"]
 default-members = ["crates/os-bin"]
 
 [workspace.package]
@@ -10,6 +10,7 @@ license = "MIT"
 
 [workspace.dependencies]
 os-core = { path = "crates/os-core" }
+os-look = { path = "crates/os-look" }
 os-engine = { path = "crates/os-engine" }
 os-adapters = { path = "crates/os-adapters" }
 
@@ -20,6 +21,10 @@ thiserror = "2"
 # os-engine
 mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
 
+# os-look, and os-adapters for its pictures
+harfrust = "0.16"
+vello_cpu = "0.5"
+
 # os-adapters
 rusqlite = { version = "0.44", features = ["bundled"] }
 tokio = { version = "1", features = ["rt", "net", "sync", "time", "macros"] }
@@ -28,7 +33,6 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 ureq = { version = "3", features = ["json"] }
 png = "0.18"
 base64 = "0.23"
-fontdue = "0.9"
 winit = "0.30"
 softbuffer = "0.4"
 

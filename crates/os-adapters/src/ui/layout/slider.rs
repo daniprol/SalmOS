@@ -2,9 +2,9 @@
 
 use crate::ui::rect::{Rect, centered};
 
-pub const SLIDER_H: i32 = 14;
-const THUMB_W: i32 = 12;
-const GROOVE_H: i32 = 4;
+pub const SLIDER_H: i32 = 24;
+const THUMB_W: i32 = 20;
+const GROOVE_H: i32 = 6;
 
 /// The numbers as an app wrote them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -81,7 +81,7 @@ impl SliderPart {
 mod tests {
     use super::*;
 
-    /// 100 pixels for the middle of the thumb, from x = 6 to x = 106.
+    /// 100 pixels for the middle of the thumb, from x = 10 to x = 110.
     fn slider(value: f64, min: f64, max: f64, step: f64) -> SliderPart {
         let range = SliderRange { min, max, step };
         SliderPart::new(Rect::new(0, 0, 100 + THUMB_W, SLIDER_H), value, range)
@@ -90,11 +90,11 @@ mod tests {
     #[test]
     fn every_place_has_a_whole_number_of_steps() {
         let tenths = slider(0.3, 0.0, 1.0, 0.1);
-        assert_eq!((tenths.thumb.x, tenths.value_at(36)), (30, 0.3), "it stays under the mouse");
+        assert_eq!((tenths.thumb.x, tenths.value_at(40)), (30, 0.3), "it stays under the mouse");
         assert_eq!((tenths.value_at(-50), tenths.value_at(500)), (0.0, 1.0));
         assert_eq!((tenths.moved(-1.0), tenths.moved(1.0)), (0.2, 0.4));
         let uneven = slider(-5.0, -5.0, 5.0, 4.0);
-        assert_eq!((uneven.value_at(50), uneven.value_at(106)), (-1.0, 5.0));
+        assert_eq!((uneven.value_at(50), uneven.value_at(110)), (-1.0, 5.0));
         assert_eq!((uneven.moved(-1.0), uneven.ends()), (-5.0, (-5.0, 5.0)));
     }
 

@@ -143,14 +143,14 @@ fn the_target_button_points_with_the_next_click() {
     let mut person = notes_and_files();
     person.opens_the_box();
     person.clicks(DESKTOP, POINT);
-    let (x, y) = person.middle_of("notes", "save");
+    let (x, y) = person.middle_of("notes", "title");
     person.moves(x, y);
-    assert_eq!(person.view().pointed, Some(key("notes", "save")));
+    assert_eq!(person.view().pointed, Some(key("notes", "title")));
     assert_sent(&person.clicks_at(x, y), &[]);
     assert!(person.view().is_asking());
     person.types("bigger");
     let sent = person.presses(Key::Enter);
-    assert_sent(&sent, &[r#"notes os.ask {"prompt":"bigger","target":"save"}"#]);
+    assert_sent(&sent, &[r#"notes os.ask {"prompt":"bigger","target":"title"}"#]);
 }
 
 #[test]
