@@ -17,6 +17,9 @@ pub struct Change {
     pub window_id: String,
     /// What a person reads in the history, such as `Notes: typed in body`.
     pub label: String,
+    /// What the agent did it for, such as `because of the request “Sort my notes”`.
+    #[serde(default)]
+    pub why: Option<String>,
     pub kind: ChangeKind,
 }
 

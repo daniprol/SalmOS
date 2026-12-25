@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::compare::compare_changes;
 use crate::harness::{AgentPrompt, brief, cut_middle};
-use crate::history::{Step, in_the_past};
+use crate::history::{HISTORY_CHANGED, Step, in_the_past};
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::refusal;
@@ -30,9 +30,9 @@ pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
 pub use workspace::Workspace;
 
-/// The answers that are not stored with the events: whoever wants one can have it again, and they
-/// can be long.
-pub(crate) const UNLOGGED: [&str; 2] = [SHELL_OUTPUT, CHANGES_READ];
+/// News for a window that is not stored with the events: whoever wants it can have it again, and it
+/// can be long or come often.
+pub(crate) const UNLOGGED: [&str; 3] = [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED];
 const CHANGES_READ: &str = "changes_read";
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;

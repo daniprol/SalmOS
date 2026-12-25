@@ -115,6 +115,9 @@ pub struct ChangeInfo {
     pub at_ms: u64,
     pub actor: Actor,
     pub label: String,
+    /// What the agent did it for, such as `because of the request “Sort my notes”`.
+    #[serde(default)]
+    pub why: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

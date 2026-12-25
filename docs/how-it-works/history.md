@@ -30,17 +30,20 @@ The history keeps the last 1000 changes, more or less.
 
 ## Go to any moment
 
-Open **History**. It shows every step, newest first, with the time and who did it: *You*,
-*Agent*, or the name of a guest. A step is, for example, *Notes: typed in body*, *Notes: new code* or
-*Deleted notes/a.txt*. Click one, and the whole desktop goes to that moment. The steps after it are marked *undone*, and you can go forward again. As soon as you change
-something new, the undone steps are gone.
+Open **History**. It shows every step, newest first. The picture says which app it was in, or that the agent
+did it. Move the slider, and the whole desktop goes to that moment. A click on a step does the same. **Back to
+now** brings you back, and nothing is lost: the steps after the moment are marked *undone*. As soon as you
+change something new, they are gone.
 
 Only you can end them. While you look at the past, a clock goes on ticking without a step in the
 history, and an agent that wants to change something is refused and told why. If you want its help
 from there, ask it: a new request is a new start.
 
-The search in the toolbar shows only the steps with your words. ++ctrl+k++ finds steps too, and opens
-History with the one that you choose.
+At the right is what the selected step changed: lines of a file, the code of an app or its data. Below the list
+is who did it and when, and for the agent also why, such as *because of the request “add a word count”*.
+
+The buttons at the right of the toolbar search in the steps, show only those of the agent, or show every event.
+++ctrl+k++ finds steps too, and opens History with the one that you choose.
 
 The two arrows in the taskbar undo and redo one step. Rest the mouse on one to read which step that is.
 

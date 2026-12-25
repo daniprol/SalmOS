@@ -110,14 +110,15 @@ impl EventStore for SqliteEventStore {
 
     fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
         self.write(
-            "INSERT INTO changes (seq, at_ms, actor, window_id, label, kind)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO changes (seq, at_ms, actor, window_id, label, why, kind)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 to_integer(change.seq),
                 to_integer(change.at_ms),
                 change.actor.to_string(),
                 change.window_id,
                 change.label,
+                change.why,
                 serde_json::to_string(&change.kind)?
             ],
         )
@@ -139,7 +140,7 @@ impl EventStore for SqliteEventStore {
 
     fn changes(&self) -> Result<Vec<Change>, OsError> {
         self.read(
-            "SELECT seq, at_ms, actor, window_id, label, kind FROM changes ORDER BY position",
+            "SELECT seq, at_ms, actor, window_id, label, why, kind FROM changes ORDER BY position",
             [],
             |row| {
                 Ok(Change {
@@ -148,7 +149,8 @@ impl EventStore for SqliteEventStore {
                     actor: Actor::from(row.get::<_, String>(2)?),
                     window_id: row.get(3)?,
                     label: row.get(4)?,
-                    kind: json(row, 5)?,
+                    why: row.get(5)?,
+                    kind: json(row, 6)?,
                 })
             },
         )
