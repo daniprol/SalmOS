@@ -27,7 +27,7 @@ The http brain reads its settings from the environment:
 
 The stdio brain is for a model that plays both sides over one pipe. Every line on stdout is JSON:
   {\"id\":1,\"tier\":\"architect\",\"request\":{...}}   a question. Answer {\"id\":1,\"tools\":[...]}.
-                                              An empty list says that the task is done
+                                              `reply` or an empty list ends the task
   {\"id\":2,\"tier\":\"bouncer\",\"event\":{...}}      a question. Answer {\"id\":2,\"decision\":\"IGNORE\"}
   {\"id\":2,\"error\":\"...\"}                     your answer was no use. Send it again
   {\"output\":\"...\"}                           what a command printed

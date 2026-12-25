@@ -57,7 +57,7 @@ pub struct RuntimeConfig {
     pub themes: Vec<(String, String)>,
     /// Milliseconds since 1970.
     pub clock: Box<dyn Fn() -> u64>,
-    /// The AI. Without one, the magic bar only says that it is missing.
+    /// The AI. Without one, the agent box only says that it is missing.
     pub brain: Option<Box<dyn Brain>>,
     /// Whether the brain may look at what the person does, to offer suggestions.
     pub ambient: bool,
@@ -88,7 +88,7 @@ pub struct Runtime {
 
     pub(crate) theme: String,
     pub(crate) windows: Windows,
-    /// The app that draws the menu bar. It gets messages, but has no window.
+    /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,
     pub(crate) history: History,
     /// The latest events, oldest first.
@@ -199,6 +199,7 @@ impl Runtime {
             due.into_iter().for_each(|timer| self.enqueue(timer.message, Origin::Timer));
             self.settle_and_show_errors();
         }
+        self.end_old_hints();
         self.drive_agent();
         self.version != version
     }
@@ -226,7 +227,7 @@ impl Runtime {
         self.version
     }
 
-    /// The app in a window or in the menu bar, for example to read its model.
+    /// The app in a window or in the taskbar, for example to read its model.
     pub fn app(&self, window_id: &str) -> Option<&dyn App> {
         if window_id == BAR_ID {
             return self.bar.as_deref();

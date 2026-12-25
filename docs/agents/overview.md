@@ -1,35 +1,42 @@
 # Working with the agent
 
-The agent is not a chat window next to your work. It lives in the windows and uses them as you do. You
-need a [model](../get-started/models.md) for it, or the demo with `--brain demo`.
+The agent has one place, and it is always one key away. It uses the same windows as you do. You need a
+[model](../get-started/models.md) for it, or the demo with `--brain demo`.
 
-## Ask in any window
+## Ask
 
-Every window has a line at the bottom, the *magic bar*. Press ++ctrl+k++, write what you want and press
-++enter++. The request is about this window: the agent sees its data and its widgets, as they are now.
+Press ++ctrl+k++ anywhere, or click on **Ask** in the taskbar. The agent box opens above the taskbar:
 
-While the agent works, the line shows your request. ++escape++ in the line stops it. When it is done,
-you see the result in the window. If it could not do it, the window says why. If you
-said no to one of its questions, it stops without a word.
+![The agent box above the taskbar, with the window Notes and the text "add a word count"](../images/ask.png)
+
+Write what you want and press ++enter++. The box shows what the request is about: the window in front. The
+agent sees the data and the widgets of this window, as they are now.
+
+- To ask about something else, click on another window while the box is open.
+- To ask about no window, such as "make a timer", click on the ++x++ next to its name, or press
+  ++backspace++ in the empty box. It then says *Whole desktop*. A click on that brings the window back.
+- ++up++ in the empty box brings back earlier requests.
+- ++escape++ or ++ctrl+k++ closes the box. What you wrote is still there the next time.
+
+While the agent works, the box says what it does and has a **Stop** button. You can close the box and go
+on. The button in the taskbar then says *Working*, and more requests wait for their turn.
+
+## The answer
+
+The answer appears in the box, also when you had closed it. It never takes the keyboard away from you.
+
+- An answer in words stays until you close it. **Save as note** keeps a long one.
+- "Done" goes away after a few seconds. Until then, **Undo** takes back everything that the request changed,
+  not only the last step.
+- When something went wrong, the box says why, and **Try again** sends the request once more.
 
 The output of a shell command that you allowed is in **History**, on the tab *Events*, as
 `os.result`.
 
-The agent works on one request at a time. Others wait for their turn.
-
-## Ask on the desktop
-
-A request can also be about no window, such as "make a timer" or "open my notes and the calculator". Press
-++ctrl+shift+k++ to open the magic bar of the desktop. When no window is open, ++ctrl+k++ does the same,
-and so does a click on the quiet line at the bottom of the screen. ++escape++ closes it and keeps what you
-wrote.
-
-![The magic bar of the desktop above three windows, with the text "make a timer"](../images/ask.png)
-
 ## Point at a widget
 
-Hold ++alt++ and click on a widget to choose it. Press ++space++, and the cursor goes to the magic bar.
-Now "make this bigger" has a "this". ++escape++ chooses nothing again.
+Hold ++alt++ and click on a widget, or click on the target in the box and then on the widget. The box now
+names it, so that "make this bigger" has a "this". The ++x++ next to it drops it again.
 
 ## Suggestions
 
@@ -37,7 +44,7 @@ After you do something in an app, a small model may offer a next step. It appear
 
 ![A dotted button with the text "Count the words" and the key Tab](../images/suggestion.png)
 
-++tab++ accepts it and ++escape++ removes it. Nothing happens until you accept. To turn suggestions off,
+++tab++ accepts it and ++escape++ removes it. After 20 seconds it goes away by itself. Nothing happens until you accept. To turn suggestions off,
 start with `--no-suggestions`.
 
 ## Fix an error
@@ -54,7 +61,7 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 | :-- | :-- | :-- | :-- |
 | 1. Reflexes | The app's own code | Always, at once | Whatever `update` does |
 | 2. Intuition | A small, fast model | After you did something and paused | Only offer a dotted button |
-| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [six tools](tools.md) |
+| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [seven tools](tools.md) |
 
 The small model can also say "this is work for the large one". You still get a button first. An agent
 never starts to work in your windows without your request.

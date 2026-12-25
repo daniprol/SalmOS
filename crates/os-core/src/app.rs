@@ -67,7 +67,7 @@ pub enum Capability {
     Desktop,
 }
 
-/// What system apps (menu bar, history, settings) can see of the OS.
+/// What system apps (taskbar, history, settings) can see of the OS.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SystemInfo {
     /// The id of the current theme.

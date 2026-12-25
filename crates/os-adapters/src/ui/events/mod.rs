@@ -56,7 +56,7 @@ use sliding::Slid;
 use tips::Rest;
 use typing::Typed;
 
-/// The `window_id` of messages from the menu bar.
+/// The `window_id` of messages from the taskbar.
 const BAR_ID: &str = "os_bar";
 /// How long our own view of something wins over the desktop's, while we wait for a host far away
 /// to agree.

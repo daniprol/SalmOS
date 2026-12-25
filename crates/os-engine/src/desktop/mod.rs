@@ -47,7 +47,9 @@ pub(crate) use screen::{check_bar, check_view};
 pub use windows::Hint;
 pub(crate) use windows::{Window, Windows, was_patched};
 
-/// The registry id of the app that draws the menu bar, and the `window_id` for its messages.
+/// How long a suggestion stays.
+const HINT_MS: u64 = 20_000;
+/// The registry id of the app that draws the taskbar, and the `window_id` for its messages.
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
@@ -69,13 +71,27 @@ impl Runtime {
         &self.theme
     }
 
-    /// Offers the person a suggestion from the agent, as a dotted button.
+    /// Offers the person a suggestion from the agent for a moment, as a dotted button.
     pub fn set_hint(&mut self, window_id: &str, hint: Option<Hint>) {
-        self.change_window(window_id, |window| window.hint = hint);
+        let ends_ms = (self.clock)() + HINT_MS;
+        self.change_window(window_id, |window| {
+            (window.hint, window.hint_ends_ms) = (hint, ends_ms);
+        });
     }
 
-    /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone. The menu
-    /// bar has no place for one, so the front window shows it.
+    /// Nobody wanted these.
+    pub(crate) fn end_old_hints(&mut self) {
+        let now = (self.clock)();
+        for window in self.windows.iter_mut().filter(|window| window.hint.is_some()) {
+            if now >= window.hint_ends_ms {
+                window.hint = None;
+                self.version += 1;
+            }
+        }
+    }
+
+    /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone. The
+    /// taskbar has no place for one, so the front window shows it.
     pub fn set_error(&mut self, window_id: &str, error: Option<String>) {
         if let (BAR_ID, Some(error)) = (window_id, &error) {
             return self.show_error(window_id, error.clone());

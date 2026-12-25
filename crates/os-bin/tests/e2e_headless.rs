@@ -182,6 +182,25 @@ fn the_demo_brain_patches_a_live_app_and_undo_takes_it_back() {
     assert!(!computer.run(&brain, &["assert Words: "]).status.success());
 }
 
+/// Everything through the keyboard and the mouse, as in the window.
+#[test]
+fn the_agent_box_works_with_the_keyboard_and_the_mouse() {
+    let computer = Computer::new();
+    let demo = &["--brain", "demo"];
+    let ask = ["key ctrl+k", "write show a word count", "ascii", "key enter", "ascii"];
+    let screen = computer.run_ok(demo, &ask);
+    assert!(screen.contains("show a word count"), "{screen}");
+    let (_, answered) = screen.split_once("agent: The number of words").unwrap();
+    assert!(answered.contains("The number of words") && answered.contains("[Undo]"), "{screen}");
+
+    let screen = computer.run_ok(demo, &["mouse-click desktop box.ask", "ascii"]);
+    assert!(screen.contains("Ask about Notes"), "{screen}");
+    let screen = computer.run_ok(demo, &["key ctrl+k", "key escape", "ascii"]);
+    assert!(!screen.contains("Ask about Notes"), "{screen}");
+    let closed = computer.run(demo, &["mouse-click desktop box.window"]);
+    assert!(!closed.status.success(), "the box is closed");
+}
+
 #[test]
 fn a_script_with_an_error_fails_and_explains_it() {
     let computer = Computer::new();

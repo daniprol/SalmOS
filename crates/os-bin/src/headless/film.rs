@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use os_adapters::ui::HeadlessRenderer;
+use os_adapters::ui::{HeadlessRenderer, ViewState};
 use os_core::{OsError, Renderer};
 use os_engine::runtime::Runtime;
 
@@ -12,15 +12,15 @@ pub struct Film {
     folder: PathBuf,
     scale: u32,
     start: Instant,
-    /// The version of the desktop in the last picture.
-    version: u64,
+    /// The version of the desktop in the last picture, and what this screen added.
+    shown: (u64, ViewState),
 }
 
 impl Film {
     pub fn new(folder: PathBuf, scale: u32) -> Result<Self, OsError> {
         std::fs::create_dir_all(&folder)
             .map_err(|error| OsError::File(format!("{}: {error}", folder.display())))?;
-        Ok(Film { folder, scale, start: Instant::now(), version: 0 })
+        Ok(Film { folder, scale, start: Instant::now(), shown: Default::default() })
     }
 
     /// Takes a picture if the desktop is not the same as in the last one.
@@ -29,12 +29,12 @@ impl Film {
         runtime: &mut Runtime,
         renderer: &mut HeadlessRenderer,
     ) -> Result<(), OsError> {
-        if self.version == runtime.version() {
+        renderer.render(&runtime.desktop())?;
+        if self.shown.0 == runtime.version() && self.shown.1 == renderer.controller.view {
             return Ok(());
         }
+        self.shown = (runtime.version(), renderer.controller.view.clone());
         let time = self.start.elapsed().as_millis();
-        renderer.render(&runtime.desktop())?;
-        self.version = runtime.version();
         renderer.screenshot(&self.folder.join(format!("{time:08}.png")), self.scale)
     }
 }

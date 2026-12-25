@@ -29,11 +29,15 @@ pub struct Conversation {
     until_ms: Option<u64>,
     /// How many requests Up went back.
     recalled: usize,
+    /// The windows that were there at the last look.
+    windows: Vec<String>,
+    /// The dots move.
+    is_working: bool,
 }
 
 impl Conversation {
     pub fn is_moving(&self) -> bool {
-        self.until_ms.is_some()
+        self.until_ms.is_some() || self.is_working
     }
 }
 
@@ -216,6 +220,14 @@ impl Controller {
     /// Opens the box when an answer comes, and closes it again when the answer was only "Done".
     pub(super) fn follow_conversation(&mut self, desktop: &Desktop, now_ms: u64) {
         let agent = &desktop.agent;
+        let ids = || desktop.windows.iter().filter_map(UiNode::id);
+        let is_new = |id| !self.talk.windows.iter().any(|known| known == id);
+        // The person opened an app, so they are done here. The agent opens windows while it works.
+        if self.view.agent_box.open && !self.talk.is_working && ids().any(is_new) {
+            self.click_beside_box(desktop);
+        }
+        self.talk.windows = ids().map(String::from).collect();
+        self.talk.is_working = agent.working().is_some();
         self.view.beat = agent.working().map_or(0, |_| (now_ms / BEAT_MS % 3) as u8);
         let is_over = |it: &&Exchange| !matches!(it.outcome, Outcome::Waiting | Outcome::Working);
         let finished = agent.exchanges.iter().rfind(is_over);

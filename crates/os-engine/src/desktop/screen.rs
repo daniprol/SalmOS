@@ -148,13 +148,13 @@ fn collect_os_ids<'a>(node: &'a UiNode, ids: &mut Vec<&'a str>) {
     node.children().into_iter().for_each(|child| collect_os_ids(child, ids));
 }
 
-/// Checks what a patch made of the menu bar. The rest of its window would never be seen.
+/// Checks what a patch made of the taskbar. The rest of its window would never be seen.
 pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
     if matches!(view.children()[..], [UiNode::Row { .. }]) {
         return Ok(());
     }
     Err(OsError::Invalid(
-        "the menu bar shows one Row and nothing else. Add widgets to `children[1].children` of its \
+        "the taskbar shows one Row and nothing else. Add widgets to `children[1].children` of its \
          window"
             .into(),
     ))

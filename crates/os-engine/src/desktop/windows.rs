@@ -40,6 +40,8 @@ pub struct Window {
     pub minimized: bool,
     pub error: Option<String>,
     pub hint: Option<Hint>,
+    /// When the hint goes away by itself.
+    pub hint_ends_ms: u64,
     /// Its app is doing what it still has to do before the window closes.
     pub is_closing: bool,
 }
@@ -151,6 +153,7 @@ impl Windows {
             minimized: false,
             error: None,
             hint: None,
+            hint_ends_ms: 0,
             is_closing: false,
         })
     }

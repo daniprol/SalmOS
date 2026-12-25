@@ -6,8 +6,7 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 
 | Keys | What they do |
 | :-- | :-- |
-| ++ctrl+k++ | Go to the magic bar of the front window, to ask the agent. Without a window: to the one of the desktop |
-| ++ctrl+shift+k++ | Open the magic bar of the desktop, for requests about no window |
+| ++ctrl+k++ | Open or close the [agent box](../agents/overview.md#ask) |
 | ++tab++ | Accept the suggestion of the front window. Without one: go to the next widget |
 | ++shift+tab++ | Go to the widget before |
 | ++escape++ | Dismiss the suggestion, close the menu, cancel a dialog, or leave the widget |
@@ -15,15 +14,17 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 | ++ctrl+shift+z++ or ++ctrl+y++ | Redo |
 | ++ctrl+w++ | Close the front window |
 | ++f6++ or ++ctrl+tab++ | Next window |
-| ++f10++ | Open the menu bar. Then use the arrows, ++enter++ and ++escape++ |
+| ++f10++ | Open the SalmOS menu. Then use the arrows, ++enter++ and ++escape++ |
 
-## In the magic bar
+## In the agent box
 
 | Keys | What they do |
 | :-- | :-- |
-| ++enter++ | Send the request |
+| ++enter++ | Send the request. ++shift+enter++ starts a new line |
+| ++up++, ++down++ | Bring back an earlier or a later request, when the box is empty |
+| ++backspace++ in the empty box | Ask about the whole desktop, not about the window |
 | ++ctrl+z++ | Take back what you wrote. Again: bring it back |
-| ++escape++ | Stop the agent, while it is working for this window. On the desktop: close the bar |
+| ++escape++ | Close the box. When it is empty and the agent works: stop the agent |
 
 ## On widgets
 
@@ -77,5 +78,6 @@ Drag with the mouse to select, and double click to select a word or a path. On a
 
 ## The permission question
 
-++escape++ and ++enter++ mean **Deny**. Use ++tab++ or the arrows to move to **Allow once**. A question
+++escape++ and ++enter++ mean **Deny**. Use ++tab++ or the arrows to move to **Allow once**, or to the third
+button if there is one: it allows the same thing again without a question. A question
 ignores you for the first 0.4 seconds, so that you can't answer one that you had no time to read.

@@ -3,6 +3,7 @@
 //!
 //! - [`input`]: reads stdin on its own thread and decides what each line is.
 //! - [`commands`]: what the commands do.
+//! - [`hands`]: the commands that use the keyboard and the mouse.
 //! - [`film`]: pictures of a whole session.
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
@@ -10,6 +11,7 @@
 
 mod commands;
 mod film;
+mod hands;
 mod input;
 
 use std::io::{IsTerminal, Write};
@@ -159,6 +161,7 @@ impl Headless {
             if is_idle && !got_messages {
                 return Ok(());
             }
+            self.renderer.pass(NEWS);
         }
     }
 

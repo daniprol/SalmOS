@@ -1,6 +1,6 @@
 # Browse the web
 
-Open **Browser** from the desktop or the **Apps** menu, write an address and press ++enter++.
+Open **Browser** from the desktop or the **SalmOS** menu, write an address and press ++enter++.
 
 ![The Browser app shows a page of crates.io with buttons, links and fields of the Aurora theme](../images/browser.png)
 

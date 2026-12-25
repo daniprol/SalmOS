@@ -35,7 +35,7 @@ While SalmOS asks *you* something, your guests see the question without buttons 
 
 Everybody works in the same windows. What a guest does has their name in the history, and
 undo works on it too. Scrolling, open menus and the text cursor
-are private to each screen. The menu bar says who else is here and which window they look at, such
+are private to each screen. The taskbar says who else is here and which window they look at, such
 as `With Ana (Notes)`.
 
 ## Keep it safe

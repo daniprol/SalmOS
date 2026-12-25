@@ -29,8 +29,8 @@ impl Controller {
     /// that they typed but that is not in the desktop yet.
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
         self.follow_question(desktop, now_ms);
-        self.follow_front_window(desktop);
         self.follow_conversation(desktop, now_ms);
+        self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_terminal(desktop);
         self.follow_dropped_window(desktop, now_ms);
