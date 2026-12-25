@@ -1,0 +1,301 @@
+//! Clicks and drags: on widgets, menus, windows and text.
+
+use os_core::{Interaction, Message, UiNode};
+use serde_json::json;
+
+use super::scrolling::area_of;
+use super::windows::{drag_window, title_message};
+use super::{Controller, Mods, Scene, find, message, os_message};
+use crate::ui::hit::{Hit, hit, widget_at};
+use crate::ui::layout::Parts;
+use crate::ui::rect::Rect;
+use crate::ui::view_state::{Caret, MAGIC_BAR, WidgetKey};
+
+const DOUBLE_CLICK_MS: u64 = 400;
+/// The mouse has to move this far before a click becomes a drag.
+const DRAG_START: i32 = 3;
+
+/// The mouse button is down.
+pub struct Press {
+    at: (i32, i32),
+    /// The mouse moved far enough to be dragging something.
+    moved: bool,
+    grab: Grab,
+}
+
+/// What the mouse button is holding.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Grab {
+    /// A button, checkbox or icon, which does something when it is let go.
+    Widget(WidgetKey),
+    TitleButton(Hit),
+    Answer {
+        allow: bool,
+    },
+    /// The title bar or, for `resize`, the corner. `from` is where the window was.
+    Window {
+        id: String,
+        from: Rect,
+        resize: bool,
+    },
+    /// The mouse is `offset` pixels below the top of the thumb.
+    Thumb {
+        key: WidgetKey,
+        offset: i32,
+    },
+    /// Selecting text in the focused input.
+    Text(WidgetKey),
+    Menu {
+        just_opened: bool,
+    },
+}
+
+pub struct Click {
+    target: Option<Hit>,
+    at: (i32, i32),
+    at_ms: u64,
+}
+
+impl Controller {
+    pub(super) fn mouse_down(&mut self, x: i32, y: i32, mods: Mods, scene: Scene) -> Vec<Message> {
+        self.mouse = (x, y);
+        self.press = None;
+        let hit = hit(scene.layout, x, y);
+        let is_double = self.is_double_click(&hit, scene.now_ms);
+        if self.question.is_some() {
+            match hit {
+                Some(Hit::Answer { allow }) if self.can_answer(scene) => {
+                    self.hold(Grab::Answer { allow })
+                }
+                Some(Hit::ScrollBar { key, part }) => self.press_scroll_bar(key, part, scene),
+                _ => {}
+            }
+            return Vec::new();
+        }
+        if mods.alt {
+            return self.point_at_widget(&hit, scene);
+        }
+        if let Some(open) = self.view.open.clone() {
+            if scene.layout.popup.as_ref().is_some_and(|popup| popup.rect.contains(x, y)) {
+                self.hold(Grab::Menu { just_opened: false });
+                return Vec::new();
+            }
+            self.close_popup();
+            if hit == Some(Hit::Opener(open)) {
+                return Vec::new();
+            }
+        }
+        let Some(hit) = hit else {
+            self.view.focus = None;
+            return Vec::new();
+        };
+        let mut messages = bring_to_front(&hit, scene);
+        messages.extend(self.press_on(hit, is_double, mods, scene));
+        messages
+    }
+
+    fn press_on(&mut self, hit: Hit, is_double: bool, mods: Mods, scene: Scene) -> Option<Message> {
+        match hit {
+            Hit::Icon(key) if key.window.is_empty() => {
+                self.view.focus = Some(key.clone());
+                return is_double.then(|| message(scene.desktop, &key, Interaction::Click));
+            }
+            Hit::Button(key) | Hit::Icon(key) | Hit::Checkbox { key, .. } => {
+                self.view.focus = Some(key.clone());
+                self.view.pressed = Some(key.clone());
+                self.hold(Grab::Widget(key));
+            }
+            Hit::Opener(key) => {
+                if matches!(find::node(scene.desktop, &key), Some(UiNode::Select { .. })) {
+                    self.view.focus = Some(key.clone());
+                }
+                self.view.open = Some(key);
+                self.hold(Grab::Menu { just_opened: true });
+            }
+            Hit::Item { key, index } => {
+                self.view.focus = Some(key.clone());
+                let node = find::node(scene.desktop, &key);
+                let can_open = matches!(node, Some(UiNode::List { .. } | UiNode::Table { .. }));
+                let interaction = if is_double && can_open {
+                    Interaction::Open(index)
+                } else {
+                    Interaction::Pick(index)
+                };
+                return Some(message(scene.desktop, &key, interaction));
+            }
+            Hit::Input { key, position } => {
+                self.press_in_text(key, position, is_double, mods, scene);
+            }
+            Hit::ScrollBar { key, part } => self.press_scroll_bar(key, part, scene),
+            Hit::TitleButton { .. } => self.hold(Grab::TitleButton(hit)),
+            Hit::TitleBar { window } if is_double => {
+                return Some(os_message(&window, "os.zoom", json!({})));
+            }
+            Hit::TitleBar { window } => self.grab_window(window, false, scene),
+            Hit::ResizeCorner { window } => self.grab_window(window, true, scene),
+            Hit::Window { window } => {
+                self.view.focus.take_if(|focus| focus.window != window);
+            }
+            Hit::PopupItem { .. } | Hit::Answer { .. } | Hit::Blocked => {}
+        }
+        None
+    }
+
+    pub(super) fn mouse_move(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
+        self.mouse = (x, y);
+        let grabbed = self.press.as_mut().map(|press| {
+            let distance = (x - press.at.0).abs().max((y - press.at.1).abs());
+            press.moved |= distance >= DRAG_START;
+            (press.grab.clone(), press.at, press.moved)
+        });
+        match grabbed {
+            None | Some((Grab::Menu { .. }, ..)) => self.hover(scene),
+            Some((Grab::Widget(key), ..)) => {
+                let hit = hit(scene.layout, x, y);
+                let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
+                self.view.pressed = is_over.then_some(key);
+            }
+            Some((Grab::Window { id, from, resize }, at, true)) => {
+                let moved = drag_window(from, (x - at.0, y - at.1), resize, scene);
+                self.dropped = None;
+                self.view.dragging = Some((id, moved));
+            }
+            Some((Grab::Thumb { key, offset }, ..)) => {
+                if let Some(area) = area_of(scene, &key) {
+                    self.scroll_to(key, area.offset_for_thumb(y - offset));
+                }
+            }
+            Some((Grab::Text(key), _, true)) => {
+                let placed = find::placed(scene.layout, &key);
+                if let Some(Parts::TextArea(area)) = placed.map(|placed| &placed.parts) {
+                    self.view.caret.position = area.position_at(x, y);
+                    self.view.caret.scrolled_away = false;
+                }
+            }
+            Some(_) => {}
+        }
+        Vec::new()
+    }
+
+    pub(super) fn mouse_up(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
+        self.mouse = (x, y);
+        self.view.pressed = None;
+        let Some(press) = self.press.take() else { return Vec::new() };
+        let hit = hit(scene.layout, x, y);
+        let message = match press.grab {
+            Grab::Widget(key) => {
+                let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
+                is_over.then(|| self.activate(&key, scene)).flatten()
+            }
+            Grab::TitleButton(button) if hit.as_ref() == Some(&button) => title_message(&button),
+            Grab::Answer { allow } if hit == Some(Hit::Answer { allow }) => {
+                self.answer(allow, scene)
+            }
+            Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
+            Grab::Menu { just_opened } => {
+                // A popup can open right under the mouse. That is not a choice yet.
+                if just_opened && !press.moved {
+                    return Vec::new();
+                }
+                self.release_on_menu(hit, scene)
+            }
+            _ => None,
+        };
+        message.into_iter().collect()
+    }
+
+    fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
+        match hit {
+            Some(Hit::PopupItem { owner, index }) => {
+                self.close_popup();
+                Some(message(scene.desktop, &owner, Interaction::Pick(index)))
+            }
+            // On the menu itself or on a dividing line.
+            Some(Hit::Opener(_) | Hit::Blocked) => None,
+            _ => {
+                self.close_popup();
+                None
+            }
+        }
+    }
+
+    pub(super) fn hold(&mut self, grab: Grab) {
+        self.press = Some(Press { at: self.mouse, moved: false, grab });
+    }
+
+    /// The second click in the same place within a moment. A third one is a first one again.
+    fn is_double_click(&mut self, hit: &Option<Hit>, now_ms: u64) -> bool {
+        let target = match hit {
+            Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
+            other => other.clone(),
+        };
+        let at = self.mouse;
+        let is_double = self.last_click.take().is_some_and(|last| {
+            let distance = (at.0 - last.at.0).abs().max((at.1 - last.at.1).abs());
+            last.target == target
+                && distance <= DRAG_START
+                && now_ms.saturating_sub(last.at_ms) <= DOUBLE_CLICK_MS
+        });
+        if !is_double {
+            self.last_click = Some(Click { target, at, at_ms: now_ms });
+        }
+        is_double
+    }
+
+    /// Chooses the widget that the next prompt is about. A click beside all widgets chooses
+    /// nothing.
+    fn point_at_widget(&mut self, hit: &Option<Hit>, scene: Scene) -> Vec<Message> {
+        self.close_popup();
+        self.view.focus = None;
+        let widget = widget_at(scene.layout, self.mouse.0, self.mouse.1);
+        self.view.pointed = widget.filter(|key| {
+            !key.window.is_empty()
+                && key.widget != MAGIC_BAR
+                && find::node(scene.desktop, key).is_some()
+        });
+        hit.as_ref().map(|hit| bring_to_front(hit, scene)).unwrap_or_default()
+    }
+
+    fn press_in_text(
+        &mut self,
+        key: WidgetKey,
+        position: usize,
+        is_double: bool,
+        mods: Mods,
+        scene: Scene,
+    ) {
+        let extends = mods.shift && self.view.focus.as_ref() == Some(&key);
+        let anchor = if extends { self.view.caret.anchor } else { position };
+        self.view.focus = Some(key.clone());
+        self.view.caret = Caret { position, anchor, scrolled_away: false };
+        if is_double {
+            self.select_word(scene);
+        }
+        self.hold(Grab::Text(key));
+    }
+
+    fn hover(&mut self, scene: Scene) {
+        let hit = hit(scene.layout, self.mouse.0, self.mouse.1);
+        self.view.hovered = hit.as_ref().and_then(find::key_of).cloned();
+        let Some(open) = &self.view.open else { return };
+        match hit {
+            Some(Hit::PopupItem { index, .. }) => self.view.popup_item = Some(index),
+            // Sliding along the menu bar opens one menu after the other.
+            Some(Hit::Opener(key)) if key.window == open.window && key != *open => {
+                let is_menu =
+                    |key| matches!(find::node(scene.desktop, key), Some(UiNode::Menu { .. }));
+                if is_menu(open) && is_menu(&key) {
+                    self.close_popup();
+                    self.view.open = Some(key);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Clicking on a window behind others brings it to the front. The click itself still counts.
+fn bring_to_front(hit: &Hit, scene: Scene) -> Vec<Message> {
+    let window = find::window_of(hit).filter(|id| scene.desktop.focused.as_deref() != Some(id));
+    window.map(|id| os_message(id, "os.focus", json!({}))).into_iter().collect()
+}

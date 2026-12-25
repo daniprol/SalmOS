@@ -1,0 +1,64 @@
+//! Moving, resizing, closing, minimizing and zooming windows with the mouse.
+
+use os_core::Message;
+use os_core::theme::WindowAction;
+use serde_json::json;
+
+use super::follow::{Dropped, place};
+use super::mouse::Grab;
+use super::{Controller, Scene, find, os_message};
+use crate::ui::hit::Hit;
+use crate::ui::rect::Rect;
+
+/// Windows can't be made smaller. The same as in the engine.
+const MIN_WINDOW: (i32, i32) = (120, 80);
+
+impl Controller {
+    pub(super) fn grab_window(&mut self, id: String, resize: bool, scene: Scene) {
+        let frame = scene.layout.windows.iter().filter_map(|boxes| boxes.first());
+        let rect = frame.filter(|frame| frame.window == id).map(|frame| frame.rect).next();
+        if let Some(from) = rect {
+            self.hold(Grab::Window { id, from, resize });
+        }
+    }
+
+    pub(super) fn drop_window(
+        &mut self,
+        id: &str,
+        from: Rect,
+        resize: bool,
+        scene: Scene,
+    ) -> Option<Message> {
+        let to = self.view.dragging.as_ref().map(|(_, rect)| *rect).filter(|to| *to != from);
+        let (Some(to), Some(window)) = (to, find::window(scene.desktop, id)) else {
+            self.view.dragging = None;
+            return None;
+        };
+        self.dropped = Some(Dropped { at_ms: scene.now_ms, from: place(window) });
+        Some(if resize {
+            os_message(id, "os.resize", json!({ "w": to.w, "h": to.h }))
+        } else {
+            os_message(id, "os.move", json!({ "x": to.x, "y": to.y }))
+        })
+    }
+}
+
+pub fn title_message(button: &Hit) -> Option<Message> {
+    let Hit::TitleButton { window, action } = button else { return None };
+    let msg_type = match action {
+        WindowAction::Close => "os.close",
+        WindowAction::Minimize => "os.minimize",
+        WindowAction::Zoom => "os.zoom",
+    };
+    Some(os_message(window, msg_type, json!({})))
+}
+
+/// Where a window is after dragging it. Its title bar can't go under the menu bar.
+pub fn drag_window(from: Rect, (dx, dy): (i32, i32), resize: bool, scene: Scene) -> Rect {
+    if resize {
+        let (min_w, min_h) = MIN_WINDOW;
+        return Rect { w: (from.w + dx).max(min_w), h: (from.h + dy).max(min_h), ..from };
+    }
+    let top = scene.layout.bar.first().map_or(0, |bar| bar.rect.h);
+    Rect { x: from.x + dx, y: (from.y + dy).max(top), ..from }
+}

@@ -1,0 +1,220 @@
+use super::*;
+use crate::ui::layout::Parts;
+use crate::ui::view_state::{Caret, MAGIC_BAR, WINDOW_BODY};
+
+#[test]
+fn a_button_fires_when_let_go_and_only_on_itself() {
+    let mut person = notes_and_files();
+    let (x, y) = person.middle_of("notes", "save");
+    assert_sent(&person.presses_mouse(x, y), &[]);
+    assert_eq!(person.view().pressed, Some(key("notes", "save")));
+    person.moves(x, y + 40);
+    assert_eq!(person.view().pressed, None);
+    assert_sent(&person.releases_mouse(x, y + 40), &[]);
+    assert_sent(&person.clicks_at(x, y), &["notes save {}"]);
+}
+
+#[test]
+fn a_click_on_a_window_behind_focuses_it_and_still_counts() {
+    let mut person = notes_and_files();
+    let messages = person.clicks("files", "delete:3");
+    assert_sent(&messages, &["files os.focus {}", r#"files delete {"arg":"3"}"#]);
+}
+
+#[test]
+fn title_buttons_close_minimize_and_zoom() {
+    let mut person = notes_and_files();
+    let buttons = person.look_at(&key("notes", WINDOW_BODY), |frame| match &frame.parts {
+        Parts::Window(part) => part.buttons.clone(),
+        _ => panic!("not a window"),
+    });
+    let mut sent = Vec::new();
+    for button in buttons {
+        sent.extend(person.clicks_at(button.target.x + 3, button.target.y + 3));
+    }
+    assert_sent(&sent, &["notes os.close {}", "notes os.zoom {}", "notes os.minimize {}"]);
+}
+
+#[test]
+fn dragging_a_title_bar_sends_one_move_at_the_end() {
+    let mut person = notes_and_files();
+    assert_sent(&person.presses_mouse(340, 50), &[]);
+    person.moves(341, 51);
+    assert_eq!(person.view().dragging, None, "a shaky click is not a drag");
+    person.moves(300, 70);
+    person.moves(320, 80);
+    assert_eq!(person.rect("notes", "save").w, 42);
+    let dragged = Some(("notes".to_string(), Rect::new(280, 70, 240, 260)));
+    assert_eq!(person.view().dragging, dragged);
+    assert_sent(&person.releases_mouse(320, 80), &[r#"notes os.move {"x":280,"y":70}"#]);
+
+    // Until the desktop agrees, the window does not jump back.
+    assert_eq!(person.view().dragging, dragged);
+    person.desktop.windows[1] = window("notes", [280, 70, 240, 260], json!([]));
+    assert_eq!(person.view().dragging, None);
+}
+
+#[test]
+fn a_window_goes_back_when_the_desktop_does_not_move_it() {
+    let mut person = notes_and_files();
+    person.drags((340, 50), (320, 80));
+    assert!(person.controller.is_waiting());
+    person.now_ms += PATIENCE_MS;
+    assert_eq!(person.view().dragging, None);
+    assert!(!person.controller.is_waiting());
+}
+
+#[test]
+fn a_window_stays_below_the_menu_bar_and_is_never_tiny() {
+    let mut person = notes_and_files();
+    let up = person.drags((340, 50), (340, 5));
+    assert_sent(&up, &[r#"notes os.move {"x":300,"y":16}"#]);
+    let mut person = notes_and_files();
+    let corner = person.drags((537, 297), (310, 330));
+    assert_sent(&corner, &[r#"notes os.resize {"h":293,"w":120}"#]);
+}
+
+#[test]
+fn a_double_click_on_the_title_bar_zooms() {
+    let mut person = notes_and_files();
+    assert_sent(&person.clicks_at(340, 50), &[]);
+    assert_sent(&person.clicks_at(341, 50), &["notes os.zoom {}"]);
+    assert_sent(&person.clicks_at(341, 50), &[]);
+    person.waits();
+    assert_sent(&person.clicks_at(341, 50), &[]);
+}
+
+#[test]
+fn icons_are_chosen_with_one_click_and_opened_with_two() {
+    let mut person = notes_and_files();
+    assert_sent(&person.clicks("", "os.open:files"), &[]);
+    assert_eq!(person.view().focus, Some(key("", "os.open:files")));
+    let opened = person.clicks("", "os.open:files");
+    assert_sent(&opened, &[r#"desktop os.open {"arg":"files"}"#]);
+    assert_sent(&person.clicks_at(20, 390), &[]);
+    assert_eq!(person.view().focus, None);
+}
+
+#[test]
+fn a_list_picks_with_one_click_and_opens_with_two() {
+    let mut person = notes_and_files();
+    person.desktop.focused = Some("files".into());
+    let at = person.rect("files", "files");
+    let (x, y) = (at.x + 10, at.y + 4 + 11);
+    assert_sent(&person.clicks_at(x, y), &[r#"files files {"index":1}"#]);
+    assert_sent(&person.clicks_at(x, y), &[r#"files files {"index":1,"open":true}"#]);
+}
+
+#[test]
+fn checkboxes_and_tabs_say_what_was_chosen() {
+    let mut person = notes_and_files();
+    assert_sent(&person.clicks("notes", "pinned"), &[r#"notes pinned {"checked":false}"#]);
+    let tab = person.look_at(&key("notes", "tabs"), |placed| match &placed.parts {
+        Parts::Options(tabs) => tabs[1],
+        _ => panic!("no tabs"),
+    });
+    assert_sent(&person.clicks_at(tab.x + 3, tab.y + 5), &[r#"notes tabs {"index":1}"#]);
+}
+
+#[test]
+fn a_menu_works_with_two_clicks() {
+    let mut person = notes_and_files();
+    let (x, y) = person.middle_of("", "system");
+    assert_sent(&person.clicks_at(x, y), &[]);
+    assert_eq!(person.view().open, Some(key("", "system")));
+    let item = |index: i32| (x, y + 16 + index * 13);
+    let (_, divider) = item(1);
+    assert_sent(&person.clicks_at(x, divider), &[]);
+    assert_eq!(person.view().open, Some(key("", "system")));
+    let (_, quit) = item(2);
+    assert_sent(&person.clicks_at(x, quit), &[r#"os_bar system {"index":2}"#]);
+    assert_eq!(person.view().open, None);
+}
+
+#[test]
+fn a_menu_works_with_press_drag_and_release_and_slides_to_the_next() {
+    let mut person = notes_and_files();
+    let (x, y) = person.middle_of("", "system");
+    person.presses_mouse(x, y);
+    let (x, y) = person.middle_of("", "theme");
+    person.moves(x, y);
+    assert_eq!(person.view().open, Some(key("", "theme")));
+    person.moves(x, y + 16 + 13);
+    assert_eq!(person.view().popup_item, Some(1));
+    assert_sent(&person.releases_mouse(x, y + 16 + 13), &[r#"os_bar theme {"index":1}"#]);
+
+    person.clicks("", "theme");
+    person.drags((600, 350), (610, 360));
+    assert_eq!(person.view().open, None);
+}
+
+#[test]
+fn a_select_opens_and_picks() {
+    let mut person = notes_and_files();
+    person.clicks("notes", "size");
+    let at = person.rect("notes", "size");
+    let sent = person.clicks_at(at.x + 5, at.bottom() + 3 + 13 + 4);
+    assert_sent(&sent, &[r#"notes size {"index":1}"#]);
+}
+
+#[test]
+fn the_wheel_and_the_scroll_bar_move_a_list() {
+    let mut person = notes_and_files();
+    let files = key("files", "files");
+    let (x, y) = person.middle_of("files", "files");
+    person.moves(x, y);
+    person.does(Input::Wheel { dy: 33 });
+    let offset = |person: &mut Person| {
+        person.look_at(&key("files", "files"), |placed| placed.scroll_area().unwrap().offset)
+    };
+    assert_eq!(offset(&mut person), 33);
+    let area = person.look_at(&files, |placed| placed.scroll_area().unwrap().clone());
+    let bar_x = area.bar.x + 3;
+    person.clicks_at(bar_x, area.bar.y + 3);
+    assert_eq!(offset(&mut person), 11);
+    person.clicks_at(bar_x, area.bar.bottom() - 3);
+    assert_eq!(offset(&mut person), 33);
+    let thumb = person.look_at(&files, |placed| placed.scroll_area().unwrap().thumb);
+    person.drags((bar_x, thumb.y + 4), (bar_x, 400));
+    assert_eq!(offset(&mut person), area.max);
+    person.does(Input::Wheel { dy: -9999 });
+    assert_eq!(person.controller.view.scroll[&files], area.max, "the mouse is somewhere else");
+}
+
+#[test]
+fn a_click_places_the_caret_and_a_drag_selects() {
+    let mut person = notes_and_files();
+    let at = person.rect("notes", "title");
+    person.drags((at.x + 5, at.y + 6), (at.right() - 5, at.y + 6));
+    assert_eq!(person.view().caret, Caret { position: 6, anchor: 0, scrolled_away: false });
+    assert_sent(&person.types("X"), &[r#"notes title {"value":"X"}"#]);
+}
+
+#[test]
+fn a_double_click_selects_a_word() {
+    let mut person = notes_and_files();
+    person.app_sets("notes", "title", "Fresh salmon today");
+    let at = person.rect("notes", "title");
+    let (x, y) = (at.x + 5 + 50, at.y + 6);
+    person.clicks_at(x, y);
+    person.clicks_at(x, y);
+    person.presses_ctrl(Key::Char('c'));
+    person.presses(Key::End);
+    let sent = person.presses_ctrl(Key::Char('v'));
+    assert_sent(&sent, &[r#"notes title {"value":"Fresh salmon todaysalmon"}"#]);
+}
+
+#[test]
+fn alt_click_points_at_a_widget_and_the_prompt_goes_out_with_it() {
+    let mut person = notes_and_files();
+    assert_sent(&person.alt_clicks("files", "delete:3"), &["files os.focus {}"]);
+    assert_eq!(person.view().pointed, Some(key("files", "delete:3")));
+    person.desktop.focused = Some("files".into());
+    assert_sent(&person.types(" "), &[]);
+    assert_eq!(person.view().focus, Some(key("files", MAGIC_BAR)));
+    assert_sent(&person.types("make it red"), &[]);
+    let sent = person.presses(Key::Enter);
+    assert_sent(&sent, &[r#"files os.ask {"prompt":"make it red","target":"delete:3"}"#]);
+    assert_eq!(person.view().pointed, None);
+    assert_eq!(person.reads("files", MAGIC_BAR), "");
+}

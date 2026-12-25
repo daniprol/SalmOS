@@ -1,0 +1,206 @@
+//! Turns the mouse and the keyboard into messages. It needs no display.
+//!
+//! ```text
+//! Desktop ──► follow ──► what this person sees ──► layout ──► handle(input) ──► Vec<Message>
+//!                                                                │
+//!                                                                └──► ViewState (hover, caret...)
+//! ```
+//!
+//! Call [`Controller::follow`] with the latest desktop before each layout, and use the desktop
+//! that it returns.
+//!
+//! - [`mouse`]: clicks and drags.
+//! - [`windows`]: moving and resizing windows.
+//! - [`keys`]: shortcuts, menus and the permission question.
+//! - [`focus`]: which widget has the keyboard, and what the keys do to it.
+//! - [`scrolling`]: the wheel and scroll bars.
+//! - [`typing`]: keys for inputs and the magic bar, and the text that is not in the desktop yet.
+//! - [`text`]: the text editing itself.
+//! - [`follow`]: keeps up with a desktop that changes under our hands.
+
+mod find;
+mod focus;
+mod follow;
+mod keys;
+mod mouse;
+mod scrolling;
+#[cfg(test)]
+mod tests;
+mod text;
+mod typing;
+mod windows;
+
+use os_core::{Actor, Desktop, Interaction, Message};
+use serde_json::Value;
+
+use super::layout::ScreenLayout;
+use super::view_state::{ViewState, WidgetKey};
+use follow::{Dropped, Question};
+use mouse::{Click, Press};
+use typing::Typed;
+
+/// The `window_id` of messages from the menu bar.
+const BAR_ID: &str = "os_bar";
+/// The `window_id` of messages that are about no window.
+const DESKTOP_ID: &str = "desktop";
+/// How long our own view of something wins over the desktop's, while we wait for a host far away
+/// to agree.
+const PATIENCE_MS: u64 = 1000;
+
+/// Something that the person did. Positions are logical pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Input {
+    MouseMove {
+        x: i32,
+        y: i32,
+    },
+    MouseDown {
+        x: i32,
+        y: i32,
+        mods: Mods,
+    },
+    MouseUp {
+        x: i32,
+        y: i32,
+    },
+    /// The mouse left the screen.
+    MouseLeave,
+    /// The wheel turned while the mouse stayed where it was. Positive is down.
+    Wheel {
+        dy: i32,
+    },
+    Key {
+        key: Key,
+        mods: Mods,
+    },
+    /// Typed characters, after the keyboard layout. A space is text too.
+    Text(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Enter,
+    Escape,
+    Tab,
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    F6,
+    F10,
+    /// A letter pressed together with Ctrl.
+    Char(char),
+}
+
+/// The keys that are held down. `ctrl` is Cmd on a Mac.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Mods {
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+/// One person at one screen.
+#[derive(Default)]
+pub struct Controller {
+    pub view: ViewState,
+    mouse: (i32, i32),
+    /// Set while the mouse button is down.
+    press: Option<Press>,
+    last_click: Option<Click>,
+    /// Where a dragged window was let go, until the desktop shows it there.
+    dropped: Option<Dropped>,
+    typed: Option<Typed>,
+    /// Shared by all inputs of this screen. The clipboard of the computer comes later.
+    clipboard: String,
+    /// The column that the up and down keys try to stay in.
+    column_x: Option<i32>,
+    /// The front window when we last looked.
+    front: Option<String>,
+    question: Option<Question>,
+}
+
+/// What the person sees while they do something.
+#[derive(Clone, Copy)]
+struct Scene<'s> {
+    desktop: &'s Desktop,
+    layout: &'s ScreenLayout<'s>,
+    now_ms: u64,
+}
+
+impl Controller {
+    /// Handles one input and returns the messages to send, in order. `desktop` and `layout` are
+    /// what the person sees now. `now_ms` can count from any moment.
+    pub fn handle(
+        &mut self,
+        input: Input,
+        desktop: &Desktop,
+        layout: &ScreenLayout,
+        now_ms: u64,
+    ) -> Vec<Message> {
+        let scene = Scene { desktop, layout, now_ms };
+        self.remember_scroll(scene);
+        if !matches!(input, Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. }) {
+            self.column_x = None;
+        }
+        match input {
+            Input::MouseMove { x, y } => self.mouse_move(x, y, scene),
+            Input::MouseDown { x, y, mods } => self.mouse_down(x, y, mods, scene),
+            Input::MouseUp { x, y } => self.mouse_up(x, y, scene),
+            Input::MouseLeave => {
+                self.view.hovered = None;
+                Vec::new()
+            }
+            Input::Wheel { dy } => {
+                self.wheel(dy, scene);
+                Vec::new()
+            }
+            Input::Key { key, mods } => self.key(key, mods, scene),
+            Input::Text(text) => self.text(&text, scene),
+        }
+    }
+
+    /// Where the mouse was last seen.
+    pub fn mouse(&self) -> (i32, i32) {
+        self.mouse
+    }
+
+    /// True while the screen shows something that the desktop does not say yet. It ends by
+    /// itself after a moment, so the screen has to be drawn again then.
+    pub fn is_waiting(&self) -> bool {
+        self.typed.is_some() || self.dropped.is_some()
+    }
+
+    fn focus_on(&mut self, key: WidgetKey) {
+        self.view.focus = Some(key);
+        self.view.caret = typing::caret_at_end();
+    }
+
+    fn close_popup(&mut self) {
+        self.view.open = None;
+        self.view.popup_item = None;
+    }
+}
+
+/// What a person does to a widget, as a message to the app that it belongs to.
+fn message(desktop: &Desktop, key: &WidgetKey, interaction: Interaction) -> Message {
+    let window_id = if !key.window.is_empty() {
+        &key.window
+    } else if desktop.icons.iter().any(|icon| icon.id() == Some(&key.widget)) {
+        DESKTOP_ID
+    } else {
+        BAR_ID
+    };
+    interaction.into_message(Actor::Human, window_id, &key.widget)
+}
+
+/// A message to the OS itself.
+fn os_message(window_id: &str, msg_type: &str, payload: Value) -> Message {
+    Message::new(Actor::Human, window_id, msg_type, payload)
+}
