@@ -4,6 +4,7 @@ use os_core::agent::FsOp;
 use os_core::{StepKind, ToolCall};
 
 use super::cut_line;
+use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
@@ -100,6 +101,9 @@ impl Runtime {
     }
 
     pub(super) fn title_of(&self, window_id: &str) -> String {
+        if let Some(build) = build_of(window_id) {
+            return self.builds.get(build).map(|it| it.build.title.clone()).unwrap_or_default();
+        }
         self.app(window_id).map(|app| app.title().to_string()).unwrap_or_default()
     }
 }

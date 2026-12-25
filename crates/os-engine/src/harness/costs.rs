@@ -56,6 +56,12 @@ impl Runtime {
             stored?;
         }
         self.make_report();
+        if let Some(id) = task_id {
+            let calls = self.harness.ledger.calls.iter().map(|(_, call)| call);
+            let calls = calls.filter(|call| call.task_id.as_deref() == Some(id));
+            let used = report::add_up(&calls.collect::<Vec<_>>());
+            self.change_run(id, |run| run.used = used);
+        }
         Ok(())
     }
 
@@ -129,10 +135,12 @@ impl Runtime {
         self.note_costs(window_id, Some(task_id), vec![usage]);
     }
 
-    /// The tokens that a request used so far, today and earlier this month.
-    pub(super) fn tokens_of(&self, task_id: &str) -> u64 {
-        let calls = self.harness.ledger.calls.iter().map(|(_, call)| call);
-        let calls = calls.filter(|call| call.task_id.as_deref() == Some(task_id));
-        calls.map(|call| call.usage.input_tokens + call.usage.output_tokens).sum()
+    /// The tokens that a request used so far, with everything that helps it. The limit counts for all
+    /// of it, so that an agent can't get around it with helpers.
+    pub(super) fn tokens_of(&self, id: &str) -> u64 {
+        let request = self.harness.request_of(id).map_or(id, |run| run.id.as_str());
+        let family = self.harness.family(request);
+        let runs = self.harness.runs.iter().filter(|run| family.contains(&run.id));
+        runs.map(|run| run.used.input_tokens + run.used.output_tokens).sum()
     }
 }

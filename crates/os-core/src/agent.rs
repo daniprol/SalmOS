@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::mode::Mode;
+use crate::run::Outcome;
 
 /// Tier 2, intuition: what a small, fast model says about an event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,10 +61,23 @@ pub struct AgentRequest {
     pub ui_tree: Value,
     /// The message types the window understands.
     pub messages: Vec<String>,
-    /// What the agent already did in this task, after the latest steps of earlier tasks in the
-    /// same window. The output of those is wrapped as `{ earlier_request, output }`.
+    /// The latest requests of the same conversation that are over, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earlier: Vec<Earlier>,
+    /// What the agent already did in this task.
     #[serde(default)]
     pub history: Vec<(ToolCall, ToolResult)>,
+}
+
+/// What a model has to know about a request of the same conversation that is over.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Earlier {
+    pub request: String,
+    /// What the agent did, such as `Changed Notes`. The latest steps also have the start of what the
+    /// agent sent and got.
+    pub steps: Vec<String>,
+    pub reply: String,
+    pub outcome: Outcome,
 }
 
 /// The seven tools.

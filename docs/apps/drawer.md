@@ -25,7 +25,7 @@ it there.
 ## Tags
 
 Choose an app and write some words with commas in the field at the right: `time, kitchen`. ++enter++ keeps
-them. They appear at the left, and a click on one shows only those apps. Ctrl+K finds tags too.
+them. They appear at the left, and a click on one shows only those apps. ++ctrl+k++ finds tags too.
 
 ## Share an app
 

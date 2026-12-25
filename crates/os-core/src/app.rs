@@ -10,6 +10,7 @@ use crate::event::{Actor, Command, EventRecord, Message};
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::settings::{AgentSetup, Settings};
+use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
 
@@ -101,6 +102,9 @@ pub struct SystemInfo {
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
     pub settings: Settings,
+    /// The keyboard shortcuts that are in use.
+    #[serde(default)]
+    pub shortcuts: Shortcuts,
     /// What the agent used and probably cost.
     #[serde(default)]
     pub usage: UsageReport,

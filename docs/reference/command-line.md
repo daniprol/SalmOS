@@ -1,7 +1,7 @@
 # Command line
 
-`cargo run --` starts the program from the repository, and `salmos` is the same program after
-`cargo install --path crates/os-bin`. `salmos --help` prints this list.
+`cargo run --` starts the program from the repository, and `salmos` is the same program once it is
+installed. `salmos --help` prints this list, with the folders that your program uses.
 
 ## The desktop
 
@@ -11,11 +11,24 @@
 | `--scale <N>` | suits the screen | How many real pixels wide each pixel is, from 1 to 8 |
 | `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The files and folders of the next four flags, and the file with your keys, can't be inside it |
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
-| `--apps <FOLDER>` | `./apps` | The Lua apps |
+| `--apps <FOLDER>` | `./apps` | Your Lua apps |
 | `--drawer <FOLDER>` | `./.salmos/apps` | The apps that you saved in the [app drawer](../apps/drawer.md) |
 | `--builds <FOLDER>` | `./.salmos/builds` | The apps that the agent is making for you, until you install them |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
 | `--browser <PROGRAM>` | looks in the usual places | The Chromium or Chrome for the [Browser app](../get-started/browser.md) |
+
+An installed program has its own Lua apps next to it, in a folder `apps`. It can be started from anywhere,
+so its defaults are in your home:
+
+| What | Linux |
+| :-- | :-- |
+| The workspace | `~/SalmOS` |
+| Open windows, history and the last events | `~/.local/share/salmos/salmos.db` |
+| Your Lua apps, beside the bundled ones. One with the same name wins | `~/.local/share/salmos/apps` |
+| The app drawer | `~/.local/share/salmos/drawer` |
+| Your own themes | `~/.local/share/salmos/themes` |
+
+`XDG_DATA_HOME` counts, if you have set it.
 
 ## The agent
 

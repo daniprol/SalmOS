@@ -23,6 +23,7 @@ impl Action {
             Interaction::Type(text) => format!("Typing `{text}` in `{id}`"),
             Interaction::Submit(text) => format!("Typing `{text}` and Enter in `{id}`"),
             Interaction::Key(key) => format!("The key {key} in `{id}`"),
+            Interaction::Keys(keys) => format!("Pressing {keys} for `{id}`"),
             Interaction::Toggle(_) => format!("Ticking `{id}`"),
             Interaction::Slide(value) => format!("Moving `{id}` to {value}"),
             Interaction::Pick(index) => format!("Choosing item {} of `{id}`", index + 1),

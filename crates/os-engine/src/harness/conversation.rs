@@ -1,89 +1,120 @@
-//! What the person sees of the agent's work: every request, what was done for it, and the answer.
-//! All of it is in the agent box and nowhere else, whatever window a request is about.
+//! What people see of the agents' work: a [`Run`] for each request, with what was done for it and the
+//! answer. All of it is in the agent box and nowhere else, whatever window a request is about.
 
 use os_core::{
-    Actor, AgentStatus, Conversation, Message, OsError, Outcome, Run, RunStep, StepState, ToolCall,
-    ToolResult,
+    Actor, AgentStatus, Conversation, Message, OsError, Outcome, Run, RunStep, StepKind, StepState,
 };
 use serde_json::json;
 
-use super::AgentPrompt;
+use super::{AgentPrompt, cut_middle};
 use crate::apps::AGENTS_ID;
 use crate::builds::build_of;
-use crate::compare::has_text;
 use crate::desktop::DESKTOP_ID;
-use crate::permissions::is_from_person;
+use crate::runtime::schedule::SCHEDULED;
 use crate::runtime::{Origin, Runtime};
 
-/// How many requests the box remembers.
-const MAX_RUNS: usize = 20;
 /// Tells an app what became of its question.
 const DONE: &str = "agent_done";
+/// How much of what went into a step and came out of it is on every screen, in bytes.
+const SHORT: usize = 160;
+/// How much of it the app that shows the agents gets, for all runs together.
+const MAX_DETAILS: usize = 400_000;
+const MAX_TITLE: usize = 40;
 
 impl Runtime {
     pub(crate) fn agent_status(&self) -> AgentStatus {
-        let mut runs: Vec<Run> = self.harness.runs.iter().cloned().collect();
-        if let Some((id, from)) = &self.harness.last_task
-            && self.can_undo_task(*from)
-            && let Some(run) = runs.iter_mut().find(|run| run.id == *id)
-        {
-            let to = self.history.position();
-            let has_text = self.history.part(*from..to).iter().any(has_text);
-            (run.can_undo, run.changed) = (true, has_text.then_some((*from, to)));
-        }
+        let runs: Vec<Run> = self.runs_now().map(shorten).collect();
+        let mut ids: Vec<&String> = self.harness.conversations.iter().map(|it| &it.id).collect();
+        ids.extend(runs.iter().filter(|run| run.parent.is_none()).map(|run| &run.conversation));
         let mut conversations: Vec<Conversation> = Vec::new();
-        for run in &runs {
-            let id = &run.conversation;
-            let is_open = id == DESKTOP_ID || self.windows.get(id).is_some();
+        for id in ids {
+            // Nobody can go on with a conversation about a window that is gone.
+            let is_open = *id == DESKTOP_ID || id.contains(':') || self.windows.get(id).is_some();
             if is_open && conversations.iter().all(|known| known.id != *id) {
-                let (id, title) = (id.clone(), self.title_of(id));
-                conversations.push(Conversation { id, title, ..Conversation::default() });
+                conversations.push(self.conversation(id));
             }
         }
         let paused = self.harness.paused.clone();
         AgentStatus { connected: self.has_agent(), paused, conversations, runs }
     }
 
-    /// For the app that shows the agents, while somebody looks at it.
-    pub(crate) fn runs_in_detail(&self) -> Vec<Run> {
-        if self.is_on_screen(AGENTS_ID) { self.agent_status().runs } else { Vec::new() }
-    }
-
-    /// Whether going back to `from` takes back what the agent did, and nothing that a person did.
-    fn can_undo_task(&self, from: usize) -> bool {
-        let by_person = |seq| {
-            let event = self.events.iter().rfind(|event| event.seq == seq);
-            event.is_some_and(|event| is_from_person(&event.message.actor))
+    /// A conversation with everything that the person chose for it.
+    pub(crate) fn conversation(&self, id: &str) -> Conversation {
+        let known = self.harness.conversations.iter().find(|known| known.id == id).cloned();
+        let request = self.harness.runs.iter().rfind(|run| run.conversation == id);
+        let title = match (id.strip_prefix(SCHEDULED), request) {
+            (Some(_), Some(run)) => cut_line(&run.request, MAX_TITLE),
+            _ => self.title_of(id),
         };
-        let changes = self.history.infos();
-        let since = changes.get(from..self.history.position()).unwrap_or_default();
-        !since.is_empty() && !since.iter().any(|change| by_person(change.seq))
+        Conversation { id: id.into(), title, ..known.unwrap_or_default() }
     }
 
-    /// Takes back everything that a run changed.
-    pub(crate) fn undo_run(&mut self, id: &str) -> Result<(), OsError> {
-        let from = self.harness.last_task.as_ref().filter(|(last, _)| last == id);
-        match from.map(|(_, from)| *from).filter(|from| self.can_undo_task(*from)) {
-            Some(from) => self.travel(from),
-            None => Err(OsError::Invalid(format!("there is nothing to undo for `{id}`"))),
+    /// Changes what is remembered about a conversation, also when nobody has asked anything in it.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the message that chooses a mode will use it")
+    )]
+    pub(crate) fn change_conversation(
+        &mut self,
+        id: &str,
+        change: impl FnOnce(&mut Conversation),
+    ) -> Result<(), OsError> {
+        let mut conversation = self.conversation(id);
+        change(&mut conversation);
+        self.harness.conversations.retain(|known| known.id != id);
+        self.harness.conversations.push(conversation);
+        self.version += 1;
+        self.store_conversations()
+    }
+
+    /// For the app that shows the agents, while somebody looks at it. The oldest runs come without
+    /// details when there is too much of them.
+    pub(crate) fn runs_in_detail(&self) -> Vec<Run> {
+        if !self.is_on_screen(AGENTS_ID) {
+            return Vec::new();
         }
+        let mut left = MAX_DETAILS;
+        let mut runs: Vec<Run> = self.runs_now().collect();
+        for run in runs.iter_mut().rev() {
+            let size = run.steps.iter().map(|step| step.input.len() + step.output.len()).sum();
+            match left.checked_sub(size) {
+                Some(rest) => left = rest,
+                None => (left, *run) = (0, shorten(std::mem::take(run))),
+            }
+        }
+        runs
+    }
+
+    /// All runs, with what depends on the rest of the OS.
+    fn runs_now(&self) -> impl Iterator<Item = Run> {
+        self.harness.runs.iter().map(|run| {
+            let mut run = run.clone();
+            (run.can_undo, run.changed) = self.changes_of_run(&run.id);
+            let is_asked = |id: &str| self.questions.iter().any(|it| it.request.run() == Some(id));
+            if let Some(step) = run.steps.last_mut().filter(|it| it.state == StepState::Running)
+                && is_asked(&run.id)
+            {
+                step.state = StepState::Asking;
+            }
+            run
+        })
     }
 
     pub(super) fn add_run(&mut self, id: &str, prompt: &AgentPrompt, by_app: bool) {
         let window = self.windows.get(&prompt.window_id);
+        let conversation = prompt.conversation.clone();
         self.harness.runs.push_back(Run {
             id: id.into(),
-            conversation: prompt.window_id.clone(),
+            conversation: conversation.unwrap_or_else(|| prompt.window_id.clone()),
             window_id: prompt.window_id.clone(),
             window_title: self.title_of(&prompt.window_id),
             request: prompt.prompt.clone(),
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             ..Run::default()
         });
-        if self.harness.runs.len() > MAX_RUNS {
-            self.harness.runs.pop_front();
-        }
         self.version += 1;
+        self.forget_old_runs();
+        self.store_run(id);
     }
 
     pub(super) fn change_run(&mut self, id: &str, change: impl FnOnce(&mut Run)) {
@@ -96,20 +127,22 @@ impl Runtime {
     /// A request is over. An app that shows the answer itself, as the terminal does, gets it as a
     /// message, and a scheduled task remembers it.
     pub(super) fn end_run(&mut self, id: &str, scheduled: Option<u64>, outcome: Outcome) {
+        self.forget_grants(id);
+        self.end_thinking(id);
         let now = (self.clock)();
         let mut answer = String::new();
         self.change_run(id, |run| {
             (run.outcome, run.ended_ms) = (outcome.clone(), Some(now));
+            end_open_step(run, now);
             answer = run.reply.clone();
         });
+        self.store_run(id);
         self.scheduled_task_ended(scheduled, outcome.clone(), answer);
-        let conversation = self.harness.runs.iter().find(|run| run.id == id);
-        if let Some(build) = conversation.and_then(|run| build_of(&run.window_id)) {
-            let build = build.to_string();
+        let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
+        if let Some(build) = of_build.map(String::from) {
             self.build_ended(&build, &outcome);
         }
-        let run = self.harness.runs.iter().find(|run| run.id == id && run.shown_in_window);
-        let Some(run) = run else { return };
+        let Some(run) = self.harness.run(id).filter(|run| run.shown_in_window) else { return };
         let Run { window_id, request, reply, outcome, .. } = run;
         let mut payload = json!({ "request": request, "steps": run.deeds(), "reply": reply });
         match outcome {
@@ -122,27 +155,26 @@ impl Runtime {
             self.enqueue(message, Origin::PartOf(None));
         }
     }
+}
 
-    /// Removes everything from the box that is over. The agent forgets its earlier steps too, so
-    /// that the next request starts fresh.
-    pub(crate) fn clear_conversation(&mut self) {
-        self.harness.runs.retain(|run| run.outcome.is_open());
-        self.harness.threads.clear();
-        self.version += 1;
+/// What a run was doing when it ended did not happen.
+pub(super) fn end_open_step(run: &mut Run, now: u64) {
+    if let Some(step) = run.steps.last_mut().filter(|step| step.state == StepState::Running) {
+        (step.state, step.took_ms) = (StepState::Failed, Some(now.saturating_sub(step.at_ms)));
     }
+}
 
-    /// Tells the person about a step.
-    pub(super) fn show_step(&mut self, task_id: &str, call: &ToolCall, result: &ToolResult) {
-        let words = self.in_words(call);
-        let (label, state) = match result.ok {
-            true => (words.did(), StepState::Done),
-            false => (words.doing(), StepState::Failed),
-        };
-        let (kind, at_ms) = (words.kind, (self.clock)());
-        let (input, output) = (String::new(), String::new());
-        let step = RunStep { kind, label, state, at_ms, took_ms: None, input, output };
-        self.change_run(task_id, |run| run.steps.push(step));
-    }
+/// A run for every screen, without the thinking and with only the start of everything long.
+fn shorten(mut run: Run) -> Run {
+    let short = |step: &mut RunStep| {
+        step.input = cut_middle(&step.input, SHORT);
+        let output = std::mem::take(&mut step.output);
+        if step.kind != StepKind::Think {
+            step.output = cut_middle(&output, SHORT);
+        }
+    };
+    run.steps.iter_mut().for_each(short);
+    run
 }
 
 /// The start of the first line.

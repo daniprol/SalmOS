@@ -1,6 +1,6 @@
 //! The open windows: their order, places and sizes.
 
-use os_core::{App, OsError, Place, Rect, UiNode};
+use os_core::{App, OsError, Place, Rect, Side, UiNode};
 use serde_json::Value;
 
 use super::room::{is_tall, room_for};
@@ -155,7 +155,7 @@ impl Windows {
             app_id: app_id.into(),
             source,
             trial: None,
-            place: Place { rect, unzoomed: None, minimized: false, resized: false },
+            place: Place { rect, unzoomed: None, side: None, minimized: false, resized: false },
             error: None,
             hint: None,
             hint_ends_ms: 0,
@@ -214,16 +214,38 @@ impl Windows {
     }
 
     pub fn zoom(&mut self, id: &str) -> Result<(), OsError> {
-        let full = self.area;
+        self.fill(id, None)
+    }
+
+    pub fn snap(&mut self, id: &str, side: Side) -> Result<(), OsError> {
+        self.fill(id, Some(side))
+    }
+
+    /// Fills the desktop or one half of it. The second time, the window goes back to its old place.
+    fn fill(&mut self, id: &str, side: Option<Side>) -> Result<(), OsError> {
+        let filled = self.part(side);
         let place = &mut self.find_mut(id)?.place;
-        match place.unzoomed.take() {
-            Some(rect) => place.rect = rect,
-            None => {
-                place.unzoomed = Some(place.rect);
-                place.rect = full;
+        match place.unzoomed {
+            Some(rect) if place.side == side => {
+                (place.rect, place.unzoomed, place.side) = (rect, None, None);
+            }
+            old => {
+                place.unzoomed = old.or(Some(place.rect));
+                (place.rect, place.side) = (filled, side);
             }
         }
         Ok(())
+    }
+
+    /// One half of the desktop, or all of it.
+    fn part(&self, side: Option<Side>) -> Rect {
+        let Rect { x, y, w, h } = self.area;
+        let left = w / 2;
+        match side {
+            None => self.area,
+            Some(Side::Left) => Rect { x, y, w: left, h },
+            Some(Side::Right) => Rect { x: x + left, y, w: w - left, h },
+        }
     }
 
     pub fn move_to(&mut self, id: &str, x: i32, y: i32) -> Result<(), OsError> {
@@ -268,11 +290,12 @@ impl Windows {
     /// Changes the size of the desktop and brings back windows that would be lost.
     pub fn set_area(&mut self, area: Rect) {
         self.area = area;
-        let full = area;
         for index in 0..self.list.len() {
-            let rect = self.reachable(self.list[index].place.rect);
-            let place = &mut self.list[index].place;
-            place.rect = if place.unzoomed.is_some() { full } else { rect };
+            let place = self.list[index].place;
+            self.list[index].place.rect = match place.unzoomed {
+                Some(_) => self.part(place.side),
+                None => self.reachable(place.rect),
+            };
         }
     }
 
@@ -281,7 +304,7 @@ impl Windows {
         let rect = self.reachable(rect);
         let place = &mut self.find_mut(id)?.place;
         place.rect = rect;
-        place.unzoomed = None;
+        (place.unzoomed, place.side) = (None, None);
         Ok(())
     }
 

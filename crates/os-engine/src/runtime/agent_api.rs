@@ -1,13 +1,13 @@
 //! What the agent harness needs besides [`Runtime::dispatch`]: run commands and wait for their
 //! results, and change or create apps.
 
-use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
+use os_core::{Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::json;
 
 use super::Runtime;
 use crate::desktop::{BAR_ID, check_bar, check_view};
 use crate::effects::Request;
-use crate::history::{Step, patch_label};
+use crate::history::{Author, Step, patch_label};
 
 impl Runtime {
     /// Runs a command for an agent's tool, through the same gate as every app. Returns a ticket:
@@ -17,11 +17,12 @@ impl Runtime {
     /// `window_id` is the window that the agent works for: `Schedule` and `Send` go there.
     pub fn request(
         &mut self,
-        actor: Actor,
+        by: impl Into<Author>,
         window_id: &str,
         command: Command,
         capabilities: &[Capability],
     ) -> Result<u64, OsError> {
+        let Author { actor, run } = by.into();
         let details = serde_json::to_value(&command)?;
         let event = self.log(Message::new(actor.clone(), window_id, "os.request", details))?;
         let ticket = self.next_id();
@@ -30,7 +31,7 @@ impl Runtime {
             window_id: window_id.into(),
             command,
             code_was_patched: false,
-            step: Some(Step::new(&event, "The agent", false)),
+            step: Some(Step { run, ..Step::new(&event, "The agent", false) }),
             ticket: Some(ticket),
         };
         self.submit(request, capabilities);
@@ -43,11 +44,23 @@ impl Runtime {
         self.results.drain(..).collect()
     }
 
+    /// The result with this ticket, if it is there.
+    pub(crate) fn take_result(&mut self, ticket: u64) -> Option<ToolResult> {
+        let index = self.results.iter().position(|(known, _)| *known == ticket)?;
+        self.results.remove(index).map(|(_, result)| result)
+    }
+
     /// Changes a running app, or the taskbar, with Lua code. The app stays as it was when the
     /// code fails or its new view is not allowed. This can be undone.
-    pub fn patch_app(&mut self, actor: Actor, window_id: &str, lua: &str) -> Result<(), OsError> {
+    pub fn patch_app(
+        &mut self,
+        by: impl Into<Author>,
+        window_id: &str,
+        lua: &str,
+    ) -> Result<(), OsError> {
+        let by = by.into();
         self.refuse_trial(window_id)?;
-        self.check_moment(&actor)?;
+        self.check_moment(&by.actor)?;
         let app = self.app_mut(window_id)?;
         let before = app.snapshot();
         app.apply_lua_patch(lua)?;
@@ -65,8 +78,8 @@ impl Runtime {
         self.windows.grow(window_id);
         self.set_hint(window_id, None);
         let patch = json!({ "lua": lua });
-        let event = self.log(Message::new(actor.clone(), window_id, "os.patch", patch))?;
-        self.record(event.seq, &actor, window_id, label, ChangeKind::App { before, after })?;
+        let event = self.log(Message::new(by.actor.clone(), window_id, "os.patch", patch))?;
+        self.record(event.seq, &by, window_id, label, ChangeKind::App { before, after })?;
         self.settle()
     }
 
@@ -74,24 +87,25 @@ impl Runtime {
     /// `id-2` when that is taken.
     pub fn open_app_from_source(
         &mut self,
-        actor: Actor,
+        by: impl Into<Author>,
         id: &str,
         source: &str,
     ) -> Result<String, OsError> {
-        self.check_moment(&actor)?;
+        let by = by.into();
+        self.check_moment(&by.actor)?;
         if id.trim().is_empty() {
             return Err(OsError::Invalid("the new app needs an id".into()));
         }
         let app = (self.from_source)(id, source)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
         let event = self.log(Message::new(
-            actor.clone(),
+            by.actor.clone(),
             id,
             "os.open_source",
             json!({ "source": source }),
         ))?;
         let window_id = self.open_window(id, app, Some(source.into()));
-        self.record_opened(event.seq, &actor, &window_id)?;
+        self.record_opened(event.seq, &by, &window_id)?;
         self.settle()?;
         Ok(window_id)
     }

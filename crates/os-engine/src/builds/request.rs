@@ -86,11 +86,7 @@ impl Runtime {
             AgentPrompt {
                 window_id: format!("{CONVERSATION}{id}"),
                 prompt: prompt.into(),
-                target: None,
-                background: false,
-                input: None,
-                scheduled: None,
-                with_copied: false,
+                ..AgentPrompt::default()
             },
             false,
         )?;

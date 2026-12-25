@@ -5,6 +5,7 @@
 //! - [`words`]: texts and links.
 //! - [`controls`], [`inputs`], [`rows`], [`terminal`]: what a person uses.
 //! - [`bar`], [`agent_box`]: what only the OS shows.
+//! - [`shortcuts`]: the window switcher, and the keys of the shortcuts.
 //! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
 
 mod agent_box;
@@ -16,6 +17,7 @@ mod inputs;
 mod overlay;
 mod photo;
 mod rows;
+mod shortcuts;
 mod steps;
 mod terminal;
 mod window;
@@ -164,6 +166,13 @@ impl Painter<'_> {
             let mut painter = Painter { ui, view: &view, previews, photos: &[] };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
+        }
+        if let Some(switcher) = &layout.switcher {
+            self.switcher(switcher);
+        }
+        if let Some(list) = &layout.shortcut_list {
+            self.dim(layout);
+            self.shortcut_list(list);
         }
         if let Some(popup) = &layout.popup {
             self.popup(popup);
@@ -317,6 +326,7 @@ impl Painter<'_> {
             Surface::Desktop => theme.desk_text,
             Surface::MenuBar => theme.bar.ink,
             Surface::Said => theme.said().ink,
+            Surface::Card => theme.question().ink,
             _ if placed.window == DESKTOP => theme.agent_box.ink,
             _ => theme.text,
         }
@@ -326,6 +336,7 @@ impl Painter<'_> {
         match placed.surface {
             Surface::Side => self.ui.t.side_ink(),
             Surface::MenuBar | Surface::Desktop => self.ink(placed),
+            Surface::Card => self.ink(placed).a(75),
             _ => self.ui.t.dim,
         }
     }

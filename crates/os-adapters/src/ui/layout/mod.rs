@@ -10,16 +10,20 @@
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
 //! - [`preview`]: the picture and the name of a theme.
 //! - [`tooltip`]: what a button does, next to it.
-//! - [`taskbar`], [`agent_box`], [`permission`]: what only the OS shows.
+//! - [`taskbar`], [`agent_box`], [`talk`], [`card`], [`permission`], [`switcher`],
+//!   [`shortcut_list`]: what only the OS shows.
+//! - [`key_caps`]: the keys of a shortcut.
 //! - [`screen`]: the whole desktop.
 
 mod agent_box;
+mod card;
 mod content;
 pub mod diff;
 mod fit;
 pub mod flow;
 mod flush;
 mod grid;
+pub mod key_caps;
 mod permission;
 mod place;
 pub mod popup;
@@ -27,8 +31,10 @@ pub mod preview;
 pub mod rows;
 mod screen;
 pub mod scroll;
+mod shortcut_list;
 mod size;
 pub mod slider;
+mod switcher;
 mod talk;
 mod taskbar;
 mod terminal;
@@ -43,6 +49,7 @@ use std::ops::Range;
 use os_core::UiNode;
 
 pub use agent_box::{BoxPart, TalkPart};
+pub use card::CARD_DETAIL;
 pub use diff::DiffPart;
 pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
@@ -50,12 +57,14 @@ pub use popup::Popup;
 pub use rows::RowsPart;
 pub use screen::{ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
+pub use shortcut_list::{ListRow, ShortcutList};
 pub use size::{
     bar_height, chart_of, group_inside, label_width, line_height, natural_size, row_height,
     text_font, text_margin,
 };
 pub use slider::SliderPart;
-pub use taskbar::{ASK_KEY, is_window_button, work_area};
+pub use switcher::{SwitcherPart, Tile};
+pub use taskbar::{QUESTION, is_window_button, window_of_button, work_area};
 pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
@@ -95,6 +104,8 @@ pub enum Surface {
     Tools,
     /// The bubble behind what the person said in the agent box.
     Said,
+    /// A question in the agent box.
+    Card,
 }
 
 /// The parts of a window that go from its left edge to the right one.
@@ -117,6 +128,8 @@ pub enum Parts {
     Lines(Vec<Range<usize>>),
     /// The clock of the bar.
     Clock,
+    /// The Ask button, with the keys on it.
+    Ask(String),
     /// The pieces of a `Link`, or of a `Text` in a `Flow`: at least one for each line it is on.
     Fragments(Vec<Fragment>),
     Scroll(ScrollArea),

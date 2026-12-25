@@ -2,6 +2,7 @@
 //! touch the outside world.
 //!
 //! - [`options`]: the flags.
+//! - [`folders`]: where the files are when no flag says it.
 //! - [`start`]: brings the OS up from the flags: themes, apps, memory, first start.
 //! - [`brains`]: the language model that was chosen.
 //! - [`sharing`]: `--server`, for the window and for the headless mode.
@@ -11,6 +12,7 @@
 //! - [`headless`]: the desktop as text, driven by commands.
 
 mod brains;
+mod folders;
 mod headless;
 #[cfg(feature = "gui")]
 mod local;

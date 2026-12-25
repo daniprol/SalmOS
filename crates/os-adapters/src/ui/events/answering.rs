@@ -1,0 +1,76 @@
+//! Answers to the questions of the agent box. A question comes while the person does something
+//! else, so it never takes the keyboard, and for a moment it takes no answer either.
+
+use os_core::{Desktop, Message, UiNode};
+use serde_json::json;
+
+use super::keys::TIME_TO_READ_MS;
+use super::{Controller, Scene, os_message};
+use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, covering, waiting};
+use crate::ui::layout::{ALLOW, ALWAYS, DENY};
+use crate::ui::view_state::{DESKTOP, WidgetKey};
+
+/// The card that shows in the agent box.
+pub struct ShownCard {
+    /// The id of its question.
+    id: String,
+    since_ms: u64,
+}
+
+impl Controller {
+    /// Opens the box for a new question, and notes since when the person can see it.
+    pub(super) fn follow_card(&mut self, desktop: &Desktop, now_ms: u64) {
+        let ids = || waiting(desktop).filter_map(UiNode::id).filter(|id| !id.is_empty());
+        if ids().any(|id| !self.known_questions.iter().any(|known| known == id)) {
+            self.view.agent_box.open = true;
+        }
+        self.known_questions = ids().map(String::from).collect();
+        let it = &self.view.agent_box;
+        let is_shown = it.open && it.found.is_empty() && covering(desktop).is_none();
+        let id = ids().next().filter(|_| is_shown);
+        if id == self.card.as_ref().map(|card| card.id.as_str()) {
+            return;
+        }
+        self.card = id.map(|id| ShownCard { id: id.into(), since_ms: now_ms });
+        // The keyboard may still be on an answer to the question before.
+        if let Some(focus) = &self.view.focus
+            && focus.window == DESKTOP
+            && [BOX_DENY, BOX_ALLOW, BOX_ALWAYS].contains(&focus.widget.as_str())
+        {
+            self.focus_on(WidgetKey::box_input());
+        }
+    }
+
+    /// The buttons of the box come and go. When the one with the keyboard is gone, the input has it.
+    pub(super) fn leave_what_is_gone(&mut self, scene: Scene) {
+        if let Some(focus) = self.view.focus.as_ref().filter(|focus| focus.window == DESKTOP)
+            && !scene.layout.agent_box.is_empty()
+            && scene.layout.find(DESKTOP, &focus.widget).is_none()
+        {
+            self.focus_on(WidgetKey::box_input());
+        }
+    }
+
+    /// One of the buttons on the card, unless the card has only just appeared.
+    pub(super) fn answer_card(&self, button: &str, scene: Scene) -> Option<Message> {
+        let card = self.card.as_ref()?;
+        let answer = match button {
+            BOX_DENY => DENY,
+            BOX_ALLOW => ALLOW,
+            BOX_ALWAYS => ALWAYS,
+            _ => return None,
+        };
+        let can_read = scene.now_ms >= card.since_ms + TIME_TO_READ_MS;
+        can_read.then(|| answer_message(&card.id, answer))
+    }
+}
+
+/// `answer` is [`DENY`], [`ALLOW`] or [`ALWAYS`].
+pub fn answer_message(question: &str, answer: &str) -> Message {
+    let msg_type = if answer == DENY { "os.deny" } else { "os.permit" };
+    let mut payload = json!({ "arg": question });
+    if answer == ALWAYS {
+        payload["always"] = true.into();
+    }
+    os_message(DESKTOP, msg_type, payload)
+}

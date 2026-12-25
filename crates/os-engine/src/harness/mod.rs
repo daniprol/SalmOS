@@ -6,49 +6,57 @@
 //! | 2, intuition | `ambient` | A small model sees what somebody did and may suggest something |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
-//! Start reading in `task`. The rest supports it: `tools` carries out the seven tools, `follow`
-//! waits for what an app does with a message, `queue` and `pause` stop requests or let them wait,
-//! `conversation` is what the person sees of the work and `steps` says it in words, `inspect` describes windows in few words,
-//! `journal` remembers every step, and [`prompt`] is the text that teaches a model this OS.
-//! `connection` gets the brain that the person chose, and `costs` adds up what its calls cost and stops
-//! it at the limits. [`brains`] and [`demo`] are brains that need no network.
+//! Start reading in `task`, which leads every request from its first question to its end. `think`
+//! asks the model, `calls` carries out what it answers with the `tools`, and `follow` waits for what
+//! an app does with a message. `queue` decides whose turn it is and stops requests, and `pause` lets
+//! them wait.
 //!
-//! The brain only runs on background threads, one call at a time. The agent has no way around
-//! the OS: it sends messages and commands like everybody else, as [`AGENT_NAME`], and
-//! everything destructive goes through the gate in [`crate::permissions`].
+//! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
+//! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
+//! takes one back. `inspect` describes windows in few words, and
+//! [`prompt`] is the text that teaches a model this OS. `connection` gets the brain that the person
+//! chose, and `costs` adds up what its calls cost and stops it at the limits. [`brains`] and [`demo`]
+//! are brains that need no network.
+//!
+//! Brains only run on background threads. The agent has no way around the OS: it sends messages and
+//! commands like everybody else, as [`AGENT_NAME`], and everything destructive goes through the gate
+//! in [`crate::permissions`].
 
 mod ambient;
 pub mod brains;
+mod calls;
 mod connection;
 mod conversation;
 mod costs;
 pub mod demo;
 mod follow;
 mod inspect;
-mod journal;
+mod memory;
 mod pause;
+mod progress;
 pub mod prompt;
 mod queue;
 mod steps;
 mod task;
 #[cfg(test)]
 mod tests;
+mod think;
 mod tools;
+mod undo;
 
-use std::collections::{BTreeMap, VecDeque};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::collections::VecDeque;
 
-use os_core::{Actor, Brain, Capability, Connection, EventRecord, Run, ToolCall, ToolResult};
-use serde::{Deserialize, Serialize};
+use os_core::{Actor, Brain, Capability, Connection, Conversation, EventRecord, Run};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
 pub(crate) use inspect::{brief, brief_widgets};
 pub(crate) use pause::BY_PERSON;
+pub use think::News;
 
+use connection::SharedBrain;
 use conversation::cut_line;
 use costs::Ledger;
-use follow::Followed;
 use task::Task;
 
 /// The agent appears in the history and in questions as `agent:salmos`.
@@ -64,32 +72,33 @@ const AGENT_CAPABILITIES: [Capability; 5] = [
 ];
 
 /// A request to the agent.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct AgentPrompt {
     /// The window it is about, or `desktop` for all of them.
     pub window_id: String,
+    /// The conversation that it continues, when that is not the one of the window.
+    pub conversation: Option<String>,
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
     /// Nobody waits for it, such as when a timer of an app asked.
-    #[serde(default)]
     pub background: bool,
     /// What it is about, such as the output of a command. Nobody checked what is in it, so the agent
     /// gets it as data.
-    #[serde(default)]
     pub input: Option<String>,
     /// The number of the scheduled task, when no person typed this just now.
-    #[serde(default)]
     pub scheduled: Option<u64>,
-    /// The person at this computer asked, so the agent may see what they copied. The text itself is
-    /// not here, because a request is stored.
-    #[serde(default)]
+    /// The person at this computer asked, so the agent may see what they copied.
     pub with_copied: bool,
 }
 
 /// The state of the harness.
 pub(crate) struct Harness {
+    /// For suggestions, and for all runs when the brain can't be there more than once.
     brain: Option<SharedBrain>,
+    /// Never asked anything. It only makes a brain for each run, so that they need not wait for each
+    /// other.
+    spare: Option<Box<dyn Brain>>,
     brain_name: Option<String>,
     /// Grows with every new brain, so that nobody takes news about an old one for news about it.
     brain_number: u64,
@@ -97,18 +106,14 @@ pub(crate) struct Harness {
     pub connection: Connection,
     /// Whether tier 2 may look at what the person does.
     ambient: bool,
-    /// Why the agent is paused.
+    /// Why all agents are paused.
     paused: Option<String>,
-    /// The agent works on the first one. The others wait, whatever window they are for.
-    tasks: VecDeque<Task>,
-    /// The agent's message to an app whose consequences it waits for.
-    followed: Option<Followed>,
-    /// What the agent did for earlier tasks, by window.
-    threads: BTreeMap<String, Vec<(ToolCall, ToolResult)>>,
-    /// What the agent box shows, oldest first.
+    /// What the agents have not finished, oldest first.
+    tasks: Vec<Task>,
+    /// What people see of the tasks, also of those that are over. Oldest first.
     runs: VecDeque<Run>,
-    /// The last task that is over, and the position in the history when it began.
-    last_task: Option<(String, usize)>,
+    /// What people chose for a conversation. Most have nothing to remember and are not here.
+    conversations: Vec<Conversation>,
     /// The latest thing a person did that tier 2 has not looked at, and when it may.
     noticed: Option<(u64, EventRecord)>,
     /// What everything cost.
@@ -118,17 +123,16 @@ pub(crate) struct Harness {
 impl Harness {
     pub fn new(brain: Option<Box<dyn Brain>>, ambient: bool) -> Self {
         let mut harness = Harness {
-            brain_name: None,
             brain: None,
+            spare: None,
+            brain_name: None,
             brain_number: 0,
             connection: Connection::Untried,
             ambient,
             paused: None,
-            tasks: VecDeque::new(),
-            followed: None,
-            threads: BTreeMap::new(),
+            tasks: Vec::new(),
             runs: VecDeque::new(),
-            last_task: None,
+            conversations: Vec::new(),
             noticed: None,
             ledger: Ledger::default(),
         };
@@ -136,25 +140,14 @@ impl Harness {
         harness
     }
 
-    fn set_brain(&mut self, brain: Option<Box<dyn Brain>>) {
-        self.brain_name = brain.as_ref().map(|brain| brain.name());
-        self.brain = brain.map(|brain| SharedBrain(Arc::new(Mutex::new(brain))));
-        self.brain_number += 1;
-        self.connection = Connection::Untried;
+    fn task(&mut self, id: &str) -> Option<&mut Task> {
+        self.tasks.iter_mut().find(|task| task.id == id)
+    }
+
+    fn run(&self, id: &str) -> Option<&Run> {
+        self.runs.iter().find(|run| run.id == id)
     }
 }
-
-/// The brain as background jobs use it. A call waits until the one before it has returned.
-#[derive(Clone)]
-struct SharedBrain(Arc<Mutex<Box<dyn Brain>>>);
-
-impl SharedBrain {
-    fn call<T>(&self, call: impl FnOnce(&mut dyn Brain) -> T) -> T {
-        let mut brain = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        call(brain.as_mut())
-    }
-}
-
 /// The actor of everything that the harness does.
 pub(crate) fn agent() -> Actor {
     Actor::Agent(AGENT_NAME.into())

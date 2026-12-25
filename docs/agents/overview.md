@@ -19,8 +19,19 @@ agent sees the data and the widgets of this window, as they are now.
 - ++up++ in the empty box brings back earlier requests.
 - ++escape++ or ++ctrl+k++ closes the box. What you wrote is still there the next time.
 
-While the agent works, the box says what it does and has a **Stop** button. You can close the box and go
-on. The button in the taskbar then says *Working*, and more requests wait for their turn. To make it wait, use **Pause** in [Activity](../get-started/apps.md#activity).
+While the agent works, the box says what it does, and **Stop** ends it. **Steps** opens the app
+[Agents](../get-started/apps.md#agents), which shows everything that it did so far. Its answer appears while it
+writes it. You can close the box and go on. The button in the taskbar then says *Working*. To make all agents
+wait, use **Pause** in [Activity](../get-started/apps.md#activity).
+
+### Several at once
+
+Requests about different windows go on at the same time, and so do [scheduled tasks](../get-started/apps.md#scheduled).
+Requests of the same conversation wait for each other, because the next one often builds on the one before.
+
+Up to four agents can wait for their model at the same time, and the others wait until one of them has its
+answer. The limits in **Settings**, **Agent** count for all of them together. A question that is under way when
+a limit is reached still ends, so a day can cost a little more than its limit.
 
 ## The answer
 
@@ -37,6 +48,17 @@ the box.
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
 
+### When it asks you first
+
+Some steps need [your permission](../how-it-works/permissions.md). The question waits on a card in the box:
+
+![A question on a yellow card in the agent box: a file with one new line, and the buttons Allow for this request, Allow once and Deny](../images/question.png){ width="420" }
+
+- It opens the box, but it doesn't take the keyboard, so you can finish your sentence first.
+- ++escape++ puts it away. The button in the taskbar then says *Question* until you answer.
+- With the keyboard, ++tab++ goes from the input to the buttons. ++enter++ in the input never answers.
+- **Stop** ends the request that asks.
+
 ### The conversation
 
 When you ask again after an answer, the box grows upwards and shows the conversation: what you asked, what the
@@ -46,8 +68,12 @@ agent did for it, and what it said. The buttons below it belong to the last answ
 
 - Every window has a conversation of its own, and so has the whole desktop.
 - The arrow at the right shows the conversation, or hides it. While it is there, the box doesn't search.
-- It keeps your last 20 requests. The app [Agents](../get-started/apps.md#agents) shows all of them with
-  every step.
+- The agent knows what was said before, and what it did for it. So "make it blue instead" works.
+- It is still there after a restart. A request that the restart interrupted is marked as failed, because
+  nobody knows how far it got. Ask the agent to go on, and it knows what it did.
+- It keeps your last 12 requests. The app [Agents](../get-started/apps.md#agents) shows the last 40 of all
+  conversations with every step.
+- A scheduled task has a conversation of its own too, so it knows what it said the last time.
 
 ## Ask for a whole app
 

@@ -1,31 +1,48 @@
 //! Decides where a key goes: to the question, the open menu, a shortcut, a text or a widget.
 
 use os_core::{Interaction, Message, UiNode};
-use serde_json::json;
 
-use super::{Controller, Key, Mods, Scene, find, message, os_message};
+use super::answering::answer_message;
+use super::{Controller, Key, Mods, Scene, find, message};
 use crate::ui::layout::{ALLOW, ALWAYS, DENY, Placed, Popup};
-use crate::ui::view_state::{DESKTOP, WidgetKey};
+use crate::ui::view_state::WidgetKey;
 
 /// A question ignores answers for this long, so that nobody answers one that they had no time
 /// to see: they were typing, or clicking on what was there before.
-const TIME_TO_READ_MS: u64 = 400;
+pub(super) const TIME_TO_READ_MS: u64 = 400;
 
 impl Controller {
     pub(super) fn key(&mut self, key: Key, mods: Mods, scene: Scene) -> Vec<Message> {
+        if let Some(messages) = self.record(key, mods, scene) {
+            return messages;
+        }
+        let action = self.action_of(key, mods, scene);
+        // Nothing keeps a person in full screen, not even a question that they can't answer.
+        if self.view.full_screen && action == Some("full_screen") {
+            return self.act("full_screen", mods, scene);
+        }
         if self.question.is_some() {
             return self.question_key(key, scene).into_iter().collect();
         }
+        if self.view.switcher.is_some() {
+            return self.switcher_key(key, mods, scene);
+        }
+        if self.view.shows_shortcuts {
+            self.view.shows_shortcuts = action.is_none() && key != Key::Escape;
+            if action.is_none_or(|action| action == "shortcuts") {
+                return Vec::new();
+            }
+        }
         if self.view.open.is_some() {
-            if !mods.ctrl && !matches!(key, Key::F6 | Key::F10) {
+            if action.is_none() {
                 return self.popup_key(key, scene).into_iter().collect();
             }
             self.close_popup();
         }
-        if let Some(messages) = self.program_key(key, mods, scene) {
-            return messages;
+        if let Some(action) = action {
+            return self.act(action, mods, scene);
         }
-        if let Some(messages) = self.shortcut(key, mods, scene) {
+        if let Some(messages) = self.program_key(key, mods, scene) {
             return messages;
         }
         if let Some(messages) = self.terminal_key(key, mods, scene) {
@@ -46,6 +63,12 @@ impl Controller {
     /// Characters go to the focused text. The space bar also uses the focused widget.
     pub(super) fn text(&mut self, text: &str, scene: Scene) -> Vec<Message> {
         let is_space = text == " ";
+        if let Some(messages) = self.record_text(text, scene) {
+            return messages;
+        }
+        if self.view.switcher.is_some() || self.view.shows_shortcuts {
+            return Vec::new();
+        }
         if self.question.is_some() || self.view.open.is_some() {
             return if is_space {
                 self.key(Key::Enter, Mods::default(), scene)
@@ -59,36 +82,15 @@ impl Controller {
         if let Some(messages) = self.insert_text(text, scene) {
             return messages;
         }
+        if !is_space && self.is_in_box() {
+            self.focus_on(WidgetKey::box_input());
+            return self.insert_text(text, scene).unwrap_or_default();
+        }
         if !is_space {
             return self.stray_text(text, scene);
         }
         let focus = self.view.focus.clone();
         focus.and_then(|key| self.activate(&key, scene)).into_iter().collect()
-    }
-
-    /// The shortcuts that work everywhere.
-    fn shortcut(&mut self, key: Key, mods: Mods, scene: Scene) -> Option<Vec<Message>> {
-        let front = scene.desktop.focused.as_deref();
-        let message = match key {
-            Key::Char('z' | 'y') if mods.ctrl && self.undo_draft() => None,
-            Key::Char('z') if mods.ctrl && !mods.shift => {
-                Some(os_message(DESKTOP, "os.undo", json!({})))
-            }
-            Key::Char('z' | 'y') if mods.ctrl => Some(os_message(DESKTOP, "os.redo", json!({}))),
-            Key::Char('w') if mods.ctrl => front.map(|id| os_message(id, "os.close", json!({}))),
-            Key::Char('k') if mods.ctrl => {
-                self.toggle_box(scene.desktop);
-                None
-            }
-            Key::F6 => next_window(scene),
-            Key::Tab if mods.ctrl => next_window(scene),
-            Key::F10 => {
-                self.open_menu_bar(scene);
-                None
-            }
-            _ => return None,
-        };
-        Some(message.into_iter().collect())
     }
 
     /// The keyboard is on Deny until the person moves it.
@@ -112,12 +114,7 @@ impl Controller {
     /// Answers the question on the screen, unless it has only just appeared.
     pub(super) fn answer(&self, answer: &str, scene: Scene) -> Option<Message> {
         let question = self.question.as_ref().filter(|_| self.can_answer(scene))?;
-        let msg_type = if answer == DENY { "os.deny" } else { "os.permit" };
-        let mut payload = json!({ "arg": question.id });
-        if answer == ALWAYS {
-            payload["always"] = true.into();
-        }
-        Some(os_message(DESKTOP, msg_type, payload))
+        Some(answer_message(&question.id, answer))
     }
 
     /// Never on a guest's screen, where the question has no id.
@@ -129,7 +126,7 @@ impl Controller {
 
     // Menus
 
-    fn open_menu_bar(&mut self, scene: Scene) {
+    pub(super) fn open_menu_bar(&mut self, scene: Scene) {
         let menus = scene.layout.bar.iter().filter(|placed| is_menu(placed));
         if let Some(first) = menus.map(find::placed_key).next() {
             self.view.open = Some(first);
@@ -171,12 +168,6 @@ impl Controller {
         }
         None
     }
-}
-
-/// The window at the back comes to the front, so that repeating it visits all of them.
-fn next_window(scene: Scene) -> Option<Message> {
-    let [back, .., _] = scene.desktop.windows.as_slice() else { return None };
-    Some(os_message(back.id()?, "os.focus", json!({})))
 }
 
 /// The item above or below the highlighted one. It goes around, and jumps over dividing lines.

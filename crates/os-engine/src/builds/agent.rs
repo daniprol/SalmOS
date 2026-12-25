@@ -154,3 +154,12 @@ impl Report {
         result
     }
 }
+
+/// The same result for people, one problem after the other.
+pub(crate) fn check_in_words(result: &Value) -> String {
+    let passed = result["passed"].as_u64().unwrap_or_default();
+    let problems = result["problems"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    let mut text = format!("{passed} tests passed");
+    problems.for_each(|problem| text += &format!("\n\n{problem}"));
+    text
+}

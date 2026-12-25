@@ -8,7 +8,7 @@ use super::importing::{Candidate, Importing};
 use crate::apps::app_words::{abilities, shown_code};
 use crate::apps::widgets::{button, column, dim, icon_list, input, page, row, scroll, split, text};
 
-const NO_APPS: &str = "Ask the agent for an app with Ctrl+K. When you like it, save it here.";
+const NO_APPS: &str = "Ask the agent for an app. When you like it, save it here.";
 
 impl Drawer {
     pub fn default_view(&self) -> UiNode {

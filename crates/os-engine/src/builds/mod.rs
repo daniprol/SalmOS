@@ -14,7 +14,7 @@
 //! Nothing here installs an app by itself. An installed app is an app of the [`crate::drawer`], so it
 //! stays an agent's code.
 
-mod agent;
+pub(crate) mod agent;
 pub mod checks;
 pub mod code;
 pub(crate) mod look;

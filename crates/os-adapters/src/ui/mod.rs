@@ -24,6 +24,7 @@ pub mod themes;
 pub mod view_state;
 
 mod ascii;
+mod card;
 mod outline;
 mod talk;
 #[cfg(test)]

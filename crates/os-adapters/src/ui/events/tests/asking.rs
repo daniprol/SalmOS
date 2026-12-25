@@ -1,11 +1,11 @@
 //! The agent box and the Ask button.
 
-use os_core::{Outcome, Run};
+use os_core::{Outcome, Run, RunStep, StepKind, StepState};
 
 use super::*;
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STOP, UNDO,
-    WIDGET, WINDOW,
+    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP,
+    UNDO, WIDGET, WINDOW, WORK_STEPS,
 };
 use crate::ui::view_state::{BOX_INPUT, DESKTOP};
 
@@ -226,6 +226,64 @@ fn a_failed_request_can_be_tried_again_and_a_long_answer_kept() {
         r#"desktop os.open {{"app":"notes","message":{{"msg_type":"write","payload":{note}}},"reuse":true}}"#
     );
     assert_sent(&sent, &[&open]);
+}
+
+#[test]
+fn an_answer_shows_while_the_agent_writes_it() {
+    let mut person = notes_and_files();
+    person.opens_the_box();
+    person.agent_says(run("1", "It is in", Outcome::Working));
+    assert!(person.finds("It is in").is_some());
+    assert!(!person.has(CLOSE_ANSWER) && !person.has(UNDO) && person.has(STOP));
+    person.agent_says(run("1", "It is in a.txt.", Outcome::Done));
+    assert!(person.finds("It is in a.txt.").is_some() && person.has(CLOSE_ANSWER));
+}
+
+#[test]
+fn while_it_thinks_the_box_says_what_it_did_before() {
+    let step = |kind, label: &str, state| RunStep {
+        kind,
+        label: label.into(),
+        state,
+        at_ms: 0,
+        took_ms: None,
+        input: String::new(),
+        output: String::new(),
+    };
+    let mut person = notes_and_files();
+    person.opens_the_box();
+    let thinks = step(StepKind::Think, "Thinking", StepState::Running);
+    let mut working = Run { steps: vec![thinks.clone()], ..run("1", "", Outcome::Working) };
+    person.agent_says(working.clone());
+    assert!(person.finds("Thinking").is_some());
+    working.steps = vec![step(StepKind::Look, "Read a.txt", StepState::Done), thinks];
+    person.agent_says(working);
+    assert!(person.finds("Read a.txt, thinking").is_some());
+}
+
+#[test]
+fn long_work_opens_in_agents() {
+    let mut person = notes_and_files();
+    person.opens_the_box();
+    person.agent_says(run("1", "", Outcome::Working));
+    person.agent_says(run("2", "", Outcome::Working));
+    assert!(person.finds("Working on Notes, 1 more at work").is_some());
+    let shows = |id: &str| {
+        format!(
+            "desktop os.open {}",
+            json!({ "app": "agents", "reuse": true,
+                "message": { "msg_type": "show", "payload": { "run": id } } })
+        )
+    };
+    assert_sent(&person.clicks(DESKTOP, WORK_STEPS), &[&shows("1")]);
+
+    person.agent_says(run("1", "", Outcome::Stopped));
+    person.agent_says(run("2", "Here.", Outcome::Done));
+    assert!(!person.has(STEPS), "a short one has nothing more to show");
+    person.agent_says(Run { parent: Some("2".into()), ..run("3", "", Outcome::Done) });
+    person.agent_says(run("4", "", Outcome::Done));
+    person.agent_says(run("2", "Here.", Outcome::Done));
+    assert_sent(&person.clicks(DESKTOP, STEPS), &[&shows("2")]);
 }
 
 #[test]

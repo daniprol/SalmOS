@@ -28,14 +28,15 @@ impl Controller {
         let Hit::TitleButton { window, action } = button else { return None };
         let msg_type = match action {
             Act::Close => "os.close",
-            Act::Minimize => "os.minimize",
+            Act::Minimize => return Some(self.minimize(&window, now_ms)),
             Act::Zoom => "os.zoom",
         };
-        let message = os_message(&window, msg_type, json!({}));
-        if action == Act::Minimize {
-            self.minimized.insert(window, now_ms);
-        }
-        Some(message)
+        Some(os_message(&window, msg_type, json!({})))
+    }
+
+    pub(super) fn minimize(&mut self, window: &str, now_ms: u64) -> Message {
+        self.minimized.insert(window.into(), now_ms);
+        os_message(window, "os.minimize", json!({}))
     }
 
     pub(super) fn drop_window(

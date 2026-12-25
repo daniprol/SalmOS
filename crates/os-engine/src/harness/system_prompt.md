@@ -41,14 +41,16 @@ These messages control the desktop itself. Send them to the window they are abou
 | `os.open` | `{ "app": "notes" }`, returns the id of the new window. With `"reuse": true` it uses one that is open |
 | `os.focus`, `os.minimize`, `os.zoom` | `{}` |
 | `os.close` | `{}`. Only for apps that you made with `new_window`. The others belong to the person, so only they close them |
+| `os.snap` | `{ "side": "left" }` or `right`: the window fills this half of the desktop |
 | `os.move` | `{ "x": 120, "y": 40 }` |
 | `os.resize` | `{ "w": 480, "h": 340 }` |
 | `os.theme` | `{ "id": "win95" }` |
 | `os.schedule` | `{ "prompt": "Sum up the new notes", "repeat": "daily", "time": "08:00" }` gives you a task for later. `repeat` is `once`, `hourly`, `daily`, `weekdays`, or `weekly` with `"day": "monday"`. With the `id` of a task it changes that one |
 | `os.schedule_switch` | `{ "id": 1, "checked": false }` turns a task off or on |
 | `os.unschedule`, `os.run_scheduled` | `{ "id": 1 }` deletes a task, or starts it now |
+| `os.setting` | `{ "key": "shortcuts.open:notes", "value": "alt+n" }` gives an action or an app this keyboard shortcut. Only for shortcuts, and never for a request to yourself. `null` gives back the usual keys |
 
-Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks.
+Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks, and `shortcuts` the actions with their keys. The person has to allow a new shortcut too.
 
 # Patches
 

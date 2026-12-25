@@ -6,7 +6,9 @@ mod grants;
 use std::collections::VecDeque;
 
 use os_core::page::FieldValue;
-use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, PageAction, UiNode};
+use os_core::{
+    Actor, Command, DiffKind, DiffLine, Message, OsError, PageAction, Shortcuts, UiNode,
+};
 
 use self::grants::Until;
 use crate::compare;
@@ -16,6 +18,7 @@ use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::{Schedule, changes_schedule};
+use crate::runtime::shortcuts::KeyChange;
 
 pub use self::grants::Grant;
 
@@ -113,7 +116,7 @@ impl Runtime {
         }
         let mut paths = vec![path.clone()];
         let mut writes = Vec::new();
-        for command in self.next_file_writes() {
+        for command in self.next_file_writes(request.run()) {
             let Command::WriteFile { path, content } = &command else { break };
             // A second text for the same file is a new question.
             if paths.contains(path) {
@@ -136,18 +139,14 @@ impl Runtime {
 
     /// What the person has to decide, oldest first.
     pub(crate) fn question_views(&self) -> Vec<UiNode> {
+        let shortcuts = self.shortcuts();
         let view = |question: &Question| {
             let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
                 Some(Until::OtherCode(_)) => "Always for this file",
                 Some(Until::EndOfTask(_)) => "Allow for this request",
                 None => "",
             };
-            question.view(
-                &self.windows,
-                &self.schedule,
-                lasting,
-                self.run_of(&question.request.actor),
-            )
+            question.view(&self.windows, &self.schedule, &shortcuts, lasting)
         };
         self.questions.iter().map(view).collect()
     }
@@ -190,10 +189,10 @@ impl Question {
         &self,
         windows: &Windows,
         schedule: &Schedule,
+        shortcuts: &Shortcuts,
         lasting: &str,
-        run: Option<String>,
     ) -> UiNode {
-        let (what, detail) = self.what_and_detail(windows, schedule);
+        let (what, detail) = self.what_and_detail(windows, schedule, shortcuts);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
             Some(who) => format!("{who} wants to {what}"),
@@ -201,7 +200,7 @@ impl Question {
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let (lasting, because) = (lasting.into(), String::new());
-        let run = run.unwrap_or_default();
+        let run = self.request.run().unwrap_or_default().into();
         UiNode::Permission { id, actor, run, action, because, detail, lasting, diff }
     }
 
@@ -224,7 +223,12 @@ impl Question {
     }
 
     /// What would happen, to go after `wants to`, and more about it.
-    fn what_and_detail(&self, windows: &Windows, schedule: &Schedule) -> (String, String) {
+    fn what_and_detail(
+        &self,
+        windows: &Windows,
+        schedule: &Schedule,
+        shortcuts: &Shortcuts,
+    ) -> (String, String) {
         match &self.request.command {
             Command::DeletePath { path } => {
                 (format!("delete {path}"), "It goes to the trash. Undo brings it back.".into())
@@ -261,7 +265,10 @@ impl Question {
                 "os.pause_agent" => ("pause the agent".into(), String::new()),
                 "os.resume_agent" => ("let the agent go on".into(), String::new()),
                 "os.stop" => ("stop the running command".into(), String::new()),
-                "os.setting" => ("change a setting".into(), payload.to_string()),
+                "os.setting" => match KeyChange::read(msg_type, payload) {
+                    Some(change) => change.in_words(shortcuts),
+                    None => ("change a setting".into(), payload.to_string()),
+                },
                 "os.save_app" => ("save an app in the drawer".into(), String::new()),
                 "os.import_app" => {
                     let source = payload["source"].as_str().unwrap_or_default();
@@ -344,7 +351,7 @@ mod tests {
             };
             let question =
                 Question { id: 1, request, also: Vec::new(), before: Vec::new(), diff: Vec::new() };
-            let view = question.view(&desk.os.windows, &desk.os.schedule, "", None);
+            let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

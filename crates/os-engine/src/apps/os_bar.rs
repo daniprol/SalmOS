@@ -8,7 +8,7 @@ use os_core::{
 use serde_json::{Value, json};
 
 use super::history::{Moment, moments};
-use super::settings::ABOUT;
+use super::settings::{ABOUT, SHORTCUTS};
 use super::widgets::{row, send_to, window};
 use super::{HISTORY_ID, SETTINGS_ID, patches_only};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
@@ -123,6 +123,7 @@ impl OsBar {
         items.push(item("-", IconName::Menu, Vec::new()));
         items.push(item("Settings", IconName::Gear, show(SETTINGS_ID, 0)));
         items.push(item("History", IconName::Clock, show(HISTORY_ID, 0)));
+        items.push(item("Keyboard shortcuts", IconName::Keyboard, show(SETTINGS_ID, SHORTCUTS)));
         items.push(item("About SalmOS", IconName::Agent, show(SETTINGS_ID, ABOUT)));
         items
     }

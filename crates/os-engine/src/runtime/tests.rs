@@ -8,6 +8,7 @@ use super::test_app::{ALL, SharedStore, TestDesk};
 mod consent;
 mod limits;
 mod settings;
+mod shortcuts;
 mod undo;
 
 const LONG: Duration = Duration::from_secs(20);

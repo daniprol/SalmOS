@@ -12,12 +12,13 @@
 //! 9. [`terminal`]: colors, the cursor, and how a shell command runs.
 //! 10. [`schedule`]: what the agent does at a certain time.
 //! 11. [`settings`]: what a person can set, and where keys go.
-//! 12. [`usage`]: what the language models cost.
-//! 13. [`activity`]: what the computer and the agent are busy with.
-//! 14. [`mode`]: how much the agent may do without a question.
-//! 15. [`run`]: what the agents work on, step by step.
-//! 16. [`build`]: an app that an agent is making.
-//! 17. [`ports`]: the traits that connect the engine to the outside world.
+//! 12. [`shortcut`]: the keyboard shortcuts.
+//! 13. [`usage`]: what the language models cost.
+//! 14. [`activity`]: what the computer and the agent are busy with.
+//! 15. [`mode`]: how much the agent may do without a question.
+//! 16. [`run`]: what the agents work on, step by step.
+//! 17. [`build`]: an app that an agent is making.
+//! 18. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -36,6 +37,7 @@ pub mod ports;
 pub mod run;
 pub mod schedule;
 pub mod settings;
+pub mod shortcut;
 pub mod terminal;
 pub mod ui;
 pub mod usage;
@@ -49,7 +51,7 @@ pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
 pub use found::Found;
 pub use history::{
-    Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Timer,
+    Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
 };
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, YOLO_WARNING};
@@ -61,6 +63,7 @@ pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, KeepSecret, Provider, Secrets, Settings,
 };
+pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use ui::{
     AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, PictureFit, TextAlign,

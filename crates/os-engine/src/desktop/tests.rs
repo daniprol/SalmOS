@@ -110,6 +110,48 @@ fn zoom_goes_back_to_the_old_place() {
 }
 
 #[test]
+fn a_window_fills_half_of_the_desktop_also_when_that_changes_its_size() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let before = rect(&desk.window("one"));
+    let mut snap = |side: &str| {
+        desk.person("one", "os.snap", json!({ "side": side }));
+        rect(&desk.window("one"))
+    };
+    assert_eq!(snap("left"), (0, 0, 640, 684));
+    assert_eq!(snap("right"), (640, 0, 640, 684));
+    assert_eq!(snap("right"), before, "the second time it goes back");
+    snap("left");
+    desk.os.set_area(Rect { x: 0, y: 0, w: 1921, h: 1080 });
+    assert_eq!(rect(&desk.window("one")), (0, 0, 960, 1080));
+    desk.person("one", "os.zoom", json!({}));
+    assert_eq!(rect(&desk.window("one")), (0, 0, 1921, 1080));
+    desk.person("one", "os.zoom", json!({}));
+    assert_eq!(rect(&desk.window("one")), before);
+    desk.person("one", "os.snap", json!({ "side": "left" }));
+    desk.person("one", "os.move", json!({ "x": 30, "y": 40 }));
+    desk.os.set_area(Rect { x: 0, y: 0, w: 1280, h: 684 });
+    assert_eq!(rect(&desk.window("one")), (30, 40, 960, 684), "moved, so it is a normal window");
+    assert!(desk.send(Actor::Human, "one", "os.snap", json!({ "side": "top" })).is_err());
+}
+
+#[test]
+fn undo_brings_back_the_place_of_a_window_that_an_agent_put_aside() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let before = rect(&desk.window("one"));
+    let agent = Actor::Agent("claude".into());
+    desk.send(agent, "one", "os.snap", json!({ "side": "left" })).unwrap();
+    assert_eq!(rect(&desk.window("one")), (0, 0, 640, 684));
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(rect(&desk.window("one")), before);
+    desk.os.set_area(Rect { x: 0, y: 0, w: 1000, h: 684 });
+    assert_eq!(rect(&desk.window("one")), before, "it is a normal window again");
+    desk.person("desktop", "os.redo", json!({}));
+    assert_eq!(rect(&desk.window("one")), (0, 0, 500, 684));
+}
+
+#[test]
 fn the_desktop_has_a_bar_and_icons() {
     let mut desk = TestDesk::new();
     desk.open("one");

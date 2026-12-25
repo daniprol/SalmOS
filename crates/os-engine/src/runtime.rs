@@ -15,6 +15,7 @@ mod clipboard;
 mod queue;
 pub(crate) mod schedule;
 mod settings;
+pub(crate) mod shortcuts;
 mod start;
 #[cfg(test)]
 pub(crate) mod test_app;
@@ -35,7 +36,7 @@ use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::drawer::{Memory, Shelf};
 use crate::effects::{Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
-use crate::history::{History, Step};
+use crate::history::{Author, History, Step};
 use crate::jobs::Jobs;
 use crate::origin::Marks;
 use crate::permissions::is_personal;
@@ -54,8 +55,8 @@ pub(crate) const MAX_TIMERS: usize = 100;
 
 /// Where a message comes from. The history needs this to know what belongs together.
 pub(crate) enum Origin {
-    /// Somebody did something new.
-    Action,
+    /// Somebody did something new. An agent did it for this run.
+    Action(Option<String>),
     /// A timer went off, or an app did something because of one.
     Timer,
     /// The result of a command. `None` when the OS itself started it, for example to refresh a
@@ -136,14 +137,15 @@ impl Runtime {
         if message.actor == Actor::Human && uses_the_app {
             self.refused.remove(&message.window_id);
         }
-        let result = self.perform(message);
+        let result = self.perform(message, None);
         self.drive_agent();
         result
     }
 
-    /// [`Runtime::dispatch`] for the agent itself, which goes on when the message is done.
-    pub(crate) fn perform(&mut self, message: Message) -> Result<(), OsError> {
-        let result = self.handle(message, Origin::Action);
+    /// [`Runtime::dispatch`] for the agent itself, which goes on when the message is done. `run` is
+    /// what it does this for.
+    pub(crate) fn perform(&mut self, message: Message, run: Option<String>) -> Result<(), OsError> {
+        let result = self.handle(message, Origin::Action(run));
         let settled = self.settle();
         result.and(settled)
     }
@@ -265,9 +267,14 @@ impl Runtime {
         let event = if is_logged { self.log(message)? } else { self.unlogged(message) };
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
-            return self.handle_os_message(message);
+            let run = match origin {
+                Origin::Action(run) => run,
+                Origin::PartOf(step) => step.and_then(|step| step.run),
+                Origin::Timer => None,
+            };
+            return self.handle_os_message(message, run);
         }
-        let is_action = matches!(origin, Origin::Action);
+        let is_action = matches!(origin, Origin::Action(_));
         // Whatever happens in a trial is not in the history, and can't end the undone future.
         let is_trial = self.is_trial(&message.window_id);
         if is_action && !is_trial {
@@ -277,9 +284,10 @@ impl Runtime {
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
-            Origin::Action => {
-                let (why, run) = (self.why(&message.actor), self.run_of(&message.actor));
-                Some(Step { why, run, ..Step::new(&event, title, false) })
+            Origin::Action(run) => {
+                let by = Author { actor: message.actor.clone(), run };
+                let why = self.why(&by);
+                Some(Step { why, run: by.run, ..Step::new(&event, title, false) })
             }
             Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,

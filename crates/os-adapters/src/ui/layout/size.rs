@@ -11,6 +11,7 @@ use super::diff::DiffPart;
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
 use super::grid::grid_cell;
+use super::key_caps::{keys_button_size, keys_on_button};
 use super::preview::preview_size;
 use super::rows::{all_rows_height, list_edge, radio_pitch};
 use super::slider::SLIDER_H;
@@ -168,6 +169,9 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             Size { w: flowed.width, h: flowed.height }
         }
         UiNode::Button { label, icon, kind, .. } => {
+            if let Some(keys) = keys_on_button(node) {
+                return keys_button_size(&keys, label, theme);
+            }
             button_size(label, icon.is_some(), *kind, theme)
         }
         UiNode::Input { rows, plain, style, .. } if *rows > 1 || *plain => {

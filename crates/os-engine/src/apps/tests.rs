@@ -12,6 +12,7 @@ mod pipes;
 mod private;
 mod programs;
 mod scheduled;
+mod shortcuts_page;
 mod system_apps;
 mod terminal;
 mod usage;
@@ -359,7 +360,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 3);
+    assert_eq!(desk.model("settings")["tab"], 4);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);

@@ -11,7 +11,11 @@
 //!
 //! - [`mouse`]: clicks and drags.
 //! - [`windows`]: moving and resizing windows.
-//! - [`keys`]: shortcuts, menus and the permission question.
+//! - [`key`]: the keys and their names.
+//! - [`keys`]: where a key goes, menus and the permission question.
+//! - [`shortcuts`]: what each shortcut does.
+//! - [`switching`]: the window switcher.
+//! - [`recording`]: new keys for a shortcut.
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
 //! - [`previews`]: the arrow keys on a page of themes.
 //! - [`tips`]: the label of a button that the mouse rests on.
@@ -22,23 +26,29 @@
 //! - [`terminal`]: what only a terminal does.
 //! - [`program`]: keys for a program that runs in a terminal.
 //! - [`asking`]: the agent box.
+//! - [`answering`]: the questions in the agent box.
 //! - [`finding`]: the results of a search in the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
 
+mod answering;
 mod asking;
 mod find;
 mod finding;
 mod focus;
 mod follow;
+mod key;
 mod keys;
 mod mouse;
 mod previews;
 mod program;
+mod recording;
 mod scrolling;
 mod secret;
+mod shortcuts;
 mod sliding;
 mod stray;
+mod switching;
 mod terminal;
 #[cfg(test)]
 mod tests;
@@ -54,9 +64,11 @@ use serde_json::Value;
 
 use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
+use answering::ShownCard;
 use asking::Conversation;
 use finding::Finder;
 use follow::{Dropped, Question};
+pub use key::{Key, Mods, press};
 use mouse::{Click, Press};
 use sliding::Slid;
 use tips::Rest;
@@ -94,37 +106,10 @@ pub enum Input {
         key: Key,
         mods: Mods,
     },
+    /// Other keys are held down now, such as Ctrl.
+    Mods(Mods),
     /// Typed characters, after the keyboard layout. A space is text too.
     Text(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Key {
-    Enter,
-    Escape,
-    Tab,
-    Backspace,
-    Delete,
-    Left,
-    Right,
-    Up,
-    Down,
-    Home,
-    End,
-    PageUp,
-    PageDown,
-    F6,
-    F10,
-    /// A letter pressed together with Ctrl.
-    Char(char),
-}
-
-/// The keys that are held down. `ctrl` is also Cmd on a Mac.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Mods {
-    pub ctrl: bool,
-    pub shift: bool,
-    pub alt: bool,
 }
 
 /// One person at one screen.
@@ -147,6 +132,10 @@ pub struct Controller {
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions are kept.
     minimized: HashMap<String, u64>,
+    /// The windows that the shortcut for the desktop minimized, back to front.
+    put_away: Vec<String>,
+    /// What the person holds down while they choose in the window switcher.
+    hold: Mods,
     talk: Conversation,
     finder: Finder,
     /// The draft that undo took out of the agent box.
@@ -158,7 +147,12 @@ pub struct Controller {
     column_x: Option<i32>,
     /// The front window when we last looked.
     front: Option<String>,
+    /// The question that covers the desktop.
     question: Option<Question>,
+    /// The question in the agent box, while it shows.
+    card: Option<ShownCard>,
+    /// The ids of those that were in the agent box at the last look.
+    known_questions: Vec<String>,
     /// The size of a terminal that its program knows.
     told_size: Option<(WidgetKey, (u16, u16))>,
 }
@@ -189,6 +183,7 @@ impl Controller {
         if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. }) {
             self.hide_tip();
         }
+        self.leave_what_is_gone(scene);
         let mut messages = match input {
             Input::MouseMove { x, y } => {
                 let messages = self.mouse_move(x, y, scene);
@@ -208,6 +203,7 @@ impl Controller {
                 Vec::new()
             }
             Input::Key { key, mods } => self.key(key, mods, scene),
+            Input::Mods(mods) => self.hold_keys(mods),
             Input::Text(text) => self.text(&text, scene),
         };
         messages.extend(self.tell_size(scene));

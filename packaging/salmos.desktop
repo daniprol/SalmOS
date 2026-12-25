@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SalmOS
+Comment=A desktop where every window is live data
+Exec=salmos
+Icon=salmos
+Terminal=false
+Categories=Utility;
+StartupWMClass=salmos
