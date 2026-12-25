@@ -116,7 +116,7 @@ fn a_provider_and_its_key_connect_the_agent_without_a_restart() {
     desk.click("settings", "save");
     desk.os("os.ask", json!({ "prompt": "who are you?" }));
     assert!(desk.os.run_until_idle(PATIENCE));
-    assert_eq!(desk.os.agent_status().exchanges[0].reply, "I am tiny");
+    assert_eq!(desk.os.agent_status().runs[0].reply, "I am tiny");
 
     desk.click("settings", "forget_key");
     shows(&mut desk, "Not connected yet");
@@ -166,7 +166,7 @@ fn a_task_ends_when_its_agent_is_gone() {
     desk.os("os.ask", json!({ "prompt": "second" }));
     desk.act("settings", "provider", Interaction::Pick(0));
     assert!(desk.os.run_until_idle(PATIENCE));
-    let outcomes = format!("{:?}", desk.os.agent_status().exchanges);
+    let outcomes = format!("{:?}", desk.os.agent_status().runs);
     assert!(outcomes.contains("I am qwen"), "the question was already asked: {outcomes}");
     assert!(outcomes.contains("the agent was disconnected"), "{outcomes}");
 }

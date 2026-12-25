@@ -3,8 +3,9 @@
 //!
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
-use os_core::ui::{AgentStatus, Exchange, Outcome};
+use os_core::ui::AgentStatus;
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
+use os_core::{Outcome, Run};
 
 use super::view_state::{DESKTOP, ViewState};
 
@@ -80,14 +81,14 @@ pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiN
 pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let agent = &desktop.agent;
     let shown = view.agent_box.answer.as_ref();
-    let shown = shown.and_then(|id| agent.exchanges.iter().find(|exchange| exchange.id == *id));
+    let shown = shown.and_then(|id| agent.run(id));
     let mut content = BoxContent {
         answer: shown.and_then(answer),
         work: work_line(agent),
         is_paused: agent.paused.is_some(),
         ..BoxContent::default()
     };
-    if desktop.permission.is_some() {
+    if !desktop.questions.is_empty() {
         content.notice = Some(("Waiting for your answer".into(), None));
         return content;
     }
@@ -168,21 +169,21 @@ pub fn suggestion_of(window: &UiNode) -> Option<&str> {
 }
 
 /// `None` while the agent still works on it.
-fn answer(exchange: &Exchange) -> Option<Answer> {
-    let (text, failed) = match &exchange.outcome {
+fn answer(run: &Run) -> Option<Answer> {
+    let (text, failed) = match &run.outcome {
         Outcome::Waiting | Outcome::Working => return None,
         Outcome::Failed(problem) => (problem.clone(), true),
-        Outcome::Stopped if exchange.reply.is_empty() => ("Stopped.".into(), false),
-        Outcome::Stopped | Outcome::Done => (exchange.said(), false),
+        Outcome::Stopped if run.reply.is_empty() => ("Stopped.".into(), false),
+        Outcome::Stopped | Outcome::Done => (run.said(), false),
     };
     let mut buttons = Vec::new();
     if failed {
         buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
     }
-    if exchange.compare_to.is_some() {
+    if run.changed.is_some() && run.can_undo {
         buttons.push(UiNode::button(SHOW_CHANGES, "Show changes", ButtonKind::Normal));
     }
-    if exchange.undo_to.is_some() {
+    if run.can_undo {
         buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
     }
     let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
@@ -194,17 +195,17 @@ fn work_line(agent: &AgentStatus) -> Option<String> {
     let mut line = match (&agent.paused, agent.working()) {
         (Some(reason), _) => reason.clone(),
         (None, Some(working)) => match (working.steps.last(), &working.window_title) {
-            (Some(step), _) => step.clone(),
+            (Some(step), _) => step.label.clone(),
             (None, title) if title.is_empty() => "Working".into(),
             (None, title) => format!("Working on {title}"),
         },
         (None, None) => return None,
     };
-    let is_waiting = |it: &&Exchange| match agent.paused {
+    let is_waiting = |it: &&Run| match agent.paused {
         Some(_) => it.outcome.is_open(),
         None => it.outcome == Outcome::Waiting,
     };
-    let waiting = agent.exchanges.iter().filter(is_waiting).count();
+    let waiting = agent.runs.iter().filter(is_waiting).count();
     if waiting > 0 {
         line += &format!(", {waiting} waiting");
     }

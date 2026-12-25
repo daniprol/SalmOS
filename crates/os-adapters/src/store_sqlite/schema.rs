@@ -6,7 +6,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use super::store_error;
 
 /// Goes up by one whenever `SCHEMA` changes. SQLite keeps it in the file as `user_version`.
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 pub const SCHEMA: &str = "
 CREATE TABLE events (
@@ -25,6 +25,7 @@ CREATE TABLE changes (
     window_id TEXT NOT NULL,
     label     TEXT NOT NULL,
     why       TEXT, -- NULL when a person did it, or when it is not known
+    run       TEXT, -- the id in agent_runs, or NULL when no agent did it
     kind      TEXT NOT NULL
 );
 CREATE TABLE agent_steps (
@@ -80,6 +81,19 @@ UPDATE changes SET actor = 'agent:salmos' WHERE label LIKE '%the agent%';
 /// Up to version 3, nobody remembered what the agent did something for.
 const FROM_VERSION_3: &str = "ALTER TABLE changes ADD COLUMN why TEXT;";
 
+/// Up to version 4, only the latest requests were remembered, and nobody knew which one led to a
+/// change.
+const FROM_VERSION_4: &str = "ALTER TABLE changes ADD COLUMN run TEXT;";
+
+/// New in version 5. A new file gets it together with `SCHEMA`.
+const AGENT_RUNS: &str = "
+CREATE TABLE agent_runs (
+    number INTEGER PRIMARY KEY,
+    id     TEXT NOT NULL UNIQUE,
+    run    TEXT NOT NULL
+);
+";
+
 /// Creates the tables in a new file, and brings an older one up to date. Leaves a file from a newer
 /// SalmOS untouched.
 pub fn create_schema(db: &mut Connection) -> Result<(), OsError> {
@@ -89,10 +103,11 @@ pub fn create_schema(db: &mut Connection) -> Result<(), OsError> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(store_error)?;
     let changes: &[&str] = match version {
-        0 => &[SCHEMA, LLM_CALLS],
-        1 => &[FROM_VERSION_1, LLM_CALLS, FROM_VERSION_3],
-        2 => &[LLM_CALLS, FROM_VERSION_3],
-        3 => &[FROM_VERSION_3],
+        0 => &[SCHEMA, LLM_CALLS, AGENT_RUNS],
+        1 => &[FROM_VERSION_1, LLM_CALLS, FROM_VERSION_3, FROM_VERSION_4, AGENT_RUNS],
+        2 => &[LLM_CALLS, FROM_VERSION_3, FROM_VERSION_4, AGENT_RUNS],
+        3 => &[FROM_VERSION_3, FROM_VERSION_4, AGENT_RUNS],
+        4 => &[FROM_VERSION_4, AGENT_RUNS],
         SCHEMA_VERSION => &[],
         _ => {
             return Err(OsError::Store(format!(

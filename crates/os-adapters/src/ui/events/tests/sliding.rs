@@ -65,9 +65,9 @@ fn a_question_interrupts_a_slide() {
     let mut person = volume();
     let line = person.rect("sound", "volume");
     person.presses_mouse(line.x, line.y + 5);
-    person.desktop.permission = Some(node(json!({
+    person.desktop.questions = vec![node(json!({
         "type": "permission", "id": "q", "actor": "agent:a", "action": "May I?", "detail": ""
-    })));
+    }))];
     assert_eq!(person.volume(), 40.0);
     assert_eq!(person.releases_mouse(line.x, line.y + 5), []);
 }

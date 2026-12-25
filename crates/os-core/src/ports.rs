@@ -8,6 +8,7 @@ use crate::agent::{AgentRequest, BouncerDecision, Progress, ToolCall};
 use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
+use crate::run::Run;
 use crate::ui::Desktop;
 use crate::usage::{LlmCall, Usage};
 
@@ -40,6 +41,13 @@ pub trait EventStore {
     fn steps(&self, task_id: &str) -> Result<Vec<JournalStep>, OsError>;
     /// The steps of all tasks that never got a result.
     fn unfinished_steps(&self) -> Result<Vec<JournalStep>, OsError>;
+
+    /// Stores a run of an agent. The same id replaces the earlier one.
+    fn put_run(&mut self, run: &Run) -> Result<(), OsError>;
+    /// All runs, in the order in which they were first stored.
+    fn runs(&self) -> Result<Vec<Run>, OsError>;
+    /// Forgets a run and its steps.
+    fn remove_run(&mut self, id: &str) -> Result<(), OsError>;
 
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError>;
     /// Removes and returns the timers that are due, earliest first, but not more than `max`.

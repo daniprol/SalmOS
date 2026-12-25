@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use os_core::{
-    Actor, Change, EventRecord, EventStore, JournalStep, LlmCall, Message, OsError, Timer,
+    Actor, Change, EventRecord, EventStore, JournalStep, LlmCall, Message, OsError, Run, Timer,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
@@ -110,8 +110,8 @@ impl EventStore for SqliteEventStore {
 
     fn push_change(&mut self, change: &Change) -> Result<(), OsError> {
         self.write(
-            "INSERT INTO changes (seq, at_ms, actor, window_id, label, why, kind)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO changes (seq, at_ms, actor, window_id, label, why, run, kind)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 to_integer(change.seq),
                 to_integer(change.at_ms),
@@ -119,6 +119,7 @@ impl EventStore for SqliteEventStore {
                 change.window_id,
                 change.label,
                 change.why,
+                change.run,
                 serde_json::to_string(&change.kind)?
             ],
         )
@@ -140,7 +141,8 @@ impl EventStore for SqliteEventStore {
 
     fn changes(&self) -> Result<Vec<Change>, OsError> {
         self.read(
-            "SELECT seq, at_ms, actor, window_id, label, why, kind FROM changes ORDER BY position",
+            "SELECT seq, at_ms, actor, window_id, label, why, run, kind FROM changes
+             ORDER BY position",
             [],
             |row| {
                 Ok(Change {
@@ -150,7 +152,8 @@ impl EventStore for SqliteEventStore {
                     window_id: row.get(3)?,
                     label: row.get(4)?,
                     why: row.get(5)?,
-                    kind: json(row, 6)?,
+                    run: row.get(6)?,
+                    kind: json(row, 7)?,
                 })
             },
         )
@@ -180,6 +183,23 @@ impl EventStore for SqliteEventStore {
             [],
             journal_step,
         )
+    }
+
+    fn put_run(&mut self, run: &Run) -> Result<(), OsError> {
+        self.write(
+            "INSERT INTO agent_runs (id, run) VALUES (?1, ?2)
+             ON CONFLICT (id) DO UPDATE SET run = excluded.run",
+            params![run.id, serde_json::to_string(run)?],
+        )
+    }
+
+    fn runs(&self) -> Result<Vec<Run>, OsError> {
+        self.read("SELECT run FROM agent_runs ORDER BY number", [], |row| json(row, 0))
+    }
+
+    fn remove_run(&mut self, id: &str) -> Result<(), OsError> {
+        self.write("DELETE FROM agent_steps WHERE task_id = ?1", [id])?;
+        self.write("DELETE FROM agent_runs WHERE id = ?1", [id])
     }
 
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError> {
