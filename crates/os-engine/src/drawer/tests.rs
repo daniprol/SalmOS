@@ -58,9 +58,9 @@ fn an_app_of_the_agent_is_kept_and_opens_again_as_code_of_an_agent() {
     desk.person(&window, "os.close", json!({}));
     desk.open("egg-timer");
     // The person's own click runs nothing without a question.
-    desk.person("egg-timer", "run", json!({}));
+    desk.person("egg-timer-2", "run", json!({}));
     let (_, actor, action) = desk.question().unwrap();
-    assert_eq!(actor, "agent:egg-timer");
+    assert_eq!(actor, "agent:egg-timer-2");
     assert!(action.contains("run a shell command"), "{action}");
 }
 

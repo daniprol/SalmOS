@@ -51,13 +51,14 @@ mod stand_in;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{Actor, App, Message, OsError};
+use os_core::{Actor, App, Message, OsError, Source};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
+use crate::origin::carried;
 use crate::permissions::{HINT_NAME, may_send};
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
@@ -228,11 +229,19 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
+                let foreign = match &message.actor {
+                    Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
+                    // The person saw only the label of the suggestion.
+                    Actor::Agent(_) => vec![Source::suggestion(&prompt)],
+                    Actor::Human | Actor::System => Vec::new(),
+                };
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
                     target,
                     with_copied: !is_guest,
+                    by_person: message.actor == Actor::Human,
+                    foreign,
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -246,6 +255,7 @@ impl Runtime {
                     prompt: FIX_PROMPT.to_string(),
                     input: Some(error),
                     with_copied: !is_guest,
+                    by_person: message.actor == Actor::Human,
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -258,7 +268,11 @@ impl Runtime {
                 Some(program) => self.stop_program(program)?,
                 None => self.stop_programs(id),
             },
-            "os.undo_run" => self.undo_run(text(message, "arg")?)?,
+            "os.undo_run" => match message.text("conversation") {
+                Some(conversation) => self.undo_yolo(conversation)?,
+                None => self.undo_run(text(message, "arg")?)?,
+            },
+            "os.mode" => self.change_mode(message)?,
             "os.pause_agent" | "os.resume_agent" => {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {
@@ -309,8 +323,8 @@ impl Runtime {
             }
         };
         if let Some((msg_type, payload)) = first_message {
+            self.mark_window(&window_id, &carried(&message.payload));
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
-            self.mark_written(&first);
             self.enqueue(first, Origin::Action(by.run.clone()));
         }
         Ok(())
@@ -329,6 +343,7 @@ impl Runtime {
         let (id, wants_files_changed) = (window.id.clone(), window.wants_files_changed());
         // An older window may have had this id.
         self.forget_conversation(&id);
+        self.forget_opened(&id);
         if wants_files_changed {
             self.enqueue(files_changed(&id), Origin::PartOf(None));
         }

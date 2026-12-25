@@ -141,7 +141,7 @@ fn every_window_and_every_scheduled_task_has_its_own_conversation() {
     let conversations = desk.os.agent_status().conversations.into_iter();
     let known: Vec<_> = conversations.map(|Conversation { id, title, .. }| (id, title)).collect();
     let task = format!("{SCHEDULED}1");
-    let expected = [("pad", "Pad"), ("desktop", ""), (task.as_str(), "tidy up")];
+    let expected = [("desktop", ""), ("pad", "Pad"), (task.as_str(), "tidy up")];
     assert_eq!(known, expected.map(|(id, title)| (id.to_string(), title.to_string())));
 
     // Nobody can go on in a window that is gone, but its runs are still there.
@@ -164,9 +164,9 @@ fn what_the_person_chose_for_a_conversation_lasts_until_the_window_closes_for_go
         let conversations = desk.os.agent_status().conversations.into_iter();
         conversations.map(|it| (it.id, it.mode)).collect::<Vec<_>>()
     };
-    let expected = [("one".to_string(), Mode::Auto), ("desktop".to_string(), Mode::Auto)];
+    let expected = [("desktop".to_string(), Mode::Auto), ("one".to_string(), Mode::Auto)];
     assert_eq!(modes(&later), expected, "also when nobody asked anything");
     later.person("one", "os.close", json!({}));
     later.person("desktop", "os.clear_chat", json!({}));
-    assert_eq!(modes(&later), []);
+    assert_eq!(modes(&later), [("desktop".to_string(), Mode::Ask)]);
 }

@@ -17,10 +17,13 @@ use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
 use crate::runtime::Runtime;
 pub use shelf::Shelf;
-use shelf::{one_file, read, slug, with_tags};
+pub(crate) use shelf::slug;
+use shelf::{one_file, read, with_tags};
 
 /// Where exported apps go in the workspace.
 const EXPORTS: &str = "apps";
+/// How many letters the id of an app has, at most.
+const MAX_ID: usize = 40;
 
 impl Runtime {
     /// `os.save_app`: keeps the app of a window as it is now, with everything that was changed in it.
@@ -60,7 +63,14 @@ impl Runtime {
         }
         let id = self.free_app_id(name);
         let (title, _) = self.check_app(&id, code)?;
-        self.put_in_drawer(message, &id, Some(with_tags(&tags, code)), format!("Imported {title}"))
+        self.put_in_drawer(
+            message,
+            &id,
+            Some(with_tags(&tags, code)),
+            format!("Imported {title}"),
+        )?;
+        self.mark_kept(&message.window_id, &id);
+        Ok(())
     }
 
     /// `os.tag_app`: gives an app other tags.
@@ -85,6 +95,7 @@ impl Runtime {
         let (id, _) = self.saved_app(message)?;
         let content = self.drawer.text(&id).unwrap_or_default().to_string();
         let path = format!("{EXPORTS}/{id}.lua");
+        self.mark_exported(&id, &path);
         self.submit(
             Request {
                 actor: message.actor.clone(),
@@ -141,7 +152,7 @@ impl Runtime {
     }
 
     fn free_app_id(&self, name: &str) -> String {
-        let id = slug(name);
+        let id = slug(name, MAX_ID);
         let is_free =
             |id: &String| !is_reserved(id) && !self.registry.has(id) && self.drawer.is_free(id);
         let numbered = (2..).map(|number| format!("{id}-{number}"));
