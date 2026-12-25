@@ -341,3 +341,20 @@ fn everything_since_yolo_began_goes_at_once() {
     let undo = desk.send(Actor::Human, "desktop", "os.undo_run", payload);
     assert!(undo.unwrap_err().to_string().contains("nothing to undo"));
 }
+
+#[test]
+fn undo_since_yolo_also_reaches_requests_that_are_forgotten() {
+    let names: Vec<String> = (0..15).map(|number| format!("file{number}")).collect();
+    let scripts = names.iter().map(|name| {
+        (name.as_str(), vec![vec![write(&format!("{name}.txt"), "1")], vec![reply("Done.")]])
+    });
+    let (mut desk, _) = busy_desk(scripts.collect());
+    desk.done("pad", &names[0]);
+    desk.set_mode("pad", "yolo");
+    names[1..].iter().for_each(|name| drop(desk.done("pad", name)));
+    desk.done("one", &names[0]);
+    assert!(desk.os.agent_status().runs.iter().all(|run| run.request != names[1]));
+    desk.person("desktop", "os.undo_run", json!({ "conversation": "pad" }));
+    let there = names.iter().filter(|name| desk.read(&format!("{name}.txt")).is_some());
+    assert_eq!(there.collect::<Vec<_>>(), [&names[0]]);
+}

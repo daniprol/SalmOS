@@ -137,6 +137,11 @@ impl History {
         self.changes.iter().any(|change| change.window_id == window_id)
     }
 
+    /// Whether a run changed something after the event `seq`, also when that is undone now.
+    pub fn knows_run(&self, run: &str, seq: u64) -> bool {
+        self.changes.iter().any(|it| it.seq > seq && it.run.as_deref() == Some(run))
+    }
+
     /// The run that did the latest step, if that is `seq`. An app that saves by itself after the
     /// change of an agent goes on with it, although a timer belongs to no run.
     fn run_of_latest(&self, seq: u64) -> Option<&str> {

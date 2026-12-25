@@ -44,7 +44,7 @@ impl Runtime {
 
     pub(super) fn can_undo_yolo(&self, conversation: &Conversation) -> bool {
         let Some(from) = conversation.yolo_from else { return false };
-        let family = self.runs_of(&conversation.id);
+        let family = self.runs_of(conversation);
         let changes = self.history.part(self.history.after(from)..self.history.position());
         deeds(changes, &family).any(|deed| deed.obstacle.is_none())
     }
@@ -57,16 +57,30 @@ impl Runtime {
             return Err(OsError::Invalid(format!("there is nothing to undo for `{id}`")));
         };
         self.stop_runs(|run| run.conversation == id);
+        let runs = self.runs_of(&conversation);
         let is_request = |run: &&Run| run.conversation == id && run.parent.is_none();
         let latest = self.harness.runs.iter().rfind(is_request).map(|run| run.id.clone());
         let from = self.history.after(from);
-        self.take_back(&latest.unwrap_or_default(), &self.runs_of(id), from, actor)
+        self.take_back(&latest.unwrap_or_default(), &runs, from, actor)
     }
 
-    /// The ids of all runs of a conversation, together with their helpers.
-    fn runs_of(&self, conversation: &str) -> Vec<String> {
-        let runs = self.harness.runs.iter().filter(|run| run.conversation == conversation);
-        runs.map(|run| run.id.clone()).collect()
+    /// The ids of all runs of a conversation, together with their helpers. Those that are forgotten
+    /// are there when they changed something since YOLO began.
+    fn runs_of(&self, conversation: &Conversation) -> Vec<String> {
+        let runs = self.harness.runs.iter().filter(|run| run.conversation == conversation.id);
+        conversation.yolo_runs.iter().cloned().chain(runs.map(|run| run.id.clone())).collect()
+    }
+
+    /// These runs are about to be forgotten. What they did since YOLO began can still be taken back.
+    pub(super) fn keep_for_yolo(&mut self, conversation: &str, runs: &[String]) {
+        let mut kept = self.conversation(conversation);
+        let Some(from) = kept.yolo_from else { return };
+        kept.yolo_runs.extend(runs.iter().cloned());
+        kept.yolo_runs.retain(|run| self.history.knows_run(run, from));
+        let result = self.change_conversation(conversation, |it| it.yolo_runs = kept.yolo_runs);
+        if let Err(error) = result {
+            self.show_error("", error.to_string());
+        }
     }
 
     /// Takes back what these runs changed after the first `from` changes. `id` is the run that tells

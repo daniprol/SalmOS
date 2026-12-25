@@ -24,6 +24,9 @@ pub struct Conversation {
     /// The number of the last event before YOLO began, also when it is over again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yolo_from: Option<u64>,
+    /// The runs that changed something since then and are forgotten by now. Their changes are not.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub yolo_runs: Vec<String>,
     /// Whether `os.undo_run` with this `conversation` can take back everything that its agents changed since then.
     #[serde(default)]
     pub can_undo_yolo: bool,
