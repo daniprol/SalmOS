@@ -106,6 +106,16 @@ fn the_first_start_shows_a_welcome() {
     assert!(screen.contains("This is your desktop."));
 }
 
+/// Settings knows the built-in themes by their id. This one fails when it does not know a new one.
+#[test]
+fn a_preview_changes_the_theme_and_no_built_in_theme_counts_as_your_own() {
+    let computer = Computer::new();
+    let commands = ["open settings", "tree", "click settings theme:win95", "tree"];
+    let screen = computer.run_ok(&[], &commands);
+    assert!(screen.contains("theme=win95"), "{screen}");
+    assert!(screen.contains("The 80s and 90s") && !screen.contains("Your own"), "{screen}");
+}
+
 #[test]
 fn a_restart_brings_back_windows_theme_text_and_undo() {
     let computer = Computer::new();

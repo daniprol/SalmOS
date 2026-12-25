@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
-use crate::event::{Command, EventRecord, Message};
+use crate::event::{Actor, Command, EventRecord, Message};
 use crate::ui::{IconName, UiNode};
 
 /// An app follows the Elm architecture: a model, an `update` that changes it, and a `view`
@@ -80,10 +80,20 @@ pub struct SystemInfo {
     pub windows: Vec<WindowInfo>,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,
-    /// `(seq, description)` of every change that can be undone or redone, oldest first.
-    pub changes: Vec<(u64, String)>,
+    /// Every change that can be undone or redone, oldest first.
+    pub changes: Vec<ChangeInfo>,
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
+}
+
+/// A [`crate::Change`] without what changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChangeInfo {
+    /// Changes with the same number are one step.
+    pub seq: u64,
+    pub at_ms: u64,
+    pub actor: Actor,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

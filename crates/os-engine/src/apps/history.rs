@@ -1,25 +1,33 @@
 //! History: everything that happened, and a way back to any moment of it.
 //!
-//! The first tab shows the changes that can be undone, the second one the event bus. The app
+//! The first tab shows the changes that can be undone, the second one the event bus. Each line has
+//! the time and who did it. The app
 //! only knows what it is showing. All the rest comes from the OS through `observe`.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use os_core::{
-    App, AppState, Capability, Command, EventRecord, Message, OsError, SystemInfo, UiNode,
+    Actor, App, AppState, Capability, Command, EventRecord, Message, OsError, SystemInfo, UiNode,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{button, dim, row, send, shorten, tabs, window};
+use super::widgets::{dim, send, shorten, tabs, window};
 use super::{HISTORY_ID, patches_only};
-use crate::lua::LuaHooks;
+use crate::lua::{LuaHooks, local_times};
 
 const CHANGES: usize = 0;
 const EVENTS: usize = 1;
+const YOU: &str = "You";
+/// What the times start with.
+const DATE: &str = "2026-12-25";
 
 #[derive(Default)]
 pub struct History {
     model: Model,
     system: SystemInfo,
+    /// The local time of each moment, as `2026-12-25 19:30`.
+    times: BTreeMap<u64, String>,
     hooks: LuaHooks,
 }
 
@@ -44,7 +52,7 @@ impl App for History {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["tab", "travel", "undo", "redo", "event"].map(String::from).to_vec()
+        ["tab", "travel", "event"].map(String::from).to_vec()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -65,8 +73,6 @@ impl App for History {
                     |moment: &Moment| send("os.travel", json!({ "position": moment.position }));
                 return moment.map(travel).into_iter().collect();
             }
-            "undo" => return vec![send("os.undo", json!({}))],
-            "redo" => return vec![send("os.redo", json!({}))],
             _ => {}
         }
         Vec::new()
@@ -94,33 +100,33 @@ impl App for History {
 
     fn observe(&mut self, system: &SystemInfo) {
         self.system = system.clone();
+        self.learn_times();
     }
 }
 
 impl History {
     fn default_view(&self) -> UiNode {
         let page = if self.model.tab == EVENTS { self.events() } else { self.changes() };
-        window("History", 380, 260, vec![tabs(&["Changes", "Events"], self.model.tab, page)])
+        window("History", 440, 280, vec![tabs(&["Changes", "Events"], self.model.tab, page)])
     }
 
     /// Newest first. The selected one is where the desktop is now, those above it were undone.
     fn changes(&self) -> Vec<UiNode> {
         let moments = moments(&self.system);
         let now = current(&moments, &self.system);
-        let labels = moments.iter().enumerate().rev().map(|(index, moment)| {
-            if index > now { format!("{} (undone)", moment.label) } else { moment.label.clone() }
-        });
+        let row = |(index, moment): (usize, &Moment)| {
+            let undone = if index > now { " (undone)" } else { "" };
+            let time = moment.at_ms.map_or(String::new(), |at_ms| self.time(at_ms));
+            vec![time, moment.who.clone(), format!("{}{undone}", moment.label)]
+        };
         vec![
-            row(vec![
-                button("undo", "Undo", self.system.position > 0),
-                button("redo", "Redo", self.system.position < self.system.changes.len()),
-                dim("Choose a moment to go there."),
-            ]),
-            UiNode::List {
-                id: "travel".into(),
-                items: labels.collect(),
-                selected_index: Some(moments.len() - 1 - now),
-            },
+            table(
+                "travel",
+                &["Time", "Who", "What"],
+                moments.iter().enumerate().rev().map(row).collect(),
+                Some(moments.len() - 1 - now),
+            ),
+            dim("Click a line to travel to that moment."),
         ]
     }
 
@@ -129,30 +135,59 @@ impl History {
         let selected = newest_first().position(|event| Some(event.seq) == self.model.event);
         let details = match selected.and_then(|index| newest_first().nth(index)) {
             Some(event) => shorten(&payload_text(&event.message.payload, 200), 400),
-            None => "Choose an event to see all of it.".into(),
+            None => "Click a line to see all of it.".into(),
         };
-        vec![
-            UiNode::Table {
-                icons: Vec::new(),
-                id: "event".into(),
-                headers: ["#", "Who", "Window", "Message", "Details"].map(String::from).to_vec(),
-                rows: newest_first().map(event_row).collect(),
-                selected_index: selected,
-            },
-            dim(details),
-        ]
+        let row = |event: &EventRecord| {
+            let Message { actor, window_id, msg_type, payload } = &event.message;
+            let details = shorten(&payload_text(payload, 30), 40);
+            vec![self.time(event.at_ms), who(actor), window_id.clone(), msg_type.clone(), details]
+        };
+        let headers = ["Time", "Who", "Window", "Message", "Details"];
+        vec![table("event", &headers, newest_first().map(row).collect(), selected), dim(details)]
+    }
+
+    /// Such as `18:42`, or `12-24 18:42` when it was not today.
+    fn time(&self, at_ms: u64) -> String {
+        let time_of = |at_ms: &u64| self.times.get(at_ms).map_or("", String::as_str);
+        let latest = self.system.events.last().map_or("", |event| time_of(&event.at_ms));
+        let time = time_of(&at_ms);
+        let is_today = time.get(..DATE.len()) == latest.get(..DATE.len());
+        time.get(if is_today { DATE.len() + 1 } else { "2026-".len() }..).unwrap_or_default().into()
+    }
+
+    /// Works out the local time of whatever is new. Only that, because it takes a moment and this
+    /// happens after each key.
+    fn learn_times(&mut self) {
+        let changes = self.system.changes.iter().map(|change| change.at_ms);
+        let needed: BTreeSet<u64> =
+            changes.chain(self.system.events.iter().map(|event| event.at_ms)).collect();
+        self.times.retain(|at_ms, _| needed.contains(at_ms));
+        let new: Vec<u64> =
+            needed.into_iter().filter(|at_ms| !self.times.contains_key(at_ms)).collect();
+        if !new.is_empty() {
+            self.times.extend(new.iter().copied().zip(local_times(&new).unwrap_or_default()));
+        }
     }
 }
 
-fn event_row(event: &EventRecord) -> Vec<String> {
-    let message = &event.message;
-    vec![
-        event.seq.to_string(),
-        message.actor.to_string(),
-        message.window_id.clone(),
-        message.msg_type.clone(),
-        shorten(&payload_text(&message.payload, 16), 24),
-    ]
+fn table(id: &str, headers: &[&str], rows: Vec<Vec<String>>, selected: Option<usize>) -> UiNode {
+    UiNode::Table {
+        id: id.into(),
+        headers: headers.iter().map(|header| header.to_string()).collect(),
+        rows,
+        icons: Vec::new(),
+        selected_index: selected,
+    }
+}
+
+/// How the person at this computer calls whoever did something.
+fn who(actor: &Actor) -> String {
+    match actor {
+        Actor::Human => YOU.into(),
+        Actor::Agent(_) => "Agent".into(),
+        Actor::Remote(name) => name.clone(),
+        Actor::System => "SalmOS".into(),
+    }
 }
 
 /// A payload in one line, such as `path: a.txt, content: Dear Ana…`. Long texts are cut first,
@@ -173,27 +208,44 @@ fn payload_text(payload: &Value, max_text: usize) -> String {
 /// A place in the history to travel to.
 #[derive(Debug, PartialEq)]
 pub struct Moment {
+    /// When the step ended, and who did it. The beginning has neither.
+    at_ms: Option<u64>,
+    who: String,
     /// How many changes are in effect at this moment.
     pub position: usize,
     /// The step that led here.
     pub label: String,
 }
 
+impl Moment {
+    /// For a tooltip: the label, and who did it when it was somebody else.
+    pub fn for_tip(&self, max: usize) -> String {
+        let label = shorten(&self.label, max);
+        if self.who == YOU { label } else { format!("{label} ({})", self.who) }
+    }
+}
+
 /// The start and the end of every step, oldest first. One step can be several changes: `save`
 /// changes the app and writes a file. Undo takes them back together, so they are one moment.
 pub fn moments(system: &SystemInfo) -> Vec<Moment> {
-    let mut moments = vec![Moment { position: 0, label: "The beginning".into() }];
+    let mut moments = vec![Moment {
+        at_ms: None,
+        who: String::new(),
+        position: 0,
+        label: "The beginning".into(),
+    }];
     let mut position = 0;
-    for step in system.changes.chunk_by(|a, b| a.0 == b.0) {
+    for step in system.changes.chunk_by(|a, b| a.seq == b.seq) {
         position += step.len();
-        let mut label = step[0].1.clone();
-        for (_, also) in &step[1..] {
-            let mut letters = also.chars();
+        let mut label = step[0].label.clone();
+        for also in &step[1..] {
+            let mut letters = also.label.chars();
             let first = letters.next().map(|letter| letter.to_ascii_lowercase());
             label.extend([", "]);
             label.extend(first.into_iter().chain(letters));
         }
-        moments.push(Moment { position, label });
+        let (at_ms, who) = (step.iter().map(|change| change.at_ms).max(), who(&step[0].actor));
+        moments.push(Moment { at_ms, who, position, label });
     }
     moments
 }

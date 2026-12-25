@@ -1,6 +1,6 @@
 # Widgets
 
-`view` returns a `Window` with widgets in it. There are 23 of them. The app Showcase has them all in
+`view` returns a `Window` with widgets in it. There are 26 of them. The app Showcase has nearly all in
 one place, and `apps/showcase.lua` is good to copy from.
 
 ![Four pages of the app Showcase](../images/widgets.png)
@@ -59,6 +59,10 @@ gets links in it, and how a row of many buttons fits in a narrow window:
 Flow { Text("Read "), Link { id = "help", label = "the guide" }, Text(" first.") }
 ```
 
+### `Grid(cols, { ... })`
+
+Children in rows of `cols`, in cells of the same size that fill the width. `gap` is the space between them.
+
 ### `SplitPane { left, right }`
 
 Two widgets with a line between them. `ratio` is the share of the left one, from 0 to 1. The default
@@ -106,11 +110,25 @@ A thin line.
 A picture, for content that no widget can show. `pixels` is a list of `w * h` numbers like
 `0xff8800`, row by row. Agents don't get the pixels, so don't put anything important there.
 
+### `Preview(id, theme, label)`
+
+A small picture of a desktop in another theme, with `label` below. `theme` is the id of the theme. `selected`
+draws a frame around it. A click sends the message without fields, so put the theme into the id:
+
+```lua
+Grid(3, {
+  Preview { id = "theme:win95", theme = "win95", label = "Windows 95" },
+  Preview { id = "theme:dos", theme = "dos", label = "DOS", selected = true },
+})
+```
+
+The picture is always 116 by 64 pixels. The arrow keys move from one preview to the next.
+
 ## Controls
 
 | Widget | Fields | Sends |
 | :-- | :-- | :-- |
-| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled` | No fields |
+| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled`. `icon`: a name, as in `Icon`. `tip` | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
 | `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
 | `Checkbox(id, label)` | `checked` | `msg.checked`, the new value |
@@ -125,6 +143,8 @@ The fields in the brackets are required, except `value` of `Input`.
 
 - `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
   dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
+- `tip` is a short text that appears below the button when the mouse rests on it for a moment. A button can
+  have an `icon` and no `label`. Then say in the `tip` what it does.
 - ++enter++ presses the first `primary` button of the window, unless the keyboard is on a widget that needs
   the key itself. So give a window at most one.
 - In a window without an input, typing the label of a button presses it. That is how the calculator gets

@@ -32,6 +32,7 @@ On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there
 | ++enter++ or ++space++ | Press the button, switch the checkbox, open the drop-down |
 | ++enter++ on nothing | Press the main button of the window |
 | Arrows | Choose in a list, table, radio group, tabs or drop-down, or move a slider |
+| Arrows, ++home++, ++end++ on the pictures in Settings | Go to another theme. ++enter++ chooses it |
 | ++enter++ in a list or table | Open the chosen row, like a double click |
 | ++page-up++, ++page-down++, ++home++, ++end++ | Move further in a list, or scroll the window |
 | ++home++, ++end++ on a slider | Go to the smallest or the largest value |
@@ -54,6 +55,7 @@ paste.
 | Drag the title bar, or the bottom right corner | Move or resize the window |
 | Double click on the title bar | Fill the desktop, or go back |
 | Double click in a list or table | Open the row |
+| Rest on a button | Show what it does, if it has a tip |
 | ++alt++ and click on a widget | [Point at it](../agents/overview.md#point-at-a-widget) for your next request |
 
 ## The permission question

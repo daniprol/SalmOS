@@ -7,7 +7,7 @@ use super::{agent_app, claude, delete, write};
 use crate::runtime::test_app::{ALL, SharedStore, TestDesk};
 
 fn labels(desk: &TestDesk) -> Vec<String> {
-    desk.os.system_info().changes.into_iter().map(|(_, label)| label).collect()
+    desk.os.system_info().changes.into_iter().map(|change| change.label).collect()
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn a_new_request_to_the_agent_is_a_new_start() {
     assert!(desk.os.run_until_idle(super::LONG));
     let AppState { patches, .. } = desk.os.app("one").unwrap().snapshot();
     assert_eq!(patches.len(), 1);
-    assert_eq!(labels(&desk), ["Test: changed by the agent"]);
+    assert_eq!(labels(&desk), ["Test: new code"]);
     let redo = desk.send(Actor::Human, "desktop", "os.redo", json!({}));
     assert!(redo.is_err());
 }

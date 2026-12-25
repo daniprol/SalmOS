@@ -72,7 +72,7 @@ impl Runtime {
             apps: self.registry.infos(),
             windows: windows.collect(),
             events: self.events.iter().cloned().collect(),
-            changes: self.history.labels(),
+            changes: self.history.infos(),
             position: self.history.position(),
         }
     }

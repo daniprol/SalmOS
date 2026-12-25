@@ -18,6 +18,7 @@ fn change(label: &str) -> Change {
     Change {
         seq: 7,
         at_ms: 1_000,
+        actor: Actor::Remote("ana".into()),
         window_id: "notes".into(),
         label: label.into(),
         kind: ChangeKind::App {
@@ -184,6 +185,32 @@ fn everything_is_still_there_after_reopening() {
     assert_eq!(store.unfinished_steps().unwrap(), [step("a", 1, None)]);
     assert_eq!(store.take_due_timers(1_000, 100).unwrap(), [timer]);
     assert_eq!(store.value("theme").unwrap(), Some(json!("mac")));
+}
+
+#[test]
+fn a_file_from_version_1_gets_the_new_column_and_keeps_its_history() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("salmos.db");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(&SCHEMA.replace(
+        "    actor     TEXT NOT NULL,\n    window_id TEXT NOT NULL,\n    label",
+        "    window_id TEXT NOT NULL,\n    label",
+    ))
+    .unwrap();
+    let kind = r#"{"kind":"file_trashed","path":"a","trash_path":"b"}"#;
+    for label in ["Deleted a", "Deleted a (the agent)"] {
+        let sql =
+            "INSERT INTO changes (seq, at_ms, window_id, label, kind) VALUES (1, 2, 'n', ?1, ?2)";
+        db.execute(sql, [label, kind]).unwrap();
+    }
+    db.pragma_update(None, "user_version", 1).unwrap();
+    drop(db);
+
+    for _ in ["the first start", "the next one"] {
+        let changes = SqliteEventStore::open(&path).unwrap().changes().unwrap();
+        let actors: Vec<_> = changes.into_iter().map(|change| change.actor).collect();
+        assert_eq!(actors, [Actor::Human, Actor::Agent("salmos".into())]);
+    }
 }
 
 #[test]

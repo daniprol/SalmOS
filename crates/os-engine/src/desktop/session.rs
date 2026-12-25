@@ -72,7 +72,7 @@ impl Runtime {
                  ask them to close it"
             )));
         }
-        let (label, saved) = (closed_label(window.app.title(), actor), window.save());
+        let (label, saved) = (closed_label(window.app.title()), window.save());
         // Closing History after a look at the past must not end the undone future.
         let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
             let fresh = self.registry.open(&window.app_id);
@@ -85,7 +85,7 @@ impl Runtime {
         self.remove_window(id)?;
         if is_worth_a_step {
             let closed = ChangeKind::WindowClosed { window: saved, timers };
-            self.record(self.last_seq(), id, label, closed)?;
+            self.record(self.last_seq(), actor, id, label, closed)?;
         }
         Ok(())
     }

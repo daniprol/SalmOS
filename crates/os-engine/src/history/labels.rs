@@ -2,15 +2,15 @@
 //! them, so they say what happened and where. A message of an app is called what the app calls
 //! it, because nobody else knows what it means.
 
-use os_core::{Actor, ChangeKind, Message};
+use os_core::{ChangeKind, Message};
 
 /// How much of a text that somebody entered is shown.
 const MAX_ENTERED: usize = 24;
 
-/// What `message` did in the app with this title.
+/// What `message` did in the app with this title. Who did it is not in here.
 ///
 /// [`super::History`] compares these to find out whether somebody still types in the same place,
-/// or the same timer ticks again. So whatever tells two such messages apart must be in here.
+/// or the same timer ticks again. So whatever else tells two such messages apart must be in here.
 pub fn app_label(title: &str, message: &Message) -> String {
     let mut name = message.msg_type.replace('_', " ");
     if let Some(arg) = message.text("arg") {
@@ -29,64 +29,48 @@ pub fn app_label(title: &str, message: &Message) -> String {
         None if message.payload.get("index").is_some() => format!("chose in {name}"),
         None => name,
     };
-    format!("{title}: {what}{}", by(&message.actor))
+    format!("{title}: {what}")
 }
 
-pub fn patch_label(title: &str, actor: &Actor) -> String {
-    match actor {
-        Actor::Agent(_) => format!("{title}: changed by the agent"),
-        _ => format!("{title}: new code{}", by(actor)),
-    }
+pub fn patch_label(title: &str) -> String {
+    format!("{title}: new code")
 }
 
-pub fn closed_label(title: &str, actor: &Actor) -> String {
-    format!("Closed {title}{}", by(actor))
+pub fn closed_label(title: &str) -> String {
+    format!("Closed {title}")
 }
 
 /// The label of a file that was written or deleted.
-pub fn file_label(kind: &ChangeKind, actor: &Actor) -> String {
-    let what = match kind {
+pub fn file_label(kind: &ChangeKind) -> String {
+    match kind {
         ChangeKind::FileWritten { path, before: None, .. } => format!("Created {path}"),
         ChangeKind::FileWritten { path, .. } => format!("Saved {path}"),
         ChangeKind::FileTrashed { path, .. } => format!("Deleted {path}"),
         ChangeKind::App { .. } | ChangeKind::WindowClosed { .. } => "A change".into(),
-    };
-    format!("{what}{}", by(actor))
-}
-
-/// Names anybody but the person at this computer.
-fn by(actor: &Actor) -> String {
-    match actor {
-        Actor::Human | Actor::System => String::new(),
-        Actor::Agent(_) => " (the agent)".into(),
-        Actor::Remote(name) => format!(" ({name})"),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use os_core::Actor;
     use serde_json::{Value, json};
 
     use super::*;
 
     #[test]
     fn labels_say_what_happened() {
-        let label = |actor: Actor, msg_type: &str, payload: Value| {
-            app_label("Todo", &Message::new(actor, "todo-2", msg_type, payload))
+        let label = |msg_type: &str, payload: Value| {
+            app_label("Todo", &Message::new(Actor::Human, "todo-2", msg_type, payload))
         };
-        let human = |msg_type: &str, payload: Value| label(Actor::Human, msg_type, payload);
-        assert_eq!(human("draft", json!({ "value": "mi" })), "Todo: typed in draft");
+        assert_eq!(label("draft", json!({ "value": "mi" })), "Todo: typed in draft");
         let enter = json!({ "value": "milk\nand bread, and a lot more", "submit": true });
-        assert_eq!(human("draft", enter), "Todo: entered milk and bread, and a lo…");
+        assert_eq!(label("draft", enter), "Todo: entered milk and bread, and a lo…");
         let empty = json!({ "value": "", "submit": true });
-        assert_eq!(human("draft", empty), "Todo: entered draft");
+        assert_eq!(label("draft", empty), "Todo: entered draft");
         let checked = json!({ "checked": true, "arg": "3" });
-        assert_eq!(human("toggle", checked), "Todo: switched toggle 3");
-        assert_eq!(human("sort", json!({ "index": 1 })), "Todo: chose in sort");
-        assert_eq!(human("clear_done", json!({})), "Todo: clear done");
-        let agent = Actor::Agent("salmos".into());
-        assert_eq!(label(agent, "add", json!({})), "Todo: add (the agent)");
-        assert_eq!(label(Actor::Remote("ana".into()), "add", json!({})), "Todo: add (ana)");
+        assert_eq!(label("toggle", checked), "Todo: switched toggle 3");
+        assert_eq!(label("sort", json!({ "index": 1 })), "Todo: chose in sort");
+        assert_eq!(label("clear_done", json!({})), "Todo: clear done");
     }
 
     #[test]
@@ -97,7 +81,7 @@ mod tests {
             after: "new".into(),
             made_folder: None,
         };
-        assert_eq!(file_label(&written(None), &Actor::Human), "Created a.txt");
-        assert_eq!(file_label(&written(Some("old")), &Actor::Human), "Saved a.txt");
+        assert_eq!(file_label(&written(None)), "Created a.txt");
+        assert_eq!(file_label(&written(Some("old"))), "Saved a.txt");
     }
 }

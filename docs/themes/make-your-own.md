@@ -42,7 +42,7 @@ cargo run -- --theme ocean
 
 ![Files in the theme Ocean: blue icons, blue selection, a pale blue wallpaper](../images/ocean.png){ width="560" }
 
-It is also at the end of the menu **Theme**. To see all widgets at once, open the app Showcase. SalmOS
+It is also at the end of **Settings**, under *Your own*. To see all widgets at once, open the app Showcase. SalmOS
 reads the folder when it starts, so restart it after a change.
 
 If a file has a mistake, the terminal says so and the theme is left out. It also warns you about colors
@@ -61,7 +61,7 @@ more real pixels.
 
 | Field | Values |
 | :-- | :-- |
-| `id`, `name` | `id` is for `--theme`, `name` for the menu |
+| `id`, `name` | `id` is for `--theme`, `name` for **Settings** |
 | `look` | `Pixel` for hard pixels, `Smooth` for soft edges |
 | `bodyFont`, `controlFont`, `titleFont` | Pixel letters: `Thin`, `Strong`, `Chunky`, `Cell`. Smooth letters: `Sans`, `SansBold`, `SansMono` |
 | `lineH` | The height of a line of text |

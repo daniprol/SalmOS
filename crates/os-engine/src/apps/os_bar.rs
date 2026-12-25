@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::history::{Moment, moments};
 use super::settings::ABOUT;
-use super::widgets::{row, send_to, shorten, window};
+use super::widgets::{row, send_to, window};
 use super::{HISTORY_ID, SETTINGS_ID, patches_only};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::lua::LuaHooks;
@@ -153,7 +153,7 @@ fn window_button(window: &WindowInfo) -> UiNode {
 fn step_button(action: &str, icon: IconName, moment: Option<&Moment>) -> UiNode {
     let name = if action == "undo" { "Undo" } else { "Redo" };
     let tip = match moment {
-        Some(moment) => format!("{name} {}", shorten(&moment.label, MAX_LABEL)),
+        Some(moment) => format!("{name} {}", moment.for_tip(MAX_LABEL)),
         None => format!("Nothing to {action}"),
     };
     UiNode::icon_button(action, icon, &tip, moment.is_some())

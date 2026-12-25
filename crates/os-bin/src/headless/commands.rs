@@ -76,10 +76,11 @@ impl Headless {
             }
             "click" => self.interact(rest, |node, _| match node {
                 UiNode::Button { disabled: true, .. } => Err("the button is disabled".into()),
-                UiNode::Button { .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {
-                    Ok(Interaction::Click)
-                }
-                _ => Err("only buttons, links and icons can be clicked".into()),
+                UiNode::Button { .. }
+                | UiNode::Link { .. }
+                | UiNode::Icon { .. }
+                | UiNode::Preview { .. } => Ok(Interaction::Click),
+                _ => Err("only buttons, links, icons and previews can be clicked".into()),
             }),
             "type" => self.interact(rest, |node, text| match node {
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),

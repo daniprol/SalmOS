@@ -13,7 +13,9 @@ mod labels;
 mod tests;
 mod travel;
 
-use os_core::{AppState, Change, ChangeKind, EventRecord, EventStore, Message, OsError};
+use os_core::{
+    Actor, AppState, Change, ChangeInfo, ChangeKind, EventRecord, EventStore, Message, OsError,
+};
 
 pub(crate) use labels::{closed_label, file_label, patch_label};
 pub(crate) use travel::in_the_past;
@@ -29,6 +31,7 @@ const MAX_CHANGES: usize = 1000;
 pub struct Step {
     /// The event that started it.
     pub seq: u64,
+    pub actor: Actor,
     pub label: String,
     /// A timer did it. Ticks of the same timer count as one change.
     pub from_timer: bool,
@@ -37,7 +40,8 @@ pub struct Step {
 impl Step {
     /// `title` is the title of the app that got the message.
     pub fn new(event: &EventRecord, title: &str, from_timer: bool) -> Self {
-        Step { seq: event.seq, label: labels::app_label(title, &event.message), from_timer }
+        let label = labels::app_label(title, &event.message);
+        Step { seq: event.seq, actor: event.message.actor.clone(), label, from_timer }
     }
 }
 
@@ -60,9 +64,13 @@ impl History {
         self.position
     }
 
-    /// `(seq, description)` of every change, oldest first.
-    pub fn labels(&self) -> Vec<(u64, String)> {
-        self.changes.iter().map(|change| (change.seq, change.label.clone())).collect()
+    /// What people can read about every change, oldest first.
+    pub fn infos(&self) -> Vec<ChangeInfo> {
+        let info = |change: &Change| {
+            let Change { seq, at_ms, actor, label, .. } = change;
+            ChangeInfo { seq: *seq, at_ms: *at_ms, actor: actor.clone(), label: label.clone() }
+        };
+        self.changes.iter().map(info).collect()
     }
 
     /// Whether some changes are undone now.
@@ -130,7 +138,10 @@ impl History {
         };
         let previous = self.changes[..self.position].iter().rposition(is_ours);
         let same_step = previous.filter(|index| self.changes[*index].seq == step.seq);
-        let same_label = previous.filter(|index| self.changes[*index].label == step.label);
+        let same_label = previous.filter(|index| {
+            let change = &self.changes[*index];
+            change.label == step.label && change.actor == step.actor
+        });
         let is_latest = previous.is_some_and(|index| index + 1 == self.position);
 
         if let Some(index) = same_step {
@@ -164,6 +175,7 @@ impl History {
         let change = Change {
             seq: step.seq,
             at_ms: event.at_ms,
+            actor: step.actor.clone(),
             window_id: window_id.clone(),
             label: step.label.clone(),
             kind: ChangeKind::App { before, after },
