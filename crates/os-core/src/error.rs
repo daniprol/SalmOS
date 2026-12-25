@@ -19,6 +19,8 @@ pub enum OsError {
     File(String),
     #[error("network error: {0}")]
     Network(String),
+    #[error("{0}")]
+    Web(String),
     #[error("brain error: {0}")]
     Brain(String),
     #[error("screen error: {0}")]

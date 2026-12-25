@@ -47,6 +47,7 @@ pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String>
         UiNode::Window { children, .. }
         | UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
+        | UiNode::Flow { children }
         | UiNode::Group { children, .. }
         | UiNode::Scroll { children, .. }
         | UiNode::Tabs { children, .. } => {

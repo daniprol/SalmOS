@@ -62,6 +62,7 @@ impl Desk {
             clock: Box::new(move || clock.get()),
             brain: Some(Box::new(brain)),
             ambient: true,
+            browser: None,
         })
         .unwrap();
         Desk { os, now, folder }

@@ -6,8 +6,9 @@
 //! 3. [`app`]: what an app is.
 //! 4. [`agent`]: what an AI agent sees and the six tools it has.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
-//! 6. [`ports`]: the traits that connect the engine to the outside world.
-//! 7. [`theme`]: how a desktop looks.
+//! 6. [`page`]: a web page as data.
+//! 7. [`ports`]: the traits that connect the engine to the outside world.
+//! 8. [`theme`]: how a desktop looks.
 
 pub mod agent;
 pub mod app;
@@ -15,6 +16,7 @@ pub mod error;
 pub mod event;
 pub mod history;
 pub mod memory_store;
+pub mod page;
 pub mod ports;
 pub mod theme;
 pub mod ui;
@@ -25,6 +27,7 @@ pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
 pub use history::{Change, ChangeKind, JournalStep, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
+pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use theme::Theme;
 pub use ui::{ButtonKind, Desktop, IconName, Interaction, TextStyle, UiNode};

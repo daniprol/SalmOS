@@ -1,0 +1,137 @@
+//! Finds a Chromium on this computer and starts it without a window.
+
+use std::env;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use os_core::OsError;
+use tempfile::TempDir;
+
+use super::pipe::Pipe;
+
+/// Programs with the same engine, in the order in which they are tried.
+const NAMES: [&str; 8] = [
+    "chromium",
+    "chromium-browser",
+    "google-chrome",
+    "google-chrome-stable",
+    "chrome",
+    "brave-browser",
+    "microsoft-edge",
+    "microsoft-edge-stable",
+];
+const MAC_APPS: [&str; 4] = ["Chromium", "Google Chrome", "Brave Browser", "Microsoft Edge"];
+
+/// How long Chromium may take to end.
+const GOODBYE: Duration = Duration::from_secs(2);
+
+/// All that Chromium gets of our environment. API keys and other secrets stay here.
+const ENVIRONMENT: [&str; 12] = [
+    "PATH",
+    "HOME",
+    "LANG",
+    "USER",
+    "TMPDIR",
+    "XDG_RUNTIME_DIR",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+];
+
+const FLAGS: [&str; 11] = [
+    "--headless",
+    "--remote-debugging-pipe",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-back-forward-cache",
+    "--mute-audio",
+    "--enable-features=WebMCP",
+];
+
+/// Chromium listens on file 3 and answers on file 4. A pipe is safer than a port, which every
+/// program on this computer could use. The shell moves our two pipes there.
+const START: &str = r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
+
+/// A Chromium that is running. When this is dropped, it has ended and its profile is deleted. The
+/// pipe has to be dropped first.
+pub struct Process {
+    child: Child,
+    profile: TempDir,
+}
+
+pub fn find(program: Option<&Path>) -> Result<PathBuf, OsError> {
+    if let Some(program) = program {
+        return Ok(program.into());
+    }
+    let folders: Vec<PathBuf> =
+        env::var_os("PATH").iter().flat_map(|path| env::split_paths(path)).collect();
+    let on_path = NAMES.iter().flat_map(|name| folders.iter().map(move |it| it.join(name)));
+    let on_mac =
+        MAC_APPS.iter().map(|app| format!("/Applications/{app}.app/Contents/MacOS/{app}").into());
+    on_path.chain(on_mac).find(|path| path.is_file()).ok_or_else(|| {
+        OsError::Web(
+            "The browser needs Chromium or Chrome. Install one, or say where it is with --browser"
+                .into(),
+        )
+    })
+}
+
+pub fn start(program: &Path) -> Result<(Process, Pipe), OsError> {
+    let failed = |error| OsError::Web(format!("can't start {}: {error}", program.display()));
+    let profile = tempfile::Builder::new().prefix("salmos-browser-").tempdir().map_err(failed)?;
+    let log = File::create(profile.path().join("log")).map_err(failed)?;
+    let mut child = Command::new("sh")
+        .args(["-c", START])
+        .arg(program)
+        .args(FLAGS)
+        .arg(format!("--user-data-dir={}", profile.path().join("profile").display()))
+        .arg("about:blank")
+        .env_clear()
+        .envs(ENVIRONMENT.into_iter().filter_map(|name| Some((name, env::var_os(name)?))))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(log)
+        .spawn()
+        .map_err(failed)?;
+    let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
+        return Err(OsError::Web("can't talk to Chromium".into()));
+    };
+    Ok((Process { child, profile }, Pipe::new(input, output)))
+}
+
+impl Process {
+    /// The last thing that Chromium wrote before it ended.
+    pub fn last_words(&self) -> String {
+        let log = fs::read(self.profile.path().join("log")).unwrap_or_default();
+        let log = String::from_utf8_lossy(&log);
+        let line = log.lines().rfind(|line| !line.trim().is_empty()).unwrap_or("it said nothing");
+        // Without the time and the place in the code of Chromium.
+        line.rsplit_once("] ").map_or(line, |(_, words)| words).into()
+    }
+}
+
+impl Drop for Process {
+    /// Chromium ends by itself when the pipe is closed, which takes a tenth of a second. Only then
+    /// can the profile go: a killed Chromium leaves programs behind that still write to it.
+    fn drop(&mut self) {
+        let start = Instant::now();
+        while start.elapsed() < GOODBYE {
+            if !matches!(self.child.try_wait(), Ok(None)) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}

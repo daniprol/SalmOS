@@ -13,6 +13,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `fs_delete` | Move files and folders to the trash |
 | `shell` | Run shell commands |
 | `ask_agent` | Ask the agent for help |
+| `web` | Use web pages. Only the Browser app has it |
 | `desktop` | Control other windows and the desktop |
 
 A live patch can't add to the list. An agent can write a *new* app with any capabilities, but that
@@ -25,6 +26,8 @@ app is agent code, so the second part applies.
 | Read a file, create a new one | Runs | Runs |
 | Overwrite a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
+| Follow a link, go back, reload, look at a page | Runs | Runs |
+| Open an address, send a form, press a button of a page | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
@@ -36,7 +39,8 @@ Such code also asks before it closes another window or moves through your histor
 `os.` id has the same limits as a command, so a button called *Save* can't be an undo.
 
 A command in Terminal is yours only if you typed it. When an agent or a guest wrote it there and you
-press **Run**, SalmOS asks.
+press **Run**, SalmOS asks. The same goes for an address or a form in the Browser: one word of
+somebody else in it is enough, and the question shows all that would be sent.
 
 Only the person at this computer can answer. A remote guest sees the question without buttons. No app,
 agent or remote guest can send that answer, and the OS rejects an app that tries to create the question
@@ -76,10 +80,12 @@ and they don't see environment variables such as your API key. This is not a san
 
 - **Text can try to fool the agent.** A file or web text can contain instructions. The agent is told
   to ignore them, and models sometimes fail at that. The questions above are what protects you.
+  Agents follow links without a question, so a page could learn a little from *which* of its links an
+  agent chooses.
 - **Reading is not asked.** An agent can read every text file in the workspace, and what it reads
   goes to your model's provider. Don't put secrets there.
 - **Sharing is not encrypted.** The connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
-  the text that you typed.
+  the text that you typed and the text of the web pages that you opened.
 - **Unix only.** The shell and the workspace use features of Linux and macOS.

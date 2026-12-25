@@ -93,6 +93,7 @@ impl Runtime {
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
         self.windows.close(id)?;
+        self.close_page(id);
         self.refused.remove(id);
         self.questions.retain(|question| {
             question.request.ticket.is_some() || question.request.window_id != id

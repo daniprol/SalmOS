@@ -13,6 +13,7 @@
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | The Lua apps |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
+| `--browser <PROGRAM>` | looks in the usual places | The Chromium or Chrome for the [Browser app](../get-started/browser.md) |
 
 ## The agent
 

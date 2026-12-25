@@ -57,6 +57,8 @@ pub enum Capability {
     FsDelete,
     Shell,
     AskAgent,
+    /// Use the web. Only the Browser app has it.
+    Web,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
     Desktop,
 }

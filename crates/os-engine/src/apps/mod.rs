@@ -7,6 +7,7 @@
 //! So they are not in the undo history. Undo after a delete brings the file back, instead of
 //! moving the selection, and a click on a file or a tab never ends the undone future.
 
+mod browser;
 mod file_manager;
 mod history;
 mod os_bar;
@@ -24,6 +25,7 @@ use crate::desktop::BAR_ID;
 use crate::lua::LuaHooks;
 use crate::registry::Registry;
 
+use browser::Browser;
 use file_manager::FileManager;
 use history::History;
 use os_bar::OsBar;
@@ -31,6 +33,7 @@ use settings::Settings;
 use terminal::Terminal;
 
 const FILES_ID: &str = "files";
+const BROWSER_ID: &str = "browser";
 const TERMINAL_ID: &str = "terminal";
 const HISTORY_ID: &str = "history";
 pub(crate) const SETTINGS_ID: &str = "settings";
@@ -38,6 +41,7 @@ pub(crate) const SETTINGS_ID: &str = "settings";
 /// Installs the built-in apps, in the order of their desktop icons.
 pub fn add_built_in(registry: &mut Registry) {
     add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
+    add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
     add(registry, HISTORY_ID, "History", IconName::Info, || Box::new(History::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));

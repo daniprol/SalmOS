@@ -6,6 +6,7 @@ use os_core::theme::Primary;
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
 use super::fit::{heights, row_sizes, split_widths, total};
+use super::flow::flow;
 use super::slider::SLIDER_H;
 use super::window::window_height;
 use crate::ui::font::{Face, text_width, wrap};
@@ -34,7 +35,8 @@ pub fn is_wide(node: &UiNode) -> bool {
         UiNode::Row { children, .. } | UiNode::Column { children, .. } => {
             is_menu_bar(node) || children.iter().any(is_wide)
         }
-        UiNode::Button { .. }
+        UiNode::Link { .. }
+        | UiNode::Button { .. }
         | UiNode::Checkbox { .. }
         | UiNode::Radio { .. }
         | UiNode::Select { .. }
@@ -155,6 +157,11 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let lines = text_lines(theme, content, *style, width).len() as i32;
             // Without the space below the last line.
             full_width(lines * line_h * scale - (scale + 1) - (line_h - 11))
+        }
+        UiNode::Flow { children } => full_width(flow(children, width, theme).height),
+        UiNode::Link { .. } => {
+            let flowed = flow(std::slice::from_ref(node), width, theme);
+            Size { w: flowed.width, h: flowed.height }
         }
         UiNode::Button { label, kind, .. } => {
             let label_w = text_width(face, label);

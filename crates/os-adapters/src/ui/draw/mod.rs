@@ -2,8 +2,8 @@
 //!
 //! - [`shapes`]: raised and sunken boxes, scroll bars.
 //! - [`window`]: frames and title bars.
-//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`]: one small function
-//!   per widget.
+//! - [`containers`], [`content`], [`buttons`], [`inputs`], [`slider`], [`rows`], [`words`]: one
+//!   small function per widget.
 //! - [`smooth`]: what Smooth themes draw differently.
 //! - [`overlay`]: what is drawn on top: popups and the permission question.
 
@@ -17,13 +17,14 @@ mod shapes;
 mod slider;
 mod smooth;
 mod window;
+mod words;
 
 pub use content::progress_share;
 use os_core::theme::Color;
 use os_core::{Desktop, Theme, UiNode};
 
 use super::canvas::Canvas;
-use super::layout::{ALLOW, DENY, Placed, ScreenLayout, Surface, layout_desktop};
+use super::layout::{ALLOW, DENY, Parts, Placed, ScreenLayout, Surface, layout_desktop};
 use super::themes::is_smooth;
 use super::view_state::{ViewState, WidgetKey};
 
@@ -119,7 +120,15 @@ fn draw_widget(
             containers::tabs(canvas, theme, view, placed, labels, *selected_index);
         }
 
-        UiNode::Text { content, style } => content::text(canvas, theme, placed, content, *style),
+        UiNode::Text { content, style } => match &placed.parts {
+            Parts::Fragments(pieces) => {
+                words::text(canvas, theme, placed, pieces, content, *style);
+            }
+            _ => content::text(canvas, theme, placed, content, *style),
+        },
+        UiNode::Link { label, style, .. } => {
+            words::link(canvas, theme, view, placed, label, *style);
+        }
         UiNode::Icon { name, label, .. } => {
             content::icon(canvas, theme, view, placed, *name, label);
         }
@@ -158,7 +167,7 @@ fn draw_widget(
         UiNode::Table { headers, rows, selected_index, .. } => {
             rows::table(canvas, theme, view, placed, headers, rows, *selected_index);
         }
-        UiNode::Column { .. } | UiNode::Permission { .. } => {}
+        UiNode::Column { .. } | UiNode::Flow { .. } | UiNode::Permission { .. } => {}
     }
 }
 
