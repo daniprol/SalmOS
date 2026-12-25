@@ -1,0 +1,161 @@
+//! The agent on the real desktop: the real apps and the real database, with a scripted brain
+//! and a clock that the test controls.
+
+use std::cell::Cell;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use os_adapters::store_sqlite::SqliteEventStore;
+use os_core::agent::FsOp;
+use os_core::{Actor, BouncerDecision, Message, ToolCall, UiNode};
+use os_engine::harness::brains::Seen;
+use os_engine::harness::{MockBrain, prompt};
+use os_engine::registry::Registry;
+use os_engine::runtime::{Runtime, RuntimeConfig};
+use os_engine::{apps, lua};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+const PATIENCE: Duration = Duration::from_secs(30);
+
+const ADD_SHOUT: &str = "local old_view, old_update = view, update
+function view(m)
+  local window = old_view(m)
+  table.insert(window.children, Button { id = 'shout', label = 'Shout' })
+  return window
+end
+function update(m, msg)
+  if msg.type == 'shout' then
+    m.body = m.body:upper()
+    return m
+  end
+  return old_update(m, msg)
+end";
+
+struct Desk {
+    os: Runtime,
+    now: Rc<Cell<u64>>,
+    seen: Arc<Mutex<Seen>>,
+    folder: TempDir,
+}
+
+impl Desk {
+    fn new(brain: MockBrain) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let mut registry = Registry::new();
+        let apps_folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
+        let (lua_apps, problems) = lua::find_apps(&apps_folder);
+        assert_eq!(problems, []);
+        lua_apps.into_iter().for_each(|(info, make)| registry.add(info, make, false));
+        apps::add_built_in(&mut registry);
+
+        let now = Rc::new(Cell::new(1_000_000));
+        let (clock, seen) = (now.clone(), brain.seen());
+        let os = Runtime::new(RuntimeConfig {
+            store: Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap()),
+            workspace: folder.path().join("workspace"),
+            registry,
+            from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
+            themes: vec![("salmon".into(), "Salmon".into())],
+            clock: Box::new(move || clock.get()),
+            brain: Some(Box::new(brain)),
+            ambient: true,
+        })
+        .unwrap();
+        Desk { os, now, seen, folder }
+    }
+
+    /// The person does something, and everything that follows from it happens.
+    fn person(&mut self, window_id: &str, msg_type: &str, payload: Value) {
+        self.os.dispatch(Message::new(Actor::Human, window_id, msg_type, payload)).unwrap();
+        self.settle();
+    }
+
+    fn settle(&mut self) {
+        assert!(self.os.run_until_idle(PATIENCE), "a job takes too long");
+    }
+
+    fn open(&mut self, app: &str) {
+        self.person("desktop", "os.open", json!({ "app": app }));
+    }
+
+    /// A widget of the front window.
+    fn widget(&mut self, id: &str) -> Option<UiNode> {
+        self.os.desktop().windows.last().and_then(|window| window.find(id)).cloned()
+    }
+
+    fn body(&self) -> Value {
+        self.os.app("notes").unwrap().state_json()["body"].clone()
+    }
+}
+
+#[test]
+fn a_hint_leads_to_a_new_button_that_works_until_it_is_undone() {
+    let hint = BouncerDecision::ShowGhostHint {
+        label: "Add a shout button".into(),
+        msg_type: "os.ask".into(),
+        payload: json!({ "prompt": "add a shout button" }),
+    };
+    let patch = ToolCall::PatchWindow {
+        window_id: "notes".into(),
+        lua: ADD_SHOUT.into(),
+        new_window: false,
+    };
+    let mut desk = Desk::new(MockBrain::new(vec![vec![patch]]).with_decisions(vec![hint]));
+    desk.open("notes");
+    desk.person("notes", "body", json!({ "value": "fresh salmon" }));
+    assert_eq!(desk.widget("os.accept_ghost"), None, "the person is still typing");
+    desk.now.set(desk.now.get() + 2_000);
+    desk.settle();
+    assert!(desk.widget("os.accept_ghost").is_some());
+
+    desk.person("notes", "os.accept_ghost", json!({}));
+    assert!(desk.widget("shout").is_some());
+    assert_eq!(desk.body(), "fresh salmon", "a patch keeps what the person wrote");
+    desk.person("notes", "shout", json!({}));
+    assert_eq!(desk.body(), "FRESH SALMON");
+
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(desk.body(), "fresh salmon");
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(desk.widget("shout"), None);
+    assert_eq!(desk.body(), "fresh salmon");
+}
+
+#[test]
+fn an_agent_deletes_a_file_only_with_permission_and_undo_brings_it_back() {
+    let path = "plans.txt".to_string();
+    let delete = ToolCall::FsOps { op: FsOp::Delete, path, content: String::new() };
+    let mut desk = Desk::new(MockBrain::new(vec![vec![delete.clone()], vec![], vec![delete]]));
+    let file = desk.folder.path().join("workspace/plans.txt");
+    std::fs::write(&file, "world domination").unwrap();
+
+    desk.person("desktop", "os.ask", json!({ "prompt": "delete my plans" }));
+    let id = desk.os.desktop().permission.unwrap().id().unwrap().to_string();
+    assert!(file.exists(), "nobody agreed yet");
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    assert!(!file.exists());
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "world domination");
+
+    desk.person("desktop", "os.ask", json!({ "prompt": "delete my plans" }));
+    let id = desk.os.desktop().permission.unwrap().id().unwrap().to_string();
+    desk.person("desktop", "os.deny", json!({ "arg": id }));
+    assert!(file.exists());
+}
+
+#[test]
+fn a_failed_command_offers_a_fix_that_wakes_the_brain() {
+    let mut desk = Desk::new(MockBrain::default());
+    desk.open("terminal");
+    desk.person("terminal", "line", json!({ "value": "cat nothing.txt", "submit": true }));
+    assert!(desk.widget("os.fix").is_some());
+
+    desk.person("terminal", "os.fix", json!({}));
+    let seen = desk.seen.lock().unwrap();
+    assert!(seen.requests[0].prompt.contains("nothing.txt"), "{}", seen.requests[0].prompt);
+    assert_eq!(seen.requests[0].window_id, "terminal");
+    assert!(prompt::render_request(&seen.requests[0]).contains("cat nothing.txt"));
+}

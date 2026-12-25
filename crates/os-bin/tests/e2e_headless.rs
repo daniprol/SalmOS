@@ -1,0 +1,310 @@
+//! Runs the real `salmos` program without a window, the way a person, a script or a model does.
+
+use std::fs;
+use std::io::{BufRead, BufReader, Lines, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
+
+use os_adapters::net::{RemoteDesktop, WebSocketTransport};
+use os_core::{Actor, Message, UiNode};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+/// More than anything here ever needs. Only a bug makes a test wait this long.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// A computer of its own in a temporary folder. It can be started many times.
+struct Computer {
+    folder: TempDir,
+}
+
+impl Computer {
+    fn new() -> Self {
+        Computer { folder: tempfile::tempdir().unwrap() }
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    fn salmos(&self, flags: &[&str]) -> Command {
+        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_salmos"));
+        command.current_dir(self.folder.path()).arg("--headless").arg("--apps").arg(apps);
+        command.args(flags);
+        command
+    }
+
+    /// Runs commands with `--run` and returns what they printed.
+    fn run(&self, flags: &[&str], commands: &[&str]) -> Output {
+        let mut program = self.salmos(flags);
+        commands.iter().for_each(|command| {
+            program.args(["--run", command]);
+        });
+        program.output().unwrap()
+    }
+
+    /// Like `run`, for commands that must all work.
+    fn run_ok(&self, flags: &[&str], commands: &[&str]) -> String {
+        let output = self.run(flags, commands);
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert!(output.status.success(), "{text}{}", String::from_utf8_lossy(&output.stderr));
+        text
+    }
+}
+
+/// A started program with open pipes. It is stopped at the end of the test, whatever happens.
+struct Pipes {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: Lines<BufReader<ChildStdout>>,
+}
+
+impl Pipes {
+    fn open(mut command: Command) -> Self {
+        let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap()).lines();
+        Pipes { child, stdin, stdout }
+    }
+
+    fn write(&mut self, line: impl ToString) {
+        writeln!(self.stdin, "{}", line.to_string()).unwrap();
+    }
+
+    fn read(&mut self) -> String {
+        self.stdout.next().expect("the program ended").unwrap()
+    }
+
+    fn read_json(&mut self) -> Value {
+        let line = self.read();
+        serde_json::from_str(&line).unwrap_or_else(|_| panic!("not JSON: {line}"))
+    }
+
+    /// The result of the next command, when no question comes before it.
+    fn output(&mut self) -> String {
+        let line = self.read_json();
+        line["output"].as_str().unwrap_or_else(|| panic!("not an output: {line}")).into()
+    }
+}
+
+impl Drop for Pipes {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn the_first_start_shows_a_welcome() {
+    let computer = Computer::new();
+    let screen = computer.run_ok(&[], &["windows", "tree"]);
+    assert!(screen.starts_with("notes \"Notes\""), "{screen}");
+    assert!(screen.contains("theme=salmon"));
+    assert!(screen.contains("This is your desktop."));
+}
+
+#[test]
+fn a_restart_brings_back_windows_theme_text_and_undo() {
+    let computer = Computer::new();
+    computer.run_ok(
+        &["--theme", "win95"],
+        &[
+            "click notes new",
+            "type notes title Groceries",
+            "type notes body salmon\\ndill",
+            "click notes save",
+            "assert notes/Groceries.txt",
+            "send notes os.move {\"x\":200,\"y\":60}",
+            "open terminal",
+        ],
+    );
+    let saved = fs::read_to_string(computer.path("workspace/notes/Groceries.txt")).unwrap();
+    assert_eq!(saved, "salmon\ndill");
+
+    let screen = computer.run_ok(&[], &["windows", "tree"]);
+    assert!(screen.contains("notes \"Notes\" at 200,60"), "{screen}");
+    assert!(screen.contains("terminal \"Terminal\""));
+    assert!(screen.contains("theme=win95"));
+    assert!(screen.contains("dill"));
+
+    // The save and its file are one step, and the text is another.
+    computer.run_ok(&[], &["undo", "assert Not saved yet"]);
+    assert!(!computer.path("workspace/notes/Groceries.txt").exists());
+    let screen = computer.run_ok(&[], &["undo", "tree"]);
+    assert!(!screen.contains("dill"), "{screen}");
+    computer.run_ok(&[], &["redo", "redo", "assert dill"]);
+    assert!(computer.path("workspace/notes/Groceries.txt").exists());
+}
+
+#[test]
+fn the_demo_brain_patches_a_live_app_and_undo_takes_it_back() {
+    let computer = Computer::new();
+    let brain = ["--brain", "mock"];
+    computer.run_ok(&brain, &["ask notes add a word count", "assert Words: "]);
+    computer.run_ok(&brain, &["assert Words: ", "undo"]);
+    assert!(!computer.run(&brain, &["assert Words: "]).status.success());
+}
+
+#[test]
+fn a_script_with_an_error_fails_and_explains_it() {
+    let computer = Computer::new();
+    for (command, reason) in [
+        ("assert flying pigs", "`flying pigs` is not on the desktop"),
+        ("click notes fly", "has no widget `fly`"),
+        ("click notes save", "the button is disabled"),
+        ("pick notes pick 7", "there are only 1 entries"),
+        ("fly", "unknown command `fly`"),
+    ] {
+        let output = computer.run(&[], &[command, "assert Notes"]);
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert_eq!(output.status.code(), Some(1), "{command}");
+        assert!(text.contains(reason) && text.ends_with("ok\n"), "{text}");
+    }
+    let output = computer.run(&["--theme", "nope"], &["tree"]);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("win95"));
+}
+
+#[test]
+fn a_screenshot_is_a_png_of_the_right_size() {
+    let computer = Computer::new();
+    computer.run_ok(&["--scale", "3"], &["screenshot a.png", "screenshot b.png 1"]);
+    for (name, scale) in [("a.png", 3), ("b.png", 1)] {
+        let png = fs::read(computer.path(name)).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        let number = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+        assert_eq!((number(16), number(20)), (640 * scale, 400 * scale));
+    }
+}
+
+#[test]
+fn a_recorded_session_plays_again_without_its_brain() {
+    let (first, second) = (Computer::new(), Computer::new());
+    let trace = first.path("trace.jsonl");
+    let trace = trace.to_str().unwrap();
+    let commands = ["ask notes add a word count", "ask notes make a timer", "tree"];
+    let recorded = first.run_ok(&["--brain", "mock", "--record-brain", trace], &commands);
+    assert!(recorded.contains("window #timer") && recorded.contains("Words: "), "{recorded}");
+    let replayed = second.run_ok(&["--brain", &format!("replay:{trace}")], &commands);
+    assert_eq!(replayed, recorded);
+}
+
+#[test]
+fn a_model_plays_both_sides_over_one_pipe() {
+    let computer = Computer::new();
+    let mut pipes = Pipes::open(computer.salmos(&["--brain", "stdio"]));
+
+    // The second command waits until the question of the first one is answered.
+    pipes.write("ask notes delete the welcome note");
+    pipes.write("permit");
+    let question = pipes.read_json();
+    assert_eq!(question["tier"], "architect");
+    assert_eq!(question["request"]["prompt"], "delete the welcome note");
+    let delete = json!({ "tool": "fs_ops", "op": "delete", "path": "notes/Welcome.txt" });
+    pipes.write(json!({ "id": question["id"], "tools": [delete] }));
+
+    let result = pipes.output();
+    assert!(result.contains("agent:salmos wants to: Delete notes/Welcome.txt"), "{result}");
+    let refusal = pipes.output();
+    assert!(refusal.contains("--allow-permit"), "{refusal}");
+
+    // There is no way around it: neither a raw message nor the terminal has a person's rights.
+    pipes.write("send desktop os.permit {\"arg\":\"1\"}");
+    assert!(pipes.output().starts_with("error: not allowed"));
+    pipes.write("open terminal");
+    pipes.write("submit terminal line rm notes/Welcome.txt");
+    pipes.write("quit");
+    assert_eq!(pipes.output(), "opened terminal");
+    pipes.output();
+    assert_eq!(pipes.child.wait().unwrap().code(), Some(1), "two commands were refused");
+    assert!(computer.path("workspace/notes/Welcome.txt").exists());
+}
+
+#[test]
+fn with_allow_permit_the_pipe_speaks_for_the_person() {
+    let computer = Computer::new();
+    let mut pipes = Pipes::open(computer.salmos(&["--brain", "stdio", "--allow-permit"]));
+    pipes.write("ask desktop delete the welcome note");
+    let question = pipes.read_json();
+    let delete = json!({ "tool": "fs_ops", "op": "delete", "path": "notes/Welcome.txt" });
+    pipes.write(json!({ "id": question["id"], "tools": [delete] }));
+    assert!(pipes.output().contains("question: agent:salmos"));
+
+    pipes.write("permit");
+    let question = pipes.read_json();
+    assert_eq!(question["request"]["history"][0][1]["ok"], true);
+    pipes.write(json!({ "id": question["id"], "tools": [] }));
+    assert_eq!(pipes.output(), "ok");
+    assert!(!computer.path("workspace/notes/Welcome.txt").exists());
+    pipes.write("undo");
+    assert_eq!(pipes.output(), "ok");
+    assert!(computer.path("workspace/notes/Welcome.txt").exists());
+}
+
+/// Somebody at another computer.
+struct Guest {
+    remote: RemoteDesktop,
+    woke: Receiver<()>,
+}
+
+impl Guest {
+    /// `invitation` is a line that the host printed, with a link at the end.
+    fn join(invitation: &str, name: &str) -> Self {
+        let link = invitation.split_whitespace().last().unwrap();
+        let (address, token) = link.split_once("?token=").unwrap();
+        let transport = WebSocketTransport::connect(address, name, token).unwrap();
+        let (wake, woke) = channel();
+        transport.on_wake(Box::new(move || {
+            let _ = wake.send(());
+        }));
+        let mut guest = Guest { remote: RemoteDesktop::new(Box::new(transport)).unwrap(), woke };
+        guest.wait_until(|remote| !remote.desktop().windows.is_empty());
+        guest
+    }
+
+    fn wait_until(&mut self, is_done: impl Fn(&RemoteDesktop) -> bool) {
+        while !is_done(&self.remote) {
+            self.woke.recv_timeout(PATIENCE).expect("nothing happened");
+            self.remote.poll().unwrap();
+        }
+    }
+
+    fn type_note(&mut self, text: &str) {
+        let payload = json!({ "value": text });
+        self.remote.send(Message::new(Actor::Human, "notes", "body", payload)).unwrap();
+    }
+}
+
+fn note(remote: &RemoteDesktop) -> &str {
+    match remote.desktop().windows[0].find("body") {
+        Some(UiNode::Input { value, .. }) => value,
+        other => panic!("no note, but {other:?}"),
+    }
+}
+
+#[test]
+fn an_editor_types_into_a_shared_desktop_and_a_viewer_only_watches() {
+    let computer = Computer::new();
+    let mut host = Pipes::open(computer.salmos(&["--server", "127.0.0.1:0"]));
+    host.read();
+    let (to_watch, to_use) = (host.read(), host.read());
+    let mut viewer = Guest::join(&to_watch, "vera");
+    let mut editor = Guest::join(&to_use, "eddy");
+
+    // The host reads packets in order, so once it told where vera is, it has read her text too.
+    viewer.type_note("vera was here");
+    viewer.remote.look_at(Some("notes".into())).unwrap();
+    editor.wait_until(|remote| remote.people().contains_key("vera"));
+    assert!(note(&editor.remote).contains("This is your desktop."));
+
+    editor.type_note("eddy was here");
+    viewer.wait_until(|remote| note(remote) == "eddy was here");
+    host.write("events");
+    host.write("quit");
+    let printed: Vec<_> = host.stdout.by_ref().map_while(Result::ok).collect();
+    assert!(printed.contains(&"vera is here".to_string()), "{printed:?}");
+    assert!(printed.iter().any(|line| line.contains("remote:eddy -> notes: body")));
+    assert!(!printed.iter().any(|line| line.contains("vera was here")));
+}

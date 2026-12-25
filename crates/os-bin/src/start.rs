@@ -1,0 +1,112 @@
+//! Brings the OS up: themes, apps, memory, and a welcome at the very first start.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use os_adapters::store_sqlite::SqliteEventStore;
+use os_adapters::ui::Themes;
+use os_core::{Actor, Brain, Message, OsError};
+use os_engine::desktop::DESKTOP_ID;
+use os_engine::registry::Registry;
+use os_engine::runtime::{Runtime, RuntimeConfig};
+use os_engine::{apps, lua};
+use serde_json::json;
+
+use crate::options::Options;
+
+/// The size of a new desktop in logical pixels.
+pub const DESKTOP_SIZE: (i32, i32) = (640, 400);
+
+/// The note that the first start shows, and where it goes in the workspace.
+const WELCOME: &str = include_str!("welcome.txt");
+const WELCOME_PATH: &str = "notes/Welcome.txt";
+
+/// The built-in themes and the person's own. A broken file is reported and left out.
+pub fn load_themes(options: &Options) -> Result<Themes, OsError> {
+    let mut themes = Themes::built_in();
+    themes.add_folder(&options.themes).iter().for_each(|problem| eprintln!("theme {problem}"));
+    if let Some(wanted) = &options.theme
+        && !themes.all().iter().any(|theme| theme.id == *wanted)
+    {
+        let ids: Vec<_> = themes.all().iter().map(|theme| theme.id.as_str()).collect();
+        let ids = ids.join(", ");
+        return Err(OsError::Invalid(format!("there is no theme `{wanted}`. Choose one of {ids}")));
+    }
+    Ok(themes)
+}
+
+/// Starts the OS where the last session ended.
+pub fn start_runtime(
+    options: &Options,
+    themes: &Themes,
+    brain: Option<Box<dyn Brain>>,
+) -> Result<Runtime, OsError> {
+    let mut runtime = Runtime::new(RuntimeConfig {
+        store: Box::new(SqliteEventStore::open(&options.data)?),
+        workspace: options.workspace.clone(),
+        registry: find_apps(options),
+        from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
+        themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
+        clock: Box::new(now_ms),
+        brain,
+        ambient: !options.no_suggestions,
+    })?;
+    if runtime.events().next().is_none() {
+        welcome(&mut runtime, options)?;
+    }
+    if let Some(theme) = &options.theme {
+        runtime.dispatch(desktop_message("os.theme", json!({ "id": theme })))?;
+    }
+    Ok(runtime)
+}
+
+/// Lua apps come first, because they are what people came for. A broken one is reported and
+/// left out.
+fn find_apps(options: &Options) -> Registry {
+    let mut registry = Registry::new();
+    let (lua_apps, problems) = lua::find_apps(&options.apps);
+    problems.iter().for_each(|problem| eprintln!("app {problem}"));
+    for (info, make) in lua_apps {
+        registry.add(info, make, false);
+    }
+    apps::add_built_in(&mut registry);
+    registry
+}
+
+/// The first thing that a new person sees: a note that says where they are.
+fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
+    write_welcome_note(options)
+        .map_err(|error| OsError::File(format!("{}: {error}", options.workspace.display())))?;
+    let show = json!({ "msg_type": "open_file", "payload": { "path": WELCOME_PATH } });
+    let open = json!({ "app": "notes", "message": show });
+    match runtime.dispatch(desktop_message("os.open", open)) {
+        // The folder with the Lua apps can be anywhere. Without it there are still the others.
+        Err(OsError::UnknownApp(_)) => {
+            runtime.dispatch(desktop_message("os.open", json!({ "app": "files" })))
+        }
+        Err(error) => Err(error),
+        Ok(()) => {
+            let window =
+                |msg_type, payload| Message::new(Actor::System, "notes", msg_type, payload);
+            runtime.dispatch(window("os.resize", json!({ "w": 400, "h": 300 })))?;
+            runtime.dispatch(window("os.move", json!({ "x": 150, "y": 48 })))
+        }
+    }
+}
+
+fn write_welcome_note(options: &Options) -> std::io::Result<()> {
+    let path = options.workspace.join(WELCOME_PATH);
+    if path.exists() {
+        return Ok(());
+    }
+    path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+    std::fs::write(path, WELCOME)
+}
+
+fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {
+    Message::new(Actor::System, DESKTOP_ID, msg_type, payload)
+}
+
+fn now_ms() -> u64 {
+    // A clock before 1970 is broken, and then any time is as good as another.
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
+}

@@ -1,0 +1,12 @@
+Hello! This is your desktop.
+
+Every window here is live. The line at its bottom changes it while it runs. Try this one:
+
+    add a word count
+
+It needs a brain: start with
+    salmos --brain mock
+
+Ctrl+Z undoes anything, also what an agent did.
+
+And if you miss 1995, look in the Theme menu.
