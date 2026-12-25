@@ -185,7 +185,13 @@ impl Runtime {
             "os.travel" => {
                 let position = message.index("position");
                 let position = position.or_else(|| message.text("arg")?.parse().ok());
-                self.travel(position.ok_or_else(|| missing("position"))?)?;
+                let was_front = self.windows.front().is_some_and(|front| front.id == *id);
+                let result = self.travel(position.ok_or_else(|| missing("position"))?);
+                // A window that comes back must not cover the slider under the person's mouse.
+                if was_front && self.windows.get(id).is_some() {
+                    self.windows.focus(id)?;
+                }
+                result?;
             }
             "os.permit" | "os.deny" => self.answer(message)?,
             "os.accept_ghost" => {
