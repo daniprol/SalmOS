@@ -3,6 +3,7 @@
 mod bar;
 mod buttons;
 mod desk;
+mod dock;
 mod fields;
 mod marks;
 mod panels;
@@ -12,8 +13,9 @@ mod sizes;
 mod tabs;
 mod window;
 
-pub use bar::{BarBoxes, Task, bar_boxes, dock_box, dock_item};
+pub use bar::{BarBoxes, Task, bar_boxes};
 pub use desk::{DESK_ICON_H, DESK_ICON_W};
+pub use dock::{dock_box, dock_item};
 pub use panes::RowsRoom;
 pub use preview::preview;
 pub use sizes::{MENU_RULE, SMALL_ICON};

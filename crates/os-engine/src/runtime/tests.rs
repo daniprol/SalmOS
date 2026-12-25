@@ -224,7 +224,10 @@ fn results_come_back_as_documented() {
     let changed = &listing["entries"][0]["changed"];
     assert!(changed.is_string());
     let entries = json!([{ "name": "a.txt", "is_dir": false, "size": 4, "changed": changed }]);
-    assert_eq!((name.as_str(), &listing), ("dir_listed", &json!({ "path": ".", "entries": entries })));
+    assert_eq!(
+        (name.as_str(), &listing),
+        ("dir_listed", &json!({ "path": ".", "entries": entries }))
+    );
 
     desk.run("one", Command::ReadFile { path: "../a.txt".into() });
     let (name, payload) = desk.result("one");

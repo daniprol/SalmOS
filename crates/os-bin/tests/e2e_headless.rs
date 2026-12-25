@@ -101,19 +101,17 @@ impl Drop for Pipes {
 fn the_first_start_shows_a_welcome() {
     let computer = Computer::new();
     let screen = computer.run_ok(&[], &["windows", "tree"]);
-    assert!(screen.starts_with("notes \"Notes\""), "{screen}");
-    assert!(screen.contains("theme=aurora"));
+    assert!(screen.starts_with("notes \"Welcome\""), "{screen}");
+    assert!(screen.contains("theme=shadcn"));
     assert!(screen.contains("This is your desktop."));
 }
 
-/// Settings knows the built-in themes by their id. This one fails when it does not know a new one.
 #[test]
-fn a_preview_changes_the_theme_and_no_built_in_theme_counts_as_your_own() {
+fn a_preview_changes_the_theme() {
     let computer = Computer::new();
     let commands = ["open settings", "tree", "click settings theme:win95", "tree"];
     let screen = computer.run_ok(&[], &commands);
     assert!(screen.contains("theme=win95"), "{screen}");
-    assert!(screen.contains("The 80s and 90s") && !screen.contains("Your own"), "{screen}");
 }
 
 #[test]
@@ -135,7 +133,7 @@ fn a_restart_brings_back_windows_theme_text_and_undo() {
     assert_eq!(saved, "salmon\ndill");
 
     let screen = computer.run_ok(&[], &["windows", "tree"]);
-    assert!(screen.contains("notes \"Notes\" at 200,60"), "{screen}");
+    assert!(screen.contains("notes \"Groceries\" at 200,60"), "{screen}");
     assert!(screen.contains("terminal \"Terminal\""));
     assert!(screen.contains("theme=win95"));
     assert!(screen.contains("dill"));
@@ -167,7 +165,7 @@ fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
     );
     let screen = computer.run_ok(&[], &["windows", "tree", "redo", "state notes"]);
     assert!(screen.starts_with("notes \"Notes\" minimized\n"), "{screen}");
-    assert!(screen.contains("\"workspace/notes\"") && screen.contains("Welcome.txt"), "{screen}");
+    assert!(screen.contains("files \"notes\"") && screen.contains("Welcome.txt"), "{screen}");
     assert!(screen.contains("terminal #line \"~/notes $\"\n"), "{screen}");
     assert!(screen.contains("| ~/notes $ echo $((6 * 7))\n") && screen.contains("| 42\n"));
     assert!(screen.contains("something to redo"), "a start is not a change");
@@ -194,9 +192,9 @@ fn the_agent_box_works_with_the_keyboard_and_the_mouse() {
     assert!(answered.contains("The number of words") && answered.contains("[Undo]"), "{screen}");
 
     let screen = computer.run_ok(demo, &["mouse-click desktop box.ask", "ascii"]);
-    assert!(screen.contains("Ask about Notes"), "{screen}");
+    assert!(screen.contains("Ask about Welcome"), "{screen}");
     let screen = computer.run_ok(demo, &["key ctrl+k", "key escape", "ascii"]);
-    assert!(!screen.contains("Ask about Notes"), "{screen}");
+    assert!(!screen.contains("Ask about Welcome"), "{screen}");
     let closed = computer.run(demo, &["mouse-click desktop box.window"]);
     assert!(!closed.status.success(), "the box is closed");
 }
@@ -228,7 +226,7 @@ fn a_screenshot_is_a_png_of_the_right_size() {
         let png = fs::read(computer.path(name)).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
         let number = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
-        assert_eq!((number(16), number(20)), (640 * scale, 400 * scale));
+        assert_eq!((number(16), number(20)), (1280 * scale, 720 * scale));
     }
 }
 

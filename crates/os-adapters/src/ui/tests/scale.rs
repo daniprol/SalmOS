@@ -37,9 +37,8 @@ fn everything_keeps_its_place_on_a_sharper_screen() {
         };
         // Only edges and letters may differ a little.
         let places = (0..H).flat_map(|y| (0..W).map(move |x| (x, y)));
-        let far_off = places
-            .filter(|(x, y)| (average(*x, *y) - gray(single.at(*x, *y))).abs() > 100)
-            .count();
+        let far_off =
+            places.filter(|(x, y)| (average(*x, *y) - gray(single.at(*x, *y))).abs() > 100).count();
         assert!(far_off < (W * H / 50) as usize, "{} {far_off}", theme.id);
     }
 }

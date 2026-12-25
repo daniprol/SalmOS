@@ -99,7 +99,7 @@ fn a_table_with_pictures_gives_the_names_the_space_and_ends_at_the_right() {
     let desktop = files(300, json!({ "icons": ["folder", "file"] }));
     let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), 500, H);
     let part = rows_of(&layout, "t");
-        assert!(part.last_is_right);
+    assert!(part.last_is_right);
     let [(name_x, name_w), (size_x, size_w)] = part.columns[..] else { panic!("two columns") };
     assert_eq!((name_x, size_x + size_w), (8 + 24, 292), "to the edge of the list");
     assert!(name_w > size_w * 3);

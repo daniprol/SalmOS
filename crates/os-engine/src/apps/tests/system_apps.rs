@@ -1,8 +1,6 @@
 //! Settings and History: what the OS says about itself.
 
-use os_core::{
-    AgentRequest, App, BouncerDecision, EventRecord, IconName, OsError, SystemInfo, ToolCall,
-};
+use os_core::{AgentRequest, BouncerDecision, EventRecord, IconName, OsError, ToolCall};
 
 use super::*;
 use crate::harness::MockBrain;

@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const PATIENCE: Duration = Duration::from_secs(30);
-/// The Notes that the older recordings of Haiku are about.
+/// The Notes that most recordings of Haiku are about. `apps_2` has the one after it.
 const OLD_APPS: &str = "tests/haiku/apps";
 
 const ADD_SHOUT: &str = "local old_view, old_update = view, update
@@ -187,7 +187,7 @@ fn a_failed_command_offers_a_fix_that_wakes_the_brain() {
 
 #[test]
 fn haiku_adds_a_button_that_sorts() {
-    let mut desk = Desk::with_haiku("../../apps", "sort_button.jsonl");
+    let mut desk = Desk::with_haiku("tests/haiku/apps_2", "sort_button.jsonl");
     desk.open("notes");
     desk.person("notes", "body", json!({ "value": "pears\nmilk\nApples" }));
     desk.person("notes", "os.ask", json!({ "prompt": "add a button that sorts the lines" }));

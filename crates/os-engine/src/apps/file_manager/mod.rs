@@ -5,30 +5,20 @@
 //! arrives. The OS sends `files_changed` whenever anybody changes a file, so the table is
 //! always up to date.
 
-use os_core::{App, AppState, Capability, Command, IconName, Message, OsError, TextStyle, UiNode};
-use serde::{Deserialize, Serialize};
+use os_core::{App, AppState, Capability, Command, Message, OsError, UiNode};
+use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{dim, icon_list, input, page, scroll, send, shorten, split, text};
+use super::widgets::{send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::lua::LuaHooks;
+use entry::Entry;
+
+mod entry;
+mod view;
 
 const ROOT: &str = ".";
-/// What the person calls it.
-const HOME: &str = "Home";
 const MAX_PREVIEW: usize = 2000;
-/// The OS does not read larger files.
-const MAX_FILE_BYTES: u64 = 1024 * 1024;
-/// Endings of files that are safe to show as text.
-const TEXT_ENDINGS: [&str; 24] = [
-    "txt", "md", "csv", "tsv", "json", "jsonl", "lua", "rs", "py", "js", "ts", "sh", "c", "h",
-    "html", "css", "xml", "svg", "toml", "yaml", "yml", "ini", "conf", "log",
-];
-
-const PICTURE_ENDINGS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
-const MONTHS: [&str; 12] =
-    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 #[derive(Default)]
 pub struct FileManager {
     model: Model,
@@ -50,16 +40,6 @@ struct Model {
     preview: Option<String>,
     /// The name being typed for a new file.
     new_name: Option<String>,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-struct Entry {
-    name: String,
-    is_dir: bool,
-    size: u64,
-    /// Such as `2026-12-25 19:30`.
-    #[serde(default)]
-    changed: String,
 }
 
 impl Default for Model {
@@ -230,7 +210,7 @@ impl Model {
 
     fn read_selected(&self) -> Vec<Command> {
         match self.selected_entry() {
-            Some(entry) if is_text(entry) => {
+            Some(entry) if entry.is_text() => {
                 vec![Command::ReadFile { path: self.path_of(&entry.name) }]
             }
             _ => Vec::new(),
@@ -243,7 +223,7 @@ impl Model {
         if entry.is_dir {
             return self.go(path);
         }
-        if !is_text(entry) {
+        if !entry.is_text() {
             return Vec::new();
         }
         let message = json!({ "msg_type": "open_file", "payload": { "path": path } });
@@ -280,87 +260,6 @@ impl Model {
     fn path_of(&self, name: &str) -> String {
         if self.folder == ROOT { name.into() } else { format!("{}/{name}", self.folder) }
     }
-
-    fn view(&self) -> UiNode {
-        let content = match self.preview() {
-            _ if self.entries.is_empty() => dim("This folder is empty"),
-            Some(preview) => split(0.6, self.table(), preview),
-            None => self.table(),
-        };
-        let title = self.folder.rsplit('/').next().filter(|name| *name != ROOT);
-        let content = split(0.27, self.places(), content);
-        page(title.unwrap_or("Files"), 660, 400, vec![self.toolbar(), content, dim(self.status())])
-    }
-
-    fn toolbar(&self) -> UiNode {
-        let children = if let Some(name) = &self.new_name {
-            // Enter creates the file.
-            vec![
-                input("name", name, "Name of the new file"),
-                UiNode::icon_button("cancel", IconName::Close, "Cancel", true),
-            ]
-        } else {
-            let folders = self.folder.split('/').filter(|name| *name != ROOT);
-            let path: Vec<&str> = [HOME].into_iter().chain(folders).collect();
-            vec![
-                UiNode::icon_button("up", IconName::Up, "Up", self.folder != ROOT),
-                text(path.join("  /  "), TextStyle::Normal),
-                UiNode::icon_button("new_file", IconName::Plus, "New file", true),
-                UiNode::icon_button("delete", IconName::Trash, "Delete", self.selected.is_some()),
-            ]
-        };
-        UiNode::Row { gap: None, children }
-    }
-
-    fn places(&self) -> UiNode {
-        let top = self.folder.split('/').next();
-        let selected = match top {
-            Some(ROOT) => Some(0),
-            top => {
-                self.places.iter().position(|place| Some(place.as_str()) == top).map(|it| it + 1)
-            }
-        };
-        let folders = self.places.iter().map(|place| (IconName::Folder, place.clone()));
-        icon_list("place", [(IconName::Home, HOME.into())].into_iter().chain(folders), selected)
-    }
-
-    /// The line at the bottom.
-    fn status(&self) -> String {
-        if let Some(name) = self.new_name.as_deref().map(str::trim) {
-            return self.problem_with(name).unwrap_or("Enter creates the file").into();
-        }
-        let count = match self.entries.len() {
-            1 => "1 item".into(),
-            count => format!("{count} items"),
-        };
-        match &self.selected {
-            Some(name) => format!("{count}, {name} selected"),
-            None => count,
-        }
-    }
-
-    fn table(&self) -> UiNode {
-        let selected = self.selected.as_deref();
-        let row = |entry: &Entry| vec![entry.name.clone(), changed_text(entry), size_text(entry)];
-        UiNode::Table {
-            id: "pick".into(),
-            headers: ["Name", "Changed", "Size"].map(String::from).to_vec(),
-            rows: self.entries.iter().map(row).collect(),
-            icons: self.entries.iter().map(icon_of).collect(),
-            selected_index: self.entries.iter().position(|e| Some(e.name.as_str()) == selected),
-        }
-    }
-
-    /// The start of the selected file, when it is a text.
-    fn preview(&self) -> Option<UiNode> {
-        let content = self.preview.as_ref()?;
-        let content = if content.is_empty() {
-            dim("An empty file")
-        } else {
-            text(content.clone(), TextStyle::Normal)
-        };
-        Some(scroll("preview", vec![content]))
-    }
 }
 
 fn list(path: &str) -> Command {
@@ -369,43 +268,4 @@ fn list(path: &str) -> Command {
 
 fn parent(folder: &str) -> &str {
     folder.rsplit_once('/').map_or(ROOT, |(parent, _)| parent)
-}
-
-/// Decided by the name, because asking the OS to read a picture shows an error. A name without
-/// an ending, such as `Makefile`, is usually text.
-fn is_text(entry: &Entry) -> bool {
-    !entry.is_dir
-        && entry.size <= MAX_FILE_BYTES
-        && ending_of(entry).is_none_or(|ending| TEXT_ENDINGS.contains(&ending.as_str()))
-}
-
-fn ending_of(entry: &Entry) -> Option<String> {
-    entry.name.rsplit_once('.').map(|(_, ending)| ending.to_lowercase())
-}
-
-fn icon_of(entry: &Entry) -> IconName {
-    let is_picture = |ending: String| PICTURE_ENDINGS.contains(&ending.as_str());
-    match entry {
-        Entry { is_dir: true, .. } => IconName::Folder,
-        _ if ending_of(entry).is_some_and(is_picture) => IconName::Picture,
-        _ => IconName::File,
-    }
-}
-
-/// `2026-12-25 19:30` becomes `25 Dec 2026, 19:30`.
-fn changed_text(entry: &Entry) -> String {
-    let parts: Vec<&str> = entry.changed.split([' ', '-']).collect();
-    let [year, month, day, time] = parts[..] else { return String::new() };
-    let month = month.parse::<usize>().ok().and_then(|month| MONTHS.get(month.checked_sub(1)?));
-    let day = day.trim_start_matches('0');
-    month.map_or(String::new(), |month| format!("{day} {month} {year}, {time}"))
-}
-
-fn size_text(entry: &Entry) -> String {
-    match entry.size {
-        _ if entry.is_dir => String::new(),
-        size @ 0..1024 => format!("{size} B"),
-        size if size < 1024 * 1024 => format!("{} KB", size.div_ceil(1024)),
-        size => format!("{} MB", size.div_ceil(1024 * 1024)),
-    }
 }

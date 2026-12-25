@@ -10,7 +10,7 @@ pub fn from_json(text: &str, known: &[Theme]) -> Result<Theme, String> {
     let mut changes: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
     let fields = changes.as_object_mut().ok_or("a theme is an object")?;
     let like = fields.remove("like").ok_or("the field \"like\" is missing")?;
-    let base = known.iter().find(|theme| Value::from(theme.id.as_str()) == like);
+    let base = known.iter().find(|theme| theme.id.as_str() == like);
     let base = base.ok_or_else(|| format!("there is no theme {like}"))?;
     if !fields.contains_key("id") || !fields.contains_key("name") {
         return Err("a theme needs an \"id\" and a \"name\"".into());

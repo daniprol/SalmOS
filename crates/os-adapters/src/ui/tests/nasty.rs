@@ -173,7 +173,8 @@ fn nasty_desktop() -> Desktop {
 /// A theme whose sizes are all the same wrong number.
 fn with_lengths(mut theme: Theme, id: String, length: f32) -> Theme {
     theme.id = id;
-    (theme.row_h, theme.control_h, theme.title_h, theme.scroll_w) = (length, length, length, length);
+    (theme.row_h, theme.control_h, theme.title_h, theme.scroll_w) =
+        (length, length, length, length);
     (theme.pad, theme.gap, theme.bar_h, theme.toolbar_h) = (length, length, length, length);
     theme.window.radius = [length; 4];
     theme.button.normal.radius = [length; 4];

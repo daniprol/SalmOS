@@ -6,6 +6,7 @@ mod custom;
 mod mac;
 mod manga;
 mod material;
+mod parts;
 mod pop;
 mod readable;
 mod shadcn;
@@ -14,151 +15,13 @@ mod xfce;
 mod xp;
 
 pub use custom::from_json;
+pub use parts::*;
 pub use readable::{contrast, hard_to_read};
 
 use serde::{Deserialize, Serialize};
 
 use crate::skin::*;
 use crate::text::*;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct States {
-    pub normal: Skin,
-    pub hover: Option<Skin>,
-    pub down: Option<Skin>,
-    pub off: Option<Skin>,
-    pub on: Option<Skin>,
-}
-impl States {
-    pub fn new(normal: Skin) -> Self {
-        States { normal, ..Default::default() }
-    }
-    pub fn hover(mut self, s: Skin) -> Self {
-        self.hover = Some(s);
-        self
-    }
-    pub fn down(mut self, s: Skin) -> Self {
-        self.down = Some(s);
-        self
-    }
-    pub fn off(mut self, s: Skin) -> Self {
-        self.off = Some(s);
-        self
-    }
-    pub fn on(mut self, s: Skin) -> Self {
-        self.on = Some(s);
-        self
-    }
-    pub fn get(&self, s: State) -> &Skin {
-        let it = match s {
-            State::Normal => None,
-            State::Hover => self.hover.as_ref(),
-            State::Down => self.down.as_ref().or(self.on.as_ref()),
-            State::Off => self.off.as_ref(),
-            State::On => self.on.as_ref(),
-        };
-        it.unwrap_or(&self.normal)
-    }
-}
-#[derive(Debug, Clone, Copy, Eq, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum State {
-    #[default]
-    Normal,
-    Hover,
-    Down,
-    Off,
-    On,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Focus {
-    Ring { gap: f32, width: f32, color: Rgba },
-    Dotted,
-}
-
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Caption {
-    /// Three round lights on the left.
-    Lights,
-    /// Line glyphs on the right.
-    Glyphs,
-}
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Tabs {
-    Sheet,
-    Segmented,
-    Underline,
-}
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Icons {
-    Pixel,
-    Gloss,
-    Soft,
-    Flat,
-    Squircle,
-    Tonal,
-    Line,
-    Inked,
-    Manga,
-    Contrast,
-}
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Bar {
-    /// From edge to edge, at the top.
-    Top,
-    /// From edge to edge.
-    Full,
-    /// A panel with air around it.
-    Floating,
-    /// A menu bar at the top and a dock at the bottom.
-    Dock,
-}
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Wall {
-    Plain,
-    Meadow,
-    Ridges,
-    Facets,
-    Sheets,
-    Grid,
-    Dots,
-    Speed,
-    Waves,
-    Black,
-}
-
-/// Whose habits a theme follows: where its lines go, how its marks look, how things are spaced.
-/// Colours, fonts and sizes are free.
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Family {
-    Mac,
-    Shadcn,
-    Material,
-    Breeze,
-    Xfce,
-    Xp,
-    Win95,
-    Pop,
-    Manga,
-    Contrast,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Terminal {
-    pub back: Rgba,
-    pub text: Rgba,
-    pub prompt: Rgba,
-    pub error: Rgba,
-    pub dim: Rgba,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Theme {
