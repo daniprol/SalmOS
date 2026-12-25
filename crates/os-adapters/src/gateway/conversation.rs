@@ -53,6 +53,8 @@ impl Call {
 /// A task that waits for the results of its latest tool calls.
 pub(super) struct Conversation {
     pub task_id: String,
+    /// Only the same model can read its thinking.
+    pub model: String,
     pub messages: Vec<Value>,
     /// How many entries of the request's history `messages` already has.
     pub known_history: usize,
@@ -63,9 +65,15 @@ pub(super) struct Conversation {
 impl Conversation {
     /// The messages with the new results at the end. `None` when the request does not bring
     /// exactly the results that this conversation waits for.
-    pub fn resume(mut self, provider: Provider, request: &AgentRequest) -> Option<Vec<Value>> {
+    pub fn resume(
+        mut self,
+        provider: Provider,
+        model: &str,
+        request: &AgentRequest,
+    ) -> Option<Vec<Value>> {
         let new = request.history.get(self.known_history..)?;
-        if self.task_id != request.task_id || new.len() != self.waiting.len() {
+        let is_same = self.task_id == request.task_id && self.model == model;
+        if !is_same || new.len() != self.waiting.len() {
             return None;
         }
         let mut results = Vec::new();

@@ -219,7 +219,7 @@ impl Brain for Gateway {
             true => self.config.bouncer_model.clone(),
             false => self.config.architect_model.clone(),
         };
-        let resumed = self.conversation.take().and_then(|it| it.resume(provider, request));
+        let resumed = self.conversation.take().and_then(|it| it.resume(provider, &model, request));
         let mut messages = match resumed {
             Some(messages) => messages,
             None => conversation::from_history(provider, request, (self.config.render)(request))?,
@@ -248,6 +248,7 @@ impl Brain for Gateway {
             } else if !calls.is_empty() {
                 self.conversation = Some(Conversation {
                     task_id: request.task_id.clone(),
+                    model,
                     messages,
                     known_history: request.history.len(),
                     waiting: ids.zip(calls.iter().cloned()).collect(),
