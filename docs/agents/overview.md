@@ -24,6 +24,8 @@ A request can also be about no window, such as "make a timer" or "open my notes 
 and so does a click on the quiet line at the bottom of the screen. ++escape++ closes it and keeps what you
 wrote.
 
+![The magic bar of the desktop above three windows, with the text "make a timer"](../images/ask.png)
+
 ## Point at a widget
 
 Hold ++alt++ and click on a widget to choose it. Press ++space++, and the cursor goes to the magic bar.
