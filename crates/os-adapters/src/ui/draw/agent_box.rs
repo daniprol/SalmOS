@@ -1,6 +1,6 @@
 //! The agent box: its ground, and the chips that say what a request is about.
 
-use os_core::{ButtonKind, UiNode};
+use os_core::{ButtonKind, Mode, UiNode};
 use os_look::canvas::rect;
 use os_look::icons;
 use os_look::widgets::{SMALL_ICON, Stage};
@@ -9,8 +9,9 @@ use super::Painter;
 use super::steps::sign_of;
 use crate::ui::agent_box::FOUND;
 use crate::ui::font::text_width;
-use crate::ui::icons::app_picture;
+use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{BoxPart, Placed, TalkPart};
+use crate::ui::mode::mode_of_row;
 use crate::ui::rect::Rect;
 
 impl Painter<'_> {
@@ -26,10 +27,10 @@ impl Painter<'_> {
             self.ui.stage(sign.into(), sign_of(stage, self.view.beat), theme.agent_box.ink);
         }
         self.talk(&part.talk);
-        if let Some((ground, sign)) = part.card {
+        if let Some((ground, place, icon)) = part.card {
             let look = theme.question();
             self.ui.c.skin(ground.into(), &look);
-            self.ui.icon("circle-help", sign.into(), look.ink);
+            self.ui.icon(sign(icon), place.into(), look.ink);
         }
         if let Some(line) = part.line {
             self.ui.rule(line.x as f32, line.y as f32, line.w as f32);
@@ -110,6 +111,41 @@ impl Painter<'_> {
         self.ui.c.label_cut(word.into(), label, theme.body, ink, 0.0);
         let rest = Rect::new(left + label_w + 14, y, room - label_w - 14, h);
         self.ui.c.label_cut(rest.into(), detail, theme.small, dim, 1.0);
+    }
+
+    pub(super) fn mode_button(&mut self, placed: &Placed) {
+        let UiNode::Button { label, active, .. } = &*placed.node else { return };
+        let is_loud = label == Mode::Yolo.name();
+        self.ui.mode(placed.rect.into(), label, is_loud, *active);
+        if self.is_focused(placed) {
+            self.ui.focus(placed.rect.into(), self.ui.t.chip.radius[0]);
+        }
+    }
+
+    /// A mode that can be chosen, with what it means.
+    pub(super) fn mode_row(&mut self, placed: &Placed) {
+        let UiNode::Button { id, label, icon, active, .. } = &*placed.node else { return };
+        let theme = self.ui.t;
+        let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
+        if *active {
+            self.ui.c.skin(placed.rect.into(), &theme.menu_on);
+            (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.a(75));
+        } else if self.is_hovered(placed) || self.is_focused(placed) {
+            self.ui.c.skin(placed.rect.into(), &theme.hover);
+        }
+        let Rect { x, y, w, h } = placed.rect;
+        let icon_y = (y as f32 + (h as f32 - SMALL_ICON) / 2.0).round();
+        let icon = icon.map_or("lock", sign);
+        icons::tool(self.ui.c, theme, icon, x as f32 + 8.0, icon_y, SMALL_ICON, ink);
+        let left = x + 34;
+        let word = Rect::new(left, y, w - 44, h);
+        self.ui.c.label_cut(word.into(), label, theme.strong, ink, 0.0);
+        if let Some(mode) = mode_of_row(id) {
+            let widest = Mode::ALL.map(|mode| text_width(theme.strong, mode.name()));
+            let left = left + widest.into_iter().max().unwrap_or(0) + 12;
+            let rest = Rect::new(left, y, x + w - 6 - left, h);
+            self.ui.c.label_cut(rest.into(), mode.about(), theme.small, dim, 0.0);
+        }
     }
 
     /// The window or the widget that a request is about. A click on it drops it.

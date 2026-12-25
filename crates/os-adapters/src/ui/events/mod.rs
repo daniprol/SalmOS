@@ -27,12 +27,14 @@
 //! - [`program`]: keys for a program that runs in a terminal.
 //! - [`asking`]: the agent box.
 //! - [`answering`]: the questions in the agent box.
+//! - [`choosing`]: the mode of the conversation.
 //! - [`finding`]: the results of a search in the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
 
 mod answering;
 mod asking;
+mod choosing;
 mod find;
 mod finding;
 mod focus;
