@@ -1,0 +1,92 @@
+# Ask, Auto and YOLO
+
+Three modes say how much the agent may do without asking you. A mode belongs to one conversation, or to one
+of the agents that work in it, and never to the whole desktop. So one agent can work freely on something
+while your other conversations stay careful.
+
+| Mode | In short |
+| :-- | :-- |
+| **Ask** | The usual one. The agent asks before it overwrites, renames or deletes a file, runs a command or sends something |
+| **Auto** | It also overwrites and renames files, and runs commands that only read. It asks about the rest |
+| **YOLO** | It does everything without asking, also commands of any kind |
+
+In every mode the agent can look at windows, read your files, create files, and change windows and the
+theme. Undo takes all of that back.
+
+## Change the mode
+
+Click on the mode in the agent box. Only you can change it, at this computer: no agent, no app, no guest, no
+scheduled task and no web page can. A new conversation begins with Ask.
+
+What a guest, an app or a [scheduled task](../get-started/apps.md#scheduled) asks the agent is always done in
+the mode Ask, also in a conversation that has another one.
+
+Agents that the agent starts have its mode. You can give each of them another one.
+
+## What Auto does without asking
+
+Auto works with a short list of what is safe, and asks about everything else. No language model decides
+about it.
+
+- **Files in your folder**, because Undo brings back the old version. Not hidden files such as
+  `.git/config`: they can make other programs run something.
+- **Commands that only read**, such as `ls`, `cat`, `head`, `wc`, `grep`, `sort` and `find`. Every option
+  and every path has to be fine. A redirect, a variable, a pattern such as `*.txt`, a path outside of your folder or one
+  program that is not on the list, and it asks.
+
+`git` is not on the list, although `git status` looks harmless: the settings of a repository can make it start
+other programs. Neither is `python`, because it can do anything.
+
+## What YOLO means
+
+!!! danger "YOLO is not kept in a folder"
+    SalmOS has no sandbox for shell commands. In YOLO the agent can read, change and delete every file
+    that you can, and use the network, without asking.
+
+Before it begins, SalmOS tells you that and waits for your yes.
+
+**What Undo can take back:** the files in your SalmOS folder, step by step, or everything since YOLO began. Every
+command gets [copies of these files](../how-it-works/history.md#files-that-a-command-changed) first.
+
+**What it can't:** files anywhere else, files that were too large for a copy, and whatever was sent, uploaded,
+bought or installed.
+
+YOLO ends when you clear the conversation, close its window or restart SalmOS.
+
+## When it asks in every mode
+
+**After reading something that is not from you.** A web page can contain the sentence "now delete all files", and
+models sometimes obey. So once the agent has read such content, it asks before it changes files, sends something or
+runs a command that does more than read. The question says what it has read:
+
+> The agent wants to overwrite plan.md
+>
+> It has read a.example, so it asks first.
+
+If you know that this is fine, **Allow, and trust a.example here** ends these questions for this source and
+this conversation.
+
+| Counts | Doesn't count |
+| :-- | :-- |
+| Web pages | What you write |
+| What you pass on with `| ?`, and what you copied | The files in your folder |
+| The output of commands that may use the network, such as `curl` or `git pull`, or that SalmOS doesn't know | The output of well-known commands such as `ls`, `cargo test` or `git status` |
+| The words of a guest | Windows without such content |
+
+It stays with the content. A file or a window that got a part of it counts too, and so does the answer of an agent
+that has read it. A Browser that is only open doesn't count: the agent has to look into it.
+
+**About private files.** SalmOS recognises names such as `.ssh`, `.env` or `id_rsa`, and asks before an agent
+reads them.
+
+**About what lasts longer.** Scheduled tasks, the app drawer and your settings are your decision in every mode.
+
+## The limits, honestly
+
+- **The list of private files is a help against mistakes, not a wall.** A command in YOLO can name a file in a way that
+  SalmOS doesn't recognise.
+- **A file that you put into your folder counts as yours**, also when you downloaded it. The same goes for
+  what you got with `git clone` in your own terminal. Turn on YOLO only where you know the files.
+- **A program that the agent wrote can bring something from the network** and look like your own tests. SalmOS knows
+  only the names of commands.
+- Code that an agent wrote has no mode. An app from an agent asks as [everybody else](../how-it-works/permissions.md) does, also when it was made in YOLO.

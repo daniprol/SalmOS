@@ -52,6 +52,7 @@ Only the person at this computer can send these. In a window whose code an agent
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
+| `os.mode` | `id`, `mode`, `understood?` | Sets the [mode](../agents/modes.md) of a conversation or of one agent: `ask`, `auto` or `yolo`. `yolo` needs `"understood": true`. Only the person at this computer |
 | `os.cancel` | `id?` | Stops everything that the agent is doing for the window, or the one request with this id |
 | `os.pause_agent`, `os.resume_agent` | | The agent keeps its requests, but starts nothing until it may go on. Only a person, here or remote |
 | `os.fix` | | Asks the agent to repair the error of the window |
