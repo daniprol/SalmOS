@@ -212,7 +212,7 @@ fn footnote(report: &os_core::UsageReport) -> String {
     format!("{estimate}. Some answers of {} have no known price: ?", unknown.join(", "))
 }
 
-fn money(used: &Used) -> String {
+pub(in crate::apps) fn money(used: &Used) -> String {
     let cost = match used.cost_usd {
         cost if cost > 0.0 && cost < 0.01 => "<$0.01".into(),
         cost => format!("${cost:.2}"),
@@ -224,7 +224,7 @@ fn money(used: &Used) -> String {
     }
 }
 
-fn short(tokens: u64) -> String {
+pub(in crate::apps) fn short(tokens: u64) -> String {
     match tokens {
         0..1000 => tokens.to_string(),
         1000..1_000_000 => format!("{} k", tokens / 1000),

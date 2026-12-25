@@ -1,12 +1,12 @@
 //! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
 //! prepared answers instead of a shell and an agent.
 
-use os_core::{Actor, Capability, Command, Message, OsError};
+use os_core::{Actor, Capability, Command, Message, Mode, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
 use crate::effects::{Outcome, command_name, files_changed};
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Reach, Verdict, check};
 use crate::runtime::MAX_TIMERS;
 
 impl Running {
@@ -56,6 +56,11 @@ impl Running {
             capabilities: &self.capabilities,
             code_was_patched: true,
             overwrites: false,
+            // Only what is refused counts here.
+            mode: Mode::Ask,
+            has_foreign: false,
+            is_for_person: true,
+            reach: Reach::default(),
         });
         if let Verdict::Deny(reason) = verdict {
             let may_ask = self.capabilities.contains(&Capability::AskAgent);

@@ -46,7 +46,8 @@ agent did for it, and what it said. The buttons below it belong to the last answ
 
 - Every window has a conversation of its own, and so has the whole desktop.
 - The arrow at the right shows the conversation, or hides it. While it is there, the box doesn't search.
-- It keeps your last 20 requests.
+- It keeps your last 20 requests. The app [Agents](../get-started/apps.md#agents) shows all of them with
+  every step.
 
 ## Ask for a whole app
 

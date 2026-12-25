@@ -8,6 +8,7 @@
 //! moving the selection, and a click on a file or a tab never ends the undone future.
 
 mod activity;
+mod agents;
 mod app_words;
 mod browser;
 mod builds;
@@ -35,6 +36,7 @@ use crate::lua::LuaHooks;
 use crate::registry::Registry;
 
 use activity::Activity;
+use agents::Agents;
 use browser::Browser;
 use builds::Builds;
 use drawer::Drawer;
@@ -57,6 +59,7 @@ const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
 const SCHEDULE_ID: &str = "schedule";
 pub(crate) const ACTIVITY_ID: &str = "activity";
+pub(crate) const AGENTS_ID: &str = "agents";
 pub(crate) const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
 const OUTPUT_ID: &str = "output";
@@ -70,6 +73,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
     add(registry, DRAWER_ID, "App drawer", IconName::Apps, || Box::new(Drawer::default()));
     add(registry, BUILDS_ID, "Builds", IconName::Pencil, || Box::new(Builds::default()));
+    add(registry, AGENTS_ID, "Agents", IconName::Agent, || Box::new(Agents::default()));
     add(registry, SCHEDULE_ID, "Scheduled", IconName::Calendar, || Box::new(Scheduled::default()));
     add(registry, ACTIVITY_ID, "Activity", IconName::Pulse, || Box::new(Activity::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));

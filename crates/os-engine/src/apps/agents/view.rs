@@ -1,0 +1,251 @@
+//! The window of Agents: the runs at the left, and at the right the plan and the steps of one.
+
+use os_core::ui::{Stage, StepItem};
+use os_core::{IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used};
+
+use super::Agents;
+use crate::apps::usage::{money, short};
+use crate::apps::widgets::{column, dim, note, page, row, section, shorten, split, text};
+
+const MAX_TITLE: usize = 70;
+
+impl Agents {
+    pub(super) fn default_view(&self) -> UiNode {
+        let content = match self.shown() {
+            Some(run) => split(0.32, self.runs(run), self.about(run)),
+            None => column(vec![
+                text("Nothing yet", TextStyle::Heading),
+                dim(if self.has_agent {
+                    "Ask the agent for something. You can watch every step of it here."
+                } else {
+                    "No agent is connected. Choose one in Settings."
+                }),
+            ]),
+        };
+        let hint = "The latest requests and their helpers. Usage has what they cost";
+        page("Agents", 880, 520, vec![self.toolbar(), content, dim(hint)])
+    }
+
+    fn toolbar(&self) -> UiNode {
+        let shown = self.shown();
+        let is_open = shown.is_some_and(|run| run.outcome.is_open());
+        let (icon, tip) = match self.is_paused() {
+            true => (IconName::Play, "Go on"),
+            false => (IconName::Pause, "Pause"),
+        };
+        let tool = |id, icon, tip, enabled| UiNode::icon_button(id, icon, tip, enabled);
+        row(vec![
+            tool("pause", icon, tip, is_open),
+            tool("stop", IconName::Stop, "Stop it, with its helpers", is_open),
+            tool(
+                "undo",
+                IconName::Undo,
+                "Undo everything that it changed",
+                shown.is_some_and(|run| run.can_undo),
+            ),
+            tool(
+                "changes",
+                IconName::Clock,
+                "Show what it changed",
+                shown.is_some_and(|run| run.changed.is_some()),
+            ),
+            note(self.status()),
+        ])
+    }
+
+    fn status(&self) -> String {
+        if let Some(reason) = &self.work.paused {
+            return reason.clone();
+        }
+        let count = |wanted| self.runs.iter().filter(|run| stage(run) == wanted).count();
+        let (working, asking) = (count(Stage::Working), count(Stage::Asking));
+        let working = match working {
+            0 => String::new(),
+            1 => "1 agent works".into(),
+            count => format!("{count} agents work"),
+        };
+        let asking = match asking {
+            0 => String::new(),
+            1 => "1 asks you something".into(),
+            count => format!("{count} ask you something"),
+        };
+        match (working.is_empty(), asking.is_empty()) {
+            (true, true) => "No agent is working".into(),
+            (false, false) => format!("{working}, {asking}"),
+            _ => working + &asking,
+        }
+    }
+
+    fn runs(&self, shown: &Run) -> UiNode {
+        let lines = self.lines();
+        let item = |(run, depth): &(&Run, u8)| StepItem {
+            stage: stage(run),
+            label: title(run),
+            detail: self.time_of(run).unwrap_or_default(),
+            depth: *depth,
+        };
+        UiNode::Steps {
+            id: "run".into(),
+            items: lines.iter().map(item).collect(),
+            selected_index: lines.iter().position(|(run, _)| run.id == shown.id),
+            follow: false,
+        }
+    }
+
+    fn about(&self, run: &Run) -> UiNode {
+        let mut parts = Vec::new();
+        if run.request.trim() != title(run) {
+            parts.push(text(run.request.trim(), TextStyle::Normal));
+        }
+        if !run.plan.is_empty() {
+            let steps = steps("plan", plan(run), None);
+            parts.push(section("Plan", vec![steps]));
+        }
+        let mut items: Vec<_> = run.steps.iter().map(|step| self.step_item(run, step)).collect();
+        if run.outcome == Outcome::Working && run.now().is_none() {
+            let stage = if self.is_paused() { Stage::Paused } else { Stage::Working };
+            items.push(StepItem { stage, label: "Thinking".into(), ..StepItem::default() });
+        }
+        let picked = self.step.and_then(|index| Some((index, run.steps.get(index)?)));
+        if !items.is_empty() {
+            let steps = steps("step", items, picked.map(|(index, _)| index));
+            parts.push(section("Steps", vec![steps]));
+        }
+        if let Some((_, step)) = picked {
+            parts.push(details(step));
+        }
+        if !run.reply.trim().is_empty() {
+            let answer = text(run.reply.trim(), TextStyle::Normal);
+            parts.push(section("Answer", vec![answer]));
+        }
+        if let Outcome::Failed(problem) = &run.outcome {
+            parts.push(text(problem, TextStyle::Error));
+        }
+        if !run.foreign.is_empty() {
+            let sources: Vec<String> = run.foreign.iter().map(ToString::to_string).collect();
+            parts.push(dim(format!("Not from you, but it has read: {}", sources.join(", "))));
+        }
+        column(vec![
+            text(title(run), TextStyle::Heading),
+            dim(self.facts(run)),
+            UiNode::Scroll {
+                // Each run starts where it is interesting: at the end while it goes on.
+                id: format!("page:{}", run.id),
+                follow: run.outcome.is_open() && picked.is_none(),
+                children: parts,
+            },
+        ])
+    }
+
+    /// Such as `Notes · 4:10 · 48 k tokens · $0.31 · 3 helpers`, with what the helpers used.
+    fn facts(&self, run: &Run) -> String {
+        let helpers: Vec<&Run> = self.helpers(&run.id).collect();
+        let used = helpers.iter().fold(run.used.clone(), |sum, helper| add(sum, &helper.used));
+        let mut facts = vec![match run.window_title.as_str() {
+            "" => "Whole desktop".into(),
+            title => title.into(),
+        }];
+        facts.extend(run.mode.map(|mode| mode.name().to_string()));
+        facts.extend(self.time_of(run));
+        let tokens = used.input_tokens + used.output_tokens;
+        if tokens > 0 {
+            facts.extend([format!("{} tokens", short(tokens)), money(&used)]);
+        }
+        match helpers.len() {
+            0 => {}
+            1 => facts.push("1 helper".into()),
+            count => facts.push(format!("{count} helpers")),
+        }
+        facts.join(" · ")
+    }
+
+    /// How long it took, or takes so far. `None` while it waits for its turn.
+    fn time_of(&self, run: &Run) -> Option<String> {
+        let end = run.ended_ms.unwrap_or(self.work.now_ms);
+        Some(time(end.saturating_sub(run.started_ms?)))
+    }
+
+    fn step_item(&self, run: &Run, step: &RunStep) -> StepItem {
+        let stage = match step.state {
+            StepState::Done => Stage::Done,
+            StepState::Failed => Stage::Failed,
+            _ if !run.outcome.is_open() => Stage::Stopped,
+            StepState::Asking => Stage::Asking,
+            StepState::Running if self.is_paused() => Stage::Paused,
+            StepState::Running => Stage::Working,
+        };
+        let is_now = matches!(stage, Stage::Asking | Stage::Working);
+        let so_far = is_now.then(|| self.work.now_ms.saturating_sub(step.at_ms));
+        let detail = step.took_ms.or(so_far).map(time).unwrap_or_default();
+        StepItem { stage, label: step.label.clone(), detail, depth: 0 }
+    }
+}
+
+fn steps(id: &str, items: Vec<StepItem>, selected_index: Option<usize>) -> UiNode {
+    UiNode::Steps { id: id.into(), items, selected_index, follow: false }
+}
+
+/// The first one that is not done is what it works on.
+fn plan(run: &Run) -> Vec<StepItem> {
+    let next = run.plan.iter().position(|item| !item.done);
+    let item = |(index, item): (usize, &os_core::PlanItem)| {
+        let stage = match item.done {
+            true => Stage::Done,
+            false if Some(index) == next && run.outcome.is_open() => stage(run),
+            false => Stage::Waiting,
+        };
+        StepItem { stage, label: item.text.clone(), ..StepItem::default() }
+    };
+    run.plan.iter().enumerate().map(item).collect()
+}
+
+/// What exactly the agent wanted, and what came of it.
+fn details(step: &RunStep) -> UiNode {
+    let parts = [&step.input, &step.output].into_iter().filter(|part| !part.trim().is_empty());
+    let mut parts: Vec<_> = parts.map(|part| text(part.trim_end(), TextStyle::Mono)).collect();
+    if parts.is_empty() {
+        parts.push(dim("There is nothing more to see of this step."));
+    }
+    section(&step.label, parts)
+}
+
+fn stage(run: &Run) -> Stage {
+    let asks = run.now().is_some_and(|step| step.state == StepState::Asking);
+    match run.outcome {
+        Outcome::Waiting | Outcome::Working if run.paused => Stage::Paused,
+        Outcome::Waiting => Stage::Waiting,
+        Outcome::Working if asks => Stage::Asking,
+        Outcome::Working => Stage::Working,
+        Outcome::Done => Stage::Done,
+        Outcome::Stopped => Stage::Stopped,
+        Outcome::Failed(_) => Stage::Failed,
+    }
+}
+
+/// The name of a helper, or the first line of a request.
+fn title(run: &Run) -> String {
+    let line = run.request.trim().lines().next().unwrap_or_default();
+    if run.name.is_empty() { shorten(line, MAX_TITLE) } else { run.name.clone() }
+}
+
+fn add(sum: Used, more: &Used) -> Used {
+    Used {
+        calls: sum.calls + more.calls,
+        cost_usd: sum.cost_usd + more.cost_usd,
+        unpriced: sum.unpriced + more.unpriced,
+        input_tokens: sum.input_tokens + more.input_tokens,
+        cached_tokens: sum.cached_tokens + more.cached_tokens,
+        output_tokens: sum.output_tokens + more.output_tokens,
+        latency_ms: sum.latency_ms,
+    }
+}
+
+/// Such as `12 s`, `1:40` or `2:05:00`.
+fn time(ms: u64) -> String {
+    let seconds = ms / 1000;
+    match (seconds / 3600, seconds / 60 % 60, seconds % 60) {
+        (0, 0, seconds) => format!("{seconds} s"),
+        (0, minutes, seconds) => format!("{minutes}:{seconds:02}"),
+        (hours, minutes, seconds) => format!("{hours}:{minutes:02}:{seconds:02}"),
+    }
+}

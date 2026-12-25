@@ -3,11 +3,13 @@
 
 mod activity;
 mod agent_page;
+mod agents;
 mod builds;
 mod drawer;
 mod finding;
 mod notes;
 mod pipes;
+mod private;
 mod programs;
 mod scheduled;
 mod system_apps;

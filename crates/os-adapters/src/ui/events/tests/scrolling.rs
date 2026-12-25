@@ -1,6 +1,7 @@
 //! Who decides what a scrolling widget shows when its content changes.
 
 use super::*;
+use crate::ui::layout::Parts;
 
 /// A window with `lines` lines of output.
 fn output(lines: usize, follow: bool) -> UiNode {
@@ -26,6 +27,40 @@ impl Person {
         self.moves(x, y);
         self.does(Input::Wheel { dy });
     }
+}
+
+fn steps(count: usize) -> UiNode {
+    let items: Vec<_> =
+        (0..count).map(|i| json!({ "stage": "done", "label": format!("step {i}") })).collect();
+    window(
+        "log",
+        [40, 40, 240, 160],
+        json!([
+            { "type": "steps", "id": "output", "items": items, "follow": true, "selected_index": 0 }
+        ]),
+    )
+}
+
+#[test]
+fn steps_show_the_last_one_until_the_person_scrolls_up() {
+    let mut person = person(vec![steps(1)]);
+    let sees = |person: &mut Person, count: usize| {
+        person.desktop.windows = vec![steps(count)];
+        let rows = person.look_at(&key("log", "output"), |placed| {
+            let Parts::Rows(part) = &placed.parts else { panic!("no rows") };
+            part.rows.clone()
+        });
+        assert!(rows.len() < 20, "only what shows is placed");
+        rows.iter().any(|(index, _)| index + 1 == count)
+    };
+    assert!(sees(&mut person, 1000));
+    person.turns_wheel(-200);
+    assert!(!sees(&mut person, 1010));
+    person.turns_wheel(99_999);
+    assert!(sees(&mut person, 1020));
+    let (x, y) = person.middle_of("log", "output");
+    person.clicks_at(x, y);
+    assert!(sees(&mut person, 1030), "a click on a step does not stop it");
 }
 
 #[test]

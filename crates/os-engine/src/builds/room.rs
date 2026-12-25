@@ -3,12 +3,12 @@
 
 use std::path::Path;
 
-use os_core::{Actor, Capability, Command, OsError};
+use os_core::{Actor, Capability, Command, Mode, OsError};
 use serde_json::json;
 
 use super::code::{Files, samples};
 use crate::effects::{Outcome, Workspace, files};
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Reach, Verdict, check};
 use crate::search;
 
 /// The most that one search finds, as on the desktop.
@@ -62,6 +62,11 @@ impl Room {
             capabilities,
             code_was_patched: true,
             overwrites: false,
+            // Only what is refused counts here.
+            mode: Mode::Ask,
+            has_foreign: false,
+            is_for_person: true,
+            reach: Reach::default(),
         });
         if let Verdict::Deny(reason) = verdict {
             return Err(OsError::Denied(reason));

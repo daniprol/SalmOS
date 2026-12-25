@@ -9,12 +9,13 @@ mod copies;
 pub(crate) mod files;
 mod picture;
 mod programs;
+mod reach;
 mod safe_write;
 mod shell;
 mod web;
 mod workspace;
 
-use os_core::{Actor, Capability, Change, ChangeKind, Command, Message, OsError, ToolResult};
+use os_core::{Actor, Capability, Change, ChangeKind, Command, Message, Mode, OsError, ToolResult};
 use serde_json::{Value, json};
 
 use crate::builds::staging::BUILD_READ;
@@ -70,6 +71,19 @@ impl Request {
         }
     }
 
+    /// Whether the person did it, or an original app goes on with what the person did. The result of
+    /// a command comes from the OS, whoever wanted it, so this looks at who began. `None` when the OS
+    /// itself did, for example because a file changed.
+    pub fn is_for_person(&self) -> Option<bool> {
+        let began = match (&self.actor, &self.step) {
+            _ if self.code_was_patched => return Some(false),
+            (Actor::System, Some(step)) => &step.actor,
+            (Actor::System, None) => return None,
+            (actor, _) => actor,
+        };
+        Some(*began == Actor::Human)
+    }
+
     /// Whether the event with this number led to it, directly or through results.
     pub fn belongs_to(&self, seq: u64) -> bool {
         self.step.as_ref().is_some_and(|step| step.seq == seq)
@@ -90,13 +104,14 @@ pub struct Outcome {
 
 impl Runtime {
     /// The gate: runs the request, puts it before a person, or refuses it.
-    pub(crate) fn submit(&mut self, request: Request, capabilities: &[Capability]) {
+    pub(crate) fn submit(&mut self, mut request: Request, capabilities: &[Capability]) {
         // The agent's own tools have a ticket. All others are commands of the window's app.
         if request.ticket.is_none() && self.is_trial(&request.window_id) {
             return self.run_in_trial(request, capabilities);
         }
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
+        let reach = self.workspace.reach(&request.command);
         let verdict = check(&Attempt {
             actor: &request.actor,
             window_id: &request.window_id,
@@ -104,13 +119,23 @@ impl Runtime {
             capabilities,
             code_was_patched: request.code_was_patched,
             overwrites,
+            mode: Mode::Ask,
+            has_foreign: !self.foreign_for_agent(&request).is_empty(),
+            is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
+            reach,
         });
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
             Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
                 self.finish(request, Err(in_the_past()));
             }
-            Verdict::Allow => self.execute(request),
+            Verdict::Allow => {
+                // Undo needs copies of the files that a command changes, unless the person wrote it.
+                if let Command::RunShell { ask_first, .. } = &mut request.command {
+                    *ask_first |= request.actor != Actor::Human && !reach.only_reads;
+                }
+                self.execute(request);
+            }
             Verdict::Ask if self.use_grant(&request) => {
                 self.execute(Request { code_was_patched: false, ..request });
             }
@@ -220,6 +245,7 @@ impl Runtime {
                 self.check_target(&target, &msg_type)?;
                 let message = Message::new(request.acting_as(), target, msg_type, payload);
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                self.mark_target(request, &message.window_id, &message.payload);
                 self.enqueue(message, if from_timer { Origin::Timer } else { Origin::Action });
             }
             Command::Schedule { delay_ms, msg_type, payload } => {
@@ -231,6 +257,7 @@ impl Runtime {
                 let due_ms = (self.clock)().saturating_add(delay_ms);
                 let message =
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
+                self.mark_target(request, window_id, &message.payload);
                 self.store.add_timer(due_ms, &message)?;
             }
             Command::AskAgent { prompt, input } => {
@@ -268,6 +295,7 @@ impl Runtime {
         self.version += 1;
         let result = result.and_then(|mut outcome| {
             if let Some(change) = outcome.change.take() {
+                self.mark_changed_files(&request, &change);
                 self.record_file_change(&request, change)?;
             }
             // No window shows what the agent's commands print, so the person finds it in History.
@@ -279,6 +307,8 @@ impl Runtime {
         });
         match result {
             Ok(outcome) => {
+                self.mark_reader(&request, &outcome.payload);
+                self.remember_private(&request);
                 match request.ticket {
                     Some(ticket) => {
                         self.results.push_back((ticket, ToolResult::ok(outcome.payload)));

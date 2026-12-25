@@ -292,11 +292,17 @@ impl Runtime {
                     Some(source) => (self.from_source)(app_id, source)?,
                     None => self.registry.open(app_id)?,
                 };
-                self.open_window(app_id, app, source)
+                let is_saved = source.is_some();
+                let id = self.open_window(app_id, app, source);
+                if is_saved {
+                    self.mark_opened(app_id, &id);
+                }
+                id
             }
         };
         if let Some((msg_type, payload)) = first_message {
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
+            self.mark_written(&first);
             self.enqueue(first, Origin::Action);
         }
         Ok(())

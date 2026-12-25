@@ -123,7 +123,10 @@ impl Controller {
             Hit::Item { key, index } => {
                 self.view.focus = Some(key.clone());
                 let node = find::node(scene.desktop, &key);
-                let can_open = matches!(node, Some(UiNode::List { .. } | UiNode::Table { .. }));
+                let can_open = matches!(
+                    node,
+                    Some(UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. })
+                );
                 let interaction = if is_double && can_open {
                     Interaction::Open(index)
                 } else {

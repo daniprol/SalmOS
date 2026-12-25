@@ -1,0 +1,138 @@
+//! Agents: what the agents and their helpers do and did, with every step. Each one can be stopped,
+//! paused and undone here.
+//!
+//! The OS gives this app the long inputs and outputs of the steps, and only while its window shows.
+
+#[cfg(test)]
+mod tests;
+mod view;
+
+use os_core::{
+    App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work,
+};
+use serde_json::{Value, json};
+
+use super::widgets::send;
+use super::{AGENTS_ID, HISTORY_ID, patches_only};
+use crate::lua::LuaHooks;
+
+#[derive(Default)]
+pub struct Agents {
+    /// The id of the run that the person chose. Without one it is the newest.
+    picked: Option<String>,
+    /// The step whose details show.
+    step: Option<usize>,
+    runs: Vec<Run>,
+    work: Work,
+    has_agent: bool,
+    hooks: LuaHooks,
+}
+
+impl App for Agents {
+    fn id(&self) -> &str {
+        AGENTS_ID
+    }
+
+    fn title(&self) -> &str {
+        "Agents"
+    }
+
+    /// Without the steps, which an agent would only read about itself.
+    fn state_json(&self) -> Value {
+        let run =
+            |run: &Run| json!({ "id": run.id, "request": run.request, "outcome": run.outcome });
+        let runs: Vec<Value> = self.runs.iter().map(run).collect();
+        json!({ "picked": self.picked, "step": self.step, "runs": runs })
+    }
+
+    fn available_messages(&self) -> Vec<String> {
+        self.hooks.messages(&["changes", "pause", "run", "step", "stop", "undo"], &self.view())
+    }
+
+    fn update(&mut self, msg: Message) -> Vec<Command> {
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        let id = self.shown().map(|run| run.id.clone());
+        let to_run = |name: &str| id.map(|id| send(name, json!({ "arg": id, "id": id })));
+        let command = match msg.msg_type.as_str() {
+            "run" => {
+                let lines = self.lines();
+                let run = msg.index("index").and_then(|index| lines.get(index));
+                (self.picked, self.step) = (run.map(|(run, _)| run.id.clone()), None);
+                None
+            }
+            // A second click on a step puts its details away.
+            "step" => {
+                let step = msg.index("index");
+                self.step = step.filter(|_| step != self.step);
+                None
+            }
+            "stop" => to_run("os.cancel"),
+            "undo" => to_run("os.undo_run"),
+            "pause" if self.is_paused() => to_run("os.resume_agent"),
+            "pause" => to_run("os.pause_agent"),
+            "changes" => self.shown().and_then(|run| run.changed).map(|(from, to)| {
+                let show = json!({ "msg_type": "show", "payload": { "from": from, "to": to } });
+                let open = json!({ "app": HISTORY_ID, "message": show, "reuse": true });
+                send("os.open", open)
+            }),
+            _ => None,
+        };
+        command.into_iter().collect()
+    }
+
+    fn view(&self) -> UiNode {
+        self.hooks.view(&self.state_json(), self.default_view())
+    }
+
+    fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
+        self.hooks.apply(lua_code, &self.state_json(), &self.default_view())
+    }
+
+    fn snapshot(&self) -> AppState {
+        patches_only(&self.hooks)
+    }
+
+    fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        self.hooks.restore(&state.patches)
+    }
+
+    fn capabilities(&self) -> Vec<Capability> {
+        vec![Capability::Desktop]
+    }
+
+    fn observe(&mut self, system: &SystemInfo) {
+        self.runs.clone_from(&system.runs);
+        self.work = system.work.clone();
+        self.has_agent = system.agent.is_some();
+    }
+}
+
+impl Agents {
+    /// The run at the right side of the window.
+    fn shown(&self) -> Option<&Run> {
+        let picked = self.runs.iter().find(|run| Some(&run.id) == self.picked.as_ref());
+        picked.or_else(|| self.lines().first().map(|(run, _)| *run))
+    }
+
+    /// The newest request first, and the helpers of each below it in the order in which they began.
+    /// The number is how deep a run is.
+    fn lines(&self) -> Vec<(&Run, u8)> {
+        let known = |id: &String| self.runs.iter().any(|run| run.id == *id);
+        let requests = self.runs.iter().rev().filter(|run| !run.parent.as_ref().is_some_and(known));
+        let with_helpers = requests.flat_map(|request| {
+            let helpers = self.helpers(&request.id).map(|helper| (helper, 1));
+            std::iter::once((request, 0)).chain(helpers)
+        });
+        with_helpers.collect()
+    }
+
+    fn helpers<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Run> {
+        self.runs.iter().filter(move |run| run.parent.as_deref() == Some(id))
+    }
+
+    fn is_paused(&self) -> bool {
+        self.work.paused.is_some() || self.shown().is_some_and(|run| run.paused)
+    }
+}

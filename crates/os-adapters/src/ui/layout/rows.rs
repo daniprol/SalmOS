@@ -112,6 +112,7 @@ fn count(node: &UiNode) -> i32 {
     match node {
         UiNode::Table { rows, .. } => rows.len() as i32,
         UiNode::List { items, .. } => items.len() as i32,
+        UiNode::Steps { items, .. } => items.len() as i32,
         _ => 0,
     }
 }

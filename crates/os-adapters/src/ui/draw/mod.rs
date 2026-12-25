@@ -16,6 +16,7 @@ mod inputs;
 mod overlay;
 mod photo;
 mod rows;
+mod steps;
 mod terminal;
 mod window;
 mod words;
@@ -278,6 +279,9 @@ impl Painter<'_> {
                 self.list(placed, part, items, icons, *selected_index);
             }
             (UiNode::Table { .. }, Parts::Rows(part)) => self.table(placed, part),
+            (UiNode::Steps { items, selected_index, .. }, Parts::Rows(part)) => {
+                self.steps(placed, part, items, *selected_index);
+            }
             (UiNode::Terminal { .. }, Parts::Terminal(part)) => self.terminal(placed, part),
             _ => {}
         }

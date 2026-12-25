@@ -1,0 +1,131 @@
+//! Which files a command is about, for the rules in [`crate::permissions`]. This looks at the disk,
+//! because a link can give a private file a harmless name.
+
+use os_core::Command;
+
+use super::Request;
+use super::workspace::Workspace;
+use crate::permissions::Reach;
+use crate::permissions::commands::{Place, only_reads};
+use crate::permissions::paths::{is_hidden, is_private, names_private};
+use crate::runtime::Runtime;
+
+impl Workspace {
+    pub fn reach(&self, command: &Command) -> Reach {
+        let paths: [&str; 2] = match command {
+            Command::RunShell { command, .. } => {
+                return Reach {
+                    is_private: names_private(command),
+                    is_hidden: false,
+                    only_reads: only_reads(command, cfg!(unix), |path| self.place(path)),
+                };
+            }
+            Command::ListDir { path }
+            | Command::ReadFile { path }
+            | Command::FindFiles { path, .. }
+            | Command::OpenPicture { path, .. }
+            | Command::WriteFile { path, .. }
+            | Command::DeletePath { path } => [path, ""],
+            Command::RenamePath { path, new_path } => [path, new_path],
+            _ => return Reach::default(),
+        };
+        let real = paths.map(|path| self.real(path).unwrap_or_default());
+        let mut all = paths.into_iter().chain(real.iter().map(String::as_str));
+        Reach {
+            is_private: all.clone().any(is_private),
+            is_hidden: all.any(is_hidden),
+            only_reads: false,
+        }
+    }
+
+    /// What a word of a shell command leads to. What is outside of the workspace, private or in the
+    /// trash is out of reach.
+    fn place(&self, path: &str) -> Place {
+        let path = self.from_root(path);
+        match self.real(path) {
+            Some(real) if !is_private(path) && !is_private(&real) => {
+                match self.root().join(real).is_dir() {
+                    true => Place::Folder,
+                    false => Place::File,
+                }
+            }
+            _ => Place::OutOfReach,
+        }
+    }
+}
+
+impl Runtime {
+    /// Whether an app may do by itself what nobody asked for just now, such as reading its file again
+    /// after a change. The agent could have put the name of a private file into the app before, so for
+    /// those it has to be a file that the person opened in this window.
+    pub(super) fn is_known(&self, request: &Request) -> bool {
+        let path = private_read(&self.workspace, &request.command);
+        path.is_none_or(|path| {
+            self.opened_private.contains(&(request.window_id.clone(), path.to_string()))
+        })
+    }
+
+    pub(super) fn remember_private(&mut self, request: &Request) {
+        if request.ticket.is_none()
+            && let Some(path) = private_read(&self.workspace, &request.command)
+        {
+            self.opened_private.insert((request.window_id.clone(), path.into()));
+        }
+    }
+}
+
+/// The path of a private file or folder that a command reads.
+fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a str> {
+    match command {
+        Command::ListDir { path }
+        | Command::ReadFile { path }
+        | Command::OpenPicture { path, .. }
+        | Command::FindFiles { path, .. } => {
+            workspace.reach(command).is_private.then_some(path.as_str())
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    use os_core::ShellMode;
+    use tempfile::TempDir;
+
+    use super::*;
+
+    #[test]
+    fn a_link_does_not_make_a_private_file_harmless() {
+        let folder = TempDir::new().unwrap();
+        let workspace = Workspace::open(folder.path()).unwrap();
+        fs::write(folder.path().join(".env"), "KEY=1").unwrap();
+        fs::write(folder.path().join("a.txt"), "a").unwrap();
+        symlink(".env", folder.path().join("b.txt")).unwrap();
+        symlink("/etc", folder.path().join("c")).unwrap();
+        let read = |path: &str| workspace.reach(&Command::ReadFile { path: path.into() });
+        assert_eq!(read("a.txt"), Reach::default());
+        assert!(read("b.txt").is_private && read(".env").is_private);
+        let shell = |command: &str| {
+            let (command, mode) = (command.into(), ShellMode::Quick);
+            workspace.reach(&Command::RunShell { command, ask_first: false, mode })
+        };
+        assert!(shell("cat a.txt").only_reads && shell("ls").only_reads);
+        let full = format!("cat {}/a.txt", workspace.root().display());
+        assert!(shell(&full).only_reads);
+        for command in ["cat b.txt", "cat c/passwd", "ls c", "cd c && cat passwd", "ls .trash"] {
+            assert!(!shell(command).only_reads, "{command}");
+        }
+        assert!(shell("cp .env a.txt").is_private);
+    }
+
+    #[test]
+    fn both_names_of_a_file_count() {
+        let folder = TempDir::new().unwrap();
+        let workspace = Workspace::open(folder.path()).unwrap();
+        let (path, new_path) = ("a".into(), ".git/hooks/pre-commit".into());
+        assert!(workspace.reach(&Command::RenamePath { path, new_path }).is_hidden);
+    }
+}

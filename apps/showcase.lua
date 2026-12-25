@@ -20,6 +20,7 @@ function init()
     fruit = 1,
     row = 2,
     file = 1,
+    step = 2,
     task = true,
     line = "",
   }
@@ -44,6 +45,7 @@ function update(m, msg)
   elseif msg.type == "fruit" then m.fruit = msg.index
   elseif msg.type == "row" then m.row = msg.index
   elseif msg.type == "file" then m.file = msg.index
+  elseif msg.type == "step" then m.step = msg.index
   elseif msg.type == "task" then m.task = msg.checked
   elseif msg.type == "line" and msg.value then m.line = msg.submit and "" or msg.value
   elseif msg.type == "dialog" then m.asking = true
@@ -61,13 +63,14 @@ function describe(msg)
   return text
 end
 
-tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures", "Charts", "Changes" }
+tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures", "Charts", "Changes",
+  "Steps" }
 
 function view(m)
   if m.asking then return dialog() end
   local pages = {
     buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
-    charts_page, changes_page,
+    charts_page, changes_page, steps_page,
   }
   return Window("Showcase", {
     w = 600, h = 530,
@@ -207,6 +210,21 @@ function changes_page()
     Text("What a text was and what it becomes", "strong"),
     Scroll { id = "changes", Diff { lines = lines } },
   }
+end
+
+-- What an agent does. A line with a `depth` is below the one before it.
+function steps_page(m)
+  local items = {
+    { stage = "done", label = "Read notes/recipes.txt", detail = "2 s" },
+    { stage = "working", label = "Make the app Recipes", detail = "1:24" },
+    { stage = "done", label = "Draw the list", detail = "240 lines", depth = 1 },
+    { stage = "asking", label = "Read the folder Pictures", depth = 1 },
+    { stage = "failed", label = "Test the search", detail = "8 s", depth = 1 },
+    { stage = "paused", label = "Write the help", depth = 1 },
+    { stage = "stopped", label = "Look for more recipes" },
+    { stage = "waiting", label = "Install it" },
+  }
+  return Steps { id = "step", items = items, selected_index = m.step }
 end
 
 function terminal_page(m)
