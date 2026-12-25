@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use os_core::{ButtonKind, Desktop, Interaction, Message, Renderer, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, Interaction, Message, Renderer, TextStyle, UiNode, WindowInfo};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
 use serde_json::{Value, json};
 
@@ -15,7 +15,7 @@ Look
   tree                               all widgets as an outline, with their ids
   ascii                              the screen drawn with characters
   json                               the whole desktop as JSON
-  windows                            the visible windows, back to front
+  windows                            the open windows, back to front
   state <window>                     the model of an app
   events                             the latest events
   screenshot <file.png> [scale]      a picture of the screen
@@ -54,7 +54,7 @@ impl Headless {
             "tree" => Ok(self.look()?.tree()),
             "ascii" => Ok(self.look()?.ascii()),
             "json" => self.look()?.json().map_err(text),
-            "windows" => Ok(windows(&self.runtime.desktop())),
+            "windows" => Ok(self.windows()),
             "state" => {
                 let app = self.runtime.app(rest).ok_or(format!("no window called `{rest}`"))?;
                 serde_json::to_string_pretty(&app.state_json()).map_err(text)
@@ -206,6 +206,22 @@ impl Headless {
         self.outcome(&[])
     }
 
+    /// The ones that are not on the desktop are minimized.
+    fn windows(&mut self) -> String {
+        let desktop = self.runtime.desktop();
+        let lines = self.runtime.system_info().windows.into_iter().map(|window| {
+            let WindowInfo { id, title, focused, .. } = window;
+            let place = match desktop.windows.iter().find(|shown| shown.id() == Some(&id)) {
+                Some(UiNode::Window { title, x, y, w, h, .. }) => {
+                    format!("\"{title}\" at {x},{y} size {w}x{h}")
+                }
+                _ => format!("\"{title}\" minimized"),
+            };
+            format!("{id} {place}{}\n", if focused { " focused" } else { "" })
+        });
+        lines.collect()
+    }
+
     fn events(&self) -> String {
         let lines = self.runtime.events().map(|event| {
             let Message { actor, window_id, msg_type, payload } = &event.message;
@@ -252,15 +268,6 @@ fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
     };
     let index = number.parse().map_err(|_| format!("`{number}` is not the number of an entry"))?;
     if index < length { Ok(index) } else { Err(format!("there are only {length} entries")) }
-}
-
-fn windows(desktop: &Desktop) -> String {
-    let lines = desktop.windows.iter().map(|window| {
-        let UiNode::Window { id, title, x, y, w, h, .. } = window else { return String::new() };
-        let focused = if desktop.focused.as_ref() == Some(id) { " focused" } else { "" };
-        format!("{id} \"{title}\" at {x},{y} size {w}x{h}{focused}\n")
-    });
-    lines.collect()
 }
 
 /// The errors on all windows that the OS put there: they come with a `[Fix]` button.

@@ -140,6 +140,29 @@ fn a_restart_brings_back_windows_theme_text_and_undo() {
 }
 
 #[test]
+fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
+    let computer = Computer::new();
+    computer.run_ok(
+        &[],
+        &[
+            "type notes body something to redo",
+            "undo",
+            "open files",
+            "double-click files pick 0",
+            "open terminal",
+            "submit terminal line cd notes",
+            "submit terminal line echo $((6 * 7))",
+            "send notes os.minimize",
+        ],
+    );
+    let screen = computer.run_ok(&[], &["windows", "tree", "redo", "state notes"]);
+    assert!(screen.starts_with("notes \"Notes\" minimized\n"), "{screen}");
+    assert!(screen.contains("Files: notes") && screen.contains("Welcome.txt"), "{screen}");
+    assert!(screen.contains("workspace/notes") && screen.contains("$((6 * 7))\\n42"), "{screen}");
+    assert!(screen.contains("something to redo"), "a start is not a change");
+}
+
+#[test]
 fn the_demo_brain_patches_a_live_app_and_undo_takes_it_back() {
     let computer = Computer::new();
     let brain = ["--brain", "mock"];

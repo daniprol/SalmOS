@@ -102,7 +102,11 @@ impl App for FileManager {
         patches_only(&self.hooks)
     }
 
+    /// A new start brings back the folder. The rest follows from `files_changed`.
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        if let Some(folder) = state.model["folder"].as_str() {
+            self.model.folder = folder.into();
+        }
         self.hooks.restore(&state.patches)
     }
 

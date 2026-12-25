@@ -46,7 +46,8 @@ impl Runtime {
             unzoomed: window.unzoomed,
             minimized: window.minimized,
             error: window.error.clone(),
-            state: window.app.snapshot(),
+            // System apps keep their model out of the history, but the next start needs it.
+            state: AppState { model: window.app.state_json(), ..window.app.snapshot() },
         });
         let session = Session {
             theme: self.theme.clone(),

@@ -37,5 +37,5 @@ could redo it.
 ## After a restart
 
 Windows, models, patches and the history are saved after every message, in one SQLite file. The next
-start continues there. If the agent was working when SalmOS stopped, it does not simply go on: the
+start continues there, also with the folder that Files showed and the last lines of Terminal. If the agent was working when SalmOS stopped, it does not simply go on: the
 window tells you that the work was interrupted, and you decide.

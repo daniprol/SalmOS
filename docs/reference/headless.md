@@ -20,7 +20,7 @@ every time.
 | `tree` | All widgets as an outline, with their ids |
 | `ascii` | The screen, drawn with characters |
 | `json` | The whole desktop as JSON |
-| `windows` | The visible windows, back to front |
+| `windows` | The open windows, back to front, also the minimized ones |
 | `state <window>` | The model of an app |
 | `events` | The latest events |
 | `screenshot <file.png> [scale]` | A picture of the screen |

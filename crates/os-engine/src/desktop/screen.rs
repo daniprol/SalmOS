@@ -47,8 +47,8 @@ impl Runtime {
         }
     }
 
-    /// What system apps can see.
-    pub(crate) fn system_info(&self) -> SystemInfo {
+    /// What system apps can see, also the windows that are minimized.
+    pub fn system_info(&self) -> SystemInfo {
         let front = self.windows.front().map(|window| &window.id);
         let windows = self.windows.iter().map(|window| WindowInfo {
             id: window.id.clone(),
