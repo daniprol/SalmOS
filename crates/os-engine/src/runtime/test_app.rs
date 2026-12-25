@@ -201,6 +201,7 @@ impl TestDesk {
         let os = Runtime::new(RuntimeConfig {
             store,
             workspace: folder.path().join("home"),
+            drawer: folder.path().join("drawer"),
             registry,
             // JSON makes a TestApp, everything else is Lua.
             from_source: |id, source| {

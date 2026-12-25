@@ -81,6 +81,8 @@ pub struct SystemInfo {
     /// `(id, name)` of every theme that can be chosen.
     pub themes: Vec<(String, String)>,
     pub apps: Vec<AppInfo>,
+    /// The apps in the drawer.
+    pub saved_apps: Vec<SavedApp>,
     pub windows: Vec<WindowInfo>,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,
@@ -122,6 +124,14 @@ pub struct AppInfo {
     pub icon: IconName,
 }
 
+/// An app that an agent made and that the person kept.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedApp {
+    pub info: AppInfo,
+    pub tags: Vec<String>,
+    pub capabilities: Vec<Capability>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WindowInfo {
     pub id: String,
@@ -129,4 +139,6 @@ pub struct WindowInfo {
     pub icon: IconName,
     pub focused: bool,
     pub minimized: bool,
+    /// An agent made the app, and the drawer doesn't have it like this.
+    pub unsaved: bool,
 }

@@ -20,6 +20,8 @@ thiserror = "2"
 
 # os-engine
 mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
+ignore = "0.4"
+nucleo-matcher = "0.3"
 pty-process = "0.5"
 vt100 = "0.18"
 similar = "3"
@@ -41,6 +43,7 @@ ureq = { version = "3", features = ["json", "platform-verifier"] }
 keyring = "4.2"
 png = "0.18"
 base64 = "0.23"
+notify = "9"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 hayro = "0.10"
 rustix = { version = "1", features = ["fs", "process"] }

@@ -8,7 +8,7 @@ const WHAT_IT_IS: &str = "A desktop where every window is live data. You see wid
                           agents read and use the same ones. Press Ctrl+K and tell the agent \
                           what to change, in any window.";
 const KEYS: [(&str, &str); 6] = [
-    ("Ctrl+K", "Ask the agent"),
+    ("Ctrl+K", "Find something, or ask the agent"),
     ("Tab", "Accept a suggestion"),
     ("Ctrl+Z", "Undo anything"),
     ("Ctrl+Shift+Z", "Redo"),

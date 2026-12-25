@@ -94,6 +94,9 @@ impl Runtime {
                 self.change_theme_back(&from, to);
                 Ok(())
             }
+            ChangeKind::DrawerChanged { app, before, after } => {
+                self.drawer.put(&app, if back { before } else { after }.as_deref())
+            }
             file_change => self.workspace.apply(&file_change, back),
         }
     }

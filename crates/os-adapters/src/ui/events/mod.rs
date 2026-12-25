@@ -22,11 +22,13 @@
 //! - [`terminal`]: what only a terminal does.
 //! - [`program`]: keys for a program that runs in a terminal.
 //! - [`asking`]: the agent box.
+//! - [`finding`]: the results of a search in the agent box.
 //! - [`text`]: the text editing itself.
 //! - [`follow`]: keeps up with a desktop that changes under our hands.
 
 mod asking;
 mod find;
+mod finding;
 mod focus;
 mod follow;
 mod keys;
@@ -53,6 +55,7 @@ use serde_json::Value;
 use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use asking::Conversation;
+use finding::Finder;
 use follow::{Dropped, Question};
 use mouse::{Click, Press};
 use sliding::Slid;
@@ -145,6 +148,7 @@ pub struct Controller {
     /// positions are kept.
     minimized: HashMap<String, u64>,
     talk: Conversation,
+    finder: Finder,
     /// The draft that undo took out of the agent box.
     cleared_draft: Option<String>,
     /// Shared by all inputs of this screen. A window keeps it the same as the clipboard of the

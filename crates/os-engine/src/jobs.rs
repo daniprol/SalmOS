@@ -11,6 +11,7 @@ use std::time::Duration;
 use os_core::{BouncerDecision, OsError, ToolCall, Usage};
 
 use crate::effects::{Latest, Outcome, Request};
+use crate::search::files::{FileHit, FileName};
 
 /// What a job hands to the runtime when it has finished.
 pub enum JobResult {
@@ -31,6 +32,10 @@ pub enum JobResult {
     Checked { agent: u64, result: Result<(), OsError> },
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
+    /// Everything in the workspace that a search can find.
+    Files(Vec<FileName>),
+    /// The texts that the search with this number found.
+    Lines { number: u64, lines: Vec<FileHit> },
 }
 
 /// Called on the thread of a job when its result is ready.

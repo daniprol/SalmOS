@@ -23,6 +23,10 @@ pub const WINDOW: &str = "box.window";
 pub const WIDGET: &str = "box.widget";
 pub const POINT: &str = "box.point";
 pub const SUGGESTION: &str = "box.suggestion";
+/// A result of the search, with its number, such as `box.found:0`. A click opens it.
+pub const FOUND: &str = "box.found";
+/// The row that asks the agent instead of opening a result.
+pub const ASK_ROW: &str = "box.ask_row";
 /// The text of the answer, for scrolling.
 pub const ANSWER: &str = "box.answer";
 
@@ -36,6 +40,10 @@ const MAX_NAME: usize = 24;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BoxContent {
     pub answer: Option<Answer>,
+    /// What the search found, and below it the row that asks the agent. Instead of an answer.
+    pub rows: Vec<UiNode>,
+    /// What Enter does, when there are rows to choose from: `Open` or `Ask`.
+    pub enter: &'static str,
     /// Such as `Working on Notes, 1 waiting`.
     pub work: Option<String>,
     /// The agent does nothing until it may go on.
@@ -83,6 +91,13 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         content.notice = Some(("Waiting for your answer".into(), None));
         return content;
     }
+    if !agent.connected && view.agent_box.can_search {
+        content.answer = None;
+        content.rows = found_rows(view, None);
+        content.enter = if view.agent_box.picked.is_some() { "Open" } else { "" };
+        content.hint = "Open an app, a window or a file".into();
+        return content;
+    }
     if !agent.connected {
         let setup = UiNode::button(SETUP, "How to connect one", ButtonKind::Normal);
         content.notice = Some(("No agent is connected.".into(), Some(setup)));
@@ -90,6 +105,15 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         return content;
     }
 
+    if !view.agent_box.found.is_empty() {
+        content.answer = None;
+        content.rows = found_rows(view, Some(format!("Ask “{}”", view.agent_box.draft.trim())));
+    }
+    content.enter = match view.agent_box.picked {
+        _ if view.agent_box.draft.trim().is_empty() => "",
+        Some(_) => "Open",
+        None => "Ask",
+    };
     let window = asked_about(desktop, view);
     let title = window.and_then(title_of);
     content.chips.push(match &title {
@@ -110,6 +134,29 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         UiNode::button(SUGGESTION, label, ButtonKind::Ghost)
     });
     content
+}
+
+/// The results, and last the row that asks the agent. Without one it leads to the explanation of how
+/// to connect one, and is a plain button.
+fn found_rows(view: &ViewState, ask: Option<String>) -> Vec<UiNode> {
+    let it = &view.agent_box;
+    let row = |id: String, label: &str, kind, icon, chosen| {
+        let mut row = UiNode::button(&id, label, kind);
+        if let UiNode::Button { icon: shown, active, .. } = &mut row {
+            (*shown, *active) = (Some(icon), chosen);
+        }
+        row
+    };
+    let found = it.found.iter().enumerate().map(|(index, found)| {
+        let id = format!("{FOUND}:{index}");
+        row(id, &found.title, ButtonKind::Normal, found.icon, it.picked == Some(index))
+    });
+    let asks = it.picked.is_none() && !it.found.is_empty();
+    let (ask, kind) = match &ask {
+        Some(ask) => (ask.as_str(), ButtonKind::Normal),
+        None => ("No agent is connected", ButtonKind::Plain),
+    };
+    found.chain([row(ASK_ROW.into(), ask, kind, IconName::Agent, asks)]).collect()
 }
 
 /// The label of the OS's suggestion on a window.

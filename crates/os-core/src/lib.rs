@@ -8,12 +8,13 @@
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
-//! 8. [`terminal`]: colors, the cursor, and how a shell command runs.
-//! 9. [`schedule`]: what the agent does at a certain time.
-//! 10. [`settings`]: what a person can set, and where keys go.
-//! 11. [`usage`]: what the language models cost.
-//! 12. [`activity`]: what the computer and the agent are busy with.
-//! 13. [`ports`]: the traits that connect the engine to the outside world.
+//! 8. [`found`]: what a search in the agent box finds.
+//! 9. [`terminal`]: colors, the cursor, and how a shell command runs.
+//! 10. [`schedule`]: what the agent does at a certain time.
+//! 11. [`settings`]: what a person can set, and where keys go.
+//! 12. [`usage`]: what the language models cost.
+//! 13. [`activity`]: what the computer and the agent are busy with.
+//! 14. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -21,6 +22,7 @@ pub mod app;
 pub mod diff;
 pub mod error;
 pub mod event;
+pub mod found;
 pub mod history;
 pub mod memory_store;
 pub mod page;
@@ -34,10 +36,11 @@ pub mod usage;
 
 pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
-pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SystemInfo, WindowInfo};
+pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
 pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
+pub use found::Found;
 pub use history::{Change, ChangeKind, JournalStep, Place, Rect, SavedWindow, Timer};
 pub use memory_store::InMemoryEventStore;
 pub use page::{Browsed, Browser, Page, PageAction, PagePart};

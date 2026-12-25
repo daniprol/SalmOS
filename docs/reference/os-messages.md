@@ -19,6 +19,20 @@ A message about one window goes to that window. For the others, use `desktop` as
 | `os.resize` | `w`, `h` | |
 | `os.theme` | `id` | Changes the theme of the desktop |
 
+## The app drawer
+
+Only the person at this computer can send these. In a window whose code an agent changed, SalmOS asks.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.save_app` | | Keeps the app of the window in the [app drawer](../apps/drawer.md), with all its patches |
+| `os.tag_app` | `app`, `tags` | `tags` is a text with commas, such as `time, kitchen` |
+| `os.export_app` | `app` | Writes the app to `apps/<app>.lua` in the workspace |
+| `os.import_app` | `name`, `source` | Keeps an app from its Lua code |
+| `os.remove_app` | `app` | Takes the app out of the drawer |
+
+`os.open` opens the apps of the drawer too.
+
 ## History
 
 | Message | Fields | |

@@ -3,6 +3,8 @@
 
 mod activity;
 mod agent_page;
+mod drawer;
+mod finding;
 mod notes;
 mod pipes;
 mod programs;
@@ -43,6 +45,7 @@ struct Desk {
     os: Runtime,
     now: Rc<Cell<u64>>,
     home: tempfile::TempDir,
+    _drawer: tempfile::TempDir,
 }
 
 /// Opens the OS on a workspace with these files.
@@ -51,7 +54,7 @@ fn desk(files: &[(&str, &str)]) -> Desk {
 }
 
 fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
-    let home = tempfile::tempdir().unwrap();
+    let (home, drawer) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     for (path, content) in files {
         let path = home.path().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -71,6 +74,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().into(),
+        drawer: drawer.path().into(),
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
@@ -84,7 +88,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         agents: None,
     })
     .unwrap();
-    Desk { os, now, home }
+    Desk { os, now, home, _drawer: drawer }
 }
 
 /// A file with the text `3` is a document with three pages, and every page is one pixel.

@@ -1,11 +1,13 @@
 //! This computer's desktop in a window, shared with others when `--server` is given.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 
 use os_adapters::net::People;
 use os_adapters::ui::Themes;
-use os_adapters::window::{Clipboard, DesktopWindow, UiEvent, WindowOptions};
-use os_core::{Desktop, Message, OsError};
+use os_adapters::window::{Clipboard, DesktopWindow, News, UiEvent, WindowOptions};
+use os_core::{Message, OsError};
 use os_engine::lua::wall_clock;
 use os_engine::runtime::Runtime;
 
@@ -24,10 +26,20 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let _lock = start::lock_data(options)?;
     let runtime = start::start_runtime(options, &themes, agent)?;
 
+    let files_changed = Arc::new(AtomicBool::new(false));
+    start::watch_files(options, files_changed.clone(), window.waker());
     let (size, all) = (start::DESKTOP_SIZE, themes.clone());
     let (clipboard, copied) = (window.clipboard(), None);
-    let mut computer =
-        Computer { runtime, themes: all, size, clipboard, copied, sharing, shown: None };
+    let mut computer = Computer {
+        runtime,
+        themes: all,
+        size,
+        clipboard,
+        copied,
+        sharing,
+        shown: None,
+        files_changed,
+    };
     computer.runtime.on_wake(window.waker());
     if let Some(sharing) = &computer.sharing {
         println!("{}", sharing.invitation());
@@ -58,15 +70,21 @@ struct Computer {
     sharing: Option<Sharing>,
     /// The version of the desktop that is on the screen, and the remote people there.
     shown: Option<(u64, People)>,
+    /// Another program changed something in the workspace.
+    files_changed: Arc<AtomicBool>,
 }
 
 impl Computer {
-    /// Makes one event happen. Returns the desktop when it changed.
-    fn step(&mut self, event: UiEvent) -> Result<Option<Desktop>, OsError> {
+    /// Makes one event happen. Returns what changed.
+    fn step(&mut self, event: UiEvent) -> Result<News, OsError> {
         match event {
             UiEvent::Resized { w, h } => self.size = (w, h),
             UiEvent::Message(message) => self.dispatch(message),
+            UiEvent::Search(words) => self.runtime.search(&words),
             UiEvent::Tick => {
+                if self.files_changed.swap(false, Ordering::Relaxed) {
+                    self.runtime.files_changed();
+                }
                 self.runtime.tick();
             }
         }
@@ -79,8 +97,9 @@ impl Computer {
         }
         let people = self.sharing.as_ref().map(|it| it.people().clone()).unwrap_or_default();
         let now = Some((self.runtime.version(), people));
+        let found = self.runtime.new_found();
         if self.shown == now {
-            return Ok(None);
+            return Ok(News { desktop: None, found });
         }
         self.shown = now;
         let mut desktop = self.runtime.desktop();
@@ -88,7 +107,7 @@ impl Computer {
             sharing.publish(&desktop)?;
             show_people(&mut desktop, sharing.people());
         }
-        Ok(Some(desktop))
+        Ok(News { desktop: Some(desktop), found })
     }
 
     /// Follows the setting, and tells the OS what the person copied.

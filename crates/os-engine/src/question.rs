@@ -232,6 +232,16 @@ impl Question {
                 "os.resume_agent" => ("let the agent go on".into(), String::new()),
                 "os.stop" => ("stop the running command".into(), String::new()),
                 "os.setting" => ("change a setting".into(), payload.to_string()),
+                "os.save_app" => ("save an app in the drawer".into(), String::new()),
+                "os.import_app" => {
+                    let source = payload["source"].as_str().unwrap_or_default();
+                    ("put an app in the drawer".into(), source.into())
+                }
+                "os.tag_app" | "os.export_app" | "os.remove_app" => {
+                    let what = msg_type.trim_start_matches("os.").trim_end_matches("_app");
+                    let id = payload["app"].as_str().unwrap_or_default();
+                    (format!("{what} the app {id} in the drawer"), String::new())
+                }
                 "os.redo" => ("redo what was undone".into(), String::new()),
                 _ => ("go to another moment in the history".into(), String::new()),
             },
