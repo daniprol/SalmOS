@@ -151,16 +151,17 @@ pub(super) fn answers(
     let widths: Vec<i32> =
         buttons.iter().map(|button| natural_size(button, row.w, theme).w.min(row.w)).collect();
     let fits = widths.iter().sum::<i32>() + GAP * (widths.len() as i32 - 1) <= row.w;
-    let mut y = row.y;
-    if !fits && let (Some(long), Some(w)) = (buttons.pop(), widths.last()) {
-        parts.push((long, Rect::new(row.right() - w, y, *w, h)));
-        y += h + GAP;
-    }
+    let long = if fits { None } else { buttons.pop() };
+    let y = if long.is_some() { row.y + h + GAP } else { row.y };
     let mut right = row.right();
-    for (button, w) in buttons.into_iter().zip(widths) {
+    for (button, w) in buttons.into_iter().zip(&widths) {
         right -= w;
-        parts.push((button, Rect::new(right, y, w, h)));
+        parts.push((button, Rect::new(right, y, *w, h)));
         right -= GAP;
+    }
+    // The keyboard comes to it last too, because it allows the most.
+    if let (Some(long), Some(w)) = (long, widths.last()) {
+        parts.push((long, Rect::new(row.right() - w, row.y, *w, h)));
     }
     y + h
 }

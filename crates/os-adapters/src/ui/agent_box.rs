@@ -9,6 +9,7 @@ use os_core::{Outcome, Run};
 
 use super::at_work::{place_of, work_line};
 use super::card::{Card, covering, question, short};
+use super::mode::{mode, mode_button, mode_rows, warning};
 use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, ViewState};
 
@@ -63,11 +64,13 @@ pub struct BoxContent {
     pub enter: &'static str,
     /// Such as `Working on Notes, 1 waiting`, and how it goes.
     pub work: Option<(Stage, String)>,
-    /// A question of the agent.
+    /// A question of the agent, or the warning before YOLO.
     pub card: Option<Card>,
     /// Instead of everything below: why nothing can be asked now.
     pub notice: Option<(String, Option<UiNode>)>,
     pub chips: Vec<UiNode>,
+    /// The mode of the conversation, at the end of the chips.
+    pub mode: Option<UiNode>,
     pub hint: String,
     pub suggestion: Option<UiNode>,
 }
@@ -181,6 +184,18 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let pointed = pointed.filter(|(key, window)| window.id() == Some(&key.window));
     if let Some(widget) = pointed.and_then(|(key, window)| window.find(&key.widget)) {
         content.chips.push(chip(WIDGET, &name_of(widget), None));
+    }
+    let choosing = view.agent_box.choosing.as_ref();
+    if let Some(now) = mode(desktop, view) {
+        content.mode = Some(mode_button(now, choosing.is_some()));
+        match choosing {
+            Some(it) if it.is_warned => {
+                content.answer = None;
+                content.card = Some(warning(now, about));
+            }
+            Some(it) => content.rows = mode_rows(now, desktop, it),
+            None => {}
+        }
     }
     content.hint = match title {
         Some(title) => format!("Ask about {title}, or change it"),

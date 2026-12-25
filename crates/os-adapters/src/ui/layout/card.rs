@@ -18,6 +18,7 @@ pub const CARD_DIFF: &str = "box.diff";
 
 /// Between the content and the edges.
 const PAD: i32 = 12;
+const SENTENCE_GAP: i32 = 6;
 /// What is longer scrolls, so that the answers and the input are always there.
 const MAX_DETAIL_LINES: i32 = 5;
 const MAX_DIFF_H: i32 = 170;
@@ -39,7 +40,11 @@ pub(super) fn card_rows(rows: &mut Rows, card: &Card, inner: i32, theme: &Theme)
     }
     let title = (&card.title, TextStyle::Strong, title_w);
     let sentences = card.sentences.iter().map(|(text, style)| (text, *style, room));
+    let mut before = None;
     for (text, style, room) in std::iter::once(title).chain(sentences) {
+        if before.replace(style) == Some(TextStyle::Normal) && style == TextStyle::Normal {
+            y += SENTENCE_GAP;
+        }
         let lines = text_lines(theme, text, style, room).len() as i32;
         let h = lines * line_height(theme, style);
         parts.push((UiNode::text(text, style), Rect::new(left, y, room, h)));
@@ -73,7 +78,7 @@ pub(super) fn card_rows(rows: &mut Rows, card: &Card, inner: i32, theme: &Theme)
         y += PAD;
     }
 
-    rows.part.card = Some((Rect::new(0, top, inner, y - top), sign));
+    rows.part.card = Some((Rect::new(0, top, inner, y - top), sign, card.sign));
     let surface = Surface::Card;
     rows.widgets.extend(parts.into_iter().map(|(node, rect)| Row {
         node,

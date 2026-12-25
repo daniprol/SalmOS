@@ -70,7 +70,7 @@ fn new_app(id: &str) -> ToolCall {
 /// The desk where `first` waits for an answer while `second` does all of its work.
 fn interleaved() -> TestDesk {
     let first = vec![
-        vec![write("a.txt", "1"), shell("echo 1 > c.txt")],
+        vec![write("a.txt", "1"), writes("1\n", "c.txt")],
         vec![patch("pad", WORD_COUNT)],
         vec![reply("Done.")],
     ];
