@@ -4,6 +4,7 @@
 use os_core::{Actor, BuildState, Command, Message, OsError, Source, ToolCall};
 use serde_json::{Value, json};
 
+use super::agent::MAX_TURNS;
 use super::code::{Files, SAMPLES, in_parts};
 use crate::harness::AgentPrompt;
 use crate::origin::{add_all, asked_by};
@@ -163,6 +164,7 @@ impl Runtime {
                 input,
                 by_person: true,
                 foreign,
+                max_turns: Some(MAX_TURNS),
                 ..AgentPrompt::default()
             },
             false,

@@ -3,11 +3,12 @@
 //!
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
-use os_core::ui::{AgentStatus, Stage};
+use os_core::ui::Stage;
 use os_core::{ButtonKind, Desktop, IconName, UiNode};
-use os_core::{Outcome, Run, StepKind};
+use os_core::{Outcome, Run};
 
-use super::card::{Card, covering, is_waiting, question};
+use super::at_work::{place_of, work_line};
+use super::card::{Card, covering, question, short};
 use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, ViewState};
 
@@ -73,6 +74,8 @@ pub struct BoxContent {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answer {
+    /// The place and the request, when it is not from the conversation that goes on below it.
+    pub about: Option<String>,
     pub text: String,
     /// The agent still writes it.
     pub is_growing: bool,
@@ -96,12 +99,17 @@ pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiN
     desktop.windows.iter().find(|window| window.id() == Some(front))
 }
 
+/// The id of the conversation that the next request belongs to.
+pub fn conversation_id<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
+    asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP)
+}
+
 /// The requests about the same thing as the next one, oldest first.
 pub fn conversation<'d>(
     desktop: &'d Desktop,
     view: &ViewState,
 ) -> impl DoubleEndedIterator<Item = &'d Run> {
-    let about = asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP);
+    let about = conversation_id(desktop, view);
     let runs = desktop.agent.runs.iter();
     runs.filter(move |run| run.conversation == about && run.parent.is_none())
 }
@@ -118,11 +126,12 @@ pub fn shown<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d Run> {
 pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let agent = &desktop.agent;
     let is_grown = view.agent_box.is_grown;
+    let about = conversation_id(desktop, view);
     let mut content = BoxContent {
-        answer: shown(desktop, view).and_then(|run| answer(run, agent)),
+        answer: shown(desktop, view).and_then(|run| answer(run, desktop, about)),
         talk: if is_grown { talk(conversation(desktop, view)) } else { Vec::new() },
         can_grow: conversation(desktop, view).next().is_some(),
-        work: work_line(desktop),
+        work: work_line(desktop, about),
         ..BoxContent::default()
     };
     if covering(desktop).is_some() {
@@ -131,10 +140,12 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     }
     // While the person looks for something, there is only what they look for.
     if view.agent_box.found.is_empty() {
-        content.card = question(desktop);
-        content.answer.take_if(|_| content.card.is_some());
+        content.card = question(desktop, about);
     }
-    if content.answer.is_none() && content.card.is_none() && !is_grown {
+    // The question comes from a later request of the same conversation than the answer.
+    let is_asked_here = content.card.as_ref().is_some_and(|card| card.about == about);
+    content.answer.take_if(|answer| is_asked_here && answer.about.is_none());
+    if content.answer.is_none() && !is_asked_here && !is_grown {
         content.answer = conversation(desktop, view).find_map(growing_answer);
     }
     if !agent.connected && view.agent_box.can_search {
@@ -218,11 +229,18 @@ fn growing_answer(run: &Run) -> Option<Answer> {
     let is_growing = run.outcome == Outcome::Working && !run.reply.is_empty();
     let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
     let text = run.reply.trim_end().into();
-    is_growing.then(|| Answer { text, is_growing, failed: false, buttons: Vec::new(), save })
+    is_growing.then(|| Answer {
+        about: None,
+        text,
+        is_growing,
+        failed: false,
+        buttons: Vec::new(),
+        save,
+    })
 }
 
 /// `None` while the agent still works on it.
-fn answer(run: &Run, agent: &AgentStatus) -> Option<Answer> {
+fn answer(run: &Run, desktop: &Desktop, about: &str) -> Option<Answer> {
     let (text, failed) = match &run.outcome {
         Outcome::Waiting | Outcome::Working => return None,
         Outcome::Failed(problem) => (problem.clone(), true),
@@ -239,58 +257,15 @@ fn answer(run: &Run, agent: &AgentStatus) -> Option<Answer> {
     if run.can_undo {
         buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
     }
-    let has_helpers = agent.runs.iter().any(|it| it.parent.as_ref() == Some(&run.id));
+    let has_helpers = desktop.agent.runs.iter().any(|it| it.parent.as_ref() == Some(&run.id));
     if has_helpers || run.steps.len() > MANY_STEPS {
         buttons.push(UiNode::button(STEPS, "Steps", ButtonKind::Normal));
     }
     let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
-    Some(Answer { text: text.trim_end().into(), is_growing: false, failed, buttons, save })
-}
-
-/// The request that an agent works on now. Those that ask something have a card.
-pub fn working(desktop: &Desktop) -> Option<&Run> {
-    at_work(desktop).next()
-}
-
-fn at_work(desktop: &Desktop) -> impl Iterator<Item = &Run> {
-    desktop.agent.runs.iter().filter(|run| {
-        let is_working = run.outcome == Outcome::Working && !run.paused;
-        is_working && run.parent.is_none() && !is_waiting(run, desktop)
-    })
-}
-
-/// What the agent does now, and how much waits. `None` when it has nothing to do.
-fn work_line(desktop: &Desktop) -> Option<(Stage, String)> {
-    let agent = &desktop.agent;
-    let (stage, mut line) = match (&agent.paused, working(desktop)) {
-        (Some(reason), _) => (Stage::Paused, reason.clone()),
-        (None, Some(working)) => {
-            let line = match (working.steps.as_slice(), &working.window_title) {
-                // While it thinks, what it did before says more.
-                ([.., before, now], _) if now.kind == StepKind::Think => {
-                    format!("{}, thinking", before.label)
-                }
-                ([.., step], _) => step.label.clone(),
-                ([], title) if title.is_empty() => "Working".into(),
-                ([], title) => format!("Working on {title}"),
-            };
-            (Stage::Working, line)
-        }
-        (None, None) => return None,
-    };
-    let others = at_work(desktop).count().saturating_sub(1);
-    if stage == Stage::Working && others > 0 {
-        line += &format!(", {others} more at work");
-    }
-    let is_waiting = |it: &&Run| match agent.paused {
-        Some(_) => it.outcome.is_open(),
-        None => it.outcome == Outcome::Waiting,
-    };
-    let waiting = agent.runs.iter().filter(is_waiting).count();
-    if waiting > 0 {
-        line += &format!(", {waiting} waiting");
-    }
-    Some((stage, line))
+    let about = (run.conversation != about)
+        .then(|| format!("{}: “{}”", place_of(run, desktop), short(&run.request)));
+    let text = text.trim_end().into();
+    Some(Answer { about, text, is_growing: false, failed, buttons, save })
 }
 
 fn chip(id: &str, label: &str, icon: Option<IconName>) -> UiNode {

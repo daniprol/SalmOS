@@ -12,7 +12,7 @@ use super::look::is_left_out;
 use crate::runtime::Runtime;
 
 /// How often the model is asked for one request about a build. A usual request has 12 turns or so.
-pub(crate) const MAX_TURNS: usize = 80;
+pub(super) const MAX_TURNS: usize = 80;
 
 /// How a tool call for a build went.
 pub(crate) enum Answer {
@@ -43,6 +43,7 @@ impl Runtime {
                 self.finish_build(build, text)?;
                 Ok(Answer::Usual)
             }
+            ToolCall::Plan { .. } => Ok(Answer::Usual),
             _ => Err(
                 "you work on a build now, and not on the desktop of the person. Use `fs_ops` for \
                       the files of the app, `check_app` to run it, and `reply` at the end"

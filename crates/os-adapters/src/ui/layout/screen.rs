@@ -19,6 +19,7 @@ use super::tooltip::{Tooltip, tooltip_of};
 use super::window::{TRIAL_H, WindowPart, split_content};
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
+use crate::ui::at_work::worked_on;
 use crate::ui::card::covering;
 use crate::ui::rect::{Rect, px};
 use crate::ui::view_state::ViewState;
@@ -57,8 +58,8 @@ pub struct ScreenLayout<'a> {
     pub focused: Option<&'a str>,
     /// The window that a request would be about, while the person writes one.
     pub asked_about: Option<&'a str>,
-    /// The window that the agent works on.
-    pub worked_on: Option<&'a str>,
+    /// The windows that agents work on.
+    pub worked_on: Vec<&'a str>,
 }
 
 impl<'a> ScreenLayout<'a> {
@@ -119,7 +120,7 @@ pub fn layout_desktop<'a>(
         tooltip: None,
         focused: desktop.focused.as_deref(),
         asked_about: asked_about.and_then(UiNode::id),
-        worked_on: desktop.agent.working().map(|work| work.window_id.as_str()),
+        worked_on: worked_on(desktop),
     };
     if let Some(question) = question {
         layout.permission = permission(question, theme, view, screen);

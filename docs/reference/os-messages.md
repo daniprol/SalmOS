@@ -56,7 +56,8 @@ the desktop. A trial is not in the history, and it is over after a restart.
 | :-- | :-- | :-- |
 | `os.undo`, `os.redo` | | One step. Only a person, here or remote |
 | `os.travel` | `position` | The moment after that many changes. Only a person, here or remote |
-| `os.undo_run` | `arg`: the id of a request to the agent, or `conversation` | Takes back what the agent changed for it, or everything that the agents of a conversation changed since YOLO began there. Only a person, here or remote |
+| `os.undo_run` | `arg`: the id of a request to the agent | Takes back what the agent and its helpers changed for it. What others changed later stays. Only a person, here or remote |
+| `os.undo_run` | `conversation`: the id of a conversation, such as `desktop` or `notes` | Does the same for all requests of the conversation since YOLO began |
 
 ## Shell commands
 

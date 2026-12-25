@@ -53,7 +53,9 @@ pub fn split(code: &str) -> Files {
     for (path, text) in parts.filter_map(|part| part.split_once('\n')) {
         files.insert(path.into(), text.into());
     }
-    let is_whole = files.contains_key(MAIN) && one_file(&files) == code && files.keys().all(|path| check_path(path).is_ok());
+    let is_whole = files.contains_key(MAIN)
+        && one_file(&files) == code
+        && files.keys().all(|path| check_path(path).is_ok());
     if is_whole { files } else { Files::from([(MAIN.into(), code.into())]) }
 }
 

@@ -20,7 +20,7 @@ fn read(path: &str) -> ToolCall {
 }
 
 impl TestDesk {
-    fn set_mode(&mut self, id: &str, mode: &str) {
+    pub(super) fn set_mode(&mut self, id: &str, mode: &str) {
         let payload = json!({ "id": id, "mode": mode, "understood": true });
         self.person("desktop", "os.mode", payload);
     }

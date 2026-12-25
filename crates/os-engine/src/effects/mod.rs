@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
 use crate::harness::{AgentPrompt, brief, cut_middle};
+use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, Step, in_the_past};
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
@@ -30,6 +31,7 @@ use crate::question::refusal;
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 use crate::search::files as search_files;
 
+pub(crate) use copies::paths as changed_paths;
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
@@ -195,7 +197,9 @@ impl Runtime {
             }
             Command::ReadChanges { from, to, run } => {
                 let changes = self.history.part(*from..*to).iter();
-                let is_wanted = |change: &&Change| run.is_none() || change.run == *run;
+                let family = run.as_ref().map(|run| self.harness.family(run));
+                let is_wanted =
+                    |change: &&Change| family.as_ref().is_none_or(|it| is_work_of(it, change));
                 let changes: Vec<Change> = changes.filter(is_wanted).cloned().collect();
                 let changes = self.without_private(&request, changes);
                 let lines = compare_changes(&changes, &self.workspace);

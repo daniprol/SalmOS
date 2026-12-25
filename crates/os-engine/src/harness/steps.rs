@@ -86,6 +86,13 @@ impl Runtime {
             ToolCall::CheckApp {} => {
                 Words::new(StepKind::Use, "Testing", "Tested", "the app".into())
             }
+            ToolCall::Plan { .. } => {
+                Words::new(StepKind::Plan, "Planning", "Made a plan", String::new())
+            }
+            ToolCall::StartAgents { agents } => {
+                let names: Vec<&str> = agents.iter().map(|helper| helper.name.trim()).collect();
+                Words::new(StepKind::Agents, "Working with", "Worked with", names.join(", "))
+            }
             ToolCall::Reply { .. } => {
                 Words::new(StepKind::Say, "Answering", "Answered", String::new())
             }

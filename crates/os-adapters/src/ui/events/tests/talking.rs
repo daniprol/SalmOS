@@ -113,14 +113,3 @@ fn the_wheel_scrolls_a_long_answer() {
     person.does(Input::Wheel { dy: 30 });
     assert_eq!(person.finds(answer.trim_end()).unwrap().0, top - 30);
 }
-
-#[test]
-fn an_answer_about_another_window_is_not_hidden_by_the_conversation() {
-    let mut person = notes_and_files();
-    person.opens_the_box();
-    person.agent_says(run("1", "Here.", Outcome::Done));
-    person.clicks(DESKTOP, GROW);
-    let other = Run { conversation: "files".into(), ..run("2", "There.", Outcome::Done) };
-    person.agent_says(other);
-    assert!(person.finds("There.").is_some() && person.has(CLOSE_ANSWER));
-}

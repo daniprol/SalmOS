@@ -5,6 +5,7 @@ use os_core::{JournalStep, ToolCall, ToolResult};
 use super::inspect::shorten_output;
 use super::task::Wait;
 use super::tools::Ran;
+use crate::builds::build_of;
 use crate::runtime::Runtime;
 
 /// The result of the calls after one that failed.
@@ -18,11 +19,13 @@ impl Runtime {
             return self.end_task(id, Some(error.to_string()));
         }
         self.show_call(id, &step.call);
-        match self.run_tool(id, &window_id, &step.call) {
+        let is_current = self.check_seen(id, &step.call);
+        match is_current.and_then(|()| self.run_tool(id, &window_id, &step.call)) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
             Err(problem) => self.finish_step(step, ToolResult::error(problem)),
             Ok(Ran::Later(ticket)) => self.wait_for(id, Wait::Result { ticket, step }),
             Ok(Ran::Followed) => self.wait_for(id, Wait::Followed(step)),
+            Ok(Ran::Helpers(ids)) => self.wait_for(id, Wait::Helpers { ids, step }),
         }
     }
 
@@ -46,7 +49,18 @@ impl Runtime {
     /// The brain still gets a result for each call.
     pub(super) fn finish_step(&mut self, step: JournalStep, mut result: ToolResult) {
         let (id, call) = (step.task_id.clone(), step.call.clone());
-        let read = self.foreign_from(&call, &mut result);
+        let run = self.harness.run(&id);
+        // Its files are not the person's, whatever their names are.
+        let is_of_build = run.is_some_and(|run| build_of(&run.window_id).is_some());
+        if !is_of_build {
+            self.note_seen(&step, &result);
+        }
+        let read = match call {
+            _ if is_of_build => Vec::new(),
+            // By now it has everything that its helpers have read.
+            ToolCall::StartAgents { .. } => self.harness.foreign_of(&id),
+            _ => self.foreign_from(&call, &mut result),
+        };
         if read.iter().any(|source| !self.harness.trusts(Some(&id), source)) {
             // The person agreed before the agent read this, and it may want something else now.
             self.forget_grants(&id);
