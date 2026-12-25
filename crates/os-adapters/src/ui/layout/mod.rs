@@ -3,7 +3,9 @@
 //! - [`size`]: how large a widget wants to be.
 //! - [`flow`]: words, links and other widgets that go on in the next line.
 //! - [`place`]: gives every widget its box.
-//! - [`window`]: the title bar and the content of a window.
+//! - [`flush`]: the same for windows from edge to edge.
+//! - [`window`], [`content`]: the title bar and the content of a window.
+//! - [`grid`]: cells of equal size.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
 //! - [`preview`]: the picture and the name of a theme.
@@ -12,8 +14,11 @@
 //! - [`screen`]: the whole desktop.
 
 mod agent_box;
+mod content;
 mod fit;
 pub mod flow;
+mod flush;
+mod grid;
 mod permission;
 mod place;
 pub mod popup;
@@ -76,6 +81,8 @@ pub enum Surface {
     MenuBar,
     /// Inside a `Scroll`.
     Field,
+    /// The ground of a window from edge to edge. Lists and pages on it have no box.
+    Page,
 }
 
 /// The boxes inside a widget that are drawn or clicked on their own.

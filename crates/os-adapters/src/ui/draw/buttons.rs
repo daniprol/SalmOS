@@ -4,7 +4,7 @@ use os_core::theme::{Bevel, Color, Glyph, Primary};
 use os_core::{ButtonKind, IconName, Theme, UiNode};
 
 use super::shapes::{field, is_flat, outlined, raised};
-use super::smooth::{self, focus_ring, hover_patch, state_color, tint};
+use super::smooth::{self, focus_ring, hover_patch, readable, state_color, tint};
 use super::{ink, is_focused, is_hovered, is_pressed};
 use crate::ui::canvas::Canvas;
 use crate::ui::canvas::color::Fill;
@@ -25,15 +25,22 @@ struct Look<'a> {
 }
 
 pub fn button(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed) {
-    let UiNode::Button { label, kind, disabled, icon, active, .. } = &*placed.node else { return };
+    let UiNode::Button { id, label, kind, disabled, icon, active, .. } = &*placed.node else {
+        return;
+    };
     let look = Look { label, kind: *kind, disabled: *disabled, icon: *icon, active: *active };
+    if look.kind == ButtonKind::Quiet && !view.is_near(placed.window, id) {
+        return;
+    }
     match (look.kind, look.icon) {
         (ButtonKind::Ghost, _) => ghost_button(canvas, theme, view, placed, label),
         (ButtonKind::Fix, _) => fix_button(canvas, theme, view, placed, label),
         (_, Some(icon)) if label.is_empty() => {
             tool_button(canvas, theme, view, placed, icon, &look);
         }
-        (ButtonKind::Plain, _) => plain_button(canvas, theme, view, placed, &look),
+        (ButtonKind::Plain | ButtonKind::Quiet, _) => {
+            plain_button(canvas, theme, view, placed, &look)
+        }
         _ if is_smooth(theme) => smooth_button(canvas, theme, view, placed, &look),
         _ => pixel_button(canvas, theme, view, placed, &look),
     }
@@ -83,7 +90,8 @@ fn plain_button(
     look: &Look,
 ) {
     let (colors, rect) = (&theme.colors, placed.rect);
-    let on_face = if is_smooth(theme) { colors.select } else { ink(theme, placed.surface) };
+    let ink = ink(theme, placed.surface);
+    let on_face = if is_smooth(theme) { readable(colors.select, colors.face, ink) } else { ink };
     let color = if look.disabled { colors.dim } else { on_face };
     if !look.disabled && is_hovered(view, placed) && is_smooth(theme) {
         hover_patch(canvas, rect, f32::from(theme.radius.min(6)), colors.select);
@@ -160,7 +168,7 @@ fn smooth_button(
     let (fill, color) = if is_primary {
         (colors.select, colors.select_text)
     } else if look.kind == ButtonKind::Accent {
-        (colors.button, colors.select)
+        (colors.button, readable(colors.select, colors.button, colors.button_text))
     } else {
         (colors.button, colors.button_text)
     };
@@ -257,32 +265,36 @@ fn blends_in(theme: &Theme, placed: &Placed) -> bool {
     theme.bevel == Bevel::Drop && placed.surface == Surface::Field
 }
 
-pub fn checkbox(
-    canvas: &mut Canvas,
-    theme: &Theme,
-    view: &ViewState,
-    placed: &Placed,
-    label: &str,
-    checked: bool,
-) {
-    let color = ink(theme, placed.surface);
-    if is_smooth(theme) {
-        return smooth::checkbox(canvas, theme, view, placed, label, checked, color);
-    }
+pub fn checkbox(canvas: &mut Canvas, theme: &Theme, view: &ViewState, placed: &Placed) {
+    let UiNode::Checkbox { label, checked, done_style, .. } = &*placed.node else { return };
     let Rect { x, y, w, h } = placed.rect;
+    let smooth = is_smooth(theme);
+    let is_done = *checked && *done_style;
+    let mut color = ink(theme, placed.surface);
+    // Dim text is only readable on the window's face.
+    if is_done && placed.surface == Surface::Face {
+        color = theme.colors.dim;
+    }
+    let face = if smooth { theme.body_font } else { theme.control_font }.into();
+    let label = shorten(face, label, w - 17);
+    canvas.text(x + 17, y + 2, &label, face, color);
+    if is_done {
+        canvas.rule(Rect::new(x + 16, y + 6, text_width(face, &label), 1), color);
+    }
+    if smooth {
+        return smooth::check_mark(canvas, theme, view, placed, *checked);
+    }
     let square = Rect::new(x, y, 12, 12);
     field(canvas, theme, square);
     if blends_in(theme, placed) {
         canvas.rect(square, color);
         canvas.rect(square.inset(1), theme.colors.field);
     }
-    if checked {
+    if *checked {
         let lift = i32::from(theme.check == Glyph::Tick);
         let (mark_x, mark_y) = ((x + 3) as f32, (y + 3 - lift) as f32);
         canvas.mark(mark_x, mark_y, theme.check, theme.colors.field_text);
     }
-    let face = theme.control_font.into();
-    canvas.text(x + 17, y + 2, &shorten(face, label, w - 17), face, color);
     if is_focused(view, placed) {
         canvas.dotted(Rect::new(x + 14, y, w - 13, h), color);
     }

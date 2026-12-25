@@ -6,7 +6,7 @@ use serde_json::json;
 use super::scrolling::area_of;
 use super::windows::drag_window;
 use super::{Controller, Mods, Scene, find, message, os_message};
-use crate::ui::hit::{Hit, hit, hover};
+use crate::ui::hit::{Hit, hit, hover, quiet_at};
 use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
@@ -303,6 +303,7 @@ impl Controller {
     fn hover(&mut self, scene: Scene) {
         let hit = hit(scene.layout, self.mouse.0, self.mouse.1);
         hover(&mut self.view, scene.layout, hit.as_ref());
+        self.view.near = quiet_at(scene.layout, self.mouse.0, self.mouse.1);
         let Some(open) = &self.view.open else { return };
         match hit {
             Some(Hit::PopupItem { index, .. }) => self.view.popup_item = Some(index),

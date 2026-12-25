@@ -87,6 +87,23 @@ fn nasty_previews() -> Value {
     ])
 }
 
+/// The same for what the pages of everyday apps are made of.
+fn nasty_page() -> Value {
+    let long_word = "x".repeat(500);
+    json!([
+        { "type": "table", "id": "t1", "headers": ["A", "B"], "rows": [["a", ""], [], ["b"]],
+          "icons": ["trash", "folder", "folder", "folder"] },
+        { "type": "grid", "cols": 65535, "gap": 65535, "children": [
+            { "type": "button", "id": "g", "label": long_word }
+        ] },
+        { "type": "grid", "cols": 0, "children": [{ "type": "separator" }] },
+        { "type": "grid", "cols": 3, "children": [] },
+        { "type": "input", "id": "p1", "value": long_word, "plain": true, "style": "heading" },
+        { "type": "input", "id": "p2", "value": "ñ\n".repeat(99), "plain": true, "rows": 9 },
+        { "type": "checkbox", "id": "d", "label": long_word, "checked": true, "done_style": true }
+    ])
+}
+
 fn nasty_desktop() -> Desktop {
     let mut windows = vec![UiNode::Separator];
     for (index, rect) in [
@@ -101,7 +118,9 @@ fn nasty_desktop() -> Desktop {
     .into_iter()
     .enumerate()
     {
-        windows.push(window(&format!("w{index}"), rect, nasty_children()));
+        let mut children = nasty_children();
+        children.as_array_mut().unwrap().append(nasty_page().as_array_mut().unwrap());
+        windows.push(window(&format!("w{index}"), rect, children));
     }
     for (id, rect) in [("terms", [0, 0, 200, 300]), ("term0", [90, 90, 20, 20])] {
         windows.push(window(id, rect, nasty_terminals()));
@@ -174,7 +193,7 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
 
     let caret = Caret { position: usize::MAX, anchor: 3, scrolled_away: false };
     let sizes = [(320, 200), (7, 5), (-4, 0)];
-    let focused = [("m", "i1"), ("s0", "i2"), ("none", BOX_INPUT)];
+    let focused = [("m", "i1"), ("s0", "p2"), ("none", BOX_INPUT)];
     for (round, (open, focus)) in focused.into_iter().enumerate() {
         let mut view = ViewState {
             open: Some(key("w1", open)),
@@ -194,6 +213,11 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
         for widget in ["t", "l0", "deep", "i2", WINDOW_BODY] {
             view.scroll.insert(key("w1", widget), i32::MAX);
             view.scroll.insert(key("w6", widget), i32::MIN);
+        }
+        for (index, window) in desktop.windows.iter_mut().enumerate() {
+            if let UiNode::Window { flush, .. } = window {
+                *flush = (index + round) % 2 == 0;
+            }
         }
         desktop.permission = (round == 2).then(|| question(&"long\n".repeat(400)));
         // Each theme gets another size in every round.

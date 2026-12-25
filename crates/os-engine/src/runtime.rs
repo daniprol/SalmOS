@@ -275,12 +275,13 @@ impl Runtime {
             self.check_moment(&message.actor)?;
         }
         let code_was_patched = self.runs_agent_code(&message.window_id);
-        let app = self.app_mut(&message.window_id)?;
+        let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = match origin {
-            Origin::Action => Some(Step::new(&event, app.title(), false)),
-            Origin::Timer => Some(Step::new(&event, app.title(), true)),
+            Origin::Action => Some(Step::new(&event, title, false)),
+            Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
+        let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
         let before = app.snapshot();
         let mut received = message.clone();

@@ -52,10 +52,10 @@ impl ScrollArea {
         }
     }
 
-    /// The bar at the right edge inside a sunken box.
-    pub fn bar_in_field(field: Rect, theme: &Theme) -> Rect {
+    /// The bar at the right side of a box, `edge` pixels inside of it.
+    pub fn bar_at_edge(field: Rect, edge: i32, theme: &Theme) -> Rect {
         let w = i32::from(theme.scrollbar.w);
-        Rect::new(field.right() - 2 - w, field.y + 2, w, field.h - 4)
+        Rect::new(field.right() - edge - w, field.y + edge, w, field.h - edge * 2)
     }
 
     /// The offset that puts the top of the thumb at `y`, for dragging it.

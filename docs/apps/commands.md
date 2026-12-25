@@ -18,10 +18,12 @@ Paths are relative to the workspace.
 | `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content` |
 | `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size }` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
+| `cmd.rename(path, new_path)` | `fs_write` | `path_renamed` | `path`, `new_path` |
 | `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |
 | `cmd.shell(command)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code`, `stopped` |
 
 - `"."` is the workspace itself. `write_file` creates missing folders.
+- `rename` never replaces another file. It fails when `new_path` exists.
 - Reading a file that doesn't exist is an error. List the folder first if you are not sure.
 - A shell command runs with `sh` in the workspace, for at most 30 seconds. The code
   is then 124.
@@ -58,13 +60,18 @@ The window shows the error, and the app gets this message:
 The message also arrives when a person answers **Deny**, but then the window shows no error. Don't just
 ask again: until the person uses the window, every further question gets a no without being shown.
 
-Treat something as saved only when `file_written` arrives, because the disk can be full. In `cmd`, three names differ from the ones in Lua:
-`delete_path`, `run_shell` and `ask_agent`.
+Treat something as saved only when `file_written` arrives, because the disk can be full. In `cmd`, four names differ from the ones in Lua:
+`delete_path`, `rename_path`, `run_shell` and `ask_agent`.
 
 ## Hearing about changed files
 
 List `files_changed` in `app.messages`, and the app gets that message when it opens and whenever
 anybody changes a file in SalmOS. It has no fields, so look again with `cmd.list_dir`.
+
+## Before the window closes
+
+List `closing` in `app.messages`, and the app gets that message before its window closes. Use it to save
+what is not saved yet. When the OS has to ask the person about that, the window stays open.
 
 ## A clock
 
@@ -81,3 +88,7 @@ end
 ```
 
 No widget sends `tick`, so list it in `app.messages`. Agents then know that it exists.
+
+A timer that goes off right after a change of the window is part of that change in the history. That is how
+Notes saves by itself: each key schedules `save` with a number, and only the timer with the latest number
+does something. Undo then takes back the words and the file together.

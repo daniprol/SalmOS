@@ -16,6 +16,8 @@ pub struct Popup {
     pub rect: Rect,
     pub items: Vec<PopupItem>,
     pub highlighted: Option<usize>,
+    /// The mouse is on the highlighted item, so a light patch is enough to see it.
+    pub is_pointed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,5 +60,6 @@ pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -
         rect: Rect::new(x, y, w, h),
         items: items.collect(),
         highlighted: view.popup_item.or(selected),
+        is_pointed: view.popup_item.is_some() && view.popup_item == view.hovered_item,
     })
 }

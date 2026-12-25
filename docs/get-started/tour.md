@@ -10,10 +10,11 @@ On a Mac, use ++cmd++ wherever this page says ++ctrl++.
 
 ## 1. Write something and take it back
 
-Notes is open. Press **New**, type a title and a few words, and press **Save**. Open **Files** from
-the desktop with a double click: your note is in the folder `notes`.
+Notes is open. Press the plus, and type a title and a few words. There is nothing to save: a second after
+the last key, the note is a file. Open **Files** from the desktop with a double click: your note is in the
+folder `notes`.
 
-Now press ++ctrl+z++ a few times. The file goes away, then your words. There is one history for the
+Now press ++ctrl+z++ a few times. Your words go away, and the file with them. There is one history for the
 whole desktop, so undo works on whatever happened last, in any app. ++ctrl+shift+z++ brings it all
 back.
 

@@ -18,7 +18,11 @@ impl Recorder {
 
     /// Something happened at `at_ms` that made the app's number `model`.
     fn record(&mut self, message: &Message, at_ms: u64, from_timer: bool, model: i32) -> Step {
-        let step = Step::new(&self.event(message, at_ms), "Notes", from_timer);
+        let event = self.event(message, at_ms);
+        let step = match from_timer {
+            true => self.history.timer_step(&event, "Notes"),
+            false => Step::new(&event, "Notes", false),
+        };
         self.record_result(&step, message, at_ms, model);
         step
     }
@@ -97,6 +101,20 @@ fn a_clock_does_not_fill_the_history_or_end_the_undone_future() {
     recorder.history.position = 1;
     recorder.record(&tick, 4000, true, 4);
     assert_eq!(recorder.entries(), expected(2));
+}
+
+#[test]
+fn a_timer_is_part_of_the_change_before_it_and_no_pause_in_typing() {
+    let mut recorder = Recorder::new();
+    recorder.record(&typing("body"), 1000, false, 1);
+    recorder.record(&message(Actor::Human, "notes", "save"), 2000, true, 2);
+    assert_eq!(recorder.entries(), [("Notes: typed in body".to_string(), json!(2))]);
+    recorder.record(&typing("body"), 2600, false, 3);
+    assert_eq!(recorder.entries().len(), 2, "1.6 seconds after the last key");
+
+    recorder.record(&message(Actor::Human, "todo", "add"), 3000, false, 1);
+    recorder.record(&message(Actor::Human, "notes", "save"), 3600, true, 4);
+    assert_eq!(recorder.entries().len(), 3, "nobody has to undo what a clock did");
 }
 
 #[test]

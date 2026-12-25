@@ -14,9 +14,13 @@ app = {
 | Field | |
 | :-- | :-- |
 | `title` | The name on the desktop. The default is the name of the file |
-| `icon` | One of the [twelve icons](widgets.md#content). The default is `file` |
+| `icon` | One of the [icons](widgets.md#content). The default is `file` |
 | `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
+
+Two messages of the OS come only to apps that list them: `files_changed` when a
+[file changed](commands.md#hearing-about-changed-files), and `closing` before the
+[window closes](commands.md#before-the-window-closes).
 
 The name of the file is the id of the app: `apps/notes.lua` is `notes`.
 
@@ -34,6 +38,8 @@ The name of the file is the id of the app: `apps/notes.lua` is `notes`.
 
 It can hold texts, numbers, `true` and `false`, lists, and tables with named fields. It can't hold
 functions. SalmOS saves it, undoes it and shows it to agents.
+
+You can add a field to `init` at any time. A window that is open already gets it with its first value.
 
 Don't keep data in global variables. They are not saved, not undone, and no agent sees them.
 
@@ -58,7 +64,7 @@ SalmOS checks each widget and command, and says what is wrong:
 
 ```text
 Button "a" needs the field `label`
-Button "a" has no field `colour`. Its fields are: disabled, ghost, id, kind, label
+Button "a" has no field `colour`. Its fields are: active, disabled, ghost, icon, id, kind, label, tip
 stopped because it ran too long (is there an endless loop?)
 ```
 

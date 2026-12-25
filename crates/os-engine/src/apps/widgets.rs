@@ -8,6 +8,15 @@ pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -
     UiNode::Window { id, title, x: 0, y: 0, w, h, modal: false, flush: false, children }
 }
 
+/// A window from edge to edge, without space around its content.
+pub fn page(title: &str, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
+    let mut page = window(title, w, h, children);
+    if let UiNode::Window { flush, .. } = &mut page {
+        *flush = true;
+    }
+    page
+}
+
 pub fn row(children: Vec<UiNode>) -> UiNode {
     UiNode::Row { gap: None, children }
 }

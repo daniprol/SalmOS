@@ -4,26 +4,21 @@ use std::borrow::Cow;
 
 use os_core::{Theme, UiNode};
 
-use super::fit::{
-    fitted_heights, heights, least_height, row_sizes, split_gap, split_widths, total,
-};
+use super::fit::{fitted_heights, heights, row_sizes, split_gap, split_widths, total};
 use super::flow::{Fragment, flow, is_words};
+use super::flush::{PAGE_TOP, text_margin};
 use super::rows::{list_rows, radio_boxes, tab_boxes, table_rows};
 use super::scroll::ScrollArea;
 use super::size::{
-    bar_height, gap_or_default, grid_cell, group_top, is_menu_bar, is_tall, is_wide, natural_size,
-    tab_page, text_lines,
+    gap_or_default, group_top, is_menu_bar, is_tall, is_wide, natural_size, tab_page, text_lines,
 };
 use super::slider::{SliderPart, SliderRange};
-use super::text_area::TextArea;
-use super::window::{
-    WindowContent, WindowPart, content_top, error_height, error_inset, split_content,
-};
+use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
 use crate::ui::font::{LETTER, text_width};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::themes::is_smooth;
-use crate::ui::view_state::{SCROLL_END, ViewState, WINDOW_BODY, WidgetKey};
+use crate::ui::view_state::{SCROLL_END, ViewState, WidgetKey};
 
 /// What the widgets inside a container have in common.
 #[derive(Clone, Copy)]
@@ -64,7 +59,10 @@ impl<'a, 'v> Placer<'a, 'v> {
                 let mut child_x = x;
                 for (child, size) in children.iter().zip(row_sizes(children, w, gap, theme)) {
                     let child_h = if is_tall(child) { h } else { size.h };
-                    let child_y = y + centered(h, child_h);
+                    // The height of a text is without the space below its letters. This puts them
+                    // on the same line as the label of a button.
+                    let below = i32::from(matches!(child, UiNode::Text { .. }));
+                    let child_y = y + centered(h + below, child_h);
                     self.place(child, Rect::new(child_x, child_y, size.w, child_h), inside);
                     child_x += size.w + gap;
                 }
@@ -73,16 +71,9 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.add(node, rect, inside, Parts::None);
                 self.place_column(children, rect, gap_or_default(*gap, theme), inside);
             }
-            UiNode::Grid { cols, gap, children } => {
+            UiNode::Grid { .. } => {
                 self.add(node, rect, inside, Parts::None);
-                let gap = gap_or_default(*gap, theme);
-                let (cell_w, cell_h) = grid_cell(children, *cols, w, gap, theme);
-                let cols = i32::from(*cols).max(1);
-                for (child, index) in children.iter().zip(0..) {
-                    let (column, row) = (index % cols, index / cols);
-                    let (cell_x, cell_y) = (x + column * (cell_w + gap), y + row * (cell_h + gap));
-                    self.place(child, Rect::new(cell_x, cell_y, cell_w, cell_h), inside);
-                }
+                self.place_cells(node, rect, inside);
             }
             UiNode::Flow { children } => {
                 self.add(node, rect, inside, Parts::None);
@@ -111,9 +102,7 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.place_column(children, content, i32::from(theme.gap), inside);
             }
             UiNode::Scroll { id, follow, children } => {
-                let key = WidgetKey::new(inside.window, id);
-                let start = if *follow { SCROLL_END } else { 0 };
-                let offset = self.view.scroll.get(&key).copied().unwrap_or(start);
+                let offset = self.scroll_start(inside.window, id, *follow);
                 self.place_scroll(node, children, rect, inside, offset);
             }
             UiNode::Terminal { .. } => self.place_terminal(node, rect, inside),
@@ -153,6 +142,12 @@ impl<'a, 'v> Placer<'a, 'v> {
         }
     }
 
+    /// How far a `Scroll` is moved. One that follows its content starts at the end.
+    pub fn scroll_start(&self, window: &str, id: &str, follow: bool) -> i32 {
+        let start = if follow { SCROLL_END } else { 0 };
+        self.view.scroll.get(&WidgetKey::new(window, id)).copied().unwrap_or(start)
+    }
+
     /// The clickable and measured parts of a widget without children.
     fn leaf_parts(&self, node: &UiNode, rect: Rect, window: &str) -> Parts {
         let (theme, view) = (self.theme, self.view);
@@ -163,18 +158,23 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::List { id, items, .. } => {
                 Parts::Rows(list_rows(rect, items.len(), view.scroll_offset(window, id), theme))
             }
-            UiNode::Table { id, headers, rows, .. } => {
-                let offset = view.scroll_offset(window, id);
-                Parts::Rows(table_rows(rect, headers, rows, offset, theme))
+            UiNode::Table { id, .. } => {
+                Parts::Rows(table_rows(rect, node, view.scroll_offset(window, id), theme))
             }
             UiNode::Radio { options, .. } => Parts::Options(radio_boxes(rect, options.len())),
-            UiNode::Input { id, value, rows, .. } => {
+            UiNode::Input { id, value, rows, plain, style, .. } => {
                 let caret = view.is_focused(window, id).then_some(view.caret);
+                let look = if *plain {
+                    Lettering::plain(theme, *style, (0, 0))
+                } else {
+                    Lettering::in_box(theme, *style)
+                };
                 Parts::TextArea(if *rows > 1 {
                     let offset = view.scroll_offset(window, id);
-                    TextArea::editor(value, rect, offset, caret, theme)
+                    TextArea::with_lines(value, rect, offset, caret, look, theme)
                 } else {
-                    TextArea::single_line(value, rect, rect.inset(2), caret, theme)
+                    let shown = rect.inset(look.edge);
+                    TextArea::with_one_line(value, rect, shown, caret, look)
                 })
             }
             UiNode::Slider { id, value, min, max, step } => {
@@ -187,7 +187,7 @@ impl<'a, 'v> Placer<'a, 'v> {
     }
 
     /// The menu bar of a window: menus from the left and texts from the right.
-    fn place_menu_bar(&mut self, bar: &'a UiNode, rect: Rect, inside: Inside<'a>) {
+    pub fn place_menu_bar(&mut self, bar: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         self.add(bar, rect, inside, Parts::MenuBar);
         let on_bar = Inside { surface: Surface::MenuBar, ..inside };
         // Every menu has 6 pixels before its label, which then lines up with what is below.
@@ -222,7 +222,7 @@ impl<'a, 'v> Placer<'a, 'v> {
         self.stack(children, &heights, rect, gap, inside);
     }
 
-    fn stack(
+    pub fn stack(
         &mut self,
         children: &'a [UiNode],
         heights: &[i32],
@@ -239,7 +239,8 @@ impl<'a, 'v> Placer<'a, 'v> {
         }
     }
 
-    fn place_scroll(
+    /// On the page of a window it has no box, and the bar is there only when it is needed.
+    pub fn place_scroll(
         &mut self,
         node: &'a UiNode,
         children: &'a [UiNode],
@@ -249,88 +250,28 @@ impl<'a, 'v> Placer<'a, 'v> {
     ) {
         let theme = self.theme;
         let gap = i32::from(theme.gap);
-        let bar = ScrollArea::bar_in_field(rect, theme);
-        let (inset_x, inset_y) = if is_smooth(theme) { (8, 6) } else { (4, 4) };
-        let content_w = (rect.w - bar.w - inset_x * 2).max(0);
+        let on_page = inside.surface == Surface::Page;
+        let (edge, (inset_x, inset_y)) = match (on_page, is_smooth(theme)) {
+            (true, _) => (0, (text_margin(theme), PAGE_TOP)),
+            (false, true) => (2, (8, 6)),
+            (false, false) => (2, (4, 4)),
+        };
+        let visible_h = rect.h - inset_y * 2;
+        let full_w = rect.w - inset_x * 2;
+        let mut bar = ScrollArea::bar_at_edge(rect, edge, theme);
+        if on_page && total(&heights(children, full_w, theme), gap) <= visible_h {
+            bar = Rect { x: rect.right(), w: 0, ..bar };
+        }
+        let content_w = (full_w - bar.w).max(0);
         let heights = heights(children, content_w, theme);
         let content_h = total(&heights, gap);
-        let area = ScrollArea::new(rect, bar, content_h, rect.h - inset_y * 2, offset, theme);
+        let area = ScrollArea::new(rect, bar, content_h, visible_h, offset, theme);
         let top = rect.y + inset_y - area.offset;
-        let shown = Rect::new(rect.x + 2, rect.y + 2, content_w + inset_x * 2 - 4, rect.h - 4);
+        let shown = Rect::new(rect.x, rect.y, rect.w - bar.w, rect.h).inset(edge);
         let content = Rect::new(rect.x + inset_x, top, content_w, content_h);
         self.add(node, rect, inside, Parts::Scroll(area));
-        let in_field =
-            Inside { clip: shown.intersect(inside.clip), surface: Surface::Field, ..inside };
-        self.stack(children, &heights, content, gap, in_field);
+        let surface = if on_page { Surface::Face } else { Surface::Field };
+        let within = Inside { clip: shown.intersect(inside.clip), surface, ..inside };
+        self.stack(children, &heights, content, gap, within);
     }
-
-    /// The menu bar touches the title bar. The rest is padded below it, and scrolls when it does
-    /// not fit.
-    pub fn place_window(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>, plain: bool) {
-        let UiNode::Window { title, children, flush, .. } = node else { return };
-        let theme = self.theme;
-        let (border, pad, gap) = (
-            i32::from(theme.border),
-            if *flush { 0 } else { i32::from(theme.pad) },
-            i32::from(theme.gap),
-        );
-        let WindowContent { menu_bar, children: content, error, .. } = split_content(children);
-        let (x, w) = (rect.x + border, (rect.w - border * 2).max(0));
-        let mut top = rect.y + content_top(theme);
-        let bottom = (rect.bottom() - border).max(top);
-        let on_face = Inside {
-            clip: Rect::new(x, top, w, bottom - top).intersect(inside.clip),
-            surface: Surface::Face,
-            ..inside
-        };
-        let menu_top = top;
-        if menu_bar.is_some() {
-            top += bar_height(theme);
-        }
-
-        let error_h = error_height(error, w, theme).min(bottom - top);
-        let space = Rect::new(x, top, w, bottom - top - error_h);
-        let mut column = space.inset(pad);
-        let mut heights = fitted_heights(content, column.w, column.h, gap, theme);
-        let mut part = WindowPart::new(rect, title, plain, theme);
-        if total(&heights, gap) > column.h && !content.is_empty() {
-            let bar_w = i32::from(theme.scrollbar.w);
-            column.w = (column.w - bar_w).max(0);
-            heights = scrolled_heights(content, column.w, theme);
-            let content_h = total(&heights, gap) + pad * 2;
-            let bar = Rect::new(space.right() - bar_w, space.y, bar_w, space.h);
-            let offset = self.view.scroll_offset(inside.window, WINDOW_BODY);
-            let area = ScrollArea::new(space, bar, content_h, space.h, offset, theme);
-            column.y -= area.offset;
-            part.scroll = Some(area);
-        }
-        let scrolled = part.scroll.is_some();
-        self.add(node, rect, inside, Parts::Window(part));
-
-        if let Some(bar) = menu_bar {
-            self.place_menu_bar(bar, Rect::new(x, menu_top, w, bar_height(theme)), on_face);
-        }
-        if let Some(error) = error {
-            let inset = error_inset(theme);
-            let line = Rect::new(x + inset, space.bottom(), w - inset * 2, error_h - 5);
-            self.place(error, line, on_face);
-        }
-        let bar_w = if scrolled { i32::from(theme.scrollbar.w) } else { 0 };
-        let shown = Rect::new(space.x, space.y, space.w - bar_w, space.h);
-        let on_content = Inside { clip: shown.intersect(on_face.clip), ..on_face };
-        self.stack(content, &heights, column, gap, on_content);
-    }
-}
-
-/// Once a window scrolls there is no reason to squeeze lists and editors, only to stop very long
-/// ones from pushing everything else away.
-fn scrolled_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> {
-    const TALLEST: i32 = 160;
-    let mut heights = heights(children, width, theme);
-    for (height, child) in heights.iter_mut().zip(children) {
-        if is_tall(child) {
-            *height = (*height).clamp(48, TALLEST).max(least_height(child, width, theme));
-        }
-    }
-    heights
 }

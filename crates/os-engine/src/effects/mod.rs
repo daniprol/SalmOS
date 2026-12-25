@@ -114,8 +114,10 @@ impl Runtime {
     /// Whether a file would change although no person did anything new, while they look at the
     /// past.
     fn would_end_future(&self, request: &Request) -> bool {
-        let changes_file =
-            matches!(request.command, Command::WriteFile { .. } | Command::DeletePath { .. });
+        let changes_file = matches!(
+            request.command,
+            Command::WriteFile { .. } | Command::DeletePath { .. } | Command::RenamePath { .. }
+        );
         let is_by_itself = request.step.as_ref().is_none_or(|step| step.from_timer)
             || self.check_moment(&request.acting_as()).is_err();
         changes_file && is_by_itself && self.history.keeps_future()
@@ -165,6 +167,14 @@ impl Runtime {
                 files_changed: true,
                 change: Some(change),
             }),
+            Command::RenamePath { path, new_path } => {
+                self.workspace.rename(path, new_path).map(|change| Outcome {
+                    msg_type: "path_renamed",
+                    payload: json!({ "path": path, "new_path": new_path }),
+                    files_changed: true,
+                    change: Some(change),
+                })
+            }
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::AskAgent { .. }

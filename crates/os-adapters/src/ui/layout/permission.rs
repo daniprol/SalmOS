@@ -2,10 +2,10 @@
 
 use os_core::{ButtonKind, TextStyle, Theme, UiNode};
 
+use super::content::window_height;
 use super::place::{Inside, Placer};
 use super::size::text_lines;
 use super::text_area::editor_text_width;
-use super::window::window_height;
 use super::{Placed, Surface, owned};
 use crate::ui::rect::{Rect, centered};
 use crate::ui::view_state::ViewState;

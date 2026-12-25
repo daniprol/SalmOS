@@ -4,13 +4,14 @@
 use os_core::{Desktop, Theme, UiNode};
 
 use super::agent_box::agent_box;
+use super::content::window_height;
 use super::permission::permission;
 use super::place::{Inside, Placer};
 use super::popup::{Popup, popup_of};
 use super::size::natural_size;
 use super::taskbar::{taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
-use super::window::{split_content, window_height};
+use super::window::split_content;
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
 use crate::ui::rect::{Rect, centered};

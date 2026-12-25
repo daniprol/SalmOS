@@ -33,7 +33,7 @@ pub struct Step {
     pub seq: u64,
     pub actor: Actor,
     pub label: String,
-    /// A timer did it. Ticks of the same timer count as one change.
+    /// A timer did it.
     pub from_timer: bool,
 }
 
@@ -118,12 +118,25 @@ impl History {
         Ok(())
     }
 
+    /// The step of a timer that goes off in a window. When nothing else happened since the window's
+    /// last change, it is a part of that change: a note that saves itself is undone together with
+    /// the words that it saved.
+    pub fn timer_step(&self, event: &EventRecord, title: &str) -> Step {
+        let step = Step::new(event, title, true);
+        let latest = self.changes[..self.position].last().filter(|change| {
+            change.window_id == event.message.window_id
+                && !matches!(change.kind, ChangeKind::WindowClosed { .. })
+                && !self.is_in_the_past()
+        });
+        Step { seq: latest.map_or(step.seq, |change| change.seq), ..step }
+    }
+
     /// Records that `event`, which is part of `step`, changed an app.
     ///
     /// Three kinds of events extend a change that exists already: the result of a command whose
-    /// step has a change, the next tick of a timer, and typing without a pause. Nothing is
-    /// recorded for a tick in the past or after a change of another window, nor for the late
-    /// result of an undone step. The window's next change starts from there.
+    /// step has a change, a timer (see [`History::timer_step`]), and typing without a pause.
+    /// Nothing is recorded for a timer in the past or after a change of another window, nor for
+    /// the late result of an undone step. The window's next change starts from there.
     pub fn record_app(
         &mut self,
         store: &mut dyn EventStore,
@@ -145,22 +158,15 @@ impl History {
         let is_latest = previous.is_some_and(|index| index + 1 == self.position);
 
         if let Some(index) = same_step {
-            return self.extend(store, index, event, step.seq, after);
+            // Typing goes on where it stopped only if no more than a pause was between.
+            let at_ms = if step.from_timer { self.changes[index].at_ms } else { event.at_ms };
+            return self.extend(store, index, (step.seq, at_ms), after);
         }
         if self.changes[self.position..].iter().any(|change| change.seq == step.seq) {
             return Ok(());
         }
-        if step.from_timer && self.is_in_the_past() {
+        if step.from_timer && (previous.is_some() || self.is_in_the_past()) {
             return Ok(());
-        }
-        if step.from_timer
-            && let Some(index) = same_label
-        {
-            return if is_latest {
-                self.extend(store, index, event, step.seq, after)
-            } else {
-                Ok(())
-            };
         }
         let still_typing = |index: &usize| {
             let pause_ends = self.changes[*index].at_ms + TYPING_PAUSE_MS;
@@ -170,7 +176,7 @@ impl History {
                 && event.at_ms <= pause_ends
         };
         if let Some(index) = same_label.filter(still_typing) {
-            return self.extend(store, index, event, step.seq, after);
+            return self.extend(store, index, (step.seq, event.at_ms), after);
         }
         let change = Change {
             seq: step.seq,
@@ -188,15 +194,14 @@ impl History {
         &mut self,
         store: &mut dyn EventStore,
         index: usize,
-        event: &EventRecord,
-        seq: u64,
+        (seq, at_ms): (u64, u64),
         after: AppState,
     ) -> Result<(), OsError> {
         let change = &mut self.changes[index];
         if let ChangeKind::App { after: end, .. } = &mut change.kind {
             *end = after;
         }
-        (change.seq, change.at_ms) = (seq, event.at_ms);
+        (change.seq, change.at_ms) = (seq, at_ms);
         store.truncate_changes(index)?;
         self.changes[index..].iter().try_for_each(|change| store.push_change(change))
     }

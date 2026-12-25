@@ -3,7 +3,7 @@
 -- It shows how one function can handle many buttons. The button `digit:7` sends the message
 -- `digit` with `msg.arg == "7"`, so there is no need for ten message types.
 
-app = { id = "calculator", title = "Calculator", icon = "computer", capabilities = {} }
+app = { id = "calculator", title = "Calculator", icon = "calculator", capabilities = {} }
 
 function init()
   return {
@@ -14,7 +14,7 @@ function init()
   }
 end
 
--- What each operator does. A patch can add one, plus a button for it in `keys`.
+-- What each operator does. A patch can add one, plus a key for it in `keys`.
 operators = {
   ["+"] = function(a, b) return a + b end,
   ["-"] = function(a, b) return a - b end,
@@ -22,16 +22,17 @@ operators = {
   ["/"] = function(a, b) return a / b end,
 }
 
+-- Row by row. The label is the text after the colon, or the one in `key_labels`. The keyboard
+-- presses the key with the label that is typed.
 keys = {
-  { "clear", "sign", "percent", "operator:/" },
-  { "digit:7", "digit:8", "digit:9", "operator:*" },
-  { "digit:4", "digit:5", "digit:6", "operator:-" },
-  { "digit:1", "digit:2", "digit:3", "operator:+" },
-  { "digit:0", "digit:.", "back", "equals:=" },
+  "clear", "sign", "percent", "operator:/",
+  "digit:7", "digit:8", "digit:9", "operator:*",
+  "digit:4", "digit:5", "digit:6", "operator:-",
+  "digit:1", "digit:2", "digit:3", "operator:+",
+  "digit:0", "digit:.", "back", "equals:=",
 }
 
--- The other keys show the text after the colon.
-key_labels = { clear = " C ", sign = "+/-", percent = " % ", back = "Del" }
+key_labels = { clear = "C", sign = "+/-", percent = "%", back = "Del" }
 
 function update(m, msg)
   if msg.type == "clear" then
@@ -78,21 +79,24 @@ function calculate(m)
 end
 
 function view(m)
-  local waiting = m.operator ~= "" and m.stored .. " " .. m.operator or " "
-  local rows = {}
-  for i, row in ipairs(keys) do
-    local buttons = {}
-    for j, id in ipairs(row) do
-      local label = key_labels[id] or " " .. id:match(":(.*)") .. " "
-      local kind = id:find("^equals") and "primary" or "normal"
-      buttons[j] = Button { id = id, label = label, kind = kind }
-    end
-    rows[i] = Row(buttons)
-  end
   return Window("Calculator", {
-    w = 200, h = 260,
-    Text(waiting, "dim"),
-    Text(m.display, "heading"),
-    rows, -- a list of widgets counts as its members
+    w = 190, h = 250,
+    Text { m.display, "heading", align = "right" },
+    Grid { cols = 4, gap = 4, key_buttons(m) },
   })
+end
+
+function key_buttons(m)
+  local buttons = {}
+  for i, id in ipairs(keys) do
+    local group, sign = id:match("^(%a+):?(.*)")
+    buttons[i] = Button {
+      id = id,
+      label = key_labels[group] or sign,
+      kind = group == "operator" and "accent" or group == "equals" and "primary" or "normal",
+      -- The operator that waits for the next number stays down.
+      active = group == "operator" and sign == m.operator and not m.typing,
+    }
+  end
+  return buttons
 end

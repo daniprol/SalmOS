@@ -26,6 +26,7 @@
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir and size
 --     cmd.delete(path)                     -> path_deleted { path }
+--     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
 --     cmd.ask(prompt)                      asks the AI agent for help with this window
 --     cmd.send(msg_type, payload, window_id)       to this window without `window_id`
@@ -114,8 +115,8 @@ define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, the
 define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = text },
   { style = one_of { "normal", "heading", "dim", "mono", "error" } }) -- words to click, in a Flow
 define_widget("Button", "button", { "id", "label" }, { id = text },
-  { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent" }, ghost = flag,
-    disabled = flag, icon = one_of(icons), tip = text, active = flag },
+  { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
+      "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag },
   function(button) -- `ghost = true` is short for `kind = "ghost"`
     if button.ghost then button.kind = "ghost" end
     button.ghost = nil
@@ -153,6 +154,8 @@ define_command("write_file", "write_file", { "path", "content" },
   { path = text, content = text }, {})
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
 define_command("delete", "delete_path", { "path" }, { path = text }, {})
+define_command("rename", "rename_path", { "path", "new_path" },
+  { path = text, new_path = text }, {})
 define_command("shell", "run_shell", { "command" }, { command = text }, {})
 define_command("ask", "ask_agent", { "prompt" }, { prompt = text }, {})
 define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_type = text },

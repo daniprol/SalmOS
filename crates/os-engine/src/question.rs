@@ -69,7 +69,8 @@ impl Runtime {
     fn lasting_grant(&self, request: &Request) -> Option<Grant> {
         let Command::WriteFile { path, .. } = &request.command else { return None };
         let until = match &request.actor {
-            Actor::Human => {
+            // The person is asked by the window's own code, whether a click or a timer runs it.
+            actor if *actor == Actor::Human || is_own_code(actor, &request.window_id) => {
                 let window = self.windows.get(&request.window_id)?;
                 let mut code = window.app.snapshot().patches;
                 code.extend(window.source.clone());
@@ -168,6 +169,9 @@ impl Question {
             Command::WriteFile { path, .. } => {
                 (format!("overwrite {path}"), "Undo brings the old version back.".into())
             }
+            Command::RenamePath { path, new_path } => {
+                (format!("rename {path} to {new_path}"), "Undo brings the old name back.".into())
+            }
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
             Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
@@ -210,6 +214,11 @@ fn web_question(action: &PageAction) -> (String, String) {
         }
         _ => ("look at a web page".into(), String::new()),
     }
+}
+
+/// True for what a window that an agent changed does when one of its timers goes off.
+fn is_own_code(actor: &Actor, window_id: &str) -> bool {
+    matches!(actor, Actor::Agent(name) if name == window_id)
 }
 
 /// The title of a window, or its id when it is gone.

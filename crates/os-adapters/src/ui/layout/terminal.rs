@@ -93,9 +93,9 @@ impl<'a> Placer<'a, '_> {
         let fix_w = fix.then_some(size.w);
         let fills_window = rect.x <= inside.clip.x && rect.right() >= inside.clip.right();
         let bar = if fills_window {
-            bar_at_edge(rect, theme)
+            bar_of_window(rect, theme)
         } else {
-            ScrollArea::bar_in_field(rect, theme)
+            ScrollArea::bar_at_edge(rect, 2, theme)
         };
         let (mut part, corner) = terminal(node, &key, (rect, bar), fix_w, self.view, theme);
         part.fills_window = fills_window;
@@ -196,7 +196,7 @@ fn terminal(
 
 /// Smooth themes have a thin bar in the empty space at the edge, above the round corner. The
 /// others have a wide one from top to bottom.
-fn bar_at_edge(rect: Rect, theme: &Theme) -> Rect {
+fn bar_of_window(rect: Rect, theme: &Theme) -> Rect {
     let w = i32::from(theme.scrollbar.w);
     let (above, below) = if is_smooth(theme) { (2, 6) } else { (0, 0) };
     Rect::new(rect.right() - w, rect.y + above, w, rect.h - above - below)

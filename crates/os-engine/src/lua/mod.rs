@@ -82,6 +82,8 @@ mod bundled_tests;
 mod dsl_tests;
 #[cfg(test)]
 mod limit_tests;
+#[cfg(test)]
+mod notes_tests;
 
 #[cfg(test)]
 mod tests {

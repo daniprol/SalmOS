@@ -188,6 +188,7 @@ impl Controller {
             Input::MouseLeave => {
                 self.view.hovered = None;
                 self.rest = None;
+                self.view.near.clear();
                 Vec::new()
             }
             Input::Wheel { dy } => {

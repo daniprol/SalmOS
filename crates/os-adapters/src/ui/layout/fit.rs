@@ -47,6 +47,8 @@ pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
             let (left_w, right_w) = split_widths(width, *ratio, theme);
             least_height(left, left_w, theme).max(least_height(right, right_w, theme))
         }
+        // Keys that are cut are of no use.
+        UiNode::Grid { .. } => natural_size(node, width, theme).h,
         _ => natural_size(node, width, theme).h.clamp(MIN_TALL_SHORT, MIN_TALL),
     }
 }
@@ -60,13 +62,25 @@ pub fn fitted_heights(
     gap: i32,
     theme: &Theme,
 ) -> Vec<i32> {
-    let mut heights = heights(children, width, theme);
+    let natural = heights(children, width, theme);
+    fitted(children, natural, available, gap, |child| least_height(child, width, theme))
+}
+
+/// Shares the space that is left among the tall widgets. `least` tells how much of its natural
+/// height each one keeps.
+pub fn fitted(
+    children: &[UiNode],
+    mut heights: Vec<i32>,
+    available: i32,
+    gap: i32,
+    least: impl Fn(&UiNode) -> i32,
+) -> Vec<i32> {
     let tall = children.iter().filter(|child| is_tall(child)).count() as i32;
     if tall > 0 {
         let extra = (available - total(&heights, gap)) / tall;
         for (height, child) in heights.iter_mut().zip(children).filter(|(_, child)| is_tall(child))
         {
-            *height = (*height + extra).max(least_height(child, width, theme));
+            *height = (*height + extra).max(least(child));
         }
     }
     heights

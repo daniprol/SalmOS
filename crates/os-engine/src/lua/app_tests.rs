@@ -184,6 +184,25 @@ fn only_fields_that_are_new_in_init_are_added_to_the_model() {
 }
 
 #[test]
+fn an_old_window_gets_the_fields_that_its_app_has_now() {
+    let source = |init: &str| {
+        format!(
+            "app = {{}}
+             function init() return {{ {init} }} end
+             function update(m, msg) if msg.type == 'forget' then m.pick = nil end end
+             function view(m) return Window('T', {{ Text(m.pick or 'none') }}) end"
+        )
+    };
+    let mut old = load("a", &source("pick = 1")).unwrap();
+    send(&mut old, "forget", json!({}));
+    assert_eq!(old.state_json(), json!({}));
+    let mut new = load("a", &source("pick = 1, count = 0")).unwrap();
+    new.restore(&old.snapshot()).unwrap();
+    assert_eq!(new.state_json(), json!({ "count": 0 }), "what was forgotten stays forgotten");
+    assert_eq!(text(&new), "none");
+}
+
+#[test]
 fn snapshots_bring_back_the_model_and_the_patches() {
     let mut app = counter();
     let original = app.snapshot();

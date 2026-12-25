@@ -22,15 +22,14 @@ and hears later how it went. This keeps apps fast, and gives SalmOS one place to
 
 ## One click, step by step
 
-You write a note called "Groceries" and press **Save**. These are the main events that follow.
-The **Events** tab of History shows all of them.
+You press a checkbox in To-do. These are the main events that follow. The **Events** tab of History shows all of them.
 
 | Who | Message | Why |
 | :-- | :-- | :-- |
-| `human` | `save` | You pressed the button. `update` returned a command to write the file |
+| `human` | `toggle` | You pressed it. `update` changed the task and returned a command to write the file |
 | `system` | `file_written` | The file is written |
 | `system` | `files_changed` | Every window that shows files hears that something changed |
-| `system` | `dir_listed` | Notes asked for a new list of files, and this is it |
+| `system` | `dir_listed` | To-do asked for a new list of files, and this is it |
 
 The change to the model and the new file have the same cause, so they are one step in the history.
 One ++ctrl+z++ takes both back.

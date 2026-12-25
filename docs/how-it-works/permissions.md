@@ -24,7 +24,7 @@ app is agent code, so the second part applies.
 | Action | You, in an app with its original code | Everybody else |
 | :-- | :-- | :-- |
 | Read a file, create a new one | Runs | Runs |
-| Overwrite a file | Runs | Asks |
+| Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, look at a page | Runs | Runs |
 | Open an address, send a form, press a button of a page | Runs | Asks |
