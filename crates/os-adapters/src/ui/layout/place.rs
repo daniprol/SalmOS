@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use os_core::UiNode;
 use os_look::Theme;
 
+use super::diff::DiffPart;
 use super::fit::{fitted_heights, heights, row_sizes, split_gap, split_widths, total};
 use super::flow::{Fragment, flow, is_words};
 use super::flush::{page_top, text_margin};
@@ -176,6 +177,7 @@ impl<'a, 'v> Placer<'a, 'v> {
                     TextArea::with_one_line(value, rect, shown, caret, look)
                 })
             }
+            UiNode::Diff { lines } => Parts::Diff(DiffPart::new(lines, rect.w, theme)),
             UiNode::Slider { id, value, min, max, step } => {
                 let range = SliderRange { min: *min, max: *max, step: *step };
                 let sliding = view.sliding.as_ref().filter(|(key, _)| key.is(window, id));
@@ -253,7 +255,12 @@ impl<'a, 'v> Placer<'a, 'v> {
         let theme = self.theme;
         let gap = px(theme.gap);
         let on_page = inside.surface == Surface::Page;
-        let (edge, (inset_x, inset_y)) = if on_page {
+        // The grounds of its lines go from edge to edge.
+        let is_diff = matches!(children, [UiNode::Diff { .. }]);
+        let (edge, (inset_x, inset_y)) = if is_diff {
+            let edge = if on_page { 0 } else { list_edge(theme).min(2) };
+            (edge, (edge, edge))
+        } else if on_page {
             (0, (text_margin(theme), page_top(theme)))
         } else {
             let edge = list_edge(theme).min(2);

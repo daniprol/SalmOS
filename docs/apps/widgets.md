@@ -123,6 +123,15 @@ A small chart, as wide as its place. Zero is at the bottom.
 Chart { kind = "bars", values = { 3, 5, 4 }, labels = { "Mon", "Tue", "Wed" }, limit = 4.5 }
 ```
 
+### `Diff { lines = ... }`
+
+What a text was and what it becomes: side by side where there is room, otherwise one below the other.
+It is as high as its content, so put it in a `Scroll`. A line is a table with these fields:
+
+- `kind`: `"same"`, `"added"`, `"removed"`, `"skipped"` for lines that are left out, or `"file"` for the heading of the next file.
+- `text`: the line, without its line break. For `"skipped"` something like `12 lines`, for `"file"` the path.
+- `number`: the line number, for `"removed"` in the old file and for the others in the new one. Optional.
+
 ### `Separator()`
 
 A thin line.
