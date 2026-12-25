@@ -1,4 +1,5 @@
-//! Tier 2: looks at what a person does in an app and may offer a suggestion.
+//! Tier 2: looks at what a person does in an app, here or on another computer, and may offer a
+//! suggestion.
 //!
 //! It is never in the way. It looks only when nothing else is going on, not at every keystroke,
 //! and the most it can do is a dotted button. Also when the small model wants to wake the large
@@ -25,7 +26,7 @@ impl Runtime {
         let is_system = |capabilities: Vec<Capability>| capabilities.contains(&Capability::Desktop);
         if self.harness.brain.is_none()
             || !self.harness.ambient
-            || event.message.actor != Actor::Human
+            || matches!(event.message.actor, Actor::Agent(_) | Actor::System)
             || app.is_none_or(|app| is_system(app.capabilities()))
         {
             return;

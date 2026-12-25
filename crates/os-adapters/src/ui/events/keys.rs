@@ -108,9 +108,11 @@ impl Controller {
         Some(os_message(DESKTOP_ID, msg_type, json!({ "arg": question.id })))
     }
 
+    /// Never on a guest's screen, where the question has no id.
     pub(super) fn can_answer(&self, scene: Scene) -> bool {
-        let since = self.question.as_ref().map(|question| question.since_ms);
-        since.is_some_and(|since_ms| scene.now_ms >= since_ms + TIME_TO_READ_MS)
+        self.question.as_ref().is_some_and(|question| {
+            !question.id.is_empty() && scene.now_ms >= question.since_ms + TIME_TO_READ_MS
+        })
     }
 
     // Menus

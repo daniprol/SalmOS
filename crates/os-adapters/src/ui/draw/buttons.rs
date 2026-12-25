@@ -7,11 +7,11 @@ use super::shapes::{field, is_flat, outlined, raised};
 use super::smooth::{self, focus_ring, state_color};
 use super::{ink, is_focused, is_hovered, is_pressed};
 use crate::ui::canvas::Canvas;
-use crate::ui::canvas::color::{Fill, mix};
+use crate::ui::canvas::color::Fill;
 use crate::ui::font::{Face, LETTER, shorten, text_width};
 use crate::ui::layout::{Parts, Placed, Surface, key_face, tab_key_width};
 use crate::ui::rect::{Rect, centered};
-use crate::ui::themes::is_smooth;
+use crate::ui::themes::{faded_label, is_smooth};
 use crate::ui::view_state::ViewState;
 
 pub fn button(
@@ -47,9 +47,7 @@ pub fn button(
         }
     }
     if disabled {
-        // `dim` is for text on the window, and can be the color of the button itself.
-        let faded = mix(colors.button.0, colors.button_text.0, 128);
-        (fill, color) = (colors.button, Color(faded));
+        (fill, color) = (colors.button, faded_label(colors));
     }
     let pressed = !disabled && is_pressed(view, placed);
     if pressed && is_flat(theme) {

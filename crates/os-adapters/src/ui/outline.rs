@@ -128,9 +128,8 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::MagicBar { value, busy, .. } => {
             format!("magic_bar {}{}", quote(value), if *busy { " busy" } else { "" })
         }
-        UiNode::Permission { id, actor, action, detail } => {
-            let question = format!("{actor} wants to {action}");
-            format!("permission #{id} {} {}", quote(&question), quote(detail))
+        UiNode::Permission { id, action, detail, .. } => {
+            format!("permission #{id} {} {}", quote(action), quote(detail))
         }
     };
     Some(line)

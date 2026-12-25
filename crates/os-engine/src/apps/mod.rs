@@ -50,7 +50,8 @@ fn add(registry: &mut Registry, id: &str, title: &str, icon: IconName, make: fn(
     registry.add(info, Box::new(move || Ok(make())), id == BAR_ID);
 }
 
-/// What undo and the next start bring back of a built-in app: the patches, but not the model.
+/// What undo brings back of a built-in app: the patches, but not the model. The model that
+/// `restore` gets after a new start is the one from `state_json`, and an app may use it.
 fn patches_only(hooks: &LuaHooks) -> AppState {
     AppState { model: json!({}), patches: hooks.patches().to_vec() }
 }

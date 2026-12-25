@@ -3,7 +3,7 @@
 //! | Tier | Where | What it does |
 //! | :-- | :-- | :-- |
 //! | 1, reflexes | an app's own `update` | Code. The harness has no part in it |
-//! | 2, intuition | `ambient` | A small model sees what a person did and may suggest something |
+//! | 2, intuition | `ambient` | A small model sees what somebody did and may suggest something |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
 //! Start reading in `task`. The rest supports it: `tools` carries out the six tools, `inspect`
@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
+pub(crate) use inspect::brief;
 
 use task::Task;
 

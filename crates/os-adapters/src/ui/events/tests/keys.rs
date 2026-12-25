@@ -128,6 +128,17 @@ fn a_question_takes_the_keyboard_and_starts_on_deny() {
 }
 
 #[test]
+fn a_guest_waits_for_an_answer_and_cannot_give_one() {
+    let mut guest = notes_and_files();
+    guest.asked("");
+    guest.waits();
+    for key in [Key::Escape, Key::Enter, Key::Tab, Key::Enter] {
+        assert_sent(&guest.presses(key), &[]);
+    }
+    assert_sent(&guest.clicks("notes", "save"), &[]);
+}
+
+#[test]
 fn only_the_buttons_of_a_question_work_and_not_before_it_can_be_read() {
     let mut person = notes_and_files();
     person.asked("7");

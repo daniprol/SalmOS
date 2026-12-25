@@ -8,9 +8,15 @@ use serde_json::{Value, json};
 const HELP: &str = "this is a demo without a language model. Try \"add a word count\" in the notes, \
                     \"make a timer\", \"use the windows 95 theme\" or \"run date\"";
 
-const WORD_COUNT: &str = r#"local old = view
+/// It also leaves a mark in the model, where [`DemoBrain`] sees that the words are counted.
+const WORD_COUNT: &str = r#"local old_init, old_view = init, view
+function init()
+  local m = old_init()
+  m.counts_words = true
+  return m
+end
 function view(m, default)
-  local window = old(m, default)
+  local window = old_view(m, default)
   local _, words = (m.body or ""):gsub("%S+", "")
   table.insert(window.children, Text("Words: " .. words, "dim"))
   return window
@@ -38,7 +44,7 @@ end
 
 function view(m)
   return Window("Timer", {
-    w = 180, h = 110,
+    w = 210, h = 140,
     Text(string.format("%02d:%02d", m.seconds // 60, m.seconds % 60), "heading"),
     Row {
       Button { id = "start", label = "Start", kind = "primary", disabled = m.running },
@@ -58,8 +64,10 @@ pub struct DemoBrain {
 
 impl Brain for DemoBrain {
     fn classify_event(&mut self, _event: &EventRecord, state: &Value) -> BouncerDecision {
-        let text = state["model"]["body"].as_str().unwrap_or_default();
-        if self.suggested || text.split_whitespace().count() < 5 {
+        let model = &state["model"];
+        let text = model["body"].as_str().unwrap_or_default();
+        let is_counted = model["counts_words"] == true;
+        if self.suggested || is_counted || text.split_whitespace().count() < 5 {
             return BouncerDecision::Ignore;
         }
         self.suggested = true;
@@ -101,7 +109,7 @@ fn patch(window_id: &str, lua: &str, new_window: bool) -> ToolCall {
 
 #[cfg(test)]
 mod tests {
-    use os_core::App;
+    use os_core::{Actor, App, Message};
 
     use super::*;
     use crate::lua::load;
@@ -110,7 +118,19 @@ mod tests {
     fn the_word_count_fits_the_notes_app() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/notes.lua");
         let mut notes = load("notes", &std::fs::read_to_string(path).unwrap()).unwrap();
+        let words = json!({ "value": "now I have written enough" });
+        notes.update(Message::new(Actor::Human, "notes", "body", words));
+        assert!(suggests_something(&notes));
         notes.apply_lua_patch(WORD_COUNT).unwrap();
-        assert!(format!("{:?}", notes.view()).contains("Words: 0"));
+        assert!(format!("{:?}", notes.view()).contains("Words: 5"));
+        assert!(!suggests_something(&notes), "there is a word count already");
+    }
+
+    /// Asks a brain that has just started, as after a restart.
+    fn suggests_something(app: &dyn App) -> bool {
+        let message = Message::new(Actor::Human, "notes", "body", json!({}));
+        let event = EventRecord { seq: 1, at_ms: 1, message };
+        let state = json!({ "model": app.state_json(), "messages": app.available_messages() });
+        DemoBrain::default().classify_event(&event, &state) != BouncerDecision::Ignore
     }
 }

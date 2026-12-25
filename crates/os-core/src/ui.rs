@@ -163,8 +163,12 @@ pub enum UiNode {
     },
     /// The question a person must answer before something destructive happens.
     Permission {
+        /// Needed for the answer. Guests on other computers get an empty one: they see that
+        /// somebody is being asked, and have no buttons.
         id: String,
+        /// Who asks, written like [`Actor`].
         actor: String,
+        /// The whole question as a sentence, such as `The agent wants to delete a.txt`.
         action: String,
         detail: String,
     },

@@ -4,7 +4,7 @@
 //! the folder and starts the next command there.
 
 use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::plain_text::plain_lines;
@@ -24,7 +24,7 @@ pub struct Terminal {
     hooks: LuaHooks,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Model {
     /// Where commands run, relative to the workspace. `.` is the workspace itself.
     folder: String,
@@ -36,7 +36,7 @@ struct Model {
     recent: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Line {
     text: String,
     is_error: bool,
@@ -88,7 +88,12 @@ impl App for Terminal {
         patches_only(&self.hooks)
     }
 
+    /// A new start brings back everything but the command that was running. Undo gives an empty
+    /// model, which is not one of ours.
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        if let Ok(model) = Model::deserialize(&state.model) {
+            self.model = Model { running: None, ..model };
+        }
         self.hooks.restore(&state.patches)
     }
 

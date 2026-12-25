@@ -140,9 +140,9 @@ pub(super) fn shorten_output(output: &Value) -> Value {
     shorten(output, OUTPUT)
 }
 
-/// The state of an app after the agent used it.
-pub(super) fn shorten_state(state: &Value) -> Value {
-    shorten(state, BRIEF)
+/// The start of every text and list, to see what it is about.
+pub(crate) fn brief(value: &Value) -> Value {
+    shorten(value, BRIEF)
 }
 
 fn shorten(value: &Value, limits: Limits) -> Value {

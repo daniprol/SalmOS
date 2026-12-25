@@ -1,10 +1,9 @@
 //! Who may do what. [`check`] decides about every command of every app and agent, and is a pure
 //! function, so the rules can be read and tested in one place.
 
-use os_core::{Actor, Capability, Command, UiNode};
+use os_core::{Actor, Capability, Command};
 use serde_json::Value;
 
-use crate::effects::{Request, command_name};
 use crate::harness::agent;
 
 /// Everything the gate needs to know about one command.
@@ -111,43 +110,6 @@ fn capability_name(capability: Capability) -> String {
     match serde_json::to_value(capability) {
         Ok(Value::String(name)) => name,
         _ => format!("{capability:?}"),
-    }
-}
-
-/// A command that waits for a person's answer.
-pub struct Question {
-    pub id: u64,
-    pub request: Request,
-}
-
-impl Question {
-    /// The question as it appears on the screen.
-    pub fn view(&self) -> UiNode {
-        let (action, detail) = match &self.request.command {
-            Command::DeletePath { path } => {
-                (format!("Delete {path}"), "It goes to the trash. Undo brings it back.".into())
-            }
-            Command::WriteFile { path, .. } => {
-                (format!("Overwrite {path}"), "Undo brings the old version back.".into())
-            }
-            Command::RunShell { command } => ("Run a shell command".into(), command.clone()),
-            Command::Send { window_id, msg_type, .. } => match msg_type.as_str() {
-                "os.close" => {
-                    let id = window_id.as_ref().unwrap_or(&self.request.window_id);
-                    (format!("Close {id}"), "Unsaved work in it is lost.".into())
-                }
-                "os.undo" => ("Undo the last change".into(), String::new()),
-                "os.redo" => ("Redo what was undone".into(), String::new()),
-                _ => ("Go to another moment in the history".into(), String::new()),
-            },
-            other => (command_name(other), String::new()),
-        };
-        UiNode::Permission {
-            id: self.id.to_string(),
-            actor: self.request.acting_as().to_string(),
-            action,
-            detail,
-        }
     }
 }
 

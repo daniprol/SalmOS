@@ -29,7 +29,8 @@ A line on stdin with an `id` is an answer. Every other line is a command.
 
 ## A real exchange
 
-The program opens To-do, adds a task and asks for something:
+The program started SalmOS with `--no-suggestions`, to keep this short. It opens To-do, adds a task and
+asks for something:
 
 ```text
 open todo
@@ -133,13 +134,15 @@ An answer to a `bouncer` question is one of these:
 `msg_type` is one of the window's messages, or `os.ask` with `{"prompt": "..."}`. A suggestion appears as
 the button `os.accept_ghost`, so `click todo os.accept_ghost` accepts it.
 
-SalmOS asks these questions only about what *you* do, and a program is a guest by default. See below.
+SalmOS asks these questions about what you, your guests and your program do in an app, but not about
+what the agent does. The command that caused the question ends after your answer. While the text of an
+input changes with `type`, SalmOS waits for a pause of 1.5 seconds, so use `wait 2` to get the question.
+System apps such as Files and Terminal cause none, and `--no-suggestions` turns them off.
 
 ## Who the program is
 
 The one who plays the model must not also give the permissions. So the commands of a `--brain stdio`
-program count as those of a remote guest: `permit` and `deny` don't work, and there are no `bouncer`
-questions.
+program count as those of the remote guest `remote:stdio`, and `permit` and `deny` don't work.
 
 `--allow-permit` makes the commands count as yours. Use it only for tests with a workspace that you can
 lose, because then the program can allow its own shell commands.

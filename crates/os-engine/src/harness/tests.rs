@@ -143,7 +143,13 @@ fn a_command_waits_for_the_person_and_both_answers_reach_the_brain() {
         assert_eq!(result.output["stdout"], expected);
         assert_eq!(result.ok, answer == "os.permit");
         assert_eq!(desk.busy("pad"), None);
-        assert_eq!(desk.error("pad").is_some(), answer == "os.deny");
+        assert_eq!(desk.error("pad"), None, "a no is not an error that needs a fix");
+        let mut events = desk.os.events().map(|event| &event.message);
+        let shown = events.find(|message| message.msg_type == "os.result");
+        assert_eq!(
+            shown.map(|message| &message.payload["stdout"]),
+            expected.as_str().map(|_| &expected)
+        );
     }
 }
 
@@ -158,7 +164,7 @@ fn files_go_through_the_same_gate() {
     desk.write("a.txt", "keep me");
     desk.ask("desktop", "clean up");
     desk.wait();
-    assert_eq!(desk.question().unwrap().2, "Delete a.txt");
+    assert_eq!(desk.question().unwrap().2, "The agent wants to delete a.txt");
     let history = requests(&seen)[1].history.clone();
     assert!(history.iter().all(|(_, result)| result.ok));
     assert_eq!(history[1].1.output["content"], "new");
@@ -221,7 +227,7 @@ fn the_agent_uses_apps_and_the_desktop() {
     assert_eq!(desktop["windows"][1]["focused"], true);
     assert_eq!(desktop["apps"], json!(["one", "two", "weak"]));
     assert!(history[3].1.output.as_str().unwrap().contains("until the person allows it"));
-    assert_eq!(desk.question().unwrap().2, "Delete a.txt");
+    assert_eq!(desk.question().unwrap().2, "The agent wants to delete a.txt");
 }
 
 #[test]

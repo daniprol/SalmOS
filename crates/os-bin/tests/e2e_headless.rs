@@ -140,6 +140,29 @@ fn a_restart_brings_back_windows_theme_text_and_undo() {
 }
 
 #[test]
+fn a_restart_keeps_the_folder_of_files_and_the_lines_of_the_terminal() {
+    let computer = Computer::new();
+    computer.run_ok(
+        &[],
+        &[
+            "type notes body something to redo",
+            "undo",
+            "open files",
+            "double-click files pick 0",
+            "open terminal",
+            "submit terminal line cd notes",
+            "submit terminal line echo $((6 * 7))",
+            "send notes os.minimize",
+        ],
+    );
+    let screen = computer.run_ok(&[], &["windows", "tree", "redo", "state notes"]);
+    assert!(screen.starts_with("notes \"Notes\" minimized\n"), "{screen}");
+    assert!(screen.contains("Files: notes") && screen.contains("Welcome.txt"), "{screen}");
+    assert!(screen.contains("workspace/notes") && screen.contains("$((6 * 7))\\n42"), "{screen}");
+    assert!(screen.contains("something to redo"), "a start is not a change");
+}
+
+#[test]
 fn the_demo_brain_patches_a_live_app_and_undo_takes_it_back() {
     let computer = Computer::new();
     let brain = ["--brain", "mock"];
@@ -206,7 +229,7 @@ fn a_model_plays_both_sides_over_one_pipe() {
     pipes.write(json!({ "id": question["id"], "tools": [delete] }));
 
     let result = pipes.output();
-    assert!(result.contains("agent:salmos wants to: Delete notes/Welcome.txt"), "{result}");
+    assert!(result.contains("question: The agent wants to delete notes/Welcome.txt"), "{result}");
     let refusal = pipes.output();
     assert!(refusal.contains("--allow-permit"), "{refusal}");
 
@@ -230,7 +253,7 @@ fn with_allow_permit_the_pipe_speaks_for_the_person() {
     let question = pipes.read_json();
     let delete = json!({ "tool": "fs_ops", "op": "delete", "path": "notes/Welcome.txt" });
     pipes.write(json!({ "id": question["id"], "tools": [delete] }));
-    assert!(pipes.output().contains("question: agent:salmos"));
+    assert!(pipes.output().contains("question: The agent wants to"));
 
     pipes.write("permit");
     let question = pipes.read_json();

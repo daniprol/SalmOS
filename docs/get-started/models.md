@@ -44,7 +44,7 @@ cargo run --release -- --brain http
     - With each request, the model gets the content of that window and what it did there before.
       With its tools it can also read other windows and the files in the workspace.
     - For suggestions, the small model gets the content of a window after you do something in it.
-      This happens without a request from you. Turn it off with `--no-suggestions`.
+      Guests who use a shared desktop count too. This happens without a request from you. Turn it off with `--no-suggestions`.
 
 System apps such as Files, Terminal, History and Settings are never used for suggestions.
 

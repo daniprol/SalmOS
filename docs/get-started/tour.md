@@ -40,8 +40,9 @@ requests, each with ++enter++:
 The picture shows the question for a delete. **Deny** is chosen until you move, so pressing
 ++enter++ by accident only says no. No app and no agent can answer this question for you.
 
-The demo knows only these few sentences, and it doesn't show you the output of the command. A real
-model understands your own words and can show its answer in a window.
+The output of the command is in **SalmOS > History**, on the tab *Events*: choose `os.result`. The demo
+knows only these few sentences. A real model understands your own words and can show its answer in a
+window.
 
 ## 4. Travel in time
 

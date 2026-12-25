@@ -46,10 +46,12 @@ person, agent, remote viewer, timer
 - **Permissions follow the cause.** A command has the actor of the message that caused it. An app
   can do only what its capabilities list, and a Lua patch can't add to that list.
 - **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
-  typed them into an app whose code was not patched. Only `Actor::Human` can answer.
+  typed them into an app whose code was not patched. Only `Actor::Human` can answer. Guests see
+  the question without its id and buttons.
 - **Work can be undone.** Each change to an app's model or code, each file write and each delete is
   one entry in the history. System apps such as Files and Settings record only changes to their
-  code, so that looking around is never a step to undo. What a shell command did can't be undone.
+  code, so that looking around is never a step to undo. The next start still brings back the open
+  folder and the lines of the terminal. What a shell command did can't be undone.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network.
 - **No LLM call in the loop.** The brain runs on a background thread.

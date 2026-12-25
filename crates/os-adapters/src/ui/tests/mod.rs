@@ -182,8 +182,8 @@ fn an_open_menu_comes_before_the_window_below_it() {
 
 fn question(detail: &str) -> UiNode {
     node(json!({
-        "type": "permission", "id": "q", "actor": "agent:files", "action": "delete 1 file",
-        "detail": detail
+        "type": "permission", "id": "q", "actor": "agent:salmos",
+        "action": "The agent wants to delete 1 file", "detail": detail
     }))
 }
 
@@ -200,6 +200,20 @@ fn the_permission_question_blocks_everything_but_its_answers() {
         assert_eq!(hit(&layout, 5, 5), Some(Hit::Blocked));
         assert_eq!(hit_center(&layout, &layout.permission[0]), Some(Hit::Blocked));
     }
+}
+
+#[test]
+fn a_guest_sees_the_question_without_buttons() {
+    let mut question = question("a.txt");
+    if let UiNode::Permission { id, .. } = &mut question {
+        id.clear();
+    }
+    let desktop = Desktop { permission: Some(question), ..Desktop::default() };
+    let layout = layout_desktop(&desktop, &theme("win95"), &ViewState::default(), W, H);
+    let texts: Vec<_> =
+        layout.permission.iter().map(|placed| format!("{:?}", placed.node)).collect();
+    assert!(texts.iter().any(|text| text.contains("The agent wants to delete 1 file")));
+    assert!(layout.find("", "allow").is_none() && layout.find("", "deny").is_none());
 }
 
 #[test]
@@ -323,7 +337,7 @@ fn the_outline_has_ids_texts_and_state() {
     desktop.permission = Some(question("a.txt\nb.txt"));
     renderer.render(&desktop).unwrap();
     let expected = r##"desktop theme=win95
-permission #q "agent:files wants to delete 1 file" "a.txt\nb.txt"
+permission #q "The agent wants to delete 1 file" "a.txt\nb.txt"
 window #notes "notes" 40,30 220x0 focused
   menu #file "File" [New | - | Save]
   input #title "Groceries"
