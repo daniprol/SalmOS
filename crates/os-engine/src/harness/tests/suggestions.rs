@@ -1,6 +1,6 @@
 //! Tier 2, and whole sessions with the demo brain.
 
-use os_core::{BouncerDecision, Brain, ButtonKind, InMemoryEventStore, UiNode};
+use os_core::{Actor, BouncerDecision, Brain, ButtonKind, InMemoryEventStore, UiNode};
 use serde_json::{Value, json};
 
 use super::{WORD_COUNT, desk_with, patch, requests};
@@ -65,6 +65,19 @@ fn suggestions_that_make_no_sense_are_not_shown() {
     desk.person("pad", "os.focus", json!({}));
     desk.wait();
     assert_eq!(seen.lock().unwrap().events.len(), 5, "windows of the OS are not looked at");
+}
+
+#[test]
+fn a_guest_gets_suggestions_and_an_agent_does_not() {
+    let brain = MockBrain::new(vec![]).with_decisions(vec![suggest("clear", json!({}))]);
+    let seen = brain.seen();
+    let mut desk = desk_with(brain);
+    for (actor, looks) in [(Actor::Agent("salmos".into()), 0), (Actor::Remote("stdio".into()), 1)] {
+        desk.send(actor, "pad", "clear", json!({})).unwrap();
+        desk.wait();
+        assert_eq!(seen.lock().unwrap().events.len(), looks);
+    }
+    assert_eq!(desk.hint("pad").as_deref(), Some("Do it"));
 }
 
 #[test]
