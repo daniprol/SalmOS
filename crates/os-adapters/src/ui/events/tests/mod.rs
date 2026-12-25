@@ -60,6 +60,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         windows,
         questions: Vec::new(),
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
+        shortcuts: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }

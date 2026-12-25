@@ -1,0 +1,218 @@
+//! The keyboard shortcuts: every action that can have keys, the usual keys, and what the person changed.
+//!
+//! This is the only list. The keyboard, the settings, the list of all shortcuts, the hints on the
+//! screen and the docs all come from [`ACTIONS`] and [`TEXT_KEYS`].
+//!
+//! Besides the actions in the list there are `open:<app>`, which opens any app, and `ask:<request>`,
+//! which gives the agent a request that the person saved, as if they had typed it.
+
+mod keys;
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::OsError;
+pub use keys::Keys;
+
+/// What the person changed: the keys of an action, separated by spaces. An empty text means that it
+/// has none.
+pub type ChangedKeys = BTreeMap<String, String>;
+
+pub const OPEN: &str = "open:";
+pub const ASK: &str = "ask:";
+/// The longest request that can have a shortcut.
+const MAX_REQUEST: usize = 1000;
+
+/// Something that can have keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Action {
+    pub id: &'static str,
+    /// For people.
+    pub name: &'static str,
+    pub group: Group,
+    /// The usual keys. A window manager may take some before SalmOS sees them, such as Alt+Tab, so
+    /// those have others too.
+    pub keys: &'static str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Group {
+    Windows,
+    Agent,
+    Apps,
+    Editing,
+}
+
+const fn action(id: &'static str, name: &'static str, group: Group, keys: &'static str) -> Action {
+    Action { id, name, group, keys }
+}
+
+pub const ACTIONS: [Action; 20] = {
+    use Group::{Agent, Apps, Editing, Windows};
+    [
+        action("switch", "Switch windows", Windows, "alt+tab ctrl+tab f6"),
+        action(
+            "switch_back",
+            "Switch windows, backwards",
+            Windows,
+            "alt+shift+tab ctrl+shift+tab shift+f6",
+        ),
+        action("left", "Window to the left half", Windows, "alt+left"),
+        action("right", "Window to the right half", Windows, "alt+right"),
+        action("fill", "Fill the desktop, or go back", Windows, "alt+up"),
+        action("minimize", "Minimize the window", Windows, "alt+down"),
+        action("close", "Close the window", Windows, "ctrl+w"),
+        action("show_desktop", "Show the desktop, or go back", Windows, "ctrl+shift+d"),
+        action("full_screen", "Full screen, or go back", Windows, "f11"),
+        action("ask", "Ask the agent, or find something", Agent, "ctrl+k"),
+        action("stop_agent", "Stop the agent", Agent, "ctrl+shift+x"),
+        action("menu", "Open the SalmOS menu", Apps, "f10"),
+        action("open:drawer", "Open App drawer", Apps, "ctrl+shift+a"),
+        action("open:files", "Open Files", Apps, "ctrl+shift+f"),
+        action("open:terminal", "Open Terminal", Apps, "ctrl+shift+t"),
+        action("open:history", "Open History", Apps, "ctrl+shift+h"),
+        action("open:settings", "Open Settings", Apps, "ctrl+,"),
+        action("shortcuts", "Show all shortcuts", Apps, "f1"),
+        action("undo", "Undo the last change, in any app", Editing, "ctrl+z"),
+        action("redo", "Redo", Editing, "ctrl+shift+z ctrl+y"),
+    ]
+};
+
+/// The keys that a text needs. They can't be changed, and nothing else can have them.
+pub const TEXT_KEYS: [(&str, &str); 9] = [
+    ("ctrl+a", "Select everything"),
+    ("ctrl+c", "Copy, or stop a command"),
+    ("ctrl+shift+c", "Copy in the terminal"),
+    ("ctrl+x", "Cut"),
+    ("ctrl+v", "Paste"),
+    ("ctrl+l", "Empty the terminal"),
+    ("ctrl+enter", "Ask the agent, whatever is highlighted"),
+    ("ctrl+left ctrl+right ctrl+home ctrl+end", "Jump over words, or to the ends"),
+    ("ctrl+backspace ctrl+delete", "Delete a word"),
+];
+
+/// An action and the keys that it has now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub action: String,
+    pub name: String,
+    pub group: Group,
+    pub keys: Vec<Keys>,
+}
+
+/// All actions with the keys that they have now. The default has the usual keys.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Shortcuts(pub Vec<Shortcut>);
+
+impl Default for Shortcuts {
+    fn default() -> Self {
+        Shortcuts::in_use(&ChangedKeys::new(), |_| None)
+    }
+}
+
+impl Shortcuts {
+    /// The usual keys with the changes of the person, who wins when both want the same ones.
+    /// `app_name` gives the name of an app, or `None` when there is no such app any more.
+    pub fn in_use(changed: &ChangedKeys, app_name: impl Fn(&str) -> Option<String>) -> Shortcuts {
+        let taken: Vec<Keys> = changed.values().flat_map(|keys| readable(keys)).collect();
+        let fixed = ACTIONS.iter().map(|action| {
+            let keys = match changed.get(action.id) {
+                Some(keys) => readable(keys),
+                None => {
+                    readable(action.keys).into_iter().filter(|it| !taken.contains(it)).collect()
+                }
+            };
+            let (id, name, group) = (action.id.into(), action.name.into(), action.group);
+            Shortcut { action: id, name, group, keys }
+        });
+        let own = changed.iter().filter(|(id, _)| usual(id).is_none()).filter_map(|(id, keys)| {
+            let (name, group) = match (id.strip_prefix(OPEN), id.strip_prefix(ASK)) {
+                (Some(app), _) => (format!("Open {}", app_name(app)?), Group::Apps),
+                (_, Some(request)) => (request.to_string(), Group::Agent),
+                _ => return None,
+            };
+            Some(Shortcut { action: id.clone(), name, group, keys: readable(keys) })
+        });
+        Shortcuts(fixed.chain(own).collect())
+    }
+
+    /// What these keys do.
+    pub fn find(&self, keys: &Keys) -> Option<&Shortcut> {
+        self.0.iter().find(|shortcut| shortcut.keys.contains(keys))
+    }
+
+    /// The keys of an action. None for one that has no keys, and for one that doesn't exist.
+    pub fn keys_of(&self, action: &str) -> &[Keys] {
+        let shortcut = self.0.iter().find(|shortcut| shortcut.action == action);
+        shortcut.map_or(&[], |shortcut| &shortcut.keys)
+    }
+
+    /// The first keys of an action as people write them, for a hint such as `Press Ctrl+K`. When it
+    /// has none, the hint needs other words.
+    pub fn hint(&self, action: &str) -> Option<String> {
+        self.keys_of(action).first().map(Keys::for_people)
+    }
+
+    /// For somebody at another computer: without the requests, which are the person's own words.
+    pub fn without_requests(mut self) -> Shortcuts {
+        self.0.retain(|shortcut| !shortcut.action.starts_with(ASK));
+        self
+    }
+}
+
+fn usual(action: &str) -> Option<&'static Action> {
+    ACTIONS.iter().find(|it| it.id == action)
+}
+
+/// Keys from an old file may mean nothing any more. Then they are left out.
+fn readable(keys: &str) -> Vec<Keys> {
+    keys.split_whitespace().filter_map(|keys| keys.parse().ok()).collect()
+}
+
+/// The changes with other keys for one action. `None` gives it the usual ones again. Fails when
+/// the keys can't be used, or when something else has them.
+pub fn with_keys(
+    changed: &ChangedKeys,
+    action: &str,
+    keys: Option<&str>,
+) -> Result<ChangedKeys, OsError> {
+    let own = [OPEN, ASK].iter().find_map(|kind| action.strip_prefix(kind));
+    if usual(action).is_none() && own.is_none_or(|name| name.trim().is_empty()) {
+        return Err(OsError::Invalid(format!("there is no action `{action}`")));
+    }
+    if action.len() > MAX_REQUEST {
+        return Err(OsError::Invalid("this request is too long for a shortcut".into()));
+    }
+    let mut new = changed.clone();
+    new.remove(action);
+    let wanted = keys.or(usual(action).map(|action| action.keys)).unwrap_or_default();
+    let others = Shortcuts::in_use(&new, |app| Some(app.into()));
+    let mut wanted_keys: Vec<Keys> = Vec::new();
+    for text in wanted.split_whitespace() {
+        let keys: Keys = text.parse()?;
+        if let Some(problem) = keys.problem() {
+            return Err(OsError::Invalid(problem));
+        }
+        if let Some(other) = others.find(&keys).filter(|other| other.action != action) {
+            let keys = keys.for_people();
+            return Err(OsError::Invalid(format!("{keys} is taken by \"{}\"", other.name)));
+        }
+        if !wanted_keys.contains(&keys) {
+            wanted_keys.push(keys);
+        }
+    }
+    let Some(_) = keys else { return Ok(new) };
+    let is_usual = usual(action).is_some_and(|it| readable(it.keys) == wanted_keys);
+    // An action of the person's own without keys is no shortcut.
+    let is_gone = usual(action).is_none() && wanted_keys.is_empty();
+    if !is_usual && !is_gone {
+        let keys: Vec<String> = wanted_keys.iter().map(Keys::to_string).collect();
+        new.insert(action.into(), keys.join(" "));
+    }
+    Ok(new)
+}
