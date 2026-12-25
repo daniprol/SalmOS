@@ -144,10 +144,13 @@ impl Runtime {
             messages: look.messages,
             history,
         };
-        self.jobs.spawn(move || {
-            let answer = brain.call(|brain| brain.reason(&request));
-            JobResult::Answer { task_id, answer }
-        });
+        self.jobs.spawn(
+            move || brain.call(|brain| brain.reason(&request)),
+            move |answer| {
+                let answer = answer.unwrap_or_else(|crash| Err(OsError::Brain(crash)));
+                JobResult::Answer { task_id, answer }
+            },
+        );
         Ok(())
     }
 
