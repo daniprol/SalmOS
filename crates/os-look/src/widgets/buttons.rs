@@ -6,13 +6,22 @@ use crate::skin::*;
 use crate::text::Face;
 use crate::theme::*;
 
+impl Theme {
+    /// The button for what people most likely want. When it is off, it looks like any other one
+    /// that is off, unless the theme has a look for that.
+    fn main_button(&self, state: State) -> &Skin {
+        let has_look = state != State::Off || self.primary.off.is_some();
+        if has_look { self.primary.get(state) } else { self.button.get(state) }
+    }
+}
+
 impl Ui<'_> {
     pub fn button(&mut self, r: Rect, label: &str, icon: Option<&str>, kind: Kind, state: State) {
         let t = self.t;
         let label = &t.caps(label);
         let normal = t.button.get(state);
         let mut s = match (kind, &t.second) {
-            (Kind::Primary, _) => t.primary.get(state).clone(),
+            (Kind::Primary, _) => t.main_button(state).clone(),
             (Kind::Ghost, _) => t.ghost.clone().ink(t.agent),
             (Kind::Fix, _) => t.fix.clone(),
             (Kind::Plain, _) => self.plain(state),
@@ -98,5 +107,18 @@ impl Ui<'_> {
             self.icon(icon, r.shift(1., 1.), WHITE)
         }
         self.icon(icon, r, s.ink)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_main_button_that_is_off_looks_different_in_every_theme() {
+        for theme in crate::theme::all() {
+            let (on, off) = (theme.main_button(State::Normal), theme.main_button(State::Off));
+            assert_ne!(on, off, "{}", theme.id);
+        }
     }
 }
