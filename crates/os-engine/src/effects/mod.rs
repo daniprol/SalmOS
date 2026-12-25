@@ -106,7 +106,11 @@ impl Runtime {
             Verdict::Ask if self.is_refused(&request) => {
                 self.report_failure(&request, &refusal());
             }
-            Verdict::Ask => match self.workspace.check(&request.command) {
+            Verdict::Ask => match self
+                .workspace
+                .check(&request.command)
+                .and_then(|()| self.check_schedule(&request.command))
+            {
                 Ok(()) => self.ask_person(request),
                 Err(error) => self.finish(request, Err(error)),
             },
@@ -228,7 +232,14 @@ impl Runtime {
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
                 let background = from_timer || !is_from_person(&request.actor);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
-                let prompt = AgentPrompt { window_id, prompt, target: None, input, background };
+                let prompt = AgentPrompt {
+                    window_id,
+                    prompt,
+                    target: None,
+                    input,
+                    background,
+                    scheduled: None,
+                };
                 self.ask_agent(prompt, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),

@@ -7,12 +7,14 @@
 //! So they are not in the undo history. Undo after a delete brings the file back, instead of
 //! moving the selection, and a click on a file or a tab never ends the undone future.
 
+mod activity;
 mod browser;
 mod file_manager;
 mod history;
 mod os_bar;
 mod output;
 mod plain_text;
+mod schedule;
 mod settings;
 mod terminal;
 #[cfg(test)]
@@ -28,11 +30,13 @@ use crate::desktop::BAR_ID;
 use crate::lua::LuaHooks;
 use crate::registry::Registry;
 
+use activity::Activity;
 use browser::Browser;
 use file_manager::FileManager;
 use history::History;
 use os_bar::OsBar;
 use output::Output;
+use schedule::Scheduled;
 use settings::Settings;
 use terminal::Terminal;
 use usage::Usage;
@@ -42,6 +46,8 @@ const FILES_ID: &str = "files";
 const BROWSER_ID: &str = "browser";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
+const SCHEDULE_ID: &str = "schedule";
+pub(crate) const ACTIVITY_ID: &str = "activity";
 const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
 const OUTPUT_ID: &str = "output";
@@ -53,6 +59,8 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, VIEWER_ID, "Viewer", IconName::Picture, || Box::new(Viewer::default()));
     add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
     add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
+    add(registry, SCHEDULE_ID, "Scheduled", IconName::Calendar, || Box::new(Scheduled::default()));
+    add(registry, ACTIVITY_ID, "Activity", IconName::Pulse, || Box::new(Activity::default()));
     add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
     add(registry, USAGE_ID, "Usage", IconName::Chart, || Box::new(Usage::default()));
     add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));

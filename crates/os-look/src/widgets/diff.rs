@@ -44,6 +44,19 @@ impl Theme {
 }
 
 impl Ui<'_> {
+    /// Behind a photo or a page of a document.
+    pub fn around_picture(&mut self, r: Rect) {
+        // The paper of this theme has an edge that looks pressed in.
+        let edge = if self.t.family == Family::Win95 { 2. } else { 0. };
+        let r = rect(r.x + edge, r.y + edge, r.w - edge * 2., r.h - edge * 2.);
+        self.c.rect(r, self.t.quiet_ground());
+    }
+
+    /// A line just outside of a photo.
+    pub fn picture_edge(&mut self, r: Rect) {
+        self.c.rect(rect(r.x - 1., r.y - 1., r.w + 2., r.h + 2.), self.t.line);
+    }
+
     /// The name of a file above its changes.
     pub fn diff_file(&mut self, r: Rect, path: &str) {
         let t = self.t;

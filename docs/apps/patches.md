@@ -61,8 +61,8 @@ asks before it overwrites `water.txt`. [Permissions](../how-it-works/permissions
 
 ## The built-in apps
 
-Files, Terminal, History, Settings and the taskbar are written in Rust, and patches work on them
-too. There are two differences: the model is read-only, and `update` returns only a list of commands.
+Files, Viewer, Browser, Terminal, Scheduled, Activity, History, Settings and the taskbar are written in
+Rust, and patches work on them too. There are two differences: the model is read-only, and `update` returns only a list of commands.
 Return `nil` to let the app handle the message itself.
 
 ```lua

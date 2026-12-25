@@ -9,6 +9,7 @@ use super::{AGENT_CAPABILITIES, agent};
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
+use crate::runtime::schedule::changes_schedule;
 
 /// How a tool call that didn't fail went.
 pub(super) enum Ran {
@@ -30,6 +31,13 @@ impl Runtime {
             ToolCall::InspectUi { window_id } => {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
                 look.map(Ran::Now).map_err(|error| self.explain(error))
+            }
+            ToolCall::SendMessage { msg_type, payload, .. }
+                if changes_schedule(name_of(&msg_type)) =>
+            {
+                let (msg_type, payload) = with_arg(&msg_type, payload)?;
+                let window_id = Some(DESKTOP_ID.into());
+                self.start_command(DESKTOP_ID, Command::Send { window_id, msg_type, payload })
             }
             ToolCall::SendMessage { window_id, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
@@ -76,22 +84,10 @@ impl Runtime {
         &self,
         window_id: &str,
         msg_type: &str,
-        mut payload: Value,
+        payload: Value,
     ) -> Result<Message, String> {
-        if payload.is_null() {
-            payload = json!({});
-        }
-        if !payload.is_object() {
-            return Err(r#"`payload` must be an object, such as { "value": "text" }"#.into());
-        }
-        // A model that saw the button `remove:3` may well send `remove:3`.
-        let msg_type = match msg_type.split_once(':') {
-            Some((name, arg)) => {
-                payload["arg"] = json!(arg);
-                name
-            }
-            None => msg_type,
-        };
+        let (msg_type, payload) = with_arg(msg_type, payload)?;
+        let msg_type = msg_type.as_str();
         if msg_type.starts_with("os.") {
             if !may_send(&agent(), msg_type) {
                 return Err(format!("only a person can send `{msg_type}`"));
@@ -125,4 +121,24 @@ impl Runtime {
         let names = if names.is_empty() { "(none)".into() } else { names.join(", ") };
         format!("{error}. The {kind} are: {names}")
     }
+}
+
+/// The message that the id of a widget stands for.
+fn name_of(id: &str) -> &str {
+    id.split(':').next().unwrap_or_default()
+}
+
+/// The type and the payload of a message, as an app expects them. A model that saw the button
+/// `remove:3` may well send `remove:3`.
+fn with_arg(msg_type: &str, mut payload: Value) -> Result<(String, Value), String> {
+    if payload.is_null() {
+        payload = json!({});
+    }
+    if !payload.is_object() {
+        return Err(r#"`payload` must be an object, such as { "value": "text" }"#.into());
+    }
+    if let Some((_, arg)) = msg_type.split_once(':') {
+        payload["arg"] = json!(arg);
+    }
+    Ok((name_of(msg_type).into(), payload))
 }

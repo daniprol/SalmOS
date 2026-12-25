@@ -22,6 +22,9 @@ pub(crate) const SHELL_OUTPUT: &str = "shell_output";
 
 /// A shell command that runs now.
 pub(crate) struct Program {
+    /// For `os.stop`.
+    pub id: u64,
+    pub since_ms: u64,
     pub request: Request,
     handle: Handle,
 }
@@ -60,7 +63,9 @@ impl Runtime {
         };
         let folder = self.workspace.root().to_path_buf();
         let shell = Shell::new();
-        self.programs.push(Program { request: request.clone(), handle: shell.handle() });
+        let (id, since_ms) = (self.next_id(), (self.clock)());
+        let (copy, handle) = (request.clone(), shell.handle());
+        self.programs.push(Program { id, since_ms, request: copy, handle });
         let has_limit = ask_first || mode == ShellMode::Quick;
         let limit = if has_limit { TIME_LIMIT } else { NO_LIMIT };
         let (report, latest) = (self.jobs.reporter(), Latest::default());
@@ -127,6 +132,14 @@ impl Runtime {
     pub(crate) fn stop_programs(&self, window_id: &str) {
         let ours = self.programs.iter().filter(|program| program.belongs_to(window_id));
         ours.for_each(|program| program.handle.stop());
+    }
+
+    /// Stops one shell command, whoever started it. An agent that waits for it gets the result.
+    pub(crate) fn stop_program(&self, id: &str) -> Result<(), OsError> {
+        let program = self.programs.iter().find(|program| program.id.to_string() == id);
+        let program = program.ok_or_else(|| OsError::Invalid("this command has ended".into()))?;
+        program.handle.stop();
+        Ok(())
     }
 
     /// Whether all that still runs is a program in a terminal. It may be waiting for the person,
