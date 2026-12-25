@@ -1,1 +1,45 @@
-// Not written yet.
+//! Which apps exist and how to start them.
+
+use os_core::{App, AppInfo, OsError};
+
+/// Starts a new copy of an app.
+pub type AppFactory = Box<dyn Fn() -> Result<Box<dyn App>, OsError>>;
+
+/// The installed apps, in the order of their desktop icons.
+#[derive(Default)]
+pub struct Registry {
+    entries: Vec<Entry>,
+}
+
+struct Entry {
+    info: AppInfo,
+    factory: AppFactory,
+    hidden: bool,
+}
+
+impl Registry {
+    pub fn new() -> Self {
+        Registry::default()
+    }
+
+    /// Installs an app. The same id replaces the earlier app. A hidden app has no desktop icon,
+    /// but it can still be opened by name.
+    pub fn add(&mut self, info: AppInfo, factory: AppFactory, hidden: bool) {
+        let entry = Entry { info, factory, hidden };
+        match self.entries.iter_mut().find(|known| known.info.id == entry.info.id) {
+            Some(known) => *known = entry,
+            None => self.entries.push(entry),
+        }
+    }
+
+    /// Starts the app called `id`.
+    pub fn open(&self, id: &str) -> Result<Box<dyn App>, OsError> {
+        let entry = self.entries.iter().find(|entry| entry.info.id == id);
+        (entry.ok_or_else(|| OsError::UnknownApp(id.into()))?.factory)()
+    }
+
+    /// The apps a person can choose from: all but the hidden ones.
+    pub fn infos(&self) -> Vec<AppInfo> {
+        self.entries.iter().filter(|entry| !entry.hidden).map(|entry| entry.info.clone()).collect()
+    }
+}
