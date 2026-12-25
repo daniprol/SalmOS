@@ -1,0 +1,67 @@
+# Builds what the install scripts download, and tries the scripts with it. It publishes nothing: the
+# archives stay with the run for a few days.
+name: Downloads
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [.github/workflows/downloads.yml, Cargo.lock, install.*, packaging/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downloads-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { processor: x86_64, runner: ubuntu-latest }
+          - { processor: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    # Its glibc is 2.28, from 2018. A program that is built with it runs on every newer Linux.
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.processor }}
+    env:
+      ARCHIVE: salmos-linux-${{ matrix.processor }}.tar.gz
+      CARGO_PROFILE_RELEASE_STRIP: "true"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: manylinux_2_28
+      - run: cargo build --release --locked
+      - run: packaging/pack.sh target/release/salmos "downloads/$ARCHIVE"
+      - run: packaging/test-install.sh "downloads/$ARCHIVE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: downloads/
+          compression-level: 0
+          retention-days: 5
+
+  # The same archive on the oldest and the newest systems that people have.
+  linux-systems:
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["debian:11", "ubuntu:20.04", "ubuntu:24.04", "fedora:latest", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: salmos-linux-x86_64.tar.gz
+          path: downloads
+      - name: Install, update and remove
+        run: >
+          docker run --rm -v "$PWD:/salmos:ro" ${{ matrix.system }}
+          sh /salmos/packaging/test-install.sh /salmos/downloads/salmos-linux-x86_64.tar.gz
