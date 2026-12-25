@@ -163,6 +163,27 @@ impl Controller {
         self.view.caret = edit.caret();
     }
 
+    /// Undo in a magic bar is about the request in it, not about the desktop: it clears the draft,
+    /// and once more brings it back. Returns false when there is no draft to clear or bring back.
+    pub(super) fn undo_draft(&mut self, desktop: &Desktop) -> bool {
+        let Some(Field { key, text, kind: FieldKind::MagicBar { .. } }) =
+            self.focused_field(desktop)
+        else {
+            return false;
+        };
+        let after = if text.is_empty() {
+            let cleared = self.cleared_draft.take_if(|(window, _)| *window == key.window);
+            let Some((_, draft)) = cleared else { return false };
+            draft
+        } else {
+            self.cleared_draft = Some((key.window.clone(), text));
+            String::new()
+        };
+        self.view.drafts.insert(key.window, after);
+        self.view.caret = caret_at_end();
+        true
+    }
+
     fn copy(&mut self, edit: &TextEdit) {
         if !edit.selection().is_empty() {
             self.clipboard = edit.selected_text();
@@ -179,6 +200,7 @@ impl Controller {
         }
         if let FieldKind::MagicBar { .. } = field.kind {
             self.view.drafts.insert(field.key.window, text);
+            self.cleared_draft = None;
             return Vec::new();
         }
         let key = field.key;
@@ -212,6 +234,7 @@ impl Controller {
                     payload["target"] = target.widget.into();
                 }
                 self.view.drafts.remove(window);
+                self.cleared_draft = None;
                 self.view.caret = Caret::default();
                 vec![os_message(window, "os.ask", payload)]
             }

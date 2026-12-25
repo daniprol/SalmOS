@@ -59,11 +59,11 @@ pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String>
     }
 }
 
-/// The first input in a window, where typing goes when the window comes to the front.
-pub fn first_input(node: &UiNode) -> Option<&str> {
+/// The first input whose value and number of rows are right.
+pub fn input_where<'n>(node: &'n UiNode, is_right: &dyn Fn(&str, u16) -> bool) -> Option<&'n str> {
     match node {
-        UiNode::Input { id, .. } => Some(id),
-        _ => node.children().into_iter().find_map(first_input),
+        UiNode::Input { id, value, rows, .. } if is_right(value, *rows) => Some(id),
+        _ => node.children().into_iter().find_map(|child| input_where(child, is_right)),
     }
 }
 

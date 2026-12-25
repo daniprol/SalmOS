@@ -5,8 +5,9 @@ use std::borrow::Cow;
 
 use os_core::{Desktop, UiNode};
 
+use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
-use crate::ui::view_state::WidgetKey;
+use crate::ui::view_state::{Caret, WidgetKey};
 
 /// The permission question on the screen.
 pub struct Question {
@@ -56,8 +57,9 @@ impl Controller {
         self.close_popup();
     }
 
-    /// A window that comes to the front gets the keyboard, in its first input. Not when the person
-    /// is pointing at something in it: then the space bar leads to the magic bar.
+    /// A window that comes to the front gets the keyboard, where a person most likely wants to
+    /// write: in the first empty input, at the start of the text editor, or in the first input. Not
+    /// when the person is pointing at something in it: then the space bar leads to the magic bar.
     fn follow_front_window(&mut self, desktop: &Desktop) {
         if self.question.is_some() || self.front == desktop.focused {
             return;
@@ -69,10 +71,11 @@ impl Controller {
         if is_in_use(&self.view.focus) || is_in_use(&self.view.pointed) {
             return;
         }
-        match find::first_input(window) {
-            Some(input) => self.focus_on(WidgetKey::new(id, input)),
-            None => self.view.focus = None,
-        }
+        let empty = find::input_where(window, &|value, _| value.is_empty());
+        let editor = || find::input_where(window, &|_, rows| rows > 1);
+        let input = empty.or_else(editor).or_else(|| find::input_where(window, &|_, _| true));
+        self.view.focus = input.map(|input| WidgetKey::new(id, input));
+        self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
     }
 
     fn forget_what_is_gone(&mut self, desktop: &Desktop, now_ms: u64) {

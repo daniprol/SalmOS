@@ -49,8 +49,11 @@ impl Controller {
         if last_ghost(front) == Some("os.accept_ghost") {
             return Some(os_message(front.id()?, "os.dismiss_ghost", json!({})));
         }
-        self.view.focus = None;
-        None
+        let left = self.leave_dialog(scene);
+        if left.is_none() {
+            self.view.focus = None;
+        }
+        left
     }
 
     /// Enter or a click on a widget that does one thing.
@@ -71,6 +74,9 @@ impl Controller {
         let focus = self.view.focus.clone();
         let node = focus.as_ref().and_then(|focus| find::node(scene.desktop, focus));
         let (Some(focus), Some(node)) = (focus, node) else {
+            if key == Key::Enter {
+                return self.press_main_button(scene);
+            }
             self.scroll_window(key, scene);
             return None;
         };
@@ -85,6 +91,7 @@ impl Controller {
             UiNode::Radio { options: choices, selected_index, .. }
             | UiNode::Tabs { labels: choices, selected_index, .. } => {
                 let index = match key {
+                    Key::Enter => return self.press_main_button(scene),
                     Key::Left | Key::Up => selected_index.checked_sub(1)?,
                     Key::Right | Key::Down => selected_index + 1,
                     _ => return None,

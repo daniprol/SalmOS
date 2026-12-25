@@ -67,8 +67,7 @@ fn arrows_choose_rows_and_tabs_and_scroll_to_them() {
     assert_eq!(area.offset, area.max);
 
     let mut person = notes_and_files();
-    person.presses_shift(Key::Tab);
-    person.presses_shift(Key::Tab);
+    person.clicks("notes", "save");
     person.presses_shift(Key::Tab);
     assert_sent(&person.presses(Key::Right), &[r#"notes tabs {"index":1}"#]);
     assert_sent(&person.presses(Key::Left), &[]);

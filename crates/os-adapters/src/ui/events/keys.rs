@@ -36,7 +36,7 @@ impl Controller {
         message.into_iter().collect()
     }
 
-    /// Characters go to the focused text. Elsewhere only the space bar does something.
+    /// Characters go to the focused text. The space bar also uses the focused widget.
     pub(super) fn text(&mut self, text: &str, scene: Scene) -> Vec<Message> {
         let is_space = text == " ";
         if self.question.is_some() || self.view.open.is_some() {
@@ -50,7 +50,7 @@ impl Controller {
             return messages;
         }
         if !is_space {
-            return Vec::new();
+            return self.stray_text(text, scene);
         }
         if let Some(pointed) = self.view.pointed.clone() {
             self.focus_magic_bar(&pointed.window, scene.desktop);
@@ -64,6 +64,7 @@ impl Controller {
     fn shortcut(&mut self, key: Key, mods: Mods, scene: Scene) -> Option<Vec<Message>> {
         let front = scene.desktop.focused.as_deref();
         let message = match key {
+            Key::Char('z' | 'y') if mods.ctrl && self.undo_draft(scene.desktop) => None,
             Key::Char('z') if mods.ctrl && !mods.shift => {
                 Some(os_message(DESKTOP_ID, "os.undo", json!({})))
             }

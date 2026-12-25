@@ -13,6 +13,7 @@
 //! - [`windows`]: moving and resizing windows.
 //! - [`keys`]: shortcuts, menus and the permission question.
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
+//! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
 //! - [`typing`]: keys for inputs and the magic bar, and the text that is not in the desktop yet.
 //! - [`text`]: the text editing itself.
@@ -24,6 +25,7 @@ mod follow;
 mod keys;
 mod mouse;
 mod scrolling;
+mod stray;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -122,6 +124,8 @@ pub struct Controller {
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions and the drafts in their magic bars are kept.
     minimized: HashMap<String, u64>,
+    /// The window of a magic bar and the draft that undo took out of it.
+    cleared_draft: Option<(String, String)>,
     /// Shared by all inputs of this screen. The clipboard of the computer comes later.
     clipboard: String,
     /// The column that the up and down keys try to stay in.

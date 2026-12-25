@@ -3,11 +3,15 @@ use crate::ui::layout::Parts;
 use crate::ui::view_state::{MAGIC_BAR, WINDOW_BODY};
 
 #[test]
-fn a_window_in_front_gets_the_keyboard_in_its_first_input() {
+fn a_window_in_front_gets_the_keyboard_where_there_is_something_to_write() {
     let mut person = notes_and_files();
-    assert_eq!(person.view().focus, Some(key("notes", "title")));
+    assert_eq!(person.view().focus, Some(key("notes", "body")), "the title is written already");
+    assert_eq!(person.view().caret.position, 0);
     person.desktop.focused = Some("files".into());
     assert_eq!(person.view().focus, None, "it has no input");
+    person.app_sets("notes", "title", "");
+    person.desktop.focused = Some("notes".into());
+    assert_eq!(person.view().focus, Some(key("notes", "title")));
 }
 
 #[test]
