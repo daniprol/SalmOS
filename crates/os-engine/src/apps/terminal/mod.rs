@@ -67,7 +67,8 @@ impl App for Terminal {
     /// model, which is not one of ours.
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
         if let Ok(session) = Session::deserialize(&state.model) {
-            self.session = Session { running: None, ..session };
+            self.session = session;
+            self.session.running = None;
         }
         self.hooks.restore(&state.patches)
     }

@@ -27,6 +27,9 @@ const LETTERS: Duration = Duration::from_millis(5);
 const LAST_OUTPUT: Duration = Duration::from_secs(1);
 /// Programs look here for what the terminal can do.
 const KIND: [(&str, &str); 2] = [("TERM", "xterm-256color"), ("CLICOLOR", "1")];
+/// Runs before the command. On Linux a shell gets colors in lists only this way, on a Mac `CLICOLOR` is
+/// enough.
+const SETUP: &str = if cfg!(target_os = "linux") { "alias ls='ls --color=auto'\n" } else { "" };
 
 /// One end of the PTY, for the thread that reads and for the one that writes.
 struct End(Arc<Pty>);
@@ -54,7 +57,7 @@ impl Shell {
         let (pty, program_end) = open().map_err(failed)?;
         pty.resize(Size::new(rows, cols)).map_err(failed)?;
         let mut child = Command::new("sh")
-            .args(["-c", command])
+            .args(["-c", &format!("{SETUP}{command}")])
             .current_dir(folder)
             .env_clear()
             .envs(environment())

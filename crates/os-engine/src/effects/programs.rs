@@ -48,10 +48,7 @@ impl Program {
     }
 
     fn has_terminal(&self) -> bool {
-        matches!(
-            self.request.command,
-            Command::RunShell { mode: ShellMode::Terminal { .. }, .. }
-        )
+        matches!(self.request.command, Command::RunShell { mode: ShellMode::Terminal { .. }, .. })
     }
 }
 

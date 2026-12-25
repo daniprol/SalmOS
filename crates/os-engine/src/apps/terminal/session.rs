@@ -14,7 +14,7 @@ use super::line::Line;
 use super::pipe::{Stage, stages};
 use crate::apps::OUTPUT_ID;
 use crate::apps::plain_text::{plain_lines, wrapped};
-use crate::apps::widgets::{send, window};
+use crate::apps::widgets::{page, send};
 use crate::lua::console::{Answer, evaluate};
 
 const WELCOME: &str = "Type a command. Up brings back earlier ones.";
@@ -184,7 +184,15 @@ impl Session {
                 vec![Command::RunShell { command, ask_first, mode }]
             }
             Stage::Lua(code) => match evaluate(&code, input.as_deref(), windows) {
-                Ok(Answer::Text(text)) => self.next_stage(Some(text), windows),
+                Ok(Answer::Text { text, value }) => {
+                    let value = value.filter(|_| !is_last).map(|value| value.to_string());
+                    self.next_stage(Some(value.unwrap_or(text)), windows)
+                }
+                Ok(Answer::Window(_)) if !is_last => {
+                    self.print("a window can't go through a pipe", LineStyle::Error);
+                    self.end(1);
+                    Vec::new()
+                }
                 Ok(Answer::Window(view)) => {
                     self.end(0);
                     let show = json!({ "msg_type": "show", "payload": { "view": view } });
@@ -351,11 +359,7 @@ impl Session {
             cursor: program.and_then(|program| program.cursor),
             fix: false,
         };
-        let mut window = window("Terminal", 640, 360, vec![terminal]);
-        if let UiNode::Window { flush, .. } = &mut window {
-            *flush = true;
-        }
-        window
+        page("Terminal", 640, 360, vec![terminal])
     }
 }
 

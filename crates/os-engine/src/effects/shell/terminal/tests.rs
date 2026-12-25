@@ -98,3 +98,11 @@ fn only_the_end_of_a_flood_is_kept() {
     assert!(lines.len() <= 505, "{}", lines.len());
     assert_eq!(lines.last().unwrap(), &"100000");
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn lists_of_files_have_colors() {
+    let result = run("mkdir docs; ls", vec![]);
+    assert_eq!(result["lines"][0]["text"], "docs");
+    assert!(result["lines"][0]["colors"][0]["text"].is_object(), "{result}");
+}

@@ -81,7 +81,7 @@ fn a_failure_is_told_once_and_goes_away_with_the_next_command() {
     let mut desk = terminal(&[]);
     desk.press("clear");
     desk.run("echo oops >&2; exit 3");
-    let failed = ["~ $ echo oops >&2; exit 3", "! oops", "- failed with code 3"];
+    let failed = ["~ $ echo oops >&2; exit 3", "| oops", "- failed with code 3"];
     assert_eq!(desk.lines(), failed);
     let error = desk.error().unwrap();
     assert_eq!(error, "`echo oops >&2; exit 3` failed with code 3\noops", "for the agent");

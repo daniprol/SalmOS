@@ -152,12 +152,12 @@ fn todo_adds_tasks_with_enter_or_from_an_agent() {
 fn showcase_shows_every_widget_and_reacts() {
     let mut app = open("showcase");
     let mut shown = String::new();
-    for tab in 0..7 {
+    for tab in 0..8 {
         act(&mut app, "tab", Interaction::Pick(tab));
         shown += &serde_json::to_string(&app.view()).unwrap();
     }
     for widget in
-        "window row column flow link split_pane group scroll tabs grid text icon progress \
+        "window row column flow link split_pane group scroll tabs grid text icon progress chart \
          separator bitmap_box preview button input terminal checkbox slider radio select menu \
          list table"
             .split_whitespace()

@@ -149,6 +149,7 @@ impl Model {
                     rows: if *long { LINES } else { 1 },
                     plain: false,
                     style: TextStyle::Normal,
+                    secret: false,
                 };
                 labeled(label, field)
             }

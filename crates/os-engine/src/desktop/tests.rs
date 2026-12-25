@@ -168,7 +168,8 @@ fn a_hint_that_nobody_wants_goes_away() {
 fn an_accepted_hint_has_the_rights_of_an_agent() {
     let mut desk = TestDesk::new();
     desk.open("one");
-    let commands = [Command::RunShell { command: "echo hi".into(), ask_first: false, mode: ShellMode::Quick }];
+    let commands =
+        [Command::RunShell { command: "echo hi".into(), ask_first: false, mode: ShellMode::Quick }];
     let payload = json!({ "commands": commands });
     let hint = Hint { label: "Summarize".into(), msg_type: "run".into(), payload };
     desk.os.set_hint("one", Some(hint));

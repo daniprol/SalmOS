@@ -9,9 +9,7 @@ use std::time::{Duration, Instant};
 use os_core::OsError;
 use serde_json::{Value, json};
 
-use super::{
-    Event, GRACE, Shell, environment, exit_code, forward, outcome_code, signal_group,
-};
+use super::{Event, GRACE, Shell, environment, exit_code, forward, outcome_code, signal_group};
 
 /// More output than this per stream is cut out of its middle, because the end of a long output often
 /// says what went wrong.
@@ -234,8 +232,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let result = run("yes | head -c 1000000", folder.path(), LONG).unwrap();
         assert_eq!(result["stdout"].as_str().unwrap().len(), MAX_OUTPUT_BYTES + CUT.len());
-        let result = run("echo first; yes | head -c 1000000; echo last", folder.path(), LONG);
-        let output = result.unwrap()["stdout"].as_str().unwrap().to_string();
+        let result =
+            run("echo first; yes | head -c 1000000; echo last", folder.path(), LONG).unwrap();
+        let output = result["stdout"].as_str().unwrap().to_string();
         assert!(output.starts_with("first") && output.ends_with("last\n"));
         assert_eq!(result["code"], 0);
     }

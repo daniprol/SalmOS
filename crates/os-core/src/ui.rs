@@ -109,6 +109,20 @@ pub enum UiNode {
         value: f32,
         max: f32,
     },
+    /// A small chart, as wide as its place. Zero is at the bottom.
+    Chart {
+        kind: ChartKind,
+        values: Vec<f64>,
+        /// Below the chart, spread over its width: one for each bar, or a few for a line.
+        #[serde(default)]
+        labels: Vec<String>,
+        /// The value at the top edge. Without it that is the largest value.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<f64>,
+        /// A dashed line at this value, such as a budget.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<f64>,
+    },
     Separator,
     /// Raw 0x00RRGGBB pixels, for content that has no widgets, such as a picture.
     BitmapBox {
@@ -167,6 +181,11 @@ pub enum UiNode {
         /// `Normal` or `Heading`.
         #[serde(default)]
         style: TextStyle,
+        /// For a key: shows stars, and sends the text only when Enter is pressed. Only the OS can
+        /// receive it, with the id `os.secret:<name>`. See [`crate::Secrets`]. Lua has no word for
+        /// it.
+        #[serde(default)]
+        secret: bool,
     },
     /// A command line with its output above it. It fills its window.
     ///
@@ -293,6 +312,15 @@ pub enum TextAlign {
     #[default]
     Left,
     Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartKind {
+    /// How something goes on, such as the load of the processor.
+    Line,
+    /// To compare a few numbers, such as the days of a week.
+    Bars,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -453,6 +481,7 @@ impl UiNode {
             rows: 1,
             plain: false,
             style: TextStyle::Normal,
+            secret: false,
         }
     }
 

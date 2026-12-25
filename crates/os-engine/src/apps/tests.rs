@@ -2,6 +2,8 @@
 //! would: only through widgets that are on the screen.
 
 mod notes;
+mod pipes;
+mod programs;
 mod system_apps;
 mod terminal;
 
@@ -58,6 +60,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         brain,
         ambient: false,
         browser: None,
+        secrets: None,
     })
     .unwrap();
     Desk { os, now, home }

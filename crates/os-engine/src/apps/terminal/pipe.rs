@@ -81,15 +81,15 @@ mod tests {
         let agent = |text: &str| Stage::Agent(text.into());
         for (line, expected) in [
             ("ls | grep a | wc -l", vec![shell("ls | grep a | wc -l")]),
-            ("git diff | ? what's risky | : here", vec![
-                shell("git diff"),
-                agent("what's risky | : here"),
-            ]),
+            (
+                "git diff | ? what's risky | : here",
+                vec![shell("git diff"), agent("what's risky | : here")],
+            ),
             ("cat a.json |:ui.table()", vec![shell("cat a.json"), lua("ui.table()")]),
-            (":os.windows() | ? close the rest", vec![
-                lua("os.windows()"),
-                agent("close the rest"),
-            ]),
+            (
+                ":os.windows() | ? close the rest",
+                vec![lua("os.windows()"), agent("close the rest")],
+            ),
             ("ls | : #lines() | : it", vec![shell("ls"), lua("#lines()"), lua("it")]),
             ("? why", vec![agent("why")]),
             ("ls | ?", vec![shell("ls"), agent("")]),

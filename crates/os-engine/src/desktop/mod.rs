@@ -13,6 +13,8 @@
 //! | `os.move` | `x`, `y` | |
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
+//! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. Only [`Actor::Human`] |
+//! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.permit`, `os.deny` | `arg`: id of the question on the screen, `always?` | Only [`Actor::Human`] |
@@ -160,6 +162,7 @@ impl Runtime {
                 }
                 self.theme = theme.into();
             }
+            "os.setting" => self.change_setting(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
             "os.travel" => {
@@ -182,7 +185,10 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
-                self.ask_agent(AgentPrompt { window_id: id.clone(), prompt, target, input: None })?;
+                self.ask_agent(
+                    AgentPrompt { window_id: id.clone(), prompt, target, input: None },
+                    false,
+                )?;
             }
             "os.fix" => {
                 let error = self.windows.find_mut(id)?.error.take();
@@ -190,7 +196,7 @@ impl Runtime {
                 // It can quote the output of a program, so it is not a part of the request.
                 let (window_id, prompt) = (id.clone(), FIX_PROMPT.to_string());
                 let input = Some(error);
-                self.ask_agent(AgentPrompt { window_id, prompt, target: None, input })?;
+                self.ask_agent(AgentPrompt { window_id, prompt, target: None, input }, false)?;
             }
             "os.cancel" => self.cancel_tasks(id),
             "os.stop" => self.stop_programs(id),

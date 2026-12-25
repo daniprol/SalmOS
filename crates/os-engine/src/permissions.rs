@@ -69,7 +69,9 @@ pub fn check(attempt: &Attempt) -> Verdict {
         {
             let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
             match msg_type.as_str() {
-                "os.undo" | "os.redo" | "os.travel" | "os.stop" => Verdict::Ask,
+                // No code that an agent wrote may ever ask for a key.
+                "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
+                "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting" => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -94,11 +96,12 @@ pub fn is_from_person(actor: &Actor) -> bool {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions and types into a running program. Agents and apps can't move through the history: undoing a person's work and then
-/// changing something would make it impossible to redo. They can't give the agent work either.
+/// questions, changes settings, enters keys and types into a running program. Agents and apps can't
+/// move through the history: undoing a person's work and then changing something would make it
+/// impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.type" => *actor == Actor::Human,
+        "os.permit" | "os.deny" | "os.setting" | "os.secret" | "os.type" => *actor == Actor::Human,
         "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
@@ -142,8 +145,8 @@ fn capability_name(capability: Capability) -> String {
 
 #[cfg(test)]
 mod tests {
-    use os_core::{PageAction, ShellMode};
     use os_core::page::PageLink;
+    use os_core::{PageAction, ShellMode};
 
     use super::*;
     use crate::harness::agent;
@@ -187,11 +190,13 @@ mod tests {
 
     #[test]
     fn the_shell_is_free_only_for_a_person_in_original_code() {
-        let shell = Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick };
+        let shell =
+            Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick };
         let human = attempt(&Actor::Human, &shell);
         assert_eq!(check(&human), Verdict::Allow);
         assert_eq!(check(&Attempt { code_was_patched: true, ..human }), Verdict::Ask);
-        let foreign = Command::RunShell { command: "ls".into(), ask_first: true, mode: ShellMode::Quick };
+        let foreign =
+            Command::RunShell { command: "ls".into(), ask_first: true, mode: ShellMode::Quick };
         assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
         for actor in [Actor::System, Actor::Agent("claude".into()), Actor::Remote("dani".into())] {
             assert_eq!(check(&attempt(&actor, &shell)), Verdict::Ask);
@@ -332,7 +337,7 @@ mod tests {
 
     #[test]
     fn the_agent_cannot_ask_itself() {
-        let ask = Command::AskAgent { prompt: "again".into() };
+        let ask = Command::AskAgent { prompt: "again".into(), input: None };
         let salmos = agent();
         assert!(matches!(check(&attempt(&salmos, &ask)), Verdict::Deny(_)));
         assert!(!may_send(&salmos, "os.ask"));

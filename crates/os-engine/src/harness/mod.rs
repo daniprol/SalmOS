@@ -9,7 +9,7 @@
 //! Start reading in `task`. The rest supports it: `tools` carries out the seven tools, `follow`
 //! waits for what an app does with a message, `conversation` is what the person sees of the work,
 //! `inspect` describes windows in few words, `journal` remembers every step, and [`prompt`] is the text
-//! that teaches a model this OS. [`brains`] and [`demo`] are brains that need no network.
+//! that teaches a model this OS, `costs` stores what the model calls cost. [`brains`] and [`demo`] are brains that need no network.
 //!
 //! The brain only runs on background threads, one call at a time. The agent has no way around
 //! the OS: it sends messages and commands like everybody else, as [`AGENT_NAME`], and
@@ -18,6 +18,7 @@
 mod ambient;
 pub mod brains;
 mod conversation;
+mod costs;
 pub mod demo;
 mod follow;
 mod inspect;
@@ -118,6 +119,18 @@ impl SharedBrain {
 /// The actor of everything that the harness does.
 pub(crate) fn agent() -> Actor {
     Actor::Agent(AGENT_NAME.into())
+}
+
+/// The start and the end of a text that is longer than `max` bytes. The first lines of a command's
+/// output say what it is about, and the last ones what went wrong.
+pub(crate) fn cut_middle(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.into();
+    }
+    let start = &text[..text.floor_char_boundary(max / 2)];
+    let end = &text[text.ceil_char_boundary(text.len() - max / 2)..];
+    let missing = text.len() - start.len() - end.len();
+    format!("{start}\n... ({missing} more bytes) ...\n{end}")
 }
 
 /// The first `max` characters of a text, with a note about the rest.

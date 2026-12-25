@@ -32,6 +32,7 @@ mod keys;
 mod mouse;
 mod previews;
 mod scrolling;
+mod secret;
 mod sliding;
 mod stray;
 mod terminal;
@@ -134,6 +135,8 @@ pub struct Controller {
     /// Where a slider was let go, until the desktop has the new value.
     slid: Option<Slid>,
     typed: Option<Typed>,
+    /// The input for a key that has the focus, and what was typed there.
+    secret: Option<(WidgetKey, String)>,
     /// The button that the mouse is on, if it has a tip.
     rest: Option<Rest>,
     /// The windows that this person minimized, and when. They will come back, so their scroll

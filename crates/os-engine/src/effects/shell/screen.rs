@@ -223,7 +223,8 @@ mod tests {
     #[test]
     fn colors_are_named_or_exact() {
         let mut emulator = Emulator::new(40, 3);
-        emulator.read(b"no \x1b[31mred \x1b[1;32mgreen\x1b[0m \x1b[38;5;208mx\x1b[0;7m on \x1b[0m end");
+        emulator
+            .read(b"no \x1b[31mred \x1b[1;32mgreen\x1b[0m \x1b[38;5;208mx\x1b[0;7m on \x1b[0m end");
         let line = &emulator.screen(false).lines[0];
         assert_eq!(line.text, "no red green x on  end");
         let ink = |from, to, text, inverse| Ink { from, to, text, ground: None, inverse };

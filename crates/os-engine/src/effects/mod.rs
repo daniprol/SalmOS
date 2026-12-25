@@ -14,7 +14,7 @@ mod workspace;
 use os_core::{Actor, Capability, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
-use crate::harness::{AgentPrompt, brief};
+use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::{Step, in_the_past};
 use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check};
@@ -24,6 +24,9 @@ use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 pub use programs::Latest;
 pub(crate) use programs::{Program, SHELL_OUTPUT};
 pub use workspace::Workspace;
+
+/// How much of the output of a command the agent gets, in bytes.
+const MAX_INPUT: usize = 20_000;
 
 /// A command together with who wants it and who gets the result.
 #[derive(Debug, Clone, PartialEq)]
@@ -204,7 +207,8 @@ impl Runtime {
             }
             Command::AskAgent { prompt, input } => {
                 let window_id = window_id.clone();
-                self.ask_agent(AgentPrompt { window_id, prompt, target: None, input })?;
+                let input = input.map(|input| cut_middle(&input, MAX_INPUT));
+                self.ask_agent(AgentPrompt { window_id, prompt, target: None, input }, true)?;
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
@@ -292,8 +296,17 @@ impl Runtime {
                 self.finish(*request, result);
             }
             JobResult::Output { request, latest } => self.show_output(&request, &latest),
-            JobResult::Answer { task_id, answer } => self.take_answer(&task_id, answer),
-            JobResult::Decision { window_id, decision } => self.take_decision(&window_id, decision),
+            JobResult::Answer { task_id, window_id, answer, usage } => {
+                self.note_costs(&window_id, Some(&task_id), usage);
+                self.take_answer(&task_id, answer);
+            }
+            JobResult::Decision { window_id, decision, usage } => {
+                self.note_costs(&window_id, None, usage);
+                self.take_decision(&window_id, decision);
+            }
+            JobResult::Secret { name, is_there, result } => {
+                self.secret_kept(name, is_there, result);
+            }
         }
     }
 

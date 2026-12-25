@@ -3,16 +3,19 @@
 
 use os_core::agent::FsOp;
 use os_core::ui::{AgentStatus, Exchange, Outcome};
-use os_core::{ToolCall, ToolResult};
+use os_core::{Actor, Message, ToolCall, ToolResult};
+use serde_json::json;
 
 use super::AgentPrompt;
 use crate::desktop::DESKTOP_ID;
 use crate::permissions::is_from_person;
-use crate::runtime::Runtime;
+use crate::runtime::{Origin, Runtime};
 
 /// How many requests the box remembers.
 const MAX_EXCHANGES: usize = 20;
 const MAX_COMMAND: usize = 40;
+/// Tells an app what became of its question.
+const DONE: &str = "agent_done";
 
 impl Runtime {
     pub(crate) fn agent_status(&self) -> AgentStatus {
@@ -37,8 +40,9 @@ impl Runtime {
         !since.is_empty() && !since.iter().any(|change| by_person(change.seq))
     }
 
-    pub(super) fn add_exchange(&mut self, id: &str, prompt: &AgentPrompt, outcome: Outcome) {
+    pub(super) fn add_exchange(&mut self, id: &str, prompt: &AgentPrompt, by_app: bool) {
         let window_title = self.title_of(&prompt.window_id);
+        let window = self.windows.get(&prompt.window_id);
         self.harness.exchanges.push_back(Exchange {
             id: id.into(),
             window_id: prompt.window_id.clone(),
@@ -46,8 +50,8 @@ impl Runtime {
             request: prompt.prompt.clone(),
             steps: Vec::new(),
             reply: String::new(),
-            outcome,
-            shown_in_window: false,
+            outcome: Outcome::Waiting,
+            shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             undo_to: None,
         });
         if self.harness.exchanges.len() > MAX_EXCHANGES {
@@ -61,6 +65,27 @@ impl Runtime {
         if let Some(exchange) = exchanges.find(|exchange| exchange.id == id) {
             change(exchange);
             self.version += 1;
+        }
+    }
+
+    /// A request is over. An app that shows the answer itself, as the terminal does, gets it as a
+    /// message.
+    pub(super) fn end_exchange(&mut self, id: &str, outcome: Outcome) {
+        self.change_exchange(id, |exchange| exchange.outcome = outcome);
+        let mut exchanges = self.harness.exchanges.iter();
+        let exchange = exchanges.find(|exchange| exchange.id == id && exchange.shown_in_window);
+        let Some(Exchange { window_id, request, steps, reply, outcome, .. }) = exchange else {
+            return;
+        };
+        let mut payload = json!({ "request": request, "steps": steps, "reply": reply });
+        match outcome {
+            Outcome::Failed(problem) => payload["problem"] = json!(problem),
+            Outcome::Stopped => payload["problem"] = json!("stopped"),
+            _ => {}
+        }
+        let message = Message::new(Actor::System, window_id, DONE, payload);
+        if self.app(&message.window_id).is_some() {
+            self.enqueue(message, Origin::PartOf(None));
         }
     }
 

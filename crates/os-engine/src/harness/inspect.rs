@@ -147,7 +147,7 @@ fn is_default(name: &str, value: &Value) -> bool {
             "style" if text == "output" => true,
             _ => ["", "normal", "left"].contains(&text.as_str()),
         },
-        Value::Array(items) => items.is_empty() || name == "pixels",
+        Value::Array(items) => items.is_empty() || ["pixels", "colors"].contains(&name),
         Value::Number(number) => match name {
             "x" | "y" => true,
             "w" | "h" => number.as_i64() == Some(0),
