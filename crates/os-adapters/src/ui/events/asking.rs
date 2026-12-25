@@ -9,7 +9,8 @@ use serde_json::json;
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
     ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, POINT, RESUME, RETRY, SAVE,
-    SETUP, SHOW_CHANGES, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, asked_about, shown,
+    SETUP, SHOW_CHANGES, STEPS, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about,
+    shown, working,
 };
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, asking_run};
 use crate::ui::hit::widget_at;
@@ -107,7 +108,7 @@ impl Controller {
             return None;
         }
         let can_stop = self.view.is_asking() && self.card.is_none();
-        let working = desktop.agent.working().filter(|_| can_stop);
+        let working = working(desktop).filter(|_| can_stop);
         if let Some(working) = working.filter(|_| self.view.agent_box.draft.is_empty()) {
             return Some(os_message(&working.window_id, "os.cancel", json!({})));
         }
@@ -191,9 +192,11 @@ impl Controller {
                 }
             }
             STOP => {
-                let working = desktop.agent.working()?;
-                return Some(os_message(&working.window_id, "os.cancel", json!({})));
+                let window = &working(desktop)?.window_id;
+                return Some(os_message(window, "os.cancel", json!({})));
             }
+            STEPS => return Some(show_steps(answer?)),
+            WORK_STEPS => return Some(show_steps(working(desktop)?)),
             BOX_STOP => {
                 let run = &asking_run(desktop)?.id;
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
@@ -315,6 +318,10 @@ fn is_worth_reading(run: &Run) -> bool {
 fn accept_suggestion(desktop: &Desktop) -> Option<Message> {
     let window = find::front_window(desktop)?.id()?;
     Some(message_to_window(window, ACCEPT_SUGGESTION))
+}
+
+fn show_steps(run: &Run) -> Message {
+    open_app("agents", "show", json!({ "run": run.id }))
 }
 
 fn open_app(app: &str, msg_type: &str, payload: serde_json::Value) -> Message {

@@ -46,7 +46,8 @@ impl App for Agents {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["changes", "pause", "run", "step", "stop", "undo"], &self.view())
+        self.hooks
+            .messages(&["changes", "pause", "run", "show", "step", "stop", "undo"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -60,6 +61,11 @@ impl App for Agents {
                 let lines = self.lines();
                 let run = msg.index("index").and_then(|index| lines.get(index));
                 (self.picked, self.step) = (run.map(|(run, _)| run.id.clone()), None);
+                None
+            }
+            // The agent box opens the window with a run.
+            "show" => {
+                (self.picked, self.step) = (msg.text("run").map(String::from), None);
                 None
             }
             // A second click on a step puts its details away.
