@@ -23,6 +23,7 @@ pub mod view_state;
 
 mod ascii;
 mod card;
+mod mode;
 mod outline;
 mod talk;
 #[cfg(test)]

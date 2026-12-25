@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use os_core::Found;
 use os_look::widgets::Act;
 
+use super::mode::Choosing;
 use super::rect::Rect;
 
 /// The widget id of the input in the agent box.
@@ -120,6 +121,8 @@ pub struct BoxState {
     pub is_grown: bool,
     /// The id of the run whose answer is showing.
     pub answer: Option<String>,
+    /// The person changes the mode of the conversation.
+    pub choosing: Option<Choosing>,
     /// This screen can search. A guest's can't: the files are on another computer.
     pub can_search: bool,
     /// What the search found for the draft, best first, at most [`MAX_FOUND`].

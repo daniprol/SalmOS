@@ -250,6 +250,7 @@ impl Controller {
         }
         if field.kind == FieldKind::AgentBox {
             self.view.agent_box.draft = text;
+            self.view.agent_box.choosing = None;
             self.cleared_draft = None;
             return Vec::new();
         }

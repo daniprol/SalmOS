@@ -2,7 +2,7 @@
 //! input, and the person can go on with something else. All others cover the desktop, see
 //! `layout::permission`.
 
-use os_core::{ButtonKind, Desktop, DiffLine, Run, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode};
 
 // The ids of the answers, on the window `desktop`.
 pub const BOX_DENY: &str = "box.deny";
@@ -15,8 +15,9 @@ pub const BOX_STOP: &str = "box.stop_asker";
 const MAX_REQUEST: usize = 60;
 
 /// What needs an answer before anything goes on.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Card {
+    pub sign: IconName,
     pub title: String,
     /// More about it, in sentences.
     pub sentences: Vec<(String, TextStyle)>,
@@ -91,7 +92,8 @@ pub fn question(desktop: &Desktop) -> Option<Card> {
     let stop = UiNode::button(BOX_STOP, "Stop", ButtonKind::Plain);
     let stop = (!id.is_empty()).then_some(stop);
     let (title, detail, diff) = (action.clone(), detail.into(), diff.clone());
-    Some(Card { title, sentences, detail, diff, answers, stop })
+    let sign = IconName::Question;
+    Some(Card { sign, title, sentences, detail, diff, answers, stop })
 }
 
 /// The run that asks the oldest question, or the one that it helps.

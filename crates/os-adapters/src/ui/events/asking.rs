@@ -13,6 +13,7 @@ use crate::ui::agent_box::{
 };
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, asking_run};
 use crate::ui::hit::widget_at;
+use crate::ui::mode::{BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, MODE};
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// An answer without words goes away by itself.
@@ -77,7 +78,7 @@ impl Controller {
         let had_keyboard = self.is_in_box();
         let it = &mut self.view.agent_box;
         (it.open, it.about_desktop, it.is_pointing, it.answer) = (false, false, false, None);
-        it.is_grown = false;
+        (it.is_grown, it.choosing) = (false, None);
         self.view.pointed = None;
         self.talk.until_ms = None;
         self.forget_found();
@@ -104,6 +105,9 @@ impl Controller {
         if self.view.agent_box.is_pointing {
             self.view.agent_box.is_pointing = false;
             self.view.pointed = None;
+            return None;
+        }
+        if self.view.agent_box.choosing.take().is_some() {
             return None;
         }
         let can_stop = self.view.is_asking() && self.card.is_none();
@@ -164,6 +168,7 @@ impl Controller {
             payload["target"] = target.widget.into();
         }
         self.view.agent_box.draft.clear();
+        self.view.agent_box.choosing = None;
         // A second request after an answer is a conversation.
         if self.view.agent_box.answer.take().is_some() {
             self.view.agent_box.is_grown = true;
@@ -241,6 +246,8 @@ impl Controller {
             }
             SUGGESTION => return accept_suggestion(desktop),
             BOX_DENY | BOX_ALLOW | BOX_ALWAYS => return self.answer_card(button, scene),
+            other if other.starts_with(MODE) => return self.press_mode(other, scene),
+            BOX_START_YOLO | BOX_NO_YOLO | BOX_UNDO_YOLO => return self.press_mode(button, scene),
             other => {
                 let index = other.strip_prefix(FOUND)?.strip_prefix(':')?.parse().ok()?;
                 return self.open_found(index);

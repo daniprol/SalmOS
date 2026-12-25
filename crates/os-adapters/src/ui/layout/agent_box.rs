@@ -14,6 +14,7 @@ use super::place::{Inside, Placer};
 use super::scroll::ScrollArea;
 use super::size::{Size, line_height, natural_size, text_lines};
 use super::talk::{answer_rows, talk_rows};
+use super::taskbar::label_of;
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
 use crate::ui::agent_box::{BoxContent, GROW, POINT, RESUME, STOP, content};
@@ -47,7 +48,7 @@ pub struct BoxPart {
     /// Before the work that goes on.
     pub work: Option<(Rect, Stage)>,
     /// The ground of a question, and the sign on it.
-    pub card: Option<(Rect, Rect)>,
+    pub card: Option<(Rect, Rect, IconName)>,
     /// What scrolls with the conversation.
     pub talk: TalkPart,
     /// The line below the answer.
@@ -237,7 +238,8 @@ fn ask_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, vi
 fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view: &ViewState) {
     let chips = &content.chips;
     let mut x = 0;
-    let room = inner - TOOL_W * 2 - 10;
+    let mode_w = content.mode.as_ref().map_or(0, |mode| px(theme.mode_w(label_of(mode))) + 6);
+    let room = inner - TOOL_W * 2 - 10 - mode_w;
     let most = room / chips.len().max(1) as i32 - 6;
     for chip in chips {
         let UiNode::Button { label, icon, kind, .. } = chip else { continue };
@@ -268,6 +270,9 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         right -= TOOL_W + 4;
     }
     rows.put(point, Rect::new(right, rows.y, TOOL_W, CHIP_H));
+    if let Some(mode) = &content.mode {
+        rows.put(mode.clone(), Rect::new(right - mode_w, rows.y, mode_w - 6, CHIP_H));
+    }
     rows.y += CHIP_H + GAP;
 }
 
@@ -286,7 +291,7 @@ fn place<'a>(
     part.talk.clip = moved(part.talk.clip);
     part.talk.bubbles.iter_mut().for_each(|bubble| *bubble = moved(*bubble));
     part.talk.signs.iter_mut().for_each(|(sign, _)| *sign = moved(*sign));
-    part.card = part.card.map(|(ground, sign)| (moved(ground), moved(sign)));
+    part.card = part.card.map(|(ground, sign, icon)| (moved(ground), moved(sign), icon));
     part.line = part.line.map(moved);
     part.input = part.input.map(|(input, key)| (moved(input), moved(key)));
     part.scroll = part.scroll.map(|scroll| ScrollArea {

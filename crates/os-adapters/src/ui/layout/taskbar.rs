@@ -12,13 +12,12 @@ use super::{Parts, Placed, Surface, owned};
 use crate::ui::agent_box::ASK;
 use crate::ui::card::is_asked;
 use crate::ui::font::text_width;
+use crate::ui::mode::is_yolo;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{DESKTOP, ViewState};
 
 /// What opens the agent box.
 pub const ASK_KEY: &str = if cfg!(target_os = "macos") { "Cmd K" } else { "Ctrl K" };
-/// On the Ask button, while the agent waits for an answer.
-pub const QUESTION: &str = "Question";
 /// On a screen that is narrower than this, there is no clock and no key on the Ask button.
 const NARROW: i32 = 640;
 /// A window on the bar is never narrower than this. It is only a picture then.
@@ -187,7 +186,7 @@ fn icon_of(node: &UiNode) -> Option<IconName> {
     }
 }
 
-fn label_of(node: &UiNode) -> &str {
+pub(super) fn label_of(node: &UiNode) -> &str {
     match node {
         UiNode::Button { label, .. } | UiNode::Menu { label, .. } => label,
         _ => "",
@@ -200,15 +199,18 @@ pub fn is_window_button(node: &UiNode) -> bool {
 
 fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
     let label = match &desktop.agent {
-        _ if is_asked(desktop) => QUESTION,
+        _ if is_asked(desktop) => "Question",
         agent if agent.paused.is_some() => "Paused",
         agent if agent.working().is_some() => "Working",
+        _ if is_yolo(desktop) => "YOLO",
         _ => "Ask",
     };
+    let is_loud = is_asked(desktop) || is_yolo(desktop);
     UiNode::Button {
         id: ASK.into(),
         label: label.into(),
-        kind: ButtonKind::Normal,
+        // The person should notice it.
+        kind: if is_loud { ButtonKind::Fix } else { ButtonKind::Normal },
         disabled: false,
         icon: Some(IconName::Agent),
         tip: format!("Talk with the agent ({})", ASK_KEY.replace(' ', "+")),

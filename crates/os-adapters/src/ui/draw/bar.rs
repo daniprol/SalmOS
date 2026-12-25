@@ -8,7 +8,8 @@ use os_look::widgets::{Task, bar_boxes};
 use super::Painter;
 use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, WIDGET, WINDOW};
 use crate::ui::icons::{app_picture, sign};
-use crate::ui::layout::{ASK_KEY, Placed, QUESTION, is_window_button};
+use crate::ui::layout::{ASK_KEY, Placed, is_window_button};
+use crate::ui::mode::{BOX_UNDO_YOLO, MODE};
 
 impl Painter<'_> {
     pub(super) fn bar_ground(&mut self, placed: &Placed) {
@@ -56,16 +57,19 @@ impl Painter<'_> {
 
     /// The OS's own buttons: Ask, and those in the agent box.
     pub(super) fn box_button(&mut self, placed: &Placed) {
-        let UiNode::Button { id, label, active, .. } = &*placed.node else { return };
+        let UiNode::Button { id, label, active, kind, .. } = &*placed.node else { return };
         match id.as_str() {
             ASK => {
+                let is_loud = *kind == os_core::ButtonKind::Fix;
                 let state = self.state(placed, false, *active);
                 let is_wide = placed.rect.w as f32 >= self.ui.t.ask_w(label, ASK_KEY);
                 let key = if is_wide && label == "Ask" { ASK_KEY } else { "" };
-                self.ui.ask(placed.rect.into(), label, key, label == QUESTION, state);
+                self.ui.ask(placed.rect.into(), label, key, is_loud, state);
             }
             WINDOW | WIDGET => self.chip(placed),
             GROW => self.grow_button(placed),
+            MODE => self.mode_button(placed),
+            id if id == BOX_UNDO_YOLO || id.starts_with(MODE) => self.mode_row(placed),
             id if id == ASK_ROW || id.starts_with(FOUND) => self.found_row(placed),
             _ => self.button(placed),
         }

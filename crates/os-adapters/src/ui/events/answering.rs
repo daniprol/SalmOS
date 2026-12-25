@@ -10,9 +10,12 @@ use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, covering, waiting};
 use crate::ui::layout::{ALLOW, ALWAYS, DENY};
 use crate::ui::view_state::{DESKTOP, WidgetKey};
 
+/// Stands for the warning before YOLO, where a question has its id.
+const WARNING: &str = "yolo";
+
 /// The card that shows in the agent box.
 pub struct ShownCard {
-    /// The id of its question.
+    /// The id of its question, or [`WARNING`].
     id: String,
     since_ms: u64,
 }
@@ -27,7 +30,9 @@ impl Controller {
         self.known_questions = ids().map(String::from).collect();
         let it = &self.view.agent_box;
         let is_shown = it.open && it.found.is_empty() && covering(desktop).is_none();
-        let id = ids().next().filter(|_| is_shown);
+        let is_warned = it.choosing.as_ref().is_some_and(|it| it.is_warned);
+        let id = if is_warned { Some(WARNING) } else { ids().next() };
+        let id = id.filter(|_| is_shown);
         if id == self.card.as_ref().map(|card| card.id.as_str()) {
             return;
         }
@@ -60,8 +65,13 @@ impl Controller {
             BOX_ALWAYS => ALWAYS,
             _ => return None,
         };
-        let can_read = scene.now_ms >= card.since_ms + TIME_TO_READ_MS;
-        can_read.then(|| answer_message(&card.id, answer))
+        self.can_read_card(scene).then(|| answer_message(&card.id, answer))
+    }
+
+    /// Whether the card is there for long enough.
+    pub(super) fn can_read_card(&self, scene: Scene) -> bool {
+        let since_ms = self.card.as_ref().map(|card| card.since_ms);
+        since_ms.is_some_and(|since_ms| scene.now_ms >= since_ms + TIME_TO_READ_MS)
     }
 }
 
