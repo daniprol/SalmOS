@@ -97,8 +97,8 @@ Apps and agents reach one folder, the workspace. A path that leaves it is refuse
 symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
 back. Only text files up to 1 MB can be read and written.
 
-Photos and PDFs are read by a separate process that has none of your keys and little time and memory. See
-[Viewer](../get-started/apps.md#viewer).
+Photos and PDFs are read by a separate process that has none of your keys and little time and memory. On
+Windows only its time has a limit. See [Viewer](../get-started/apps.md#viewer).
 
 The workspace can't contain the folder with the apps, the app drawer, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
@@ -111,7 +111,7 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 ## The limits, honestly
 
 !!! warning "A shell command that you allow can do what you can do"
-    It runs with `sh` as your user. It *starts* in the workspace, but it can read and change every
+    It runs with `sh`, on Windows with PowerShell, as your user. It *starts* in the workspace, but it can read and change every
     file that you can, and use the network. Read the command before you press **Allow once**. Undo
     only [brings back files in the workspace](history.md#files-that-a-command-changed).
 

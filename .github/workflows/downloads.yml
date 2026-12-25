@@ -47,6 +47,27 @@ jobs:
           compression-level: 0
           retention-days: 5
 
+  windows:
+    runs-on: windows-latest
+    env:
+      # Otherwise it needs a library of Visual Studio, which many computers lack.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      # `powershell` is the old one that every Windows has.
+      - run: packaging\pack.ps1 target\release downloads\salmos-windows-x86_64.zip
+        shell: powershell
+      - run: packaging\test-install.ps1 downloads\salmos-windows-x86_64.zip
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salmos-windows-x86_64.zip
+          path: downloads/
+          compression-level: 0
+          retention-days: 5
+
   # The same archive on the oldest and the newest systems that people have.
   linux-systems:
     needs: linux

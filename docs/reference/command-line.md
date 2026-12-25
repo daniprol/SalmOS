@@ -19,15 +19,14 @@ installed. `salmos --help` prints this list, with the folders that your program 
 An installed program has its own Lua apps next to it, in a folder `apps`. It can be started from anywhere,
 so its defaults are in your home:
 
-| What | Linux |
+| What | Where |
 | :-- | :-- |
-| The workspace | `~/SalmOS` |
-| Open windows, history and the last events | `~/.local/share/salmos/salmos.db` |
-| Your Lua apps, beside the bundled ones. One with the same name wins | `~/.local/share/salmos/apps` |
-| The app drawer | `~/.local/share/salmos/drawer` |
-| Your own themes | `~/.local/share/salmos/themes` |
-
-`XDG_DATA_HOME` counts, if you have set it.
+| The workspace | The folder `SalmOS` in your home |
+| Everything below | `~/.local/share/salmos`, or `%LOCALAPPDATA%\SalmOS` on Windows. `XDG_DATA_HOME` counts, if you have set it |
+| Open windows, history and the last events | `salmos.db` |
+| Your Lua apps, beside the bundled ones. One with the same name wins | `apps` |
+| The app drawer | `drawer` |
+| Your own themes | `themes` |
 
 ## The agent
 
