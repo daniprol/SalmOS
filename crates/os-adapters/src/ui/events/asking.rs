@@ -1,8 +1,8 @@
 //! The agent box: opening and closing it, its buttons, and sending a request. The box belongs to
 //! this screen. The desktop only knows the requests and their answers.
 
-use os_core::ui::{Exchange, Outcome};
 use os_core::{Desktop, Message, UiNode};
+use os_core::{Outcome, Run};
 use os_look::widgets::TURNS;
 use serde_json::json;
 
@@ -122,8 +122,8 @@ impl Controller {
     /// Up and Down in the box go through the earlier requests. Returns false when there are none in
     /// this direction.
     pub(super) fn recall(&mut self, back: bool, desktop: &Desktop) -> bool {
-        let exchanges = &desktop.agent.exchanges;
-        let earlier = |steps: usize| exchanges.len().checked_sub(steps).map(|at| &exchanges[at]);
+        let runs = &desktop.agent.runs;
+        let earlier = |steps: usize| runs.len().checked_sub(steps).map(|at| &runs[at]);
         let at = self.talk.recalled;
         let is_untouched = match at {
             0 => self.view.agent_box.draft.is_empty(),
@@ -136,7 +136,7 @@ impl Controller {
         let request = match next {
             0 => String::new(),
             next => match earlier(next) {
-                Some(exchange) => exchange.request.clone(),
+                Some(run) => run.request.clone(),
                 None => return false,
             },
         };
@@ -193,22 +193,23 @@ impl Controller {
             }
             RESUME => return Some(os_message(DESKTOP, "os.resume_agent", json!({}))),
             RETRY => {
-                let Exchange { window_id, request, .. } = answer?;
+                let Run { window_id, request, .. } = answer?;
                 self.view.agent_box.answer = None;
                 return Some(os_message(window_id, "os.ask", json!({ "prompt": request })));
             }
             SHOW_CHANGES => {
-                let Exchange { undo_to, compare_to, .. } = answer?;
-                let range = json!({ "from": (*undo_to)?, "to": (*compare_to)? });
+                let Run { id, changed, .. } = answer?;
+                let (from, to) = (*changed)?;
+                let range = json!({ "from": from, "to": to, "run": id });
                 return Some(open_app("history", "show", range));
             }
             UNDO => {
-                let position = answer?.undo_to?;
+                let run = answer?.id.clone();
                 self.press_in_box(CLOSE_ANSWER, scene);
-                return Some(os_message(DESKTOP, "os.travel", json!({ "position": position })));
+                return Some(os_message(DESKTOP, "os.undo_run", json!({ "arg": run })));
             }
             SAVE => {
-                let Exchange { request, reply, .. } = answer?;
+                let Run { request, reply, .. } = answer?;
                 self.press_in_box(CLOSE_ANSWER, scene);
                 let note = json!({ "title": request, "body": reply });
                 return Some(open_app("notes", "write", note));
@@ -267,25 +268,23 @@ impl Controller {
         self.talk.windows = ids().map(String::from).collect();
         self.talk.is_working = agent.working().is_some();
         self.view.beat = agent.working().map_or(0, |_| (now_ms / BEAT_MS % u64::from(TURNS)) as u8);
-        let is_over = |it: &&Exchange| !matches!(it.outcome, Outcome::Waiting | Outcome::Working);
-        let finished = agent.exchanges.iter().rfind(is_over);
-        let id = finished.map(|exchange| exchange.id.clone());
+        let finished = agent.runs.iter().rfind(|run| !run.outcome.is_open());
+        let id = finished.map(|run| run.id.clone());
         let is_first_look = self.talk.finished.is_none();
         if self.talk.finished.as_ref() != Some(&id) {
             self.talk.finished = Some(id.clone());
             // The terminal shows the answers to its own questions. Only what can be undone is here too.
-            let is_news =
-                |it: &&Exchange| !is_first_look && (!it.shown_in_window || it.undo_to.is_some());
-            if let Some(exchange) = finished.filter(is_news) {
+            let is_news = |it: &&Run| !is_first_look && (!it.shown_in_window || it.can_undo);
+            if let Some(run) = finished.filter(is_news) {
                 self.view.agent_box.open = true;
                 self.view.agent_box.answer = id;
                 let about = asked_about(desktop, &self.view).and_then(UiNode::id);
-                if self.view.agent_box.is_grown && exchange.window_id == about.unwrap_or(DESKTOP) {
+                if self.view.agent_box.is_grown && run.conversation == about.unwrap_or(DESKTOP) {
                     return;
                 }
                 // The answer to a request about something else.
                 self.view.agent_box.is_grown = false;
-                let goes_away = !is_worth_reading(exchange);
+                let goes_away = !is_worth_reading(run);
                 self.talk.until_ms = goes_away.then_some(now_ms + DONE_MS);
             }
         }
@@ -300,8 +299,8 @@ impl Controller {
 }
 
 /// Words and problems stay until the person closes them.
-fn is_worth_reading(exchange: &Exchange) -> bool {
-    !exchange.reply.is_empty() || matches!(exchange.outcome, Outcome::Failed(_))
+fn is_worth_reading(run: &Run) -> bool {
+    !run.reply.is_empty() || matches!(run.outcome, Outcome::Failed(_))
 }
 
 /// Accepts the OS's suggestion for the front window.

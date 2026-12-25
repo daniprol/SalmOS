@@ -15,7 +15,7 @@ impl Desk {
     }
 
     fn asked(&mut self) -> Option<String> {
-        match self.os.desktop().permission? {
+        match self.os.desktop().questions.into_iter().next()? {
             UiNode::Permission { action, .. } => Some(action),
             _ => None,
         }

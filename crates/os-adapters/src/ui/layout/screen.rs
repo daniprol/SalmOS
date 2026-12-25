@@ -91,7 +91,7 @@ pub fn layout_desktop<'a>(
     let area = work_area(theme, screen.w, screen.h);
     let windows: Vec<_> =
         desktop.windows.iter().map(|node| window(node, theme, view, screen, area)).collect();
-    let is_asked = desktop.permission.is_some();
+    let is_asked = !desktop.questions.is_empty();
     let asked_about = asked_about(desktop, view).filter(|_| view.is_asking() && !is_asked);
     let mut layout = ScreenLayout {
         width: screen.w,
@@ -110,7 +110,7 @@ pub fn layout_desktop<'a>(
         asked_about: asked_about.and_then(UiNode::id),
         worked_on: desktop.agent.working().map(|work| work.window_id.as_str()),
     };
-    if let Some(question) = &desktop.permission {
+    if let Some(question) = desktop.questions.first() {
         layout.permission = permission(question, theme, view, screen);
     } else if let Some(open) = &view.open {
         layout.popup = layout

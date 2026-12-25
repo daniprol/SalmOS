@@ -41,7 +41,7 @@ impl Controller {
 
     /// A question interrupts everything. Afterwards the keyboard goes back to where it was.
     fn follow_question(&mut self, desktop: &Desktop, now_ms: u64) {
-        let id = desktop.permission.as_ref().and_then(UiNode::id);
+        let id = desktop.questions.first().and_then(UiNode::id);
         if id == self.question.as_ref().map(|question| question.id.as_str()) {
             return;
         }

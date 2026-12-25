@@ -6,7 +6,8 @@
 //! - `anthropic`, `responses`, `chat`: the three JSON formats, as pure functions.
 //! - `conversation`: what was said in the current task, and the tool calls in it.
 //! - `bouncer`: the short question about one event.
-//! - `transport`: sends a request, and tries again when the server is busy.
+//! - `transport`: sends a request, and tries again when the server is busy. `failure` says when.
+//! - `stream`: reads an answer while it arrives, and tells what is new.
 //! - `prices`: what the tokens cost.
 
 use std::fmt;
@@ -14,8 +15,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, CallStatus, EventRecord, OsError, Tier, ToolCall,
-    ToolResult, Usage,
+    AgentRequest, BouncerDecision, Brain, CallStatus, EventRecord, OsError, Progress, Tier,
+    ToolCall, ToolResult, Usage,
 };
 use serde_json::{Value, json};
 
@@ -23,16 +24,20 @@ mod anthropic;
 mod bouncer;
 mod chat;
 mod conversation;
+mod failure;
 mod prices;
 mod provider;
 mod responses;
+mod stream;
 mod transport;
 
 use conversation::Conversation;
+use failure::Failure;
 pub use prices::PRICES_CHECKED;
 pub use provider::Provider;
 use provider::{Answer, Tokens};
-use transport::{Failure, Transport, is_this_computer};
+use stream::Listener;
+use transport::{Transport, is_this_computer};
 
 /// How often one answer may be asked again because its tool calls can't be read.
 const MAX_CORRECTIONS: usize = 2;
@@ -130,18 +135,28 @@ impl Gateway {
         Gateway { config, transport, conversation: None, usage: Vec::new() }
     }
 
-    /// Sends one question and writes down what it cost, whatever comes back.
-    fn ask(&mut self, tier: Tier, model: &str, body: &Value) -> Result<Answer, OsError> {
+    /// Sends one question and writes down what it cost. Nobody watches the bouncer, so its short
+    /// answers come in one piece.
+    fn ask(
+        &mut self,
+        tier: Tier,
+        model: &str,
+        body: &Value,
+        tell: &mut dyn FnMut(Progress),
+    ) -> Result<Answer, OsError> {
         let key = (self.config.key)()?;
         let key = key.as_deref().filter(|key| !key.is_empty());
+        let timeout = self.config.timeout;
+        let mut listener = Listener::new(tell);
         let start = Instant::now();
         let response = match tier {
-            Tier::Architect => self.transport.post(key, body, self.config.timeout),
+            Tier::Architect => self.transport.post(key, body, timeout, &mut listener),
             Tier::Bouncer => {
-                self.transport.post_once(key, body, self.config.timeout.min(BOUNCER_TIMEOUT))
+                self.transport.post_once(key, body, timeout.min(BOUNCER_TIMEOUT), None)
             }
         };
-        let latency = start.elapsed();
+        let since_start = |at: Instant| at.duration_since(start).as_millis() as u64;
+        let latency_ms = since_start(Instant::now());
         let provider = self.config.provider;
         let answer = match &response {
             Ok(response) => provider.read_answer(response),
@@ -165,8 +180,8 @@ impl Gateway {
             cache_write_tokens: sum(|tokens| tokens.cache_write),
             output_tokens: sum(|tokens| tokens.output),
             cost_usd: cost,
-            first_token_ms: None,
-            latency_ms: latency.as_millis() as u64,
+            first_token_ms: listener.first.map(since_start),
+            latency_ms,
             status: if answer.is_ok() { CallStatus::Ok } else { CallStatus::Error },
         });
         answer
@@ -188,13 +203,17 @@ impl Gateway {
         let question = bouncer::question(event, state);
         let body = self.config.provider.bouncer_body(&self.config, &question);
         let model = self.config.bouncer_model.clone();
-        bouncer::read_decision(&self.ask(Tier::Bouncer, &model, &body)?.text)
+        bouncer::read_decision(&self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
     }
 }
 
 impl Brain for Gateway {
     fn name(&self) -> String {
         self.config.architect_model.clone()
+    }
+
+    fn another(&self) -> Option<Box<dyn Brain>> {
+        Some(Box::new(Gateway::new(self.config.clone())))
     }
 
     fn take_usage(&mut self) -> Vec<Usage> {
@@ -218,7 +237,11 @@ impl Brain for Gateway {
 
     /// A tool call that can't be read goes straight back to the model with an explanation, so
     /// the rest of the OS only sees good ones.
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         let provider = self.config.provider;
         let model = match request.small_model {
             true => self.config.bouncer_model.clone(),
@@ -233,7 +256,7 @@ impl Brain for Gateway {
         let mut problem = String::new();
         for _ in 0..=MAX_CORRECTIONS {
             let body = provider.architect_body(&self.config, &model, &messages);
-            let answer = self.ask(Tier::Architect, &model, &body)?;
+            let answer = self.ask(Tier::Architect, &model, &body, tell)?;
             messages.extend(answer.messages);
 
             let ids = answer.calls.iter().map(|call| call.id.clone());

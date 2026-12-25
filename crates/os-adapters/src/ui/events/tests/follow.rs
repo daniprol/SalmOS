@@ -56,7 +56,7 @@ fn a_question_closes_menus_and_gives_the_focus_back() {
     person.asked("7");
     assert_eq!((person.view().open.clone(), person.view().focus.clone()), (None, None));
     person.asked("8");
-    person.desktop.permission = None;
+    person.desktop.questions = Vec::new();
     assert_eq!(person.view().focus, Some(key("notes", "body")));
 }
 

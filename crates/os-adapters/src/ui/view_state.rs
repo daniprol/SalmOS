@@ -118,7 +118,7 @@ pub struct BoxState {
     pub is_pointing: bool,
     /// The box shows the whole conversation about the window, not only the last answer.
     pub is_grown: bool,
-    /// The id of the exchange whose answer is showing.
+    /// The id of the run whose answer is showing.
     pub answer: Option<String>,
     /// This screen can search. A guest's can't: the files are on another computer.
     pub can_search: bool,

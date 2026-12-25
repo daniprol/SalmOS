@@ -20,6 +20,9 @@ pub struct Change {
     /// What the agent did it for, such as `because of the request “Sort my notes”`.
     #[serde(default)]
     pub why: Option<String>,
+    /// The id of the [`crate::Run`] that led to it.
+    #[serde(default)]
+    pub run: Option<String>,
     pub kind: ChangeKind,
 }
 

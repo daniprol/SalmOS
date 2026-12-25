@@ -7,7 +7,9 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Tier, ToolCall, Usage};
+use os_core::{
+    AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, Tier, ToolCall, Usage,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -61,7 +63,11 @@ impl Brain for MockBrain {
         self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
     }
 
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        _tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.requests.push(request.clone());
         self.unpaid.extend(self.usage.clone());
@@ -127,8 +133,12 @@ impl Brain for RecordingBrain {
         }
     }
 
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
-        let result = self.inner.reason(request);
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
+        let result = self.inner.reason(request, tell);
         let answer = match &result {
             Ok(calls) => Answer::Calls(calls.clone()),
             Err(OsError::Brain(error)) => Answer::Failed { error: error.clone() },
@@ -184,7 +194,11 @@ impl Brain for ReplayBrain {
         self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
     }
 
-    fn reason(&mut self, _request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        _request: &AgentRequest,
+        _tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         match self.answers.pop_front() {
             Some(Answer::Calls(calls)) => Ok(calls),
             Some(Answer::Failed { error }) => Err(OsError::Brain(error)),
@@ -242,12 +256,12 @@ mod tests {
                 brain = Box::new(RecordingBrain::new(brain, &second).unwrap());
             }
             assert_eq!(brain.classify_event(&event, &json!({})), decision);
-            assert_eq!(brain.reason(&request()), Ok(vec![call.clone()]));
+            assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![call.clone()]));
             match path {
-                None => assert_eq!(brain.reason(&request()), Ok(vec![])),
+                None => assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![])),
                 Some(_) => {
-                    assert_eq!(brain.reason(&request()), Ok(vec![]));
-                    let error = brain.reason(&request()).unwrap_err().to_string();
+                    assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![]));
+                    let error = brain.reason(&request(), &mut |_| {}).unwrap_err().to_string();
                     assert_eq!(error, "brain error: the recorded trace has no more answers");
                 }
             }

@@ -157,7 +157,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.mode" => Verdict::Deny("only the person can change a mode".into()),
-                "os.undo" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
+                "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
                 "os.close" if elsewhere => Verdict::Ask,
@@ -195,8 +195,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) => *actor == Actor::Human,
-        "os.accept_ghost" | "os.undo" | "os.redo" | "os.travel" | "os.pause_agent"
-        | "os.resume_agent" => {
+        "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo" | "os.travel"
+        | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
         "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),

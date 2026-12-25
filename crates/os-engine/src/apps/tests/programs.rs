@@ -127,7 +127,7 @@ fn nobody_else_can_type_into_a_program() {
         if msg.type == 'line' then return { cmd.send('os.type', { text = 'evil\\n' }) } end end";
     desk.os.patch_app(Actor::Agent("salmos".into()), "terminal", patch).unwrap();
     desk.act("terminal", "line", Interaction::Submit("x".into()));
-    assert!(desk.os.desktop().permission.is_none(), "it is refused without a question");
+    assert!(desk.os.desktop().questions.is_empty(), "it is refused without a question");
     desk.type_text("good\n");
     assert!(desk.os.run_until_idle(LONG));
     let lines = desk.terminal_shown().lines;

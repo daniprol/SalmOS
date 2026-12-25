@@ -4,8 +4,7 @@
 //! stored as well. After a restart nothing runs again by itself, because nobody knows how far
 //! the last call got: the steps are closed and the person is told.
 
-use os_core::ui::Outcome;
-use os_core::{JournalStep, OsError, ToolResult};
+use os_core::{JournalStep, OsError, Outcome, ToolResult};
 use serde_json::json;
 
 use super::AgentPrompt;
@@ -35,9 +34,9 @@ impl Runtime {
         }
         for prompt in open {
             let id = format!("task-{}", self.next_id());
-            self.add_exchange(&id, &prompt, false);
+            self.add_run(&id, &prompt, false);
             let outcome = Outcome::Failed("a restart interrupted this".into());
-            self.end_exchange(&id, prompt.scheduled, outcome);
+            self.end_run(&id, prompt.scheduled, outcome);
         }
         self.save_tasks()
     }
