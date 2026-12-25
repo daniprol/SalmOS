@@ -100,7 +100,7 @@ impl Runtime {
             code_was_patched: request.code_was_patched,
             overwrites,
             mode: Mode::Ask,
-            has_foreign: false,
+            has_foreign: !self.foreign_for_agent(&request).is_empty(),
             reach: self.workspace.reach(&request.command),
         });
         match verdict {
@@ -242,6 +242,7 @@ impl Runtime {
                 self.check_target(&target, &msg_type)?;
                 let message = Message::new(request.acting_as(), target, msg_type, payload);
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                self.mark_target(request, &message.window_id, &message.payload);
                 self.enqueue(message, if from_timer { Origin::Timer } else { Origin::Action });
             }
             Command::Schedule { delay_ms, msg_type, payload } => {
@@ -253,6 +254,7 @@ impl Runtime {
                 let due_ms = (self.clock)().saturating_add(delay_ms);
                 let message =
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
+                self.mark_target(request, window_id, &message.payload);
                 self.store.add_timer(due_ms, &message)?;
             }
             Command::AskAgent { prompt, input } => {
@@ -290,6 +292,7 @@ impl Runtime {
         self.version += 1;
         let result = result.and_then(|mut outcome| {
             if let Some(change) = outcome.change.take() {
+                self.mark_changed_files(&request, &change);
                 self.record_file_change(&request, change)?;
             }
             // No window shows what the agent's commands print, so the person finds it in History.
@@ -301,6 +304,7 @@ impl Runtime {
         });
         match result {
             Ok(outcome) => {
+                self.mark_reader(&request, &outcome.payload);
                 match request.ticket {
                     Some(ticket) => {
                         self.results.push_back((ticket, ToolResult::ok(outcome.payload)));

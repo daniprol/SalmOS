@@ -6,6 +6,7 @@
 //! - `compare`: what is different between two texts.
 //! - [`history`]: undo, redo and time travel.
 //! - [`permissions`]: who may do what.
+//! - `origin`: which content is not from the person, and where it went.
 //! - `question`: what a person is asked before something destructive.
 //! - [`effects`]: carries out the commands that apps return.
 //! - [`jobs`]: slow work on background threads.
@@ -25,6 +26,7 @@ pub mod harness;
 pub mod history;
 pub mod jobs;
 pub mod lua;
+mod origin;
 pub mod permissions;
 mod question;
 pub mod registry;

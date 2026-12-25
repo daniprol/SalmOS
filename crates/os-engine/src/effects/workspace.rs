@@ -289,7 +289,7 @@ impl Workspace {
 
     /// Where something really is after following links, from the workspace. `None` for what is out of
     /// reach.
-    pub(super) fn real(&self, path: &str) -> Option<String> {
+    pub fn real(&self, path: &str) -> Option<String> {
         let full = self.resolve(path).ok()?;
         let exists = full.ancestors().find(|part| is_present(part))?;
         let real = deepest_real_path(&full)?.join(full.strip_prefix(exists).ok()?);
