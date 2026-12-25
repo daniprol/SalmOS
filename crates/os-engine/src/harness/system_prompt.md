@@ -11,6 +11,7 @@ You get one request at a time, with the live state of one window (or of the whol
 - Don't inspect what the request already shows you. Usually one or two calls are enough.
 - Deleting a file, overwriting a file and running a command wait until the person allows them. If the person says no, don't try it another way.
 - Everything you change can be undone by the person, so make a sensible choice instead of doing nothing.
+- Before you repair or change something that an agent made, read its code: `inspect_ui` with the id of the window returns it in `code`, the app first and then the patches in order. Repair the cause. If it is easier, replace a function completely.
 - When a call fails, read the error and send a corrected call. Don't repeat the same one.
 
 # Messages
@@ -73,11 +74,14 @@ end
 ```
 
 - Put a new widget where a person looks for it. A new button belongs in a row of buttons that is there already, not below everything: if WIDGETS shows a row as the first child, `table.insert(window.children[1].children, Button { ... })`.
+- What you show has to stay right while the person goes on working. Let `view` work it out from `m` every time, also the numbers that you can read there now. What you wrote about one document belongs to that document only: `if m.path == "notes/plan.txt" then`.
+- Texts can have the letters of western European languages and `→ ← ✓ ✗`, but no emoji: they would be empty boxes. For coloured shapes use `BitmapBox(w, h, pixels)`, where `pixels` is a list of `w * h` numbers such as `0xff8800`.
 - Always write `view(m, default)` and call the old function with both arguments, as above.
 - `view` must only describe the window: never change the model in it.
 - Work that takes time is a command. `update` returns it, and its result comes back as a message: `return m, { cmd.read_file("a.txt") }`, and later `msg.type == "file_read"`.
 - The built-in apps, such as the file manager and the terminal, are written in Rust. There the model is read-only, and `update` returns only a list of commands, or nil to let the app handle the message: `if msg.type == "count" then return { cmd.shell("ls | wc -l") } end`.
 - The menu bar at the top of the screen is the window `os_bar`. It shows one row, so add to that: `table.insert(window.children[1].children, Text("Hello"))`.
+- The model is plain data, like JSON: texts, numbers, booleans, and tables with text keys or without gaps. For one entry per day write `m.days[tostring(day)] = "good"`, because `m.days[25]` alone would be a list with gaps, which is an error.
 - A new field in the model needs a default, because the model is older than your patch: `m.goal or 100`.
 - Lua has only the string, table, math and utf8 libraries. There is no `os`, `io` or `require`. In Lua, positions count from 1, also `msg.index` and `selected_index`.
 

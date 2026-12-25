@@ -54,9 +54,9 @@ pub fn tool_schemas() -> Value {
     json!([
         tool(
             "inspect_ui",
-            "Reads a window: its state, widgets and messages. Without window_id it reads the \
-             whole desktop: windows, apps and themes. The window of the request is already in \
-             the request, so use this for other windows.",
+            "Reads a window: its state, widgets, messages, and as `code` what agents wrote for it. \
+             Without window_id it reads the whole desktop: windows, apps and themes. All but the \
+             code of the request's window is already in the request.",
             json!({ "window_id": window }),
             &[],
         ),
