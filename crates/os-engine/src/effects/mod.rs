@@ -21,6 +21,7 @@ use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check};
 use crate::question::{Question, refusal};
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
+use crate::search::files;
 use shell::Shell;
 
 pub(crate) use shell::Stopper;
@@ -28,6 +29,9 @@ pub use workspace::Workspace;
 
 /// How long a shell command may run.
 const SHELL_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How many files one search of an app can find.
+const MAX_FOUND_FILES: usize = 200;
 
 /// A command together with who wants it and who gets the result.
 #[derive(Debug, Clone, PartialEq)]
@@ -153,6 +157,23 @@ impl Runtime {
                 payload: json!({ "path": path, "content": content }),
                 ..Outcome::default()
             }),
+            Command::FindFiles { path, words } => {
+                let (path, words) = (path.clone(), words.clone());
+                match self.workspace.folder(&path) {
+                    Ok(()) => {
+                        let root = self.workspace.root().to_path_buf();
+                        return self.run_in_background(request, move || {
+                            let found = files::find(&root, &path, &words, MAX_FOUND_FILES);
+                            Ok(Outcome {
+                                msg_type: "files_found",
+                                payload: json!({ "path": path, "words": words, "found": found }),
+                                ..Outcome::default()
+                            })
+                        });
+                    }
+                    Err(error) => Err(error),
+                }
+            }
             Command::WriteFile { path, content } => {
                 self.workspace.write(path, content).map(|change| Outcome {
                     msg_type: "file_written",
@@ -296,6 +317,7 @@ impl Runtime {
     /// Tells every window that shows files to look again. Those windows understand
     /// `files_changed`, and answer it with a new `ListDir`.
     pub(crate) fn announce_changed_files(&mut self) {
+        self.forget_files();
         let windows = self.windows.iter().filter(|window| window.wants_files_changed());
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
@@ -320,6 +342,8 @@ impl Runtime {
             }
             JobResult::Answer { task_id, answer } => self.take_answer(&task_id, answer),
             JobResult::Decision { window_id, decision } => self.take_decision(&window_id, decision),
+            JobResult::Files(files) => self.take_files(files),
+            JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }
     }
 

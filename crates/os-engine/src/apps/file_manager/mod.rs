@@ -11,13 +11,18 @@ use serde_json::{Value, json};
 
 use super::widgets::{send, shorten};
 use super::{FILES_ID, patches_only};
+use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
 use entry::Entry;
+use finding::Finding;
 
 mod entry;
+mod finding;
 mod view;
 
 const ROOT: &str = ".";
+/// What the person calls it.
+const HOME: &str = "Home";
 const MAX_PREVIEW: usize = 2000;
 #[derive(Default)]
 pub struct FileManager {
@@ -40,6 +45,11 @@ struct Model {
     preview: Option<String>,
     /// The name being typed for a new file.
     new_name: Option<String>,
+    /// The entry to select when the listing arrives.
+    #[serde(skip)]
+    to_select: Option<String>,
+    /// While the person searches, this is shown instead of the folder.
+    finding: Option<Finding>,
 }
 
 impl Default for Model {
@@ -52,6 +62,8 @@ impl Default for Model {
             selected: None,
             preview: None,
             new_name: None,
+            to_select: None,
+            finding: None,
         }
     }
 }
@@ -80,6 +92,10 @@ impl App for FileManager {
             "name",
             "create",
             "cancel",
+            "show",
+            "search",
+            "find",
+            "hit",
             "files_changed",
         ];
         self.hooks.messages(&names, &self.view())
@@ -118,10 +134,15 @@ impl App for FileManager {
 
 impl Model {
     fn update(&mut self, msg: &Message) -> Vec<Command> {
+        if let Some(commands) = self.update_search(msg) {
+            return commands;
+        }
         match msg.msg_type.as_str() {
-            "files_changed" if self.wanted == ROOT => return vec![list(ROOT)],
-            // The top is for the folders at the side.
-            "files_changed" => return vec![list(ROOT), list(&self.wanted)],
+            "show" => {
+                let is_dir = msg.payload["is_dir"] == true;
+                return msg.text("path").map(|path| self.show(path, is_dir)).unwrap_or_default();
+            }
+            "files_changed" => return self.list_again(),
             "dir_listed" => return self.show_listing(msg),
             "up" => return self.go(parent(&self.folder).into()),
             "place" => {
@@ -179,9 +200,26 @@ impl Model {
         Vec::new()
     }
 
+    fn list_again(&self) -> Vec<Command> {
+        // The top is for the folders at the side.
+        let folders = [ROOT, &self.wanted];
+        folders[..if self.wanted == ROOT { 1 } else { 2 }].iter().map(|path| list(path)).collect()
+    }
+
     fn go(&mut self, folder: String) -> Vec<Command> {
-        self.wanted = folder;
+        (self.wanted, self.to_select) = (folder, None);
         vec![list(&self.wanted)]
+    }
+
+    /// Opens a folder, or the folder of a file with the file selected.
+    fn show(&mut self, path: &str, is_dir: bool) -> Vec<Command> {
+        self.finding = None;
+        if is_dir {
+            return self.go(path.into());
+        }
+        let commands = self.go(parent(path).into());
+        self.to_select = path.rsplit('/').next().map(String::from);
+        commands
     }
 
     /// Keeps the selection as long as the file exists, and reads it again because it may be
@@ -201,6 +239,9 @@ impl Model {
         if folder != self.folder {
             self.folder = folder.into();
             (self.selected, self.new_name) = (None, None);
+        }
+        if let Some(name) = self.to_select.take() {
+            (self.selected, self.preview) = (Some(name), None);
         }
         if self.selected_entry().is_none() {
             (self.selected, self.preview) = (None, None);
@@ -226,8 +267,7 @@ impl Model {
         if !entry.is_text() {
             return Vec::new();
         }
-        let message = json!({ "msg_type": "open_file", "payload": { "path": path } });
-        vec![send("os.open", json!({ "app": "notes", "reuse": true, "message": message }))]
+        vec![send("os.open", opens_path(&path, false))]
     }
 
     fn create(&self) -> Vec<Command> {

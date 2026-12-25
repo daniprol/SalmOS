@@ -3,15 +3,10 @@
 use os_core::IconName;
 use serde::{Deserialize, Serialize};
 
+use crate::apps::file_kinds::{file_icon, is_text};
+
 /// The OS does not read larger files.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
-/// Endings of files that are safe to show as text.
-const TEXT_ENDINGS: [&str; 24] = [
-    "txt", "md", "csv", "tsv", "json", "jsonl", "lua", "rs", "py", "js", "ts", "sh", "c", "h",
-    "html", "css", "xml", "svg", "toml", "yaml", "yml", "ini", "conf", "log",
-];
-
-const PICTURE_ENDINGS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
 const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -26,25 +21,12 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// Decided by the name, because asking the OS to read a picture shows an error. A name without
-    /// an ending, such as `Makefile`, is usually text.
     pub fn is_text(&self) -> bool {
-        !self.is_dir
-            && self.size <= MAX_FILE_BYTES
-            && self.ending().is_none_or(|ending| TEXT_ENDINGS.contains(&ending.as_str()))
-    }
-
-    fn ending(&self) -> Option<String> {
-        self.name.rsplit_once('.').map(|(_, ending)| ending.to_lowercase())
+        !self.is_dir && self.size <= MAX_FILE_BYTES && is_text(&self.name)
     }
 
     pub fn icon(&self) -> IconName {
-        let is_picture = |ending: String| PICTURE_ENDINGS.contains(&ending.as_str());
-        match self {
-            Entry { is_dir: true, .. } => IconName::Folder,
-            _ if self.ending().is_some_and(is_picture) => IconName::Picture,
-            _ => IconName::File,
-        }
+        file_icon(&self.name, self.is_dir)
     }
 
     /// `2026-12-25 19:30` becomes `25 Dec 2026, 19:30`.

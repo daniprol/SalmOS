@@ -39,6 +39,14 @@ impl Workspace {
         self.resolve(path).is_ok_and(|full| is_present(&full))
     }
 
+    /// Fails when there is no such folder.
+    pub fn folder(&self, path: &str) -> Result<(), OsError> {
+        if self.resolve(path)?.is_dir() {
+            return Ok(());
+        }
+        Err(OsError::File(format!("there is no folder `{path}`")))
+    }
+
     /// Finds the mistakes that make a question to the person pointless.
     pub fn check(&self, command: &Command) -> Result<(), OsError> {
         match command {

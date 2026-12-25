@@ -11,6 +11,7 @@ use std::time::Duration;
 use os_core::{BouncerDecision, OsError, ToolCall};
 
 use crate::effects::{Outcome, Request};
+use crate::search::files::{FileHit, FileName};
 
 /// What a finished job hands to the runtime.
 pub enum JobResult {
@@ -20,6 +21,10 @@ pub enum JobResult {
     Answer { task_id: String, answer: Result<Vec<ToolCall>, OsError> },
     /// What the small model says about an event in a window.
     Decision { window_id: String, decision: BouncerDecision },
+    /// Everything in the workspace that a search can find.
+    Files(Vec<FileName>),
+    /// The texts that the search with this number found.
+    Lines { number: u64, lines: Vec<FileHit> },
 }
 
 /// Called on the thread of a job when its result is ready.

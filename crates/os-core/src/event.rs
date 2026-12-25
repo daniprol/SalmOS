@@ -125,6 +125,15 @@ pub enum Command {
     /// `=> dir_listed { path, entries: [{ name, is_dir, size, changed }] }`, where `changed` is a time such
     /// as `2026-12-25 19:30`
     ListDir { path: String },
+    /// Looks in a folder and everything in it for files with these words, in the name or in one line
+    /// of the text. What is hidden or named in a `.gitignore` is left out.
+    ///
+    /// `=> files_found { path, words, found: [{ path, is_dir, line?, text }] }`
+    FindFiles {
+        #[serde(default = "workspace")]
+        path: String,
+        words: String,
+    },
     /// `=> file_read { path, content }`
     ReadFile { path: String },
     /// `=> file_written { path }`
@@ -155,6 +164,11 @@ pub enum Command {
     },
     /// Shows an error on the window, with a `[Fix]` button that calls the agent.
     ReportError { error: String },
+}
+
+/// The path of the workspace itself.
+fn workspace() -> String {
+    ".".into()
 }
 
 #[cfg(test)]

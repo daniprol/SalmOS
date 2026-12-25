@@ -1,0 +1,200 @@
+//! Finds files in the workspace by their name or their text. What is hidden or named in a
+//! `.gitignore` is left out. Links are not followed, so that nothing outside is found.
+
+use std::cmp::Reverse;
+use std::fs;
+use std::path::Path;
+
+use ignore::WalkBuilder;
+use serde::Serialize;
+
+use super::words::Words;
+
+/// Larger folders are found in part.
+const MAX_FILES: usize = 50_000;
+const MAX_FILE_BYTES: u64 = 1024 * 1024;
+/// How much text one search reads, so that it always ends soon.
+const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_LINE: usize = 160;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileName {
+    /// Relative to the workspace, with `/` on every computer.
+    pub path: String,
+    pub is_dir: bool,
+}
+
+impl FileName {
+    /// The part after the last slash.
+    pub fn name(&self) -> &str {
+        self.path.rsplit('/').next().unwrap_or_default()
+    }
+
+    /// The folder that it is in. `None` at the top.
+    pub fn folder(&self) -> Option<&str> {
+        self.path.rsplit_once('/').map(|(folder, _)| folder)
+    }
+
+    fn is_in(&self, folder: &str) -> bool {
+        ["", "."].contains(&folder)
+            || self.path.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'))
+    }
+}
+
+/// A file or folder that fits, with the first line that has the words when its name doesn't.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FileHit {
+    pub path: String,
+    pub is_dir: bool,
+    /// Counts from 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    pub text: String,
+}
+
+/// Everything in the workspace that a search can find, in the order of the names.
+pub fn list(root: &Path) -> Vec<FileName> {
+    // Only the rules inside the workspace count: it may itself be in a repository that ignores it.
+    let mut walk = WalkBuilder::new(root);
+    walk.parents(false).git_global(false).git_exclude(false).require_git(false);
+    walk.sort_by_file_name(|a, b| a.cmp(b));
+    let entries = walk.build().flatten().filter(|entry| entry.depth() > 0);
+    let names = entries.filter_map(|entry| {
+        let kind = entry.file_type().filter(|kind| kind.is_file() || kind.is_dir())?;
+        let path = entry.path().strip_prefix(root).ok()?;
+        let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
+        Some(FileName { path: parts.join("/"), is_dir: kind.is_dir() })
+    });
+    names.take(MAX_FILES).collect()
+}
+
+/// The files that have the words in one of their lines, up to `most`. Stops when `is_over`.
+pub fn find_lines(
+    root: &Path,
+    files: &[FileName],
+    words: &Words,
+    most: usize,
+    is_over: impl Fn() -> bool,
+) -> Vec<FileHit> {
+    let mut bytes_left = MAX_READ_BYTES;
+    let texts = files.iter().filter(|file| !file.is_dir).take_while(|_| !is_over());
+    let hits = texts.filter_map(|file| {
+        let full = root.join(&file.path);
+        let size = fs::symlink_metadata(&full).ok().filter(|it| it.is_file())?.len();
+        if size > MAX_FILE_BYTES || size > bytes_left {
+            return None;
+        }
+        bytes_left -= size;
+        let text = String::from_utf8(fs::read(&full).ok()?).ok()?;
+        // A zero is never in a text.
+        if text.contains('\0') {
+            return None;
+        }
+        let (number, line) = (1..).zip(text.lines()).find(|(_, line)| words.are_all_in(line))?;
+        let text = line.trim().chars().take(MAX_LINE).collect();
+        Some(FileHit { path: file.path.clone(), is_dir: false, line: Some(number), text })
+    });
+    hits.take(most).collect()
+}
+
+/// The answer to `Command::FindFiles`: first the names that fit, the best one on top, and then the
+/// texts.
+pub fn find(root: &Path, folder: &str, words: &str, most: usize) -> Vec<FileHit> {
+    let mut words = Words::new(words);
+    let mut files = list(root);
+    let folder = folder.trim_start_matches("./").trim_end_matches('/');
+    files.retain(|file| file.is_in(folder));
+    let named = by_name(&files, &mut words).into_iter().take(most).map(|(file, _, _)| FileHit {
+        path: file.path.clone(),
+        is_dir: file.is_dir,
+        line: None,
+        text: String::new(),
+    });
+    let mut hits: Vec<FileHit> = named.collect();
+    files.retain(|file| hits.iter().all(|hit| hit.path != file.path));
+    let room = most - hits.len();
+    hits.extend(find_lines(root, &files, &words, room, || false));
+    hits
+}
+
+/// The files whose name fits, best first, whether the words mean this name, and the score.
+pub fn by_name<'f>(files: &'f [FileName], words: &mut Words) -> Vec<(&'f FileName, bool, u32)> {
+    let has_folder = words.as_str().contains('/');
+    let named = files.iter().filter_map(|file| {
+        let name = if has_folder { &file.path } else { file.name() };
+        let score = words.score(name)?;
+        Some((file, words.start_a_word_of(name), score))
+    });
+    let mut named: Vec<_> = named.collect();
+    // Of two that fit equally well, the shorter one is meant.
+    named.sort_by_key(|(file, is_meant, score)| (Reverse((*is_meant, *score)), file.path.len()));
+    named
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let folder = tempfile::tempdir().unwrap();
+        for (path, text) in files {
+            let full = folder.path().join(path);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            fs::write(full, text).unwrap();
+        }
+        folder
+    }
+
+    fn paths(hits: &[FileHit]) -> Vec<&str> {
+        hits.iter().map(|hit| hit.path.as_str()).collect()
+    }
+
+    #[test]
+    fn ignored_and_hidden_files_are_left_out() {
+        let folder = workspace(&[
+            (".gitignore", "target/\n*.log"),
+            (".trash/old.txt", "milk"),
+            ("target/out.txt", "milk"),
+            ("run.log", "milk"),
+            ("src/run.log", "milk"),
+            ("src/main.rs", "milk"),
+        ]);
+        let names: Vec<_> = list(folder.path()).into_iter().map(|file| file.path).collect();
+        assert_eq!(names, ["src", "src/main.rs"]);
+        assert_eq!(paths(&find(folder.path(), ".", "milk", 9)), ["src/main.rs"]);
+    }
+
+    #[test]
+    fn a_repository_around_the_workspace_does_not_hide_it() {
+        let folder = workspace(&[(".gitignore", "/home"), ("home/a.txt", "")]);
+        assert_eq!(list(&folder.path().join("home")).len(), 1);
+    }
+
+    #[test]
+    fn names_come_first_and_then_the_lines() {
+        let folder = workspace(&[
+            ("a.txt", "one\n  Buy Milk today \nmilk"),
+            ("milk.txt", "milk"),
+            ("notes/almond milk.txt", ""),
+            ("picture.png", "\0milk"),
+        ]);
+        let hits = find(folder.path(), ".", "milk", 9);
+        assert_eq!(paths(&hits), ["milk.txt", "notes/almond milk.txt", "a.txt"]);
+        assert_eq!((hits[2].line, hits[2].text.as_str()), (Some(2), "Buy Milk today"));
+        assert_eq!(paths(&find(folder.path(), "notes", "milk", 9)), ["notes/almond milk.txt"]);
+        assert_eq!(find(folder.path(), ".", "milk", 1).len(), 1);
+        assert_eq!(paths(&find(folder.path(), ".", "notes/al", 9)), ["notes/almond milk.txt"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_out_of_the_workspace_are_not_followed() {
+        let secret = workspace(&[("key.txt", "milk")]);
+        let folder = workspace(&[("a.txt", "")]);
+        std::os::unix::fs::symlink(secret.path(), folder.path().join("out")).unwrap();
+        std::os::unix::fs::symlink(secret.path().join("key.txt"), folder.path().join("key"))
+            .unwrap();
+        assert!(find(folder.path(), ".", "milk", 9).is_empty());
+        assert!(find(folder.path(), ".", "key", 9).is_empty());
+    }
+}

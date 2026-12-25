@@ -78,7 +78,7 @@ impl Runtime {
         }
     }
 
-    fn icon_of(&self, window: &Window) -> IconName {
+    pub(crate) fn icon_of(&self, window: &Window) -> IconName {
         let mut known = self.registry.infos().into_iter();
         let known = known.find(|info| info.id == window.app_id && window.source.is_none());
         known.map_or(window.app.icon(), |info| info.icon)

@@ -8,6 +8,7 @@
 //! moving the selection, and a click on a file or a tab never ends the undone future.
 
 mod browser;
+mod file_kinds;
 mod file_manager;
 mod history;
 mod os_bar;
@@ -26,6 +27,7 @@ use crate::lua::LuaHooks;
 use crate::registry::Registry;
 
 use browser::Browser;
+pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
 use history::History;
 use os_bar::OsBar;
@@ -35,7 +37,7 @@ use terminal::Terminal;
 const FILES_ID: &str = "files";
 const BROWSER_ID: &str = "browser";
 const TERMINAL_ID: &str = "terminal";
-const HISTORY_ID: &str = "history";
+pub(crate) const HISTORY_ID: &str = "history";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
 /// Installs the built-in apps, in the order of their desktop icons.

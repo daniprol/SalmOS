@@ -31,6 +31,7 @@ use crate::jobs::Jobs;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
+use crate::search::Search;
 use queue::Queued;
 
 /// How many timers one window can wait for, and how many go off in one tick.
@@ -105,6 +106,7 @@ pub struct Runtime {
     /// What windows may do without asking again.
     pub(crate) grants: Vec<Grant>,
     pub(crate) harness: Harness,
+    pub(crate) search: Search,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
     /// The shell commands that run now, and how to stop them.
@@ -142,6 +144,7 @@ impl Runtime {
             refused: BTreeSet::new(),
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
+            search: Search::default(),
             running: Vec::new(),
             shells: Vec::new(),
             results: VecDeque::new(),
@@ -219,6 +222,12 @@ impl Runtime {
             self.tick();
         }
         true
+    }
+
+    /// Something outside of the OS may have changed a file in the workspace.
+    pub fn files_changed(&mut self) {
+        self.announce_changed_files();
+        self.settle_and_show_errors();
     }
 
     /// Grows with everything that could change the screen. The same number means that there is

@@ -37,6 +37,8 @@ struct Model {
     tab: usize,
     /// The `seq` of the event whose details are showing.
     event: Option<u64>,
+    /// Only the steps with these words are showing. `None` when the person doesn't search.
+    words: Option<String>,
 }
 
 impl App for History {
@@ -53,7 +55,7 @@ impl App for History {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["tab", "travel", "event", "undo", "redo"], &self.view())
+        self.hooks.messages(&["tab", "travel", "event", "undo", "redo", "search", "find"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -67,6 +69,14 @@ impl App for History {
                 let other = if self.model.tab == EVENTS { CHANGES } else { EVENTS };
                 self.model.tab = index.unwrap_or(other);
             }
+            "search" => {
+                self.model.tab = CHANGES;
+                self.model.words = if self.model.words.is_none() { Some(String::new()) } else { None };
+            }
+            "find" => {
+                self.model.tab = CHANGES;
+                self.model.words = msg.text("value").map(String::from);
+            }
             "undo" => return vec![send("os.undo", json!({}))],
             "redo" => return vec![send("os.redo", json!({}))],
             "event" => {
@@ -75,7 +85,8 @@ impl App for History {
             }
             "travel" => {
                 let moments = moments(&self.system);
-                let moment = index.and_then(|index| moments.iter().rev().nth(index));
+                let mut shown = moments.iter().rev().filter(|moment| self.shows(moment));
+                let moment = index.and_then(|index| shown.nth(index));
                 let travel =
                     |moment: &Moment| send("os.travel", json!({ "position": moment.position }));
                 return moment.map(travel).into_iter().collect();

@@ -3,15 +3,14 @@
 use os_core::{IconName, TextStyle, UiNode};
 
 use super::entry::Entry;
-use super::{Model, ROOT};
+use super::finding::Finding;
+use super::{HOME, Model, ROOT};
 use crate::apps::widgets::{dim, icon_list, input, page, scroll, split, text};
-
-/// What the person calls it.
-const HOME: &str = "Home";
 
 impl Model {
     pub fn view(&self) -> UiNode {
         let content = match self.preview() {
+            _ if self.finding.is_some() => self.finding.as_ref().map_or(dim(""), Finding::view),
             _ if self.entries.is_empty() => dim("This folder is empty"),
             Some(preview) => split(0.6, self.table(), preview),
             None => self.table(),
@@ -22,7 +21,12 @@ impl Model {
     }
 
     fn toolbar(&self) -> UiNode {
-        let children = if let Some(name) = &self.new_name {
+        let children = if let Some(finding) = &self.finding {
+            vec![
+                input("find", &finding.words, "Name or text"),
+                UiNode::icon_button("search", IconName::Close, "Close the search", true),
+            ]
+        } else if let Some(name) = &self.new_name {
             // Enter creates the file.
             vec![
                 input("name", name, "Name of the new file"),
@@ -34,6 +38,7 @@ impl Model {
             vec![
                 UiNode::icon_button("up", IconName::Up, "Up", self.folder != ROOT),
                 text(path.join("  /  "), TextStyle::Normal),
+                UiNode::icon_button("search", IconName::Search, "Search in this folder", true),
                 UiNode::icon_button("new_file", IconName::Plus, "New file", true),
                 UiNode::icon_button("delete", IconName::Trash, "Delete", self.selected.is_some()),
             ]
@@ -55,6 +60,9 @@ impl Model {
 
     /// The line at the bottom.
     fn status(&self) -> String {
+        if let Some(finding) = &self.finding {
+            return finding.status(&self.folder);
+        }
         if let Some(name) = self.new_name.as_deref().map(str::trim) {
             return self.problem_with(name).unwrap_or("Enter creates the file").into();
         }
