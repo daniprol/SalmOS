@@ -60,7 +60,8 @@ param([switch]$Uninstall)
         [Net.ServicePointManager]::SecurityProtocol =
             [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-        $new = Join-Path ([IO.Path]::GetTempPath()) "salmos-$([guid]::NewGuid())"
+        # Next to the final place, because a folder can't be moved to another drive.
+        $new = "$program-$([guid]::NewGuid())"
         New-Item -ItemType Directory $new | Out-Null
         try {
             Write-Host "Downloading $archive"
@@ -75,11 +76,15 @@ param([switch]$Uninstall)
             $version = & "$new\salmos\salmos.exe" --version
             if ($LASTEXITCODE -ne 0) { throw "the program doesn't run here. Nothing was changed" }
 
-            if (Test-Path -LiteralPath $program) { Remove-Item -LiteralPath $program -Recurse -Force }
-            New-Item -ItemType Directory -Force (Split-Path $program) | Out-Null
-            Move-Item -LiteralPath "$new\salmos" $program
+            if (Test-Path -LiteralPath $program) { Move-Item -LiteralPath $program "$new\old" }
+            try {
+                Move-Item -LiteralPath "$new\salmos" $program
+            } catch {
+                if (Test-Path "$new\old") { Move-Item -LiteralPath "$new\old" $program }
+                throw
+            }
         } finally {
-            Remove-Item -LiteralPath $new -Recurse -Force
+            Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
         }
 
         $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)

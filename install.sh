@@ -78,8 +78,13 @@ install_salmos() {
     "$new/salmos/salmos" --version >/dev/null ||
         fail "the program doesn't run here. It needs glibc 2.28 or newer. Nothing was changed"
 
-    rm -rf "$program"
-    mv "$new/salmos" "$program"
+    if [ -e "$program" ]; then
+        mv "$program" "$new/old"
+    fi
+    if ! mv "$new/salmos" "$program"; then
+        [ ! -e "$new/old" ] || mv "$new/old" "$program"
+        fail "can't write to $program. Nothing was changed"
+    fi
     ln -sfn "$program/salmos" "$link"
     cp "$program/salmos.svg" "$icon"
     # A menu doesn't always know ~/.local/bin.
