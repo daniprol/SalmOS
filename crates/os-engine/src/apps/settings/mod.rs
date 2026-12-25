@@ -30,7 +30,7 @@ pub const ABOUT: usize = 4;
 const PAGES: [(IconName, &str); 5] = [
     (IconName::Palette, "Appearance"),
     (IconName::Agent, "Agent"),
-    (IconName::Key, "Shortcuts"),
+    (IconName::Keyboard, "Shortcuts"),
     (IconName::Lock, "Privacy"),
     (IconName::Info, "About"),
 ];

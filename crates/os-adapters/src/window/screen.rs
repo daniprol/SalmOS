@@ -255,7 +255,10 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
                 self.wheel_rest = turned.fract();
                 (turned.abs() >= 1.0).then_some(Input::Wheel { dy: turned as i32 })
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            // The synthetic ones were pressed in another program, such as the Alt+Tab that led here.
+            WindowEvent::KeyboardInput { event, is_synthetic: false, .. }
+                if event.state == ElementState::Pressed =>
+            {
                 input::key(&event.logical_key, event.text.as_deref(), mods, event.repeat)
             }
             WindowEvent::Ime(ime) => input::composed(ime),

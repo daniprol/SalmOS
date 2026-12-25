@@ -53,8 +53,9 @@ impl Typed {
 
 fn bytes_of(key: &str, application_keys: bool) -> Vec<u8> {
     if let Some(letter) = key.strip_prefix("ctrl+").and_then(|rest| rest.bytes().next()) {
-        // Ctrl+A is 1, Ctrl+B is 2 and so on.
-        return vec![letter.to_ascii_uppercase() & 0x1f];
+        // Ctrl+A is 1, Ctrl+B is 2 and so on. Digits and most signs have no code.
+        let has_code = matches!(letter.to_ascii_uppercase(), b' ' | b'@'..=b'_');
+        return if has_code { vec![letter.to_ascii_uppercase() & 0x1f] } else { Vec::new() };
     }
     if let Some(letter) = key.strip_prefix("alt+") {
         return format!("\x1b{letter}").into_bytes();
@@ -112,6 +113,8 @@ mod tests {
             (json!({ "text": "ñ" }), false, "ñ"),
             (json!({ "key": "enter" }), false, "\r"),
             (json!({ "key": "ctrl+c" }), false, "\x03"),
+            (json!({ "key": "ctrl+ " }), false, "\0"),
+            (json!({ "key": "ctrl+," }), false, ""),
             (json!({ "key": "alt+b" }), false, "\x1bb"),
             (json!({ "key": "f10" }), false, "\x1b[21~"),
             (json!({ "key": "up" }), false, "\x1b[A"),

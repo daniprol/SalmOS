@@ -123,7 +123,7 @@ impl OsBar {
         items.push(item("-", IconName::Menu, Vec::new()));
         items.push(item("Settings", IconName::Gear, show(SETTINGS_ID, 0)));
         items.push(item("History", IconName::Clock, show(HISTORY_ID, 0)));
-        items.push(item("Keyboard shortcuts", IconName::Key, show(SETTINGS_ID, SHORTCUTS)));
+        items.push(item("Keyboard shortcuts", IconName::Keyboard, show(SETTINGS_ID, SHORTCUTS)));
         items.push(item("About SalmOS", IconName::Agent, show(SETTINGS_ID, ABOUT)));
         items
     }
