@@ -1,0 +1,116 @@
+-- To-do: a checklist that is kept in the text file `todo.txt`.
+--
+-- The file has one line per task, `[ ] buy milk` or `[x] buy milk`. Anyone can edit it: when it
+-- changes, the OS sends `files_changed` and the list is read again.
+
+app = {
+  id = "todo",
+  title = "To-do",
+  icon = "file",
+  capabilities = { "fs_read", "fs_write" },
+}
+
+function init()
+  return {
+    tasks = {}, -- each one is { text = "buy milk", done = false }
+    draft = "", -- what the person is typing
+  }
+end
+
+function update(m, msg)
+  if msg.type == "opened" or msg.type == "files_changed" then
+    return m, { cmd.list_dir(".") }
+  elseif msg.type == "dir_listed" then
+    -- Read the file only if it exists: a new list has none.
+    for _, entry in ipairs(msg.entries) do
+      if entry.name == "todo.txt" then return m, { cmd.read_file("todo.txt") } end
+    end
+  elseif msg.type == "file_read" then
+    m.tasks = read_tasks(msg.content)
+
+  elseif msg.type == "draft" then
+    m.draft = msg.value
+    if msg.submit then return add(m, m.draft) end -- Enter was pressed
+  elseif msg.type == "add" then
+    -- The button sends no value. An agent can send `add` with { value = "call Ana" }.
+    return add(m, msg.value or m.draft)
+
+  elseif msg.type == "toggle" or msg.type == "remove" then
+    -- The checkbox `toggle:3` sends `toggle` with `arg = "3"`, which is text.
+    local position = tonumber(msg.arg)
+    local task = m.tasks[position]
+    if not task then return m end
+    if msg.type == "toggle" then
+      task.done = msg.checked
+    else
+      table.remove(m.tasks, position)
+    end
+    return save(m)
+  elseif msg.type == "clear_done" then
+    m.tasks = open_tasks(m)
+    return save(m)
+  end
+  return m
+end
+
+function add(m, text)
+  text = text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+  if text == "" then return m end
+  table.insert(m.tasks, { text = text, done = false })
+  m.draft = ""
+  return save(m)
+end
+
+function save(m)
+  local lines = {}
+  for i, task in ipairs(m.tasks) do
+    lines[i] = (task.done and "[x] " or "[ ] ") .. task.text .. "\n"
+  end
+  return m, { cmd.write_file("todo.txt", table.concat(lines)) }
+end
+
+function read_tasks(content)
+  local tasks = {}
+  for line in content:gmatch("[^\r\n]+") do
+    local mark, text = line:match("^%[(.)%] (.*)")
+    if line:find("%S") then
+      table.insert(tasks, { text = text or line, done = mark == "x" })
+    end
+  end
+  return tasks
+end
+
+function open_tasks(m)
+  local open = {}
+  for _, task in ipairs(m.tasks) do
+    if not task.done then table.insert(open, task) end
+  end
+  return open
+end
+
+function view(m)
+  local left = #open_tasks(m)
+  return Window("To-do", {
+    w = 300, h = 220,
+    Row {
+      Input { id = "draft", value = m.draft, placeholder = "What needs doing?" },
+      Button { id = "add", label = "Add", kind = "primary" },
+    },
+    Scroll { id = "tasks", task_rows(m) },
+    Row {
+      Text(#m.tasks == 0 and "Nothing to do" or left .. " of " .. #m.tasks .. " left", "dim"),
+      Button { id = "clear_done", label = "Clear done", disabled = left == #m.tasks },
+    },
+  })
+end
+
+function task_rows(m)
+  local rows = {}
+  for i, task in ipairs(m.tasks) do
+    rows[i] = Row {
+      Button { id = "remove:" .. i, label = "x" },
+      Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done },
+    }
+  end
+  return rows
+end

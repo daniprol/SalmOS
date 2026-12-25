@@ -1,0 +1,207 @@
+//! An app written in Lua. Its file looks like this:
+//!
+//! ```lua
+//! app = { id = "counter", title = "Counter", icon = "info", capabilities = {} }
+//!
+//! function init() return { count = 0 } end
+//!
+//! function update(m, msg) -- returns the new model and, if needed, a list of commands
+//!   if msg.type == "add" then m.count = m.count + 1 end
+//!   return m
+//! end
+//!
+//! function view(m)
+//!   return Window("Counter", { Text(m.count), Button { id = "add", label = "Add" } })
+//! end
+//! ```
+//!
+//! - `msg` has `type`, `actor` and the fields of the payload: `value`, `checked`, `index`, `arg`.
+//! - `update` may change `m` and return nothing.
+//! - The model is plain data that Rust keeps and hands to each call. Anything the app stores in
+//!   a global variable is not saved, not undone and not seen by agents.
+//! - Helper functions should be global too, because a patch can't reach a `local` of the file.
+
+use std::collections::BTreeSet;
+
+use os_core::{
+    App, AppInfo, AppState, Capability, Command, IconName, Message, OsError, TextStyle, UiNode,
+};
+use serde::Deserialize;
+use serde_json::Value;
+
+use super::script::Script;
+
+pub struct LuaApp {
+    info: AppInfo,
+    capabilities: Vec<Capability>,
+    source: String,
+    patches: Vec<String>,
+    script: Script,
+    model: Value,
+}
+
+/// The `app` table. Its `id` only informs the reader: the name in the registry decides.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Manifest {
+    title: Option<String>,
+    icon: Option<IconName>,
+    capabilities: Vec<Capability>,
+    /// Messages that the app understands but no widget sends.
+    messages: Vec<String>,
+}
+
+/// Starts an app and shows its first view once, so that a broken app fails here.
+pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
+    let script = Script::build(&file_name(id), source, &[])?;
+    script.required("update")?;
+    let manifest = manifest(&script)?;
+    let model = script.init()?;
+    script.view(&model, None)?;
+    Ok(LuaApp {
+        info: AppInfo {
+            id: id.into(),
+            title: manifest.title.unwrap_or_else(|| id.into()),
+            icon: manifest.icon.unwrap_or(IconName::File),
+        },
+        capabilities: manifest.capabilities,
+        source: source.into(),
+        patches: Vec::new(),
+        script,
+        model,
+    })
+}
+
+fn file_name(id: &str) -> String {
+    format!("{id}.lua")
+}
+
+fn manifest(script: &Script) -> Result<Manifest, OsError> {
+    let table = script.global("app")?;
+    if table.is_null() {
+        return Err(OsError::Lua("the app needs a table `app = { title = \"...\" }`".into()));
+    }
+    serde_json::from_value(table).map_err(|error| OsError::Lua(format!("the `app` table: {error}")))
+}
+
+impl LuaApp {
+    pub fn info(&self) -> AppInfo {
+        self.info.clone()
+    }
+
+    fn build(&self, patches: &[String]) -> Result<Script, OsError> {
+        Script::build(&file_name(&self.info.id), &self.source, patches)
+    }
+
+    /// The current model plus the top-level fields that only the patched `init` has, so that
+    /// `m.new_field` is not nil after a patch. The app may have removed a field that the old
+    /// `init` had as well, so those are left alone.
+    fn model_for(&self, patched: &Script) -> Result<Value, OsError> {
+        let before = self.script.init()?;
+        let mut model = self.model.clone();
+        if let (Value::Object(fields), Value::Object(after)) = (&mut model, patched.init()?) {
+            for (name, value) in after {
+                if before.get(&name).is_none() {
+                    fields.entry(name).or_insert(value);
+                }
+            }
+        }
+        Ok(model)
+    }
+}
+
+impl App for LuaApp {
+    fn id(&self) -> &str {
+        &self.info.id
+    }
+
+    fn title(&self) -> &str {
+        &self.info.title
+    }
+
+    fn state_json(&self) -> Value {
+        self.model.clone()
+    }
+
+    /// The widgets that are visible now, plus the optional list `app.messages`.
+    fn available_messages(&self) -> Vec<String> {
+        let mut messages = BTreeSet::new();
+        collect_messages(&self.view(), &mut messages);
+        if let Ok(manifest) = manifest(&self.script) {
+            messages.extend(manifest.messages);
+        }
+        messages.into_iter().collect()
+    }
+
+    fn update(&mut self, msg: Message) -> Vec<Command> {
+        match self.script.update_app(&self.model, &msg) {
+            Ok((model, commands)) => {
+                self.model = model;
+                commands
+            }
+            Err(error) => vec![Command::ReportError { error: error.to_string() }],
+        }
+    }
+
+    fn view(&self) -> UiNode {
+        self.script.view(&self.model, None).unwrap_or_else(|error| UiNode::Window {
+            id: String::new(),
+            title: self.info.title.clone(),
+            x: 0,
+            y: 0,
+            w: 0,
+            h: 0,
+            modal: false,
+            children: vec![error_text(&error)],
+        })
+    }
+
+    /// The patch runs after the app's file and may redefine its functions. To extend one, keep
+    /// the old one: `local old = view; function view(m) local w = old(m) ... return w end`.
+    fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
+        let mut patches = self.patches.clone();
+        patches.push(lua_code.into());
+        let script = self.build(&patches)?;
+        script.required("update")?;
+        manifest(&script)?;
+        let model = self.model_for(&script)?;
+        script.view(&model, None)?;
+        self.script = script;
+        self.patches = patches;
+        self.model = model;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> AppState {
+        AppState { model: self.model.clone(), patches: self.patches.clone() }
+    }
+
+    fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        if state.patches != self.patches {
+            self.script = self.build(&state.patches)?;
+            self.patches = state.patches.clone();
+        }
+        self.model = state.model.clone();
+        Ok(())
+    }
+
+    fn capabilities(&self) -> Vec<Capability> {
+        self.capabilities.clone()
+    }
+}
+
+pub fn error_text(error: &OsError) -> UiNode {
+    UiNode::Text { content: error.to_string(), style: TextStyle::Error }
+}
+
+fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
+    // These two have an id but never send a message.
+    if !matches!(node, UiNode::Window { .. } | UiNode::Scroll { .. })
+        && let Some(name) = node.id().and_then(|id| id.split(':').next())
+    {
+        messages.insert(name.into());
+    }
+    for child in node.children() {
+        collect_messages(child, messages);
+    }
+}

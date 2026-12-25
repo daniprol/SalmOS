@@ -1,0 +1,154 @@
+-- Notes: a list of text files on the left, an editor on the right.
+--
+-- Every app has the same three parts. `init` returns the first model, `update` changes the model
+-- when a message arrives, and `view` describes the window for a model. The OS calls them; the
+-- app never draws and never touches a file itself. It returns commands, and their results come
+-- back as messages: cmd.read_file(path) is answered by `file_read`.
+--
+-- The functions are global on purpose. A live patch can then replace or extend each of them, for
+-- example `toolbar` to add a button.
+
+app = {
+  id = "notes",
+  title = "Notes",
+  icon = "notes",
+  -- The most this app may ever do. Patches can't add to it.
+  capabilities = { "fs_read", "fs_write", "fs_delete", "ask_agent" },
+  -- Messages that no widget sends, so that agents know about them.
+  messages = { "open_file" },
+}
+
+function init()
+  return {
+    files = {},      -- the names in the notes folder, such as "ideas.txt"
+    path = "",       -- the file in the editor, or "" for a new note
+    title = "",
+    body = "",
+    changed = false, -- true while the editor has something that is not saved
+  }
+end
+
+function update(m, msg)
+  if msg.type == "opened" or msg.type == "files_changed" then
+    -- The notes folder may not exist yet, so look for it first.
+    return m, { cmd.list_dir(".") }
+  elseif msg.type == "dir_listed" then
+    return m, { show_folder(m, msg) }
+
+  elseif msg.type == "title" then
+    m.title, m.changed = msg.value, true
+  elseif msg.type == "body" then
+    m.body, m.changed = msg.value, true
+
+  elseif msg.type == "new" then
+    local saved = save_changes(m)
+    clear(m)
+    return m, { saved }
+  elseif msg.type == "save" then
+    return m, { save(m) }
+  elseif msg.type == "delete" and m.path ~= "" then
+    -- The OS asks the person first. The file is gone only when `path_deleted` arrives.
+    return m, { cmd.delete(m.path) }
+  elseif msg.type == "path_deleted" then
+    if msg.path == m.path then clear(m) end
+    return m, { cmd.list_dir("notes") }
+
+  elseif msg.type == "pick" then
+    return m, { save_changes(m), cmd.read_file("notes/" .. m.files[msg.index]) }
+  elseif msg.type == "open_file" then
+    -- Sent by the file manager, for any text file.
+    return m, { save_changes(m), cmd.read_file(msg.path) }
+  elseif msg.type == "file_read" then
+    m.path, m.title, m.body, m.changed = msg.path, title_of(msg.path), msg.content, false
+  end
+  return m
+end
+
+-- "notes/ideas.txt" becomes "ideas".
+function title_of(path)
+  return (path:match("[^/]*$"):gsub("%.txt$", ""))
+end
+
+function clear(m)
+  m.path, m.title, m.body, m.changed = "", "", "", false
+end
+
+-- Takes in a folder listing. Returns the next command, if one is needed.
+function show_folder(m, msg)
+  local in_notes = msg.path == "notes"
+  if in_notes then m.files = {} end
+  for _, entry in ipairs(msg.entries) do
+    if in_notes and not entry.is_dir then
+      table.insert(m.files, entry.name)
+    elseif not in_notes and entry.is_dir and entry.name == "notes" then
+      return cmd.list_dir("notes")
+    end
+  end
+end
+
+function save_changes(m)
+  if m.changed then return save(m) end
+end
+
+function save(m)
+  m.path = path_to_save(m)
+  m.title = title_of(m.path)
+  m.changed = false
+  if not m.path:find("^notes/") then return cmd.write_file(m.path, m.body) end
+  local name = m.path:sub(#"notes/" + 1)
+  if not position_of(m.files, name) then table.insert(m.files, name) end
+  return cmd.write_file(m.path, m.body)
+end
+
+-- A note keeps its file while its title stays the same. A new title makes a new file.
+function path_to_save(m)
+  if m.path ~= "" and m.title == title_of(m.path) then return m.path end
+  local title = m.title:match("%S") and m.title or m.body:match("%S[^\n]*") or ""
+  title = title:sub(1, (utf8.offset(title, 41) or 0) - 1) -- at most 40 characters
+  title = title:gsub("[/\\:*?\"<>|%c]", "-"):gsub("^[%s.]+", ""):gsub("%s+$", "")
+  if title == "" then title = "Untitled" end
+  local name, number = title .. ".txt", 2
+  while position_of(m.files, name) do
+    name, number = title .. " " .. number .. ".txt", number + 1
+  end
+  return "notes/" .. name
+end
+
+function position_of(list, wanted)
+  for position, value in ipairs(list) do
+    if value == wanted then return position end
+  end
+end
+
+function view(m)
+  return Window("Notes", {
+    w = 320, h = 240,
+    toolbar(m),
+    SplitPane { ratio = 0.35, note_list(m), editor(m) },
+    Text(m.changed and "Not saved yet" or m.path, "dim"),
+  })
+end
+
+function toolbar(m)
+  return Row {
+    Button { id = "new", label = "New" },
+    Button { id = "save", label = "Save", kind = "primary", disabled = not m.changed },
+    Button { id = "delete", label = "Delete", disabled = m.path == "" },
+  }
+end
+
+function note_list(m)
+  local titles, selected = {}, nil
+  for i, name in ipairs(m.files) do
+    titles[i] = title_of(name)
+    if m.path == "notes/" .. name then selected = i end
+  end
+  return List { id = "pick", items = titles, selected_index = selected }
+end
+
+function editor(m)
+  return Column {
+    Input { id = "title", value = m.title, placeholder = "Title" },
+    Input { id = "body", value = m.body, placeholder = "Write something...", rows = 8 },
+  }
+end

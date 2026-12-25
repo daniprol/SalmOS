@@ -1,0 +1,176 @@
+-- The language in which apps describe their windows and ask the OS for things.
+--
+--   Window("Notes", {
+--     Input { id = "title", value = m.title },
+--     Row {
+--       Button { id = "save", label = "Save", kind = "primary" },
+--       m.busy and Text("Saving...", "dim"),
+--     },
+--   })
+--
+-- WIDGETS
+--   * Each one is a function that takes a table of named fields. The other values in the table
+--     are its children. `nil` and `false` children are skipped, and a list of widgets counts as
+--     its members, so `Column(rows)` and `Column { header, rows }` both work.
+--   * Shorthand: leading values fill the first fields, as in `Text("hi", "dim")` or
+--     `Group("Size", { ... })`. The first list in each definition below gives the order.
+--   * `id` is the name of the message that the widget sends. `delete:3` sends `delete` with
+--     `msg.arg == "3"`.
+--   * Positions count from 1, as always in Lua: `selected_index` here and `index` in messages.
+--     `m.items[msg.index]` just works. Leave `selected_index` out when nothing is selected.
+--
+-- COMMANDS
+--   `update` returns the model and a list of these. Results come back as messages.
+--     cmd.read_file(path)                  -> file_read { path, content }
+--     cmd.write_file(path, content)        -> file_written { path }
+--     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
+--                                             name, is_dir and size
+--     cmd.delete(path)                     -> path_deleted { path }
+--     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
+--     cmd.ask(prompt)                      asks the AI agent for help with this window
+--     cmd.send(msg_type, payload, window_id)       to this window without `window_id`
+--     cmd.schedule(delay_ms, msg_type, payload)    sends a message to this window later
+--     cmd.error(text)                      shows an error with a [Fix] button
+--   Named fields work too: `cmd.write_file { path = "a.txt", content = m.body }`.
+--
+-- Mistakes are found right away and explained by `check.lua`, which this file receives.
+local check = ...
+
+-- Apps may use names like `next` for their own functions, so this file keeps its own copies.
+local error, ipairs, type, describe = error, ipairs, type, check.describe
+
+local widget_definitions = {} -- by `type`, as in `{ type = "button", ... }`
+local command_definitions = {} -- by `cmd`
+
+local function define_widget(name, tag, order, needs, may, finish)
+  local definition = {
+    name = name, tag_field = "type", tag = tag,
+    order = order, needs = needs, may = may, finish = finish,
+  }
+  widget_definitions[tag] = definition
+  _G[name] = check.define(definition)
+end
+
+cmd = {}
+local function define_command(name, tag, order, needs, may)
+  local definition = {
+    name = "cmd." .. name, tag_field = "cmd", tag = tag,
+    order = order, needs = needs, may = may,
+  }
+  command_definitions[tag] = definition
+  cmd[name] = check.define(definition)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Definitions: the name, the tag, the order of values without a name, the required fields and
+-- the optional fields.
+---------------------------------------------------------------------------------------------------
+
+local text, number, flag, fields = check.text, check.number, check.flag, check.fields
+local widget, widgets = check.widget, check.widgets
+local one_of, list_of = check.one_of, check.list_of
+local texts, whole, size, position = list_of(text), check.whole(), check.whole(0), check.whole(1)
+
+local icons = {
+  "folder", "file", "notes", "terminal", "globe", "gear",
+  "trash", "computer", "agent", "info", "warning", "question",
+}
+
+-- Containers
+define_widget("Window", "window", { "title" }, { title = text }, {
+  id = text, x = whole, y = whole, w = size, h = size, modal = flag, children = widgets,
+})
+define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
+define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
+define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, right = widget },
+  { ratio = number },
+  function(pane) pane.ratio = pane.ratio or 0.5 end)
+define_widget("Group", "group", { "label" }, { label = text }, { children = widgets })
+define_widget("Scroll", "scroll", { "id" }, { id = text }, { children = widgets })
+define_widget("Tabs", "tabs", { "id" }, { id = text, labels = texts },
+  { selected_index = position, children = widgets })
+
+-- Content
+define_widget("Text", "text", { "content", "style" }, { content = text },
+  { style = one_of { "normal", "heading", "dim", "mono", "error" } })
+define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
+  { label = text })
+define_widget("Progress", "progress", { "value", "max" }, { value = number, max = number }, {})
+define_widget("Separator", "separator", {}, {}, {})
+define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
+  { w = size, h = size, pixels = check.list }, {}) -- too many to look at each
+
+-- Controls
+define_widget("Button", "button", { "id", "label" }, { id = text, label = text },
+  { kind = one_of { "normal", "primary", "ghost", "fix" }, ghost = flag, disabled = flag },
+  function(button) -- `ghost = true` is short for `kind = "ghost"`
+    if button.ghost then button.kind = "ghost" end
+    button.ghost = nil
+  end)
+define_widget("Input", "input", { "id", "value" }, { id = text },
+  { value = text, placeholder = text, rows = position })
+define_widget("Checkbox", "checkbox", { "id", "label" }, { id = text, label = text },
+  { checked = flag })
+define_widget("Radio", "radio", { "id", "options" }, { id = text, options = texts },
+  { selected_index = position })
+define_widget("Select", "select", { "id", "options" }, { id = text, options = texts },
+  { selected_index = position })
+define_widget("Menu", "menu", { "id", "label", "items" },
+  { id = text, label = text, items = texts }, {}) -- the item "-" is a dividing line
+define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
+  { selected_index = position })
+define_widget("Table", "table", { "id", "headers", "rows" },
+  { id = text, headers = texts, rows = list_of(texts) }, { selected_index = position })
+
+-- Commands
+define_command("read_file", "read_file", { "path" }, { path = text }, {})
+define_command("write_file", "write_file", { "path", "content" },
+  { path = text, content = text }, {})
+define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
+define_command("delete", "delete_path", { "path" }, { path = text }, {})
+define_command("shell", "run_shell", { "command" }, { command = text }, {})
+define_command("ask", "ask_agent", { "prompt" }, { prompt = text }, {})
+define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_type = text },
+  { window_id = text, payload = fields })
+define_command("schedule", "schedule", { "delay_ms", "msg_type", "payload" },
+  { delay_ms = size, msg_type = text }, { payload = fields })
+define_command("error", "report_error", { "error" }, { error = text }, {})
+
+---------------------------------------------------------------------------------------------------
+-- The OS calls these two on what `view` and `update` return. A patch may have built or changed
+-- widgets by hand, as in `tree.children[1].label = "New"`, so everything is checked again.
+---------------------------------------------------------------------------------------------------
+
+local function check_view(node, inside)
+  if not check.is_widget(node) then
+    error("`view` must return a widget such as Window(...), not " .. describe(node), 0)
+  end
+  local definition = widget_definitions[node.type]
+  if not definition then error("there is no widget of type " .. describe(node.type), 0) end
+  if inside and node.type == "window" then
+    error("a Window can't be inside another widget. To add to an older view, insert into its "
+      .. "`children`", 0)
+  end
+  local result = check.check(definition, node)
+  for i, child in ipairs(result.children or {}) do result.children[i] = check_view(child, true) end
+  if result.left then result.left = check_view(result.left, true) end
+  if result.right then result.right = check_view(result.right, true) end
+  return result
+end
+
+local function check_commands(commands)
+  if not commands then return {} end
+  if type(commands) ~= "table" or commands.cmd then commands = { commands } end
+  local result = {}
+  for i, command in ipairs(check.numbered(commands)) do
+    local definition = type(command) == "table" and command_definitions[command.cmd]
+    if not definition then
+      error("`update` must return commands such as cmd.read_file(path), not "
+        .. describe(command), 0)
+    end
+    result[i] = check.check(definition, command)
+  end
+  return result
+end
+
+return check_view, check_commands

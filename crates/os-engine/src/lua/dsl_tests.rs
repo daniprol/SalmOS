@@ -1,0 +1,265 @@
+//! Tests of `dsl.lua` and `check.lua`: what Lua code says and what the OS gets.
+
+use os_core::{Command, UiNode};
+use serde_json::{Value, json};
+
+use super::app::load;
+use super::script::Script;
+
+/// The first widget inside a window that has the Lua expression as its content.
+fn widget(expression: &str) -> Result<UiNode, String> {
+    let source = format!("function view(m) return Window('Test', {{ {expression} }}) end");
+    let script = Script::build("test.lua", &source, &[]).unwrap();
+    let view = script.view(&json!({}), None).map_err(|error| error.to_string())?;
+    Ok(view.children()[0].clone())
+}
+
+fn commands(expression: &str) -> Result<Vec<Command>, String> {
+    let source = format!("function update(m, msg) return {expression} end");
+    let script = Script::build("test.lua", &source, &[]).unwrap();
+    let message = os_core::Message::new(os_core::Actor::Human, "w", "go", Value::Null);
+    let commands = script.update_hook(&json!({}), &message).map_err(|error| error.to_string())?;
+    Ok(commands.unwrap())
+}
+
+#[track_caller]
+fn assert_widget(expression: &str, expected: Value) {
+    let expected: UiNode = serde_json::from_value(expected).unwrap();
+    assert_eq!(widget(expression).unwrap(), expected, "{expression}");
+}
+
+#[test]
+fn every_widget_can_be_built() {
+    let hi = json!({ "type": "text", "content": "hi" });
+    assert_widget(
+        "Row { gap = 4, Text('hi') }",
+        json!({ "type": "row", "gap": 4, "children": [hi] }),
+    );
+    assert_widget("Column { Text('hi') }", json!({ "type": "column", "children": [hi] }));
+    assert_widget(
+        "SplitPane { ratio = 0.25, Text('hi'), Separator() }",
+        json!({ "type": "split_pane", "ratio": 0.25, "left": hi, "right": { "type": "separator" } }),
+    );
+    assert_widget(
+        "Group('Box', { Text('hi') })",
+        json!({ "type": "group", "label": "Box", "children": [hi] }),
+    );
+    assert_widget(
+        "Scroll { id = 's', Text('hi') }",
+        json!({ "type": "scroll", "id": "s", "children": [hi] }),
+    );
+    assert_widget(
+        "Tabs { id = 't', labels = { 'A', 'B' }, selected_index = 2, Text('hi') }",
+        json!({ "type": "tabs", "id": "t", "labels": ["A", "B"], "selected_index": 1, "children": [hi] }),
+    );
+    assert_widget(
+        "Icon { id = 'i', name = 'folder', label = 'Files' }",
+        json!({ "type": "icon", "id": "i", "name": "folder", "label": "Files" }),
+    );
+    assert_widget(
+        "Progress { value = 1, max = 4 }",
+        json!({ "type": "progress", "value": 1.0, "max": 4.0 }),
+    );
+    assert_widget(
+        "BitmapBox { w = 2, h = 1, pixels = { 0, 0xFFFFFF } }",
+        json!({ "type": "bitmap_box", "w": 2, "h": 1, "pixels": [0, 0xFFFFFF] }),
+    );
+    assert_widget(
+        "Button { id = 'b', label = 'B', kind = 'primary', disabled = true }",
+        json!({ "type": "button", "id": "b", "label": "B", "kind": "primary", "disabled": true }),
+    );
+    assert_widget(
+        "Input { id = 'n', value = 'v', placeholder = 'p', rows = 5 }",
+        json!({ "type": "input", "id": "n", "value": "v", "placeholder": "p", "rows": 5 }),
+    );
+    assert_widget(
+        "Checkbox { id = 'c', label = 'C', checked = true }",
+        json!({ "type": "checkbox", "id": "c", "label": "C", "checked": true }),
+    );
+    for name in ["Radio", "Select"] {
+        assert_widget(
+            &format!("{name} {{ id = 'r', options = {{ 'A', 'B' }}, selected_index = 2 }}"),
+            json!({ "type": name.to_lowercase(), "id": "r", "options": ["A", "B"], "selected_index": 1 }),
+        );
+    }
+    assert_widget(
+        "Menu { id = 'm', label = 'File', items = { 'Open', '-', 'Quit' } }",
+        json!({ "type": "menu", "id": "m", "label": "File", "items": ["Open", "-", "Quit"] }),
+    );
+    assert_widget(
+        "List { id = 'l', items = { 'a', 'b' }, selected_index = 1 }",
+        json!({ "type": "list", "id": "l", "items": ["a", "b"], "selected_index": 0 }),
+    );
+    assert_widget(
+        "Table { id = 't', headers = { 'n' }, rows = { { 1 }, { 'x' } }, selected_index = 2 }",
+        json!({ "type": "table", "id": "t", "headers": ["n"], "rows": [["1"], ["x"]], "selected_index": 1 }),
+    );
+}
+
+#[test]
+fn every_style_kind_and_icon_is_known_to_rust() {
+    for style in ["normal", "heading", "dim", "mono", "error"] {
+        widget(&format!("Text('hi', '{style}')")).unwrap();
+    }
+    for kind in ["normal", "primary", "ghost", "fix"] {
+        widget(&format!("Button {{ id = 'b', label = 'B', kind = '{kind}' }}")).unwrap();
+    }
+    for icon in "folder file notes terminal globe gear trash computer agent info warning question"
+        .split(' ')
+    {
+        widget(&format!("Icon('i', '{icon}')")).unwrap();
+    }
+}
+
+#[test]
+fn shorthands_mean_the_same_as_the_long_form() {
+    for (short, long) in [
+        ("Text('hi')", "Text { content = 'hi' }"),
+        ("Text('hi', 'dim')", "Text { content = 'hi', style = 'dim' }"),
+        ("Text(10 / 2)", "Text { content = '5' }"),
+        ("Button('b', 'B')", "Button { id = 'b', label = 'B' }"),
+        (
+            "Button { id = 'b', label = 'B', ghost = true }",
+            "Button { id = 'b', label = 'B', kind = 'ghost' }",
+        ),
+        ("Column(Text('a'), Text('b'))", "Column { Text('a'), Text('b') }"),
+        ("Column { { Text('a') }, { Text('b') } }", "Column { Text('a'), Text('b') }"),
+        ("Column { nil, Text('a'), false, Text('b'), nil }", "Column { Text('a'), Text('b') }"),
+        ("Group('G', Text('a'))", "Group { label = 'G', children = { Text('a') } }"),
+        (
+            "SplitPane(Text('a'), Text('b'))",
+            "SplitPane { left = Text('a'), right = Text('b'), ratio = 0.5 }",
+        ),
+        ("{ type = 'row', Text('a') }", "Row { Text('a') }"),
+    ] {
+        assert_eq!(widget(short).unwrap(), widget(long).unwrap(), "{short}");
+    }
+}
+
+#[test]
+fn a_window_can_ask_for_a_size() {
+    let source = "function view() return Window('T', { w = 300, h = 220, Text('hi') }) end";
+    let view = Script::build("t", source, &[]).unwrap().view(&json!({}), None).unwrap();
+    assert!(
+        matches!(&view, UiNode::Window { w: 300, h: 220, children, .. } if children.len() == 1)
+    );
+}
+
+#[test]
+fn mistakes_are_explained() {
+    for (expression, expected) in [
+        (
+            "Button { id = 'b', lable = 'B' }",
+            "Button \"b\" has no field `lable`. Its fields are: disabled, ghost, id, kind, label",
+        ),
+        ("Button { id = 'b' }", "test.lua:1: Button \"b\" needs the field `label`"),
+        (
+            "Button { id = 'b', label = {} }",
+            "Button \"b\" is wrong: `label` must be text, not a table",
+        ),
+        (
+            "Button { id = 'b', label = 'B', kind = 'big' }",
+            "`kind` must be one of normal, primary, ghost, fix, not the text \"big\"",
+        ),
+        ("Text(nil)", "Text needs the field `content`"),
+        ("Text('a', 'dim', 'c')", "Text takes at most 2 values without a name"),
+        ("Checkbox { id = 'c', label = 'C', checked = 'yes' }", "`checked` must be true or false"),
+        ("List { id = 'l', items = { 'a', {} } }", "`items` has a wrong item 2: it must be text"),
+        (
+            "List { id = 'l', items = {}, selected_index = 0 }",
+            "`selected_index` must be a whole number from 1 up, not 0",
+        ),
+        ("Row { 'hi' }", "Row is wrong: its children must be widgets, not the text \"hi\""),
+        ("Row { Separator }", "not a function (are the brackets missing?)"),
+        ("Row { { label = 'x' } }", "not a table with the field `label`"),
+        ("Column('hi')", "Column takes at most 0 values without a name"),
+        ("Window('Inner', {})", "a Window can't be inside another widget"),
+        ("{ type = 'slider' }", "there is no widget of type the text \"slider\""),
+        (
+            "{ type = 'button', id = 'b', label = 'B', colour = 'red' }",
+            "Button \"b\" has no field `colour`",
+        ),
+    ] {
+        let error = widget(expression).unwrap_err();
+        assert!(error.contains(expected), "{expression}\n  got: {error}");
+    }
+}
+
+#[test]
+fn nobody_can_fake_what_only_the_os_may_show() {
+    assert!(
+        widget("MagicBar and Separator() or Text('none')").unwrap()
+            == widget("Text('none')").unwrap()
+    );
+    for fake in [
+        "{ type = 'permission', id = 'p', actor = 'human', action = 'a', detail = 'd' }",
+        "{ type = 'magic_bar', value = '', hint = '', busy = false }",
+        "Row { Group('Harmless', { { type = 'permission', id = 'p', actor = '', action = '', detail = '' } }) }",
+    ] {
+        assert!(widget(fake).unwrap_err().contains("there is no widget of type"), "{fake}");
+    }
+}
+
+#[test]
+fn every_command_can_be_built() {
+    let built = commands(
+        "{
+            cmd.read_file('a'), cmd.write_file { path = 'a', content = 'b' }, cmd.list_dir('.'),
+            cmd.delete('a'), cmd.shell('ls'), cmd.ask('help'), false,
+            cmd.send { msg_type = 'os.open', payload = { app = 'notes' } },
+            cmd.schedule { delay_ms = 1.5 * 1000, msg_type = 'tick' },
+            cmd.error('oops'),
+        }",
+    );
+    let path = || "a".to_string();
+    assert_eq!(
+        built.unwrap(),
+        vec![
+            Command::ReadFile { path: path() },
+            Command::WriteFile { path: path(), content: "b".into() },
+            Command::ListDir { path: ".".into() },
+            Command::DeletePath { path: path() },
+            Command::RunShell { command: "ls".into() },
+            Command::AskAgent { prompt: "help".into() },
+            Command::Send {
+                window_id: None,
+                msg_type: "os.open".into(),
+                payload: json!({ "app": "notes" })
+            },
+            Command::Schedule { delay_ms: 1500, msg_type: "tick".into(), payload: Value::Null },
+            Command::ReportError { error: "oops".into() },
+        ]
+    );
+}
+
+#[test]
+fn payloads_count_from_zero_outside_lua() {
+    let sent = commands("cmd.send { msg_type = 'pick', payload = { index = 1 } }").unwrap();
+    let payload = json!({ "index": 0 });
+    assert_eq!(sent, [Command::Send { window_id: None, msg_type: "pick".into(), payload }]);
+}
+
+#[test]
+fn wrong_commands_are_explained() {
+    for (expression, expected) in [
+        ("{ cmd.write_file { path = 'a' } }", "cmd.write_file needs the field `content`"),
+        (
+            "{ cmd.send { type = 'x' } }",
+            "cmd.send has no field `type`. Its fields are: msg_type, payload, window_id",
+        ),
+        ("{ 'ls' }", "must return commands such as cmd.read_file(path), not the text \"ls\""),
+        ("{ { cmd = 'format_disk' } }", "must return commands"),
+    ] {
+        let error = commands(expression).unwrap_err();
+        assert!(error.contains(expected), "{expression}\n  got: {error}");
+    }
+}
+
+#[test]
+fn apps_may_reuse_the_names_of_lua_functions() {
+    let source = "app = {}
+        function next() end function type() end function select() end function error() end
+        function update(m) end
+        function view(m) return Window('T', { Column { Text('hi') } }) end";
+    load("names", source).unwrap();
+}
