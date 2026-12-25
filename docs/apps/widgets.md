@@ -102,11 +102,26 @@ right end of its space, for a number or a short note.
 `name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
 `info`, `warning`, `question`, `calculator`, `todo`, `clock`, `home`, `star`, `search`, `save`, `pencil`,
 `check`, `copy`, `menu`, `picture`, `shapes`, `palette`, `bell`, `lock`, `play`, `pause`, `sun`, `moon`, `plus`, `up`, `undo`,
-`redo`, `target`, `stop`, `close`, `back`, `forward` and `reload`. `label` is optional. A click sends the message without fields.
+`redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
+`calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag` and `key`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 
 A bar. Both numbers are required.
+
+### `Chart(kind, values)`
+
+A small chart, as wide as its place. Zero is at the bottom.
+
+- `kind`: `"line"` for how something goes on, `"bars"` to compare a few numbers.
+- `values`: a list of numbers. Below zero counts as zero.
+- `labels`: texts below the chart, spread over its width. Give one for each bar, or a few for a line, such as the start and the end. Optional.
+- `max`: the value at the top edge. Without it that is the largest value. Optional.
+- `limit`: a dashed line at this value, such as a budget. Optional.
+
+```lua
+Chart { kind = "bars", values = { 3, 5, 4 }, labels = { "Mon", "Tue", "Wed" }, limit = 4.5 }
+```
 
 ### `Separator()`
 

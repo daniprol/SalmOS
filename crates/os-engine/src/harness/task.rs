@@ -155,7 +155,7 @@ impl Runtime {
         let look = self.look_at(&window_id)?;
         let request = AgentRequest {
             task_id: task_id.clone(),
-            window_id,
+            window_id: window_id.clone(),
             prompt,
             now: local_time((self.clock)())?,
             target,
@@ -165,10 +165,11 @@ impl Runtime {
             history,
         };
         self.jobs.spawn(
-            move || brain.call(|brain| brain.reason(&request)),
+            move || brain.call(|brain| (brain.reason(&request), brain.take_usage())),
             move |answer| {
-                let answer = answer.unwrap_or_else(|crash| Err(OsError::Brain(crash)));
-                JobResult::Answer { task_id, answer }
+                let (answer, usage) =
+                    answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));
+                JobResult::Answer { task_id, window_id, answer, usage }
             },
         );
         Ok(())

@@ -47,6 +47,17 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Pause => "pause",
         IconName::Sun => "sun",
         IconName::Moon => "moon",
+        IconName::Chart => "chart",
+        IconName::Pulse => "pulse",
+        IconName::Calendar => "calendar",
+        IconName::Apps => "apps",
+        IconName::ZoomIn => "zoom_in",
+        IconName::ZoomOut => "zoom_out",
+        IconName::Fit => "fit",
+        IconName::Import => "import",
+        IconName::Export => "export",
+        IconName::Tag => "tag",
+        IconName::Key => "key",
     }
 }
 
@@ -95,6 +106,17 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Pause => "pause",
         IconName::Sun => "sun",
         IconName::Moon => "moon",
+        IconName::Chart => "chart-column",
+        IconName::Pulse => "activity",
+        IconName::Calendar => "calendar-days",
+        IconName::Apps => "layout-grid",
+        IconName::ZoomIn => "zoom-in",
+        IconName::ZoomOut => "zoom-out",
+        IconName::Fit => "maximize",
+        IconName::Import => "download",
+        IconName::Export => "upload",
+        IconName::Tag => "tag",
+        IconName::Key => "key-round",
     }
 }
 
@@ -117,6 +139,10 @@ pub fn picture(name: IconName) -> &'static str {
         IconName::Picture => "picture",
         IconName::Shapes => "showcase",
         IconName::Home => "home",
+        IconName::Chart => "usage",
+        IconName::Pulse => "activity",
+        IconName::Calendar => "schedule",
+        IconName::Apps => "apps",
         name => sign(name),
     }
 }

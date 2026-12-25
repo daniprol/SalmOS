@@ -30,7 +30,7 @@ use os_look::{Canvas, Theme, Ui};
 use vello_cpu::Pixmap;
 
 use super::layout::{
-    ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, Strip, Surface, layout_desktop,
+    ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, Strip, Surface, chart_of, layout_desktop,
 };
 use super::rect::Rect;
 use super::themes::Themes;
@@ -228,6 +228,11 @@ impl Painter<'_> {
             (UiNode::Icon { name, label, .. }, _) => self.icon(placed, *name, label),
             (UiNode::Progress { value, max }, _) => {
                 self.ui.progress(placed.rect.into(), progress_share(*value, *max));
+            }
+            (UiNode::Chart { .. }, _) => {
+                if let Some(chart) = chart_of(&placed.node) {
+                    self.ui.chart(placed.rect.into(), &chart);
+                }
             }
             (UiNode::Separator, _) => {
                 let line = placed.rect;

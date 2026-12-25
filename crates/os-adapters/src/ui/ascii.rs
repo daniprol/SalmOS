@@ -6,7 +6,9 @@ use os_look::widgets::Act;
 
 use super::draw::progress_share;
 use super::icons::icon_name;
-use super::layout::{Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart};
+use super::layout::{
+    Parts, Placed, Popup, RowsPart, ScreenLayout, ScrollArea, WindowPart, chart_of,
+};
 use super::rect::Rect;
 
 /// The size of one character in screen pixels.
@@ -228,6 +230,14 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             let cells = (columns_of(rect).count() as i32 - 2).max(0) as f32;
             let done = (cells * progress_share(*value, *max)).round() as usize;
             grid.field(rect, '[', &"#".repeat(done), '.', ']');
+        }
+        (UiNode::Chart { .. }, _) => {
+            let columns = columns_of(rect).count();
+            let shares =
+                chart_of(&placed.node).map(|chart| chart.shares(columns)).unwrap_or_default();
+            let heights = "▁▂▃▄▅▆▇█".chars().collect::<Vec<_>>();
+            let bar = |share: &f32| heights[(share * 7.0).round() as usize];
+            grid.text(x, middle(rect), &shares.iter().map(bar).collect::<String>());
         }
         (UiNode::Slider { .. }, Parts::Slider(slider)) => {
             let cells = (columns_of(rect).count() as i32 - 3).max(0) as f32;

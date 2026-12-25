@@ -1,5 +1,6 @@
 //! A theme is data: sizes, fonts, colours, and one [`Skin`] for each kind of box in each state.
 
+mod ansi;
 mod breeze;
 mod contrast;
 mod custom;
@@ -198,6 +199,7 @@ fn base() -> Theme {
             prompt: hex(0xa5b4fc),
             error: hex(0xfca5a5),
             dim: hex(0xa1a1aa),
+            ansi: ansi::SHADCN,
         },
         caption: Caption::Glyphs,
         title_center: false,

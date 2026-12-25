@@ -47,9 +47,12 @@ A message about one window goes to that window. For the others, use `desktop` as
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.permit`, `os.deny` | `arg`: the id of the question | Answers the permission question. Only the person at this computer |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions`. Only the person at this computer |
+| `os.secret` | `name`, `value` | Keeps a key for a service of the agent, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
-No app can send these three or show a button that does. Guests on another computer can't send them
+No app can send `os.permit`, `os.deny` or `os.accept_ghost`, or show a button that does. Code from an
+agent has to ask before it changes a setting, and can never ask for a key. Guests on another computer can't send them
 either.
 
 ## In a widget

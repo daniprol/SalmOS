@@ -38,6 +38,8 @@ enum FieldKind {
     Editor,
     Terminal,
     AgentBox,
+    /// For a key. Nobody hears about the text before Enter.
+    Secret,
 }
 
 /// Positions after the end mean the end.
@@ -53,6 +55,9 @@ impl Controller {
         desktop: &'d Desktop,
         now_ms: u64,
     ) -> Cow<'d, Desktop> {
+        if let Some(shown) = self.with_stars(desktop) {
+            return Cow::Owned(shown);
+        }
         let Some(typed) = &mut self.typed else { return Cow::Borrowed(desktop) };
         let value = match find::node(desktop, &typed.key) {
             Some(UiNode::Input { value, .. } | UiNode::Terminal { value, .. })
@@ -94,6 +99,10 @@ impl Controller {
             return Some(Field { key, text, kind: FieldKind::AgentBox });
         }
         let (value, kind) = match find::node(desktop, &key)? {
+            UiNode::Input { secret: true, .. } => {
+                let text = self.secret_in(&key);
+                return Some(Field { key, text, kind: FieldKind::Secret });
+            }
             UiNode::Input { value, rows: 0..=1, .. } => (value, FieldKind::Line),
             UiNode::Input { value, .. } => (value, FieldKind::Editor),
             UiNode::Terminal { id, value, .. } if *id == key.widget => (value, FieldKind::Terminal),
@@ -116,7 +125,11 @@ impl Controller {
             Key::Enter if field.kind == FieldKind::AgentBox => {
                 return Some(self.send_request(scene.desktop).into_iter().collect());
             }
+            Key::Enter if field.kind == FieldKind::Secret && field.text.is_empty() => {
+                return Some(Vec::new());
+            }
             Key::Enter => {
+                self.secret = None;
                 let submit = Interaction::Submit(field.text.clone());
                 let submit = message(scene.desktop, &field.key, submit);
                 if !field.text.is_empty() && takes_line(find::node(scene.desktop, &field.key)) {
@@ -207,7 +220,7 @@ impl Controller {
     }
 
     fn copy(&mut self, edit: &TextEdit) {
-        if !edit.selection().is_empty() {
+        if !edit.selection().is_empty() && self.secret.is_none() {
             self.clipboard = edit.selected_text();
         }
     }
@@ -221,6 +234,10 @@ impl Controller {
         }
         let text = edit.text();
         if text == field.text {
+            return Vec::new();
+        }
+        if field.kind == FieldKind::Secret {
+            self.secret = Some((field.key, text));
             return Vec::new();
         }
         if field.kind == FieldKind::AgentBox {
@@ -280,6 +297,8 @@ fn typeable(text: &str, kind: FieldKind) -> String {
         FieldKind::Line => text.replace('\n', " "),
         FieldKind::Terminal => text.trim_end_matches('\n').replace('\t', "    "),
         FieldKind::Editor | FieldKind::AgentBox => text,
+        // A star has the length of such a letter, so the caret is right. Keys have no others.
+        FieldKind::Secret => text.chars().filter(char::is_ascii_graphic).collect(),
     };
     text.chars().filter(|ch| !ch.is_control() || matches!(ch, '\n' | '\t')).collect()
 }
