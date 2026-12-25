@@ -11,7 +11,14 @@ impl Desk {
     }
 
     fn is_asking(&mut self) -> bool {
-        self.os.desktop().permission.is_some()
+        self.asked().is_some()
+    }
+
+    fn asked(&mut self) -> Option<String> {
+        match self.os.desktop().permission? {
+            UiNode::Permission { action, .. } => Some(action),
+            _ => None,
+        }
     }
 }
 
@@ -20,6 +27,7 @@ fn notes_asks_before_it_opens_a_private_file_for_the_agent() {
     let mut desk = desk(&[(".env", "KEY=abc")]);
     desk.open("notes");
     desk.agent("notes", "open_file", json!({ "path": ".env" }));
+    assert_eq!(desk.asked().unwrap(), "The agent wants to read .env");
     let text = desk.text("notes");
     assert!(desk.is_asking() && !text.contains("abc"), "{text}");
 }
@@ -40,6 +48,7 @@ fn files_asks_before_it_shows_a_private_folder_to_the_agent() {
     let mut desk = desk(&[(".ssh/id_rsa", "abc")]);
     desk.open("files");
     desk.agent("files", "show", json!({ "path": ".ssh", "is_dir": true }));
+    assert!(desk.asked().unwrap().ends_with("wants to look into the folder .ssh"));
     assert!(desk.is_asking() && !desk.text("files").contains("id_rsa"));
 }
 

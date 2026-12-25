@@ -84,7 +84,8 @@ fn code_of_an_agent_with_foreign_content_asks_before_it_makes_a_file() {
     assert_eq!(desk.question(), None);
     desk.os.mark_window("one");
     desk.run("one", write("b.txt"));
-    assert!(desk.question().is_some() && desk.read("b.txt").is_none());
+    let (.., action) = desk.question().unwrap();
+    assert!(action.ends_with("wants to make the file b.txt") && desk.read("b.txt").is_none());
 }
 
 #[test]
