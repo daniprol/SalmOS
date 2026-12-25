@@ -102,7 +102,8 @@ right end of its space, for a number or a short note.
 `name` is one of `folder`, `file`, `notes`, `terminal`, `globe`, `gear`, `trash`, `computer`, `agent`,
 `info`, `warning`, `question`, `calculator`, `todo`, `clock`, `home`, `star`, `search`, `save`, `pencil`,
 `check`, `copy`, `menu`, `picture`, `shapes`, `palette`, `bell`, `lock`, `play`, `pause`, `sun`, `moon`, `plus`, `up`, `undo`,
-`redo`, `target`, `stop`, `close`, `back`, `forward` and `reload`. `label` is optional. A click sends the message without fields.
+`redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
+`calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag` and `key`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 

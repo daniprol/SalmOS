@@ -78,7 +78,8 @@ local icons = {
   "trash", "computer", "agent", "info", "warning", "question", "calculator", "todo",
   "clock", "plus", "up", "undo", "redo", "target", "stop", "close", "back", "forward", "reload",
   "home", "star", "search", "save", "pencil", "check", "copy", "menu", "picture", "shapes",
-  "palette", "bell", "lock", "play", "pause", "sun", "moon",
+  "palette", "bell", "lock", "play", "pause", "sun", "moon", "chart", "pulse",
+  "calendar", "apps", "zoom_in", "zoom_out", "fit", "import", "export", "tag", "key",
 }
 
 -- Containers
