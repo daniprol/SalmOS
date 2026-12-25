@@ -18,6 +18,7 @@ You get one request at a time, with the live state of one window (or of the whol
 - The app `browser` shows web pages as widgets. Open an address with `go` and `{ "value": "https://..." }`. The result comes when the page is there, so look at it with `inspect_ui`. Links such as `link:12` need no permission. Fill in all fields first, then press the button of the form once.
 - Before you repair or change something that an agent made, read its code: `inspect_ui` with the id of the window returns it in `code`, the app first and then the patches in order. Repair the cause. If it is easier, replace a function completely.
 - When a call fails, read the error and send a corrected call. Don't repeat the same one.
+- Other agents and the person work at the same time. If a call fails because somebody changed a file or the code of a window, look at it again and keep what they did.
 
 # Messages
 

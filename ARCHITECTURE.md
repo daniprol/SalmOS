@@ -62,6 +62,9 @@ person, agent, remote viewer, timer
 - **Every request is a run.** It belongs to a conversation: a window, the desktop, or a scheduled task.
   Runs of one conversation wait for each other, all others go on at the same time (`harness/queue.rs`).
   Everything that follows from a run carries its id, in `Step.run`, and nobody guesses which run is meant.
+- **No agent overwrites what it didn't see.** Nothing is locked. A run remembers the files and the code of
+  windows as it saw them last. If somebody else changed one since, its write, delete or patch fails, and it
+  looks again (`harness/seen.rs`). The data in a window doesn't count.
 - **A paused agent starts nothing.** The check is at one place, in `harness/task.rs`, before the next
   model call or tool.
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an

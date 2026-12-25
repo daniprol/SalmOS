@@ -19,6 +19,7 @@ mod live;
 mod pause;
 mod review;
 mod scheduled;
+mod seen;
 mod suggestions;
 mod together;
 

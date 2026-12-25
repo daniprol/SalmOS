@@ -19,6 +19,7 @@ use super::AgentPrompt;
 use super::connection::SharedBrain;
 use super::follow::Followed;
 use super::progress::Writing;
+use super::seen::SeenByRun;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::runtime::Runtime;
 
@@ -48,6 +49,7 @@ pub(crate) struct Task {
     /// nobody knows the title of that window anymore.
     pub(super) did: String,
     pub(super) writing: Writing,
+    pub(super) seen: SeenByRun,
 }
 
 pub(super) enum Wait {
@@ -103,6 +105,7 @@ impl Runtime {
             followed: None,
             did: String::new(),
             writing: Writing::default(),
+            seen: SeenByRun::default(),
         });
         Ok(id)
     }

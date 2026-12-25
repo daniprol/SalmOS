@@ -31,6 +31,18 @@ Up to four agents can wait for their model at the same time, and the others wait
 answer. The limits in **Settings**, **Agent** count for all of them together. A question that is under way when
 a limit is reached still ends, so a day can cost a little more than its limit.
 
+### When two agents want the same thing
+
+Nothing is locked, and no agent waits for another one. Each agent remembers the files that it read or wrote,
+and the code of the windows. When it wants to write or delete a file that somebody else has changed since
+then, this step fails, and the agent hears who it was: you, another agent, or somebody else, such as your
+editor. The same goes for a change to the code of a window. The agent then looks again and goes on with what
+is there now. Its request doesn't fail, and you see the step in the conversation.
+
+What you type in a window, or what a timer changes there, doesn't stop an agent that changes the code of this
+window. SalmOS can't check what a shell command is going to write, so there you decide: the agent has to ask
+you first.
+
 ## The answer
 
 The answer appears in the box, also when you had closed it. It never takes the keyboard away from you.
