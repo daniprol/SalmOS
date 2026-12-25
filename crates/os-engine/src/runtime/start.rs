@@ -117,7 +117,7 @@ impl Runtime {
         runtime.connect_agent();
         runtime.look_at_date()?;
         runtime.restore_session()?;
-        runtime.close_interrupted_tasks()?;
+        runtime.load_runs()?;
         runtime.announce_changed_files();
         // Whatever an app does wrong here, the person must get their desktop back.
         runtime.settle_and_show_errors();

@@ -145,6 +145,12 @@ impl Runtime {
         ours.for_each(|program| program.handle.stop());
     }
 
+    /// Stops the shell commands that belong to a run of the agent.
+    pub(crate) fn stop_programs_of_run(&self, run: &str) {
+        let ours = self.programs.iter().filter(|program| program.request.run() == Some(run));
+        ours.for_each(|program| program.handle.stop());
+    }
+
     /// Stops one shell command, whoever started it. An agent that waits for it gets the result.
     pub(crate) fn stop_program(&self, id: &str) -> Result<(), OsError> {
         let program = self.programs.iter().find(|program| program.id.to_string() == id);

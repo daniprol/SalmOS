@@ -27,6 +27,12 @@ pub(super) enum Until {
     EndOfTask(String),
 }
 
+impl Grant {
+    fn is_for_run(&self, run: &str) -> bool {
+        matches!(&self.until, Until::EndOfTask(id) if id == run)
+    }
+}
+
 impl Runtime {
     /// What "always" would mean for this request. Most requests are too dangerous for it.
     pub(super) fn lasting_grant(&self, request: &Request) -> Option<Grant> {
@@ -39,7 +45,7 @@ impl Runtime {
                 code.extend(window.source.clone());
                 Until::OtherCode(code)
             }
-            actor if *actor == agent() => Until::EndOfTask(self.current_task()?),
+            actor if *actor == agent() => Until::EndOfTask(request.run()?.into()),
             _ => return None,
         };
         let (window_id, path) = (request.window_id.clone(), path.clone());
@@ -66,10 +72,15 @@ impl Runtime {
         used.map(|index| self.grants.swap_remove(index)).is_some()
     }
 
-    /// The agent thinks again. What the person agreed to in its last answer and what did not
-    /// happen is over.
-    pub(crate) fn forget_single_grants(&mut self) {
-        self.grants.retain(|grant| grant.text.is_none());
+    /// The agent thinks again in this run. What the person agreed to in its last answer and what did
+    /// not happen is over.
+    pub(crate) fn forget_single_grants(&mut self, run: &str) {
+        self.grants.retain(|grant| grant.text.is_none() || !grant.is_for_run(run));
+    }
+
+    /// A run is over, and so is what the person agreed to for it.
+    pub(crate) fn forget_grants(&mut self, run: &str) {
+        self.grants.retain(|grant| !grant.is_for_run(run));
     }
 }
 

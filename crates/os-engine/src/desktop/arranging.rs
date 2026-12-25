@@ -4,8 +4,9 @@
 //! What a person arranges is no step, because they press undo to get their work back, not to move a
 //! window. So undo leaves alone whatever is not as the agent left it any more.
 
-use os_core::{Actor, ChangeKind, Message, OsError, Place};
+use os_core::{ChangeKind, Message, OsError, Place};
 
+use crate::history::Author;
 use crate::runtime::Runtime;
 
 /// The `os.` messages that change how the desktop looks.
@@ -26,30 +27,29 @@ pub(super) fn arranges(msg_type: &str) -> bool {
 
 impl Runtime {
     /// Carries out a message of an agent, and records what is different afterwards.
-    pub(super) fn arrange(&mut self, message: &Message) -> Result<(), OsError> {
-        let actor = &message.actor;
-        self.check_moment(actor)?;
+    pub(super) fn arrange(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
+        self.check_moment(&by.actor)?;
         let seq = self.last_seq();
         let old_theme = self.theme.clone();
         let old_places: Vec<(String, Place)> =
             self.windows.iter().map(|window| (window.id.clone(), window.place)).collect();
-        self.carry_out(message)?;
+        self.carry_out(message, by)?;
 
         if self.theme != old_theme {
             let name = self.themes.iter().find(|(id, _)| *id == self.theme);
             let label = format!("Theme: {}", name.map_or(&self.theme, |(_, name)| name));
             let kind = ChangeKind::ThemeChanged { before: old_theme, after: self.theme.clone() };
-            self.record(seq, actor, &message.window_id, label, kind)?;
+            self.record(seq, by, &message.window_id, label, kind)?;
         }
         let places: Vec<(String, Place)> =
             self.windows.iter().map(|window| (window.id.clone(), window.place)).collect();
         for (id, after) in places {
             match old_places.iter().find(|(old_id, _)| *old_id == id) {
-                None => self.record_opened(seq, actor, &id)?,
+                None => self.record_opened(seq, by, &id)?,
                 Some((_, before)) if *before != after => {
                     let label = format!("Arranged {}", self.app(&id).map_or("", |app| app.title()));
                     let kind = ChangeKind::WindowPlaced { before: *before, after };
-                    self.record(seq, actor, &id, label, kind)?;
+                    self.record(seq, by, &id, label, kind)?;
                 }
                 Some(_) => {}
             }
@@ -58,16 +58,11 @@ impl Runtime {
     }
 
     /// Records that an agent opened a window.
-    pub(crate) fn record_opened(
-        &mut self,
-        seq: u64,
-        actor: &Actor,
-        id: &str,
-    ) -> Result<(), OsError> {
+    pub(crate) fn record_opened(&mut self, seq: u64, by: &Author, id: &str) -> Result<(), OsError> {
         let window = self.windows.find_mut(id)?;
         let label = format!("Opened {}", window.app.title());
         let kind = ChangeKind::WindowOpened { window: window.save(), timers: Vec::new() };
-        self.record(seq, actor, id, label, kind)
+        self.record(seq, by, id, label, kind)
     }
 
     /// Undo or redo of a new place. What a person changed since then stays.
