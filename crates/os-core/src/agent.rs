@@ -116,6 +116,17 @@ pub enum FsOp {
     Delete,
 }
 
+/// What a model does while it answers. Each text is only what is new since the last one.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Progress {
+    /// Its thinking, when the provider shows it.
+    Thinking(String),
+    /// It writes a call of `tool`. `input` is a part of the JSON.
+    Calling { tool: String, input: String },
+    /// Its words to the person.
+    Saying(String),
+}
+
 /// What a tool call returned to the agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ToolResult {

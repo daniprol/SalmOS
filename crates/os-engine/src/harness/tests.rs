@@ -7,7 +7,7 @@ use os_core::agent::FsOp;
 use os_core::ui::{Exchange, Outcome};
 use os_core::{
     AgentRequest, BouncerDecision, Brain, Command, EventRecord, EventStore, InMemoryEventStore,
-    JournalStep, OsError, ToolCall, ToolResult, UiNode,
+    JournalStep, OsError, Progress, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -363,9 +363,13 @@ fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
         fn classify_event(&mut self, _: &EventRecord, _: &Value) -> BouncerDecision {
             panic!("no intuition");
         }
-        fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+        fn reason(
+            &mut self,
+            request: &AgentRequest,
+            tell: &mut dyn FnMut(Progress),
+        ) -> Result<Vec<ToolCall>, OsError> {
             assert!(request.prompt != "boom", "lost my mind");
-            self.0.reason(request)
+            self.0.reason(request, tell)
         }
     }
     let mut desk = desk_with(Fragile(MockBrain::new(vec![vec![patch("pad", WORD_COUNT)]])));

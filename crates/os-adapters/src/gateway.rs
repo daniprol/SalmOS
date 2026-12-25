@@ -14,8 +14,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, CallStatus, EventRecord, OsError, Tier, ToolCall,
-    ToolResult, Usage,
+    AgentRequest, BouncerDecision, Brain, CallStatus, EventRecord, OsError, Progress, Tier,
+    ToolCall, ToolResult, Usage,
 };
 use serde_json::{Value, json};
 
@@ -218,7 +218,11 @@ impl Brain for Gateway {
 
     /// A tool call that can't be read goes straight back to the model with an explanation, so
     /// the rest of the OS only sees good ones.
-    fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        request: &AgentRequest,
+        _tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         let provider = self.config.provider;
         let model = match request.small_model {
             true => self.config.bouncer_model.clone(),

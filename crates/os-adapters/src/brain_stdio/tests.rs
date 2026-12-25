@@ -47,7 +47,7 @@ fn correction_of(answer: impl ToString) -> String {
     let (mut brain, writes, answers) = brain();
     answers.send(answer.to_string()).unwrap();
     answers.send(json!({ "id": 1, "tools": [] }).to_string()).unwrap();
-    assert_eq!(brain.reason(&request()), Ok(vec![]));
+    assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![]));
     let correction: Value = serde_json::from_str(&writes.0.lock().unwrap()[2]).unwrap();
     assert_eq!(correction["id"], 1);
     correction["error"].as_str().unwrap().into()
@@ -71,7 +71,7 @@ fn a_question_is_one_flushed_line_and_the_ids_count_up() {
             payload: Value::Null
         }
     );
-    let calls = brain.reason(&request()).unwrap();
+    let calls = brain.reason(&request(), &mut |_| {}).unwrap();
     assert_eq!(calls, [ToolCall::InspectUi { window_id: None }]);
 
     let writes = writes.0.lock().unwrap();
@@ -90,7 +90,7 @@ fn late_answers_are_skipped() {
 
     answers.send(json!({ "id": 1, "decision": "IGNORE" }).to_string()).unwrap();
     answers.send(json!({ "id": 2, "tools": [] }).to_string()).unwrap();
-    assert_eq!(brain.reason(&request()), Ok(vec![]));
+    assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![]));
 }
 
 #[test]
@@ -113,18 +113,18 @@ fn the_model_can_give_up() {
     let answer = json!({ "id": 1, "error": "I can't see the window" });
     answers.send(answer.to_string()).unwrap();
     let error = OsError::Brain("I can't see the window".into());
-    assert_eq!(brain.reason(&request()), Err(error));
+    assert_eq!(brain.reason(&request(), &mut |_| {}), Err(error));
 }
 
 #[test]
 fn silence_ends_the_task() {
     let (mut brain, _, answers) = brain();
     brain.architect_timeout = Duration::ZERO;
-    let text = brain.reason(&request()).unwrap_err().to_string();
+    let text = brain.reason(&request(), &mut |_| {}).unwrap_err().to_string();
     assert!(text.contains("no answer to question 1"), "{text}");
 
     drop(answers);
-    let text = brain.reason(&request()).unwrap_err().to_string();
+    let text = brain.reason(&request(), &mut |_| {}).unwrap_err().to_string();
     assert!(text.contains("the input closed"), "{text}");
 }
 

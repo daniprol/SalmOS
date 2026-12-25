@@ -35,7 +35,7 @@ pub mod ui;
 pub mod usage;
 
 pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
-pub use agent::{AgentRequest, BouncerDecision, ToolCall, ToolResult};
+pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
 pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;

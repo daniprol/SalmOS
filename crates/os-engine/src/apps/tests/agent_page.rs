@@ -3,7 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use os_core::{
-    AgentRequest, AgentSettings, BouncerDecision, EventRecord, OsError, Provider, Secrets, ToolCall,
+    AgentRequest, AgentSettings, BouncerDecision, EventRecord, OsError, Progress, Provider,
+    Secrets, ToolCall,
 };
 
 use super::*;
@@ -18,7 +19,11 @@ impl Brain for Named {
     fn classify_event(&mut self, _: &EventRecord, _: &Value) -> BouncerDecision {
         BouncerDecision::Ignore
     }
-    fn reason(&mut self, _: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
+    fn reason(
+        &mut self,
+        _: &AgentRequest,
+        _tell: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<ToolCall>, OsError> {
         Ok(vec![ToolCall::Reply { text: format!("I am {}", self.0) }])
     }
     fn check(&mut self) -> Result<(), OsError> {

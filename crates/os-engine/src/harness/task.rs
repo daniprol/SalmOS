@@ -185,7 +185,7 @@ impl Runtime {
             history,
         };
         self.jobs.spawn(
-            move || brain.call(|brain| (brain.reason(&request), brain.take_usage())),
+            move || brain.call(|brain| (brain.reason(&request, &mut |_| {}), brain.take_usage())),
             move |answer| {
                 let (answer, usage) =
                     answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));

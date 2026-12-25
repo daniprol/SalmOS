@@ -77,13 +77,13 @@ fn anthropic_waits_when_busy_and_then_finishes_a_task() {
     ]);
     let mut brain = brain(Provider::Anthropic, url);
 
-    let calls = brain.reason(&request(vec![])).unwrap();
+    let calls = brain.reason(&request(vec![]), &mut |_| {}).unwrap();
     assert_eq!(calls, [inspect("a"), inspect("b")]);
     let results = [ToolResult::ok("A"), ToolResult::error("gone")];
     let mut second = request(calls.into_iter().zip(results).collect());
     second.state = json!({ "text": "changed meanwhile" });
     let reply = ToolCall::Reply { text: "Done.".into() };
-    assert_eq!(brain.reason(&second), Ok(vec![reply]));
+    assert_eq!(brain.reason(&second, &mut |_| {}), Ok(vec![reply]));
 
     let seen = server.join().unwrap();
     assert!(seen[0].head.starts_with("post /v1/messages "), "{}", seen[0].head);
@@ -111,7 +111,7 @@ fn the_gateway_waits_as_long_as_the_server_asks() {
     let mut brain = brain(Provider::OwnServer, url);
     // Our own pause would be too long to try again at all.
     brain.transport.first_pause = Duration::from_secs(3600);
-    let calls = brain.reason(&request(vec![])).unwrap();
+    let calls = brain.reason(&request(vec![]), &mut |_| {}).unwrap();
     assert_eq!(calls, [ToolCall::RunCommand { command: "ls".into() }]);
 
     let seen = server.join().unwrap();
@@ -129,7 +129,7 @@ fn an_invalid_call_goes_back_to_the_model_and_nothing_runs() {
         { "type": "tool_use", "id": "t3", "name": "inspect_ui", "input": { "window_id": "a" } }
     ]));
     let (url, server) = serve(vec![("200 OK", mixed), ("200 OK", good)]);
-    let calls = brain(Provider::Anthropic, url).reason(&request(vec![])).unwrap();
+    let calls = brain(Provider::Anthropic, url).reason(&request(vec![]), &mut |_| {}).unwrap();
     assert_eq!(calls, [inspect("a")]);
 
     let seen = server.join().unwrap();
@@ -144,7 +144,7 @@ fn a_model_that_never_learns_ends_the_task() {
         { "type": "tool_use", "id": "t1", "name": "open_door", "input": {} }
     ]));
     let (url, server) = serve(vec![("200 OK", bad); MAX_CORRECTIONS + 1]);
-    let error = brain(Provider::Anthropic, url).reason(&request(vec![])).unwrap_err();
+    let error = brain(Provider::Anthropic, url).reason(&request(vec![]), &mut |_| {}).unwrap_err();
     assert!(error.to_string().contains("keeps sending invalid tool calls"), "{error}");
     server.join().unwrap();
 }
@@ -153,7 +153,7 @@ fn a_model_that_never_learns_ends_the_task() {
 fn a_rejected_request_is_not_repeated_and_the_error_hides_the_key() {
     let answer = json!({ "error": { "message": "invalid x-api-key: sk-secret" } });
     let (url, server) = serve(vec![("401 Unauthorized", answer)]);
-    let error = brain(Provider::Anthropic, url).reason(&request(vec![])).unwrap_err();
+    let error = brain(Provider::Anthropic, url).reason(&request(vec![]), &mut |_| {}).unwrap_err();
     assert_eq!(error, OsError::Brain("HTTP 401: invalid x-api-key: (hidden)".into()));
     assert_eq!(server.join().unwrap().len(), 1);
 }
@@ -162,7 +162,7 @@ fn a_rejected_request_is_not_repeated_and_the_error_hides_the_key() {
 fn a_very_long_pause_is_an_error_instead() {
     let answer = json!({ "error": { "message": "monthly limit" } });
     let (url, server) = serve(vec![("429 Too Many Requests\r\nretry-after: 86400", answer)]);
-    let error = brain(Provider::Anthropic, url).reason(&request(vec![])).unwrap_err();
+    let error = brain(Provider::Anthropic, url).reason(&request(vec![]), &mut |_| {}).unwrap_err();
     assert_eq!(error, OsError::Brain("HTTP 429: monthly limit".into()));
     server.join().unwrap();
 }
@@ -206,9 +206,9 @@ fn every_call_is_counted_also_when_it_fails() {
     let mut brain = brain(Provider::Anthropic, url);
     // The fake server is on this computer, where models are free.
     brain.config.base_url = Provider::Anthropic.base_url().into();
-    brain.reason(&request(vec![])).unwrap();
-    brain.reason(&request(vec![])).unwrap_err();
-    brain.reason(&request(vec![])).unwrap_err();
+    brain.reason(&request(vec![]), &mut |_| {}).unwrap();
+    brain.reason(&request(vec![]), &mut |_| {}).unwrap_err();
+    brain.reason(&request(vec![]), &mut |_| {}).unwrap_err();
     server.join().unwrap();
 
     let usage = brain.take_usage();
@@ -232,11 +232,11 @@ fn a_lost_answer_may_have_cost_something() {
     let url = format!("http://{}", listener.local_addr().unwrap());
     let mut brain = brain(Provider::OwnServer, url);
     brain.config.timeout = Duration::from_millis(50);
-    brain.reason(&request(vec![])).unwrap_err();
+    brain.reason(&request(vec![]), &mut |_| {}).unwrap_err();
     assert_eq!(brain.take_usage()[0].cost_usd, None);
 
     drop(listener);
-    brain.reason(&request(vec![])).unwrap_err();
+    brain.reason(&request(vec![]), &mut |_| {}).unwrap_err();
     assert_eq!(brain.take_usage()[0].cost_usd, Some(0.0), "nobody was there");
 }
 
@@ -244,7 +244,7 @@ fn a_lost_answer_may_have_cost_something() {
 fn a_task_with_a_small_budget_gets_the_small_model() {
     let (url, server) = serve(vec![("200 OK", anthropic_text("Done."))]);
     let small = AgentRequest { small_model: true, ..request(vec![]) };
-    brain(Provider::Anthropic, url).reason(&small).unwrap();
+    brain(Provider::Anthropic, url).reason(&small, &mut |_| {}).unwrap();
     assert_eq!(server.join().unwrap()[0].body["model"], "small");
 }
 
