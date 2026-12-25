@@ -2,13 +2,12 @@
 //! the person can change that.
 
 use os_core::shortcut::{ASK, OPEN};
-use os_core::{Keys, Message, Shortcut};
+use os_core::{Keys, Message, Run, Shortcut};
 use serde_json::json;
 
 use super::key::keys;
 use super::{Controller, Key, Mods, Scene, os_message};
-use crate::ui::agent_box::STOP;
-use crate::ui::card::BOX_STOP;
+use crate::ui::agent_box::conversation;
 use crate::ui::view_state::DESKTOP;
 
 impl Controller {
@@ -39,10 +38,7 @@ impl Controller {
                 self.toggle_box(scene.desktop);
                 None
             }
-            // Also a request that waits for an answer.
-            "stop_agent" => {
-                self.press_in_box(STOP, scene).or_else(|| self.press_in_box(BOX_STOP, scene))
-            }
+            "stop_agent" => return self.stop_agent(mods, scene),
             "menu" => {
                 self.open_menu_bar(scene);
                 None
@@ -65,6 +61,22 @@ impl Controller {
             },
         };
         message.into_iter().collect()
+    }
+
+    /// Stops the conversation that the agent box is about, or else the only one that goes on, also
+    /// when it waits for an answer. With several of them the person chooses in the Agents app.
+    fn stop_agent(&mut self, mods: Mods, scene: Scene) -> Vec<Message> {
+        let goes_on = |run: &&Run| run.outcome.is_open() && !run.paused && run.parent.is_none();
+        let mut runs: Vec<&Run> = conversation(scene.desktop, &self.view).filter(goes_on).collect();
+        if runs.is_empty() {
+            runs = scene.desktop.agent.runs.iter().filter(goes_on).collect();
+        }
+        if runs.iter().any(|run| run.conversation != runs[0].conversation) {
+            return self.act("open:agents", mods, scene);
+        }
+        // The newest first, so that none of them starts when the one before it stops.
+        let stop = |run: &Run| os_message(DESKTOP, "os.cancel", json!({ "id": run.id }));
+        runs.into_iter().rev().map(stop).collect()
     }
 
     /// Puts all windows away, and the next time brings back the same ones.
