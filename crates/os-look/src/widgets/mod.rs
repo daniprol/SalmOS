@@ -2,6 +2,7 @@
 
 mod bar;
 mod buttons;
+mod chart;
 mod desk;
 mod dock;
 mod fields;
@@ -14,6 +15,7 @@ mod tabs;
 mod window;
 
 pub use bar::{BarBoxes, Task, bar_boxes};
+pub use chart::Chart;
 pub use desk::{DESK_ICON_H, DESK_ICON_W};
 pub use dock::{dock_box, dock_item};
 pub use panes::RowsRoom;
