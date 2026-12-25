@@ -47,6 +47,7 @@ rustix = { version = "1", features = ["fs", "process"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 winit = "0.30"
 softbuffer = "0.4"
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 
 # os-bin
 clap = { version = "4", features = ["derive"] }

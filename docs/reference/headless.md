@@ -74,6 +74,7 @@ salmos --headless --brain demo --run 'key ctrl+k' --run 'write make a timer' --r
 
 | Command | |
 | :-- | :-- |
+| `copy <text>` | Copy a text, as in another program. For when [the clipboard is watched](../get-started/models.md#the-clipboard) |
 | `ask <window> <request>` | Ask the agent. `desktop` is about all windows |
 | `patch <window> <file.lua>` | [Change a running app](../apps/patches.md) with Lua code |
 | `instructions` | What a model has to know to [answer for `--brain stdio`](../agents/programs.md#as-the-model) |

@@ -11,8 +11,10 @@
 //!
 //! - [`screen`]: the open window, and what it does with each event.
 //! - [`input`]: from winit's events to our [`Input`].
+//! - [`clipboard`]: copy and paste with other programs.
 //! - [`pixels`]: how large a pixel is, and copying the picture to the screen.
 
+mod clipboard;
 mod input;
 mod pixels;
 mod screen;
@@ -21,6 +23,7 @@ use os_core::{Desktop, Message, OsError};
 use winit::event_loop::EventLoop;
 
 use crate::ui::Themes;
+pub use clipboard::Clipboard;
 use screen::Screen;
 
 pub struct WindowOptions {
@@ -54,6 +57,7 @@ pub type Waker = Box<dyn Fn() + Send + Sync>;
 pub struct DesktopWindow {
     options: WindowOptions,
     event_loop: EventLoop<()>,
+    clipboard: Clipboard,
 }
 
 impl DesktopWindow {
@@ -61,7 +65,7 @@ impl DesktopWindow {
     /// once in a program.
     pub fn new(options: WindowOptions) -> Result<Self, OsError> {
         let event_loop = EventLoop::new().map_err(screen_error)?;
-        Ok(DesktopWindow { options, event_loop })
+        Ok(DesktopWindow { options, event_loop, clipboard: Clipboard::connect() })
     }
 
     pub fn waker(&self) -> Waker {
@@ -72,6 +76,10 @@ impl DesktopWindow {
         })
     }
 
+    pub fn clipboard(&self) -> Clipboard {
+        self.clipboard.clone()
+    }
+
     /// Shows the window until the person closes it. `step` returns the desktop when it changed.
     /// An error from `step` closes the window.
     pub fn run(
@@ -79,7 +87,7 @@ impl DesktopWindow {
         themes: Themes,
         step: impl FnMut(UiEvent) -> Result<Option<Desktop>, OsError>,
     ) -> Result<(), OsError> {
-        let mut screen = Screen::new(self.options, themes, step);
+        let mut screen = Screen::new(self.options, themes, self.clipboard, step);
         self.event_loop.run_app(&mut screen).map_err(screen_error)?;
         screen.result
     }

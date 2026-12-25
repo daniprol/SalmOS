@@ -239,6 +239,7 @@ impl Runtime {
                     input,
                     background,
                     scheduled: None,
+                    with_copied: false,
                 };
                 self.ask_agent(prompt, true)?;
             }

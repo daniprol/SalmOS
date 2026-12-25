@@ -147,8 +147,9 @@ pub struct Controller {
     talk: Conversation,
     /// The draft that undo took out of the agent box.
     cleared_draft: Option<String>,
-    /// Shared by all inputs of this screen. The clipboard of the computer comes later.
-    clipboard: String,
+    /// Shared by all inputs of this screen. A window keeps it the same as the clipboard of the
+    /// computer.
+    pub(crate) clipboard: String,
     /// The column that the up and down keys try to stay in.
     column_x: Option<i32>,
     /// The front window when we last looked.

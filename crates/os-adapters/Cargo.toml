@@ -7,7 +7,7 @@ license.workspace = true
 
 [features]
 default = []
-gui = ["dep:winit", "dep:softbuffer"]
+gui = ["dep:winit", "dep:softbuffer", "dep:arboard"]
 
 [dependencies]
 os-core.workspace = true
@@ -30,6 +30,7 @@ tempfile.workspace = true
 vello_cpu.workspace = true
 winit = { workspace = true, optional = true }
 softbuffer = { workspace = true, optional = true }
+arboard = { workspace = true, optional = true }
 image.workspace = true
 hayro.workspace = true
 sysinfo.workspace = true

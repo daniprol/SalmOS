@@ -18,6 +18,9 @@ use crate::usage::{Period, UsageReport};
 pub struct Settings {
     /// Whether the agent may look at what the person does, and offer something.
     pub suggestions: bool,
+    /// Whether the agent may see what the person copies, in any program. Passwords are copied too, so
+    /// this is off until the person wants it.
+    pub clipboard: bool,
     pub agent: AgentSettings,
     pub budget: Budget,
 }
@@ -127,7 +130,12 @@ pub enum Connection {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { suggestions: true, agent: AgentSettings::default(), budget: Budget::default() }
+        Settings {
+            suggestions: true,
+            clipboard: false,
+            agent: AgentSettings::default(),
+            budget: Budget::default(),
+        }
     }
 }
 

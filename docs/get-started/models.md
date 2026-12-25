@@ -89,8 +89,27 @@ cargo run --release -- --brain http
     - For suggestions, the small model gets the content of a window after you do something in it.
       Guests who use a shared desktop count too. This happens without a request from you. Turn it off on
       the page **Privacy**, or with `--no-suggestions`.
+    - What you copy goes to a model only when you turned on **Watch the clipboard** on that page. See
+      [The clipboard](#the-clipboard).
 
 System apps such as Files, Terminal, History and Settings are never used for suggestions.
+
+## The clipboard
+
+You can copy and paste between SalmOS and your other programs. The agent sees nothing of that, unless you
+open **Settings**, **Privacy** and turn on **Watch the clipboard**. It is off until you do. Then:
+
+- When you copy a text in any program, the small model gets it and may offer something in the front window,
+  such as *Explain this error*. For that, suggestions have to be on too.
+- When you ask the agent something in the next ten minutes, it gets the text with your request, so you can say
+  *Translate what I copied*.
+- SalmOS keeps only the latest text, in memory and never on the disk. The history of events notes how long it
+  was, and nothing else. A trace that you record with `--record-brain` does have it, like all that the model saw.
+- Guests don't get it when they ask the agent, and neither do [scheduled tasks](apps.md#scheduled).
+- One word that mixes letters, digits and signs looks like a password, and SalmOS leaves it out. That is a guess:
+  a password made of normal words goes to the model like any other text.
+
+Pictures and files that you copy are ignored.
 
 ## Your own program as the model
 

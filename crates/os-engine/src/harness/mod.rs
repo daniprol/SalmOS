@@ -80,6 +80,10 @@ pub struct AgentPrompt {
     /// The number of the scheduled task, when no person typed this just now.
     #[serde(default)]
     pub scheduled: Option<u64>,
+    /// The person at this computer asked, so the agent may see what they copied. The text itself is
+    /// not here, because a request is stored.
+    #[serde(default)]
+    pub with_copied: bool,
 }
 
 /// The state of the harness.

@@ -101,6 +101,11 @@ impl Headless {
             "permit" | "deny" => self.answer(command, rest),
             "undo" | "redo" => self.send(DESKTOP_ID, &format!("os.{command}"), json!({})),
             "theme" => self.send(DESKTOP_ID, "os.theme", json!({ "id": rest })),
+            "copy" => {
+                let known = news(&self.runtime.desktop());
+                self.runtime.copied(&rest.replace("\\n", "\n")).map_err(text)?;
+                self.outcome(&known)
+            }
             "wait" => self.wait(rest),
             _ => Err(format!("unknown command `{command}`. Try `help`")),
         }

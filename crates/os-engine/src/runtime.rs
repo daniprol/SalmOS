@@ -10,6 +10,7 @@
 
 mod activity;
 mod agent_api;
+mod clipboard;
 mod queue;
 pub(crate) mod schedule;
 mod settings;
@@ -37,6 +38,7 @@ use crate::jobs::Jobs;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
+pub(crate) use clipboard::COPIED;
 use queue::Queued;
 use schedule::Schedule;
 
@@ -117,6 +119,8 @@ pub struct Runtime {
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
+    /// What the person copied last, and when. Never stored.
+    pub(crate) copied: Option<(u64, String)>,
     pub(crate) schedule: Schedule,
     pub(crate) windows: Windows,
     /// The app that draws the taskbar. It gets messages, but has no window.
@@ -173,6 +177,7 @@ impl Runtime {
             agents: config.agents,
             theme: String::new(),
             settings: Settings::default(),
+            copied: None,
             schedule: Schedule::default(),
             windows: Windows::default(),
             history,

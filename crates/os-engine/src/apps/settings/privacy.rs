@@ -5,18 +5,25 @@ use os_core::{SystemInfo, UiNode};
 use crate::apps::widgets::{dim, spaced};
 
 pub fn view(system: &SystemInfo) -> Vec<UiNode> {
-    let suggestions = spaced(
-        6,
-        vec![
-            UiNode::Checkbox {
-                id: "os.setting:suggestions".into(),
-                label: "Look at what I do and offer suggestions".into(),
-                checked: system.settings.suggestions,
-                done_style: false,
-            },
-            dim("After you do something in a window, the agent sees its content. Not in Files, \
-                 Terminal, History and Settings."),
-        ],
+    let suggestions = switch(
+        "suggestions",
+        "Look at what I do and offer suggestions",
+        system.settings.suggestions,
+        "After you do something in a window, the agent sees its content. Not in Files, \
+         Terminal, History and Settings.",
     );
-    vec![spaced(22, vec![suggestions])]
+    let clipboard = switch(
+        "clipboard",
+        "Watch the clipboard",
+        system.settings.clipboard,
+        "Then the agent sees what you copy, in any program, and can offer to work with it. \
+         SalmOS leaves out what looks like a password, but it can miss one.",
+    );
+    vec![spaced(22, vec![suggestions, clipboard])]
+}
+
+/// A setting that is on or off, and what it means.
+fn switch(setting: &str, label: &str, checked: bool, meaning: &str) -> UiNode {
+    let (id, label) = (format!("os.setting:{setting}"), label.into());
+    spaced(6, vec![UiNode::Checkbox { id, label, checked, done_style: false }, dim(meaning)])
 }

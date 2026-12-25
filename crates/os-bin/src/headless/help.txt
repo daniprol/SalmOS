@@ -22,6 +22,7 @@ With the keyboard and the mouse, as in the window. <place> is `<window> <widget>
   write <text>                       letter by letter, to where the cursor is
   mouse <place>                      move the mouse there
   mouse-click <place>                move there and click. The agent box has the window `desktop`
+  copy <text>                        copy a text, as in another program
 Agent
   ask <window> <request>             ask the agent. `desktop` is about all windows
   patch <window> <file.lua>          change a running app with Lua code

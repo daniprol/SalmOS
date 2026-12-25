@@ -199,7 +199,7 @@ impl Scheduled {
         let has_task = self.selected().is_some();
         let next = self.tasks.iter().filter(|task| task.next_ms.is_some());
         let next = next.min_by_key(|task| task.next_ms);
-        let words = next.map(|it| format!("Next: {}, {}", name(&it.plan), self.time(it.next_ms)));
+        let words = next.map(|it| format!("Next: {}", self.time(it.next_ms)));
         row(vec![
             UiNode::icon_button("new", IconName::Plus, "New task", true),
             UiNode::icon_button("run", IconName::Play, "Run it now", has_task && self.has_agent),
@@ -246,7 +246,7 @@ impl Scheduled {
             checked: task.on,
             done_style: false,
         };
-        let title = text(name(&draft.plan), TextStyle::Heading);
+        let title = text(task.plan.when(), TextStyle::Heading);
         let mut children = vec![row(vec![title, switch])];
         children.extend(draft.view());
         if let Some(last) = &task.last {
