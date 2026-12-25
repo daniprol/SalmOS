@@ -24,12 +24,13 @@ const TERMINAL_LINES: usize = 10;
 const OUTPUT: Limits = Limits { text: 20_000, items: 500 };
 
 /// What the agent can do with the whole desktop. `os.permit` and others are for people.
-const DESKTOP_MESSAGES: [&str; 12] = [
+const DESKTOP_MESSAGES: [&str; 14] = [
     "os.open",
     "os.close",
     "os.focus",
     "os.minimize",
     "os.zoom",
+    "os.snap",
     "os.move",
     "os.resize",
     "os.theme",
@@ -37,6 +38,7 @@ const DESKTOP_MESSAGES: [&str; 12] = [
     "os.schedule_switch",
     "os.unschedule",
     "os.run_scheduled",
+    "os.setting",
 ];
 
 /// A window, or the whole desktop, as a model sees it.
@@ -114,6 +116,7 @@ impl Runtime {
             "theme": system.theme,
             "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
             "scheduled": system.schedule,
+            "shortcuts": self.describe_shortcuts(),
         })
     }
 }

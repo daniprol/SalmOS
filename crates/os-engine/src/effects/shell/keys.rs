@@ -53,8 +53,12 @@ impl Typed {
 
 fn bytes_of(key: &str, application_keys: bool) -> Vec<u8> {
     if let Some(letter) = key.strip_prefix("ctrl+").and_then(|rest| rest.bytes().next()) {
-        // Ctrl+A is 1, Ctrl+B is 2 and so on.
-        return vec![letter.to_ascii_uppercase() & 0x1f];
+        // Ctrl+A is 1, Ctrl+B is 2 and so on. Digits and most signs have no code.
+        let has_code = matches!(letter.to_ascii_uppercase(), b' ' | b'@'..=b'_');
+        return if has_code { vec![letter.to_ascii_uppercase() & 0x1f] } else { Vec::new() };
+    }
+    if let Some(letter) = key.strip_prefix("alt+") {
+        return format!("\x1b{letter}").into_bytes();
     }
     let arrow = |letter: char| {
         let start = if application_keys { "\x1bO" } else { "\x1b[" };
@@ -75,6 +79,19 @@ fn bytes_of(key: &str, application_keys: bool) -> Vec<u8> {
         "delete" => b"\x1b[3~".into(),
         "page_up" => b"\x1b[5~".into(),
         "page_down" => b"\x1b[6~".into(),
+        "insert" => b"\x1b[2~".into(),
+        "f1" => b"\x1bOP".into(),
+        "f2" => b"\x1bOQ".into(),
+        "f3" => b"\x1bOR".into(),
+        "f4" => b"\x1bOS".into(),
+        "f5" => b"\x1b[15~".into(),
+        "f6" => b"\x1b[17~".into(),
+        "f7" => b"\x1b[18~".into(),
+        "f8" => b"\x1b[19~".into(),
+        "f9" => b"\x1b[20~".into(),
+        "f10" => b"\x1b[21~".into(),
+        "f11" => b"\x1b[23~".into(),
+        "f12" => b"\x1b[24~".into(),
         _ => Vec::new(),
     }
 }
@@ -96,6 +113,10 @@ mod tests {
             (json!({ "text": "ñ" }), false, "ñ"),
             (json!({ "key": "enter" }), false, "\r"),
             (json!({ "key": "ctrl+c" }), false, "\x03"),
+            (json!({ "key": "ctrl+ " }), false, "\0"),
+            (json!({ "key": "ctrl+," }), false, ""),
+            (json!({ "key": "alt+b" }), false, "\x1bb"),
+            (json!({ "key": "f10" }), false, "\x1b[21~"),
             (json!({ "key": "up" }), false, "\x1b[A"),
             (json!({ "key": "up" }), true, "\x1bOA"),
             (json!({ "key": "nonsense" }), true, ""),

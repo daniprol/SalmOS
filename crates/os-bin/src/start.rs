@@ -20,6 +20,7 @@ use os_engine::{apps, lua};
 use serde_json::json;
 
 use crate::brains::{AgentParts, keys_file};
+use crate::folders::Folders;
 use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
@@ -116,6 +117,11 @@ pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i
 /// could install one that has the trust of the person at the next start.
 fn check_workspace(options: &Options) -> Result<(), OsError> {
     let workspace = real_path(&options.workspace);
+    if Folders::new().bundled_apps.is_some_and(|apps| real_path(&apps).starts_with(&workspace)) {
+        let problem =
+            "the workspace contains SalmOS itself. Choose another folder with --workspace";
+        return Err(OsError::Invalid(problem.into()));
+    }
     let keys = keys_file(options);
     for (flag, path) in [
         ("--apps", &options.apps),
@@ -147,13 +153,18 @@ fn real_path(path: &Path) -> PathBuf {
 }
 
 /// Lua apps come first, because they are what people came for. A broken one is reported and
-/// left out.
+/// left out. The person's own app wins over a bundled one with the same name.
 fn find_apps(options: &Options) -> Registry {
     let mut registry = Registry::new();
-    let (lua_apps, problems) = lua::find_apps(&options.apps);
-    problems.iter().for_each(|problem| eprintln!("app {problem}"));
-    for (info, make) in lua_apps {
-        registry.add(info, make, false);
+    let bundled = Folders::new().bundled_apps;
+    // Whoever has the bundled apps doesn't need a folder with more of them.
+    let own = Some(options.apps.clone()).filter(|own| bundled.is_none() || own.exists());
+    for folder in bundled.iter().chain(&own) {
+        let (lua_apps, problems) = lua::find_apps(folder);
+        problems.iter().for_each(|problem| eprintln!("app {problem}"));
+        for (info, make) in lua_apps {
+            registry.add(info, make, false);
+        }
     }
     apps::add_built_in(&mut registry);
     registry
@@ -163,7 +174,9 @@ fn find_apps(options: &Options) -> Registry {
 fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
     let workspace = Workspace::open(&options.workspace)?;
     if !workspace.exists(WELCOME_PATH) {
-        workspace.write(WELCOME_PATH, WELCOME.trim_end())?;
+        let is_installed = Folders::new().bundled_apps.is_some();
+        let program = if is_installed { "salmos" } else { "cargo run --release --" };
+        workspace.write(WELCOME_PATH, WELCOME.trim_end().replace("PROGRAM", program).as_str())?;
     }
     let show = json!({ "msg_type": "open_file", "payload": { "path": WELCOME_PATH } });
     let open = json!({ "app": "notes", "message": show });

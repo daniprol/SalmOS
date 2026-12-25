@@ -4,6 +4,10 @@ use serde_json::{Value, json};
 
 use crate::event::{Actor, Message};
 
+/// A button whose id starts with this waits for a combination of keys after a click, and sends it as
+/// [`Interaction::Keys`]. Its label has the keys that it stands for now, such as `alt+n f6`.
+pub const RECORD_KEYS: &str = "record_keys:";
+
 /// What a person did to a widget. The mouse, the keyboard, the headless prompt and remote
 /// viewers all turn into messages here, so an app can't tell them apart.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,6 +20,9 @@ pub enum Interaction {
     Submit(String),
     /// A key in a terminal: `up`, `down`, `clear` (Ctrl+L) or `stop` (Ctrl+C).
     Key(&'static str),
+    /// The keys that were pressed for a button with [`RECORD_KEYS`], such as `ctrl+shift+d`. Empty
+    /// when the person wants none.
+    Keys(String),
     Toggle(bool),
     /// A slider was let go at this value.
     Slide(f64),
@@ -36,6 +43,7 @@ impl Interaction {
             Interaction::Type(value) => json!({ "value": value }),
             Interaction::Submit(value) => json!({ "value": value, "submit": true }),
             Interaction::Key(key) => json!({ "key": key }),
+            Interaction::Keys(keys) => json!({ "keys": keys }),
             Interaction::Toggle(checked) => json!({ "checked": checked }),
             Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),

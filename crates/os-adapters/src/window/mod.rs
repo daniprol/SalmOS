@@ -13,9 +13,11 @@
 //! - [`screen`]: the open window, and what it does with each event.
 //! - [`input`]: from winit's events to our [`Input`].
 //! - [`clipboard`]: copy and paste with other programs.
+//! - `identity`: the icon and the name of the window for the computer around it.
 //! - [`pixels`]: how large a pixel is, and copying the picture to the screen.
 
 mod clipboard;
+mod identity;
 mod input;
 mod pixels;
 mod screen;

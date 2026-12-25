@@ -10,8 +10,16 @@ use crate::history::Author;
 use crate::runtime::Runtime;
 
 /// The `os.` messages that change how the desktop looks.
-const ARRANGING: [&str; 7] =
-    ["os.open", "os.focus", "os.minimize", "os.zoom", "os.move", "os.resize", "os.theme"];
+const ARRANGING: [&str; 8] = [
+    "os.open",
+    "os.focus",
+    "os.minimize",
+    "os.zoom",
+    "os.snap",
+    "os.move",
+    "os.resize",
+    "os.theme",
+];
 
 pub(super) fn arranges(msg_type: &str) -> bool {
     ARRANGING.contains(&msg_type)
@@ -69,8 +77,8 @@ impl Runtime {
             (now.w, now.h) = (new.w, new.h);
             place.resized = to.resized;
         }
-        if place.unzoomed == from.unzoomed {
-            place.unzoomed = to.unzoomed;
+        if (place.unzoomed, place.side) == (from.unzoomed, from.side) {
+            (place.unzoomed, place.side) = (to.unzoomed, to.side);
         }
         if place.minimized == from.minimized {
             place.minimized = to.minimized;

@@ -7,12 +7,11 @@ fn shortcuts_work_everywhere() {
     person.clicks("notes", "title");
     assert_sent(&person.presses_ctrl(Key::Char('z')), &["desktop os.undo {}"]);
     assert_sent(&person.presses_ctrl(Key::Char('y')), &["desktop os.redo {}"]);
-    let mods = Mods { ctrl: true, shift: true, alt: false };
+    let mods = Mods { ctrl: true, shift: true, ..Mods::default() };
     let redo = person.does(Input::Key { key: Key::Char('z'), mods });
     assert_sent(&redo, &["desktop os.redo {}"]);
     assert_sent(&person.presses_ctrl(Key::Char('w')), &["notes os.close {}"]);
-    assert_sent(&person.presses_ctrl(Key::Tab), &["files os.focus {}"]);
-    assert_sent(&person.presses(Key::F6), &["files os.focus {}"]);
+    assert_sent(&person.presses(Key::F(6)), &["files os.focus {}"]);
     assert_sent(&person.presses_ctrl(Key::Char('k')), &[]);
     assert!(person.view().is_asking());
 }
@@ -75,18 +74,18 @@ fn arrows_choose_rows_and_tabs_and_scroll_to_them() {
 #[test]
 fn the_menu_bar_works_without_a_mouse() {
     let mut person = notes_and_files();
-    person.presses(Key::F10);
+    person.presses(Key::F(10));
     person.presses(Key::Down);
     assert_eq!(person.view().popup_item, Some(2), "the dividing line is skipped");
     assert_sent(&person.presses(Key::Enter), &[r#"os_bar system {"index":2}"#]);
 
-    person.presses(Key::F10);
+    person.presses(Key::F(10));
     person.presses(Key::Left);
     person.presses(Key::Up);
     assert_eq!(person.view().open, Some(key("", "theme")));
     assert_sent(&person.presses(Key::Enter), &[r#"os_bar theme {"index":1}"#]);
 
-    person.presses(Key::F10);
+    person.presses(Key::F(10));
     assert_sent(&person.presses(Key::Escape), &[]);
     assert_eq!(person.view().open, None);
 }

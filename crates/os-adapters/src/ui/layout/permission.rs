@@ -106,7 +106,14 @@ pub fn permission<'a>(
         y += h;
     }
     if !id.is_empty() {
-        y = answers(&mut parts, lasting, Rect::new(PAD, y + PAD, content.w - PAD * 2, 0), theme);
+        let mut buttons = vec![
+            UiNode::button(DENY, "Deny", ButtonKind::Primary),
+            UiNode::button(ALLOW, "Allow once", ButtonKind::Normal),
+        ];
+        if !lasting.is_empty() {
+            buttons.push(UiNode::button(ALWAYS, lasting, ButtonKind::Normal));
+        }
+        y = answers(&mut parts, buttons, Rect::new(PAD, y + PAD, content.w - PAD * 2, 0), theme);
     }
     y += PAD - 4;
 
@@ -132,16 +139,14 @@ pub fn permission<'a>(
     placed
 }
 
-/// The buttons, from the right. The ones that don't fit are above the others. Returns where they
-/// end.
-fn answers(parts: &mut Vec<(UiNode, Rect)>, lasting: &str, row: Rect, theme: &Theme) -> i32 {
-    let mut buttons = vec![
-        UiNode::button(DENY, "Deny", ButtonKind::Primary),
-        UiNode::button(ALLOW, "Allow once", ButtonKind::Normal),
-    ];
-    if !lasting.is_empty() {
-        buttons.push(UiNode::button(ALWAYS, lasting, ButtonKind::Normal));
-    }
+/// The buttons, from the right. When they don't fit, the last one is above the others. Returns where
+/// they end.
+pub(super) fn answers(
+    parts: &mut Vec<(UiNode, Rect)>,
+    mut buttons: Vec<UiNode>,
+    row: Rect,
+    theme: &Theme,
+) -> i32 {
     let h = px(theme.control_h);
     let widths: Vec<i32> =
         buttons.iter().map(|button| natural_size(button, row.w, theme).w.min(row.w)).collect();

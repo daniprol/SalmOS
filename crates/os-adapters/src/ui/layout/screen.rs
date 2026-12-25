@@ -11,12 +11,15 @@ use super::content::window_height;
 use super::permission::permission;
 use super::place::{Inside, Placer};
 use super::popup::{Popup, popup_of};
+use super::shortcut_list::{ShortcutList, shortcut_list};
 use super::size::natural_size;
+use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{dock, taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
 use super::window::split_content;
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
+use crate::ui::card::covering;
 use crate::ui::rect::{Rect, px};
 use crate::ui::view_state::ViewState;
 
@@ -46,6 +49,9 @@ pub struct ScreenLayout<'a> {
     /// The icon of each window, by the id of the window.
     icon_names: Vec<(&'a str, IconName)>,
     pub popup: Option<Popup>,
+    /// The window switcher. It is on top of everything, like the list of all shortcuts.
+    pub switcher: Option<SwitcherPart>,
+    pub shortcut_list: Option<ShortcutList>,
     pub tooltip: Option<Tooltip>,
     /// The id of the window that has the keyboard.
     pub focused: Option<&'a str>,
@@ -91,8 +97,9 @@ pub fn layout_desktop<'a>(
     let area = work_area(theme, screen.w, screen.h);
     let windows: Vec<_> =
         desktop.windows.iter().map(|node| window(node, theme, view, screen, area)).collect();
-    let is_asked = !desktop.questions.is_empty();
-    let asked_about = asked_about(desktop, view).filter(|_| view.is_asking() && !is_asked);
+    let question = covering(desktop);
+    let is_writing = view.is_asking() && question.is_none();
+    let asked_about = asked_about(desktop, view).filter(|_| is_writing);
     let mut layout = ScreenLayout {
         width: screen.w,
         height: screen.h,
@@ -105,13 +112,19 @@ pub fn layout_desktop<'a>(
         permission: Vec::new(),
         icon_names: icon_names(desktop),
         popup: None,
+        switcher: None,
+        shortcut_list: None,
         tooltip: None,
         focused: desktop.focused.as_deref(),
         asked_about: asked_about.and_then(UiNode::id),
         worked_on: desktop.agent.working().map(|work| work.window_id.as_str()),
     };
-    if let Some(question) = desktop.questions.first() {
+    if let Some(question) = question {
         layout.permission = permission(question, theme, view, screen);
+    } else if let Some(open) = &view.switcher {
+        layout.switcher = Some(switcher(open, desktop, &layout));
+    } else if view.shows_shortcuts {
+        layout.shortcut_list = Some(shortcut_list(&desktop.shortcuts, theme, screen));
     } else if let Some(open) = &view.open {
         layout.popup = layout
             .find(&open.window, &open.widget)

@@ -1,5 +1,6 @@
 use os_core::page::PageLink;
 use os_core::{PageAction, ShellMode};
+use serde_json::json;
 
 use super::*;
 
@@ -358,4 +359,37 @@ fn delete() -> Command {
 
 fn shell() -> Command {
     Command::RunShell { command: "make".into(), ask_first: false, mode: ShellMode::Quick }
+}
+
+#[test]
+fn others_only_propose_shortcuts_and_never_a_request() {
+    let set = |key: &str, value: Value| Command::Send {
+        window_id: None,
+        msg_type: "os.setting".into(),
+        payload: json!({ "key": key, "value": value }),
+    };
+    let proposal = set("shortcuts.open:notes", json!("alt+n"));
+    let refused = [
+        set("shortcuts.ask:delete everything", json!("alt+n")),
+        set("shortcuts/ask:delete everything", json!("alt+n")),
+        set("shortcuts", json!({})),
+        set("shortcuts", json!({ "ask:delete everything": "alt+n" })),
+    ];
+    let remote = Actor::Remote("ana".into());
+    for (actor, code_was_patched) in [
+        (Actor::Human, true),
+        (Actor::System, false),
+        (agent(), false),
+        (agent(), true),
+        (remote, false),
+    ] {
+        let verdict = |command| check(&Attempt { code_was_patched, ..attempt(&actor, command) });
+        assert_eq!(verdict(&proposal), Verdict::Ask, "{actor}");
+        for command in &refused {
+            assert!(matches!(verdict(command), Verdict::Deny(_)), "{actor} {command:?}");
+        }
+    }
+    for command in refused.iter().chain([&proposal]) {
+        assert_eq!(check(&attempt(&Actor::Human, command)), Verdict::Allow);
+    }
 }

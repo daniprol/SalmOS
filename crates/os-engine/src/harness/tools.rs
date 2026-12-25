@@ -11,6 +11,7 @@ use crate::history::Author;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
+use crate::runtime::shortcuts::KeyChange;
 
 /// How a tool call that didn't fail went.
 pub(super) enum Ran {
@@ -38,9 +39,7 @@ impl Runtime {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
                 look.map(Ran::Now).map_err(|error| self.explain(error))
             }
-            ToolCall::SendMessage { msg_type, payload, .. }
-                if changes_schedule(name_of(&msg_type)) =>
-            {
+            ToolCall::SendMessage { msg_type, payload, .. } if is_proposal(&msg_type, &payload) => {
                 let (msg_type, payload) = with_arg(&msg_type, payload)?;
                 let window_id = Some(DESKTOP_ID.into());
                 self.start_command(id, DESKTOP_ID, Command::Send { window_id, msg_type, payload })
@@ -139,6 +138,13 @@ impl Runtime {
 /// The message that the id of a widget stands for.
 fn name_of(id: &str) -> &str {
     id.split(':').next().unwrap_or_default()
+}
+
+/// Whether the person is asked before this message does something.
+fn is_proposal(msg_type: &str, payload: &Value) -> bool {
+    changes_schedule(name_of(msg_type))
+        || with_arg(msg_type, payload.clone())
+            .is_ok_and(|(msg_type, payload)| KeyChange::read(&msg_type, &payload).is_some())
 }
 
 /// The type and the payload of a message, as an app expects them. A model that saw the button

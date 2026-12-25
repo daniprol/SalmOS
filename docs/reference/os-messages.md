@@ -15,6 +15,7 @@ A message about one window goes to that window. For the others, use `desktop` as
 | `os.focus` | | Brings the window to the front, also when it was minimized |
 | `os.minimize` | | Hides the window until the next `os.focus` |
 | `os.zoom` | | Fills the desktop, or goes back to the old place |
+| `os.snap` | `side` | Fills the `left` or the `right` half of the desktop, or goes back to the old place |
 | `os.move` | `x`, `y` | |
 | `os.resize` | `w`, `h` | |
 | `os.theme` | `id` | Changes the theme of the desktop |
@@ -77,7 +78,7 @@ timer can't send them.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.permit`, `os.deny` | `arg`: the id of the question | Answers the permission question. Only the person at this computer |
-| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
 | `os.secret` | `name`, `value` | Keeps a key for a service of the agent, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
@@ -90,3 +91,22 @@ either.
 A widget can have such an id if its app has the capability `desktop`. The part after the colon is the
 main field: `os.open:notes`, `os.theme:win95`. In code from an agent, `os.undo`, `os.redo` and `os.travel`
 are not possible as a widget. Return `cmd.send` instead, and SalmOS asks the person.
+
+## Keyboard shortcuts
+
+They are settings, so `os.setting` changes them:
+
+| `key` | `value` | |
+| :-- | :-- | :-- |
+| `shortcuts.<action>` | Such as `alt+n`, or several with spaces between them | Gives the action these keys. An empty text takes them away, and `null` brings the usual ones back |
+| `shortcuts` | `{}` | Brings all the usual keys back and removes your own shortcuts |
+
+The actions are:
+
+- those of SalmOS, such as `ask`, `switch` or `full_screen`. The state of the desktop, which `inspect_ui` reads,
+  lists them with their keys.
+- `open:<app>` opens an app, or brings it to the front.
+- `ask:<request>` gives the agent this request, as if you had typed it. Only the person at this computer can make
+  or change these, because later nobody could tell an agent's words from yours.
+
+Two actions can't have the same keys.

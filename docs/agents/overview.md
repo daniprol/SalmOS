@@ -19,8 +19,10 @@ agent sees the data and the widgets of this window, as they are now.
 - ++up++ in the empty box brings back earlier requests.
 - ++escape++ or ++ctrl+k++ closes the box. What you wrote is still there the next time.
 
-While the agent works, the box says what it does and has a **Stop** button. You can close the box and go
-on. The button in the taskbar then says *Working*. To make all agents wait, use **Pause** in [Activity](../get-started/apps.md#activity).
+While the agent works, the box says what it does, and **Stop** ends it. **Steps** opens the app
+[Agents](../get-started/apps.md#agents), which shows everything that it did so far. Its answer appears while it
+writes it. You can close the box and go on. The button in the taskbar then says *Working*. To make all agents
+wait, use **Pause** in [Activity](../get-started/apps.md#activity).
 
 ### Several at once
 
@@ -45,6 +47,17 @@ the box.
 
 The output of a shell command that you allowed is in **History**, in the list of events, as
 `os.result`.
+
+### When it asks you first
+
+Some steps need [your permission](../how-it-works/permissions.md). The question waits on a card in the box:
+
+![A question on a yellow card in the agent box: a file with one new line, and the buttons Allow for this request, Allow once and Deny](../images/question.png){ width="420" }
+
+- It opens the box, but it doesn't take the keyboard, so you can finish your sentence first.
+- ++escape++ puts it away. The button in the taskbar then says *Question* until you answer.
+- With the keyboard, ++tab++ goes from the input to the buttons. ++enter++ in the input never answers.
+- **Stop** ends the request that asks.
 
 ### The conversation
 

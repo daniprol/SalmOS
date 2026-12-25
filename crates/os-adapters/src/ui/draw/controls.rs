@@ -8,6 +8,7 @@ use os_look::widgets::Kind;
 
 use super::Painter;
 use crate::ui::icons::{app_picture, sign};
+use crate::ui::layout::key_caps::keys_on_button;
 use crate::ui::layout::preview::preview_parts;
 use crate::ui::layout::{Placed, SliderPart, Surface};
 use crate::ui::rect::Rect;
@@ -17,6 +18,9 @@ impl Painter<'_> {
         let UiNode::Button { id, label, kind, disabled, icon, active, .. } = &*placed.node else {
             return;
         };
+        if let Some(keys) = keys_on_button(&placed.node) {
+            return self.keys_button(placed, label, &keys);
+        }
         if *kind == ButtonKind::Quiet && !self.view.is_near(placed.window, id) {
             return;
         }

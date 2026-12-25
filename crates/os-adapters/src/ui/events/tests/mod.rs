@@ -1,5 +1,6 @@
 //! A person at a small desktop. The tests say what they do and look at the messages.
 
+mod answering;
 mod asking;
 mod finding;
 mod follow;
@@ -9,6 +10,7 @@ mod previews;
 mod program;
 mod scrolling;
 mod secret;
+mod shortcuts;
 mod sliding;
 mod stray;
 mod talking;
@@ -60,6 +62,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         windows,
         questions: Vec::new(),
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
+        shortcuts: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }
@@ -170,6 +173,15 @@ impl Person {
 
     fn presses_shift(&mut self, key: Key) -> Vec<Message> {
         self.does(Input::Key { key, mods: Mods { shift: true, ..Mods::default() } })
+    }
+
+    /// Such as `ctrl+shift+d`. The person holds on to Ctrl and Alt.
+    fn holds(&mut self, keys: &str) -> Vec<Message> {
+        self.does(press(&keys.parse().unwrap()).unwrap())
+    }
+
+    fn lets_go(&mut self) -> Vec<Message> {
+        self.does(Input::Mods(Mods::default()))
     }
 
     /// One letter at a time.

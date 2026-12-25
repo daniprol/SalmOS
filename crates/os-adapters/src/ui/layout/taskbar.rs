@@ -9,13 +9,14 @@ use os_look::widgets::{bar_boxes, dock_box, dock_item};
 use super::place::{Inside, Placer};
 use super::size::natural_size;
 use super::{Parts, Placed, Surface, owned};
-use crate::ui::agent_box::ASK;
+use crate::ui::agent_box::{ASK, LEAVE_FULL_SCREEN};
+use crate::ui::card::is_asked;
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{DESKTOP, ViewState};
 
-/// What opens the agent box.
-pub const ASK_KEY: &str = if cfg!(target_os = "macos") { "Cmd K" } else { "Ctrl K" };
+/// On the Ask button, while the agent waits for an answer.
+pub const QUESTION: &str = "Question";
 /// On a screen that is narrower than this, there is no clock and no key on the Ask button.
 const NARROW: i32 = 640;
 /// A window on the bar is never narrower than this. It is only a picture then.
@@ -65,11 +66,18 @@ pub fn taskbar<'a>(
         right -= 6;
     }
     let ask = ask_button(desktop, view);
-    let ask_w = px(theme.ask_w(label_of(&ask), if is_wide { key_on(&ask) } else { "" }));
+    let key = if is_wide && label_of(&ask) == "Ask" { ask_key(desktop) } else { String::new() };
+    let ask_w = px(theme.ask_w(label_of(&ask), &key));
     let ask_h = px(theme.ask_h(boxes.inner));
     right -= ask_w;
-    own(&ask, Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h), Parts::None);
+    own(&ask, Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h), Parts::Ask(key));
     right -= 8;
+    if view.full_screen {
+        let side = px(theme.bar_tool(boxes.inner));
+        right -= side;
+        let rect = Rect::new(right, inner.y + centered(inner.h, side), side, side);
+        own(&leave_button(desktop), rect, Parts::None);
+    }
 
     let children = desktop.bar.iter().flat_map(UiNode::children);
     let (windows, others): (Vec<_>, Vec<_>) = children.partition(|child| is_window_button(child));
@@ -192,11 +200,20 @@ fn label_of(node: &UiNode) -> &str {
 }
 
 pub fn is_window_button(node: &UiNode) -> bool {
-    matches!(node, UiNode::Button { id, .. } if id.starts_with("window:"))
+    window_of_button(node).is_some()
+}
+
+/// The id of the window that a button of the bar is for.
+pub fn window_of_button(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Button { id, .. } => id.strip_prefix("window:"),
+        _ => None,
+    }
 }
 
 fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
     let label = match &desktop.agent {
+        _ if is_asked(desktop) => QUESTION,
         agent if agent.paused.is_some() => "Paused",
         agent if agent.working().is_some() => "Working",
         _ => "Ask",
@@ -207,12 +224,26 @@ fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
         kind: ButtonKind::Normal,
         disabled: false,
         icon: Some(IconName::Agent),
-        tip: format!("Talk with the agent ({})", ASK_KEY.replace(' ', "+")),
+        tip: with_keys("Talk with the agent", "ask", desktop),
         active: view.agent_box.open,
     }
 }
 
-/// The Ask button shows its key while the agent has nothing to do.
-pub fn key_on(ask: &UiNode) -> &'static str {
-    if label_of(ask) == "Ask" { ASK_KEY } else { "" }
+/// Always there in full screen, so that a person finds the way back.
+fn leave_button(desktop: &Desktop) -> UiNode {
+    let tip = with_keys("Leave full screen", "full_screen", desktop);
+    UiNode::icon_button(LEAVE_FULL_SCREEN, IconName::Fit, &tip, true)
+}
+
+/// What a button does, and the keys that do the same.
+fn with_keys(words: &str, action: &str, desktop: &Desktop) -> String {
+    match desktop.shortcuts.hint(action) {
+        Some(keys) => format!("{words} ({keys})"),
+        None => words.into(),
+    }
+}
+
+/// Such as `Ctrl K`, on the Ask button while the agent has nothing to do.
+fn ask_key(desktop: &Desktop) -> String {
+    desktop.shortcuts.keys_of("ask").first().map_or(String::new(), |keys| keys.caps().join(" "))
 }

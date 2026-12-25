@@ -90,6 +90,8 @@ impl Headless {
             }
 
             "key" => self.key(rest),
+            "hold" => self.hold(rest),
+            "release" => self.release(),
             "write" => self.write(rest),
             "mouse" => self.mouse(rest),
             "mouse-click" => self.mouse_click(rest),

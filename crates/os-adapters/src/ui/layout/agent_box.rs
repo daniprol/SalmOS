@@ -3,18 +3,20 @@
 
 use std::borrow::Cow;
 
+use os_core::ui::Stage;
 use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode};
 use os_look::Theme;
 use os_look::text::shorten;
-use os_look::widgets::Stage;
+use os_look::widgets;
 
+use super::card::card_rows;
 use super::place::{Inside, Placer};
 use super::scroll::ScrollArea;
 use super::size::{Size, line_height, natural_size, text_lines};
 use super::talk::{answer_rows, talk_rows};
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
-use crate::ui::agent_box::{BoxContent, GROW, POINT, RESUME, STOP, content};
+use crate::ui::agent_box::{BoxContent, GROW, POINT, RESUME, STOP, WORK_STEPS, content};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{BOX_INPUT, DESKTOP, ViewState};
@@ -34,6 +36,8 @@ pub(super) const TOOL_W: i32 = 24;
 const MAX_INPUT_LINES: usize = 4;
 /// How much of the screen a conversation takes at most, in percent.
 const MAX_TALK: i32 = 56;
+/// The buttons and the line below it.
+const TALK_EDGE: i32 = 60;
 
 /// What is drawn on the ground of the box, below its widgets.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -42,6 +46,8 @@ pub struct BoxPart {
     pub sparks: Vec<(Rect, bool)>,
     /// Before the work that goes on.
     pub work: Option<(Rect, Stage)>,
+    /// The ground of a question, and the sign on it.
+    pub card: Option<(Rect, Rect)>,
     /// What scrolls with the conversation.
     pub talk: TalkPart,
     /// The line below the answer.
@@ -60,7 +66,7 @@ pub struct TalkPart {
     pub clip: Rect,
     /// Behind what the person said.
     pub bubbles: Vec<Rect>,
-    pub signs: Vec<(Rect, Stage)>,
+    pub signs: Vec<(Rect, widgets::Stage)>,
 }
 
 /// The rows of the box, collected from the top. The place of the box follows from their height.
@@ -103,58 +109,80 @@ pub fn agent_box<'a>(
     let content = content(desktop, view);
     let w = WIDTH.min(screen.w - 12);
     let inner = w - PAD * 2;
-    let line_h = line_height(theme, TextStyle::Normal);
     let mut rows = Rows::default();
-
     if !content.talk.is_empty() {
-        talk_rows(&mut rows, &content, area.h * MAX_TALK / 100, inner, theme, view);
+        // It gets the space that everything below it leaves.
+        let mut below = Rows::default();
+        rows_below(&mut below, &content, inner, theme, view);
+        let most = (area.h - MARGIN - PAD * 2 - below.y - TALK_EDGE).min(area.h * MAX_TALK / 100);
+        talk_rows(&mut rows, &content, most.max(0), inner, theme, view);
     } else if let Some(answer) = &content.answer {
         answer_rows(&mut rows, answer, inner, theme, view);
     }
-    if let Some(work) = &content.work {
-        let (stage, id, label) = if content.is_paused {
-            (Stage::Paused, RESUME, "Continue")
-        } else {
-            (Stage::Working(view.beat), STOP, "Stop")
-        };
-        let stop = UiNode::button(id, label, ButtonKind::Plain);
-        let Size { w: stop_w, h } = natural_size(&stop, inner, theme);
-        let text_w = inner - INDENT - stop_w - GAP;
-        let line = shorten(work, theme.body, text_w as f32);
-        rows.part.work = Some((Rect::new(0, rows.y + centered(h, 16), 16, 16), stage));
-        let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
-        rows.put(UiNode::text(line, TextStyle::Normal), text);
-        rows.put(stop, Rect::new(inner - stop_w, rows.y, stop_w, h));
-        rows.y += h + GAP;
-    }
-    if let Some((notice, button)) = content.notice {
-        let button_w = button.as_ref().map_or(0, |button| natural_size(button, inner, theme).w);
-        let h = px(theme.control_h);
-        let text = Rect::new(
-            INDENT,
-            rows.y + centered(h, line_h),
-            inner - INDENT - button_w - GAP,
-            line_h,
-        );
-        rows.spark(rows.y, h, false);
-        rows.put(UiNode::text(notice, TextStyle::Normal), text);
-        let place = Rect::new(inner - button_w, rows.y, button_w, h);
-        button.into_iter().for_each(|button| rows.put(button, place));
-        rows.y += h;
-    } else {
-        found_rows(&mut rows, &content, inner, theme);
-        ask_rows(&mut rows, &content, inner, theme, view);
-        if let Some(suggestion) = content.suggestion {
-            let size = natural_size(&suggestion, inner, theme);
-            rows.y += GAP;
-            rows.put(suggestion, Rect::new(0, rows.y, size.w.min(inner), size.h));
-            rows.y += size.h;
-        }
-    }
+    rows_below(&mut rows, &content, inner, theme, view);
 
     let h = (rows.y + PAD * 2).min(area.h - MARGIN);
     let ground = Rect::new(centered(screen.w, w), area.bottom() - MARGIN - h, w, h);
     place(rows, ground, screen, theme, view)
+}
+
+/// What the agent does now, its question, and the input.
+fn rows_below(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view: &ViewState) {
+    if let Some((stage, line)) = &content.work {
+        work_row(rows, *stage, line, inner, theme);
+    }
+    if let Some(card) = &content.card {
+        card_rows(rows, card, inner, theme);
+    }
+    if let Some((notice, button)) = &content.notice {
+        notice_row(rows, notice, button.as_ref(), inner, theme);
+        return;
+    }
+    found_rows(rows, content, inner, theme);
+    ask_rows(rows, content, inner, theme, view);
+    if let Some(suggestion) = &content.suggestion {
+        let size = natural_size(suggestion, inner, theme);
+        rows.y += GAP;
+        rows.put(suggestion.clone(), Rect::new(0, rows.y, size.w.min(inner), size.h));
+        rows.y += size.h;
+    }
+}
+
+fn work_row(rows: &mut Rows, stage: Stage, line: &str, inner: i32, theme: &Theme) {
+    let is_paused = stage == Stage::Paused;
+    let (id, label) = if is_paused { (RESUME, "Continue") } else { (STOP, "Stop") };
+    let mut buttons = vec![UiNode::button(id, label, ButtonKind::Plain)];
+    if !is_paused {
+        buttons.push(UiNode::button(WORK_STEPS, "Steps", ButtonKind::Plain));
+    }
+    let sizes = buttons.iter().map(|button| natural_size(button, inner, theme));
+    let sizes: Vec<Size> = sizes.collect();
+    let h = sizes[0].h;
+    let buttons_w: i32 = sizes.iter().map(|size| size.w).sum();
+    let line_h = line_height(theme, TextStyle::Normal);
+    let text_w = inner - INDENT - buttons_w - GAP;
+    let line = shorten(line, theme.body, text_w as f32);
+    rows.part.work = Some((Rect::new(0, rows.y + centered(h, 16), 16, 16), stage));
+    let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
+    rows.put(UiNode::text(line, TextStyle::Normal), text);
+    let mut right = inner;
+    for (button, size) in buttons.into_iter().zip(sizes) {
+        right -= size.w;
+        rows.put(button, Rect::new(right, rows.y, size.w, h));
+    }
+    rows.y += h + GAP;
+}
+
+fn notice_row(rows: &mut Rows, notice: &str, button: Option<&UiNode>, inner: i32, theme: &Theme) {
+    let button_w = button.map_or(0, |button| natural_size(button, inner, theme).w);
+    let (h, line_h) = (px(theme.control_h), line_height(theme, TextStyle::Normal));
+    let text_w = inner - INDENT - button_w - GAP;
+    rows.spark(rows.y, h, false);
+    let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
+    rows.put(UiNode::text(notice, TextStyle::Normal), text);
+    let place = Rect::new(inner - button_w, rows.y, button_w, h);
+    button.into_iter().for_each(|button| rows.put(button.clone(), place));
+    rows.y += h;
 }
 
 /// The results of the search, best first, and the row that asks the agent. They reach a little
@@ -268,6 +296,7 @@ fn place<'a>(
     part.talk.clip = moved(part.talk.clip);
     part.talk.bubbles.iter_mut().for_each(|bubble| *bubble = moved(*bubble));
     part.talk.signs.iter_mut().for_each(|(sign, _)| *sign = moved(*sign));
+    part.card = part.card.map(|(ground, sign)| (moved(ground), moved(sign)));
     part.line = part.line.map(moved);
     part.input = part.input.map(|(input, key)| (moved(input), moved(key)));
     part.scroll = part.scroll.map(|scroll| ScrollArea {
@@ -290,7 +319,9 @@ fn place<'a>(
     let mut placed = vec![own(column, ground, screen, Parts::AgentBox(part))];
     for Row { node, rect, clip, surface } in rows.widgets {
         let (rect, clip) = (moved(rect), clip.map_or(screen, moved).intersect(screen));
-        if let UiNode::Input { value, rows, .. } = &node {
+        if let UiNode::Input { id, value, rows, .. } = &node
+            && id == BOX_INPUT
+        {
             let caret = view.is_asking().then_some(view.caret);
             let look = Lettering::in_box(theme, TextStyle::Normal);
             let area = if *rows > 1 {

@@ -6,8 +6,8 @@ programs behave as you know them: `git` and `ls` have colors, a build shows its 
 
 ![A terminal with colored output of git, and Python asking for a password](../images/terminal.png)
 
-While a program runs, it gets your keys, also ++ctrl+c++ and ++escape++. ++ctrl+k++, ++f6++, ++ctrl+tab++
-and ++f10++ still belong to SalmOS. All other keys are in [Keys and mouse](keys.md#in-the-terminal).
+While a program runs, it gets your keys, also ++ctrl+c++, ++escape++, and ++f1++ to ++f10++. ++ctrl+k++, ++ctrl+tab++,
+++f11++ and other [shortcuts](keys.md#shortcuts) that programs rarely use still belong to SalmOS. All other keys are in [Keys and mouse](keys.md#in-the-terminal).
 
 What you type into a running program goes to that program and nowhere else. It is not in the history, not
 in the list of events, and no agent sees it. So a password is safe, unless the program itself writes it on
@@ -68,5 +68,5 @@ A normal `|` stays what it is in every shell, and so does everything between quo
   the next command. Write them on one line: `export A=1; ./run.sh`.
 - Use `cd` inside the workspace only.
 - Commands that you typed have no time limit. Those of an agent or a guest stop after 30 seconds.
-- The mouse does not work inside programs, and neither do ++f1++ to ++f12++ or keys with ++alt++.
+- The mouse does not work inside programs.
 - Undo does not take back what your commands did. It does for [commands of the agent](../how-it-works/history.md#files-that-a-command-changed).

@@ -1,20 +1,77 @@
 # Keys and mouse
 
-On a Mac, use ++cmd++ instead of ++ctrl++. For the next window, use ++f6++ there.
+++f1++ shows all keys on the screen. On a Mac, use ++cmd++ instead of ++ctrl++, and ++option++ instead of
+++alt++.
 
-## Everywhere
+## Shortcuts
+
+These work everywhere, and you can [change all of them](#change-the-shortcuts).
+
+| What it does | Keys |
+| :-- | :-- |
+| Switch windows | ++alt+tab++, ++ctrl+tab++, ++f6++ |
+| Switch windows, backwards | ++alt+shift+tab++, ++ctrl+shift+tab++ |
+| Window to the left half | ++alt+left++ |
+| Window to the right half | ++alt+right++ |
+| Fill the desktop, or go back | ++alt+up++ |
+| Minimize the window | ++alt+down++ |
+| Close the window | ++ctrl+w++ |
+| Show the desktop, or go back | ++ctrl+shift+d++ |
+| Full screen, or go back | ++f11++ |
+| Ask the agent, or find something | ++ctrl+k++ |
+| Stop the agent | ++ctrl+shift+x++ |
+| Open the SalmOS menu | ++f10++ |
+| Open App drawer | ++ctrl+shift+a++ |
+| Open Files | ++ctrl+shift+f++ |
+| Open Terminal | ++ctrl+shift+t++ |
+| Open History | ++ctrl+shift+h++ |
+| Open Settings | ++ctrl+comma++ |
+| Show all shortcuts | ++f1++ |
+| Undo the last change, in any app | ++ctrl+z++ |
+| Redo | ++ctrl+shift+z++, ++ctrl+y++ |
+
+**Switching windows:** hold ++alt++ or ++ctrl++ and press ++tab++ until the right window is chosen. Then let go.
+The arrows and the mouse choose too, and ++escape++ stops. ++f6++ goes to the next window at once.
+
+**Full screen** hides the desktop around SalmOS. ++f11++ always leads back, also while a program runs or a
+question is open, and so does the button next to **Ask**.
+
+!!! note "Keys that SalmOS does not get"
+    The desktop around SalmOS comes first. GNOME, KDE and Windows use ++alt+tab++ and the Windows key
+    themselves, also in full screen. Use ++ctrl+tab++ there: it does the same.
+
+These have one meaning and stay as they are:
 
 | Keys | What they do |
 | :-- | :-- |
-| ++ctrl+k++ | Open or close the [agent box](../agents/overview.md#ask), where you also [find things](finding.md) |
 | ++tab++ | Accept the suggestion of the front window. Without one: go to the next widget |
 | ++shift+tab++ | Go to the widget before |
 | ++escape++ | Dismiss the suggestion, close the menu, cancel a dialog, or leave the widget |
-| ++ctrl+z++ | Undo the last change, in any app |
-| ++ctrl+shift+z++ or ++ctrl+y++ | Redo |
-| ++ctrl+w++ | Close the front window |
-| ++f6++ or ++ctrl+tab++ | Next window |
-| ++f10++ | Open the SalmOS menu. Then use the arrows, ++enter++ and ++escape++ |
+
+## Change the shortcuts
+
+Open **Settings**, **Shortcuts**, or choose **Keyboard shortcuts** in the SalmOS menu.
+
+![The page Shortcuts in Settings. One row waits for new keys](../images/shortcuts.png)
+
+- Click on the keys of a row and press the new ones. ++backspace++ leaves the row without keys, ++escape++
+  changes nothing.
+- When something else has these keys, the page says what. **Use it here** takes them away from there.
+- **Reset** gives a row its usual keys again, and **Reset all** does it for everything.
+
+You can also add shortcuts of your own:
+
+- **Any app**, also one from your [app drawer](../apps/drawer.md): choose it below **Apps**.
+- **A request to the agent**, such as `tidy up my windows`: write it below **Agent**. The keys then do the same as
+  typing it in the [agent box](../agents/overview.md#ask): it is about the window in front, it shows in the box, and the
+  agent asks you the same questions.
+
+A shortcut needs ++ctrl++, ++alt++ or the Windows key, or it is one of the keys ++f1++ to ++f12++. The keys for
+writing text, such as ++ctrl+c++, can't be used, and neither can ++ctrl+alt++ with a letter, because many
+keyboards type characters such as `@` with it.
+
+Only you can change shortcuts. The agent may propose one for an action or an app when you ask for it, and
+then a question shows you the keys. It can never propose a saved request.
 
 ## In the agent box
 
@@ -66,8 +123,8 @@ Type as soon as the window is in front. You don't have to click anywhere.
 
 While a program runs, all of these go to the program, and more, such as ++ctrl+d++, ++ctrl+z++ and ++tab++. Only
 ++ctrl+v++, ++ctrl+shift+c++, and ++ctrl+c++ with a selection still copy and paste, and ++page-up++ reads what is above
-when there is more than fits in the window. ++ctrl+k++, ++f6++, ++ctrl+tab++ and ++f10++ always belong
-to SalmOS. More about it: [Use the terminal](terminal.md).
+when there is more than fits in the window. These shortcuts still belong to SalmOS: ++ctrl+k++, ++f11++, and those
+with ++alt++, with ++ctrl+shift++ or with ++ctrl+tab++. More about it: [Use the terminal](terminal.md).
 
 Drag with the mouse to select, and double click to select a word or a path. On a Mac, ++ctrl+c++ and
 ++ctrl+l++ work as well as ++cmd+c++ and ++cmd+l++.
@@ -85,6 +142,8 @@ Drag with the mouse to select, and double click to select a word or a path. On a
 
 ## The permission question
 
-++escape++ and ++enter++ mean **Deny**. Use ++tab++ or the arrows to move to **Allow once**, or to the third
-button if there is one: it allows the same thing again without a question. A question
-ignores you for the first 0.4 seconds, so that you can't answer one that you had no time to read.
+A question of the agent waits in the agent box. ++tab++ goes from the input to its buttons, and ++enter++
+presses the one that you are on. The question of an app covers the desktop: there ++escape++ and ++enter++
+mean **Deny**. Use ++tab++ or the arrows to move to **Allow once**, or to the third button if there is one:
+it allows the same thing again without a question. A question ignores you for the first 0.4 seconds, so that
+you can't answer one that you had no time to read.

@@ -9,7 +9,7 @@ use super::{Controller, Mods, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit, hover, quiet_at};
 use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
-use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
+use crate::ui::view_state::{BOX_INPUT, Caret, DESKTOP, WidgetKey};
 
 const DOUBLE_CLICK_MS: u64 = 400;
 /// The mouse has to move this far before a click becomes a drag.
@@ -70,6 +70,13 @@ impl Controller {
                 Some(Hit::ScrollBar { key, part }) => self.press_scroll_bar(key, part, scene),
                 _ => {}
             }
+            return Vec::new();
+        }
+        self.view.recording = None;
+        if self.view.switcher.is_some() {
+            return self.press_in_switcher(&hit);
+        }
+        if std::mem::take(&mut self.view.shows_shortcuts) {
             return Vec::new();
         }
         let is_in_box = scene.layout.agent_box.first().is_some_and(|it| it.rect.contains(x, y));
@@ -134,6 +141,8 @@ impl Controller {
                 };
                 return Some(message(scene.desktop, &key, interaction));
             }
+            // What a question is about can be read and scrolled.
+            Hit::Input { key, .. } if key.window == DESKTOP && key.widget != BOX_INPUT => {}
             Hit::Input { key, position } => {
                 self.press_in_text(key, position, is_double, mods, scene);
             }
@@ -153,7 +162,7 @@ impl Controller {
             Hit::Window { window } => {
                 self.view.focus.take_if(|focus| focus.window != window);
             }
-            Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Blocked => {}
+            Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Tile(_) | Hit::Blocked => {}
         }
         None
     }
@@ -305,6 +314,9 @@ impl Controller {
 
     fn hover(&mut self, scene: Scene) {
         let hit = hit(scene.layout, self.mouse.0, self.mouse.1);
+        if let (Some(Hit::Tile(index)), Some(switcher)) = (&hit, &mut self.view.switcher) {
+            switcher.chosen = *index;
+        }
         hover(&mut self.view, scene.layout, hit.as_ref());
         self.view.near = quiet_at(scene.layout, self.mouse.0, self.mouse.1);
         let Some(open) = &self.view.open else { return };

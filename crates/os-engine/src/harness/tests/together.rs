@@ -85,10 +85,13 @@ fn two_agents_work_at_once_and_keep_their_own_steps() {
 
 #[test]
 fn what_the_person_allows_one_agent_is_not_allowed_for_another() {
-    let (mut desk, _) = busy_desk(vec![
-        ("first", vec![vec![write("a.txt", "1")], vec![write("a.txt", "2")], vec![reply("Done.")]]),
-        ("second", vec![vec![write("a.txt", "3")], vec![reply("Done.")]]),
-    ]);
+    let first = vec![
+        vec![write("a.txt", "1")],
+        vec![write("a.txt", "2"), shell("echo a")],
+        vec![reply("Done.")],
+    ];
+    let second = vec![vec![write("a.txt", "3")], vec![reply("Done.")]];
+    let (mut desk, _) = busy_desk(vec![("first", first), ("second", second)]);
     desk.write("a.txt", "0");
     desk.ask("pad", "first");
     desk.wait();
@@ -97,7 +100,9 @@ fn what_the_person_allows_one_agent_is_not_allowed_for_another() {
     assert_eq!(desk.read("a.txt").unwrap(), "2");
     desk.ask("one", "second");
     desk.wait();
-    assert_eq!(desk.asked().len(), 1, "the yes was for the other request");
+    assert!(desk.run_for("first").outcome.is_open(), "its yes still counts for itself");
+    let second = desk.run_for("second").id;
+    assert!(desk.asked().iter().any(|(run, action)| *run == second && action.contains("a.txt")));
     assert_eq!(desk.read("a.txt").unwrap(), "2");
 }
 

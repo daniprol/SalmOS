@@ -6,7 +6,7 @@ Every window here is live. Press Ctrl+K, write this, and watch:
 
 That needs an agent. Choose one in Settings, on the page Agent. Or try the small demo, which needs no key:
 
-    cargo run --release -- --brain demo
+    PROGRAM --brain demo
 
 Ctrl+Z undoes anything, also what an agent did.
 

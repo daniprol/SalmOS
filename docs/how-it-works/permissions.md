@@ -49,7 +49,11 @@ question. **Allow once** counts for exactly the texts that you see, and **Allow 
 everything else that the agent writes to these files until it is done. If a file changes while the
 question is open, for example because you edit it, SalmOS asks again with the new comparison.
 
-![The question before the agent overwrites two files, with the changes in both](../images/review.png){ width="600" }
+![The question before the agent overwrites a file, with the new line](../images/question.png){ width="420" }
+
+Questions about a request to the agent wait in the [agent box](../agents/overview.md#when-it-asks-you-first), and you
+can go on with your work. The question of an app covers the desktop, because you just did something in
+that app.
 
 Code from an agent also asks before it closes another window or moves through your history. A widget with an
 `os.` id has the same limits as a command, so a button called *Save* can't be an undo.
