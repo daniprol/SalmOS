@@ -23,9 +23,15 @@ one JSON object:
 | :-- | :-- |
 | `{"id":1,"tier":"architect","request":{...}}` | `{"id":1,"tools":[...]}`, with an empty list when the task is done. Or `{"id":1,"error":"..."}` to give up |
 | `{"id":2,"tier":"bouncer","event":{...},"state":{...}}` | `{"id":2,"decision":"IGNORE"}`, or a suggestion |
+| `{"id":2,"error":"..."}` | The answer again. This one could not be read, and the text says why |
 | `{"output":"..."}` | None. This is what a command printed |
 
-A line on stdin with an `id` is an answer. Every other line is a command.
+A line on stdin that starts with `{` is an answer. It can go on over the next lines. Every other line is a
+command.
+
+A model knows nothing about SalmOS at first. The command `instructions` prints what it has to know: how
+to work, the tools, the widgets, and the format of the answers. Give this text to your model as its
+system prompt.
 
 ## A real exchange
 
@@ -118,7 +124,7 @@ for line in salmos.stdout:
     elif message.get("tier") == "bouncer":
         send(json.dumps({"id": message["id"], "decision": "IGNORE"}))
     else:
-        print(message["output"])
+        print(message.get("output") or message["error"])
 ```
 
 ## Suggestions
@@ -133,6 +139,8 @@ An answer to a `bouncer` question is one of these:
 
 `msg_type` is one of the window's messages, or `os.ask` with `{"prompt": "..."}`. A suggestion appears as
 the button `os.accept_ghost`, so `click todo os.accept_ghost` accepts it.
+
+After an answer that can't be read, such as one without a `label`, SalmOS says why and waits for another.
 
 SalmOS asks these questions about what you, your guests and your program do in an app, but not about
 what the agent does. The command that caused the question ends after your answer. While the text of an

@@ -99,6 +99,8 @@ pub struct Runtime {
     /// The windows whose question got a no. They can't ask again until the person uses them.
     pub(crate) refused: BTreeSet<String>,
     pub(crate) harness: Harness,
+    /// The steps that have a command on a background thread, once for each command.
+    pub(crate) running: Vec<u64>,
     /// The results of the commands that agents asked for, by ticket.
     pub(crate) results: VecDeque<(u64, ToolResult)>,
 
@@ -130,6 +132,7 @@ impl Runtime {
             questions: VecDeque::new(),
             refused: BTreeSet::new(),
             harness: Harness::new(config.brain, config.ambient),
+            running: Vec::new(),
             results: VecDeque::new(),
             version: 1,
             observed_version: 0,
@@ -296,6 +299,11 @@ impl Runtime {
             self.submit(request, &capabilities);
         }
         Ok(())
+    }
+
+    /// Whether something that followed from this event still runs or waits for a person.
+    pub(crate) fn is_open(&self, seq: u64) -> bool {
+        self.running.contains(&seq) || self.questions.iter().any(|it| it.request.belongs_to(seq))
     }
 
     /// Puts a message on the event bus.

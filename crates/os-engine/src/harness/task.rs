@@ -49,6 +49,8 @@ enum Wait {
         ticket: u64,
         step: JournalStep,
     },
+    /// Everything that follows from the message of this step.
+    Followed(JournalStep),
 }
 
 impl Runtime {
@@ -105,6 +107,12 @@ impl Runtime {
                 let Some((_, result)) = results.into_iter().find(|(id, _)| *id == ticket) else {
                     return false;
                 };
+                self.finish_step(step, result);
+            }
+            Wait::Followed(step) => {
+                let step = step.clone();
+                let Some(result) = self.followed_result() else { return false };
+                let result = result.map_or_else(ToolResult::error, ToolResult::ok);
                 self.finish_step(step, result);
             }
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(),
@@ -189,11 +197,14 @@ impl Runtime {
         match self.run_tool(&window_id, &step.call) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
             Err(problem) => self.finish_step(step, ToolResult::error(problem)),
-            Ok(Ran::Later(ticket)) => {
-                if let Some(task) = self.harness.tasks.front_mut() {
-                    task.waiting_for = Wait::Result { ticket, step };
-                }
-            }
+            Ok(Ran::Later(ticket)) => self.wait_for(Wait::Result { ticket, step }),
+            Ok(Ran::Followed) => self.wait_for(Wait::Followed(step)),
+        }
+    }
+
+    fn wait_for(&mut self, result: Wait) {
+        if let Some(task) = self.harness.tasks.front_mut() {
+            task.waiting_for = result;
         }
     }
 
@@ -246,8 +257,20 @@ impl Runtime {
     /// that is running already ends on its own, and nobody hears about it.
     pub(crate) fn cancel_tasks(&mut self, window_id: &str) {
         let running = self.harness.tasks.pop_front_if(|task| task.prompt.window_id == window_id);
-        if let Some(Task { waiting_for: Wait::Result { ticket, step }, .. }) = running {
-            self.questions.retain(|question| question.request.ticket != Some(ticket));
+        let stopped = match running.map(|task| task.waiting_for) {
+            Some(Wait::Result { ticket, step }) => {
+                self.questions.retain(|question| question.request.ticket != Some(ticket));
+                Some(step)
+            }
+            Some(Wait::Followed(step)) => {
+                if let Some(followed) = self.harness.followed.take() {
+                    self.questions.retain(|it| !it.request.belongs_to(followed.seq));
+                }
+                Some(step)
+            }
+            _ => None,
+        };
+        if let Some(step) = stopped {
             self.finish_step(step, ToolResult::error("the person stopped the agent"));
         }
         self.harness.tasks.retain(|task| task.prompt.window_id != window_id);

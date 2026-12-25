@@ -8,6 +8,7 @@
 //! {"id":2,"tier":"architect","request":{}}        ──►
 //!                      ◄── {"id":2,"tools":[{"tool":"inspect_ui"}]}   an empty list ends the task
 //!                          {"id":2,"error":"I give up"}
+//! {"id":2,"error":"this is not JSON"}             ──►   only after an answer that is no use
 //! ```
 
 use std::io::Write;
@@ -47,9 +48,21 @@ struct ArchitectQuestion<'a> {
     request: &'a AgentRequest,
 }
 
-/// Whether a line of input answers a question: a JSON object with an `id`.
+/// Says why an answer can't be used. The question stays open.
+#[derive(Serialize)]
+struct Correction {
+    id: u64,
+    error: String,
+}
+
+/// Whether a line of input is an answer or the start of one. No command looks like that.
 pub fn is_answer(line: &str) -> bool {
-    serde_json::from_str::<Value>(line).is_ok_and(|value| value.get("id").is_some())
+    line.trim_start().starts_with('{')
+}
+
+/// Whether the rest of this answer is still to come. Models like to write JSON over many lines.
+pub fn is_unfinished(answer: &str) -> bool {
+    serde_json::from_str::<Value>(answer).is_err_and(|error| error.is_eof())
 }
 
 impl StdioBrain {
@@ -69,17 +82,23 @@ impl StdioBrain {
     }
 
     /// Writes one line in one go, so that it never mixes with other output.
-    fn ask(&mut self, question: &impl Serialize) -> Result<(), OsError> {
-        let mut line = serde_json::to_string(question)?;
+    fn write(&mut self, message: &impl Serialize) -> Result<(), OsError> {
+        let mut line = serde_json::to_string(message)?;
         line.push('\n');
         self.questions
             .write_all(line.as_bytes())
             .and_then(|()| self.questions.flush())
-            .map_err(|error| OsError::Brain(format!("can't write the question: {error}")))
+            .map_err(|error| OsError::Brain(format!("can't write to the model: {error}")))
     }
 
-    /// Waits for the answer with this id. Skips late answers to earlier questions.
-    fn wait_for(&self, id: u64, timeout: Duration) -> Result<Value, OsError> {
+    /// Waits for an answer that `read` understands. After any other, the model hears what is
+    /// wrong and can answer again.
+    fn wait_for<T>(
+        &mut self,
+        id: u64,
+        timeout: Duration,
+        read: fn(&Value) -> Result<T, String>,
+    ) -> Result<T, OsError> {
         let deadline = Instant::now() + timeout;
         loop {
             let time_left = deadline.saturating_duration_since(Instant::now());
@@ -93,10 +112,18 @@ impl StdioBrain {
                     }
                 })
             })?;
-            match serde_json::from_str::<Value>(&line) {
-                Ok(answer) if answer["id"] == id => return Ok(answer),
-                _ => {}
-            }
+            let answer = serde_json::from_str::<Value>(&line);
+            let problem = match &answer {
+                Err(error) => format!("this is not JSON: {error}"),
+                // A late answer to an earlier question.
+                Ok(answer) if answer["id"].as_u64().is_some_and(|other| other < id) => continue,
+                Ok(answer) if answer["id"] != id => format!("the `id` must be {id}"),
+                Ok(answer) => match read(answer) {
+                    Ok(result) => return Ok(result),
+                    Err(problem) => problem,
+                },
+            };
+            self.write(&Correction { id, error: format!("{problem}. Send the answer again") })?;
         }
     }
 
@@ -106,8 +133,10 @@ impl StdioBrain {
         state: &Value,
     ) -> Result<BouncerDecision, OsError> {
         let id = self.next_id();
-        self.ask(&BouncerQuestion { id, tier: "bouncer", event, state })?;
-        Ok(serde_json::from_value(self.wait_for(id, self.bouncer_timeout)?)?)
+        self.write(&BouncerQuestion { id, tier: "bouncer", event, state })?;
+        self.wait_for(id, self.bouncer_timeout, |answer| {
+            serde_json::from_value(answer.clone()).map_err(|error| error.to_string())
+        })
     }
 }
 
@@ -118,31 +147,26 @@ impl Brain for StdioBrain {
 
     fn reason(&mut self, request: &AgentRequest) -> Result<Vec<ToolCall>, OsError> {
         let id = self.next_id();
-        self.ask(&ArchitectQuestion { id, tier: "architect", request })?;
-        read_tools(id, &self.wait_for(id, self.architect_timeout)?)
+        self.write(&ArchitectQuestion { id, tier: "architect", request })?;
+        self.wait_for(id, self.architect_timeout, |answer| match answer.get("error") {
+            Some(Value::String(reason)) => Ok(Err(OsError::Brain(reason.clone()))),
+            Some(reason) => Ok(Err(OsError::Brain(reason.to_string()))),
+            None => read_tools(answer).map(Ok),
+        })?
     }
 }
 
 /// Reads the tool calls of an architect answer. The errors say what to correct.
-fn read_tools(id: u64, answer: &Value) -> Result<Vec<ToolCall>, OsError> {
-    if let Some(error) = answer.get("error") {
-        let text = error.as_str().map_or_else(|| error.to_string(), str::to_string);
-        return Err(OsError::Brain(text));
-    }
+fn read_tools(answer: &Value) -> Result<Vec<ToolCall>, String> {
     let Some(tools) = answer["tools"].as_array() else {
-        return Err(OsError::Brain(format!(
-            "answer {id} needs `tools`, a list that is empty when the task is done, or `error`"
-        )));
+        return Err(
+            "it needs `tools`, a list that is empty when the task is done, or `error`".into()
+        );
     };
-    tools
-        .iter()
-        .enumerate()
-        .map(|(index, tool)| {
-            serde_json::from_value(tool.clone()).map_err(|error| {
-                OsError::Brain(format!("answer {id}, tool call {}: {error}", index + 1))
-            })
-        })
-        .collect()
+    let read = |(number, tool): (usize, &Value)| {
+        serde_json::from_value(tool.clone()).map_err(|error| format!("tool call {number}: {error}"))
+    };
+    (1..).zip(tools).map(read).collect()
 }
 
 #[cfg(test)]

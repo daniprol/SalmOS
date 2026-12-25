@@ -51,6 +51,7 @@ A button that is not on the screen, or that is disabled, can't be clicked.
 | :-- | :-- |
 | `ask <window> <request>` | Write into the magic bar. `desktop` is about all windows |
 | `patch <window> <file.lua>` | [Change a running app](../apps/patches.md) with Lua code |
+| `instructions` | What a model has to know to [answer for `--brain stdio`](../agents/programs.md#as-the-model) |
 | `permit`, `deny` | Answer the question on the screen |
 
 ## Time

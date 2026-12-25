@@ -49,5 +49,6 @@
 | Flag | |
 | :-- | :-- |
 | `--headless` | Read [commands](headless.md) from stdin and print the desktop as text |
+| `--film <FOLDER>` | Save a picture each time the screen changes. Its name is the time in milliseconds |
 | `--run <COMMAND>` | Run this command. Can be repeated. The program ends after the last one |
 | `--allow-permit` | With `--brain stdio`: the commands count as yours, so they can also [answer questions](../agents/programs.md#who-the-program-is) |
