@@ -125,6 +125,7 @@ impl Runtime {
             input: None,
             background: true,
             scheduled: Some(id),
+            with_copied: false,
         };
         self.ask_agent(prompt, false)
     }

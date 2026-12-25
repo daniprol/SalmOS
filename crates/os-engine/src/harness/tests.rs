@@ -15,6 +15,7 @@ use super::MockBrain;
 use super::brains::Seen;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
+mod clipboard;
 mod pause;
 mod review;
 mod scheduled;

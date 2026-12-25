@@ -213,6 +213,7 @@ mod tests {
             target: None,
             small_model: false,
             input: None,
+            copied: None,
             state: json!({}),
             ui_tree: json!({}),
             messages: vec![],

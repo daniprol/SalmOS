@@ -75,7 +75,7 @@ timer can't send them.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.permit`, `os.deny` | `arg`: the id of the question | Answers the permission question. Only the person at this computer |
-| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions`. Only the person at this computer |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer |
 | `os.secret` | `name`, `value` | Keeps a key for a service of the agent, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 

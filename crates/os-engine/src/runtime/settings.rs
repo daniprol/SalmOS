@@ -28,6 +28,9 @@ impl Runtime {
         let value = message.payload.get("value").or_else(|| message.payload.get("checked"));
         let value = value.ok_or_else(|| OsError::Invalid("the message needs `value`".into()))?;
         self.settings = with_setting(&self.settings, key, value)?;
+        if !self.settings.clipboard {
+            self.copied = None;
+        }
         self.store.set_value(SETTINGS, &json!(self.settings))?;
         // Also when nothing is different, because the person wants to try again.
         if key.starts_with("agent") {

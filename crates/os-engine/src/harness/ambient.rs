@@ -13,12 +13,12 @@ use super::cut;
 use crate::desktop::Hint;
 use crate::history::{TYPING_PAUSE_MS, is_typing};
 use crate::jobs::JobResult;
-use crate::runtime::Runtime;
+use crate::runtime::{COPIED, Runtime};
 
 const MAX_LABEL: usize = 40;
 
 impl Runtime {
-    /// Remembers what a person just did in an app. Only the latest counts, so ten quick clicks
+    /// Remembers what a person just did in an app, or that they copied something. Only the latest counts, so ten quick clicks
     /// are one question to the model.
     pub(crate) fn notice(&mut self, event: &EventRecord) {
         let app = self.windows.get(&event.message.window_id).map(|window| &window.app);
@@ -27,7 +27,8 @@ impl Runtime {
         if self.harness.brain.is_none()
             || !self.harness.ambient
             || !self.settings.suggestions
-            || matches!(event.message.actor, Actor::Agent(_) | Actor::System)
+            || matches!(event.message.actor, Actor::Agent(_))
+            || (event.message.actor == Actor::System && event.message.msg_type != COPIED)
             || app.is_none_or(|app| is_system(app.capabilities()))
         {
             return;
@@ -55,7 +56,11 @@ impl Runtime {
         let (Some(brain), Ok(look)) = (brain, self.look_at(&event.message.window_id)) else {
             return;
         };
-        let state = json!({ "model": look.state, "messages": look.messages });
+        let mut state = json!({ "model": look.state, "messages": look.messages });
+        if event.message.msg_type == COPIED {
+            let Some(copied) = self.copied_text() else { return };
+            state["copied"] = json!(copied);
+        }
         let window_id = event.message.window_id.clone();
         self.jobs.spawn(
             move || brain.call(|brain| (brain.classify_event(&event, &state), brain.take_usage())),

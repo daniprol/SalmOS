@@ -150,6 +150,7 @@ impl Runtime {
 
     fn carry_out(&mut self, message: &Message) -> Result<(), OsError> {
         let id = &message.window_id;
+        let is_guest = matches!(message.actor, Actor::Remote(_));
         match message.msg_type.as_str() {
             "os.open" => self.open(message)?,
             "os.close" => self.close(id, &message.actor)?,
@@ -193,6 +194,10 @@ impl Runtime {
                 // The person saw only the label, so the message gets an agent's rights.
                 let agent = Actor::Agent(HINT_NAME.into());
                 let accepted = Message::new(agent, id, hint.msg_type, hint.payload);
+                // The next message doesn't say who accepted, and a guest must not get this.
+                if is_guest {
+                    self.copied = None;
+                }
                 self.enqueue(accepted, Origin::Action);
             }
             "os.dismiss_ghost" => self.windows.find_mut(id)?.hint = None,
@@ -208,6 +213,7 @@ impl Runtime {
                     input: None,
                     background: false,
                     scheduled: None,
+                    with_copied: !is_guest,
                 };
                 self.ask_agent(prompt, false)?;
             }
@@ -222,6 +228,7 @@ impl Runtime {
                     input: Some(error),
                     background: false,
                     scheduled: None,
+                    with_copied: !is_guest,
                 };
                 self.ask_agent(prompt, false)?;
             }

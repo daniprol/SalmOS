@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
 
 use os_adapters::net::People;
 use os_adapters::ui::Themes;
-use os_adapters::window::{DesktopWindow, News, UiEvent, WindowOptions};
+use os_adapters::window::{Clipboard, DesktopWindow, News, UiEvent, WindowOptions};
 use os_core::{Message, OsError};
 use os_engine::lua::wall_clock;
 use os_engine::runtime::Runtime;
@@ -28,7 +29,17 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let files_changed = Arc::new(AtomicBool::new(false));
     start::watch_files(options, files_changed.clone(), window.waker());
     let (size, all) = (start::DESKTOP_SIZE, themes.clone());
-    let mut computer = Computer { runtime, themes: all, size, sharing, shown: None, files_changed };
+    let (clipboard, copied) = (window.clipboard(), None);
+    let mut computer = Computer {
+        runtime,
+        themes: all,
+        size,
+        clipboard,
+        copied,
+        sharing,
+        shown: None,
+        files_changed,
+    };
     computer.runtime.on_wake(window.waker());
     if let Some(sharing) = &computer.sharing {
         println!("{}", sharing.invitation());
@@ -53,6 +64,9 @@ struct Computer {
     themes: Themes,
     /// Of the window, in logical pixels.
     size: (i32, i32),
+    clipboard: Clipboard,
+    /// What is copied in any program. `None` while the person doesn't want us to look.
+    copied: Option<Receiver<String>>,
     sharing: Option<Sharing>,
     /// The version of the desktop that is on the screen, and the remote people there.
     shown: Option<(u64, People)>,
@@ -74,6 +88,7 @@ impl Computer {
                 self.runtime.tick();
             }
         }
+        self.look_at_clipboard()?;
         start::fit_to_screen(&mut self.runtime, &self.themes, self.size);
         if let Some(sharing) = &mut self.sharing {
             sharing.news().iter().for_each(|line| println!("{line}"));
@@ -93,6 +108,20 @@ impl Computer {
             show_people(&mut desktop, sharing.people());
         }
         Ok(News { desktop: Some(desktop), found })
+    }
+
+    /// Follows the setting, and tells the OS what the person copied.
+    fn look_at_clipboard(&mut self) -> Result<(), OsError> {
+        match (self.runtime.watches_clipboard(), &self.copied) {
+            (true, None) => self.copied = Some(self.clipboard.watch()),
+            (false, Some(_)) => {
+                self.clipboard.rest();
+                self.copied = None;
+            }
+            _ => {}
+        }
+        let latest = self.copied.as_ref().and_then(|copied| copied.try_iter().last());
+        latest.map_or(Ok(()), |text| self.runtime.copied(&text))
     }
 
     /// A message that makes no sense at this moment, such as an undo with an empty history, does

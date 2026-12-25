@@ -156,7 +156,7 @@ impl Runtime {
         let brain = self.harness.brain.clone();
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         let Some(task) = self.harness.tasks.front_mut() else { return Ok(()) };
-        let AgentPrompt { window_id, prompt, target, input, background, scheduled } =
+        let AgentPrompt { window_id, prompt, target, input, background, scheduled, with_copied } =
             task.prompt.clone();
         if task.turns == 0 {
             task.history = self.harness.threads.get(&window_id).cloned().unwrap_or_default();
@@ -178,6 +178,7 @@ impl Runtime {
             background: scheduled.is_some(),
             target,
             small_model: background && self.must_save(),
+            copied: self.copied_text().filter(|_| with_copied).map(String::from),
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,

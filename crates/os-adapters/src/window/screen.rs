@@ -13,7 +13,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Window, WindowId};
 
-use super::{News, UiEvent, WindowOptions, input, pixels, screen_error};
+use super::{Clipboard, News, UiEvent, WindowOptions, input, pixels, screen_error};
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
 
@@ -28,6 +28,7 @@ pub struct Screen<F> {
     /// The latest desktop from `step`.
     desktop: Desktop,
     controller: Controller,
+    clipboard: Clipboard,
     modifiers: ModifiersState,
     /// The part of a logical pixel that the wheel did not turn yet.
     wheel_rest: f64,
@@ -58,13 +59,14 @@ impl Shown {
 }
 
 impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
-    pub fn new(options: WindowOptions, themes: Themes, step: F) -> Self {
+    pub fn new(options: WindowOptions, themes: Themes, clipboard: Clipboard, step: F) -> Self {
         Screen {
             options,
             themes,
             step,
             desktop: Desktop::default(),
             controller: Controller::default(),
+            clipboard,
             modifiers: ModifiersState::empty(),
             wheel_rest: 0.0,
             opened_at: Instant::now(),
@@ -175,7 +177,9 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let desktop = self.controller.follow(&self.desktop, now_ms);
         let theme = self.themes.find(&desktop.theme);
         let layout = layout_desktop(&desktop, theme, &self.controller.view, w, h);
-        let messages = self.controller.handle(input, &desktop, &layout, now_ms);
+        let messages = self.clipboard.around(&input.clone(), &mut self.controller, |controller| {
+            controller.handle(input, &desktop, &layout, now_ms)
+        });
         if let Some((x, y)) = mouse {
             shown.window.set_cursor(cursor_for(hit(&layout, x, y)));
         }

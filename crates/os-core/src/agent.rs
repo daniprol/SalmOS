@@ -43,6 +43,9 @@ pub struct AgentRequest {
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// What the person copied last, in any program. Only when they allowed the agent to see it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied: Option<String>,
     /// Let the small model do it, because the budget is almost used up.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub small_model: bool,

@@ -47,8 +47,8 @@ The usual keys work: arrows, ++home++ and ++end++, with ++shift++ to select and 
 over words. ++ctrl+a++ selects everything, and ++ctrl+c++, ++ctrl+x++ and ++ctrl+v++ copy, cut and
 paste.
 
-!!! note
-    Copy and paste work only inside SalmOS for now, not between SalmOS and your other programs.
+Copy and paste also work between SalmOS and your other programs. The agent sees what you copy
+[only if you want it](models.md#the-clipboard).
 
 ## In the terminal
 
