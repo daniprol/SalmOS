@@ -48,6 +48,17 @@ fn agent_app(capabilities: &str, body: &str) -> String {
 }
 
 #[test]
+fn the_window_that_travels_stays_in_front() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.open("two");
+    desk.person("one", "os.close", json!({}));
+    desk.person("two", "os.travel", json!({ "position": 0 }));
+    let desktop = desk.os.desktop();
+    assert_eq!((desktop.windows.len(), desktop.focused.as_deref()), (2, Some("two")));
+}
+
+#[test]
 fn undo_redo_and_travel_move_an_app_through_time() {
     let mut desk = TestDesk::new();
     desk.open("one");
