@@ -11,11 +11,13 @@ Examples:
   salmos --brain demo                       Try the agent without a language model
   salmos --brain http                       Use Claude, or your own model (see below)
   salmos --server 0.0.0.0:7070              Share the desktop. Prints two links
+  salmos --server quic://0.0.0.0:7070       The same, encrypted
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
   salmos --headless --run 'open notes' --run tree
 
-Sharing is not encrypted. Use it only in a network that you trust, or through an SSH tunnel.
+Without quic:// sharing is not encrypted. Then use it only in a network that you trust, or through
+an SSH tunnel.
 
 The http brain reads its settings from the environment:
   ANTHROPIC_API_KEY     Your key for the Anthropic API
@@ -68,7 +70,8 @@ pub struct Options {
     #[arg(long)]
     pub no_suggestions: bool,
 
-    /// Share this desktop, for example on 0.0.0.0:7070. Prints two links
+    /// Share this desktop, for example on 0.0.0.0:7070, or encrypted on
+    /// quic://0.0.0.0:7070. Prints two links
     #[arg(long, value_name = "ADDRESS")]
     pub server: Option<String>,
 

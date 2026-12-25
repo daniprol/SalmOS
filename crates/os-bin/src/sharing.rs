@@ -4,13 +4,11 @@ use std::fs::File;
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
-use os_adapters::net::{DesktopServer, People, Wake};
-use os_core::{Desktop, Message, OsError};
+use os_adapters::net::{DesktopServer, Link, People, Wake};
+use os_core::{Desktop, Message, OsError, Role};
 
 pub struct Sharing {
     server: DesktopServer,
-    viewer_token: String,
-    editor_token: String,
     /// Who was here the last time that somebody asked for [`Sharing::news`].
     people: People,
 }
@@ -18,20 +16,19 @@ pub struct Sharing {
 impl Sharing {
     /// Shares the desktop on `address`, with new secret links.
     pub fn start(address: &str) -> Result<Self, OsError> {
-        let (viewer_token, editor_token) = (random_token()?, random_token()?);
-        let server = DesktopServer::start(address, &viewer_token, &editor_token)?;
-        Ok(Sharing { server, viewer_token, editor_token, people: People::new() })
+        let server = DesktopServer::start(address, &random_token()?, &random_token()?)?;
+        Ok(Sharing { server, people: People::new() })
     }
 
     /// The two links, with an explanation. Whoever has one can use it, so show them only here.
     pub fn invitation(&self) -> String {
-        let address = reachable(self.server.address());
-        let link = |token| format!("ws://{address}/?token={token}");
+        let address = reachable(self.server.address()).to_string();
+        let link = |role| Link { address: address.clone(), ..self.server.link(role) };
         format!(
             "This desktop is shared. Open it on another computer with: salmos --connect '<link>'\n\
              To watch:  {}\nTo use it: {}",
-            link(&self.viewer_token),
-            link(&self.editor_token)
+            link(Role::Viewer),
+            link(Role::Editor)
         )
     }
 
@@ -98,11 +95,14 @@ mod tests {
 
     #[test]
     fn the_links_have_different_secrets_and_a_real_address() {
-        let sharing = Sharing::start("0.0.0.0:0").unwrap();
-        assert_eq!(sharing.viewer_token.len(), 32);
-        assert_ne!(sharing.viewer_token, sharing.editor_token);
-        let invitation = sharing.invitation();
-        assert!(invitation.contains(&format!("/?token={}", sharing.viewer_token)));
-        assert!(!invitation.contains("0.0.0.0"), "{invitation}");
+        for address in ["0.0.0.0:0", "quic://0.0.0.0:0"] {
+            let invitation = Sharing::start(address).unwrap().invitation();
+            let links: Vec<Link> =
+                invitation.split_whitespace().filter_map(|word| word.parse().ok()).collect();
+            let [to_watch, to_use] = &links[..] else { panic!("{invitation}") };
+            assert_eq!(to_watch.token.len(), 32);
+            assert_ne!(to_watch.token, to_use.token);
+            assert!(!invitation.contains("0.0.0.0"), "{invitation}");
+        }
     }
 }

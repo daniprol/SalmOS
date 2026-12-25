@@ -60,7 +60,7 @@ impl Drawer {
     fn about(&self, item: &Item) -> UiNode {
         let (icon, line) = match item {
             Item::App(app) => (app.info.icon, format!("It can {}", abilities(&app.capabilities))),
-            Item::Window(window) => (window.icon, "Open now, and gone when you close it".into()),
+            Item::Window(window) => (window.icon, "Gone when you close it".into()),
         };
         let icon = UiNode::Icon { id: "picture".into(), name: icon, label: String::new() };
         let title = text(item.title(), TextStyle::Heading);
@@ -77,7 +77,7 @@ impl Drawer {
                         button("remove", "Remove", true),
                     ]),
                     UiNode::Separator,
-                    dim("Tags, with commas. Enter keeps them"),
+                    dim("Tags, with commas"),
                     input("tags", &tags, "time, kitchen"),
                 ]);
             }
@@ -100,6 +100,9 @@ impl Drawer {
     fn status(&self) -> String {
         if !self.model.news.is_empty() {
             return self.model.news.clone();
+        }
+        if self.model.new_tags.is_some() {
+            return "Enter keeps the tags".into();
         }
         let count = match self.system.saved_apps.len() {
             1 => "1 app".into(),

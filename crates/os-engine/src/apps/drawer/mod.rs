@@ -114,6 +114,7 @@ impl Drawer {
         }
         match msg.msg_type.as_str() {
             "shelf" => {
+                self.model.new_tags = None;
                 self.model.shelf = index.and_then(|index| self.shelves().into_iter().nth(index));
                 self.model.selected = None;
             }
@@ -121,7 +122,7 @@ impl Drawer {
             "find" => self.model.words = msg.text("value").unwrap_or_default().into(),
             "pick" => {
                 let item = index.and_then(|index| self.shown().into_iter().nth(index));
-                self.model.selected = item.map(|item| item.id().into());
+                (self.model.selected, self.model.new_tags) = (item.map(|it| it.id().into()), None);
                 if msg.payload.get("open").is_some() {
                     return self.open();
                 }

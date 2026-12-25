@@ -1,76 +1,76 @@
 //! The viewer's side of sharing: a connection to a host, and a live copy of its desktop.
 
+use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
-use futures_util::stream::{SplitSink, SplitStream};
-use futures_util::{SinkExt, StreamExt};
 use os_core::{Desktop, Message, NetPacket, OsError, Transport};
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::net::TcpStream;
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
-use tokio_tungstenite::tungstenite::Message as Frame;
-use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async_with_config};
 
 use super::diff::apply;
+use super::link::Link;
+use super::wire::{self, Ended, Receiver, Sender};
 use super::{People, Wake, WakeUp};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the host gets to notice that we leave.
+const LEAVE_TIMEOUT: Duration = Duration::from_secs(1);
 /// How many packets can wait in each direction.
 const PACKET_QUEUE: usize = 256;
 /// A desktop with large pictures can be big.
 const MAX_PACKET_BYTES: usize = 64 * 1024 * 1024;
 
-type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
-
-/// A connection to a [`super::DesktopServer`]. It runs on its own thread until it is dropped.
-pub struct WebSocketTransport {
-    outgoing: mpsc::Sender<NetPacket>,
+/// A connection to a [`super::DesktopServer`], over WebSocket or QUIC. It runs on its own thread
+/// until it is dropped.
+pub struct NetworkTransport {
+    /// `None` only while it is being dropped.
+    outgoing: Option<mpsc::Sender<NetPacket>>,
     /// Packets, and at the end the reason why the connection closed.
     incoming: mpsc::Receiver<Result<NetPacket, OsError>>,
     wake: WakeUp,
+    /// Never gets anything. It closes when the thread ends.
+    ended: std_mpsc::Receiver<()>,
 }
 
-impl WebSocketTransport {
-    /// Connects to a host, such as `ws://192.168.1.20:7070`, and says HELLO. Waits up to ten
-    /// seconds for the connection. A wrong token is reported later, by `try_recv`.
-    pub fn connect(url: &str, name: &str, token: &str) -> Result<Self, OsError> {
-        let network_error = |error: String| OsError::Network(format!("{url}: {error}"));
+impl NetworkTransport {
+    /// Connects to the host of a link and says HELLO. Waits up to ten seconds for the
+    /// connection. A wrong token is reported later, by `try_recv`.
+    pub fn connect(link: &Link, name: &str) -> Result<Self, OsError> {
+        let network_error = |error: String| OsError::Network(format!("{}: {error}", link.address));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|error| network_error(error.to_string()))?;
-        let limits = WebSocketConfig::default()
-            .max_message_size(Some(MAX_PACKET_BYTES))
-            .max_frame_size(Some(MAX_PACKET_BYTES));
-        let connecting = async {
-            timeout(CONNECT_TIMEOUT, connect_async_with_config(url, Some(limits), true)).await
-        };
-        let (socket, _) = runtime
+        let connecting =
+            async { timeout(CONNECT_TIMEOUT, wire::connect(link, MAX_PACKET_BYTES)).await };
+        let (sender, receiver) = runtime
             .block_on(connecting)
             .map_err(|_| network_error("no answer".into()))?
-            .map_err(|error| network_error(error.to_string()))?;
+            .map_err(network_error)?;
 
         let (outgoing, to_send) = mpsc::channel(PACKET_QUEUE);
         let (received, incoming) = mpsc::channel(PACKET_QUEUE);
+        let (running, ended) = std_mpsc::channel();
         let wake = WakeUp::default();
         let waker = wake.clone();
         let exchange = async move {
-            let (sink, stream) = socket.split();
             tokio::select! {
-                () = send_packets(sink, to_send) => {}
-                () = receive_packets(stream, received, waker) => {}
+                () = send_packets(sender, to_send) => {}
+                () = receive_packets(receiver, received, waker) => {}
             }
         };
         std::thread::Builder::new()
             .name("salmos-view".into())
-            .spawn(move || runtime.block_on(exchange))
+            .spawn(move || {
+                runtime.block_on(exchange);
+                drop(running);
+            })
             .map_err(|error| network_error(error.to_string()))?;
 
-        let mut transport = WebSocketTransport { outgoing, incoming, wake };
-        transport.send(&NetPacket::Hello { name: name.into(), token: token.into() })?;
+        let mut transport = NetworkTransport { outgoing: Some(outgoing), incoming, wake, ended };
+        transport.send(&NetPacket::Hello { name: name.into(), token: link.token.clone() })?;
         Ok(transport)
     }
 
@@ -81,11 +81,13 @@ impl WebSocketTransport {
     }
 }
 
-impl Transport for WebSocketTransport {
+impl Transport for NetworkTransport {
     fn send(&mut self, packet: &NetPacket) -> Result<(), OsError> {
-        self.outgoing.try_send(packet.clone()).map_err(|error| match error {
+        let closed = || OsError::Network("the connection is closed".into());
+        let outgoing = self.outgoing.as_ref().ok_or_else(closed)?;
+        outgoing.try_send(packet.clone()).map_err(|error| match error {
             TrySendError::Full(_) => OsError::Network("the connection is too slow".into()),
-            TrySendError::Closed(_) => OsError::Network("the connection is closed".into()),
+            TrySendError::Closed(_) => closed(),
         })
     }
 
@@ -100,36 +102,45 @@ impl Transport for WebSocketTransport {
     }
 }
 
-/// Runs until the [`WebSocketTransport`] is dropped.
-async fn send_packets(mut sink: SplitSink<Socket, Frame>, mut to_send: mpsc::Receiver<NetPacket>) {
+impl Drop for NetworkTransport {
+    /// Waits a moment for the goodbye. If the program ended before, a host with QUIC would
+    /// think for a while that we are still there.
+    fn drop(&mut self) {
+        drop(self.outgoing.take());
+        // It always fails: because the thread ended, or because that took too long.
+        let _ = self.ended.recv_timeout(LEAVE_TIMEOUT);
+    }
+}
+
+/// Runs until the [`NetworkTransport`] is dropped.
+async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>) {
     while let Some(packet) = to_send.recv().await {
         let Ok(text) = serde_json::to_string(&packet) else { continue };
-        if sink.send(Frame::text(text)).await.is_err() {
+        if sender.send(text.into()).await.is_err() {
             // The connection broke. `receive_packets` is about to find out why and end.
             return std::future::pending().await;
         }
     }
-    // The program doesn't listen any more, so it doesn't matter whether this works.
-    let _ = sink.close().await;
+    // If the host doesn't answer, it has to find out by itself.
+    let _ = timeout(LEAVE_TIMEOUT, sender.leave()).await;
 }
 
 /// Runs until the connection closes.
 async fn receive_packets(
-    mut stream: SplitStream<Socket>,
+    mut receiver: Receiver,
     received: mpsc::Sender<Result<NetPacket, OsError>>,
     wake: WakeUp,
 ) {
     loop {
-        let packet = match stream.next().await {
-            Some(Ok(Frame::Text(text))) => serde_json::from_str(&text).map_err(OsError::from),
-            Some(Ok(Frame::Close(Some(frame)))) => {
-                Err(OsError::Network(format!("the host closed the connection: {}", frame.reason)))
-            }
-            Some(Ok(Frame::Close(None))) | None => {
+        let packet = match receiver.next().await {
+            Ok(text) => serde_json::from_str(&text).map_err(OsError::from),
+            Err(Ended::Closed(reason)) if reason.is_empty() => {
                 Err(OsError::Network("the host closed the connection".into()))
             }
-            Some(Ok(_)) => continue,
-            Some(Err(error)) => Err(OsError::Network(error.to_string())),
+            Err(Ended::Closed(reason)) => {
+                Err(OsError::Network(format!("the host closed the connection: {reason}")))
+            }
+            Err(Ended::Failed(error)) => Err(OsError::Network(error)),
         };
         let ended = packet.is_err();
         if received.send(packet).await.is_err() {

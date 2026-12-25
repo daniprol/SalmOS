@@ -16,7 +16,7 @@ os-bin ──► os-engine ──► os-core
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, and `ignore` and `nucleo-matcher` for the search |
-| `os-adapters` | The plumbing: layout and drawing, SQLite, WebSockets, LLM clients, Chromium | `os-core`, `os-look` |
+| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, Chromium | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 
@@ -58,6 +58,8 @@ person, agent, remote viewer, timer
   window can't ask again until the person uses it. Guests see the question without its id and buttons.
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
   `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an error.
+- **Every connection has the same rules.** WebSocket and QUIC only carry packets, in `net/wire.rs`.
+  Roles, names and limits are above that, and the tests run with both.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
   each closed window is one entry in the history. So is what an agent arranges: new windows, their
   places and the theme (`desktop/arranging.rs`). A person's own arranging is not. A timer right after a change of its window
