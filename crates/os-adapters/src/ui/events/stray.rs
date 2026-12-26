@@ -55,20 +55,24 @@ impl Controller {
         Some(message(scene.desktop, &key, Interaction::Click))
     }
 
-    /// `None` when the front window is no dialog.
+    /// `None` when the front window is no dialog, and the person doesn't write a new name there either.
     pub(super) fn leave_dialog(&self, scene: Scene) -> Option<Message> {
         let front = find::front_window(scene.desktop)?;
-        let UiNode::Window { id, modal: true, .. } = front else { return None };
+        let UiNode::Window { id, modal, .. } = front else { return None };
+        let names = self.view.focus.as_ref().filter(|key| key.window == *id);
+        let names = names.is_some_and(|key| find::selects_all(scene.desktop, key));
+        if !modal && !names {
+            return None;
+        }
         let cancel = WidgetKey::new(id, CANCEL);
         let can_cancel = matches!(
             find::node(scene.desktop, &cancel),
             Some(UiNode::Button { disabled: false, .. })
         );
-        Some(if can_cancel {
-            message(scene.desktop, &cancel, Interaction::Click)
-        } else {
-            os_message(id, "os.close", json!({}))
-        })
+        if can_cancel {
+            return Some(message(scene.desktop, &cancel, Interaction::Click));
+        }
+        modal.then(|| os_message(id, "os.close", json!({})))
     }
 }
 

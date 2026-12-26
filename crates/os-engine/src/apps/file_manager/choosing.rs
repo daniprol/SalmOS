@@ -19,7 +19,7 @@ impl Model {
         let names = names.map(|entry| entry.name.clone()).collect();
         self.cursor = index.and_then(|index| self.entries.get(index)).map(|it| it.name.clone());
         self.arrived.clear();
-        self.problem = None;
+        (self.problem, self.naming) = (None, None);
         self.select(names);
         if is_double_click { self.open() } else { self.read_selected() }
     }

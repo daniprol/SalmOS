@@ -185,6 +185,8 @@ pub struct Controller {
     column_x: Option<i32>,
     /// The front window when we last looked.
     front: Option<String>,
+    /// The input there whose text is usually replaced, if it has one.
+    offered: Option<String>,
     /// The question that covers the desktop.
     question: Option<Question>,
     /// The question in the agent box, while it shows.

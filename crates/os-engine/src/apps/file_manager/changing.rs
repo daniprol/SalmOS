@@ -111,20 +111,34 @@ impl Model {
     }
 
     fn finish_name(&mut self) -> Vec<Command> {
-        let Some(Naming { name, what }) = self.naming.clone() else { return Vec::new() };
-        let name = name.trim();
-        if what == Named::Rename(name.into()) {
+        let Some(naming) = self.naming.clone() else { return Vec::new() };
+        let (name, what) = (self.new_name(&naming), naming.what);
+        if what == Named::Rename(name.clone()) {
             self.naming = None;
         }
-        if self.naming.is_none() || self.problem_with(name, &what).is_some() {
+        if self.naming.is_none() || self.problem_with(&name, &what).is_some() {
             return Vec::new();
         }
-        let path = self.path_of(name);
+        let path = self.path_of(&name);
         vec![match what {
             Named::NewFile => Command::WriteFile { path, content: String::new() },
             Named::NewFolder => Command::MakeFolder { path },
             Named::Rename(old) => Command::RenamePath { path: self.path_of(&old), new_path: path },
         }]
+    }
+
+    /// Who writes `plans` over `ideas.txt` wants `plans.txt`. The line at the bottom says so.
+    fn new_name(&self, naming: &Naming) -> String {
+        let name = naming.name.trim();
+        let Named::Rename(old) = &naming.what else { return name.into() };
+        let is_file = self.entries.iter().any(|entry| entry.name == *old && !entry.is_dir);
+        let has_ending = |name: &str| name.trim_start_matches('.').contains('.');
+        match old.rsplit_once('.') {
+            Some((_, ending)) if is_file && !name.is_empty() && has_ending(old) => {
+                if has_ending(name) { name.into() } else { format!("{name}.{ending}") }
+            }
+            _ => name.into(),
+        }
     }
 
     /// Why nothing can have this name.
@@ -151,17 +165,25 @@ impl Model {
             Named::NewFolder => tr("Name of the new folder"),
             Named::Rename(_) => tr("New name"),
         };
-        input("name", &naming.name, hint)
+        let mut input = input("name", &naming.name, hint);
+        if let UiNode::Input { select_all, .. } = &mut input {
+            *select_all = true;
+        }
+        input
     }
 
     pub fn name_status(&self, naming: &Naming) -> String {
-        if let Some(problem) = self.problem_with(naming.name.trim(), &naming.what) {
+        let name = self.new_name(naming);
+        if let Some(problem) = self.problem_with(&name, &naming.what) {
             return problem.into();
         }
         match &naming.what {
             Named::NewFile => tr("Enter creates the file").into(),
             Named::NewFolder => tr("Enter creates the folder").into(),
-            Named::Rename(old) => tr_with("Enter renames {name}", &[("name", old)]),
+            Named::Rename(old) if *old == name => tr("Type the new name").into(),
+            Named::Rename(old) => {
+                tr_with("Enter renames {name} to {new}", &[("name", old), ("new", &name)])
+            }
         }
     }
 }

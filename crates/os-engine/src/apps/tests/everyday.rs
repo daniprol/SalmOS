@@ -150,6 +150,25 @@ fn a_new_folder_and_another_name() {
 }
 
 #[test]
+fn a_new_name_keeps_the_ending_and_another_click_gives_up() {
+    let mut desk = desk(&[(".env", ""), ("a.txt", "a")]);
+    desk.open("files");
+    desk.select("files", &[1]);
+    desk.menu("files", "rename");
+    desk.write("files", "name", "plans");
+    assert_eq!(desk.status("files"), "Enter renames a.txt to plans.txt");
+    desk.select("files", &[0]);
+    assert!(desk.window("files").find("name").is_none());
+
+    for (row, name, new) in [(1, "plans", "plans.txt"), (1, "b.md", "b.md"), (0, "x", "x")] {
+        desk.select("files", &[row]);
+        desk.menu("files", "rename");
+        desk.act("files", "name", Interaction::Submit(name.into()));
+        assert_eq!(desk.selected(), json!([new]));
+    }
+}
+
+#[test]
 fn several_files_are_deleted_with_one_question() {
     let mut desk = desk(&THREE);
     desk.open("files");

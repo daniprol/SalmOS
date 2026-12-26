@@ -21,6 +21,7 @@ A right click shows what you can do, and most of it has a key too:
 | Put it on the desktop | **Add to the desktop** in the menu |
 
 - **Paste never replaces a file.** When the name is taken, the copy is called `plan (2).txt`.
+- **A new name keeps the ending.** Write `plans` over `ideas.txt`, and the file is called `plans.txt`.
 - **Several files are one step.** ++ctrl+z++ takes back a whole paste, move or delete.
 - Before something is deleted, SalmOS asks. It is one question, also for many files.
 - What you copy in Files is for Files, in all its windows. Other programs on your computer don't get it.

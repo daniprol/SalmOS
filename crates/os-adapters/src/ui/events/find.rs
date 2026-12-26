@@ -113,6 +113,14 @@ pub fn selects_all(desktop: &Desktop, key: &WidgetKey) -> bool {
     matches!(node(desktop, key), Some(UiNode::Input { select_all: true, .. }))
 }
 
+/// The first such input inside `node`.
+pub fn input_to_replace(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Input { id, select_all: true, .. } => Some(id),
+        _ => node.children().into_iter().find_map(input_to_replace),
+    }
+}
+
 /// The value of an input or a terminal inside `node`, for writing.
 pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String> {
     if !matches!(node, UiNode::Input { .. } | UiNode::Terminal { .. }) {

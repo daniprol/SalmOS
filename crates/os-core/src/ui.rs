@@ -226,7 +226,7 @@ pub enum UiNode {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         secret: bool,
         /// The first click selects all of the text, because it is usually replaced and not changed,
-        /// such as an address.
+        /// such as an address. When it appears in an open window, it gets the keyboard, like that too.
         #[serde(default)]
         select_all: bool,
         /// For a line that belongs to a conversation: it has the keyboard when nothing else has it,

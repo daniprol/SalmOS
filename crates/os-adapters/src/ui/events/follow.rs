@@ -34,6 +34,7 @@ impl Controller {
         self.follow_conversation(desktop, now_ms);
         self.follow_choice(desktop);
         self.follow_card(desktop, now_ms);
+        self.follow_new_input(desktop);
         self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_terminal(desktop);
@@ -92,6 +93,24 @@ impl Controller {
         self.view.focus = input.map(|input| WidgetKey::new(id, input));
         self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
         if self.view.focus.as_ref().is_some_and(|key| find::selects_all(desktop, key)) {
+            self.offer_all();
+        }
+    }
+
+    /// An input for a new name, which appears in the window in front, gets the keyboard. Not while the
+    /// person writes somewhere else.
+    fn follow_new_input(&mut self, desktop: &Desktop) {
+        let front = find::front_window(desktop);
+        let input = front.and_then(find::input_to_replace).map(String::from);
+        let is_new = input.is_some() && input != self.offered && self.front == desktop.focused;
+        self.offered = input.clone();
+        let is_free = self.question.is_none() && !self.view.is_asking();
+        if is_new
+            && is_free
+            && self.focused_field(desktop).is_none()
+            && let (Some(window), Some(input)) = (&desktop.focused, input)
+        {
+            self.view.focus = Some(WidgetKey::new(window, input));
             self.offer_all();
         }
     }
