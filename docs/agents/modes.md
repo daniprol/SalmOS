@@ -37,6 +37,8 @@ about it.
 `git` is not on the list, although `git status` looks harmless: the settings of a repository can make it start
 other programs. Neither is `python`, because it can do anything.
 
+On Windows, Auto asks about every command: the list is for `sh`, and there is none for PowerShell yet.
+
 ## What YOLO means
 
 !!! danger "What the agent can reach without asking"

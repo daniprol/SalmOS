@@ -78,8 +78,13 @@ install_salmos() {
     "$new/salmos/salmos" --version >/dev/null ||
         fail "the program doesn't run here. It needs glibc 2.28 or newer. Nothing was changed"
 
-    rm -rf "$program"
-    mv "$new/salmos" "$program"
+    if [ -e "$program" ]; then
+        mv "$program" "$new/old"
+    fi
+    if ! mv "$new/salmos" "$program"; then
+        [ ! -e "$new/old" ] || mv "$new/old" "$program"
+        fail "can't write to $program. Nothing was changed"
+    fi
     ln -sfn "$program/salmos" "$link"
     cp "$program/salmos.svg" "$icon"
     # A menu doesn't always know ~/.local/bin.
@@ -127,7 +132,7 @@ uninstall_salmos() {
         rm -f "$link"
     fi
     echo "SalmOS is removed. Your files are still there:"
-    for path in "$HOME/SalmOS" "$data/salmos" "${XDG_CONFIG_HOME:-$HOME/.config}/salmos"; do
+    for path in "$HOME/SalmOS" "$HOME/.SalmOS-trash" "$data/salmos" "${XDG_CONFIG_HOME:-$HOME/.config}/salmos"; do
         if [ -e "$path" ]; then
             echo "  $path"
         fi

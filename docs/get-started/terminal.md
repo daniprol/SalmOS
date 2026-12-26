@@ -67,6 +67,8 @@ A normal `|` stays what it is in every shell, and so does everything between quo
 - Each command starts fresh. `cd` is remembered, but variables from `export` and functions are gone with
   the next command. Write them on one line: `export A=1; ./run.sh`.
 - Use `cd` inside the workspace only.
+- On Windows the commands are for PowerShell 5.1, which every Windows has. Settings of your own PowerShell
+  profile don't count.
 - Commands that you typed have no time limit. Those of an agent or a guest stop after 30 seconds.
 - The mouse does not work inside programs.
 - Undo does not take back what your commands did. It does for [commands of the agent](../how-it-works/history.md#files-that-a-command-changed).

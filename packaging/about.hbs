@@ -1,0 +1,12 @@
+SalmOS is made with the code of many others. These are their licenses.
+
+{{#each licenses}}
+================================================================================
+{{{name}}}, for:
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}{{#if crate.repository}} ({{{crate.repository}}}){{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

@@ -4,10 +4,16 @@ description = "The salmos program: wires the engine to the adapters"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+default-run = "salmos"
 
 [[bin]]
 name = "salmos"
 path = "src/main.rs"
+
+[[bin]]
+name = "salmos-window"
+path = "src/bin/salmos-window.rs"
+required-features = ["gui"]
 
 [features]
 default = ["gui"]

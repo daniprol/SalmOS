@@ -4,13 +4,15 @@
 
 - A recent stable [Rust](https://rustup.rs). If you have an old one, run `rustup update stable`.
 - A C compiler, because Lua and SQLite are compiled into the program. On Debian and Ubuntu that is
-  `sudo apt install build-essential`. On macOS it is `xcode-select --install`.
+  `sudo apt install build-essential`. On macOS it is `xcode-select --install`, and on Windows the
+  [Build Tools for Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/), which
+  Rust's installer offers you.
 - On Linux with X11, one library that many minimal systems lack:
   `sudo apt install libxkbcommon-x11-0`.
-- Only for the [Browser app](browser.md): Chromium, Chrome, Brave or Edge.
+- Only for the [Browser app](browser.md): Chromium, Chrome, Brave or Edge. Windows has Edge.
 
-SalmOS does not build on Windows yet, because the terminal and the file handling use Unix features.
-It is developed and tested on Linux.
+SalmOS is developed on Linux, and its tests also run on Windows. It needs Windows 10 version 1809 or newer.
+Nobody has tried macOS yet.
 
 ## Run it
 

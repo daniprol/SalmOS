@@ -16,7 +16,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - run: >
+          cargo about generate --config packaging/about.toml --manifest-path crates/os-bin/Cargo.toml
+          --output-file THIRD-PARTY.txt packaging/about.hbs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: licenses
+          path: THIRD-PARTY.txt
+          retention-days: 5
+
   linux:
+    needs: licenses
     strategy:
       matrix:
         include:
@@ -38,11 +55,35 @@ jobs:
         with:
           key: manylinux_2_28
       - run: cargo build --release --locked
+      - uses: actions/download-artifact@v5
+        with: { name: licenses, path: target }
       - run: packaging/pack.sh target/release/salmos "downloads/$ARCHIVE"
       - run: packaging/test-install.sh "downloads/$ARCHIVE"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARCHIVE }}
+          path: downloads/
+          compression-level: 0
+          retention-days: 5
+
+  windows:
+    needs: licenses
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - uses: actions/download-artifact@v5
+        with: { name: licenses, path: target }
+      # `powershell` is the old one that every Windows has.
+      - run: packaging\pack.ps1 target\release downloads\salmos-windows-x86_64.zip
+        shell: powershell
+      - run: packaging\test-install.ps1 downloads\salmos-windows-x86_64.zip
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salmos-windows-x86_64.zip
           path: downloads/
           compression-level: 0
           retention-days: 5

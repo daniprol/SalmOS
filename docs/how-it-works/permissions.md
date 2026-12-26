@@ -105,8 +105,8 @@ Deleted files go to a hidden folder next to the workspace, so undo can bring the
 because the workspace is a disk of its own, deleted files go to `.trash` in the workspace, and undo can't take back
 [what a command changed](history.md#files-that-a-command-changed).
 
-Photos and PDFs are read by a separate process that has none of your keys and little time and memory. See
-[Viewer](../get-started/apps.md#viewer).
+Photos and PDFs are read by a separate process that has none of your keys and little time and memory. On
+Windows only its time has a limit. See [Viewer](../get-started/apps.md#viewer).
 
 The workspace can't contain the folder with the apps, the app drawer, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.
