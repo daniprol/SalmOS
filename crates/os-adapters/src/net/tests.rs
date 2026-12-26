@@ -25,6 +25,7 @@ fn desktop(text: &str) -> Desktop {
     let content =
         UiNode::Text { content: text.into(), style: TextStyle::Normal, align: TextAlign::Left };
     let window = UiNode::Window {
+        menus: Vec::new(),
         id: "notes".into(),
         title: "Notes".into(),
         x: 10,

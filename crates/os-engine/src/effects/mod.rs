@@ -214,6 +214,11 @@ impl Runtime {
             | Command::WriteFile { .. }
             | Command::DeletePath { .. }
             | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
+            Command::MakeFolder { .. }
+            | Command::CopyPath { .. }
+            | Command::ListBin
+            | Command::RestorePath { .. }
+            | Command::EmptyBin { .. } => Err(OsError::Invalid("not yet".into())),
             Command::Chat { action } => {
                 let action = action.clone();
                 self.chat(&request, action)

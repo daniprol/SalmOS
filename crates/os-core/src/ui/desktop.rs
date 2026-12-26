@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::UiNode;
+use super::{UiNode, WidgetMenu};
 use crate::run::{Conversation, Outcome, Run};
 use crate::shortcut::Shortcuts;
 
@@ -15,8 +15,11 @@ pub struct Desktop {
     pub theme: String,
     /// The taskbar: a `Row`. The renderer adds the Ask button and the clock.
     pub bar: Option<UiNode>,
-    /// Desktop icons, one per app.
+    /// The icons on the desktop, for apps and files, in the order that the person chose.
     pub icons: Vec<UiNode>,
+    /// What a right click on an icon offers, and on the desktop itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub menus: Vec<WidgetMenu>,
     /// The visible windows. The last one is in front.
     pub windows: Vec<UiNode>,
     /// The ids of the windows in which the person tries an app before it is installed.

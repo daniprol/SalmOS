@@ -282,8 +282,14 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadFile { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
-        Command::WriteFile { .. } | Command::RenamePath { .. } => Some(Capability::FsWrite),
-        Command::DeletePath { .. } => Some(Capability::FsDelete),
+        Command::WriteFile { .. }
+        | Command::RenamePath { .. }
+        | Command::MakeFolder { .. }
+        | Command::CopyPath { .. } => Some(Capability::FsWrite),
+        Command::DeletePath { .. }
+        | Command::ListBin
+        | Command::RestorePath { .. }
+        | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
         Command::Browse { .. } | Command::ReadLink { .. } => Some(Capability::Web),

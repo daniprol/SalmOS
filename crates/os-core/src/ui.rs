@@ -5,12 +5,14 @@
 //! - [`node`]: making widgets, and looking around in a tree.
 //! - [`steps`]: what an agent does, line by line.
 //! - [`chat_log`]: what people say to each other.
+//! - [`menu`]: what a right click offers.
 //! - [`desktop`]: the whole screen.
 //! - [`interaction`]: what a person does to a widget.
 
 mod chat_log;
 mod desktop;
 mod interaction;
+mod menu;
 mod node;
 mod steps;
 mod style;
@@ -22,6 +24,7 @@ use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop};
 pub use interaction::{Interaction, RECORD_KEYS};
+pub use menu::{MenuItem, WidgetMenu};
 pub use steps::{Stage, StepItem};
 pub use style::{
     ButtonKind, ChartKind, IconName, LineStyle, PictureFit, TerminalLine, TextAlign, TextStyle,
@@ -51,6 +54,9 @@ pub enum UiNode {
         /// Without space between the frame and the content.
         #[serde(default)]
         flush: bool,
+        /// What a right click on its widgets offers.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        menus: Vec<WidgetMenu>,
         #[serde(default)]
         children: Vec<UiNode>,
     },
@@ -308,6 +314,12 @@ pub enum UiNode {
         notes: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
+        /// See `Table`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selected: Option<Vec<usize>>,
+        /// See `Table`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        drops: Vec<usize>,
     },
     Table {
         id: String,
@@ -318,6 +330,15 @@ pub enum UiNode {
         icons: Vec<IconName>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
+        /// All selected rows. With this, even when it is empty, a person can select several rows, and
+        /// drag them. Then clicks and keys send [`Interaction::Choose`] instead of `Pick`, and
+        /// `selected_index` is the row that the arrow keys go on from.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selected: Option<Vec<usize>>,
+        /// The rows on which the selected rows of this window can be dropped, such as folders. See
+        /// [`Interaction::Drop`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        drops: Vec<usize>,
     },
     /// Lines with a sign for how far each one is, such as the steps of an agent.
     Steps {

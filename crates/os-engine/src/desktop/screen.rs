@@ -31,6 +31,7 @@ impl Runtime {
             theme: self.theme.clone(),
             bar: self.bar_view(),
             icons: icons.collect(),
+            menus: Vec::new(),
             windows: self
                 .windows
                 .iter()
@@ -91,6 +92,7 @@ impl Runtime {
             changes: self.history.infos(),
             position: self.history.position(),
             settings: self.settings.clone(),
+            copied_files: Default::default(),
             computer_language: self.computer_language,
             shortcuts: self.shortcuts(),
             usage: self.harness.ledger.report.clone(),

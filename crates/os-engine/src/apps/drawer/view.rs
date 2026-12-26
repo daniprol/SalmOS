@@ -63,6 +63,8 @@ impl Drawer {
             Item::Window(window) => window.icon,
         };
         UiNode::Table {
+            selected: None,
+            drops: Vec::new(),
             id: "pick".into(),
             headers: [tr("Name"), tr("Tags")].map(String::from).to_vec(),
             rows: shown.iter().map(|it| vec![it.title().into(), it.tags().join(", ")]).collect(),

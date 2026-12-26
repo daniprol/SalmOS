@@ -89,7 +89,7 @@ local icons = {
   "folder", "file", "notes", "terminal", "globe", "gear",
   "trash", "computer", "agent", "info", "warning", "question", "calculator", "todo",
   "clock", "plus", "up", "undo", "redo", "target", "stop", "close", "back", "forward", "reload",
-  "home", "star", "search", "save", "pencil", "check", "copy", "menu", "picture", "shapes",
+  "home", "star", "search", "save", "pencil", "check", "copy", "cut", "paste", "pin", "new_folder", "menu", "picture", "shapes",
   "palette", "bell", "lock", "play", "pause", "sun", "moon", "chart", "pulse",
   "calendar", "apps", "zoom_in", "zoom_out", "fit", "import", "export", "tag", "key",
   "keyboard",

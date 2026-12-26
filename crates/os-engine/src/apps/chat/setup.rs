@@ -34,6 +34,8 @@ impl Model {
             let known = KNOWN.iter().map(|it| (it.name.to_string(), tr(it.about).to_string()));
             let (items, notes) = known.chain([own]).unzip();
             parts.push(UiNode::List {
+                selected: None,
+                drops: Vec::new(),
                 id: "network".into(),
                 items,
                 notes,

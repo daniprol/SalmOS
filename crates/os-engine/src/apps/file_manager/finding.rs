@@ -121,6 +121,8 @@ impl Finding {
         };
         let name = |hit: &Hit| hit.path.rsplit('/').next().unwrap_or_default().to_string();
         UiNode::Table {
+            selected: None,
+            drops: Vec::new(),
             id: "hit".into(),
             headers: [tr("Name"), tr("Folder"), tr("Line")].map(String::from).to_vec(),
             rows: self.hits.iter().map(row).collect(),

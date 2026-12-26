@@ -46,6 +46,7 @@ impl App for StandIn {
         let nothing_lost = tr("Nothing in this window is lost. It comes back when the app works: \
                             repair the app, and then start SalmOS again.");
         UiNode::Window {
+            menus: Vec::new(),
             id: String::new(),
             title: self.app_id.clone(),
             x: 0,

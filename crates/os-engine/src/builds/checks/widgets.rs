@@ -28,6 +28,13 @@ impl Action {
             Interaction::Slide(value) => format!("Moving `{id}` to {value}"),
             Interaction::Pick(index) => format!("Choosing item {} of `{id}`", index + 1),
             Interaction::Open(index) => format!("Double-clicking item {} of `{id}`", index + 1),
+            Interaction::Choose { index: Some(index), .. } => {
+                format!("Choosing item {} of `{id}`", index + 1)
+            }
+            Interaction::Choose { index: None, .. } => format!("Choosing nothing in `{id}`"),
+            Interaction::Drop { index, from } => {
+                format!("Dropping what is chosen in `{from}` on item {} of `{id}`", index + 1)
+            }
             Interaction::Who(name) => format!("Clicking on {name} in `{id}`"),
             Interaction::Link(address) => format!("Clicking on {address} in `{id}`"),
         }

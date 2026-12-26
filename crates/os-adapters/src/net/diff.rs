@@ -276,6 +276,8 @@ mod tests {
             };
             let items = (0..40).map(|n| format!("Note number {n}")).collect();
             let list = UiNode::List {
+                selected: None,
+                drops: Vec::new(),
                 notes: Vec::new(),
                 id: "open".into(),
                 items,
@@ -283,6 +285,7 @@ mod tests {
                 selected_index: Some(0),
             };
             let window = UiNode::Window {
+                menus: Vec::new(),
                 id: "notes".into(),
                 title: "Notes".into(),
                 x: 40,

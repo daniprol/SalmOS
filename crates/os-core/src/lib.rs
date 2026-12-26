@@ -50,7 +50,9 @@ pub mod usage;
 
 pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
-pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
+pub use app::{
+    App, AppInfo, AppState, Capability, ChangeInfo, CopiedFiles, SavedApp, SystemInfo, WindowInfo,
+};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
@@ -73,12 +75,12 @@ pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
 pub use settings::{
-    AgentSettings, AgentSetup, Budget, Connection, KeepSecret, Provider, Secrets, Settings,
+    AgentSettings, AgentSetup, Budget, Connection, Icons, KeepSecret, Provider, Secrets, Settings,
 };
 pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use ui::{
-    AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, PictureFit, TextAlign,
-    TextStyle, UiNode,
+    AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, MenuItem, PictureFit,
+    TextAlign, TextStyle, UiNode, WidgetMenu,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

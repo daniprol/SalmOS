@@ -44,6 +44,13 @@ pub enum ChangeKind {
     FileTrashed { path: String, trash_path: String },
     /// A file or folder got another path.
     FileRenamed { path: String, new_path: String },
+    /// A folder was made, or something was copied to `path`. While this is undone, `kept` is where it is
+    /// in the trash.
+    PathMade {
+        path: String,
+        #[serde(default)]
+        kept: Option<String>,
+    },
     /// A shell command changed files. `missed` are those that were too large for a copy. The folders
     /// are those that it made and removed. All are empty when there was no way to make copies.
     FilesChanged {

@@ -208,6 +208,7 @@ impl App for LuaApp {
 
     fn view(&self) -> UiNode {
         self.try_view().unwrap_or_else(|error| UiNode::Window {
+            menus: Vec::new(),
             id: String::new(),
             title: self.info.title.clone(),
             x: 0,

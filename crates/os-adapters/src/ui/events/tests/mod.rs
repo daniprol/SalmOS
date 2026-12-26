@@ -64,6 +64,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         theme: "win95".into(),
         bar: Some(node(bar)),
         icons: vec![icon("notes"), icon("files")],
+        menus: Vec::new(),
         focused: windows.last().and_then(UiNode::id).map(String::from),
         windows,
         questions: Vec::new(),

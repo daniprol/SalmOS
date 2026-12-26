@@ -8,7 +8,18 @@ use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
     let (id, title) = (String::new(), title.into());
-    UiNode::Window { id, title, x: 0, y: 0, w, h, modal: false, flush: false, children }
+    UiNode::Window {
+        id,
+        title,
+        x: 0,
+        y: 0,
+        w,
+        h,
+        modal: false,
+        flush: false,
+        menus: Vec::new(),
+        children,
+    }
 }
 
 /// A window from edge to edge, without space around its content.
@@ -49,7 +60,15 @@ pub fn icon_list(
     selected_index: Option<usize>,
 ) -> UiNode {
     let (icons, items) = rows.into_iter().unzip();
-    UiNode::List { id: id.into(), items, icons, notes: Vec::new(), selected_index }
+    UiNode::List {
+        selected: None,
+        drops: Vec::new(),
+        id: id.into(),
+        items,
+        icons,
+        notes: Vec::new(),
+        selected_index,
+    }
 }
 
 pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
@@ -100,6 +119,8 @@ pub fn table(
     selected: Option<usize>,
 ) -> UiNode {
     UiNode::Table {
+        selected: None,
+        drops: Vec::new(),
         id: id.into(),
         headers: headers.iter().map(|header| header.to_string()).collect(),
         rows,

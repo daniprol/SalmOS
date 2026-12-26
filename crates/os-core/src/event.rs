@@ -166,6 +166,26 @@ pub enum Command {
     ///
     /// `=> path_renamed { path, new_path }`
     RenamePath { path: String, new_path: String },
+    /// `=> folder_made { path }`
+    MakeFolder { path: String },
+    /// Copies a file or a folder with everything in it. Never replaces anything: when the name is taken, the
+    /// copy gets another one, such as `plan (2).txt`.
+    ///
+    /// `=> path_copied { path, new_path }`
+    CopyPath { path: String, new_path: String },
+    /// What people deleted, the latest first. Lua has no word for the bin: only the app Bin uses it.
+    ///
+    /// `=> bin_listed { entries: [{ item, name, path, is_dir, size, deleted }] }`, where `item` is its name
+    /// in the bin, `path` where it was, and `deleted` a time such as `2026-12-25 19:30`
+    ListBin,
+    /// Puts something from the bin back where it was. `item` is as in `ListBin`.
+    ///
+    /// `=> path_restored { item, path }`
+    RestorePath { item: String },
+    /// Deletes these for good, and nobody can bring them back.
+    ///
+    /// `=> bin_emptied { items }`
+    EmptyBin { items: Vec<String> },
     /// Compares what a part of the history changed: texts, the code of apps and their data. `from`
     /// and `to` are positions, as in `os.travel`. With `run`, only what this run of an agent and its
     /// helpers changed. Lua has no word for it.

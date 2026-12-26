@@ -84,6 +84,7 @@ impl App for TestApp {
             children = vec![UiNode::Row { gap: None, children }];
         }
         UiNode::Window {
+            menus: Vec::new(),
             id: String::new(),
             title: "Test".into(),
             x: 0,

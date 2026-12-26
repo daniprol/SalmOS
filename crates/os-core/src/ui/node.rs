@@ -13,6 +13,7 @@ impl UiNode {
             h: 0,
             modal: false,
             flush: false,
+            menus: Vec::new(),
             children,
         }
     }

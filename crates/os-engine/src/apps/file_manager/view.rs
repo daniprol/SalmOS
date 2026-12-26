@@ -92,6 +92,8 @@ impl Model {
         let selected = self.selected.as_deref();
         let row = |entry: &Entry| vec![entry.name.clone(), entry.changed_text(), entry.size_text()];
         UiNode::Table {
+            selected: None,
+            drops: Vec::new(),
             id: "pick".into(),
             headers: [tr("Name"), tr("Changed"), tr("Size")].map(String::from).to_vec(),
             rows: self.entries.iter().map(row).collect(),
