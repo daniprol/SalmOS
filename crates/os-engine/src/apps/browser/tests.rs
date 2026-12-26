@@ -1,5 +1,6 @@
 //! The Browser app in the real runtime, with a website that only exists in the test.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,6 +21,8 @@ struct Desk {
     os: Runtime,
     /// What the website was asked for.
     actions: Arc<Mutex<Vec<PageAction>>>,
+    /// Whether the page never stops moving.
+    moves: Arc<AtomicBool>,
     _home: tempfile::TempDir,
 }
 
@@ -103,7 +106,8 @@ fn desk_with(brain: MockBrain) -> Desk {
     let mut registry = Registry::new();
     add_built_in(&mut registry);
     let actions: Arc<Mutex<Vec<PageAction>>> = Arc::default();
-    let seen = actions.clone();
+    let moves: Arc<AtomicBool> = Arc::default();
+    let (seen, is_moving) = (actions.clone(), moves.clone());
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().join("home"),
@@ -126,11 +130,16 @@ fn desk_with(brain: MockBrain) -> Desk {
         theme_shelf: None,
         browser: Some(Arc::new(move |_, action| {
             seen.lock().unwrap().push(action.clone());
-            answer(action)
+            match action {
+                PageAction::Look { wait: true } if is_moving.load(Ordering::Relaxed) => {
+                    answer(&PageAction::Look { wait: false })
+                }
+                _ => answer(action),
+            }
         })),
     })
     .unwrap();
-    let mut desk = Desk { os, actions, _home: home };
+    let mut desk = Desk { os, actions, moves, _home: home };
     desk.send(Actor::Human, "os.open", json!({ "app": "browser" }));
     desk
 }
@@ -445,6 +454,31 @@ fn the_page_gets_the_hands_of_the_person_and_nothing_remembers_them() {
     desk.os.patch_app(Actor::Agent("agent".into()), BROWSER_ID, patch).unwrap();
     let _ = desk.touch(Actor::Human, &password);
     assert_eq!(desk.actions(), [], "the picture could be a lie");
+}
+
+#[test]
+fn a_page_moves_while_somebody_can_see_it() {
+    let mut desk = desk();
+    let ask = |desk: &mut Desk, msg_type: &str, window: &str| {
+        let message = Message::new(Actor::Human, window, msg_type, json!({ "arg": "view" }));
+        desk.os.dispatch(message).unwrap();
+    };
+    let is_moving = |desk: &mut Desk| {
+        desk.actions();
+        let seen = desk.actions.clone();
+        desk.os.run_until(Duration::from_secs(20), |_| seen.lock().unwrap().len() > 9)
+    };
+    desk.moves.store(true, Ordering::Relaxed);
+    ask(&mut desk, "view", BROWSER_ID);
+    assert!(is_moving(&mut desk));
+    assert!(desk.os.runs_only_endless(), "nobody has to wait for it");
+
+    ask(&mut desk, "os.minimize", BROWSER_ID);
+    assert!(!is_moving(&mut desk));
+    ask(&mut desk, "os.focus", BROWSER_ID);
+    assert!(is_moving(&mut desk));
+    ask(&mut desk, "view", BROWSER_ID);
+    assert!(!is_moving(&mut desk), "the widgets stand still");
 }
 
 #[test]

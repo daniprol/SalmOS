@@ -367,3 +367,29 @@ fn nobody_waits_for_the_picture_of_a_page_that_has_left() {
     assert_eq!(tab.act(&click).unwrap(), Browsed::Nothing);
     assert!(start.elapsed() < std::time::Duration::from_secs(5));
 }
+
+/// One red pixel, and a blue one.
+const RED: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const BLUE: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC";
+
+#[test]
+fn chromium_sends_a_picture_when_the_page_changes() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "Page.captureScreenshot" => {
+            let next = json!({ "data": RED, "sessionId": 5 });
+            (vec![event("Page.screencastFrame", next)], json!({ "result": { "data": BLUE } }))
+        }
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    let colors = [false, true].map(|wait| match tab.act(&PageAction::Look { wait }) {
+        Ok(Browsed::Picture(look)) => look.picture.pixels,
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(colors, [[0xff], [0xff_0000]]);
+    let calls: Vec<_> = calls.try_iter().collect();
+    let taken = calls.iter().find(|(name, _)| name == "Page.screencastFrameAck");
+    assert_eq!(taken.map(|(_, params)| &params["sessionId"]), Some(&json!(5)));
+}

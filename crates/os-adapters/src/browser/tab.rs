@@ -41,6 +41,11 @@ pub struct Tab {
     pub downloads: bool,
     /// The address for a new window, which the page wanted to open.
     pub new_window: Option<String>,
+    /// Chromium sends a picture whenever the page changes. This is the last one that nobody has seen
+    /// yet, as the base64 text of a PNG file.
+    pub frame: Option<String>,
+    /// We asked it to do that.
+    pub is_streaming: bool,
     /// The last picture, and whether a page was on its way, to notice when that is different.
     pub seen: Option<(Picture, bool)>,
     /// How many others wait until this tab is free. Then nobody waits for a page to change.
@@ -88,6 +93,8 @@ impl Tab {
             busy: false,
             downloads: false,
             new_window: None,
+            frame: None,
+            is_streaming: false,
             seen: None,
             waiting: Arc::default(),
             alive: true,
@@ -173,8 +180,7 @@ impl Tab {
             PageAction::Touch { touches } => {
                 touches.iter().try_for_each(|touch| self.touch(touch))?;
                 self.open_new_window()?;
-                self.wait_a_moment()?;
-                return Ok(picture(self.look()?));
+                return self.see_what_happens();
             }
             PageAction::Follow { visit, link, click } => {
                 self.check_visit(visit)?;

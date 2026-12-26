@@ -31,8 +31,8 @@ for your system into the Terminal. Read it, press ++enter++, and go back to **Tr
   something in this window, and then it goes to the provider of your model.
 - Only you can use the page like this, at this computer. Agents and guests use the widgets.
 
-A video looks jerky and has no sound. A page that never stops moving stands still after a while, until you
-use it again.
+A video has no sound. A page that never stops moving stands still after about ten minutes, until you use it
+again. It also rests while its window is minimized.
 
 ## The page as widgets
 

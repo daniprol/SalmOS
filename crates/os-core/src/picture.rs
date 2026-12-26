@@ -38,22 +38,33 @@ pub(crate) mod pixels {
     use std::fmt;
 
     use serde::de::{Error, SeqAccess, Visitor};
+    use serde::ser::Error as _;
     use serde::{Deserializer, Serialize, Serializer};
 
     const MOST_IN_A_LIST: usize = 4096;
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    /// What each letter is worth as a digit. 255 is none.
+    const VALUES: [u8; 256] = {
+        let mut values = [255; 256];
+        let mut value = 0;
+        while value < 16 {
+            values[DIGITS[value] as usize] = value as u8;
+            values[DIGITS[value].to_ascii_uppercase() as usize] = value as u8;
+            value += 1;
+        }
+        values
+    };
 
     pub fn serialize<S: Serializer>(pixels: &Vec<u32>, serializer: S) -> Result<S::Ok, S::Error> {
         if pixels.len() <= MOST_IN_A_LIST {
             return pixels.serialize(serializer);
         }
-        let mut text = String::with_capacity(pixels.len() * 6);
+        let mut text = Vec::with_capacity(pixels.len() * 6);
         for pixel in pixels {
-            for shift in [20, 16, 12, 8, 4, 0] {
-                text.push(DIGITS[(pixel >> shift) as usize & 15] as char);
-            }
+            let digit = |shift: u32| DIGITS[(pixel >> shift) as usize & 15];
+            text.extend([digit(20), digit(16), digit(12), digit(8), digit(4), digit(0)]);
         }
-        serializer.serialize_str(&text)
+        serializer.serialize_str(&String::from_utf8(text).map_err(S::Error::custom)?)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u32>, D::Error> {
@@ -79,13 +90,22 @@ pub(crate) mod pixels {
 
         fn visit_str<E: Error>(self, text: &str) -> Result<Vec<u32>, E> {
             let (groups, rest) = text.as_bytes().as_chunks::<6>();
-            let pixel = |group: &[u8; 6]| {
-                group
-                    .iter()
-                    .try_fold(0, |sum, digit| Some(sum << 4 | (*digit as char).to_digit(16)?))
+            // A moving web page brings a million pixels many times a second, so this only looks each
+            // digit up, and checks all of them together at the end.
+            let mut wrong = 0;
+            let mut digit = |digit: u8| {
+                let value = VALUES[digit as usize];
+                wrong |= value;
+                u32::from(value)
             };
-            let pixels = rest.is_empty().then(|| groups.iter().map(pixel).collect()).flatten();
-            pixels.ok_or_else(|| E::custom("pixels need six hexadecimal digits each"))
+            let pixels = groups
+                .iter()
+                .map(|group| group.iter().fold(0, |sum, letter| sum << 4 | digit(*letter)));
+            let pixels = pixels.collect();
+            if wrong > 15 || !rest.is_empty() {
+                return Err(E::custom("pixels need six hexadecimal digits each"));
+            }
+            Ok(pixels)
         }
     }
 }
