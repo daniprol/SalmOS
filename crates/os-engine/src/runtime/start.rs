@@ -4,8 +4,8 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use os_core::{
-    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, OsError, PictureReader,
-    Provider, Secrets, Services, Settings,
+    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, OsError,
+    PictureReader, Provider, Secrets, Services, Settings,
 };
 
 use super::Runtime;
@@ -50,6 +50,8 @@ pub struct RuntimeConfig {
     pub ambient: bool,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
+    /// Reads an app that somebody shares as a link.
+    pub link_reader: Option<LinkReader>,
     /// Opens photos and PDFs.
     pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
@@ -85,6 +87,7 @@ impl Runtime {
             themes: config.themes,
             clock: config.clock,
             browser: config.browser,
+            link_reader: config.link_reader,
             pictures: config.pictures,
             secrets: config.secrets,
             links: Links::new(config.services),

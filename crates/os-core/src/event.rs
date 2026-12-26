@@ -192,6 +192,11 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
+    /// Reads a text from a web address, such as an app that somebody shares. Lua has no word for it: only
+    /// the app drawer uses it.
+    ///
+    /// `=> link_read { address, site, content }`
+    ReadLink { address: String },
     /// Uses a tool of an outside service, such as `github.list_issues`. An app has to name each tool that
     /// it uses in [`crate::App::services`], and the person has to switch it on.
     ///

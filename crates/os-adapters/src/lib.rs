@@ -5,6 +5,7 @@
 //! - [`store_sqlite`]: the event bus and history on disk.
 //! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
+//! - [`link`]: apps that somebody shares as a link.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
@@ -18,6 +19,7 @@ pub mod browser;
 pub mod gateway;
 pub mod gauge;
 mod http;
+pub mod link;
 pub mod net;
 pub mod picture;
 pub mod secrets;

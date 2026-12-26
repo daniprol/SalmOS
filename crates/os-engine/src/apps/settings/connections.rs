@@ -6,6 +6,7 @@ use os_core::{
 };
 use serde_json::json;
 
+use crate::apps::app_words::for_people;
 use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
 
 /// Handles a message from this page. `open` is the service that it shows.
@@ -89,12 +90,6 @@ fn switch(tool: &ServiceTool, system: &SystemInfo) -> UiNode {
         checked: system.settings.tools.get(&tool.id).copied().unwrap_or(tool.only_reads),
         done_style: false,
     }
-}
-
-/// Without the examples and hints for models.
-fn for_people(about: &str) -> &str {
-    let end = [", such as", ". "].iter().filter_map(|it| about.find(it)).min();
-    &about[..end.unwrap_or(about.len())]
 }
 
 fn connection(info: &ServiceInfo, system: &SystemInfo) -> Vec<UiNode> {

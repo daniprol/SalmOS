@@ -6,6 +6,7 @@ use os_core::{ChangeKind, Command, Source};
 
 use super::add_all;
 use super::marks::PACKAGES;
+use crate::apps::DRAWER_ID;
 use crate::effects::Request;
 use crate::permissions::commands::{Origin, folder_of, installs, origin, script_of};
 use crate::runtime::Runtime;
@@ -96,6 +97,10 @@ impl Runtime {
         let mut sources = self.foreign_of(request);
         let mut is_install = false;
         match &request.command {
+            // The drawer only writes what the person exports, and `mark_exported` knows more about that app.
+            Command::WriteFile { .. } if request.ticket.is_none() && self.is_drawer(request) => {
+                return;
+            }
             Command::WriteFile { .. } => {}
             // The file is gone, but the folder that it was in can still be a link.
             Command::RenamePath { path, .. } => {
@@ -124,6 +129,10 @@ impl Runtime {
             }
             _ => {}
         }
+    }
+
+    fn is_drawer(&self, request: &Request) -> bool {
+        self.windows.get(&request.window_id).is_some_and(|window| window.app_id == DRAWER_ID)
     }
 
     /// The person exports an app from the drawer to a file.

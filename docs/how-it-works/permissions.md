@@ -13,7 +13,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `fs_delete` | Move files and folders to the trash |
 | `shell` | Run shell commands |
 | `ask_agent` | Ask the agent for help |
-| `web` | Use web pages. Only the Browser app has it |
+| `web` | Use web pages. Only Browser has it, and the app drawer for links to apps |
 | `desktop` | Control other windows and the desktop |
 
 The tools of [services that you connected](../get-started/connections.md) are not a capability. An app lists each
@@ -30,7 +30,7 @@ app is agent code, so the second part applies.
 | Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, look at a page | Runs | Runs |
-| Open an address, send a form, press a button of a page | Runs | Asks |
+| Open an address or a link to an app, send a form, press a button of a page | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
@@ -93,7 +93,8 @@ buttons. So no app can wear you down.
 An app that you [import](../apps/drawer.md#share-an-app) is Lua code that a stranger may have written.
 SalmOS treats it like an app of the agent, from the first time you open it and for ever: the same sandbox,
 and the same questions as for "everybody else". Before it is in your drawer, you see its code and what it
-may do. An agent can't put anything in your drawer, change what is there, or import an app.
+may do, and it never gets more than that. For an agent, the texts in such an app are
+[not from you](../agents/modes.md). An agent can't put anything in your drawer, change what is there, or import an app.
 
 ## Closing windows
 

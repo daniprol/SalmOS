@@ -1,10 +1,14 @@
-//! Web pages. The browser itself is an adapter, and slow, so it works on a background thread.
+//! Web pages, and shared apps behind a link. What reads them is an adapter, and slow, so it works on a
+//! background thread.
 
-use os_core::{Browsed, OsError, PageAction};
+use os_core::{Browsed, LinkText, OsError, PageAction};
 use serde_json::json;
 
 use super::{Outcome, Request};
 use crate::runtime::Runtime;
+
+/// The answer to [`os_core::Command::ReadLink`].
+pub(super) const LINK_READ: &str = "link_read";
 
 impl Runtime {
     pub(super) fn browse(&mut self, request: Request, action: PageAction) {
@@ -14,6 +18,18 @@ impl Runtime {
         };
         let window_id = request.window_id.clone();
         self.run_in_background(request, move || browser(&window_id, &action).map(outcome));
+    }
+
+    pub(super) fn read_link(&mut self, request: Request, address: String) {
+        let Some(read) = self.link_reader.clone() else {
+            let error = OsError::Web("this SalmOS can't open links. Import a file instead".into());
+            return self.finish(request, Err(error));
+        };
+        self.run_in_background(request, move || {
+            let LinkText { site, text } = read(&address)?;
+            let payload = json!({ "address": address, "site": site, "content": text });
+            Ok(Outcome { msg_type: LINK_READ, payload, ..Outcome::default() })
+        });
     }
 
     /// A window with a page was closed. Without this, the page would go on, with its music.

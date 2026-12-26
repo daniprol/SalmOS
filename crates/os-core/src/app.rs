@@ -7,6 +7,7 @@ use crate::activity::{Reading, Work};
 use crate::build::Build;
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
+use crate::mode::Source;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
@@ -80,7 +81,7 @@ pub enum Capability {
     FsDelete,
     Shell,
     AskAgent,
-    /// Use the web. Only the Browser app has it.
+    /// Use the web. Only the Browser and the app drawer have it.
     Web,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
     Desktop,
@@ -164,6 +165,10 @@ pub struct SavedApp {
     /// The tools of outside services that it may use.
     #[serde(default)]
     pub services: Vec<String>,
+    /// Where it has something from that is not from the person or their agent, such as the website
+    /// that it was imported from.
+    #[serde(default)]
+    pub foreign: Vec<Source>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
