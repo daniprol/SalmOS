@@ -90,7 +90,7 @@ fn a_file_that_changes_is_opened_again() {
     desk.open("viewer");
     desk.opens(0);
     desk.open("files");
-    std::fs::write(desk.home.path().join("b.pdf"), "0007").unwrap();
+    std::fs::write(desk.home.join("b.pdf"), "0007").unwrap();
     desk.open("terminal");
     desk.run("true");
     assert_eq!(desk.model("viewer")["pages"], 7);

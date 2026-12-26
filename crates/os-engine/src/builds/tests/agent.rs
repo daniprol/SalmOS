@@ -145,7 +145,7 @@ fn a_mistake_in_the_grammar_is_said_right_away() {
 #[test]
 fn an_agent_of_a_build_can_reach_nothing_of_the_person() {
     let calls = [
-        ToolCall::RunCommand { command: "echo mine > plan.txt".into() },
+        ToolCall::RunCommand { command: "echo mine > plan.txt".into(), network: false },
         ToolCall::SendMessage {
             window_id: "desktop".into(),
             msg_type: "os.install_build".into(),

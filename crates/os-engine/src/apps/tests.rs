@@ -49,8 +49,9 @@ const BUSY: Reading = Reading {
 struct Desk {
     os: Runtime,
     now: Rc<Cell<u64>>,
-    home: tempfile::TempDir,
-    _drawer: tempfile::TempDir,
+    /// The workspace.
+    home: std::path::PathBuf,
+    folder: tempfile::TempDir,
 }
 
 /// Opens the OS on a workspace with these files.
@@ -59,9 +60,10 @@ fn desk(files: &[(&str, &str)]) -> Desk {
 }
 
 fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
-    let (home, drawer) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let folder = tempfile::tempdir().unwrap();
+    let home = folder.path().join("home");
     for (path, content) in files {
-        let path = home.path().join(path);
+        let path = home.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, content).unwrap();
     }
@@ -78,9 +80,9 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
     let themes = [("salmon", "Salmon"), ("studio", "Studio"), ("win95", "Windows 95")];
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
-        workspace: home.path().into(),
-        drawer: drawer.path().into(),
-        builds: drawer.path().into(),
+        workspace: home.clone(),
+        drawer: folder.path().join("drawer"),
+        builds: folder.path().join("builds"),
         fits: None,
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
@@ -95,7 +97,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         agents: None,
     })
     .unwrap();
-    Desk { os, now, home, _drawer: drawer }
+    Desk { os, now, home, folder }
 }
 
 /// A file with the text `3` is a document with three pages, and every page is one pixel.
@@ -208,7 +210,7 @@ impl Desk {
     }
 
     fn file(&self, path: &str) -> Option<String> {
-        std::fs::read_to_string(self.home.path().join(path)).ok()
+        std::fs::read_to_string(self.home.join(path)).ok()
     }
 }
 
@@ -308,7 +310,7 @@ fn files_shows_no_error_for_pictures_and_survives_a_lost_folder() {
     assert!(desk.window("files").find("os.dismiss_error").is_none());
 
     desk.double_click("docs");
-    std::fs::remove_dir_all(desk.home.path().join("docs")).unwrap();
+    std::fs::remove_dir_all(desk.home.join("docs")).unwrap();
     desk.open("terminal");
     desk.run("true");
     assert_eq!(desk.items("files", "pick"), ["photo.png"]);
@@ -330,7 +332,7 @@ fn notes_and_todo_load_when_they_open_and_follow_their_files() {
     assert_eq!(desk.model("todo")["tasks"], json!([]));
 
     desk.write("notes", "body", "my words");
-    std::fs::write(desk.home.path().join("notes/a.txt"), "other").unwrap();
+    std::fs::write(desk.home.join("notes/a.txt"), "other").unwrap();
     desk.os.announce_changed_files();
     desk.os.settle().unwrap();
     assert_eq!(desk.model("notes")["body"], "my words", "unsaved text is never replaced");
@@ -415,7 +417,7 @@ fn a_failed_save_keeps_the_text_in_notes() {
     let mut desk = desk(&[("notes/a.txt", "a")]);
     desk.open("notes");
     // No file can be written where a folder is.
-    std::fs::create_dir(desk.home.path().join("notes/plan.txt")).unwrap();
+    std::fs::create_dir(desk.home.join("notes/plan.txt")).unwrap();
     desk.write("notes", "title", "plan");
     desk.write("notes", "body", "my words");
     desk.act("notes", "pick", Interaction::Pick(0));

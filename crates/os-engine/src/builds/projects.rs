@@ -85,7 +85,7 @@ impl Projects {
         let id = std::iter::once(name.clone()).chain(numbered).find(is_free).unwrap_or(name);
         let build = Build { id: id.clone(), parts: parts_of(&files), ..build };
         self.save(&build)?;
-        let folder = Workspace::open(&self.folder_of(&id, CODE))?;
+        let folder = Workspace::without_shell(&self.folder_of(&id, CODE))?;
         for (path, text) in &files {
             folder.write(path, text)?;
         }
@@ -170,7 +170,7 @@ impl Projects {
             ..project.build.clone()
         };
         self.save(&build)?;
-        store(&Workspace::open(&self.folder_of(id, CODE))?)?;
+        store(&Workspace::without_shell(&self.folder_of(id, CODE))?)?;
         self.put_first(Project { build, files, ..project });
         Ok(())
     }
@@ -272,7 +272,7 @@ impl Projects {
 
     fn save(&self, build: &Build) -> Result<(), OsError> {
         let text = serde_json::to_string_pretty(build)?;
-        Workspace::open(&self.folder.join(&build.id))?.write(RECORD, &text).map(drop)
+        Workspace::without_shell(&self.folder.join(&build.id))?.write(RECORD, &text).map(drop)
     }
 
     fn put_first(&mut self, changed: Project) {

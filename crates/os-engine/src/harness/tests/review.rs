@@ -180,7 +180,7 @@ fn a_command_that_the_person_wrote_is_not_in_the_history() {
     let before = desk.os.system_info().changes.len();
     let command = test_shell::writes("hi\n", "a.txt");
     let mode = os_core::ShellMode::Quick;
-    desk.run("one", Command::RunShell { command, ask_first: false, mode });
+    desk.run("one", Command::RunShell { command, ask_first: false, network: false, mode });
     desk.wait();
     assert_eq!(desk.read("a.txt").unwrap(), "hi\n");
     let changes = desk.os.system_info().changes;
@@ -210,7 +210,7 @@ fn a_command_that_ends_in_the_past_keeps_what_can_be_redone() {
 fn a_command_without_copies_says_so_in_the_history() {
     let mut desk = desk_with_files(vec![vec![writes("new\n", "b.txt")], vec![]]);
     // There is no place for copies.
-    desk.write(".trash", "");
+    without_a_trash(&desk);
     answer(&mut desk, json!({}));
     assert_eq!(desk.read("b.txt").unwrap(), "new\n");
     let label = desk.os.system_info().changes.pop().unwrap().label;

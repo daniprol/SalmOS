@@ -63,6 +63,10 @@ person, agent, remote viewer, timer
   typed them into an app whose code was not patched. The same goes for all that sends something to a
   website: an address, a form, a function of the site. Only `Actor::Human` can answer. After a no, the
   window can't ask again until the person uses it. Guests see the question without its id and buttons.
+- **Only the person's own commands are free.** Every other shell command, also after a yes, runs in
+  `effects/confine`: Linux keeps it in the workspace, and without the network unless the command asked for it. What
+  a computer can do is measured at the start (`Runtime.confines`), and the question says it. A command that can't be
+  confined there doesn't run.
 - **A scheduled task gets no rights from the clock.** `runtime/schedule.rs` gives it to the agent like
   a typed request, and what needs a yes waits for the person. Only the person makes tasks; for everybody
   else `os.schedule` is a question.

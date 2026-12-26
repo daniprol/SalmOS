@@ -27,6 +27,10 @@ portable-pty = "0.9"
 win32job = "2.1"
 vt100 = "0.18"
 similar = "3"
+# Only on Linux: they confine the commands of agents.
+landlock = "0.4"
+libc = "0.2"
+seccompiler = "0.5"
 
 # os-look, and os-adapters for its pictures
 harfrust = "0.16"
@@ -48,7 +52,7 @@ base64 = "0.23"
 notify = "9"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 hayro = "0.10"
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "process", "thread"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 winit = "0.30"
 softbuffer = "0.4"

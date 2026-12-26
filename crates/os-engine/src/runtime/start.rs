@@ -14,7 +14,7 @@ use super::schedule::Schedule;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
 use crate::drawer::{Memory, Shelf};
-use crate::effects::Workspace;
+use crate::effects::{Workspace, confine};
 use crate::harness::Harness;
 use crate::history::History;
 use crate::jobs::Jobs;
@@ -111,6 +111,7 @@ impl Runtime {
             builds: Projects::open(config.builds),
             fits: config.fits,
             running: Vec::new(),
+            confines: confine::is_possible(),
             programs: Vec::new(),
             results: VecDeque::new(),
             version: 1,

@@ -33,7 +33,7 @@ impl Room {
         if folder.exists() {
             std::fs::remove_dir_all(folder).map_err(failed)?;
         }
-        let workspace = Workspace::open(folder)?;
+        let workspace = Workspace::without_shell(folder)?;
         for (path, text) in samples(build) {
             workspace.write(path, text)?;
         }

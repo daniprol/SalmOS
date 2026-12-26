@@ -72,7 +72,7 @@ impl Runtime {
                 FsOp::Edit => Words::new(StepKind::File, "Changing", "Changed", path.clone()),
                 FsOp::Delete => Words::new(StepKind::File, "Deleting", "Deleted", path.clone()),
             },
-            ToolCall::RunCommand { command } => {
+            ToolCall::RunCommand { command, .. } => {
                 let what = cut_line(command, MAX_COMMAND);
                 Words::new(StepKind::Command, "Running", "Ran", what)
             }

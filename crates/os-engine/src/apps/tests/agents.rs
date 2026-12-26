@@ -29,7 +29,7 @@ fn a_request_and_its_steps_show_and_can_be_undone() {
 
 #[test]
 fn the_time_goes_on_only_while_an_agent_works() {
-    let answers = vec![vec![ToolCall::RunCommand { command: "echo hi".into() }]];
+    let answers = vec![vec![ToolCall::RunCommand { command: "echo hi".into(), network: false }]];
     let mut desk = desk_with(&[], Some(Box::new(MockBrain::new(answers))));
     desk.open("agents");
     let is_drawn_again = |desk: &mut Desk| {

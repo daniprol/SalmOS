@@ -193,7 +193,7 @@ fn an_agent_is_not_stopped_by_its_own_work() {
         desk.write("a.txt", "0");
         if !has_copies {
             // No folder for copies, so the history can't tell what the command changed.
-            desk.write(".trash", "");
+            without_a_trash(&desk);
         }
         desk.ask("pad", "work");
         desk.wait();

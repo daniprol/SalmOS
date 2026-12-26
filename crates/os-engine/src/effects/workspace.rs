@@ -3,9 +3,11 @@
 //! Paths are relative to the folder. A path that would leave it, also through a symbolic link,
 //! is an error. Deleted files move to a hidden trash folder, so a delete can be undone.
 //!
+//! - [`trash`]: where that folder is.
 //! - [`names`]: what else a path can mean on Windows.
 
 pub mod names;
+mod trash;
 
 use std::fs;
 use std::io;
@@ -18,29 +20,47 @@ use serde_json::{Value, json};
 use super::{safe_write, text_file};
 use crate::lua::local_times;
 
+/// The name of the trash in paths, also in the history. The folder itself is somewhere else.
 pub(super) const TRASH: &str = ".trash";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// For Windows, where the words of a model or a habit of a person can differ from this.
 const HINT: &str = "Write it from the workspace and with `/`, such as `notes/ideas.txt`";
 
+#[derive(Clone)]
 pub struct Workspace {
     root: PathBuf,
+    trash: PathBuf,
 }
 
 impl Workspace {
     /// Opens the folder, and creates it the first time.
     pub fn open(folder: &Path) -> Result<Self, OsError> {
+        Self::open_with(folder, trash::place)
+    }
+
+    /// The same for a folder that no command ever runs in, so its trash can be in it.
+    pub(crate) fn without_shell(folder: &Path) -> Result<Self, OsError> {
+        Self::open_with(folder, trash::place_inside)
+    }
+
+    fn open_with(folder: &Path, trash: impl Fn(&Path) -> PathBuf) -> Result<Self, OsError> {
         fs::create_dir_all(folder).map_err(|error| file_error("open", &folder.display(), error))?;
         let root =
             folder.canonicalize().map_err(|error| file_error("open", &folder.display(), error))?;
-        let workspace = Workspace { root: names::plain(root) };
+        let root = names::plain(root);
+        let workspace = Workspace { trash: trash(&root), root };
         workspace.clean_up();
         Ok(workspace)
     }
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// The folder that `.trash` in a path means.
+    pub(crate) fn trash(&self) -> &Path {
+        &self.trash
     }
 
     pub fn exists(&self, path: &str) -> bool {
@@ -275,7 +295,7 @@ impl Workspace {
         let mut number = 1;
         loop {
             let trash_path = format!("{TRASH}/{reason}-{number}-{name}");
-            if !is_present(&self.root.join(&trash_path)) {
+            if !is_present(&self.inside(&trash_path)?) {
                 self.move_to(path, &trash_path)?;
                 return Ok(trash_path);
             }
@@ -286,11 +306,15 @@ impl Workspace {
     /// Like [`Workspace::inside`], but the trash is out of reach too.
     fn resolve(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.inside(path)?;
+        let in_trash = || OsError::Denied(format!("`{path}` is in the trash"));
+        if full.starts_with(&self.trash) {
+            return Err(in_trash());
+        }
         let real = deepest_real_path(&full);
         for candidate in [Some(&full), real.as_ref()].into_iter().flatten() {
             let first = candidate.strip_prefix(&self.root).ok().and_then(|p| p.iter().next());
             if first.is_some_and(|name| is_trash(&name.to_string_lossy())) {
-                return Err(OsError::Denied(format!("`{path}` is in the trash")));
+                return Err(in_trash());
             }
         }
         Ok(full)
@@ -316,22 +340,27 @@ impl Workspace {
         Some(names::with_slashes(real.strip_prefix(&self.root).ok()?))
     }
 
-    /// The full path of something in the workspace, which may not exist yet.
+    /// The full path of something in the workspace or the trash, which may not exist yet.
     pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));
         if cfg!(windows) && !names::are_ordinary(path) {
             return Err(OsError::Denied(format!("`{path}` is not a path that works here. {HINT}")));
         }
-        let mut full = self.root.clone();
+        let mut inner = PathBuf::new();
         for part in Path::new(path).components() {
             match part {
-                Component::Normal(name) => full.push(name),
+                Component::Normal(name) => inner.push(name),
                 Component::CurDir => {}
                 _ => return Err(outside()),
             }
         }
+        let (folder, inner) = match inner.strip_prefix(TRASH) {
+            Ok(inner) => (&self.trash, inner),
+            Err(_) => (&self.root, &*inner),
+        };
+        let full = folder.join(inner);
         match deepest_real_path(&full) {
-            Some(real) if real.starts_with(&self.root) => Ok(full),
+            Some(real) if real.starts_with(folder) => Ok(full),
             _ => Err(outside()),
         }
     }

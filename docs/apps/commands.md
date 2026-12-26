@@ -21,7 +21,7 @@ Paths are relative to the workspace.
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
 | `cmd.rename(path, new_path)` | `fs_write` | `path_renamed` | `path`, `new_path` |
 | `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |
-| `cmd.shell(command)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code`, `stopped` |
+| `cmd.shell(command, network)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code`, `stopped` |
 
 - `"."` is the workspace itself. `write_file` creates missing folders.
 - `find_files` looks below the folder `path`, which can be left out. It finds files with the words in their
@@ -31,6 +31,9 @@ Paths are relative to the workspace.
 - Reading a file that doesn't exist is an error. List the folder first if you are not sure.
 - A shell command runs with `sh` in the workspace, for at most 30 seconds. The code
   is then 124. Of an output longer than 256 KB, the middle is left out.
+- A command from code of an agent, or from an app that you imported, is
+  [confined to the workspace](../how-it-works/permissions.md#shell-commands). It has no network unless `network` is
+  true: `cmd.shell { command = "curl -s https://example.com", network = true }`.
 - `cmd.send("os.stop")` needs `desktop` too. It ends the shell commands of your window, with everything that they started. They
   get half a second to clean up. Then `shell_done` comes with `stopped == true`, usually with the code 130.
 

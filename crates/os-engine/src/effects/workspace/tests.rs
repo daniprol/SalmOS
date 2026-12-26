@@ -128,3 +128,30 @@ fn paths_always_have_slashes() {
     assert_eq!(workspace.real("a/b/new/d.txt").as_deref(), Some("a/b/new/d.txt"));
     assert!(!workspace.root().to_string_lossy().starts_with(r"\\?\"));
 }
+
+#[test]
+fn the_trash_of_an_older_salmos_moves_out_of_the_workspace() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("home");
+    fs::create_dir_all(root.join(".trash")).unwrap();
+    fs::write(root.join(".trash/deleted-1-a.txt"), "old").unwrap();
+    let workspace = Workspace::open(&root).unwrap();
+    assert!(!root.join(".trash").exists());
+    let (path, trash_path) = ("a.txt".into(), ".trash/deleted-1-a.txt".into());
+    workspace.apply(&ChangeKind::FileTrashed { path, trash_path }, true).unwrap();
+    assert_eq!(workspace.read("a.txt").unwrap(), "old");
+}
+
+/// A command could make one before the next start.
+#[test]
+fn a_link_is_never_the_trash() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("home");
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir(folder.path().join("other")).unwrap();
+    link_folder(folder.path().join("other"), root.join(".trash")).unwrap();
+    let workspace = Workspace::open(&root).unwrap();
+    workspace.write("a.txt", "a").unwrap();
+    assert!(workspace.delete("a.txt").is_err());
+    assert_eq!(fs::read_dir(folder.path().join("other")).unwrap().count(), 0);
+}

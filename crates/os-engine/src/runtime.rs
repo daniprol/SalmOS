@@ -111,6 +111,8 @@ pub struct Runtime {
     pub(crate) fits: Option<FitCheck>,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,
+    /// Whether this computer can confine the commands that the person did not write.
+    pub(crate) confines: bool,
     /// The shell commands that run now.
     pub(crate) programs: Vec<Program>,
     /// How busy the computer was, oldest first.

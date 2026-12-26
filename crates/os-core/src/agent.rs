@@ -114,6 +114,9 @@ pub enum ToolCall {
     },
     RunCommand {
         command: String,
+        /// Without it the command has no network, where the computer can confine it.
+        #[serde(default)]
+        network: bool,
     },
     /// Sends a message to a window later.
     ScheduleEvent {
@@ -124,17 +127,11 @@ pub enum ToolCall {
         payload: Value,
     },
     /// Tells the person how the agent wants to do a long job, and how far it is.
-    Plan {
-        steps: Vec<PlanItem>,
-    },
+    Plan { steps: Vec<PlanItem> },
     /// Lets helpers work at the same time, each on a part of the job. The result has their replies.
-    StartAgents {
-        agents: Vec<Helper>,
-    },
+    StartAgents { agents: Vec<Helper> },
     /// Says something to the person. As the last call of an answer it ends the request.
-    Reply {
-        text: String,
-    },
+    Reply { text: String },
     /// Hands the work on a whole app to an agent in the background. See [`crate::Build`].
     StartBuild {
         name: String,

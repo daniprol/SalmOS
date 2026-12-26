@@ -13,7 +13,7 @@ use os_core::{
 use self::grants::Until;
 use crate::compare;
 use crate::desktop::{Windows, text};
-use crate::effects::{Request, command_name};
+use crate::effects::{Request, command_name, confine};
 use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
@@ -169,7 +169,7 @@ impl Runtime {
                 Some(Until::EndOfTask(_)) => "Allow for this request",
                 None => "",
             };
-            question.view(&self.windows, &self.schedule, &shortcuts, lasting)
+            question.view(self.confines, &self.windows, &self.schedule, &shortcuts, lasting)
         };
         self.questions.iter().map(view).collect()
     }
@@ -208,8 +208,10 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
+    /// `confines` tells whether this computer can confine commands.
     fn view(
         &self,
+        confines: bool,
         windows: &Windows,
         schedule: &Schedule,
         shortcuts: &Shortcuts,
@@ -229,11 +231,14 @@ impl Question {
             [source] => format!("Allow, and trust {source} here"),
             _ => "Allow, and trust all of these here".into(),
         };
-        let because = match self.foreign.is_empty() {
+        let mut because = match self.foreign.is_empty() {
             true => String::new(),
             false if self.is_reason => format!("It has read {read}, so it asks first."),
             false => format!("It has read {read}."),
         };
+        if let Command::RunShell { network, .. } = &self.request.command {
+            because = format!("{because} {}", confine::in_words(confines, *network)).trim().into();
+        }
         // A yes to everything from there is more than one to this file.
         let lasting = if trust.is_empty() { lasting.into() } else { String::new() };
         UiNode::Permission { id, actor, run, action, because, detail, lasting, trust, diff }
@@ -416,7 +421,8 @@ mod tests {
                 foreign: Vec::new(),
                 is_reason: true,
             };
-            let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
+            let view =
+                question.view(true, &desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

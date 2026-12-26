@@ -32,7 +32,7 @@ fn run(command: &str, mut steps: Vec<(&'static str, Value)>) -> Value {
         assert!(steps.is_empty(), "never happened: {steps:?}");
     });
     let show = move |screen| drop(sender.send(screen));
-    let result = shell.run_in_terminal(command, folder.path(), (40, 5), LONG, show).unwrap();
+    let result = shell.run_in_terminal(command, folder.path(), None, (40, 5), LONG, show).unwrap();
     person.join().unwrap();
     result
 }
@@ -87,7 +87,7 @@ fn a_command_that_is_not_the_persons_has_a_limit() {
     let folder = tempfile::tempdir().unwrap();
     let limit = Duration::from_millis(300);
     let shell = Shell::new();
-    let result = shell.run_in_terminal("sleep 60", folder.path(), (40, 5), limit, |_| {});
+    let result = shell.run_in_terminal("sleep 60", folder.path(), None, (40, 5), limit, |_| {});
     assert_eq!(result.unwrap()["code"], 124);
 }
 
