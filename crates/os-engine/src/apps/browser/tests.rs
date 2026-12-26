@@ -11,7 +11,7 @@ use os_core::{
 use serde_json::{Value, json};
 
 use crate::apps::{BROWSER_ID, add_built_in};
-use crate::harness::MockBrain;
+use crate::harness::{MockBrain, agent};
 use crate::lua::load;
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
@@ -59,6 +59,7 @@ fn shop() -> Page {
             },
             PagePart::Button { node: 7, label: "Buy now".into(), disabled: false },
             PagePart::Table { headers: vec!["Fish".into(), "Price".into()], rows: vec![row] },
+            PagePart::Paragraph { words: vec![words("Buy it", Some((8, "")))] },
         ],
         tools: vec![PageTool {
             name: "search".into(),
@@ -226,7 +227,7 @@ fn links_menus_and_rows_lead_to_other_pages() {
         let mut desk = desk();
         desk.act(widget, interaction);
         assert!(matches!(&desk.actions()[..],
-            [PageAction::Follow { visit, link }] if visit == "first" && link.node == node));
+            [PageAction::Follow { visit, link, click: true }] if visit == "first" && link.node == node));
     }
     let mut desk = desk();
     desk.act("row:6", Interaction::Pick(0));
@@ -517,4 +518,37 @@ fn the_agent_waits_for_the_page_and_the_small_model_never_sees_it() {
     assert!(ok);
     assert_eq!(seen.requests[1].state["page"]["visit"], "second", "the new page is there already");
     assert!(seen.events.is_empty(), "tier 2 looks at no web page");
+}
+
+#[test]
+fn a_link_that_runs_a_script_is_a_button() {
+    let mut own = desk();
+    own.act("link:8", Interaction::Click);
+    assert_eq!(own.question(), None, "the person's own hands");
+    let pressed = own.actions();
+    assert!(matches!(&pressed[..],
+        [PageAction::Fill { button: Some(button), .. }] if button.node == 8));
+
+    for (actor, expected) in [
+        (ann(), "ann (remote) wants to press a button on shop.example"),
+        (agent(), "The agent wants to press a button on shop.example"),
+    ] {
+        let mut desk = desk();
+        desk.send(actor, "link", json!({ "arg": "8" }));
+        assert_eq!(desk.question(), Some((expected.into(), "Press \"Buy it\"".into())));
+        assert_eq!(desk.actions(), [], "nothing happens before the answer");
+        desk.answer("os.permit");
+        assert_eq!(desk.actions(), pressed);
+    }
+}
+
+#[test]
+fn only_the_person_clicks_on_links() {
+    for (actor, clicks) in [(Actor::Human, true), (ann(), false), (agent(), false)] {
+        let mut desk = desk();
+        desk.send(actor, "link", json!({ "arg": "2" }));
+        assert_eq!(desk.question(), None);
+        assert!(matches!(&desk.actions()[..],
+            [PageAction::Follow { click, .. }] if *click == clicks));
+    }
 }

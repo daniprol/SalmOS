@@ -22,8 +22,12 @@ const SHOP: &str = r#"<!doctype html><title>Shop</title>
 </form>
 <button onclick="this.textContent = confirm('Sure?') ? 'yes' : 'no'">Ask</button>
 <a href="/fish.zip">Catalog</a>
+<a href="javascript:buy()">Pay</a> <a href='#' onclick="buy()">Order</a>
+<a href="/terms" onclick="buy(); return false">Terms</a>
 <button onclick="history.pushState({}, '', '/news'); document.body.textContent = 'News'">News</button>
-<script>document.modelContext?.registerTool({
+<script>
+const buy = () => { document.title = 'Bought' };
+document.modelContext?.registerTool({
   name: 'price', description: 'The price of a fish',
   inputSchema: { type: 'object', properties: { fish: { type: 'string' } } },
   execute: async ({ fish }) => ({ content: [{ type: 'text', text: fish + ' costs 9' }] }),
@@ -148,14 +152,15 @@ fn real_pages_can_be_read_and_used() {
     }
     let thanks = page(act(fill(&shop, fields, button(&shop, "Send"))));
     assert_eq!(text(&thanks), "/thanks?name=Bea+%26+co&gift=on&size=Large");
-    let old_link = PageAction::Follow { visit: shop.visit.clone(), link: link(&shop, "Thanks") };
+    let old_link =
+        PageAction::Follow { visit: shop.visit.clone(), link: link(&shop, "Thanks"), click: true };
     assert!(act(old_link).unwrap_err().to_string().contains("has changed"));
     assert_eq!(page(act(PageAction::Back)).title, "Shop");
 
     // A link for a new window, a question of the page, and a page that only changes its address.
     let shop = open();
     let follow = |page: &Page, name: &str| {
-        act(PageAction::Follow { visit: page.visit.clone(), link: link(page, name) })
+        act(PageAction::Follow { visit: page.visit.clone(), link: link(page, name), click: true })
     };
     assert_eq!(text(&page(follow(&shop, "today"))), "/thanks");
     let shop = open();
@@ -241,4 +246,31 @@ fn real_pages_can_be_used_by_hand() {
         }
     };
     assert_eq!((text(&new).as_str(), new.can_go_back), ("/thanks", true));
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_links_run_no_script_for_others() {
+    let site = website();
+    let browser = super::connect(None);
+    let act = |action| browser("window", &action);
+    let shop = || page(act(PageAction::Open { url: format!("{site}/") }));
+    let follow = |click| {
+        let shop = shop();
+        let link = link(&shop, "Terms");
+        page(act(PageAction::Follow { visit: shop.visit, link, click }))
+    };
+    assert_eq!(follow(true).title, "Bought", "the person's own click");
+    let terms = follow(false);
+    assert_eq!((terms.title.as_str(), text(&terms).as_str()), ("Thanks", "/terms"));
+    // These lead nowhere, so they are buttons.
+    for name in ["Pay", "Order"] {
+        let shop = shop();
+        let link = link(&shop, name);
+        assert_eq!(link.url, "");
+        let nowhere = PageAction::Follow { visit: shop.visit.clone(), link, click: false };
+        if let Ok(Browsed::Page(page)) = act(nowhere) {
+            assert_eq!(page.title, "Shop");
+        }
+    }
 }
