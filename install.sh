@@ -132,7 +132,7 @@ uninstall_salmos() {
         rm -f "$link"
     fi
     echo "SalmOS is removed. Your files are still there:"
-    for path in "$HOME/SalmOS" "$data/salmos" "${XDG_CONFIG_HOME:-$HOME/.config}/salmos"; do
+    for path in "$HOME/SalmOS" "$HOME/.SalmOS-trash" "$data/salmos" "${XDG_CONFIG_HOME:-$HOME/.config}/salmos"; do
         if [ -e "$path" ]; then
             echo "  $path"
         fi

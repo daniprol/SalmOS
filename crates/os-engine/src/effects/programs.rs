@@ -34,6 +34,8 @@ pub(crate) struct Program {
     began: SystemTime,
     /// The files that others changed while it runs.
     touched: Vec<String>,
+    /// Something was to be seen in its terminal.
+    has_shown: bool,
 }
 
 /// The newest picture of a program's terminal. When the OS is busy, it skips the older ones.
@@ -71,9 +73,15 @@ impl Runtime {
         let folder = self.workspace.root().to_path_buf();
         let shell = Shell::new();
         let (id, since_ms) = (self.next_id(), (self.clock)());
-        let (copy, handle) = (request.clone(), shell.handle());
-        let (began, touched) = (SystemTime::now(), Vec::new());
-        self.programs.push(Program { id, since_ms, request: copy, handle, began, touched });
+        self.programs.push(Program {
+            id,
+            since_ms,
+            request: request.clone(),
+            handle: shell.handle(),
+            began: SystemTime::now(),
+            touched: Vec::new(),
+            has_shown: false,
+        });
         self.remember_private(&request);
         let has_limit = ask_first || mode == ShellMode::Quick;
         let limit = if has_limit { TIME_LIMIT } else { NO_LIMIT };
@@ -105,6 +113,11 @@ impl Runtime {
     /// A program has something new to show.
     pub(super) fn show_output(&mut self, request: &Request, latest: &Latest) {
         let Some(screen) = latest.take() else { return };
+        if screen.lines.iter().any(|line| !line.text.trim().is_empty())
+            && let Some(program) = self.programs.iter_mut().find(|it| it.request == *request)
+        {
+            program.has_shown = true;
+        }
         if self.app(&request.window_id).is_some() {
             let screen = json!(screen);
             let message = Message::new(Actor::System, &request.window_id, SHELL_OUTPUT, screen);
@@ -185,6 +198,16 @@ impl Runtime {
     pub fn runs_only_terminals(&self) -> bool {
         let terminals = self.programs.iter().filter(|program| program.has_terminal()).count();
         terminals > 0 && terminals == self.jobs.pending()
+    }
+
+    /// Whether a program in a terminal has shown nothing yet, and began less than `patience` ago.
+    /// Then it may still be starting.
+    pub fn has_starting_terminal(&self, patience: Duration) -> bool {
+        self.programs.iter().any(|program| {
+            program.has_terminal()
+                && !program.has_shown
+                && program.began.elapsed().is_ok_and(|elapsed| elapsed < patience)
+        })
     }
 }
 

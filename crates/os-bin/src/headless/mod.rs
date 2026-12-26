@@ -40,7 +40,8 @@ const TICK: Duration = Duration::from_millis(250);
 const NEWS: Duration = Duration::from_millis(50);
 /// A program in a terminal that shows nothing new for this long waits for the person.
 const QUIET: Duration = Duration::from_secs(1);
-/// How long to look at one that always shows something new, such as `top`.
+/// How long to look at one that always shows something new, such as `top`, and how long to wait for the
+/// first words of one that is starting. PowerShell can need more than a second.
 const PATIENCE: Duration = Duration::from_secs(5);
 const DEFAULT_SCREENSHOT_SCALE: u32 = 2;
 
@@ -183,7 +184,9 @@ impl Headless {
             if self.runtime.version() != last_news.0 {
                 last_news = (self.runtime.version(), Instant::now());
             }
-            let is_quiet = last_news.1.elapsed() >= quiet || started.elapsed() >= PATIENCE;
+            let is_quiet = last_news.1.elapsed() >= quiet
+                && !self.runtime.has_starting_terminal(PATIENCE)
+                || started.elapsed() >= PATIENCE;
             is_idle |= is_quiet && self.runtime.runs_only_terminals();
             start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
             if let Some(film) = &mut self.film {

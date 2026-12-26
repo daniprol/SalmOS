@@ -119,7 +119,8 @@ param([switch]$Uninstall)
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
         }
         Write-Host 'SalmOS is removed. Your files are still there:'
-        $own = "$env:USERPROFILE\SalmOS", "$env:LOCALAPPDATA\SalmOS", "$env:APPDATA\salmos"
+        $own = "$env:USERPROFILE\SalmOS", "$env:USERPROFILE\.SalmOS-trash",
+            "$env:LOCALAPPDATA\SalmOS", "$env:APPDATA\salmos"
         $own | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Write-Host "  $_" }
     }
 
