@@ -2,9 +2,14 @@
 //! Up and Down.
 
 use os_core::ui::ChatKind;
+use os_core::{Command, Message};
+use serde_json::json;
 
 use super::model::Model;
-use super::orders::ORDERS;
+use super::order_list::ORDERS;
+use crate::apps::BROWSER_ID;
+use crate::apps::widgets::send_to;
+use crate::desktop::DESKTOP_ID;
 
 const MAX_SENT: usize = 100;
 
@@ -63,6 +68,41 @@ impl Typing {
 }
 
 impl Model {
+    /// Something happened in the line where the person writes.
+    pub fn write(&mut self, msg: &Message) -> Vec<Command> {
+        if let Some(key) = msg.text("key") {
+            self.press(key);
+            return Vec::new();
+        }
+        let text = msg.text("value").unwrap_or_default();
+        if msg.payload["submit"] == true {
+            return self.submit(text);
+        }
+        if let Some(room) = self.room_mut() {
+            room.draft = text.into();
+        }
+        Vec::new()
+    }
+
+    /// A click on a name begins an answer to that person, and one on an address opens it.
+    pub fn use_log(&mut self, msg: &Message) -> Vec<Command> {
+        if let Some(address) = msg.text("link") {
+            let go = json!({ "msg_type": "go", "payload": { "value": address } });
+            return vec![send_to(
+                DESKTOP_ID,
+                "os.open",
+                json!({ "app": BROWSER_ID, "message": go }),
+            )];
+        }
+        if let (Some(who), Some(room)) = (msg.text("who"), self.room_mut()) {
+            room.draft = match room.draft.is_empty() {
+                true => format!("{who}: "),
+                false => format!("{}{who} ", room.draft),
+            };
+        }
+        Vec::new()
+    }
+
     /// A key in the line that is not a letter.
     pub fn press(&mut self, key: &str) {
         let line = match key {

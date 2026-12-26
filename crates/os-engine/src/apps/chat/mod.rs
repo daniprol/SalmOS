@@ -6,19 +6,21 @@
 //!
 //! - `model`, `room`, `people`, `kept`: what the app knows, and what of it stays.
 //! - `hear`, `comings`, `numbers`, `letters`: what the lines of a server mean.
-//! - `orders`, `typing`: what the person writes.
-//! - `setup`, `nets`, `find`: networks and channels to choose from.
+//! - `orders`, `order_list`, `typing`: what the person writes.
+//! - `setup`, `form`, `nets`, `find`: networks and channels to choose from.
 //! - `agent`: what the agent may see.
 
 mod agent;
 mod comings;
 mod find;
+mod form;
 mod hear;
 mod kept;
 mod letters;
 mod model;
 mod nets;
 mod numbers;
+mod order_list;
 mod orders;
 mod people;
 mod room;
@@ -29,13 +31,11 @@ mod view;
 use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode};
 use serde_json::{Value, json};
 
-use super::widgets::send_to;
-use super::{BROWSER_ID, CHAT_ID};
-use crate::desktop::DESKTOP_ID;
+use super::CHAT_ID;
+use form::Form;
 use kept::REMEMBERED;
 use model::{LinkState, Model, Page};
 use orders::send_line;
-use setup::Form;
 use view::Act;
 
 const TITLE: &str = "SalmIRC";
@@ -248,41 +248,6 @@ impl Model {
     fn is_for_owner(&self, msg: &Message) -> bool {
         let is_setup = matches!(self.page, Page::Setup(_)) && msg.msg_type != "pick";
         is_setup || msg.msg_type == "add" || msg.msg_type.starts_with("agent")
-    }
-
-    /// Something happened in the line where the person writes.
-    fn write(&mut self, msg: &Message) -> Vec<Command> {
-        if let Some(key) = msg.text("key") {
-            self.press(key);
-            return Vec::new();
-        }
-        let text = msg.text("value").unwrap_or_default();
-        if msg.payload["submit"] == true {
-            return self.submit(text);
-        }
-        if let Some(room) = self.room_mut() {
-            room.draft = text.into();
-        }
-        Vec::new()
-    }
-
-    /// A click on a name begins an answer to that person, and one on an address opens it.
-    fn use_log(&mut self, msg: &Message) -> Vec<Command> {
-        if let Some(address) = msg.text("link") {
-            let go = json!({ "msg_type": "go", "payload": { "value": address } });
-            return vec![send_to(
-                DESKTOP_ID,
-                "os.open",
-                json!({ "app": BROWSER_ID, "message": go }),
-            )];
-        }
-        if let (Some(who), Some(room)) = (msg.text("who"), self.room_mut()) {
-            room.draft = match room.draft.is_empty() {
-                true => format!("{who}: "),
-                false => format!("{}{who} ", room.draft),
-            };
-        }
-        Vec::new()
     }
 
     fn talk_in_private(&mut self) {

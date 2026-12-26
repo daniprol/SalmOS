@@ -7,9 +7,9 @@ use os_core::Network;
 use os_core::ui::{ChatKind, ChatLine};
 
 use super::find::Finding;
+use super::form::Form;
 use super::people::{Traits, tone};
 use super::room::{Line, Room, RoomKind};
-use super::setup::Form;
 use super::typing::Typing;
 use crate::lua::local_times;
 
