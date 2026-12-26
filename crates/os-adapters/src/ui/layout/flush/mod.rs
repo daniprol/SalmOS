@@ -3,6 +3,7 @@
 
 use os_core::{PictureFit, UiNode};
 
+use super::feed::FeedPart;
 use super::fit::{fitted, row_sizes};
 use super::place::{Inside, Placer};
 use super::rows::rows_on_page;
@@ -152,6 +153,11 @@ impl<'a> Placer<'a, '_> {
                 let offset = self.scroll_start(inside.window, id, *follow);
                 let part = rows_on_page(rect, node, offset, at_side, theme);
                 self.add(node, rect, on_page, Parts::Rows(part));
+            }
+            UiNode::Feed { id, .. } => {
+                let place = self.view.feed_place(inside.window, id);
+                let part = FeedPart::new(rect, node, place, true, theme);
+                self.add(node, rect, on_page, Parts::Feed(part));
             }
             UiNode::Input { id, value, rows, plain: true, style, .. } => {
                 let view = self.view;

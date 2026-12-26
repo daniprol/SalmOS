@@ -22,7 +22,7 @@ not written anything yet always gets the five seconds. Type into it with `write`
 
 | Command | |
 | :-- | :-- |
-| `tree` | All widgets as an outline, with their ids |
+| `tree` | All widgets as an outline, with their ids. Of a feed, the rows that show |
 | `ascii` | The screen, drawn with characters |
 | `json` | The whole desktop as JSON |
 | `windows` | The open windows, back to front, also the minimized ones |
@@ -43,8 +43,8 @@ new files in the workspace only, and `patch` reads its file from there.
 | `submit <window> <widget> <text>` | Type into an input or a terminal and press ++enter++ |
 | `toggle <window> <widget>` | Switch a checkbox |
 | `slide <window> <widget> <value>` | Move a slider |
-| `pick <window> <widget> <n>` | Choose an entry of a list, table, menu, select, radio or tabs. The first is 0 |
-| `double-click <window> <widget> <n>` | Open an entry of a list or table |
+| `pick <window> <widget> <n>` | Choose an entry of a list, table, feed, menu, select, radio or tabs. The first is 0 |
+| `double-click <window> <widget> <n>` | Open an entry of a list, table or feed |
 | `send <window> <msg_type> [json]` | Send any message, such as `send notes os.close` |
 | `theme <id>` | Change the theme |
 

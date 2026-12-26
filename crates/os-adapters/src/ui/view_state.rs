@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use os_core::Found;
 use os_look::widgets::Act;
 
+use super::layout::{FeedPlace, FeedSpot};
 use super::mode::Choosing;
 use super::rect::Rect;
 
@@ -77,6 +78,8 @@ pub struct ViewState {
     pub hovered: Option<WidgetKey>,
     /// The row, tab or option of the hovered widget that is under the mouse.
     pub hovered_item: Option<usize>,
+    /// The part of the hovered row of a feed.
+    pub hovered_spot: Option<FeedSpot>,
     /// The quiet buttons in the row under the mouse.
     pub near: Vec<WidgetKey>,
     /// The title button under the mouse, with the id of its window.
@@ -88,6 +91,8 @@ pub struct ViewState {
     pub selected: Option<Selected>,
     /// How far each scrolling widget is scrolled, in pixels. Layout limits it to what exists.
     pub scroll: HashMap<WidgetKey, i32>,
+    /// The same for each feed, as a row.
+    pub feeds: HashMap<WidgetKey, FeedPlace>,
     /// The menu or select whose items are showing.
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
@@ -187,6 +192,10 @@ impl ViewState {
 
     pub fn scroll_offset(&self, window: &str, widget: &str) -> i32 {
         self.scroll.get(&WidgetKey::new(window, widget)).copied().unwrap_or(0)
+    }
+
+    pub fn feed_place(&self, window: &str, widget: &str) -> FeedPlace {
+        self.feeds.get(&WidgetKey::new(window, widget)).copied().unwrap_or_default()
     }
 }
 

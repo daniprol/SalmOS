@@ -13,9 +13,9 @@ Use. <window> is an id from `tree`, `os_bar` for the taskbar or `desktop` for th
   submit <window> <widget> <text>    type into an input and press Enter
   toggle <window> <widget>           switch a checkbox
   slide <window> <widget> <value>    move a slider
-  pick <window> <widget> <n>         choose an entry of a list, table, menu, select, radio or
-                                     tabs. The first one is 0
-  double-click <window> <widget> <n> open an entry of a list or table
+  pick <window> <widget> <n>         choose an entry of a list, table, feed, menu, select,
+                                     radio or tabs. The first one is 0
+  double-click <window> <widget> <n> open an entry of a list, table or feed
   send <window> <msg_type> [json]    send any message, such as `send notes os.close`
 With the keyboard and the mouse, as in the window. <place> is `<window> <widget>` or `<x> <y>`
   key <key>                          such as enter, up, ctrl+k or shift+tab

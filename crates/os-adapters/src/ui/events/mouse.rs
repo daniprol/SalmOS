@@ -105,6 +105,10 @@ impl Controller {
             return Vec::new();
         };
         let mut messages = bring_to_front(&hit, scene);
+        if let Hit::FeedRow { key, index, spot } = hit {
+            messages.extend(self.press_on_feed(key, (index, spot), is_double, mods, scene));
+            return messages;
+        }
         messages.extend(self.press_on(hit, is_double, mods, scene));
         messages
     }
@@ -167,6 +171,7 @@ impl Controller {
                 self.view.focus.take_if(|focus| focus.window != window);
             }
             Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Tile(_) | Hit::Blocked => {}
+            Hit::FeedRow { .. } => {}
         }
         None
     }

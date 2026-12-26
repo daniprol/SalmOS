@@ -59,6 +59,10 @@ impl Controller {
         if self.view.focus.as_ref() == Some(&key) {
             self.view.caret.scrolled_away = true;
         }
+        if let Parts::Feed(part) = &placed.parts {
+            self.view.feeds.insert(key, part.place_at(offset));
+            return;
+        }
         let can_follow = follows_end(placed) || is_talk(placed, &self.view);
         let follows = can_follow && offset >= area.max;
         let offset = if follows { SCROLL_END } else { offset.clamp(0, area.max) };
