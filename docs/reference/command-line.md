@@ -3,10 +3,18 @@
 `cargo run --` starts the program from the repository, and `salmos` is the same program once it is
 installed. `salmos --help` prints this list, with the folders that your program uses.
 
-## Update
+## Update and remove
 
-`salmos update` gets the newest version, and `salmos update 0.2.0` the one that you name. Only
-[an installed SalmOS](../get-started/install.md#update-it) can do it. `salmos upgrade` is the same.
+Only [an installed SalmOS](../get-started/install.md#update-it) knows how to do these.
+
+| Command | |
+| :-- | :-- |
+| `salmos update` | Look for a new version, and install it after your yes. `salmos upgrade` is the same |
+| `salmos update 0.2.0` | The same for the version that you name |
+| `salmos update --yes` | Install it without a question |
+| `salmos uninstall` | [Remove SalmOS](../get-started/install.md#remove-it), and choose if your files should stay. `salmos remove` is the same |
+| `salmos uninstall --keep-files` | Remove only the program, without a question |
+| `salmos uninstall --delete-files` | Remove the program and delete your files, without a question |
 
 ## The desktop
 
