@@ -189,6 +189,14 @@ impl Runtime {
         }
     }
 
+    /// The person installs an app that an agent built, or an app remembers something that is from
+    /// elsewhere.
+    pub(crate) fn mark_app(&mut self, app_id: &str, sources: &[Source]) {
+        if self.marks.add_app(app_id, sources) {
+            self.save_marks();
+        }
+    }
+
     /// An agent wrote code for a window.
     pub(crate) fn mark_code(&mut self, by: &Author, window_id: &str) {
         let run = by.run.as_deref();
@@ -214,6 +222,16 @@ impl Runtime {
             Actor::Human | Actor::System => {}
         }
         self.mark_window(&message.window_id, &sources);
+    }
+}
+
+/// Whose words a request is, when they are not the person's.
+pub(crate) fn asked_by(actor: &Actor, words: &str) -> Vec<Source> {
+    match actor {
+        Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
+        // The person saw only the label of the suggestion.
+        Actor::Agent(_) => vec![Source::suggestion(words)],
+        Actor::Human | Actor::System => Vec::new(),
     }
 }
 

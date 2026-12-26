@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::activity::{Reading, Work};
+use crate::build::Build;
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
 use crate::run::Run;
@@ -53,6 +54,11 @@ pub trait App {
         Vec::new()
     }
 
+    /// The top-level fields of the model that the OS keeps for the next window of the app.
+    fn remembers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Called before `view` when the desktop changed. Only system apps need it.
     fn observe(&mut self, _system: &SystemInfo) {}
 }
@@ -92,6 +98,9 @@ pub struct SystemInfo {
     pub apps: Vec<AppInfo>,
     /// The apps in the drawer.
     pub saved_apps: Vec<SavedApp>,
+    /// The apps that agents make or made, the latest first.
+    #[serde(default)]
+    pub builds: Vec<Build>,
     pub windows: Vec<WindowInfo>,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,

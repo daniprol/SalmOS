@@ -185,6 +185,10 @@ fn usual(attempt: &Attempt) -> Verdict {
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
+                // Only the person's own click in the original app decides about a build.
+                changes if changes_builds(changes) => Verdict::Deny(
+                    "only the person decides about an app that is not installed".into(),
+                ),
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -218,12 +222,14 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
-        _ if changes_drawer(msg_type) => *actor == Actor::Human,
+        _ if changes_drawer(msg_type) || changes_builds(msg_type) => *actor == Actor::Human,
         "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo" | "os.travel"
         | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
         }
-        "os.ask" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => is_from_person(actor),
+        "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
+            is_from_person(actor)
+        }
         _ => true,
     }
 }
@@ -240,6 +246,11 @@ fn changes_drawer(msg_type: &str) -> bool {
 fn switches_tools(payload: &Value) -> bool {
     let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
     key.is_some_and(|key| key.starts_with("tools"))
+}
+
+/// An agent makes an app, but whether to try, change, install or remove it is up to the person.
+fn changes_builds(msg_type: &str) -> bool {
+    matches!(msg_type, "os.try_build" | "os.change_build" | "os.install_build" | "os.remove_build")
 }
 
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
@@ -267,7 +278,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
         // It has the data of all windows.
-        Command::ReadChanges { .. } => Some(Capability::Desktop),
+        Command::ReadChanges { .. } | Command::ReadBuild { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
         Command::UseService { .. } | Command::ReportError { .. } => None,
     }

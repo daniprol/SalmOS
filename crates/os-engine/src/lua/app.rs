@@ -32,6 +32,7 @@ use os_core::{
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::sandbox::Sandbox;
 use super::script::Script;
 
 pub struct LuaApp {
@@ -59,16 +60,23 @@ pub struct Manifest {
     services: Vec<String>,
     /// Messages that the app understands but no widget sends.
     pub messages: Vec<String>,
+    /// Fields of the model that a new window starts with as the last one left them.
+    pub remember: Vec<String>,
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.
 pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
+    load_with_view(id, source).map(|(app, _)| app)
+}
+
+/// The same for a caller that needs the first view too.
+pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode), OsError> {
     let script = Script::build(&file_name(id), source, &[])?;
     script.required("update")?;
     let manifest = manifest(&script)?;
     let model = script.init()?;
-    script.view(&model, None)?;
-    Ok(LuaApp {
+    let view = script.view(&model, None)?;
+    let app = LuaApp {
         info: AppInfo {
             id: id.into(),
             title: manifest.title.unwrap_or_else(|| id.into()),
@@ -81,7 +89,8 @@ pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
         script,
         first: model.clone(),
         model,
-    })
+    };
+    Ok((app, view))
 }
 
 fn file_name(id: &str) -> String {
@@ -113,6 +122,29 @@ fn add_missing(model: &mut Value, from: &Value, value_of: impl Fn(&Value) -> Val
 impl LuaApp {
     pub fn info(&self) -> AppInfo {
         self.info.clone()
+    }
+
+    /// The list `app.messages`.
+    pub(crate) fn listed_messages(&self) -> Vec<String> {
+        manifest(&self.script).map(|manifest| manifest.messages).unwrap_or_default()
+    }
+
+    /// Like `update`, for a caller that has to tell a mistake in the code from `cmd.error`.
+    pub(crate) fn try_update(&mut self, msg: &Message) -> Result<Vec<Command>, OsError> {
+        let (mut model, commands) = self.script.update_app(&self.model, msg)?;
+        add_missing(&mut model, &self.first, |_| Value::Null);
+        self.model = model;
+        Ok(commands)
+    }
+
+    /// Like `view`, but a mistake is an error and not a window that shows it.
+    pub(crate) fn try_view(&self) -> Result<UiNode, OsError> {
+        self.script.view(&self.model, None)
+    }
+
+    /// Where the code of the app runs.
+    pub(crate) fn sandbox(&self) -> &Sandbox {
+        &self.script.sandbox
     }
 
     fn build(&self, patches: &[String]) -> Result<Script, OsError> {
@@ -159,27 +191,18 @@ impl App for LuaApp {
 
     /// The widgets that are visible now, plus the optional list `app.messages`.
     fn available_messages(&self) -> Vec<String> {
-        let mut messages = BTreeSet::new();
+        let mut messages = BTreeSet::from_iter(self.listed_messages());
         collect_messages(&self.view(), &mut messages);
-        if let Ok(manifest) = manifest(&self.script) {
-            messages.extend(manifest.messages);
-        }
         messages.into_iter().collect()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
-        match self.script.update_app(&self.model, &msg) {
-            Ok((mut model, commands)) => {
-                add_missing(&mut model, &self.first, |_| Value::Null);
-                self.model = model;
-                commands
-            }
-            Err(error) => vec![Command::ReportError { error: error.to_string() }],
-        }
+        self.try_update(&msg)
+            .unwrap_or_else(|error| vec![Command::ReportError { error: error.to_string() }])
     }
 
     fn view(&self) -> UiNode {
-        self.script.view(&self.model, None).unwrap_or_else(|error| UiNode::Window {
+        self.try_view().unwrap_or_else(|error| UiNode::Window {
             id: String::new(),
             title: self.info.title.clone(),
             x: 0,
@@ -231,6 +254,11 @@ impl App for LuaApp {
 
     fn services(&self) -> Vec<String> {
         self.services.clone()
+    }
+
+    /// The list `app.remember`.
+    fn remembers(&self) -> Vec<String> {
+        manifest(&self.script).map(|manifest| manifest.remember).unwrap_or_default()
     }
 }
 

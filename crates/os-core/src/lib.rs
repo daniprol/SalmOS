@@ -18,11 +18,13 @@
 //! 15. [`mode`]: how much the agent may do without a question.
 //! 16. [`run`]: what the agents work on, step by step.
 //! 17. [`service`]: outside services such as GitHub, and their tools.
-//! 18. [`ports`]: the traits that connect the engine to the outside world.
+//! 18. [`build`]: an app that an agent is making.
+//! 19. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
 pub mod app;
+pub mod build;
 pub mod diff;
 pub mod error;
 pub mod event;
@@ -45,6 +47,7 @@ pub mod usage;
 pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
+pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};

@@ -17,6 +17,9 @@ pub struct Desktop {
     pub icons: Vec<UiNode>,
     /// The visible windows. The last one is in front.
     pub windows: Vec<UiNode>,
+    /// The ids of the windows in which the person tries an app before it is installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trials: Vec<String>,
     /// The id of the window that gets the keyboard.
     pub focused: Option<String>,
     /// What the person has to allow or refuse, oldest first. Each can be answered on its own.

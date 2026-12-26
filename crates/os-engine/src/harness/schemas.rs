@@ -43,18 +43,19 @@ pub fn tool_schemas() -> Value {
         tool(
             "fs_ops",
             "Works with the text files of the person. Paths are relative to their folder. \
-             Overwriting and deleting wait until the person allows it.",
+             Overwriting, editing and deleting can wait until the person allows it.",
             json!({
-                "op": { "type": "string", "enum": ["list", "read", "write", "delete"] },
+                "op": { "type": "string", "enum": ["list", "read", "write", "edit", "delete"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),
-                "content": text("The whole new text, only for write"),
+                "content": text("For write the whole new text, for edit what takes the place of `old`"),
+                "old": text("Only for edit: a text that is in the file exactly once"),
             }),
             &["op", "path"],
         ),
         tool(
             "run_command",
-            "Runs a shell command in the person's folder, for at most 30 seconds, after the \
-             person allowed it. Returns stdout, stderr and the exit code. Use fs_ops for files. \
+            "Runs a shell command in the person's folder, for at most 30 seconds. Most have to \
+             be allowed by the person first. Returns stdout, stderr and the exit code. Use fs_ops for files. \
              Most computers confine it: it can change only that folder, reads nothing else of \
              the person, and has an empty home that is gone afterwards. It has no network unless \
              network is true.",
@@ -144,6 +145,30 @@ pub fn tool_schemas() -> Value {
             json!({ "text": text("Plain text, as short as possible") }),
             &["text"],
         ),
+        tool(
+            "start_build",
+            "Hands a whole app to an agent that makes and tests it in the background. The person \
+             can go on meanwhile, and installs it from the app Agents, under Builds, when it is done.",
+            json!({
+                "name": text("A short name for the app, such as Trip planner"),
+                "goal": text("Everything the agent has to know, in full sentences: it sees \
+                              nothing of this conversation"),
+                "app": text("The id of an app in the drawer, to make a new version of it"),
+                "samples": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Files of the person that the app is for. The build gets copies",
+                },
+            }),
+            &["name", "goal"],
+        ),
+        tool(
+            "check_app",
+            "Only while you work on a build: starts its app, uses every widget once and runs \
+             tests.lua. Returns what went wrong, with file and line.",
+            json!({}),
+            &[],
+        ),
     ])
 }
 
@@ -172,13 +197,15 @@ mod tests {
             json!({ "window_id": "notes" }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {} }),
             json!({ "window_id": "notes", "lua": "", "new_window": true }),
-            json!({ "op": "write", "path": "a.txt", "content": "" }),
+            json!({ "op": "edit", "path": "a.txt", "content": "", "old": "" }),
             json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "name": "github.get_me", "arguments": {} }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
             json!({ "text": "Done." }),
+            json!({ "name": "Trips", "goal": "Plan trips", "app": "trips", "samples": ["a.txt"] }),
+            json!({}),
         ];
         let tools = tool_schemas();
         assert_eq!(tools.as_array().unwrap().len(), examples.len());

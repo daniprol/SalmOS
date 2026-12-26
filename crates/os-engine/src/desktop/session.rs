@@ -27,18 +27,25 @@ struct Session {
     bar: Option<AppState>,
     /// Back to front.
     windows: Vec<SavedWindow>,
+    /// The windows with a trial, which are over at the next start.
+    #[serde(default)]
+    trials: Vec<String>,
 }
 
 impl Runtime {
     pub(crate) fn save_session(&mut self) -> Result<(), OsError> {
+        let windows = self.windows.iter();
         let session = Session {
             theme: self.theme.clone(),
             position: Some(self.history.position()),
             last_seq: self.last_seq(),
             bar: self.bar.as_ref().map(|bar| bar.snapshot()),
-            windows: self.windows.iter().map(Window::save).collect(),
+            windows: windows.filter(|it| it.trial.is_none()).map(Window::save).collect(),
+            trials: self.trials(),
         };
-        self.store.set_value(SESSION, &serde_json::to_value(session)?)
+        self.store.set_value(SESSION, &serde_json::to_value(session)?)?;
+        self.save_memories();
+        Ok(())
     }
 
     /// Without a session, or with one from an incompatible version, the desktop starts empty.
@@ -59,6 +66,9 @@ impl Runtime {
         if let (Some(bar), Some(state)) = (&mut self.bar, &session.bar) {
             let _ = bar.restore(state);
         }
+        for trial in session.trials {
+            self.store.remove_timers_of(&trial)?;
+        }
         for saved in session.windows {
             let window = self.restore_window(saved);
             self.windows.add(window);
@@ -66,11 +76,12 @@ impl Runtime {
         Ok(())
     }
 
-    /// Closes a window and remembers it, so that undo can open it again.
-    pub(super) fn close(&mut self, id: &str, by: &Author) -> Result<(), OsError> {
+    /// Closes a window and remembers it, so that undo can open it again. A trial is just over.
+    pub(crate) fn close(&mut self, id: &str, by: &Author) -> Result<(), OsError> {
         let actor = &by.actor;
         let window = self.windows.find_mut(id)?;
-        if matches!(actor, Actor::Agent(_)) && window.source.is_none() {
+        let is_trial = window.trial.is_some();
+        if matches!(actor, Actor::Agent(_)) && (window.source.is_none() || is_trial) {
             return Err(OsError::Denied(format!(
                 "an agent can only close the apps that it made. `{id}` belongs to the person, so \
                  ask them to close it"
@@ -79,6 +90,9 @@ impl Runtime {
         let has_to_know = window.wants(CLOSING) && !window.is_closing;
         if has_to_know && !self.is_ready_to_close(id, actor)? {
             return Ok(());
+        }
+        if is_trial {
+            return self.remove_window(id);
         }
         let window = self.windows.find_mut(id)?;
         let (label, saved) = (closed_label(window.app.title()), window.save());
@@ -115,6 +129,9 @@ impl Runtime {
 
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
+        if let Err(error) = self.save_memory(id) {
+            self.show_error("", error.to_string());
+        }
         self.windows.close(id)?;
         self.close_page(id);
         self.stop_programs(id);
@@ -128,7 +145,9 @@ impl Runtime {
 
     /// Undo of closing a window, or redo of opening it.
     pub(crate) fn reopen(&mut self, saved: SavedWindow, timers: &[Timer]) -> Result<(), OsError> {
-        let window = self.restore_window(saved);
+        let mut window = self.restore_window(saved);
+        // Meanwhile a newer window may keep what the app remembers.
+        window.memory = window.memory.filter(|app| self.window_with_memory(app).is_none());
         self.windows.add(window);
         // The desktop may be smaller than it was then.
         self.windows.set_area(self.windows.area());
@@ -151,12 +170,14 @@ impl Runtime {
             app,
             app_id: saved.app_id,
             source: saved.source,
+            trial: None,
             place: saved.place,
             error: saved.error,
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
             history_seen: 0,
+            memory: saved.memory,
         }
     }
 }
@@ -172,6 +193,7 @@ impl Window {
             id: self.id.clone(),
             app_id: self.app_id.clone(),
             source: self.source.clone(),
+            memory: self.memory.clone(),
             place: self.place,
             error: self.error.clone(),
             state,

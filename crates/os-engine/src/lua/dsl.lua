@@ -138,6 +138,8 @@ define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = t
 define_widget("Button", "button", { "id", "label" }, { id = text },
   { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
       "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag },
+  -- "primary" is for the most important button, "plain" has no frame, and "quiet" shows only
+  -- while the pointer is on its row. "ghost" is a suggestion of the agent, and "fix" its offer to repair
   function(button) -- `ghost = true` is short for `kind = "ghost"`
     if button.ghost then button.kind = "ghost" end
     button.ghost = nil

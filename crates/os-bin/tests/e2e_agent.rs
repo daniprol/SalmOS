@@ -64,6 +64,8 @@ impl Desk {
             store: Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap()),
             workspace: folder.path().join("workspace"),
             drawer: folder.path().join("drawer"),
+            builds: folder.path().join("builds"),
+            fits: None,
             registry,
             from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
             themes: vec![("salmon".into(), "Salmon".into())],
@@ -156,7 +158,8 @@ fn a_hint_leads_to_a_new_button_that_works_until_it_is_undone() {
 #[test]
 fn an_agent_deletes_a_file_only_with_permission_and_undo_brings_it_back() {
     let path = "plans.txt".to_string();
-    let delete = ToolCall::FsOps { op: FsOp::Delete, path, content: String::new() };
+    let delete =
+        ToolCall::FsOps { op: FsOp::Delete, path, content: String::new(), old: String::new() };
     let mut desk = Desk::new(MockBrain::new(vec![vec![delete.clone()], vec![], vec![delete]]));
     let file = desk.folder.path().join("workspace/plans.txt");
     std::fs::write(&file, "world domination").unwrap();

@@ -1,6 +1,7 @@
 use super::*;
 use crate::ui::events::windows::TITLE_LEFT;
 use crate::ui::layout::Parts;
+use crate::ui::layout::TRIAL_H;
 use crate::ui::view_state::{Caret, WINDOW_BODY};
 
 #[test]
@@ -75,6 +76,19 @@ fn a_window_stays_on_the_screen_and_is_never_tiny() {
     let mut person = notes_and_files();
     let corner = person.drags((537, 377), (310, 410));
     assert_sent(&corner, &[r#"notes os.resize {"h":373,"w":200}"#]);
+}
+
+#[test]
+fn the_sign_on_a_trial_takes_no_space_from_the_app() {
+    let mut person = notes_and_files();
+    let (body, title) = (person.rect("notes", WINDOW_BODY), person.rect("notes", "title"));
+    person.desktop.trials = vec!["notes".into()];
+    let frame = person.rect("notes", WINDOW_BODY);
+    assert_eq!((frame.y, frame.h), (body.y, body.h + TRIAL_H));
+    let moved = person.rect("notes", "title");
+    assert_eq!((moved.y, moved.h), (title.y + TRIAL_H, title.h));
+    let corner = person.drags((537, 377 + TRIAL_H), (517, 367 + TRIAL_H));
+    assert_sent(&corner, &[r#"notes os.resize {"h":330,"w":220}"#]);
 }
 
 #[test]

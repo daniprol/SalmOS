@@ -30,13 +30,14 @@ nav = [
     { "Change a running app" = "apps/patches.md" },
     { "Widgets" = "apps/widgets.md" },
     { "The app drawer" = "apps/drawer.md" },
+    { "Apps that the agent builds" = "apps/builds.md" },
     { "Commands" = "apps/commands.md" },
     { "Rules for Lua code" = "apps/rules.md" },
   ] },
   { "Agents" = [
     { "Working with the agent" = "agents/overview.md" },
     { "Ask, Auto and YOLO" = "agents/modes.md" },
-    { "The tools" = "agents/tools.md" },
+    { "The tools of the agent" = "agents/tools.md" },
     { "Drive SalmOS from a program" = "agents/programs.md" },
   ] },
   { "Themes" = [

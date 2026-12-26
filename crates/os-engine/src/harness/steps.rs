@@ -4,6 +4,7 @@ use os_core::agent::FsOp;
 use os_core::{StepKind, ToolCall};
 
 use super::cut_line;
+use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
@@ -70,6 +71,7 @@ impl Runtime {
                 }
                 FsOp::Read => Words::new(StepKind::Look, "Reading", "Read", path.clone()),
                 FsOp::Write => Words::new(StepKind::File, "Writing", "Wrote", path.clone()),
+                FsOp::Edit => Words::new(StepKind::File, "Changing", "Changed", path.clone()),
                 FsOp::Delete => Words::new(StepKind::File, "Deleting", "Deleted", path.clone()),
             },
             ToolCall::RunCommand { command, .. } => {
@@ -85,6 +87,12 @@ impl Runtime {
                 Some((what, false)) => Words::new(StepKind::Send, "Using", USED, what),
                 None => Words::new(StepKind::Look, "Looking for", "Looked for", name.clone()),
             },
+            ToolCall::StartBuild { name, .. } => {
+                Words::new(StepKind::Make, "Starting to build", "Started to build", name.clone())
+            }
+            ToolCall::CheckApp {} => {
+                Words::new(StepKind::Use, "Testing", "Tested", "the app".into())
+            }
             ToolCall::Plan { .. } => {
                 Words::new(StepKind::Plan, "Planning", "Made a plan", String::new())
             }
@@ -107,6 +115,9 @@ impl Runtime {
     }
 
     pub(crate) fn title_of(&self, window_id: &str) -> String {
+        if let Some(build) = build_of(window_id) {
+            return self.builds.get(build).map(|it| it.build.title.clone()).unwrap_or_default();
+        }
         self.app(window_id).map(|app| app.title().to_string()).unwrap_or_default()
     }
 }

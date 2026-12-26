@@ -16,7 +16,7 @@ use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{dock, taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
-use super::window::split_content;
+use super::window::{TRIAL_H, WindowPart, split_content};
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
 use crate::ui::at_work::worked_on;
@@ -96,8 +96,10 @@ pub fn layout_desktop<'a>(
 ) -> ScreenLayout<'a> {
     let screen = Rect::new(0, 0, width.min(FAR), height.min(FAR));
     let area = work_area(theme, screen.w, screen.h);
-    let windows: Vec<_> =
-        desktop.windows.iter().map(|node| window(node, theme, view, screen, area)).collect();
+    let is_trial = |node: &UiNode| desktop.trials.iter().any(|id| Some(&**id) == node.id());
+    let windows = desktop.windows.iter();
+    let windows = windows.map(|node| window(node, is_trial(node), theme, view, screen, area));
+    let windows: Vec<_> = windows.collect();
     let question = covering(desktop);
     let is_writing = view.is_asking() && question.is_none();
     let asked_about = asked_about(desktop, view).filter(|_| is_writing);
@@ -199,6 +201,7 @@ fn icons<'a>(icons: &'a [UiNode], theme: &Theme, view: &ViewState, area: Rect) -
 
 fn window<'a>(
     node: &'a UiNode,
+    is_trial: bool,
     theme: &Theme,
     view: &ViewState,
     screen: Rect,
@@ -206,18 +209,22 @@ fn window<'a>(
 ) -> Vec<Placed<'a>> {
     let UiNode::Window { id, .. } = node else { return Vec::new() };
     let mut placer = Placer::new(theme, view);
-    let rect = window_rect(node, theme, view, area);
-    let inside = Inside { window: id, clip: screen, surface: Surface::Face };
-    placer.place_window(node, rect, inside, false);
+    let mut part = WindowPart::new(window_rect(node, is_trial, theme, view, area), false, theme);
+    if is_trial {
+        part = part.with_trial_sign();
+    }
+    placer.place_window(node, part, Inside { window: id, clip: screen, surface: Surface::Face });
     placer.placed
 }
 
 /// Where a window is. Without a height it is as high as its content, up to the space there is.
-fn window_rect(node: &UiNode, theme: &Theme, view: &ViewState, area: Rect) -> Rect {
+/// The sign on a trial comes on top, so that the app has the same space as after it is installed.
+fn window_rect(node: &UiNode, is_trial: bool, theme: &Theme, view: &ViewState, area: Rect) -> Rect {
     let UiNode::Window { id, x, y, w, h, .. } = node else { return Rect::default() };
-    let wanted = match &view.dragging {
-        Some((dragged, rect)) if dragged == id => *rect,
-        _ => Rect { x: *x, y: *y, w: *w, h: *h },
+    let sign_h = if is_trial { TRIAL_H } else { 0 };
+    let (wanted, sign_h) = match &view.dragging {
+        Some((dragged, rect)) if dragged == id => (*rect, 0),
+        _ => (Rect { x: *x, y: *y, w: *w, h: *h }, sign_h),
     };
     let w = if wanted.w > 0 { wanted.w.min(FAR) } else { WINDOW_W };
     let h = if wanted.h > 0 {
@@ -225,5 +232,6 @@ fn window_rect(node: &UiNode, theme: &Theme, view: &ViewState, area: Rect) -> Re
     } else {
         window_height(node, w, theme).min((area.h - 8).max(1))
     };
-    Rect::new(wanted.x.clamp(-FAR, FAR), wanted.y.clamp(-FAR, FAR), w, h)
+    let (x, y) = (wanted.x.clamp(-FAR, FAR), wanted.y.clamp(-FAR, FAR));
+    Rect::new(x, y, w, (h + sign_h).min(area.bottom() - y).max(h))
 }

@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::room::{is_tall, room_for};
 use super::{BAR_ID, DESKTOP_ID};
+use crate::builds::Trial;
 use crate::harness::AGENT_NAME;
 use crate::permissions::HINT_NAME;
 
@@ -40,6 +41,8 @@ pub struct Window {
     pub app_id: String,
     /// The code of an app that an agent wrote. Such an app is not in the registry.
     pub source: Option<String>,
+    /// Set when the person tries an app that is not installed.
+    pub trial: Option<Trial>,
     pub place: Place,
     pub error: Option<String>,
     pub hint: Option<Hint>,
@@ -49,6 +52,9 @@ pub struct Window {
     pub is_closing: bool,
     /// The version of the history that its app was told about.
     pub history_seen: u64,
+    /// The app whose memory this window keeps, see [`crate::drawer::memory`]. No two windows have the
+    /// same.
+    pub memory: Option<String>,
 }
 
 impl Window {
@@ -151,12 +157,14 @@ impl Windows {
             app,
             app_id: app_id.into(),
             source,
+            trial: None,
             place: Place { rect, unzoomed: None, side: None, minimized: false, resized: false },
             error: None,
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
             history_seen: 0,
+            memory: None,
         })
     }
 
@@ -328,7 +336,7 @@ impl Windows {
 
 /// The size that an app asks for. One without a height is as high as its content, or has the usual
 /// height when it contains a list or a page.
-fn first_size(view: &UiNode) -> (i32, i32) {
+pub fn first_size(view: &UiNode) -> (i32, i32) {
     let UiNode::Window { w, h, flush, .. } = view else { return DEFAULT_SIZE };
     let (least_w, least_h) = room_for(view);
     let w = if *w > 0 { *w } else { DEFAULT_SIZE.0 };

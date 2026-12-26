@@ -207,6 +207,8 @@ impl TestDesk {
             store,
             workspace: folder.path().join("home"),
             drawer: folder.path().join("drawer"),
+            builds: folder.path().join("builds"),
+            fits: None,
             registry,
             // JSON makes a TestApp, everything else is Lua.
             from_source: |id, source| {

@@ -9,7 +9,12 @@ pub(super) fn reply(text: &str) -> ToolCall {
 }
 
 pub(super) fn write(path: &str, content: &str) -> ToolCall {
-    ToolCall::FsOps { op: FsOp::Write, path: path.into(), content: content.into() }
+    ToolCall::FsOps {
+        op: FsOp::Write,
+        path: path.into(),
+        content: content.into(),
+        old: String::new(),
+    }
 }
 
 /// A desk with the windows `pad` and `one`, and an agent for each request.

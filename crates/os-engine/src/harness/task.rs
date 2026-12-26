@@ -20,6 +20,7 @@ use super::connection::SharedBrain;
 use super::follow::Followed;
 use super::progress::Writing;
 use super::seen::SeenByRun;
+use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::runtime::Runtime;
 
@@ -80,7 +81,8 @@ impl Runtime {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
         }
-        if prompt.window_id != DESKTOP_ID {
+        let is_build = build_of(&prompt.window_id).is_some();
+        if prompt.window_id != DESKTOP_ID && !is_build {
             self.windows.find_mut(&prompt.window_id)?;
         }
         // An app that asks again and again must not fill the queue.
@@ -95,8 +97,9 @@ impl Runtime {
             self.end_run(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
             return Ok(id);
         }
-        // A person who asks for something new gives up what they could still redo.
-        if prompt.scheduled.is_none() {
+        // A person who asks for something new gives up what they could still redo. A build changes
+        // nothing that is in the history.
+        if prompt.scheduled.is_none() && !is_build {
             self.history.go_on();
         }
         self.add_task(&id, prompt);

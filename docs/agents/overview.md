@@ -124,6 +124,12 @@ agent did for it, and what it said. The buttons below it belong to the last answ
   conversations with every step.
 - A scheduled task has a conversation of its own too, so it knows what it said the last time.
 
+## Ask for a whole app
+
+For something larger, such as *Build me an app for my trips*, the agent works in the background, with several files
+and tests. The app **Agents** shows under [Builds](../apps/builds.md) how far it is. There you try the app, and
+decide whether to install it.
+
 ## Point at a widget
 
 Hold ++alt++ and click on a widget, or click on the target in the box and then on the widget. The box now

@@ -91,7 +91,7 @@ impl Runtime {
         let mut writes = Vec::new();
         let task = self.harness.tasks.iter().find(|task| Some(task.id.as_str()) == run);
         for call in task.into_iter().flat_map(|task| &task.calls) {
-            let ToolCall::FsOps { op: FsOp::Write, path, content } = call else { break };
+            let ToolCall::FsOps { op: FsOp::Write, path, content, .. } = call else { break };
             writes.push(Command::WriteFile { path: path.clone(), content: content.clone() });
         }
         writes

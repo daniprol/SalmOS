@@ -1,11 +1,18 @@
 //! The grounds of widgets that hold others. Their children are drawn afterwards, on top.
 
+use os_look::Theme;
 use os_look::canvas::rect;
 use os_look::skin::Skin;
 
 use super::Painter;
+use crate::ui::font::Font;
 use crate::ui::layout::{Parts, Placed, ScrollArea, Surface};
 use crate::ui::rect::Rect;
+
+/// The space beside the text at the bottom of a window, and its font.
+pub fn status_letters(theme: &Theme) -> (i32, Font) {
+    if theme.is_classic() { (8, theme.body) } else { (12, theme.small) }
+}
 
 impl Painter<'_> {
     pub(super) fn split_pane(&mut self, placed: &Placed, parts: &Parts) {
@@ -42,11 +49,8 @@ impl Painter<'_> {
         let theme = self.ui.t;
         self.ui.status(placed.rect.into());
         let Rect { x, y, w, h } = placed.rect;
-        let (margin, font, ink) = if theme.is_classic() {
-            (8, theme.body, theme.text)
-        } else {
-            (12, theme.small, theme.dim)
-        };
+        let (margin, font) = status_letters(theme);
+        let ink = if theme.is_classic() { theme.text } else { theme.dim };
         let room = rect((x + margin) as f32, y as f32, (w - margin * 2) as f32, h as f32);
         self.ui.c.label_cut(room, content, font, ink, 0.0);
     }

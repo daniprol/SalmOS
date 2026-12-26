@@ -1,4 +1,4 @@
-# The tools
+# The tools of the agent
 
 The large model does everything with these tools. Each call goes through the same loop and the same
 [permissions](../how-it-works/permissions.md) as a click.
@@ -8,9 +8,11 @@ The large model does everything with these tools. Each call goes through the sam
 | `inspect_ui` | `window_id?` | Reads a window: its state, widgets, messages, and the code that agents wrote for it. Without an id: the whole desktop |
 | `send_message` | `window_id`, `msg_type`, `payload?` | Uses an app like a person, or controls the desktop with an [`os.` message](../reference/os-messages.md) |
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
-| `fs_ops` | `op`, `path`, `content?` | `op` is `list`, `read`, `write` or `delete`, in the workspace |
+| `fs_ops` | `op`, `path`, `content?`, `old?` | `op` is `list`, `read`, `write`, `edit` or `delete`, in the workspace. `edit` puts `content` in the place of `old`, which must be in the file exactly once |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
+| `start_build` | `name`, `goal`, `app?`, `samples?` | Hands a whole app to another agent, which makes it [in the background](../apps/builds.md) |
+| `check_app` | | Only for the agent of a build: tests its app |
 | `plan` | `steps`: a list of `text` and `done` | Shows you how the agent does a long job and how far it is. Each call replaces the plan |
 | `start_agents` | `agents`: a list of `name`, `goal` and `window_id?` | Starts [helpers](overview.md#helpers) that work at the same time, and waits for all of them |
 | `reply` | `text` | Says something to the person in the agent box, and ends the request |
@@ -47,6 +49,19 @@ A write, a delete or a patch also fails when
 looked at it. The error says who it was, and with which tool to look again.
 
 A call that needs your permission waits until you answer. Your "no" goes back to the model as an error.
+
+## The agent of a build
+
+It has the same tools, but they mean something else. `fs_ops` works on the files of the build, `check_app` runs the
+tests, and `reply` ends the work. SalmOS refuses the first `reply` as long as the tests of the current code don't
+pass. `plan` works as usual. Everything that would reach your windows, files or programs is an error, also looking at
+them, so this agent asks you nothing while it works. It has no helpers.
+
+The agent that starts a build can give it copies of your files as `samples`, but no private ones, such as `.env`.
+
+It may answer up to 80 times instead of 30. Before each answer it sees the current text of its files, up to 48 kB,
+and of the others the names of their functions. Its instructions are in
+`crates/os-engine/src/harness/build_prompt.md`.
 
 ## What the model learns first
 

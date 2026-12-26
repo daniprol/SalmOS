@@ -13,7 +13,12 @@ pub(super) fn page() -> Source {
 }
 
 pub(super) fn read(path: &str) -> ToolCall {
-    ToolCall::FsOps { op: FsOp::Read, path: path.into(), content: String::new() }
+    ToolCall::FsOps {
+        op: FsOp::Read,
+        path: path.into(),
+        content: String::new(),
+        old: String::new(),
+    }
 }
 
 pub(super) fn look(id: &str) -> ToolCall {
@@ -140,6 +145,41 @@ fn an_exported_or_imported_app_keeps_its_mark() {
     desk.person("one", "os.import_app", json!({ "name": "cup", "source": source }));
     desk.open("cup");
     assert_eq!((exported, desk.os.foreign_in("cup")), (vec![page()], vec![page()]));
+}
+
+const LIST: &str = r#"
+app = { title = "List", remember = { "lines" } }
+function init() return { lines = {} } end
+function update(m, msg) if msg.type == "add" then table.insert(m.lines, msg.value) end return m end
+function view(m) return Window("List", { Text(table.concat(m.lines, " ")), Input("add", "") }) end"#;
+
+/// The next window gets its words from what the app remembers.
+#[test]
+fn what_an_app_remembers_keeps_its_mark() {
+    let look = |id: &str| ToolCall::InspectUi { window_id: Some(id.into()) };
+    let theirs = send("list", "add", json!({ "value": "theirs" }));
+    let uses =
+        |id: &str, file: &str| vec![vec![look(id)], vec![write(file, "x")], vec![reply("ok")]];
+    let (mut desk, _) = busy_desk(vec![
+        ("before", uses("list", "before.md")),
+        ("load", vec![vec![read("page.md")], vec![theirs], vec![reply("ok")]]),
+        ("after", uses("list-2", "after.md")),
+    ]);
+    with_page(&mut desk);
+    desk.os.open_app_from_source(agent(), "list", LIST).unwrap();
+    desk.person("list", "os.save_app", json!({}));
+    for request in ["before", "load"] {
+        desk.ask("pad", request);
+        desk.wait();
+    }
+    assert_eq!((desk.question(), desk.read("before.md").is_some()), (None, true));
+    desk.person("list", "os.close", json!({}));
+    desk.open("list");
+    assert_eq!(desk.model("list-2")["lines"], json!(["theirs"]));
+    desk.ask("one", "after");
+    desk.wait();
+    assert!(desk.question().is_some());
+    assert_eq!(desk.read("after.md"), None);
 }
 
 #[test]

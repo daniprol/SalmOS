@@ -6,6 +6,7 @@ use os_core::{PlanItem, Progress, RunStep, StepKind, StepState, ToolCall, ToolRe
 use serde_json::Value;
 
 use super::cut_middle;
+use crate::builds::agent::check_in_words;
 use crate::runtime::Runtime;
 use crate::services::arguments_in_words;
 
@@ -138,7 +139,9 @@ impl Runtime {
                 Some(_) => "Writing an app".into(),
                 None => "Writing code".into(),
             },
-            "fs_ops" => match about("path").filter(|_| about("op").as_deref() == Some("write")) {
+            "fs_ops" => match about("path")
+                .filter(|_| about("op").is_some_and(|op| op == "write" || op == "edit"))
+            {
                 Some(path) => format!("Writing the text of {path}"),
                 None => "Thinking".into(),
             },
@@ -147,6 +150,7 @@ impl Runtime {
                 Some((words, _)) => format!("Writing what goes to {words}"),
                 None => "Thinking".into(),
             },
+            "start_build" => "Describing an app".into(),
             "plan" => "Planning".into(),
             "start_agents" => "Writing down what helpers have to do".into(),
             _ => "Thinking".into(),
@@ -168,6 +172,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::FsOps { content, .. } => content.clone(),
         ToolCall::RunCommand { command, network: true } => format!("{command}\n(with the network)"),
         ToolCall::RunCommand { command, .. } => command.clone(),
+        ToolCall::StartBuild { goal, .. } => goal.clone(),
         ToolCall::Plan { steps } => {
             let sign = |step: &PlanItem| if step.done { "✓" } else { "○" };
             let line = |step: &PlanItem| format!("{} {}", sign(step), step.text);
@@ -178,7 +183,9 @@ fn input_of(call: &ToolCall) -> String {
             agents.iter().map(line).collect::<Vec<_>>().join("\n")
         }
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
-        ToolCall::InspectUi { .. } | ToolCall::Reply { .. } => String::new(),
+        ToolCall::InspectUi { .. } | ToolCall::CheckApp {} | ToolCall::Reply { .. } => {
+            String::new()
+        }
     }
 }
 
@@ -196,6 +203,7 @@ fn output_of(call: &ToolCall, output: &Value) -> String {
             helpers.iter().map(line).collect::<Vec<_>>().join("\n")
         }
         (_, Value::String(text)) => text.clone(),
+        (ToolCall::CheckApp {}, report) => check_in_words(report),
         (_, Value::Object(fields)) => {
             let text = |name: &str| fields.get(name).and_then(Value::as_str).map(str::trim_end);
             let texts: Vec<&str> =

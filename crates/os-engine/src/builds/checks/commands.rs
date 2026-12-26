@@ -1,0 +1,167 @@
+//! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
+//! prepared answers instead of a shell and an agent.
+
+use os_core::{Actor, App, Capability, Command, Message, Mode, OsError};
+use serde_json::{Value, json};
+
+use super::running::{Running, Trouble};
+use crate::effects::{Outcome, command_name, files_changed};
+use crate::permissions::{Access, Attempt, Reach, Verdict, check};
+use crate::runtime::MAX_TIMERS;
+use crate::services::{ANSWERED, catalog};
+
+impl Running {
+    /// `depth` is the number of messages that led to `cause`. Fails only when the view does.
+    pub fn run(&mut self, cause: &Message, command: Command, depth: usize) -> Result<(), String> {
+        if let Command::ReportError { error } = command {
+            self.troubles.push(Trouble::Reported(error));
+            return Ok(());
+        }
+        // The desktop shows the app while these run.
+        if matches!(
+            command,
+            Command::RunShell { .. } | Command::AskAgent { .. } | Command::FindFiles { .. }
+        ) {
+            self.look()?;
+        }
+        match self.carry_out(cause, &command, depth) {
+            Ok(outcome) => {
+                if !outcome.msg_type.is_empty() {
+                    self.reply(outcome.msg_type, outcome.payload, depth);
+                }
+                if outcome.files_changed {
+                    self.announce_changed_files(depth);
+                }
+            }
+            Err(error) => {
+                let name = command_name(&command);
+                let payload = json!({ "cmd": name, "error": error.to_string() });
+                self.troubles.push(Trouble::Failed(name, error));
+                self.reply("effect_failed", payload, depth);
+            }
+        }
+        Ok(())
+    }
+
+    /// Like the desktop with the app of an agent, when the person agrees to everything.
+    fn carry_out(
+        &mut self,
+        cause: &Message,
+        command: &Command,
+        depth: usize,
+    ) -> Result<Outcome, OsError> {
+        let verdict = check(&Attempt {
+            actor: &cause.actor,
+            window_id: &self.id,
+            command,
+            capabilities: &self.capabilities,
+            code_was_patched: true,
+            overwrites: false,
+            // Only what is refused counts here.
+            mode: Mode::Ask,
+            has_foreign: false,
+            is_for_person: true,
+            reach: Reach::default(),
+            access: self.access(command),
+        });
+        if let Verdict::Deny(reason) = verdict {
+            let may_ask = self.capabilities.contains(&Capability::AskAgent);
+            return Err(OsError::Denied(match command {
+                Command::AskAgent { .. } if may_ask => {
+                    "an app can ask the agent only right when the person does something, not after \
+                     a result or a timer"
+                        .into()
+                }
+                _ => reason,
+            }));
+        }
+        let to_itself = |msg_type: &str, payload: &Value| {
+            let actor = Actor::Agent(self.id.clone());
+            Message::new(actor, &self.id, msg_type, payload.clone())
+        };
+        match command {
+            Command::Send { window_id, msg_type, payload }
+                if window_id.as_ref().is_none_or(|id| *id == self.id)
+                    && !msg_type.starts_with("os.") =>
+            {
+                self.queue.push_back((to_itself(msg_type, payload), depth + 1));
+                Ok(Outcome::default())
+            }
+            Command::Schedule { delay_ms, msg_type, payload } => {
+                if self.timers.len() >= MAX_TIMERS {
+                    let text = format!("the app waits for {MAX_TIMERS} timers already");
+                    return Err(OsError::Invalid(text));
+                }
+                // At least a millisecond, so that a timer without a delay can't stop the clock.
+                let due = self.clock.get().saturating_add((*delay_ms).max(1));
+                self.timers.push((due, to_itself(msg_type, payload)));
+                Ok(Outcome::default())
+            }
+            Command::RunShell { command, .. } => {
+                let payload = self.shell_answers.get(command).cloned().ok_or_else(|| {
+                    OsError::Invalid(format!(
+                        "no commands run here. A test prepares what `{command}` prints, with \
+                         app:answer_shell(command, text)"
+                    ))
+                })?;
+                Ok(Outcome {
+                    msg_type: "shell_done",
+                    payload,
+                    files_changed: true,
+                    ..Outcome::default()
+                })
+            }
+            Command::AskAgent { prompt, .. } => {
+                let reply = self.agent_answers.pop_front().ok_or_else(|| {
+                    let text = "there is no agent here. A test prepares what it answers, with \
+                                app:answer_agent(text)";
+                    OsError::Invalid(text.into())
+                })?;
+                let is_heard = self.listed.iter().any(|name| name == "agent_done");
+                Ok(Outcome {
+                    msg_type: if is_heard { "agent_done" } else { "" },
+                    payload: json!({ "request": prompt, "steps": [], "reply": reply }),
+                    ..Outcome::default()
+                })
+            }
+            Command::UseService { tool, arguments } => {
+                let answer = self.service_answers.get(tool).ok_or_else(|| {
+                    OsError::Invalid(format!(
+                        "no services are here. A test prepares what `{tool}` answers, with \
+                         app:answer_service(tool, answer)"
+                    ))
+                })?;
+                Ok(Outcome {
+                    msg_type: ANSWERED,
+                    payload: json!({ "tool": tool, "arguments": arguments, "answer": answer }),
+                    ..Outcome::default()
+                })
+            }
+            _ => self.room.run(&self.id, command, &self.capabilities),
+        }
+    }
+
+    /// Whether the person switched a tool on is not known here.
+    fn access(&self, command: &Command) -> Access {
+        let Command::UseService { tool, .. } = command else { return Access::default() };
+        let is_known = catalog().iter().any(|service| service.tool(tool).is_some());
+        match self.app.services().contains(tool) {
+            _ if !is_known => Access::Unknown,
+            true => Access::Reads,
+            false => Access::NotListed,
+        }
+    }
+
+    fn reply(&mut self, msg_type: &str, payload: Value, depth: usize) {
+        let message = Message::new(Actor::System, &self.id, msg_type, payload);
+        self.queue.push_back((message, depth + 1));
+    }
+
+    /// Tells an app that asked for it to look at the files again.
+    pub fn announce_changed_files(&mut self, depth: usize) {
+        let will_look = self.queue.iter().any(|(message, _)| message.msg_type == "files_changed");
+        if !will_look && self.listed.iter().any(|name| name == "files_changed") {
+            self.queue.push_back((files_changed(&self.id), depth + 1));
+        }
+    }
+}

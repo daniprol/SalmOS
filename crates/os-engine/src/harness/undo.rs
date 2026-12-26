@@ -10,6 +10,7 @@ use os_core::{
 };
 
 use super::steps::USED;
+use crate::builds::build_of;
 use crate::compare::has_text;
 use crate::effects::changed_paths;
 use crate::history::revert::{Obstacle, are_all_by, deeds, in_the_way, is_work_of, without};
@@ -101,7 +102,12 @@ impl Runtime {
             .map(|deed| (from + deed.index, deed.change.clone(), deed.obstacle))
             .collect();
         let sent = self.sent_by(runs);
-        let others_work = |run: &Run| run.outcome.is_open() && !runs.contains(&run.id);
+        // An agent that builds an app changes nothing that is in the history.
+        let others_work = |run: &Run| {
+            run.outcome.is_open()
+                && !runs.contains(&run.id)
+                && build_of(&run.conversation).is_none()
+        };
         let can_go_back = found.iter().any(|(_, _, obstacle)| obstacle.is_none())
             && !self.harness.runs.iter().any(others_work);
         if let Some((first, ..)) = found.last().filter(|_| can_go_back)

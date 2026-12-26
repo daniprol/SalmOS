@@ -1,10 +1,11 @@
 //! What the window shows.
 
-use os_core::{ButtonKind, Capability, IconName, TextStyle, UiNode};
+use os_core::{ButtonKind, IconName, TextStyle, UiNode};
 
 use super::Drawer;
 use super::choosing::{Item, Shelf};
 use super::importing::{Candidate, Importing};
+use crate::apps::app_words::abilities;
 use crate::apps::widgets::{button, column, dim, icon_list, input, page, row, scroll, split, text};
 use crate::question::visible;
 
@@ -167,22 +168,4 @@ impl Candidate {
         let code = scroll("code", vec![text(visible(&self.code), TextStyle::Mono)]);
         column(vec![text(title, TextStyle::Heading), line, code])
     }
-}
-
-/// What an app may do, in words.
-fn abilities(capabilities: &[Capability], services: &[String]) -> String {
-    let words = capabilities.iter().map(|capability| match capability {
-        Capability::FsRead => "read files",
-        Capability::FsWrite => "write files",
-        Capability::FsDelete => "delete files",
-        Capability::Shell => "run commands",
-        Capability::AskAgent => "ask the agent",
-        Capability::Web => "use the web",
-        Capability::Desktop => "control windows",
-    });
-    let mut words: Vec<String> = words.map(String::from).collect();
-    if !services.is_empty() {
-        words.push(format!("use {}", services.join(", ")));
-    }
-    if words.is_empty() { "only show things".into() } else { words.join(", ") }
 }
