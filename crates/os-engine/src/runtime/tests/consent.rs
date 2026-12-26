@@ -25,7 +25,7 @@ fn a_result_gives_code_of_an_agent_no_rights() {
     desk.os.open_app_from_source(claude(), "clock", &source).unwrap();
     let (id, actor, action) = desk.question().unwrap();
     assert_eq!(actor, "agent:clock");
-    assert_eq!(action, "Code changed by the agent in Clock wants to close Test");
+    assert_eq!(action, "The app Clock wants to close Test");
     desk.person("desktop", "os.permit", json!({ "arg": id }));
     assert!(desk.os.app("two").is_none(), "a yes is the person's own decision");
     let (id, _, action) = desk.question().unwrap();

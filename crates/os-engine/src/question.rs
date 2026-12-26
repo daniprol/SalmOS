@@ -275,10 +275,13 @@ impl Question {
             Actor::Agent(_) if *actor == agent() => "The agent".into(),
             Actor::Agent(name) if name == HINT_NAME => "The suggestion that you accepted".into(),
             // A window's own code, see `Request::acting_as`.
-            Actor::Agent(name) if windows.get(name).is_some() => {
-                format!("Code changed by the agent in {}", title(windows, name))
-            }
-            Actor::Agent(name) => format!("The agent {name}"),
+            Actor::Agent(name) => match windows.get(name) {
+                Some(window) if window.source.is_some() => {
+                    format!("The app {}", title(windows, name))
+                }
+                Some(_) => format!("Code changed by the agent in {}", title(windows, name)),
+                None => format!("The agent {name}"),
+            },
         })
     }
 
@@ -396,12 +399,16 @@ mod tests {
         let mut desk = TestDesk::new();
         desk.open("one");
         let remote = Actor::Remote("ana".into());
-        for (actor, code_was_patched, expected) in [
-            (Actor::Human, false, "Delete a.txt?"),
-            (Actor::Human, true, "Code changed by the agent in Test wants to delete a.txt"),
-            (agent(), false, "The agent wants to delete a.txt"),
-            (remote, false, "ana (remote) wants to delete a.txt"),
-            (Actor::System, false, "The app Test wants to delete a.txt"),
+        let mut from_agent = TestDesk::new();
+        from_agent.open("one");
+        from_agent.os.windows.get_mut("one").unwrap().source = Some("app = {}".into());
+        for (desk, actor, code_was_patched, expected) in [
+            (&desk, Actor::Human, false, "Delete a.txt?"),
+            (&desk, Actor::Human, true, "Code changed by the agent in Test wants to delete a.txt"),
+            (&desk, agent(), false, "The agent wants to delete a.txt"),
+            (&desk, remote, false, "ana (remote) wants to delete a.txt"),
+            (&desk, Actor::System, false, "The app Test wants to delete a.txt"),
+            (&from_agent, Actor::Human, true, "The app Test wants to delete a.txt"),
         ] {
             let request = Request {
                 actor,
