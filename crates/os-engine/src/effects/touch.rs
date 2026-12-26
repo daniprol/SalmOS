@@ -31,12 +31,18 @@ pub(crate) struct Hand {
     /// The person did something after the last look began, so that look can't know what follows.
     is_new: bool,
     pictures_left: u32,
+    /// The window shows the picture of its page, and not the widgets.
+    shows_picture: bool,
 }
 
 impl Hand {
     fn does(&mut self, touch: Touch) {
-        (self.pictures_left, self.is_new) = (MOST_PICTURES, true);
+        self.expects_news();
         add(&mut self.waiting, touch);
+    }
+
+    fn expects_news(&mut self) {
+        (self.pictures_left, self.is_new) = (MOST_PICTURES, true);
     }
 
     /// The window goes to another page, and the words that wait are not for that one.
@@ -97,6 +103,17 @@ impl Runtime {
         }
     }
 
+    /// The pictures of the pages have too many pixels now, or too few.
+    pub(crate) fn look_at_pages_again(&mut self) {
+        let windows: Vec<String> = self.hands.keys().cloned().collect();
+        for window_id in windows {
+            if let Some(hand) = self.hands.get_mut(&window_id).filter(|hand| hand.shows_picture) {
+                hand.expects_news();
+                self.move_hand(&window_id);
+            }
+        }
+    }
+
     fn by_itself(&mut self, window_id: &str, action: PageAction) {
         // The request is what others can see, so it has no words in it.
         let shown = match &action {
@@ -122,7 +139,8 @@ impl Runtime {
         if *action == (PageAction::Look { wait: false }) {
             if self.app(&request.window_id).is_some() {
                 let hand = self.hands.entry(request.window_id.clone()).or_default();
-                (hand.pictures_left, hand.is_new) = (MOST_PICTURES, true);
+                hand.shows_picture = true;
+                hand.expects_news();
                 self.move_hand(&request.window_id);
             }
             return;
@@ -132,7 +150,7 @@ impl Runtime {
             PageAction::Touch { .. } => hand.is_busy = false,
             PageAction::Look { wait: true } => hand.looked(has_news),
             // The window has a new page. It asks for a picture if it shows one.
-            _ if has_news => hand.pictures_left = 0,
+            _ if has_news => (hand.pictures_left, hand.shows_picture) = (0, false),
             _ => return,
         }
         self.move_hand(&request.window_id);

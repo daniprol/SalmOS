@@ -9,8 +9,8 @@ use super::pipe::CallError;
 use super::tab::{ANSWER, Tab};
 
 /// A window can be small or large, but a page needs some space.
-const SMALLEST: u32 = 200;
-const LARGEST: u32 = 4_000;
+pub const SMALLEST: u32 = 200;
+pub const LARGEST: u32 = 4_000;
 
 /// The names of Chromium for our keys, with the number that Windows gave them.
 const KEYS: [(&str, &str, u32); 14] = [
@@ -37,27 +37,46 @@ const COMMANDS: [(&str, &str); 4] =
 impl Tab {
     pub fn touch(&mut self, touch: &Touch) -> Result<(), OsError> {
         self.typed_by_hand |= matches!(touch, Touch::Text(_) | Touch::Key(_));
+        // The person touches the pixels of the picture.
+        let scale = i32::from(self.scale.max(1));
+        let at = |x: &i32, y: &i32| (x * 100 / scale, y * 100 / scale);
         match touch {
-            Touch::Press { x, y, clicks } => self.mouse_down((*x, *y), *clicks),
+            Touch::Press { x, y, clicks } => self.mouse_down(at(x, y), *clicks),
             Touch::Drag { x, y } => {
-                self.mouse("mouseMoved", (*x, *y), json!({ "button": "left", "buttons": 1 }))
+                self.mouse("mouseMoved", at(x, y), json!({ "button": "left", "buttons": 1 }))
             }
-            Touch::Release { x, y } => self.mouse_up((*x, *y)),
+            Touch::Release { x, y } => self.mouse_up(at(x, y)),
             Touch::Wheel { x, y, dy } => {
-                self.mouse("mouseWheel", (*x, *y), json!({ "deltaX": 0, "deltaY": dy }))
+                self.mouse("mouseWheel", at(x, y), json!({ "deltaX": 0, "deltaY": dy }))
             }
             Touch::Text(text) => self.type_text(text),
             Touch::Key(keys) => self.press_keys(keys),
-            Touch::Size { w, h } => self.resize(*w, *h),
+            Touch::Size { w, h } => {
+                self.size = (*w, *h);
+                self.tell_size()
+            }
         }
     }
 
-    /// The page arranges itself for a window of this size.
-    pub fn resize(&mut self, w: u32, h: u32) -> Result<(), OsError> {
+    /// The person can choose another scale at any time.
+    pub fn set_scale(&mut self, scale: u16) -> Result<(), OsError> {
+        if self.scale == scale {
+            return Ok(());
+        }
+        self.scale = scale;
+        self.tell_size()
+    }
+
+    /// The page arranges itself for a window of its size, and draws itself for the pixels of the screen.
+    pub fn tell_size(&mut self) -> Result<(), OsError> {
+        let (w, h) = self.size;
         let size = json!({
             "width": w.clamp(SMALLEST, LARGEST),
             "height": h.clamp(SMALLEST, LARGEST),
-            "deviceScaleFactor": 1,
+            "deviceScaleFactor": f32::from(self.scale) / 100.0,
+            // Otherwise the page believes that the screen is as small as a phone at a large scale.
+            "screenWidth": w.clamp(SMALLEST, LARGEST),
+            "screenHeight": h.clamp(SMALLEST, LARGEST),
             "mobile": false,
         });
         self.send_event("Emulation.setDeviceMetricsOverride", size)

@@ -61,3 +61,48 @@ fn a_picture_with_wrong_numbers_does_no_harm() {
         }
     }
 }
+
+/// The picture of a web page, with this many pixels.
+fn web_page(w: u32, h: u32, color: impl Fn(u32) -> u32) -> Desktop {
+    let mut desktop = photo(w, h, "page");
+    let UiNode::Window { children, .. } = &mut desktop.windows[0] else { panic!("not a window") };
+    let UiNode::BitmapBox { id, pixels, .. } = &mut children[0] else { panic!("not a picture") };
+    *id = "page".into();
+    *pixels = (0..w * h).map(|at| color(at % w)).collect();
+    desktop
+}
+
+#[test]
+fn a_web_page_keeps_each_of_its_pixels_at_every_scale() {
+    let place = |desktop: &Desktop| {
+        layout_desktop(desktop, &theme("shadcn"), &ViewState::default(), W, H)
+            .find("w", "page")
+            .unwrap()
+            .rect
+    };
+    let space = place(&web_page(10, 10, |_| RED));
+    for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+        // Chromium leaves out the part of a pixel, or adds the rest of it.
+        for more in [0.0, 0.99] {
+            let real = |side: i32| (side as f32 * scale + more) as u32;
+            let stripes = |x: u32| if x.is_multiple_of(2) { 0 } else { 0xffffff };
+            let desktop = web_page(real(space.w), real(space.h), stripes);
+            let mut sheet = Sheet::new(W, H, scale);
+            let desktop = Desktop { theme: "shadcn".into(), ..desktop };
+            paint(&desktop, &Themes::built_in(), &ViewState::default(), &mut sheet);
+            let middle = ((space.y + space.h / 2) as f32 * scale) as usize;
+            let left = (space.x as f32 * scale) as usize + 3;
+            let row = &sheet.pixels()[(middle * sheet.row() + left) * 4..];
+            let row: Vec<u8> =
+                row.iter().step_by(4).copied().take(real(space.w) as usize - 6).collect();
+            let is_sharp = row.windows(2).all(|it| it[0].abs_diff(it[1]) == 255);
+            assert!(is_sharp, "{scale} {more} {:?}", &row[..8]);
+        }
+    }
+}
+
+#[test]
+fn a_page_for_another_space_keeps_its_shape_until_the_next_one_comes() {
+    let (w, h) = red(&web_page(100, 50, |_| RED));
+    assert!(w > 250 && w.abs_diff(h * 2) <= 2, "{w} by {h}");
+}

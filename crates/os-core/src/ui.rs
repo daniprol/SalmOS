@@ -166,7 +166,7 @@ pub enum UiNode {
         #[serde(default)]
         fit: PictureFit,
         /// With an id, it is the picture of a web page, and the page gets the mouse and the keys of
-        /// the person as `os.touch`. Only the OS sets it.
+        /// the person as `os.touch`. It fills its space, however many pixels it has. Only the OS sets it.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         id: String,
     },

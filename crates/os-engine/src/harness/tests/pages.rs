@@ -17,7 +17,7 @@ fn read(url: Option<&str>, link: Option<u64>, part: Option<usize>) -> ToolCall {
 fn website(desk: &mut TestDesk) -> Asked {
     let asked: Asked = Arc::default();
     let seen = asked.clone();
-    desk.os.browser = Some(Arc::new(move |id, action| {
+    desk.os.browser = Some(Arc::new(move |id, action, _| {
         seen.lock().unwrap().push((id.into(), action.clone()));
         let (url, problem) = match action {
             PageAction::Close => return Ok(Browsed::Nothing),

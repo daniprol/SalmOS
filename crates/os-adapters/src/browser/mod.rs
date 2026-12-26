@@ -58,7 +58,7 @@ use window::Window;
 pub fn connect(program: Option<PathBuf>) -> Browser {
     let windows: Mutex<HashMap<String, Arc<Window>>> = Mutex::default();
     let engine = Engine { program, running: Mutex::default() };
-    Arc::new(move |window_id, action| {
+    Arc::new(move |window_id, action, scale| {
         if *action == PageAction::Close {
             let window = lock(&windows).remove(window_id);
             // The others don't wait for the end of the pages.
@@ -66,7 +66,7 @@ pub fn connect(program: Option<PathBuf>) -> Browser {
             return Ok(Browsed::Nothing);
         }
         let window = lock(&windows).entry(window_id.into()).or_default().clone();
-        window.act(&engine, action)
+        window.act(&engine, action, scale)
     })
 }
 
@@ -79,8 +79,8 @@ struct Engine {
 
 impl Engine {
     /// An empty page with the cookies of a window, if that has some already. Without a Chromium, the
-    /// error says what is wrong with the best one, if there is one.
-    fn new_tab(&self, space: Option<Arc<Space>>) -> Result<Tab, Option<OsError>> {
+    /// error says what is wrong with the best one, if there is one. A new Chromium gets the `scale`.
+    fn new_tab(&self, space: Option<Arc<Space>>, scale: u16) -> Result<Tab, Option<OsError>> {
         if let Some(tab) = space.and_then(|space| Tab::new(space).ok()) {
             return Ok(tab);
         }
@@ -93,8 +93,9 @@ impl Engine {
         // A program can be there and not work, for example when it only says how to install the real
         // one.
         let mut problem = None;
+        let scale = launch::scale(scale);
         for program in launch::find(self.program.as_deref()) {
-            match launch::start(&program, &[]).and_then(Chromium::new).and_then(tab_in) {
+            match launch::start(&program, &[&scale]).and_then(Chromium::new).and_then(tab_in) {
                 Ok(tab) => {
                     *running = Arc::downgrade(&tab.space.chromium);
                     return Ok(tab);

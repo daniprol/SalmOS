@@ -317,9 +317,9 @@ fn a_browser_that_ends_is_an_error_and_not_a_crash() {
 #[test]
 fn a_program_that_is_not_there_is_an_error() {
     let browser = super::connect(Some("/no/such/program".into()));
-    let message = problem(browser("window", &open("https://a.org")));
+    let message = problem(browser("window", &open("https://a.org"), 100));
     assert!(message.contains("did not start") && message.contains("/no/such/program"), "{message}");
-    assert!(problem(browser("window", &PageAction::Reload)).contains("closed"));
+    assert!(problem(browser("window", &PageAction::Reload, 100)).contains("closed"));
 }
 
 #[test]
@@ -345,6 +345,46 @@ fn a_click_on_the_picture_becomes_a_click_on_the_page() {
     assert_eq!(kinds, [&["mouseMoved", "mousePressed", "mouseReleased"][..], &keys].concat());
     assert_eq!((&calls[1].1["x"], &calls[1].1["clickCount"]), (&json!(5), &json!(2)));
     assert_eq!((&calls[5].1["key"], &calls[5].1["modifiers"]), (&json!("Tab"), &json!(8)));
+}
+
+#[test]
+fn a_page_has_the_pixels_of_the_screen_and_the_places_of_its_own() {
+    let (mut tab, calls) = tab(site);
+    page(tab.act(&open("https://a.org")));
+    tab.set_scale(150).unwrap();
+    tab.set_scale(150).unwrap();
+    let touches = vec![Touch::Size { w: 640, h: 360 }, Touch::Wheel { x: 150, y: 303, dy: 40 }];
+    let _ = tab.act(&PageAction::Touch { touches });
+    let calls: Vec<_> = calls.try_iter().collect();
+    let sizes = calls.iter().filter(|(name, _)| name == "Emulation.setDeviceMetricsOverride");
+    let sizes: Vec<_> =
+        sizes.map(|(_, it)| (it["width"].clone(), it["deviceScaleFactor"].clone())).collect();
+    assert_eq!(sizes[1..], [(json!(760), json!(1.5)), (json!(640), json!(1.5))]);
+    let wheel = calls.iter().find(|(name, _)| name == "Input.dispatchMouseEvent");
+    let wheel = &wheel.unwrap().1;
+    assert_eq!([&wheel["x"], &wheel["y"], &wheel["deltaY"]], [100, 202, 40]);
+}
+
+#[test]
+fn a_stream_that_is_not_sharp_becomes_a_picture_that_is() {
+    // The stream has red pictures, and Chromium started at another scale than the page has now.
+    let look = |scale| {
+        let (mut tab, _) = tab(|method, params| match method {
+            "Page.captureScreenshot" => {
+                let next = json!({ "data": RED, "sessionId": 5 });
+                (vec![event("Page.screencastFrame", next)], json!({ "result": { "data": BLUE } }))
+            }
+            _ => site(method, params),
+        });
+        page(tab.act(&open("https://a.org")));
+        tab.set_scale(scale).unwrap();
+        tab.act(&PageAction::Look { wait: false }).unwrap();
+        tab.act(&PageAction::Touch { touches: Vec::new() }).unwrap()
+    };
+    for (scale, color) in [(100, 0xff_0000), (200, 0xff)] {
+        let Browsed::Picture(look) = look(scale) else { panic!("no picture") };
+        assert_eq!(look.picture.pixels, [color], "{scale}");
+    }
 }
 
 #[test]

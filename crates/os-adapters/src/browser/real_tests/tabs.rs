@@ -7,7 +7,7 @@ use super::*;
 fn real_tabs_share_cookies_and_stay_as_they_are() {
     let site = website();
     let browser = crate::browser::connect(None);
-    let act = |action| browser("window", &action);
+    let act = |action| browser("window", &action, 100);
     let open = |path: &str| page(act(PageAction::Open { url: format!("{site}{path}") }));
     let select = |index| page(act(PageAction::SelectTab { index }));
 
@@ -49,7 +49,7 @@ fn real_tabs_share_cookies_and_stay_as_they_are() {
 fn nobody_waits_for_a_moving_page_in_another_tab() {
     let site = website();
     let browser = crate::browser::connect(None);
-    let act = |action| browser("window", &action);
+    let act = |action| browser("window", &action, 100);
     page(act(PageAction::Open { url: format!("{site}/video") }));
     act(PageAction::Look { wait: false }).unwrap();
     thread::scope(|scope| {

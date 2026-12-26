@@ -20,7 +20,7 @@ many computers say nothing, and then it follows from the height of the screen:
 | 3840×2160 (4K) | 200% | 1920×1080 |
 
 You can choose from 100% to 400%, as far as the desktop still has room for 960×600. A window of SalmOS that is too
-small for the new scale grows.
+small for the new scale grows. Web pages in the [Browser](browser.md) follow the scale too, and are as sharp as the rest.
 
 ++ctrl+plus++ makes everything larger, ++ctrl+minus++ makes it smaller, and ++ctrl+0++ goes back to what suits the
 screen. You can [change these keys](keys.md) too.
