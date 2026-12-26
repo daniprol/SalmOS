@@ -1,6 +1,8 @@
 //! Measures how busy this computer is. A thread does it, because a slow disk can take its time. It
 //! starts with the first question, and measures only when somebody asks.
 
+mod own;
+
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, SyncSender, channel, sync_channel};
 use std::thread;
@@ -26,6 +28,7 @@ fn start(workspace: PathBuf) -> (SyncSender<()>, Receiver<Reading>) {
         let Ok(mut system) = System::new() else { return };
         // The processor is measured between two moments, so the first number needs a pause.
         system.refresh_cpu_usage();
+        own::refresh(&mut system);
         thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
         while asked.recv().is_ok() && answer.send(measure(&mut system, &workspace)).is_ok() {}
     });
@@ -35,6 +38,7 @@ fn start(workspace: PathBuf) -> (SyncSender<()>, Receiver<Reading>) {
 fn measure(system: &mut System, workspace: &Path) -> Reading {
     system.refresh_cpu_usage();
     system.refresh_memory();
+    own::refresh(system);
     let (disk_used, disk_total) = disk_of(workspace).unwrap_or_default();
     Reading {
         processor: system.global_cpu_usage(),
@@ -43,6 +47,7 @@ fn measure(system: &mut System, workspace: &Path) -> Reading {
         memory_total: system.total_memory(),
         disk_used,
         disk_total,
+        own: own::measure(system),
     }
 }
 
@@ -73,5 +78,6 @@ mod tests {
         assert!((0.0..=100.0).contains(&reading.processor));
         assert!(reading.memory_used > 0 && reading.memory_used <= reading.memory_total);
         assert!(reading.disk_used <= reading.disk_total);
+        assert!(reading.own.salmos.memory > 0);
     }
 }

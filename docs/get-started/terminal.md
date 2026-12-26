@@ -13,7 +13,8 @@ What you type into a running program goes to that program and nowhere else. It i
 in the list of events, and no agent sees it. So a password is safe, unless the program itself writes it on
 the screen.
 
-Closing the window stops the program, and so does the end of SalmOS.
+`exit` closes the window. So that you can read the output, a command that ends never does. Closing the window
+stops the program that runs in it, and so does the end of SalmOS.
 
 ## Ask about the output: `| ?`
 

@@ -15,6 +15,11 @@ fn it_measures_only_while_somebody_looks() {
     for words in ["42 %", "8 cores", "6.1 GB", "of 16.0 GB", "Nothing is running"] {
         assert!(text.contains(words), "no `{words}` in {text}");
     }
+    let total = "SalmOS uses 14 % of the processor and 1.5 GB";
+    for words in ["3.2 %", "212 MB", "11 %", "1.3 GB", total] {
+        assert!(text.contains(words), "no `{words}` in {text}");
+    }
+    assert!(!text.contains("Commands and other programs"), "none is running");
     for _ in 0..100 {
         desk.pause(2000);
     }

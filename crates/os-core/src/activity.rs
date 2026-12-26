@@ -15,6 +15,38 @@ pub struct Reading {
     /// Of the disk with the workspace. Both are 0 when nobody knows.
     pub disk_used: u64,
     pub disk_total: u64,
+    /// What SalmOS takes of all that.
+    pub own: Own,
+}
+
+/// What SalmOS takes for itself, and for the programs that it started. A part is `None` while no such
+/// program runs.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct Own {
+    /// The program `salmos` alone.
+    pub salmos: Share,
+    /// The Chromium behind the Browser app.
+    pub browser: Option<Share>,
+    /// Shell commands and everything else.
+    pub others: Option<Share>,
+}
+
+/// A part of the computer.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct Share {
+    /// Of all processors together, from 0 to 100.
+    pub processor: f32,
+    pub memory: u64,
+}
+
+impl Own {
+    pub fn total(&self) -> Share {
+        let parts = [Some(self.salmos), self.browser, self.others];
+        parts.into_iter().flatten().fold(Share::default(), |sum, part| Share {
+            processor: sum.processor + part.processor,
+            memory: sum.memory + part.memory,
+        })
+    }
 }
 
 /// Asks for a new reading and returns the one before it, at once. `None` while there is none. It is

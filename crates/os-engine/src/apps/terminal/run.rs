@@ -20,6 +20,14 @@ const LONG_SECONDS: u64 = 10;
 /// The code of a program that Ctrl+C ended.
 const STOPPED: i64 = 130;
 
+/// `exit` or `exit 1`, alone on the line. Every command has a shell of its own, so as a part of a longer
+/// command it ends only that one.
+fn is_exit(line: &str) -> bool {
+    let mut words = line.split_whitespace();
+    let code = |word: &str| word.parse::<i32>().is_ok();
+    words.next() == Some("exit") && words.next().is_none_or(code) && words.next().is_none()
+}
+
 impl Session {
     /// `is_own` tells whether the person at this computer wrote the line. The OS asks them before it
     /// runs the words of anybody else.
@@ -41,6 +49,9 @@ impl Session {
         }
         if line == "clear" {
             return self.clear();
+        }
+        if is_exit(line) {
+            return vec![clear_error(), send("os.close", json!({}))];
         }
         let stages = stages(line);
         let mut commands = vec![clear_error()];

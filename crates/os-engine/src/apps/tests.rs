@@ -50,7 +50,7 @@ use std::time::Duration;
 
 use os_core::{
     Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, LinkText, Message,
-    OpenedPicture, OsError, Picture, Reading, UiNode,
+    OpenedPicture, OsError, Own, Picture, Reading, Share, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -68,6 +68,11 @@ const BUSY: Reading = Reading {
     memory_total: 16_000_000_000,
     disk_used: 0,
     disk_total: 0,
+    own: Own {
+        salmos: Share { processor: 3.2, memory: 212_000_000 },
+        browser: Some(Share { processor: 11.0, memory: 1_300_000_000 }),
+        others: None,
+    },
 };
 
 struct Desk {
