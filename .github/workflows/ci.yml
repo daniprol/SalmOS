@@ -42,6 +42,30 @@ jobs:
       - name: Open a page in the browser of this computer
         run: cargo run -- --headless --run "open browser" --run "submit browser address https://example.com" --run "assert Example Domain"
 
+  demo:
+    runs-on: ubuntu-latest
+    env:
+      EMSDK_VERSION: 7.0.5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Build the demo for a web page
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          crates/os-web/build.sh
+      - name: Open it in Chrome
+        # The buttons of the examples appear together with the first picture of the desktop.
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory target/demo &
+          curl --silent --retry 9 --retry-connrefused --output /dev/null http://127.0.0.1:8000/
+          google-chrome --headless --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8000/ > page.html
+          grep --quiet "Split trip costs</button>" page.html
+
   docs:
     runs-on: ubuntu-latest
     steps:

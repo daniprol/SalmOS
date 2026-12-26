@@ -1,0 +1,9 @@
+Hello! This is SalmOS, running inside your web browser.
+
+Choose an example above the desktop and watch the agent change a running app. Then use what it made: type, tick, drag, and press Ctrl+Z to take it back.
+
+What is real: the whole desktop. Open apps, move windows, write notes, and choose another theme in Settings.
+
+What is not: there is no live AI here. The answers were recorded from a real model, Claude Haiku, and it needed about a minute for each. The terminal and the web browser need the real program.
+
+Nothing leaves this page, and closing it forgets everything.

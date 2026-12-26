@@ -27,6 +27,7 @@ For Claude, OpenAI or Gemini, choose the agent in Settings and paste your key th
 ## Learn more
 
 - [A five minute tour](docs/get-started/tour.md)
+- [Build the demo for a web page](docs/get-started/demo.md), with recorded answers
 - [Browse the web](docs/get-started/browser.md) with native widgets
 - [Write your first app](docs/apps/tutorial.md), in one Lua file
 - [The ten themes](docs/themes/gallery.md), from Windows 95 to manga

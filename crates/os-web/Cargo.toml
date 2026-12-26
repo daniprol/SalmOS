@@ -1,0 +1,30 @@
+[package]
+name = "os-web"
+description = "The SalmOS demo for a web browser: the real desktop with recorded answers of an agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "os_web"
+
+[[bin]]
+name = "salmos-web"
+path = "src/main.rs"
+
+[dependencies]
+os-core.workspace = true
+os-engine.workspace = true
+os-adapters.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "emscripten")'.dependencies]
+emscripten-functions.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

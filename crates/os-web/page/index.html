@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SalmOS demo</title>
+<link rel="icon" href="salmos.svg">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <h1><img src="salmos.svg" alt="" width="22" height="22">SalmOS demo</h1>
+  <nav aria-label="Examples"></nav>
+</header>
+<p class="line">The real desktop, with <strong>recorded AI answers</strong>. No live AI, terminal or web browser in here, and nothing is saved.
+  <button id="about" type="button" aria-expanded="false" aria-controls="limits">What is real here?</button>
+</p>
+<section id="limits" hidden>
+  <div>
+    <h2>Real</h2>
+    <p>This is the SalmOS program itself, built for your browser: its windows, apps, undo and all ten themes. When you choose an example, the desktop starts again and a script types the request. The recorded answer then changes the running app with the same code that a live agent uses.</p>
+  </div>
+  <div>
+    <h2>Recorded</h2>
+    <p>Claude Haiku gave these answers on 25 December 2026, each at the first try. It needed about a minute for each one, and here you wait two seconds. For any other request the desktop tells you that there is no answer. The notes and the shopping list were made up.</p>
+  </div>
+  <div>
+    <h2>Only in the full program</h2>
+    <p>A live agent, the terminal, the web browser, photos and PDFs, scheduled tasks, connections to GitHub and Google, shared desktops, and files that are still there tomorrow. Your browser also keeps some keys for itself, such as Ctrl+W.</p>
+  </div>
+</section>
+<main>
+  <canvas width="960" height="600" aria-label="The SalmOS desktop. It is a picture, so screen readers can't read what is in it."></canvas>
+  <textarea aria-label="Keyboard for the SalmOS desktop" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <p id="status" role="status">Loading SalmOS…</p>
+</main>
+<script src="page.js"></script>
+<script src="salmos-web.js" async></script>
+</body>
+</html>

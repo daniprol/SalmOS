@@ -1,0 +1,18 @@
+[
+  {
+    "lua": "app = { title = 'Quiz', icon = 'question', capabilities = { 'fs_read' } }\n\nfunction init() return { words = {}, i = 1, score = 0, answer = '', feedback = '' } end\n\nfunction update(m, msg)\n  if msg.type == 'start' then\n    return m, { cmd.read_file('notes/Italian words.txt') }\n  elseif msg.type == 'file_read' then\n    m.words = {}\n    for line in (msg.content or ''):gmatch('[^\\n]+') do\n      local it, en = line:match('^(.-)%s*=%s*(.-)%s*$')\n      if it and it ~= '' and en ~= '' then table.insert(m.words, { it = it, en = en }) end\n    end\n    m.i, m.score, m.answer, m.feedback = 1, 0, '', ''\n  elseif msg.type == 'answer' then\n    m.answer = msg.value or ''\n  elseif msg.type == 'check' and m.words[m.i] then\n    local guess = (m.answer or ''):lower():match('^%s*(.-)%s*$')\n    local w = m.words[m.i]\n    if guess == w.en:lower() then\n      m.score = m.score + 1\n      m.feedback = 'Correct'\n    else\n      m.feedback = 'Wrong, it is ' .. w.en\n    end\n    m.i = m.i + 1\n    m.answer = ''\n  end\n  return m\nend\n\nfunction view(m)\n  local body\n  if #m.words == 0 then\n    body = Column { Text('Press Start to load the words from your notes.', 'dim'), Button { id = 'start', label = 'Start', kind = 'primary' } }\n  elseif m.i > #m.words then\n    body = Column { Text('Done. Score ' .. m.score .. ' of ' .. #m.words, 'heading'), Button { id = 'start', label = 'Start again' } }\n  else\n    body = Column {\n      Text(m.words[m.i].it, 'heading'),\n      Input { id = 'answer', value = m.answer, placeholder = 'English' },\n      Row { Button { id = 'check', label = 'Check', kind = 'primary' } },\n      Text(m.feedback, 'dim'),\n    }\n  end\n  return Window('Quiz', { w = 320, Text('Score ' .. m.score, 'dim'), body })\nend\n",
+    "new_window": true,
+    "tool": "patch_window",
+    "window_id": "quiz"
+  },
+  {
+    "msg_type": "start",
+    "payload": {},
+    "tool": "send_message",
+    "window_id": "quiz"
+  },
+  {
+    "text": "Quiz opened in a new window. It loads the six Italian words from your note, shows one at a time, and keeps your score.",
+    "tool": "reply"
+  }
+]

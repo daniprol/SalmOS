@@ -13,17 +13,28 @@
 //! - `http`: what every connection to a server shares.
 //! - [`brain_stdio`]: a language model at the other end of a pipe.
 
+#[cfg(not(target_family = "wasm"))]
 pub mod brain_stdio;
+#[cfg(not(target_family = "wasm"))]
 pub mod browser;
+#[cfg(not(target_family = "wasm"))]
 pub mod gateway;
+#[cfg(not(target_family = "wasm"))]
 pub mod gauge;
+#[cfg(not(target_family = "wasm"))]
 mod http;
+#[cfg(not(target_family = "wasm"))]
 pub mod net;
+#[cfg(not(target_family = "wasm"))]
 pub mod picture;
+#[cfg(not(target_family = "wasm"))]
 pub mod secrets;
+#[cfg(not(target_family = "wasm"))]
 pub mod services;
+#[cfg(not(target_family = "wasm"))]
 pub mod store_sqlite;
 pub mod ui;
+#[cfg(not(target_family = "wasm"))]
 pub mod watch;
 #[cfg(feature = "gui")]
 pub mod window;

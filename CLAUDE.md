@@ -3,7 +3,8 @@
 SalmOS is a desktop in Rust and Lua where every window is live data, for people and AI agents.
 
 - Read `ARCHITECTURE.md`, then all of `crates/os-core/src/` (short), then the part that you will change.
-- `os-engine` and `os-adapters` depend on `os-core`, never on each other. `os-bin` wires them.
+- `os-engine` and `os-adapters` depend on `os-core`, never on each other. `os-bin` wires them, and `os-web` does it for the demo
+  in a web page.
 - Keep files short (150 to 300 lines) with one subject and a `//!` line at the top. Plain structs and
   functions: no new traits, macros or generic layers. No `unsafe`, no `unwrap` outside tests, no TODOs.
 - Never weaken `crates/os-engine/src/permissions.rs` to make something work.
