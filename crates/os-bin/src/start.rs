@@ -12,7 +12,7 @@ use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, link, mail, picture};
-use os_core::{Actor, Mail, Message, OsError, Rect, tr, tr_with};
+use os_core::{Actor, Display, Mail, Message, OsError, Rect, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -25,7 +25,7 @@ use crate::folders::Folders;
 use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
-pub const DESKTOP_SIZE: (i32, i32) = (1280, 720);
+pub const DESKTOP_SIZE: (u32, u32) = (1280, 720);
 
 /// The built-in themes and the person's own. A broken file is reported and left out.
 pub fn load_themes(options: &Options) -> Result<Themes, OsError> {
@@ -96,6 +96,9 @@ pub fn start_runtime(
     if let Some(theme) = &options.theme {
         runtime.dispatch(desktop_message("os.theme", json!({ "id": theme })))?;
     }
+    if options.scale.is_some() {
+        runtime.set_scale(options.scale)?;
+    }
     Ok(runtime)
 }
 
@@ -119,9 +122,12 @@ pub fn watch_files(options: &Options, changed: Arc<AtomicBool>, wake: impl Fn() 
 }
 
 /// Tells the desktop how much space its windows have. The taskbar is not the same in every theme,
-/// so this is needed after a change of the theme too.
-pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i32, i32)) {
-    let area = work_area(&themes.find(runtime.theme()), width, height);
+/// so this is needed after a change of the theme or the sizes too.
+pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, display: Display) {
+    let theme = themes.in_sizes(runtime.theme(), runtime.sizes());
+    let (width, height) = display.room();
+    let area = work_area(&theme, width, height);
+    runtime.set_display(display);
     runtime.set_area(Rect { x: area.x, y: area.y, w: area.w, h: area.h });
 }
 

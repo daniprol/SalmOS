@@ -17,15 +17,15 @@ use serde_json::json;
 use crate::scenes;
 use crate::screen::Screen;
 
-/// What the page tells us. Positions are logical pixels.
+/// What the page tells us. Everything is in real pixels.
 #[derive(Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 enum Event {
-    /// The page has room for a desktop of this size, with `scale` real pixels per logical one.
+    /// The page has room for a desktop of this size. `scale` suits the screen.
     Size {
-        w: i32,
-        h: i32,
-        scale: u32,
+        w: u32,
+        h: u32,
+        scale: f32,
     },
     Move {
         x: i32,
@@ -115,6 +115,7 @@ impl Page {
         let full = self.screen.controller.view.full_screen;
         // Only the browser can read the clipboard of the computer. It answers with `Paste`.
         let wants_paste = self.screen.controller.takes_paste();
+        let pixels = self.screen.pixels();
         let Some(sheet) = self.screen.draw(now_ms) else {
             if pointer != self.pointer || wants_paste {
                 self.pointer = pointer;
@@ -126,6 +127,7 @@ impl Page {
         let row = sheet.row();
         let mut news = json!({
             "w": row,
+            "pixels": pixels,
             "h": sheet.pixels().len() / 4 / row.max(1),
             "pointer": pointer,
             "full_screen": full,
@@ -145,6 +147,7 @@ impl Page {
     }
 
     fn handle(&mut self, event: Event, now_ms: u64) -> Result<(), OsError> {
+        let at = |x, y| (self.screen.logical(x), self.screen.logical(y));
         let input = match event {
             Event::Size { w, h, scale } => return self.screen.resize((w, h), scale),
             Event::Scene { id } => {
@@ -161,14 +164,24 @@ impl Page {
                 self.screen.controller.view.full_screen = on;
                 return Ok(());
             }
-            Event::Move { x, y } => Input::MouseMove { x, y },
+            Event::Move { x, y } => {
+                let (x, y) = at(x, y);
+                Input::MouseMove { x, y }
+            }
             Event::Down { x, y, ctrl, shift, alt } => {
+                let (x, y) = at(x, y);
                 Input::MouseDown { x, y, mods: Mods { ctrl, shift, alt, ..Mods::default() } }
             }
-            Event::RightClick { x, y } => Input::RightClick { x, y },
-            Event::Up { x, y } => Input::MouseUp { x, y },
+            Event::RightClick { x, y } => {
+                let (x, y) = at(x, y);
+                Input::RightClick { x, y }
+            }
+            Event::Up { x, y } => {
+                let (x, y) = at(x, y);
+                Input::MouseUp { x, y }
+            }
             Event::Leave => Input::MouseLeave,
-            Event::Wheel { dy } => Input::Wheel { dy },
+            Event::Wheel { dy } => Input::Wheel { dy: self.screen.logical(dy) },
             Event::Text { text } => Input::Text(text),
             // A browser has names for keys that SalmOS doesn't know, and they do nothing.
             Event::Keys { keys } => match keys.parse().ok().and_then(|keys| press(&keys)) {

@@ -1,10 +1,10 @@
 //! Opens a real window with a desktop that never changes, and prints every message:
 //!
 //! ```bash
-//! cargo run -p os-adapters --features gui --example window_demo -- win95 2
+//! cargo run -p os-adapters --features gui --example window_demo -- win95 150
 //! ```
 //!
-//! The arguments are a theme and a scale. Both can be left out. There is no app behind the
+//! The arguments are a theme and a scale in percent. Both can be left out. There is no app behind the
 //! widgets, so typed text and moved windows go back after a moment.
 
 #[cfg(feature = "gui")]
@@ -18,25 +18,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut desktop: os_core::Desktop = serde_json::from_value(desktop())?;
     desktop.theme = theme;
 
-    let options = WindowOptions {
-        title: "SalmOS".into(),
-        width: 640,
-        height: 400,
-        scale,
-        clock: || "18:42".into(),
-    };
+    let options =
+        WindowOptions { title: "SalmOS".into(), width: 640, height: 400, clock: || "18:42".into() };
     let window = DesktopWindow::new(options)?;
     let mut first = Some(desktop);
     window.run(Themes::built_in(), move |event| {
         match event {
-            UiEvent::Resized { w, h } => println!("resized {w}x{h}"),
+            UiEvent::Resized(display) => println!("resized {display:?}"),
             UiEvent::Message(message) => {
                 println!("{} {} {}", message.window_id, message.msg_type, message.payload);
             }
             UiEvent::Search(words) => println!("search {words}"),
             UiEvent::Tick => {}
         }
-        Ok(News { desktop: first.take(), found: None })
+        Ok(News { desktop: first.take(), found: None, scale })
     })?;
     Ok(())
 }

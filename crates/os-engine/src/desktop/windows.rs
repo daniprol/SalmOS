@@ -1,6 +1,6 @@
 //! The open windows: their order, places and sizes.
 
-use os_core::{App, OsError, Place, Rect, Side, UiNode};
+use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode};
 use serde_json::Value;
 
 use super::room::{is_tall, room_for};
@@ -85,11 +85,13 @@ pub struct Windows {
     list: Vec<Window>,
     /// The screen without the taskbar.
     area: Rect,
+    /// How large the person wants texts and more. New windows are larger too.
+    sizes: Sizes,
 }
 
 impl Default for Windows {
     fn default() -> Self {
-        Windows { list: Vec::new(), area: DEFAULT_AREA }
+        Windows { list: Vec::new(), area: DEFAULT_AREA, sizes: Sizes::default() }
     }
 }
 
@@ -152,8 +154,7 @@ impl Windows {
         source: Option<String>,
         was_used: impl Fn(&str) -> bool,
     ) -> &mut Window {
-        let (w, h) = first_size(&app.view());
-        let (w, h) = self.fitting_size(w, h);
+        let (w, h) = self.size_for(&app.view(), self.sizes);
         let rect = self.free_place(w, h);
         self.add(Window {
             id: self.free_id(app_id, was_used),
@@ -273,8 +274,32 @@ impl Windows {
     pub fn grow(&mut self, id: &str) {
         let is_free = |window: &&Window| !window.place.resized && window.place.unzoomed.is_none();
         let Some(window) = self.get(id).filter(is_free) else { return };
-        let (old, needed) = (window.place.rect, first_size(&window.app.view()));
-        let (w, h) = self.fitting_size(old.w.max(needed.0), old.h.max(needed.1));
+        let (old, needed) = (window.place.rect, self.size_for(&window.app.view(), self.sizes));
+        self.change_size(id, old.w.max(needed.0), old.h.max(needed.1));
+    }
+
+    /// Windows that still have their first size get the one for the new sizes.
+    pub fn set_sizes(&mut self, sizes: Sizes) {
+        let old = std::mem::replace(&mut self.sizes, sizes);
+        if old == sizes {
+            return;
+        }
+        let is_free = |window: &&Window| !window.place.resized && window.place.unzoomed.is_none();
+        let free = self.list.iter().filter(is_free).map(|window| {
+            let (view, rect) = (window.app.view(), window.place.rect);
+            let (first, new) = (self.size_for(&view, old), self.size_for(&view, sizes));
+            let is_first = (rect.w, rect.h) == first;
+            let (w, h) = if is_first { new } else { (rect.w.max(new.0), rect.h.max(new.1)) };
+            (window.id.clone(), w, h)
+        });
+        for (id, w, h) in free.collect::<Vec<_>>() {
+            self.change_size(&id, w, h);
+        }
+    }
+
+    fn change_size(&mut self, id: &str, w: i32, h: i32) {
+        let Some(old) = self.get(id).map(|window| window.place.rect) else { return };
+        let (w, h) = self.fitting_size(w, h);
         // What would grow over the edge of the desktop goes the other way.
         let Rect { x: left, y: top, w: area_w, h: area_h } = self.area;
         let x = old.x.min((left + area_w - w).max(left));
@@ -288,6 +313,13 @@ impl Windows {
         if let Some(window) = self.get_mut(id) {
             window.place.rect = rect;
         }
+    }
+
+    /// The first size of a window, with room for larger texts.
+    fn size_for(&self, view: &UiNode, sizes: Sizes) -> (i32, i32) {
+        let ((w, h), (wider, higher)) = (first_size(view), sizes.window_factors());
+        let larger = |length: i32, by: f32| (length as f32 * by).round() as i32;
+        self.fitting_size(larger(w, wider), larger(h, higher))
     }
 
     /// The part of the screen that is for windows.

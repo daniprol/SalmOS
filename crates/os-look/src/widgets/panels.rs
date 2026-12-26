@@ -1,6 +1,6 @@
 //! Groups, the heads of tables, menus, tips, keys and lines.
 
-use super::sizes::{MENU_KEYS_GAP, SMALL_ICON};
+use super::sizes::MENU_KEYS_GAP;
 use super::*;
 use crate::text::Font;
 
@@ -68,7 +68,10 @@ impl Ui<'_> {
             Family::Pop | Family::Manga | Family::Contrast | Family::Breeze => t.strong,
             _ => t.body,
         };
-        let f = Font { size: if t.family == Family::Shadcn { 12.5 } else { f.size }, ..f };
+        let f = Font {
+            size: if t.family == Family::Shadcn { t.text_size(25.) / 2. } else { f.size },
+            ..f
+        };
         if t.family != Family::Win95 {
             self.c.skin(r, &t.head)
         }
@@ -80,7 +83,8 @@ impl Ui<'_> {
             self.c.label_cut(rect(b.x + 8., b.y, b.w - 16., b.h), name, f, t.head.ink, *align);
             if i + 1 < cells.len() && matches!(t.family, Family::Mac | Family::Breeze | Family::Xp)
             {
-                self.c.rect(rect(b.right() - 1., b.y + 3., 1., b.h - 6.), t.line)
+                let line = self.c.hair(1.);
+                self.c.rect(rect(b.right() - line, b.y + 3., line, b.h - 6.), t.line)
             }
             x += w
         }
@@ -90,6 +94,7 @@ impl Ui<'_> {
             } else {
                 1.
             };
+            let l = self.c.hair(l);
             self.c.rect(rect(r.x, r.bottom() - l, r.w, l), t.line)
         }
     }
@@ -130,15 +135,16 @@ impl Ui<'_> {
         let is_pressed_in = item.off && t.family == Family::Win95;
         let ink = if item.off { t.menu_off() } else { look.ink };
         let mut x = b.x + t.menu_inset();
+        let size = t.small_icon();
         if let Some(icon) = item.icon {
-            let y = (b.y + (b.h - SMALL_ICON) / 2.).round();
+            let y = (b.y + (b.h - size) / 2.).round();
             if is_picture(icon) && !item.is_line {
-                self.small_picture(icon, x, y, SMALL_ICON, item.on.then_some(look));
+                self.small_picture(icon, x, y, size, item.on.then_some(look));
             } else {
                 if is_pressed_in {
-                    line_icon(self.c, t, icon, x + 1., y + 1., SMALL_ICON, WHITE);
+                    line_icon(self.c, t, icon, x + 1., y + 1., size, WHITE);
                 }
-                line_icon(self.c, t, icon, x, y, SMALL_ICON, ink);
+                line_icon(self.c, t, icon, x, y, size, ink);
             }
         }
         if item.has_icons {
@@ -185,7 +191,8 @@ impl Ui<'_> {
             self.c.rect(rect(x, y, w, 1.), hex(0x808080));
             self.c.rect(rect(x, y + 1., w, 1.), WHITE)
         } else {
-            self.c.rect(rect(x, y, w, if t.stroke > 2. { 2. } else { 1. }), t.line)
+            let line = self.c.hair(if t.stroke > 2. { 2. } else { 1. });
+            self.c.rect(rect(x, y, w, line), t.line)
         }
     }
 
@@ -195,7 +202,8 @@ impl Ui<'_> {
             self.c.rect(rect(x, y, 1., h), hex(0x808080));
             self.c.rect(rect(x + 1., y, 1., h), WHITE)
         } else {
-            self.c.rect(rect(x, y, if t.stroke > 2. { 2. } else { 1. }, h), t.line)
+            let line = self.c.hair(if t.stroke > 2. { 2. } else { 1. });
+            self.c.rect(rect(x, y, line, h), t.line)
         }
     }
 
@@ -229,10 +237,8 @@ impl Theme {
     fn group_above(&self) -> f32 {
         if self.has_name_on_frame() {
             (self.name_font().size * 0.6).round()
-        } else if self.family == Family::Mac {
-            18.
         } else {
-            26.
+            self.tall(if self.family == Family::Mac { 18. } else { 26. })
         }
     }
 

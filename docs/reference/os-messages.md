@@ -116,7 +116,8 @@ timer can't send them.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.permit`, `os.deny` | `arg`: the id of the question, `always?`, `trust?` | Answers the permission question. `always` and `trust` are for its other buttons, such as **Allow for this request** and **Allow, and trust a.example here**. Only the person at this computer |
-| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. `language` is `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`, or null for the language of the computer. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. `language` is `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`, or null for the language of the computer. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts) or [other sizes](#scale-and-sizes), and then SalmOS asks |
+| `os.scale` | `step` or `arg`: `1`, `-1` or `0` | Makes the whole desktop larger or smaller, or as large as suits the screen. Only the person at this computer |
 | `os.sign_in` | `service` | Opens the page of a [service](../get-started/connections.md) in your web browser, or tries its key again. Only the person at this computer |
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
@@ -149,3 +150,15 @@ The actions are:
   or change these, because later nobody could tell an agent's words from yours.
 
 Two actions can't have the same keys.
+
+## Scale and sizes
+
+They are settings too. All of them are percents:
+
+| `key` | `value` | |
+| :-- | :-- | :-- |
+| `scale` | From 100 to 800, or `null` for what suits the screen | How large the whole desktop is |
+| `sizes.<part>` | From 75 to 200 | How large `text`, `code`, `icons`, `desktop_icons`, `controls`, `spacing` or `taskbar` is |
+| `sizes` | Such as `{ "text": 125, "icons": 125 }` | Several at once. The parts that are not named have the usual size again |
+
+The state of the desktop, which `inspect_ui` reads, has `scale` and `sizes`.

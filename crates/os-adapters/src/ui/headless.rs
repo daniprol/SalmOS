@@ -4,12 +4,12 @@
 use std::path::Path;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, OsError, Renderer};
+use os_core::{Desktop, Display, Message, OsError, Renderer};
 
 use super::ascii::ascii;
 use super::draw::{Sheet, paint};
 use super::events::{Controller, Input};
-use super::layout::{Parts, layout_desktop};
+use super::layout::{Parts, ScreenLayout, layout_desktop};
 use super::outline::{outline, with_visible_rows};
 use super::themes::Themes;
 use super::view_state::WidgetKey;
@@ -24,16 +24,25 @@ pub struct HeadlessRenderer {
     /// The time for the controller. It goes on with each input and with [`Self::pass`], so that a
     /// script always gives the same pictures.
     now_ms: u64,
-    width: i32,
-    height: i32,
+    display: Display,
     desktop: Desktop,
 }
 
 impl HeadlessRenderer {
-    /// A screen of `width` by `height` logical pixels.
-    pub fn new(themes: Themes, width: i32, height: i32) -> Self {
+    pub fn new(themes: Themes, display: Display) -> Self {
         let (controller, desktop) = (Controller::default(), Desktop::default());
-        HeadlessRenderer { themes, controller, now_ms: 0, width, height, desktop }
+        HeadlessRenderer { themes, controller, now_ms: 0, display, desktop }
+    }
+
+    /// Another screen, or another scale on the same one.
+    pub fn show_on(&mut self, display: Display) {
+        self.display = display;
+    }
+
+    /// The desktop in logical pixels.
+    fn layout<'a>(&self, desktop: &'a Desktop) -> ScreenLayout<'a> {
+        let (w, h) = self.display.room();
+        layout_desktop(desktop, &self.themes.of(desktop), &self.controller.view, w, h)
     }
 
     /// Time goes by.
@@ -50,18 +59,14 @@ impl HeadlessRenderer {
     /// The same without a pause before it, for the second half of a double click.
     pub fn quick_input(&mut self, input: Input) -> Vec<Message> {
         let desktop = self.controller.follow(&self.desktop, self.now_ms);
-        let theme = &*self.themes.find(&desktop.theme);
-        let view = self.controller.view.clone();
-        let layout = layout_desktop(&desktop, theme, &view, self.width, self.height);
+        let layout = self.layout(&desktop);
         self.controller.handle(input, &desktop, &layout, self.now_ms)
     }
 
     /// The middle of a widget on the screen. The agent box and the Ask button are in the window
     /// `desktop`.
     pub fn place_of(&self, window: &str, widget: &str) -> Option<(i32, i32)> {
-        let theme = &*self.themes.find(&self.desktop.theme);
-        let view = &self.controller.view;
-        let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
+        let layout = self.layout(&self.desktop);
         let shown = layout.find(window, widget)?;
         let rect = shown.rect.intersect(shown.clip);
         (rect.w > 0 && rect.h > 0).then_some((rect.x + rect.w / 2, rect.y + rect.h / 2))
@@ -70,10 +75,8 @@ impl HeadlessRenderer {
     /// The middle of a row of a list or table, or of a tab or option. A row that doesn't show is
     /// scrolled into view.
     pub fn place_of_entry(&mut self, window: &str, widget: &str, n: usize) -> Option<(i32, i32)> {
-        let theme = &*self.themes.find(&self.desktop.theme);
         for _ in 0..2 {
-            let view = &self.controller.view;
-            let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
+            let layout = self.layout(&self.desktop);
             let shown = layout.find(window, widget)?;
             let rect = match &shown.parts {
                 Parts::Rows(part) => {
@@ -106,31 +109,29 @@ impl HeadlessRenderer {
 
     /// An indented outline of all widgets, with their ids and state. A feed has the rows that show.
     pub fn tree(&self) -> String {
-        let theme = &*self.themes.find(&self.desktop.theme);
-        let view = &self.controller.view;
-        let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
+        let layout = self.layout(&self.desktop);
         outline(&with_visible_rows(&self.desktop, &layout))
     }
 
     /// The screen drawn with characters.
     pub fn ascii(&self) -> String {
-        let theme = &*self.themes.find(&self.desktop.theme);
-        ascii(&layout_desktop(&self.desktop, theme, &self.controller.view, self.width, self.height))
+        ascii(&self.layout(&self.desktop))
     }
 
     pub fn json(&self) -> Result<String, OsError> {
         Ok(serde_json::to_string_pretty(&self.desktop)?)
     }
 
-    /// A PNG picture, drawn with `scale` screen pixels per logical pixel.
-    pub fn png(&self, scale: u32) -> Result<Vec<u8>, OsError> {
-        let mut sheet = Sheet::new(self.width, self.height, scale);
+    /// A PNG picture with `sharpness` pixels for each pixel of the screen.
+    pub fn png(&self, sharpness: f32) -> Result<Vec<u8>, OsError> {
+        let (w, h) = self.display.room();
+        let mut sheet = Sheet::new(w, h, self.display.factor() * sharpness);
         paint(&self.desktop, &self.themes, &self.controller.view, &mut sheet);
         sheet.to_png()
     }
 
-    pub fn screenshot(&self, path: &Path, scale: u32) -> Result<(), OsError> {
-        std::fs::write(path, self.png(scale)?)
+    pub fn screenshot(&self, path: &Path, sharpness: f32) -> Result<(), OsError> {
+        std::fs::write(path, self.png(sharpness)?)
             .map_err(|error| OsError::File(format!("{}: {error}", path.display())))
     }
 }

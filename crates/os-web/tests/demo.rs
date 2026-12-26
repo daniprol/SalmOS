@@ -16,7 +16,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 
 fn screen(folder: &Path) -> Screen {
     let mut screen = Screen::new(folder.join("desktops")).unwrap();
-    screen.resize((1280, 720), 1).unwrap();
+    screen.resize((1280, 720), 1.0).unwrap();
     screen
 }
 
@@ -111,8 +111,9 @@ fn the_page_and_the_program_talk_through_files() {
         fs::remove_file(folder.path().join("news")).unwrap();
         serde_json::from_str::<Value>(&news).ok()
     };
-    let news = turn(&[json!({ "event": "size", "w": 1000, "h": 700, "scale": 2 })]).unwrap();
+    let news = turn(&[json!({ "event": "size", "w": 2000, "h": 1400, "scale": 2 })]).unwrap();
     assert_eq!((&news["w"], &news["h"]), (&json!(2000), &json!(1400)));
+    assert_eq!(news["pixels"], json!([2000, 1400]));
     assert_eq!(news["scenes"].as_array().unwrap().len(), SCENES.len());
     let picture = fs::metadata(folder.path().join("picture")).unwrap();
     assert_eq!(picture.len(), 2000 * 1400 * 4);

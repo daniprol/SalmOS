@@ -3,8 +3,8 @@
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, ChatAction, Command, PageAction, Shortcuts, Source, UiNode, fill, to_translate, tr,
-    tr_with,
+    Actor, ChatAction, Command, Display, PageAction, Settings, Shortcuts, Source, UiNode, fill,
+    to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -15,12 +15,20 @@ use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::schedule::{Schedule, changes_schedule};
 use crate::runtime::shortcuts::KeyChange;
+use crate::runtime::sizes::SizeChange;
 use crate::services::{Links, arguments_in_words};
 
 /// How many things that the agent has read are in a question by name.
 const MAX_NAMED: usize = 12;
 const PRIVATE: &str =
     to_translate("Its name looks private. The company of your model could see what is in it.");
+
+/// What the person has chosen until now. Some questions are about changing it.
+pub(super) struct Chosen<'a> {
+    pub shortcuts: &'a Shortcuts,
+    pub settings: &'a Settings,
+    pub display: &'a Display,
+}
 
 impl Question {
     /// The question as it appears on the screen.
@@ -30,11 +38,11 @@ impl Question {
         confines: bool,
         windows: &Windows,
         schedule: &Schedule,
-        shortcuts: &Shortcuts,
+        chosen: &Chosen,
         links: &Links,
         lasting: &str,
     ) -> UiNode {
-        let (what, detail) = self.what_and_detail(windows, schedule, shortcuts, links);
+        let (what, detail) = self.what_and_detail(windows, schedule, chosen, links);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
             Some(who) => tr_with("{who} wants to {what}", &[("who", &who), ("what", &what)]),
@@ -146,7 +154,7 @@ impl Question {
         &self,
         windows: &Windows,
         schedule: &Schedule,
-        shortcuts: &Shortcuts,
+        chosen: &Chosen,
         links: &Links,
     ) -> (String, String) {
         match &self.request.command {
@@ -241,9 +249,13 @@ impl Question {
                 "os.resume_agent" => (tr("let the agent go on").into(), String::new()),
                 "os.stop" => (tr("stop the running command").into(), String::new()),
                 "os.setting" => match KeyChange::read(msg_type, payload) {
-                    Some(change) => change.in_words(shortcuts),
-                    None => (tr("change a setting").into(), payload.to_string()),
+                    Some(change) => change.in_words(chosen.shortcuts),
+                    None => match SizeChange::read(msg_type, payload) {
+                        Some(change) => change.in_words(chosen.settings, chosen.display),
+                        None => (tr("change a setting").into(), payload.to_string()),
+                    },
                 },
+                "os.scale" => (tr("change how large things are").into(), String::new()),
                 "os.save_app" => (tr("save an app in the drawer").into(), String::new()),
                 "os.import_app" => {
                     let source = payload["source"].as_str().unwrap_or_default();
@@ -373,7 +385,11 @@ mod tests {
                 true,
                 &desk.os.windows,
                 &desk.os.schedule,
-                &desk.os.shortcuts(),
+                &Chosen {
+                    shortcuts: &desk.os.shortcuts(),
+                    settings: &desk.os.settings,
+                    display: &desk.os.display,
+                },
                 &desk.os.links,
                 "",
             );

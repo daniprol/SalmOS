@@ -64,12 +64,14 @@ impl Painter<'_> {
         let all = placed.rect;
         self.ui.button(all.into(), "", None, Kind::Ghost, state);
         let (key_w, key_h) = (theme.key_w(tr("key|Tab")), theme.key_h());
-        let icon = rect((all.x + 10) as f32, all.y as f32, 16.0, all.h as f32);
+        let size = theme.small_icon();
+        let icon = rect((all.x + 10) as f32, all.y as f32, size, all.h as f32);
+        let left = 16.0 + size;
         self.ui.icon("sparkles", icon, theme.agent);
         let word = rect(
-            (all.x + 32) as f32,
+            all.x as f32 + left,
             all.y as f32,
-            (all.w - 32) as f32 - key_w - 16.0,
+            all.w as f32 - left - key_w - 16.0,
             all.h as f32,
         );
         self.ui.c.label_cut(word, label, theme.control, theme.agent, 0.0);

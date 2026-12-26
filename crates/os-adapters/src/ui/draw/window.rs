@@ -59,13 +59,14 @@ impl Painter<'_> {
         }
         if is_worked_on {
             // On the corner, so that it covers no title and no button.
+            let side = theme.square(24.0);
             let corner = os_look::canvas::rect(
-                (part.frame.right() - 34) as f32,
-                (part.frame.y - 12) as f32,
-                24.0,
-                24.0,
+                (part.frame.right() - 10) as f32 - side,
+                part.frame.y as f32 - side / 2.0,
+                side,
+                side,
             );
-            self.ui.c.skin(corner, &theme.ask.normal.clone().round(12.0));
+            self.ui.c.skin(corner, &theme.ask.normal.clone().round(side / 2.0));
             self.ui.icon("sparkles", corner, theme.on_agent);
         }
     }

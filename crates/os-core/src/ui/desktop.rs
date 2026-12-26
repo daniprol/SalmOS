@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{UiNode, WidgetMenu};
+use crate::display::Sizes;
 use crate::run::{Conversation, Outcome, Run};
 use crate::shortcut::Shortcuts;
 
@@ -13,6 +14,9 @@ use crate::shortcut::Shortcuts;
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Desktop {
     pub theme: String,
+    /// How large the parts of the theme are.
+    #[serde(default, skip_serializing_if = "Sizes::is_usual")]
+    pub sizes: Sizes,
     /// The taskbar: a `Row`. The renderer adds the Ask button and the clock.
     pub bar: Option<UiNode>,
     /// The icons on the desktop, for apps and files, in the order that the person chose.

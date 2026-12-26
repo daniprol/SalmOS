@@ -8,7 +8,7 @@ use super::follow::{Dropped, place};
 use super::mouse::Grab;
 use super::{Controller, Scene, find, os_message};
 use crate::ui::hit::Hit;
-use crate::ui::layout::TRIAL_H;
+use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
 
 /// Windows can't be made smaller. The same as in the engine.
@@ -55,7 +55,13 @@ impl Controller {
         self.dropped = Some(Dropped { at_ms: scene.now_ms, from: place(window) });
         Some(if resize {
             // The sign on a trial is not a part of the app's own height.
-            let sign_h = if scene.desktop.trials.iter().any(|it| it == id) { TRIAL_H } else { 0 };
+            let frame = scene.layout.windows.iter().filter_map(|boxes| boxes.first());
+            let sign_h =
+                frame.filter(|frame| frame.window == id).find_map(|frame| match &frame.parts {
+                    Parts::Window(part) => part.trial.map(|sign| sign.h),
+                    _ => None,
+                });
+            let sign_h = sign_h.unwrap_or(0);
             os_message(id, "os.resize", json!({ "w": to.w, "h": to.h - sign_h }))
         } else {
             os_message(id, "os.move", json!({ "x": to.x, "y": to.y }))

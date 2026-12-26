@@ -22,7 +22,7 @@ mod input;
 mod pixels;
 mod screen;
 
-use os_core::{Desktop, Found, Message, OsError};
+use os_core::{Desktop, Display, Found, Message, OsError};
 use winit::event_loop::EventLoop;
 
 use crate::ui::Themes;
@@ -35,8 +35,6 @@ pub struct WindowOptions {
     /// so it is larger there, and only smaller when the screen is.
     pub width: u32,
     pub height: u32,
-    /// How many real pixels wide a logical pixel is. `None` chooses what suits the screen.
-    pub scale: Option<u32>,
     /// The time for the taskbar, such as `18:42`. Asked once a minute.
     pub clock: fn() -> String,
 }
@@ -44,8 +42,8 @@ pub struct WindowOptions {
 /// What the window tells the OS behind it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEvent {
-    /// The desktop has this many logical pixels now. Always the first event.
-    Resized { w: i32, h: i32 },
+    /// The desktop has this many pixels or another scale now. Always the first event.
+    Resized(Display),
     /// The person did something.
     Message(Message),
     /// The person looks for something with the agent box. Without words, it was only opened.
@@ -61,6 +59,8 @@ pub struct News {
     pub desktop: Option<Desktop>,
     /// What the last search found, when there is more of it.
     pub found: Option<Vec<Found>>,
+    /// How large the person wants everything, in percent. `None` for what suits the screen.
+    pub scale: Option<u16>,
 }
 
 /// Wakes the window from any thread, for example when a background job is done or a packet

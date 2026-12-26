@@ -17,8 +17,8 @@ impl Theme {
         let room = |side, above, row_h| RowsRoom { side, above, row_h };
         match (self.family, at_side) {
             (Family::Win95, _) => room(4., 4., self.row_h),
-            (Family::Xp, true) => room(15., 16., 22.),
-            (Family::Material, true) => room(0., 8., 40.),
+            (Family::Xp, true) => room(15., 16., self.tall(22.)),
+            (Family::Material, true) => room(0., 8., self.tall(40.)),
             (Family::Mac | Family::Xfce, true) => room(0., 8., self.row_h),
             (Family::Xp | Family::Material | Family::Mac | Family::Xfce, false) => {
                 room(0., 0., self.row_h)
@@ -30,7 +30,7 @@ impl Theme {
 
     /// The distance between a page and its edges.
     pub fn page_pad(&self) -> f32 {
-        if self.is_classic() { 12. } else { 20. }
+        self.space(if self.is_classic() { 12. } else { 20. })
     }
 
     /// The color of a text at the side of a window.
@@ -47,7 +47,8 @@ impl Ui<'_> {
             return self.rule(r.x, r.bottom() - 2., r.w);
         }
         let color = if t.family == Family::Mac { hex(0xb4b4b4) } else { t.line };
-        self.c.rect(rect(r.x, r.bottom() - t.line_w(), r.w, t.line_w()), color);
+        let line = self.c.hair(t.line_w());
+        self.c.rect(rect(r.x, r.bottom() - line, r.w, line), color);
     }
 
     /// The ground of the list at the side, with the line that ends it. `rows` is how high the
@@ -60,7 +61,7 @@ impl Ui<'_> {
                 self.c.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 4.), &t.list);
             }
             Family::Xp => {}
-            _ => self.stand(r.right() - t.line_w(), r.y, r.h),
+            _ => self.stand(r.right() - self.c.hair(t.line_w()), r.y, r.h),
         }
     }
 
@@ -126,7 +127,8 @@ impl Ui<'_> {
         match t.family {
             Family::Mac if index % 2 == 1 => self.c.rect(r, hex(0xf4f6fa)),
             Family::Shadcn | Family::Material => {
-                self.c.rect(rect(r.x, r.bottom() - 1., r.w, 1.), t.line);
+                let line = self.c.hair(1.);
+                self.c.rect(rect(r.x, r.bottom() - line, r.w, line), t.line);
             }
             _ => {}
         }

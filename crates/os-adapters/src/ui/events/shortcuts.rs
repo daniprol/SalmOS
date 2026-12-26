@@ -47,6 +47,9 @@ impl Controller {
                 self.view.shows_shortcuts = true;
                 None
             }
+            "larger" => Some(os_message(DESKTOP, "os.scale", json!({ "step": 1 }))),
+            "smaller" => Some(os_message(DESKTOP, "os.scale", json!({ "step": -1 }))),
+            "usual_size" => Some(os_message(DESKTOP, "os.scale", json!({ "step": 0 }))),
             // In the agent box they are about the words in it.
             "undo" | "redo" if self.undo_draft() => None,
             "undo" => Some(os_message(DESKTOP, "os.undo", json!({}))),

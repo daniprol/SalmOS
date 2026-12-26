@@ -4,7 +4,6 @@ use super::badge::badge_w;
 use super::*;
 use crate::text::{measure, shorten};
 
-const CARGO_H: f32 = 26.;
 /// Beside the label.
 const CARGO_PAD: f32 = 10.;
 /// A longer label is cut.
@@ -14,7 +13,7 @@ const MOST_LABEL: f32 = 180.;
 pub fn cargo_size(t: &Theme, label: &str, count: usize) -> (f32, f32) {
     let number = if count > 1 { badge_w(t, count) + 6. } else { 0. };
     let label = measure(&shorten(label, t.body, MOST_LABEL), t.body).min(MOST_LABEL).ceil();
-    (label + number + CARGO_PAD * 2., CARGO_H)
+    (label + number + CARGO_PAD * 2., t.tall(26.))
 }
 
 impl Ui<'_> {

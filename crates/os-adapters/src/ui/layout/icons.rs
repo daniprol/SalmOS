@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use os_core::{Desktop, UiNode};
 use os_look::Theme;
 use os_look::theme::Bar;
-use os_look::widgets::{DESK_ICON_H, DESK_ICON_W, cargo_size, dock_boxes};
+use os_look::widgets::{cargo_size, dock_boxes};
 
 use super::place::{Inside, Placer};
 use super::taskbar::is_window_button;
@@ -35,7 +35,8 @@ pub fn icon_slots(count: usize, theme: &Theme, area: Rect) -> Vec<Rect> {
     if theme.bar_style == Bar::Dock {
         return Vec::new();
     }
-    let (w, h) = (px(DESK_ICON_W), px(DESK_ICON_H));
+    let (w, h) = theme.desk_icon_size();
+    let (w, h) = (px(w), px(h));
     // A little closer together when that saves a column.
     let room = area.h - EDGE.1;
     let least = room / (count.max(1) as i32);
@@ -102,7 +103,7 @@ pub fn dock<'a>(desktop: &'a Desktop, theme: &Theme, view: &ViewState, screen: R
     let mut items = dock_items(desktop);
     let extra = items.split_off(desktop.icons.len());
     let count = items.len() + extra.len();
-    let (ground, boxes) = dock_boxes(screen.w as f32, screen.h as f32, count);
+    let (ground, boxes) = dock_boxes(theme, screen.w as f32, screen.h as f32, count);
     let boxes: Vec<Rect> = boxes.into_iter().map(Rect::from).collect();
     let mut placer = Placer::new(theme, view);
     let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };

@@ -300,13 +300,34 @@ fn a_script_with_an_error_fails_and_explains_it() {
 #[test]
 fn a_screenshot_is_a_png_of_the_right_size() {
     let computer = Computer::new();
-    computer.run_ok(&["--scale", "3"], &["screenshot a.png", "screenshot b.png 1"]);
-    for (name, scale) in [("a.png", 3), ("b.png", 1)] {
+    let size = |name: &str| {
         let png = fs::read(computer.path(name)).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
         let number = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
-        assert_eq!((number(16), number(20)), (1280 * scale, 720 * scale));
-    }
+        (number(16), number(20))
+    };
+    let commands = ["screenshot a.png", "screenshot b.png 1", "screenshot c.png 1.5"];
+    computer.run_ok(&[], &commands);
+    assert_eq!([size("a.png"), size("b.png")], [(2560, 1440), (1280, 720)]);
+    assert_eq!(size("c.png"), (1920, 1080));
+    // On a screen of another size, a picture shows its pixels.
+    computer.run_ok(&["--size", "2560x1440"], &["screenshot d.png"]);
+    assert_eq!(size("d.png"), (2560, 1440));
+}
+
+#[test]
+fn a_large_screen_is_sharp_and_the_scale_stays_in_the_settings() {
+    let computer = Computer::new();
+    let page = ["open settings", "pick settings tab 1", "tree"];
+    let uhd = ["--size", "3840x2160"];
+    let text = computer.run_ok(&uhd, &page);
+    assert!(text.contains("At 200% that is as much room as 1920×1080."), "{text}");
+    let text = computer.run_ok(&[&uhd[..], &["--scale", "1.5"]].concat(), &page);
+    assert!(text.contains("At 150% that is as much room as 2560×1440."), "{text}");
+    let text = computer.run_ok(&uhd, &["key ctrl+plus", page[0], page[1], page[2]]);
+    assert!(text.contains("At 175%"), "it is a setting: {text}");
+    let text = computer.run_ok(&uhd, &["key ctrl+0", page[0], page[1], page[2]]);
+    assert!(text.contains("At 200%"), "{text}");
 }
 
 #[test]

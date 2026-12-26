@@ -29,9 +29,11 @@ impl Ui<'_> {
 
     pub(super) fn tick(&mut self, b: Rect, ink: Rgba) {
         if self.is(Family::Win95) {
+            let k = b.w / 13.;
             for i in 0..7 {
                 let y = if i < 3 { i } else { 4 - i };
-                self.c.rect(rect(b.x + 3. + i as f32, b.y + 5. + y as f32, 1., 3.), ink)
+                let (x, y) = ((3 + i) as f32 * k, (5 + y) as f32 * k);
+                self.c.rect(rect(b.x + x, b.y + y, k, 3. * k), ink)
             }
             return;
         }
@@ -59,7 +61,7 @@ impl Ui<'_> {
             }
             self.dot(cx, cy, k - 2., &WHITE.into());
             if on {
-                self.dot(cx, cy, 2.2, &BLACK.into())
+                self.dot(cx, cy, 2.2 * n / 13., &BLACK.into())
             }
             self.c.sharp(false);
         } else {
@@ -89,19 +91,16 @@ impl Ui<'_> {
 
     pub fn slider(&mut self, r: Rect, at: f32) {
         let t = self.t;
-        let (cy, thick) = (
-            (r.y + r.h / 2.).round(),
-            if matches!(t.family, Family::Pop | Family::Manga) {
-                10.
-            } else if matches!(t.family, Family::Breeze | Family::Shadcn) {
-                6.
-            } else {
-                4.
-            },
-        );
+        let cy = (r.y + r.h / 2.).round();
+        let thick = t.control_size(match t.family {
+            Family::Pop | Family::Manga => 10.,
+            Family::Breeze | Family::Shadcn => 6.,
+            _ => 4.,
+        });
         let track = rect(r.x, cy - thick / 2., r.w, thick);
         self.c.skin(track, &t.track);
-        let x = r.x + 10. + (r.w - 20.) * at;
+        let thumb_w = t.slider_thumb();
+        let x = r.x + thumb_w / 2. + (r.w - thumb_w) * at;
         if !matches!(t.fill.fill, Fill::None) {
             self.c.skin(rect(track.x, track.y, x - track.x, thick), &t.fill)
         }
@@ -110,6 +109,7 @@ impl Ui<'_> {
             Family::Shadcn | Family::Mac => (16., 16.),
             _ => (18., 18.),
         };
+        let n = (t.control_size(n.0), t.control_size(n.1));
         self.c
             .skin(rect((x - n.0 / 2.).round(), (cy - n.1 / 2.).round(), n.0, n.1), &t.thumb.normal);
     }

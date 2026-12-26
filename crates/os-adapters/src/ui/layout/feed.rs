@@ -9,8 +9,8 @@ use os_core::UiNode;
 use os_core::ui::FeedRow;
 use os_look::Theme;
 
-use self::line::NOTE_W;
-pub use self::line::{FeedLine, ICON_STEP};
+pub use self::line::FeedLine;
+use self::line::{icon_step, least_note};
 use super::rows::list_edge;
 use super::scroll::ScrollArea;
 use crate::ui::font::text_width;
@@ -52,6 +52,8 @@ pub struct FeedPart {
     pub total: usize,
     /// The rows that show at least partly.
     pub lines: Vec<FeedLine>,
+    /// From the start of an icon to the next one.
+    pub icon_step: i32,
     pub scroll: Option<ScrollArea>,
 }
 
@@ -84,11 +86,11 @@ impl FeedPart {
         };
         let mut view =
             Rect::new(field.x + side, field.y + edge, field.w - side * 2, field.h - edge * 2);
-        let is_wide = view.w >= WIDE;
+        let is_wide = view.w >= px(WIDE as f32 * theme.sizes.text.max(1.0));
         let row_h = px(theme.feed_row_h(is_wide)).max(1);
         let total = total.min((MOST_PIXELS / row_h) as usize);
-        let mut part =
-            FeedPart { view, is_wide, row_h, pad, total, lines: Vec::new(), scroll: None };
+        let (icon_step, lines, scroll) = (icon_step(theme), Vec::new(), None);
+        let mut part = FeedPart { view, is_wide, row_h, pad, total, lines, icon_step, scroll };
         let content_h = part.content_h();
         let mut offset = 0;
         if content_h > view.h {
@@ -119,7 +121,7 @@ impl FeedPart {
             let empty = FeedRow::default();
             let row = row_of(*index).unwrap_or(&empty);
             if is_wide {
-                line.wide(row, is_selected, note_w.max(NOTE_W), theme)
+                line.wide(row, is_selected, note_w.max(least_note(theme)), theme)
             } else {
                 line.narrow(row, is_selected, theme)
             }

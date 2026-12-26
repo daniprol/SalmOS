@@ -4,7 +4,7 @@ use os_core::{TextStyle, UiNode};
 use os_look::Theme;
 
 use super::Surface;
-use super::agent_box::{GAP, INDENT, Row, Rows};
+use super::agent_box::{GAP, Row, Rows, indent, sign_at};
 use super::diff::DiffPart;
 use super::permission::answers;
 use super::size::{Size, line_height, natural_size, text_lines};
@@ -25,10 +25,10 @@ const MAX_DIFF_H: i32 = 170;
 
 pub(super) fn card_rows(rows: &mut Rows, card: &Card, inner: i32, theme: &Theme) {
     let top = rows.y;
-    let left = PAD + INDENT;
+    let left = PAD + indent(theme);
     let room = inner - left - PAD;
     let mut y = top + PAD;
-    let sign = Rect::new(PAD, y + centered(line_height(theme, TextStyle::Strong), 16), 16, 16);
+    let sign = sign_at(PAD, y, line_height(theme, TextStyle::Strong), theme);
     let mut parts: Vec<(UiNode, Rect)> = Vec::new();
 
     let mut title_w = room;

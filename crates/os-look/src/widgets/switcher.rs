@@ -5,6 +5,8 @@ use super::*;
 const TILE_W: f32 = 112.;
 const TILE_H: f32 = 92.;
 const TILE_ICON: f32 = 48.;
+/// The height of the name in a tile.
+const NAME_H: f32 = 20.;
 /// Between the tiles, and around them.
 const TILE_GAP: f32 = 4.;
 const AROUND: f32 = 12.;
@@ -12,18 +14,19 @@ const AROUND: f32 = 12.;
 const CAP_GAP: f32 = 3.;
 
 /// The switcher for this many windows, and the place of each. With many windows there are more rows.
-pub fn switcher_boxes(w: f32, h: f32, count: usize) -> (Rect, Vec<Rect>) {
+pub fn switcher_boxes(t: &Theme, w: f32, h: f32, count: usize) -> (Rect, Vec<Rect>) {
+    let (tile_w, tile_h) = (t.text_size(TILE_W), TILE_H - NAME_H + t.text_size(NAME_H));
     let room = w - AROUND * 4. + TILE_GAP;
-    let columns = ((room / (TILE_W + TILE_GAP)) as usize).clamp(1, count.max(1));
+    let columns = ((room / (tile_w + TILE_GAP)) as usize).clamp(1, count.max(1));
     let rows = count.max(1).div_ceil(columns);
     let size = |n: usize, tile: f32| n as f32 * (tile + TILE_GAP) - TILE_GAP + AROUND * 2.;
-    let (ground_w, ground_h) = (size(columns, TILE_W), size(rows, TILE_H));
+    let (ground_w, ground_h) = (size(columns, tile_w), size(rows, tile_h));
     let ground =
         rect(((w - ground_w) / 2.).round(), ((h - ground_h) / 2.).round(), ground_w, ground_h);
     let tile = |index: usize| {
         let (column, row) = ((index % columns) as f32, (index / columns) as f32);
-        let x = ground.x + AROUND + column * (TILE_W + TILE_GAP);
-        rect(x, ground.y + AROUND + row * (TILE_H + TILE_GAP), TILE_W, TILE_H)
+        let x = ground.x + AROUND + column * (tile_w + TILE_GAP);
+        rect(x, ground.y + AROUND + row * (tile_h + TILE_GAP), tile_w, tile_h)
     };
     (ground, (0..count).map(tile).collect())
 }
@@ -68,7 +71,7 @@ impl Ui<'_> {
         }
         let x = (r.x + (r.w - TILE_ICON) / 2.).round();
         self.small_picture(icon, x, r.y + 10., TILE_ICON, Some(look));
-        let name = rect(r.x + 6., r.y + 64., r.w - 12., 20.);
+        let name = rect(r.x + 6., r.y + 64., r.w - 12., t.text_size(NAME_H));
         self.c.label_cut(name, title, t.body, look.ink, 0.5);
     }
 
@@ -91,7 +94,7 @@ mod tests {
     #[test]
     fn the_switcher_stays_on_the_screen_with_many_windows() {
         for count in [1, 3, 9, 30] {
-            let (ground, tiles) = switcher_boxes(1280., 720., count);
+            let (ground, tiles) = switcher_boxes(&all()[0], 1280., 720., count);
             assert_eq!(tiles.len(), count);
             assert!(ground.x >= 0. && ground.right() <= 1280. && ground.y >= 0.);
             let is_inside = |tile: &Rect| {

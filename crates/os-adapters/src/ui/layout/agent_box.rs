@@ -22,23 +22,40 @@ use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{BOX_INPUT, DESKTOP, ViewState};
 
-const WIDTH: i32 = 560;
+const WIDTH: f32 = 560.0;
 /// Around everything in the box.
 const PAD: i32 = 14;
 /// The distance to the taskbar.
 const MARGIN: i32 = 10;
 pub(super) const GAP: i32 = 8;
-/// Before the text of an answer, for the spark.
-pub(super) const INDENT: i32 = 26;
-const CHIP_H: i32 = 24;
 /// How far the rows of the search go beyond the input at each side.
 const ROWS_OUT: i32 = 8;
-pub(super) const TOOL_W: i32 = 24;
 const MAX_INPUT_LINES: usize = 4;
 /// How much of the screen a conversation takes at most, in percent.
 const MAX_TALK: i32 = 56;
 /// The buttons and the line below it.
 const TALK_EDGE: i32 = 60;
+
+/// Before the text of an answer, for the spark.
+pub(super) fn indent(theme: &Theme) -> i32 {
+    px(theme.small_icon()) + 10
+}
+
+/// The height of a chip and of a button beside it.
+fn chip_height(theme: &Theme) -> i32 {
+    px(theme.tall(24.0))
+}
+
+/// The side of a button with an icon.
+pub(super) fn tool_side(theme: &Theme) -> i32 {
+    px(theme.square(24.0))
+}
+
+/// The place of a sign at the start of a line.
+pub(super) fn sign_at(x: i32, y: i32, line_h: i32, theme: &Theme) -> Rect {
+    let side = px(theme.small_icon());
+    Rect::new(x, y + centered(line_h, side), side, side)
+}
 
 /// What is drawn on the ground of the box, below its widgets.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -92,8 +109,8 @@ impl Rows {
     }
 
     /// In the middle of a line that starts at `y`.
-    pub fn spark(&mut self, y: i32, line_h: i32, failed: bool) {
-        self.part.sparks.push((Rect::new(0, y + centered(line_h, 16), 16, 16), failed));
+    pub fn spark(&mut self, y: i32, line_h: i32, failed: bool, theme: &Theme) {
+        self.part.sparks.push((sign_at(0, y, line_h, theme), failed));
     }
 }
 
@@ -108,7 +125,7 @@ pub fn agent_box<'a>(
         return Vec::new();
     }
     let content = content(desktop, view);
-    let w = WIDTH.min(screen.w - 12);
+    let w = px(WIDTH * theme.sizes.text.max(1.0)).min(screen.w - 12);
     let inner = w - PAD * 2;
     let mut rows = Rows::default();
     if !content.talk.is_empty() {
@@ -161,10 +178,10 @@ fn work_row(rows: &mut Rows, stage: Stage, line: &str, inner: i32, theme: &Theme
     let h = sizes[0].h;
     let buttons_w: i32 = sizes.iter().map(|size| size.w).sum();
     let line_h = line_height(theme, TextStyle::Normal);
-    let text_w = inner - INDENT - buttons_w - GAP;
+    let text_w = inner - indent(theme) - buttons_w - GAP;
     let line = shorten(line, theme.body, text_w as f32);
-    rows.part.work = Some((Rect::new(0, rows.y + centered(h, 16), 16, 16), stage));
-    let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
+    rows.part.work = Some((sign_at(0, rows.y, h, theme), stage));
+    let text = Rect::new(indent(theme), rows.y + centered(h, line_h), text_w, line_h);
     rows.put(UiNode::text(line, TextStyle::Normal), text);
     let mut right = inner;
     for (button, size) in buttons.into_iter().zip(sizes) {
@@ -177,9 +194,9 @@ fn work_row(rows: &mut Rows, stage: Stage, line: &str, inner: i32, theme: &Theme
 fn notice_row(rows: &mut Rows, notice: &str, button: Option<&UiNode>, inner: i32, theme: &Theme) {
     let button_w = button.map_or(0, |button| natural_size(button, inner, theme).w);
     let (h, line_h) = (px(theme.control_h), line_height(theme, TextStyle::Normal));
-    let text_w = inner - INDENT - button_w - GAP;
-    rows.spark(rows.y, h, false);
-    let text = Rect::new(INDENT, rows.y + centered(h, line_h), text_w, line_h);
+    let text_w = inner - indent(theme) - button_w - GAP;
+    rows.spark(rows.y, h, false, theme);
+    let text = Rect::new(indent(theme), rows.y + centered(h, line_h), text_w, line_h);
     rows.put(UiNode::text(notice, TextStyle::Normal), text);
     let place = Rect::new(inner - button_w, rows.y, button_w, h);
     button.into_iter().for_each(|button| rows.put(button.clone(), place));
@@ -192,7 +209,7 @@ fn found_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme) 
     if content.rows.is_empty() {
         return;
     }
-    let row_h = px(theme.menu_row_h()).clamp(24, 34);
+    let row_h = px(theme.menu_row_h()).clamp(24, px(theme.tall(34.0)));
     if content.work.is_none() {
         rows.y -= ROWS_OUT;
     }
@@ -226,7 +243,7 @@ fn ask_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, vi
     let lines =
         text_lines(theme, &view.agent_box.draft, TextStyle::Normal, look.text_width(text_w));
     let lines = lines.len().clamp(1, MAX_INPUT_LINES);
-    let least = px(theme.control_h.max(32.0)) + 4;
+    let least = px(theme.control_h.max(theme.tall(32.0))) + 4;
     let h = if lines > 1 { look.height(lines as i32) } else { least };
     let sunken = Rect::new(0, rows.y, inner, h);
     let key = Rect::new(inner - GAP - key_w, rows.y + centered(h, key_h), key_w, key_h);
@@ -249,19 +266,21 @@ fn ask_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, vi
 
 fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view: &ViewState) {
     let chips = &content.chips;
+    let (chip_h, tool_w) = (chip_height(theme), tool_side(theme));
+    let icon_w = px(theme.small_icon());
     let mut x = 0;
     let mode_w = content.mode.as_ref().map_or(0, |mode| px(theme.mode_w(label_of(mode))) + 6);
-    let room = inner - TOOL_W * 2 - 10 - mode_w;
+    let room = inner - tool_w * 2 - 10 - mode_w;
     let most = room / chips.len().max(1) as i32 - 6;
     for chip in chips {
         let UiNode::Button { label, icon, kind, .. } = chip else { continue };
         let ends = match (icon, kind) {
             (_, ButtonKind::Plain) => 20,
-            (Some(_), _) => 56,
+            (Some(_), _) => icon_w + 40,
             (None, _) => 38,
         };
         let chip_w = (text_width(theme.small, label) + ends).min(most);
-        rows.put(chip.clone(), Rect::new(x, rows.y, chip_w, CHIP_H));
+        rows.put(chip.clone(), Rect::new(x, rows.y, chip_w, chip_h));
         x += chip_w + 6;
     }
     let point = UiNode::Button {
@@ -273,19 +292,19 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         tip: tr("Point at something in a window").into(),
         active: view.agent_box.is_pointing,
     };
-    let mut right = inner - TOOL_W;
+    let mut right = inner - tool_w;
     if content.can_grow {
         let is_grown = view.agent_box.is_grown;
         let tip = if is_grown { tr("Hide the conversation") } else { tr("Show the conversation") };
         let grow = UiNode::icon_button(GROW, IconName::Up, tip, true);
-        rows.put(grow, Rect::new(right, rows.y, TOOL_W, CHIP_H));
-        right -= TOOL_W + 4;
+        rows.put(grow, Rect::new(right, rows.y, tool_w, chip_h));
+        right -= tool_w + 4;
     }
-    rows.put(point, Rect::new(right, rows.y, TOOL_W, CHIP_H));
+    rows.put(point, Rect::new(right, rows.y, tool_w, chip_h));
     if let Some(mode) = &content.mode {
-        rows.put(mode.clone(), Rect::new(right - mode_w, rows.y, mode_w - 6, CHIP_H));
+        rows.put(mode.clone(), Rect::new(right - mode_w, rows.y, mode_w - 6, chip_h));
     }
-    rows.y += CHIP_H + GAP;
+    rows.y += chip_h + GAP;
 }
 
 fn place<'a>(

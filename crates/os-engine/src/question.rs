@@ -10,6 +10,7 @@ use std::collections::VecDeque;
 use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, UiNode, tr};
 
 use self::grants::Until;
+use self::words::Chosen;
 use crate::compare;
 use crate::desktop::text;
 use crate::effects::Request;
@@ -174,7 +175,11 @@ impl Runtime {
 
     /// What the person has to decide, oldest first.
     pub(crate) fn question_views(&self) -> Vec<UiNode> {
-        let shortcuts = self.shortcuts();
+        let chosen = Chosen {
+            shortcuts: &self.shortcuts(),
+            settings: &self.settings,
+            display: &self.display,
+        };
         let is_tool = |it: &Request| matches!(it.command, Command::UseService { .. });
         let view = |question: &Question| {
             let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
@@ -189,7 +194,7 @@ impl Runtime {
                 self.confines,
                 &self.windows,
                 &self.schedule,
-                &shortcuts,
+                &chosen,
                 &self.links,
                 lasting,
             )

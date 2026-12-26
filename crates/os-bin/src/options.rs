@@ -104,9 +104,14 @@ pub struct Options {
     #[arg(long, value_name = "ID")]
     pub theme: Option<String>,
 
-    /// How large everything is, from 1 to 8. The default suits the screen
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=8))]
-    pub scale: Option<u32>,
+    /// How large everything is, from 1 to 8, such as 1.5. It stays in the settings. With --connect it is
+    /// only for this window
+    #[arg(long, value_name = "N", value_parser = read_scale)]
+    pub scale: Option<u16>,
+
+    /// With --headless: the size of the screen in pixels
+    #[arg(long, value_name = "WxH", requires = "headless", value_parser = read_size)]
+    pub size: Option<(u32, u32)>,
 
     /// The Chromium or Chrome for the Browser app. It is found by itself in the usual places
     #[arg(long, value_name = "PROGRAM")]
@@ -147,6 +152,19 @@ pub enum Job {
         #[arg(value_name = "VERSION", default_value = "latest")]
         version: String,
     },
+}
+
+/// `1.5` is 150 percent.
+fn read_scale(text: &str) -> Result<u16, String> {
+    let scale = text.parse::<f64>().ok().filter(|scale| (1.0..=8.0).contains(scale));
+    scale.map(|scale| (scale * 100.0).round() as u16).ok_or("a number from 1 to 8".into())
+}
+
+/// `3840x2160`.
+fn read_size(text: &str) -> Result<(u32, u32), String> {
+    let (width, height) = text.split_once('x').unwrap_or_default();
+    let read = |length: &str| length.parse().ok().filter(|length| (320..=8192).contains(length));
+    read(width).zip(read(height)).ok_or("two numbers from 320 to 8192, such as 1920x1080".into())
 }
 
 #[derive(Debug, Clone, PartialEq)]

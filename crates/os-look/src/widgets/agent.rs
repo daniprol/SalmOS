@@ -7,8 +7,6 @@ use vello_cpu::kurbo::{Arc, BezPath};
 
 use super::*;
 
-/// The width and height of a sign.
-pub const STAGE_ICON: f32 = 16.;
 /// How many positions the turning sign has.
 pub const TURNS: u8 = 8;
 
@@ -67,7 +65,7 @@ impl Theme {
 
     /// The label of a mode with its icon, and an arrow that opens the choice.
     pub fn mode_w(&self, label: &str) -> f32 {
-        (crate::text::measure(label, self.small) + 50.).ceil()
+        (crate::text::measure(label, self.small) + 36. + self.icon_size(14.)).ceil()
     }
 }
 
@@ -99,7 +97,14 @@ impl Ui<'_> {
     fn circle(&mut self, r: Rect, from: f64, sweep: f64, ink: Rgba) {
         let (cx, cy) = (r.x + r.w / 2., r.y + r.h / 2.);
         let arc = Arc::new((0., 0.), (1., 1.), from, sweep, 0.);
-        self.c.stroke(&arc.to_path(0.01), cx, cy, 6., self.t.stroke.min(2.2), ink);
+        self.c.stroke(
+            &arc.to_path(0.01),
+            cx,
+            cy,
+            6. * self.t.sizes.icons,
+            self.t.stroke.min(2.2),
+            ink,
+        );
     }
 
     /// Eight lines around a middle. The one at `at` is the strongest, and those before it fade.
@@ -111,7 +116,7 @@ impl Ui<'_> {
             line.move_to((cos * 3., sin * 3.));
             line.line_to((cos * 6., sin * 6.));
             let age = (at + TURNS - spoke) % TURNS;
-            self.c.stroke(&line, cx, cy, 1., 1.6, ink.a(100 - u32::from(age) * 11));
+            self.c.stroke(&line, cx, cy, self.t.sizes.icons, 1.6, ink.a(100 - u32::from(age) * 11));
         }
     }
 
@@ -128,10 +133,17 @@ impl Ui<'_> {
         self.c.skin(r, &skin(paper, ink));
         let edge = if t.is_classic() || t.family == Family::Contrast { ink } else { t.line };
         self.c.skin(rect(r.x, r.bottom() - line, r.w, line), &skin(edge, ink));
-        let y = (r.y + (r.h - 14.) / 2.).round();
+        let size = t.icon_size(14.);
+        let y = (r.y + (r.h - size) / 2.).round();
         let sign = if t.family == Family::Contrast { ink } else { t.agent };
-        line_icon(self.c, t, "flask-conical", r.x + 10., y, 14., sign);
-        self.c.label_cut(rect(r.x + 31., r.y, r.w - 39., r.h - line), label, t.small, ink, 0.);
+        line_icon(self.c, t, "flask-conical", r.x + 10., y, size, sign);
+        self.c.label_cut(
+            rect(r.x + 17. + size, r.y, r.w - 25. - size, r.h - line),
+            label,
+            t.small,
+            ink,
+            0.,
+        );
     }
 
     /// A dot at the corner of a picture: the agent did something there.
@@ -150,11 +162,26 @@ impl Ui<'_> {
         let look = if is_loud { &t.fix } else { &t.chip };
         self.c.skin(r, look);
         let icon = if is_loud { "triangle-alert" } else { "lock" };
-        let y = (r.y + (r.h - 14.) / 2.).round();
-        line_icon(self.c, t, icon, r.x + 7., y, 14., look.ink);
-        self.c.label_cut(rect(r.x + 27., r.y, r.w - 47., r.h), label, t.small, look.ink, 0.);
+        let size = t.icon_size(14.);
+        let y = (r.y + (r.h - size) / 2.).round();
+        line_icon(self.c, t, icon, r.x + 7., y, size, look.ink);
+        self.c.label_cut(
+            rect(r.x + 13. + size, r.y, r.w - 33. - size, r.h),
+            label,
+            t.small,
+            look.ink,
+            0.,
+        );
         let turn = if is_open { "chevron-up" } else { "chevron-down" };
-        line_icon(self.c, t, turn, r.right() - 19., y + 1., 12., look.ink);
+        line_icon(
+            self.c,
+            t,
+            turn,
+            r.right() - 19.,
+            (r.y + (r.h - 12.) / 2.).round(),
+            12.,
+            look.ink,
+        );
     }
 }
 

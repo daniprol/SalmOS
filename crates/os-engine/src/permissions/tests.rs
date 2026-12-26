@@ -425,6 +425,34 @@ fn others_only_propose_shortcuts_and_never_a_request() {
     }
 }
 
+#[test]
+fn others_only_propose_how_large_things_are() {
+    let message = |msg_type: &str, payload: Value| Command::Send {
+        window_id: None,
+        msg_type: msg_type.into(),
+        payload,
+    };
+    let set =
+        |key: &str, value: Value| message("os.setting", json!({ "key": key, "value": value }));
+    let larger = message("os.scale", json!({ "step": 1 }));
+    let proposals =
+        [set("sizes.text", json!(125)), set("sizes", json!({})), set("scale", json!(150))];
+    let refused = [set("sizes.text", json!("rm -rf")), set("sizes/text", json!(125))];
+    for actor in [agent(), Actor::Remote("ana".into()), Actor::System] {
+        for command in &proposals {
+            assert_eq!(check(&attempt(&actor, command)), Verdict::Ask, "{actor} {command:?}");
+        }
+        for command in &refused {
+            let verdict = check(&attempt(&actor, command));
+            assert!(matches!(verdict, Verdict::Deny(_)), "{actor} {command:?}");
+        }
+    }
+    assert!(!may_send(&agent(), "os.scale") && may_send(&Actor::Human, "os.scale"));
+    let patched = Attempt { code_was_patched: true, ..attempt(&Actor::Human, &larger) };
+    assert_eq!(check(&patched), Verdict::Ask);
+    assert_eq!(check(&attempt(&Actor::Human, &larger)), Verdict::Allow);
+}
+
 /// Every rule of `permissions/services.rs`, for each mode.
 #[test]
 fn tools_of_services_follow_their_own_rules_in_every_mode() {

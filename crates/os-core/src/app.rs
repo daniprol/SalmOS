@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::activity::{Reading, Work};
 use crate::build::Build;
+use crate::display::Display;
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
 use crate::language::Language;
@@ -152,6 +153,9 @@ pub struct SystemInfo {
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
     pub settings: Settings,
+    /// The screen that the desktop is on.
+    #[serde(default)]
+    pub display: Display,
     /// The files that the person copied or cut, until they paste them.
     #[serde(default)]
     pub copied_files: CopiedFiles,

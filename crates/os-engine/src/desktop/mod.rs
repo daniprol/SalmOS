@@ -15,6 +15,7 @@
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
 //! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. `shortcuts.<action>` changes the keys of an action, `null` gives it the usual ones, and `shortcuts` with `{}` resets all. Only [`Actor::Human`] |
+//! | `os.scale` | `step` or `arg`: `1`, `-1` or `0` | Makes the whole desktop larger or smaller, or as large as suits the screen. Only [`Actor::Human`] |
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent or for an outside service, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.sign_in` | `service` or `arg` | Lets the person sign in at an outside service in their web browser, or tries its key again. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
@@ -231,6 +232,7 @@ impl Runtime {
             "os.install_build" => self.install_build(message)?,
             "os.remove_build" => self.remove_build(message)?,
             "os.setting" => self.change_setting(message)?,
+            "os.scale" => self.step_scale(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
             "os.travel" => {

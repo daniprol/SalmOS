@@ -23,8 +23,6 @@ pub struct RowsPart {
     pub scroll: Option<ScrollArea>,
 }
 
-/// The space for the picture of a row.
-const PICTURE_W: i32 = 24;
 /// Beside the text of a cell, on each side.
 pub const CELL_MARGIN: i32 = 8;
 /// Between a column and the next one, when there is enough room.
@@ -146,7 +144,7 @@ fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart 
     let header = Rect::new(field.x + edge, header_y, field.w - edge * 2, header_h);
     let UiNode::Table { headers, rows: cells, icons, .. } = node else {
         let has_icons = matches!(node, UiNode::List { icons, .. } if !icons.is_empty());
-        let picture_w = if has_icons { PICTURE_W } else { 0 };
+        let picture_w = if has_icons { picture_width(theme) } else { 0 };
         let notes_w = notes_width(node, theme).min(view.w / 2);
         let mut columns = vec![(view.x + picture_w, view.w - picture_w - notes_w)];
         if notes_w > 0 {
@@ -157,6 +155,11 @@ fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart 
     let columns = columns(headers, cells, !icons.is_empty(), view, theme);
     let last_is_right = columns.len() > 1 && has_numbers(cells, columns.len() - 1);
     RowsPart { view, header, columns, last_is_right, rows, scroll }
+}
+
+/// The space for the picture of a row.
+fn picture_width(theme: &Theme) -> i32 {
+    px(theme.small_icon()) + 8
 }
 
 /// The width of the notes at the right end of the rows of a list. 0 when there are none.
@@ -194,7 +197,7 @@ fn columns(
             *width = (*width).max(text_width(theme.body, text) + CELL_MARGIN * 2);
         }
     }
-    let picture_w = if has_icons { PICTURE_W } else { 0 };
+    let picture_w = if has_icons { picture_width(theme) } else { 0 };
     let room = view.w - picture_w;
     if widths.iter().sum::<i32>() > room {
         let share = room / count as i32;

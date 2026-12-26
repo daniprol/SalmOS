@@ -6,7 +6,7 @@ use os_core::UiNode;
 use super::{CELL_W, Grid, draw_scroll, middle};
 use crate::ui::icons::icon_name;
 use crate::ui::layout::Placed;
-use crate::ui::layout::feed::{FeedPart, ICON_STEP};
+use crate::ui::layout::feed::FeedPart;
 use crate::ui::rect::Rect;
 
 pub(super) fn draw_feed(grid: &mut Grid, placed: &Placed, part: &FeedPart) {
@@ -32,7 +32,7 @@ pub(super) fn draw_feed(grid: &mut Grid, placed: &Placed, part: &FeedPart) {
         write_in(grid, line.words, format!("{}  {}", row.line, row.start).trim());
         for (icon, at) in row.icons.iter().zip(0..) {
             let name: String = icon_name(*icon).chars().take(2).collect();
-            grid.text(line.icons.x + at * ICON_STEP, y, &name);
+            grid.text(line.icons.x + at * part.icon_step, y, &name);
         }
         let note_w = row.note.chars().count() as i32 * CELL_W;
         grid.text(line.note.right() - note_w.min(line.note.w), y, &row.note);

@@ -81,7 +81,7 @@ fn desk_with_choice() -> Desk {
 
 /// Opens the page like the button in the agent box does.
 fn open_agent_page(desk: &mut Desk) {
-    let message = json!({ "msg_type": "tab", "payload": { "index": 1 } });
+    let message = json!({ "msg_type": "tab", "payload": { "index": 2 } });
     desk.os("os.open", json!({ "app": "settings", "reuse": true, "message": message }));
 }
 

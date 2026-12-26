@@ -1,25 +1,31 @@
-//! How large a logical pixel is, and the way from the sheet to the screen.
+//! Which scale suits a monitor, how large the window opens on it, and the way from the sheet to the screen.
 
-/// The least number of rows that the desktop needs. A logical pixel is two real ones on a screen
-/// with twice as many rows, such as 2560 by 1440, and three on a 4K screen.
-const ROWS_PER_SCALE: u32 = 720;
-const MAX_SCALE: u32 = 8;
+use os_core::display::suited_scale;
 
-/// How many real pixels wide a logical pixel is. `monitor` is its width and height, when known.
-pub fn choose_scale(wanted: Option<u32>, monitor: Option<(u32, u32)>) -> u32 {
-    let suitable = || monitor.map_or(1, |(width, height)| width.min(height) / ROWS_PER_SCALE);
-    wanted.unwrap_or_else(suitable).clamp(1, MAX_SCALE)
+/// Linux often says 1 because nobody set anything, and then the number of pixels says more.
+const KNOWS_SCALE: bool = cfg!(any(windows, target_os = "macos"));
+
+/// The scale in percent for a monitor, whose width and height may be unknown. `said` is what the
+/// computer says that a window there should have.
+pub fn suited(monitor: Option<(u32, u32)>, said: f64) -> u16 {
+    let said = (KNOWS_SCALE || said > 1.0 || monitor.is_none()).then_some(said);
+    suited_scale(monitor.unwrap_or_default(), said)
 }
 
 /// How large the window opens, in real pixels: most of the monitor, but not less than `least`,
 /// which is in logical pixels. No logical pixel at the edge is cut off.
-pub fn window_size(least: (u32, u32), scale: u32, monitor: Option<(u32, u32)>) -> (u32, u32) {
+pub fn window_size(least: (u32, u32), scale: u16, monitor: Option<(u32, u32)>) -> (u32, u32) {
     let length = |least: u32, monitor: Option<u32>| {
-        let least = least * scale;
+        let least = scaled(least, scale);
         let length = monitor.map_or(least, |monitor| (monitor / 5 * 4).max(least).min(monitor));
-        (length / scale).max(1) * scale
+        scaled(length * 100 / u32::from(scale), scale).max(1)
     };
     (length(least.0, monitor.map(|it| it.0)), length(least.1, monitor.map(|it| it.1)))
+}
+
+/// Logical pixels in real ones.
+pub fn scaled(length: u32, scale: u16) -> u32 {
+    length * u32::from(scale) / 100
 }
 
 /// Copies the picture, whose rows have `row` pixels of four bytes, to the screen. `target` has
@@ -38,26 +44,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_scale_suits_the_screen_unless_somebody_chose_one() {
-        let suited = |width, height| choose_scale(None, Some((width, height)));
-        assert_eq!(suited(1366, 768), 1);
-        assert_eq!(suited(1920, 1080), 1);
-        assert_eq!(suited(1440, 2560), 2);
-        assert_eq!(suited(3840, 2160), 3);
-        assert_eq!(choose_scale(None, None), 1);
-        assert_eq!(choose_scale(Some(3), Some((1920, 1080))), 3);
-        assert_eq!(choose_scale(Some(0), None), 1);
+    fn a_monitor_that_says_nothing_is_judged_by_its_pixels() {
+        assert_eq!(suited(None, 1.0), 100);
+        assert_eq!(suited(None, 2.0), 200);
+        assert_eq!(suited(Some((3840, 2160)), 1.5), 150);
+        let guessed = if KNOWS_SCALE { 100 } else { 200 };
+        assert_eq!(suited(Some((3840, 2160)), 1.0), guessed);
     }
 
     #[test]
     fn the_window_opens_on_most_of_the_screen() {
         let size = |scale, monitor| window_size((640, 400), scale, Some(monitor));
-        assert_eq!(size(1, (1280, 800)), (1024, 640));
-        assert_eq!(size(2, (1920, 1080)), (1536, 864));
-        assert_eq!(size(4, (3840, 2160)), (3072, 1728));
-        assert_eq!(size(1, (700, 420)), (640, 400), "at least this much");
-        assert_eq!(size(3, (1280, 800)), (1278, 798), "never larger than the screen");
-        assert_eq!(window_size((640, 400), 2, None), (1280, 800));
+        assert_eq!(size(100, (1280, 800)), (1024, 640));
+        assert_eq!(size(200, (1920, 1080)), (1536, 864));
+        assert_eq!(size(400, (3840, 2160)), (3072, 1728));
+        assert_eq!(size(100, (700, 420)), (640, 400), "at least this much");
+        assert_eq!(size(300, (1280, 800)), (1278, 798), "never larger than the screen");
+        assert_eq!(size(125, (2560, 1440)), (2047, 1151));
+        assert_eq!(window_size((640, 400), 200, None), (1280, 800));
     }
 
     #[test]

@@ -61,10 +61,12 @@ impl Ui<'_> {
     pub fn diff_file(&mut self, r: Rect, path: &str) {
         let t = self.t;
         self.c.rect(r, t.quiet_ground());
-        self.c.rect(rect(r.x, r.bottom() - t.line_w(), r.w, t.line_w()), t.line);
-        let icon = rect(r.x + 10., r.y, SMALL_ICON, r.h).middle(SMALL_ICON, SMALL_ICON);
-        picture(self.c, t, "document", icon.x, icon.y, SMALL_ICON);
-        let text = rect(icon.right() + 8., r.y, r.w - SMALL_ICON - 28., r.h);
+        let line = self.c.hair(t.line_w());
+        self.c.rect(rect(r.x, r.bottom() - line, r.w, line), t.line);
+        let size = t.small_icon();
+        let icon = rect(r.x + 10., r.y, size, r.h).middle(size, size);
+        picture(self.c, t, "document", icon.x, icon.y, size);
+        let text = rect(icon.right() + 8., r.y, r.w - size - 28., r.h);
         self.c.label_cut(text, path, t.strong, t.text, 0.);
     }
 }

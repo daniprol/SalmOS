@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::harness::agent;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
+use crate::runtime::sizes::SizeChange;
 
 pub use services::Access;
 
@@ -210,6 +211,16 @@ fn usual(attempt: &Attempt) -> Verdict {
                 Verdict::Deny("only the person can change this shortcut".into())
             }
         }
+        // An agent can propose how large things are, and the person sees in the question what it means.
+        Command::Send { msg_type, payload, .. }
+            if !trusted && let Some(change) = SizeChange::read(msg_type, payload) =>
+        {
+            if change.can_be_proposed() {
+                Verdict::Ask
+            } else {
+                Verdict::Deny("`scale` and `sizes.text` are percents, such as 125".into())
+            }
+        }
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
         Command::Send { window_id: target, msg_type, payload }
@@ -225,7 +236,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
                 }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
-                | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
+                | "os.scale" | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) || changes_icons(changes) => Verdict::Ask,
                 // Only the person's own click in the original app decides about a build.
                 changes if changes_builds(changes) => Verdict::Deny(
@@ -260,8 +271,8 @@ pub fn is_from_person(actor: &Actor) -> bool {
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type"
-        | "os.touch" | "os.sign_in" => *actor == Actor::Human,
+        "os.permit" | "os.deny" | "os.setting" | "os.scale" | "os.mode" | "os.secret"
+        | "os.type" | "os.touch" | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {

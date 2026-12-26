@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::Runtime;
 use super::shortcuts::KeyChange;
+use super::sizes::check_sizes;
 use crate::desktop::text;
 use crate::jobs::JobResult;
 use crate::permissions::may_send;
@@ -22,6 +23,7 @@ impl Runtime {
         self.settings =
             saved.and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
         self.speak();
+        self.windows.set_sizes(self.settings.sizes);
         Ok(())
     }
 
@@ -40,6 +42,7 @@ impl Runtime {
             None => self.settings = with_setting(&self.settings, key, value)?,
         }
         self.speak();
+        self.windows.set_sizes(self.settings.sizes);
         if !self.settings.clipboard {
             self.copied = None;
         }
@@ -109,10 +112,17 @@ impl Runtime {
 }
 
 /// The settings with one of them changed. The key must exist, and the value must fit.
-fn with_setting(settings: &Settings, key: &str, value: &Value) -> Result<Settings, OsError> {
+pub(super) fn with_setting(
+    settings: &Settings,
+    key: &str,
+    value: &Value,
+) -> Result<Settings, OsError> {
     let mut all = json!(settings);
     let place = all.pointer_mut(&format!("/{}", key.replace('.', "/")));
     let place = place.ok_or_else(|| OsError::Invalid(format!("there is no setting `{key}`")))?;
     *place = value.clone();
-    serde_json::from_value(all).map_err(|error| OsError::Invalid(format!("`{key}`: {error}")))
+    let new: Settings = serde_json::from_value(all)
+        .map_err(|error| OsError::Invalid(format!("`{key}`: {error}")))?;
+    check_sizes(&new)?;
+    Ok(new)
 }

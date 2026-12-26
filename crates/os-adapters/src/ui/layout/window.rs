@@ -12,11 +12,14 @@ use crate::ui::rect::{Rect, px};
 const GRIP: i32 = 12;
 /// What can be clicked of a title button is a little more than what is drawn.
 const AROUND_BUTTON: i32 = 3;
-/// The height of the sign on a trial.
-pub const TRIAL_H: i32 = 28;
 /// Between the error of a window and its lower edge.
 pub const BELOW_ERROR: i32 = 10;
 const DISMISS_ERROR: &str = "os.dismiss_error";
+
+/// The height of the sign on a trial.
+pub fn trial_height(theme: &Theme) -> i32 {
+    px(theme.tall(28.0))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowPart {
@@ -70,8 +73,8 @@ impl WindowPart {
     }
 
     /// Makes room for the sign on a trial above the content.
-    pub fn with_trial_sign(mut self) -> Self {
-        let h = TRIAL_H.min(self.content.h);
+    pub fn with_trial_sign(mut self, theme: &Theme) -> Self {
+        let h = trial_height(theme).min(self.content.h);
         self.trial = Some(Rect { h, ..self.content });
         self.content = Rect { y: self.content.y + h, h: self.content.h - h, ..self.content };
         self

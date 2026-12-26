@@ -61,8 +61,8 @@ pub struct Sheet {
 
 impl Sheet {
     /// `width` by `height` logical pixels, with `scale` screen pixels for each.
-    pub fn new(width: i32, height: i32, scale: u32) -> Self {
-        let canvas = Canvas::new(width as f32, height as f32, scale as f32);
+    pub fn new(width: i32, height: i32, scale: f32) -> Self {
+        let canvas = Canvas::new(width as f32, height as f32, scale);
         Sheet { canvas, wall: None, previews: HashMap::new(), photos: Vec::new() }
     }
 
@@ -130,7 +130,7 @@ impl Sheet {
 
 /// Draws a desktop from scratch, over everything that is on the sheet.
 pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut Sheet) {
-    let theme = &*themes.find(&desktop.theme);
+    let theme = &*themes.of(desktop);
     let (width, height) = sheet.size();
     let layout = layout_desktop(desktop, theme, view, width, height);
     sheet.add_previews(&layout, themes);

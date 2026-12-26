@@ -66,7 +66,7 @@ impl Ui<'_> {
     pub fn key_cap(&mut self, r: Rect, sign: &str, kind: Kind, state: State) {
         let mut t = self.t.clone();
         t.control.size = if t.family == Family::Win95 {
-            11.
+            t.text_size(11.)
         } else {
             t.control.size
                 + if sign.chars().all(|c| c.is_ascii_digit() || "().C".contains(c)) {

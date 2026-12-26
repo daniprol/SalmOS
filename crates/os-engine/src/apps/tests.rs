@@ -8,6 +8,7 @@ mod builds;
 mod chat;
 mod chat_rules;
 mod connections_page;
+mod display_page;
 mod drawer;
 mod everyday;
 mod everyday_bin;
@@ -397,7 +398,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 5);
+    assert_eq!(desk.model("settings")["tab"], 6);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);

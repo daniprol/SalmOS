@@ -15,14 +15,14 @@ use serde_json::{Value, json};
 use crate::options::Options;
 use crate::{brains, start};
 
-const PAGES: [(&str, usize); 2] = [("settings", 6), ("showcase", 10)];
+const PAGES: [(&str, usize); 2] = [("settings", 7), ("showcase", 10)];
 
 /// More to look at in some apps: messages, each with an `index`.
 const THEN: [(&str, &[(&str, usize)]); 5] = [
     ("schedule", &[("pick", 0), ("new", 0)]),
     ("files", &[("pick", 0), ("new_file", 0), ("rename", 0)]),
     ("bin", &[("pick", 0)]),
-    ("settings", &[("tab", 2), ("service", 1), ("service", 2)]),
+    ("settings", &[("tab", 3), ("service", 1), ("service", 2)]),
     ("history", &[("tab", 1)]),
 ];
 

@@ -13,6 +13,7 @@ use crate::permissions::may_send;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
+use crate::runtime::sizes::SizeChange;
 
 /// How a tool call that didn't fail went.
 pub(super) enum Ran {
@@ -188,8 +189,10 @@ fn name_of(id: &str) -> &str {
 /// Whether the person is asked before this message does something.
 fn is_proposal(msg_type: &str, payload: &Value) -> bool {
     changes_schedule(name_of(msg_type))
-        || with_arg(msg_type, payload.clone())
-            .is_ok_and(|(msg_type, payload)| KeyChange::read(&msg_type, &payload).is_some())
+        || with_arg(msg_type, payload.clone()).is_ok_and(|(msg_type, payload)| {
+            KeyChange::read(&msg_type, &payload).is_some()
+                || SizeChange::read(&msg_type, &payload).is_some()
+        })
 }
 
 /// The type and the payload of a message, as an app expects them. A model that saw the button

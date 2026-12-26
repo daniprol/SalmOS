@@ -18,6 +18,9 @@ These work everywhere, and you can [change all of them](#change-the-shortcuts).
 | Close the window | ++ctrl+w++ |
 | Show the desktop, or go back | ++ctrl+shift+d++ |
 | Full screen, or go back | ++f11++ |
+| Make everything larger | ++ctrl+plus++, ++ctrl+shift+plus++, ++ctrl+equal++ |
+| Make everything smaller | ++ctrl+minus++ |
+| The size that suits the screen | ++ctrl+0++ |
 | Ask the agent, or find something | ++ctrl+k++ |
 | Stop the agent | ++ctrl+shift+x++ |
 | Open the SalmOS menu | ++f10++ |

@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use os_core::{ButtonKind, ChartKind, PictureFit, TextStyle, UiNode, tr};
 use os_look::Theme;
-use os_look::widgets::{Chart, DESK_ICON_H, DESK_ICON_W, tab_boxes};
+use os_look::widgets::{Chart, tab_boxes};
 
 use super::content::window_height;
 use super::diff::DiffPart;
@@ -14,7 +14,7 @@ use super::grid::grid_cell;
 use super::key_caps::{keys_button_size, keys_on_button};
 use super::preview::preview_size;
 use super::rows::{all_rows_height, list_edge, radio_pitch};
-use super::slider::SLIDER_H;
+use super::slider::slider_height;
 use super::text_area::Lettering;
 use crate::ui::font::{Font, text_width, wrap};
 use crate::ui::rect::{Rect, px};
@@ -27,7 +27,7 @@ pub const PLAIN_MARGIN: i32 = 8;
 /// Around the words of an error.
 const ERROR_MARGIN: (i32, i32) = (12, 7);
 /// The picture of an `Icon` without a name.
-const LOGO: i32 = 48;
+const LOGO: f32 = 48.0;
 /// The least height of a log, and of a terminal.
 const SCROLL_H: i32 = 96;
 const TERMINAL_H: i32 = 160;
@@ -92,7 +92,7 @@ pub fn is_tall(node: &UiNode) -> bool {
 
 /// The bar with the menus of a window.
 pub fn bar_height(theme: &Theme) -> i32 {
-    px(theme.control_h.max(24.0))
+    px(theme.control_h.max(theme.tall(24.0)))
 }
 
 /// The height of one row in a list or table. Never 0, so that it can divide.
@@ -101,7 +101,7 @@ pub fn row_height(theme: &Theme) -> i32 {
 }
 
 pub fn gap_or_default(gap: Option<u16>, theme: &Theme) -> i32 {
-    gap.map_or(px(theme.gap), |gap| i32::from(gap.min(MAX_GAP)))
+    gap.map_or(px(theme.gap), |gap| px(theme.space(f32::from(gap.min(MAX_GAP)))))
 }
 
 pub fn text_font(theme: &Theme, style: TextStyle) -> Font {
@@ -200,7 +200,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
             full_width(all_rows_height(node, list_edge(theme), row_height(theme), theme))
         }
-        UiNode::Slider { .. } => full_width(SLIDER_H),
+        UiNode::Slider { .. } => full_width(slider_height(theme)),
         UiNode::Progress { .. } => full_width(px(theme.progress_h())),
         UiNode::BitmapBox { w, h, fit: PictureFit::Width, .. } => {
             let h = i64::from(*h) * i64::from(width) / i64::from(*w).max(1);
@@ -232,10 +232,14 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(ANY_H - inside.h + stacked(children, inside.w))
         }
         UiNode::Scroll { .. } | UiNode::ChatLog { .. } => full_width(SCROLL_H),
-        UiNode::Icon { label, .. } if label.is_empty() => Size { w: LOGO, h: LOGO },
+        UiNode::Icon { label, .. } if label.is_empty() => {
+            let side = px(theme.icon_size(LOGO));
+            Size { w: side, h: side }
+        }
         UiNode::Icon { label, .. } => {
             let w = widest(theme.body, std::slice::from_ref(label)) + 12;
-            Size { w: w.clamp(px(DESK_ICON_W), 160), h: px(DESK_ICON_H) }
+            let (least, h) = theme.desk_icon_size();
+            Size { w: w.clamp(px(least), px(least).max(160)), h: px(h) }
         }
         UiNode::Window { h, .. } => {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
@@ -291,7 +295,7 @@ fn button_size(label: &str, has_icon: bool, kind: ButtonKind, theme: &Theme) -> 
         }
         ButtonKind::Ghost => {
             let key_w = px(theme.key_w(tr("key|Tab")));
-            Size { w: label_w + 58 + key_w, h: control_h }
+            Size { w: label_w + px(theme.small_icon()) + 42 + key_w, h: control_h }
         }
         ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
         _ => Size { w: px(theme.button_w(label, has_icon)), h: control_h },

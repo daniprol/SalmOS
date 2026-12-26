@@ -177,7 +177,7 @@ fn a_terminal_as_text() {
     let lines = [("command", "~ $ make"), ("error", "no rule"), ("dim", "failed with code 2")];
     let window = terminal([0, 0, 300, 140], &lines, json!({ "value": "ls", "fix": true }));
     let desktop = desktop_with(vec![window]);
-    let mut renderer = HeadlessRenderer::new(Themes::built_in(), W, H);
+    let mut renderer = HeadlessRenderer::new(Themes::built_in(), screen(W as u32, H as u32));
     renderer.render(&desktop).unwrap();
     let expected = "\
 window #term \"term\" 0,0 300x140 focused

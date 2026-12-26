@@ -1,6 +1,6 @@
 //! Whatever an app or an agent sends, the UI must keep working.
 
-use os_core::{ChartKind, Desktop, DiffKind, DiffLine, UiNode};
+use os_core::{ChartKind, Desktop, DiffKind, DiffLine, Sizes, UiNode};
 use os_look::Theme;
 use os_look::widgets::Act;
 use serde_json::{Value, json};
@@ -253,9 +253,11 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
         // Each theme gets another size in every round.
         for (index, theme) in themes.all().iter().enumerate() {
             let (width, height) = sizes[(index + round) % sizes.len()];
-            let scale = 1 + (index + round) as u32 % 2;
+            let scale = [1.0, 1.25, 1.5, 2.0][(index + round) % 4];
             desktop.theme.clone_from(&theme.id);
-            let layout = layout_desktop(&desktop, theme, &view, width, height);
+            desktop.sizes = Sizes::all([100, 75, 200][(index + round) % 3]);
+            let theme = themes.of(&desktop);
+            let layout = layout_desktop(&desktop, &theme, &view, width, height);
             let mut sheet = Sheet::new(width, height, scale);
             paint(&desktop, &themes, &view, &mut sheet);
             ascii::ascii(&layout);
