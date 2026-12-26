@@ -9,14 +9,23 @@ what went wrong.
 
 ## Quick start
 
-You need a recent stable [Rust](https://rustup.rs) and a C compiler, on Linux or macOS. On Linux with X11,
-also install `libxkbcommon-x11-0`.
+SalmOS is a program. It opens in a window beside everything that you have, and changes nothing else.
+
+On Linux:
 
 ```bash
-git clone https://github.com/daniprol/salmos
-cd salmos
-cargo run --release -- --brain demo     # a demo agent, no key needed
+curl -fsSL https://raw.githubusercontent.com/daniprol/salmos/main/install.sh | sh
 ```
+
+On Windows 10 or 11, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex
+```
+
+Then open SalmOS from your menu. To try it with a small demo agent, which needs no key, start it with
+`salmos --brain demo`. The same command updates it, and [removing it](docs/get-started/install.md#remove-it)
+keeps your files. You can also [build it yourself](docs/get-started/install.md#build-it-yourself).
 
 Write a few words in Notes, wait for the dotted button and press <kbd>Tab</kbd>. Then press
 <kbd>Ctrl</kbd>+<kbd>K</kbd> and type `make a timer`.
@@ -39,6 +48,6 @@ To read the documentation as a website, run `uvx zensical serve`.
 
 ## Status
 
-This is a first version. It is developed and tested on Linux.
+This is a first version. It is developed on Linux and tested on Linux and Windows.
 
 [MIT license](LICENSE). The fonts and line icons have [their own licenses](crates/os-look/licenses/README.md).

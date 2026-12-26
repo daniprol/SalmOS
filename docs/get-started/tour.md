@@ -3,7 +3,7 @@
 Start SalmOS with its demo agent, which needs no model and no key:
 
 ```bash
-cargo run --release -- --brain demo
+salmos --brain demo
 ```
 
 On a Mac, use ++cmd++ wherever this page says ++ctrl++.

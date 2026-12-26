@@ -1,6 +1,79 @@
 # Install and run
 
-## What you need
+SalmOS is a program. It opens in a window beside everything that you have, and doesn't touch the system that
+your computer has now.
+
+=== "Linux"
+
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/daniprol/salmos/main/install.sh | sh
+    ```
+
+    For computers with an Intel, AMD or ARM processor, and a Linux from 2018 or newer (glibc 2.28). Alpine has
+    another C library, so [build it yourself](#build-it-yourself) there.
+
+=== "Windows"
+
+    In PowerShell:
+
+    ```powershell
+    irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex
+    ```
+
+    For Windows 10 version 1809 or newer. The program is not signed, so a virus scanner may ask about it.
+
+Then open SalmOS from your menu, or type `salmos` in a terminal.
+
+The script installs it only for you and needs no admin rights. It checks the download against its published
+checksum, and it is short enough to read before you run it:
+[install.sh](https://github.com/daniprol/salmos/blob/main/install.sh),
+[install.ps1](https://github.com/daniprol/salmos/blob/main/install.ps1).
+
+The [Browser app](browser.md) also needs Chromium, Chrome, Brave or Edge. Windows has Edge.
+
+## Where things are
+
+| | Linux | Windows |
+| :-- | :-- | :-- |
+| Your files, the only ones that apps can touch | `~/SalmOS` | `SalmOS` in your user folder |
+| Deleted files, for undo | `~/.SalmOS-trash` | `.SalmOS-trash` in your user folder |
+| Open windows, history, your own apps and themes | `~/.local/share/salmos` | `%LOCALAPPDATA%\SalmOS` |
+| The program | `~/.local/lib/salmos` | `%LOCALAPPDATA%\Programs\SalmOS` |
+
+All but the program can be somewhere else: see the [command line](../reference/command-line.md).
+
+## Update it
+
+Run the same command again. Your files and open windows stay. A new build comes out now and then, not after
+every change of the code. For the newest state, [build it yourself](#build-it-yourself).
+
+## Remove it
+
+=== "Linux"
+
+    ```bash
+    sh ~/.local/lib/salmos/install.sh --uninstall
+    ```
+
+=== "Windows"
+
+    Open **Settings**, then **Apps**, and remove SalmOS as you remove every other program.
+
+Your files stay, and on Linux the script says where they are. Keys that you entered stay in the keyring of your computer,
+unless you removed them in SalmOS first.
+
+## Try the agent without a model
+
+```bash
+salmos --brain demo
+```
+
+This demo knows a few requests, such as "make a timer". To use a real model, see
+[Connect a model](models.md).
+
+## Build it yourself
+
+You need:
 
 - A recent stable [Rust](https://rustup.rs). If you have an old one, run `rustup update stable`.
 - A C compiler, because Lua and SQLite are compiled into the program. On Debian and Ubuntu that is
@@ -14,7 +87,7 @@
 SalmOS is developed on Linux, and its tests also run on Windows. It needs Windows 10 version 1809 or newer.
 Nobody has tried macOS yet.
 
-## Run it
+Then:
 
 ```bash
 git clone https://github.com/daniprol/salmos
@@ -36,15 +109,6 @@ Start it from the folder of the repository, because it looks for these folders n
 
 Each of them can be somewhere else: see the [command line](../reference/command-line.md).
 
-## Try the agent without a model
-
-```bash
-cargo run --release -- --brain demo
-```
-
-This demo knows a few requests, such as "make a timer". To use a real model, see
-[Connect a model](models.md).
-
 ## Without a screen
 
 On a server there may be no display and no display libraries. Leave the window out of the program,
@@ -58,4 +122,5 @@ Type `help` to see [the commands](../reference/headless.md).
 
 ## Start again from zero
 
-Close SalmOS and delete the folder `.salmos`. Your files in `workspace` stay.
+Close SalmOS and delete the folder with the open windows and the history, or `.salmos` if you started it from
+the repository. Your files stay.

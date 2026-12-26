@@ -28,6 +28,10 @@ function view(m)
 end
 ```
 
+!!! note "Where that folder is"
+    In the repository it is `apps`. For an installed SalmOS it is `~/.local/share/salmos/apps`, or
+    `%LOCALAPPDATA%\SalmOS\apps` on Windows. Make it if it is not there.
+
 Every app has these parts:
 
 - `app` says how the app appears on the desktop.
