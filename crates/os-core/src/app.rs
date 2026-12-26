@@ -61,6 +61,34 @@ pub trait App {
         Vec::new()
     }
 
+    /// Whether the app is about the person's private words, such as their mail. Then what they type
+    /// and click there is not stored, and no model suggests anything about it. What [`App::snapshot`]
+    /// has is stored in the history, so those words can't be in it.
+    fn is_private(&self) -> bool {
+        false
+    }
+
+    /// The model as the OS keeps it for the next start and for [`App::remembers`]. Without what the app
+    /// can get again, and without anything that must not be stored.
+    fn keeps(&self) -> Value {
+        // System apps leave their model out of the history, but the next start needs it.
+        let model = self.snapshot().model;
+        if model.as_object().is_some_and(|fields| fields.is_empty()) {
+            return self.state_json();
+        }
+        model
+    }
+
+    /// The window as an agent sees it: without what is only for the person.
+    fn view_for_agent(&self) -> UiNode {
+        self.view()
+    }
+
+    /// How many new things wait in the app, such as messages. The taskbar shows the number.
+    fn news(&self) -> usize {
+        0
+    }
+
     /// Called before `view` when the desktop changed. Only system apps need it.
     fn observe(&mut self, _system: &SystemInfo) {}
 }
@@ -187,4 +215,7 @@ pub struct WindowInfo {
     pub minimized: bool,
     /// An agent made the app, and the drawer doesn't have it like this.
     pub unsaved: bool,
+    /// See [`App::news`].
+    #[serde(default)]
+    pub news: usize,
 }

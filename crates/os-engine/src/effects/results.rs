@@ -4,7 +4,7 @@
 use os_core::{Actor, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
-use super::{Outcome, Request, command_name, copies};
+use super::{NEWS, Outcome, Request, command_name, copies};
 use crate::harness::brief;
 use crate::jobs::JobResult;
 use crate::runtime::{Origin, Runtime};
@@ -122,6 +122,14 @@ impl Runtime {
             }
             JobResult::SignedIn { service, number, result } => {
                 self.signed_in(&service, number, result);
+            }
+            JobResult::News { app, payload } => {
+                let windows = self.windows.iter().filter(|window| window.app_id == app);
+                let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
+                for id in ids {
+                    let news = Message::new(Actor::System, id, NEWS, payload.clone());
+                    self.enqueue(news, Origin::PartOf(None));
+                }
             }
             JobResult::Files(files) => self.take_files(files),
             JobResult::Lines { number, lines } => self.take_lines(number, lines),

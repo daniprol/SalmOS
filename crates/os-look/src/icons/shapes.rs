@@ -192,6 +192,33 @@ pub fn layers(name: &str) -> &'static [Layer] {
             ),
             ("M34 27.500v13M27.500 34h13", Mark, 3.6),
         ],
+        "mail" => &[
+            (
+                "M7.5 9.500h33a3.500 3.500 0 0 1 3.500 3.500v23a3.500 3.500 0 0 1-3.500 3.500h-33a3.500 3.500 0 0 1-3.500-3.500v-23a3.500 3.500 0 0 1 3.500-3.500z",
+                Paper,
+                0.,
+            ),
+            ("M7 36.500l12-11M41 36.500l-12-11", Mark, 2.2),
+            (
+                "M7.500 9.500h33a3.500 3.500 0 0 1 3.300 2.400l-16.800 14.600a4.600 4.600 0 0 1-6 0l-16.800-14.600a3.500 3.500 0 0 1 3.300-2.400z",
+                Main,
+                0.,
+            ),
+            ("M24 21.500a4.500 4.500 0 1 0 0 9a4.500 4.500 0 1 0 0-9z", Spot, 0.),
+        ],
+        "chat" => &[
+            (
+                "M21 6.500h18.500a4 4 0 0 1 4 4v13.500a4 4 0 0 1-4 4h-1v6.500l-7.500-6.500h-10a4 4 0 0 1-4-4v-13.500a4 4 0 0 1 4-4z",
+                Spot,
+                0.,
+            ),
+            (
+                "M8.500 15.500h21.500a4 4 0 0 1 4 4v13.500a4 4 0 0 1-4 4h-10.500l-8 6.500v-6.500h-3a4 4 0 0 1-4-4v-13.500a4 4 0 0 1 4-4z",
+                Main,
+                0.,
+            ),
+            ("M12.800 26.200v.2M19.300 26.200v.2M25.800 26.200v.2", Paper, 4.4),
+        ],
         "salmon" => &[
             ("M33 24l10.500-9.500c1.200 6 1.200 13 0 19z", Deep, 0.),
             ("M17 13.500c3-5 8-6.500 13-5.500c-.5 3-1.500 5.500-3 7.500z", Deep, 0.),
@@ -276,6 +303,8 @@ pub fn hue(name: &str) -> (u32, u32, u32) {
         "activity" => (0xb9c2ce, 0x7f8b9b, 0x35d07f),
         "schedule" => (0xe5484d, 0xa32b30, 0x3d8ff0),
         "apps" => (0x4a7df0, 0x8b5cf0, 0xffb02e),
+        "mail" => (0x1f9fe8, 0x0f74b8, 0xe5484d),
+        "chat" => (0x8b5cf0, 0x6a3fd0, 0xffb02e),
         "salmon" => (0xff7f66, 0xe0533d, 0xffd2c4),
         "document" => (0xa9c3e6, 0x7f9cc4, 0x3d8ff0),
         "picture" => (0x7cc4f5, 0x3f9a5c, 0xffd23f),
@@ -320,6 +349,8 @@ pub fn glyph(name: &str) -> &'static str {
         "activity" => "activity",
         "schedule" => "calendar-days",
         "apps" => "layout-grid",
+        "mail" => "mail",
+        "chat" => "messages-square",
         "salmon" => "fish",
         "document" => "file-text",
         "picture" => "image",

@@ -59,6 +59,7 @@ fn person(windows: Vec<UiNode>) -> Person {
     };
     let desktop = Desktop {
         trials: Vec::new(),
+        news: Default::default(),
         theme: "win95".into(),
         bar: Some(node(bar)),
         icons: vec![icon("notes"), icon("files")],

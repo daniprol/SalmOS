@@ -38,6 +38,7 @@ impl Runtime {
                 .map(|w| window_view(w, has_agent))
                 .collect(),
             trials: self.trials(),
+            news: self.windows.iter().filter_map(news_of).collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
             questions: self.question_views(),
             agent: self.agent_status(),
@@ -75,6 +76,7 @@ impl Runtime {
             focused: front == Some(&window.id),
             minimized: window.place.minimized,
             unsaved: self.is_unsaved(window),
+            news: window.app.news(),
         });
         SystemInfo {
             theme: self.theme.clone(),
@@ -118,6 +120,11 @@ impl Runtime {
         };
         children.into_iter().next().filter(|node| matches!(node, UiNode::Row { .. }))
     }
+}
+
+fn news_of(window: &Window) -> Option<(String, usize)> {
+    let count = window.app.news();
+    (count > 0).then(|| (window.id.clone(), count))
 }
 
 /// Checks what an app wants to show. The root must be a window, and nothing in it may pretend

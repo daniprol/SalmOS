@@ -43,6 +43,7 @@ impl Painter<'_> {
                 front: *active,
                 away: *kind == os_core::ButtonKind::Plain,
                 news: self.has_news(&placed.node),
+                waiting: self.waiting(&placed.node),
             };
             // The line of some themes is at the lower edge of the bar.
             let bar = bar_boxes(self.ui.t, self.ui.c.w, self.ui.c.h).bar;
@@ -60,6 +61,11 @@ impl Painter<'_> {
     fn has_news(&self, button: &UiNode) -> bool {
         let window = window_of_button(button);
         self.view.unread.iter().any(|unread| Some(unread.window.as_str()) == window)
+    }
+
+    /// How many new things wait in the window of this button, such as mails.
+    fn waiting(&self, button: &UiNode) -> usize {
+        window_of_button(button).and_then(|id| self.news.get(id)).copied().unwrap_or_default()
     }
 
     /// The OS's own buttons: Ask, and those in the agent box.
@@ -92,8 +98,15 @@ impl Painter<'_> {
             _ => return,
         };
         let state = self.state(placed, false, false);
-        let news = self.has_news(node);
-        self.ui.dock_icon(placed.rect.into(), app_picture(icon), runs, news, state);
+        let task = Task {
+            icon: app_picture(icon),
+            title: "",
+            front: false,
+            away: false,
+            news: self.has_news(node),
+            waiting: self.waiting(node),
+        };
+        self.ui.dock_icon(placed.rect.into(), task, runs, state);
         if let (State::Hover, UiNode::Icon { label, .. }) = (state, node) {
             // Icons in the dock have no name below them.
             let theme = self.ui.t;

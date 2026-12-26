@@ -93,6 +93,17 @@ local icons = {
   "palette", "bell", "lock", "play", "pause", "sun", "moon", "chart", "pulse",
   "calendar", "apps", "zoom_in", "zoom_out", "fit", "import", "export", "tag", "key",
   "keyboard",
+  "mail",
+  "inbox",
+  "send",
+  "reply",
+  "reply_all",
+  "archive",
+  "attach",
+  "snooze",
+  "users",
+  "chat",
+  "hash",
 }
 
 -- Containers

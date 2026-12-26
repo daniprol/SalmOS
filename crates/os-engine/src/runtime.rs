@@ -37,7 +37,7 @@ use crate::drawer::{Memory, Shelf};
 use crate::effects::{Hands, Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{Author, History, Step};
-use crate::jobs::Jobs;
+use crate::jobs::{JobResult, Jobs};
 use crate::origin::Marks;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
@@ -169,8 +169,17 @@ impl Runtime {
     /// waits. Returns whether anything happened.
     pub fn tick(&mut self) -> bool {
         let version = self.version;
+        let mut has_news = false;
         while let Some(job) = self.jobs.finished() {
+            let is_news = matches!(job, JobResult::News { .. });
             self.finish_job(job);
+            if !is_news {
+                self.settle_and_show_errors();
+            }
+            has_news |= is_news;
+        }
+        // Many can come at once, for example after a night without network.
+        if has_news {
             self.settle_and_show_errors();
         }
         // All timers share one limit for what follows from them.
@@ -274,7 +283,12 @@ impl Runtime {
         }
         let picture = take_pixels(&mut message);
         let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
-        let event = if is_logged { self.log(message)? } else { self.unlogged(message) };
+        let is_private = self.app(&message.window_id).is_some_and(|app| app.is_private());
+        let event = match is_logged {
+            true if is_private => self.log_without_words(message)?,
+            true => self.log(message)?,
+            false => self.unlogged(message),
+        };
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
             let run = match origin {
@@ -329,7 +343,7 @@ impl Runtime {
             if changed {
                 self.set_hint(&message.window_id, None);
             }
-            if !is_trial {
+            if !is_trial && !is_private {
                 self.notice(&event);
             }
         }

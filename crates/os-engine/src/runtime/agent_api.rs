@@ -7,7 +7,7 @@ use serde_json::json;
 use super::Runtime;
 use crate::desktop::{BAR_ID, check_bar, check_view};
 use crate::drawer::slug;
-use crate::effects::Request;
+use crate::effects::{Request, command_name};
 use crate::history::{Author, Step, patch_label};
 
 /// How many letters the id of a window has, at most.
@@ -27,7 +27,10 @@ impl Runtime {
         capabilities: &[Capability],
     ) -> Result<u64, OsError> {
         let Author { actor, run } = by.into();
-        let details = serde_json::to_value(&command)?;
+        let details = match command.is_private() {
+            true => json!({ "cmd": command_name(&command) }),
+            false => serde_json::to_value(&command)?,
+        };
         let event = self.log(Message::new(actor.clone(), window_id, "os.request", details))?;
         let ticket = self.next_id();
         let request = Request {

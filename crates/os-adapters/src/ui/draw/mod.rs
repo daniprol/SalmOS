@@ -23,7 +23,7 @@ mod terminal;
 mod window;
 mod words;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 pub use containers::status_letters;
@@ -136,7 +136,7 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
     sheet.wallpaper(theme);
     let Sheet { canvas, previews, photos, .. } = sheet;
     let ui = Ui { c: canvas, t: theme, front: true };
-    let mut painter = Painter { ui, view, previews, photos };
+    let mut painter = Painter { ui, view, previews, photos, news: &desktop.news };
     painter.layout(&layout);
     sheet.canvas.finish();
 }
@@ -147,6 +147,8 @@ struct Painter<'a> {
     view: &'a ViewState,
     previews: &'a Previews,
     photos: &'a [Photo],
+    /// See [`Desktop::news`].
+    news: &'a BTreeMap<String, usize>,
 }
 
 impl Painter<'_> {
@@ -172,9 +174,9 @@ impl Painter<'_> {
         if !layout.permission.is_empty() {
             self.dim(layout);
             let view = with_answer_focused(self.view, layout);
-            let Painter { ui, previews, .. } = self;
+            let Painter { ui, previews, news, .. } = self;
             let ui = Ui { c: &mut *ui.c, t: ui.t, front: true };
-            let mut painter = Painter { ui, view: &view, previews, photos: &[] };
+            let mut painter = Painter { ui, view: &view, previews, photos: &[], news };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
         }

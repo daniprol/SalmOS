@@ -83,7 +83,7 @@ pub(crate) fn remembered(app: &dyn App) -> Map<String, Value> {
     if names.is_empty() {
         return Map::new();
     }
-    let model = app.snapshot().model;
+    let model = app.keeps();
     let field = |name: String| Some((name.clone(), model.get(&name)?.clone()));
     names.into_iter().filter_map(field).collect()
 }

@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use os_core::language::{speak, spoken};
 use os_core::{BouncerDecision, OsError, ToolCall, Usage, tr, tr_with};
+use serde_json::Value;
 
 use crate::builds::Report;
 use crate::effects::{Latest, Outcome, Request};
@@ -46,6 +47,9 @@ pub enum JobResult {
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
     /// A sign-in at an outside service, or a try of its key, is over. `number` says which one.
     SignedIn { service: String, number: u64, result: Result<(), OsError> },
+    /// Something that nobody waits for happened outside, such as a new mail. Every window of the app
+    /// gets it as the message `news`, which is not stored.
+    News { app: &'static str, payload: Value },
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// The texts that the search with this number found.
@@ -143,7 +147,8 @@ impl Jobs {
     }
 
     fn count(&mut self, result: JobResult) -> JobResult {
-        if !matches!(result, JobResult::Output { .. } | JobResult::Progress { .. }) {
+        let is_ahead = matches!(result, JobResult::Output { .. } | JobResult::Progress { .. });
+        if !is_ahead && !matches!(result, JobResult::News { .. }) {
             self.pending -= 1;
         }
         result

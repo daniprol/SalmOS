@@ -18,6 +18,8 @@ fn colours(name: &str) -> (Rgba, Rgba, Rgba) {
         "settings" => (0xa0a0a4, 0x606060, 0),
         "history" => (0x008080, 0x004040, 0xff0000),
         "showcase" => (0xff0000, 0x00a000, 0x0000ff),
+        "mail" => (0x00a0e0, 0x000080, 0xff0000),
+        "chat" => (0x8000c0, 0x400080, 0xffff00),
         "salmon" => (0xff8060, 0xc04020, 0),
         "document" => (0xc0c0c0, 0x808080, 0),
         "picture" => (0x80d0ff, 0x008000, 0xffff00),
