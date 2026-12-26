@@ -3,7 +3,7 @@
 //!
 //! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
 //! - [`words`]: texts and links.
-//! - [`controls`], [`inputs`], [`rows`], [`terminal`]: what a person uses.
+//! - [`controls`], [`inputs`], [`rows`], [`feed`], [`terminal`]: what a person uses.
 //! - [`bar`], [`agent_box`]: what only the OS shows.
 //! - [`shortcuts`]: the window switcher, and the keys of the shortcuts.
 //! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
@@ -13,6 +13,7 @@ mod bar;
 mod containers;
 mod controls;
 mod diff;
+mod feed;
 mod inputs;
 mod overlay;
 mod photo;
@@ -304,6 +305,7 @@ impl Painter<'_> {
             (UiNode::Steps { items, selected_index, .. }, Parts::Rows(part)) => {
                 self.steps(placed, part, items, *selected_index);
             }
+            (UiNode::Feed { .. }, Parts::Feed(part)) => self.feed(placed, part),
             (UiNode::Terminal { .. }, Parts::Terminal(part)) => self.terminal(placed, part),
             _ => {}
         }

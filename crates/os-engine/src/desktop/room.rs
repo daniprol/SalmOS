@@ -33,6 +33,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         UiNode::List { .. }
         | UiNode::Table { .. }
         | UiNode::Steps { .. }
+        | UiNode::Feed { .. }
         | UiNode::Scroll { .. }
         | UiNode::Terminal { .. }
         | UiNode::BitmapBox { fit: PictureFit::Page, .. }

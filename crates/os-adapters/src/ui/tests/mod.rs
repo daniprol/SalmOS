@@ -11,6 +11,7 @@ use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
 mod diff;
+mod feed;
 mod fits;
 mod flush;
 mod found;

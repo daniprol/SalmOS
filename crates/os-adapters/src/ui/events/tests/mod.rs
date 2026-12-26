@@ -3,6 +3,7 @@
 mod answering;
 mod asking;
 mod choosing;
+mod feed;
 mod finding;
 mod follow;
 mod keys;
@@ -14,6 +15,7 @@ mod scrolling;
 mod secret;
 mod shortcuts;
 mod sliding;
+mod staying;
 mod stray;
 mod talking;
 mod terminal;

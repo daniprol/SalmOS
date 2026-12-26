@@ -57,6 +57,9 @@ impl Controller {
         if let Some(messages) = self.text_key(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.feed_key(key, mods, scene) {
+            return messages;
+        }
         let message = match key {
             Key::Tab => self.tab(mods.shift, scene),
             Key::Escape => self.escape(scene),
@@ -94,6 +97,9 @@ impl Controller {
         if !is_space && self.is_in_box() {
             self.focus_on(WidgetKey::box_input());
             return self.insert_text(text, scene).unwrap_or_default();
+        }
+        if let Some(messages) = self.text_for_feed(text, scene) {
+            return messages;
         }
         if !is_space {
             return self.stray_text(text, scene);

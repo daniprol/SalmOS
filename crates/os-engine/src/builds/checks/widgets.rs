@@ -1,5 +1,6 @@
 //! What a person can do with a view, and what they can read in it.
 
+use os_core::ui::FeedRow;
 use os_core::{Interaction, UiNode};
 use serde_json::{Map, Value, json};
 
@@ -68,6 +69,16 @@ fn interactions(node: &UiNode) -> Vec<Interaction> {
         UiNode::Table { rows, .. } if !rows.is_empty() => {
             vec![Interaction::Pick(0), Interaction::Open(0)]
         }
+        UiNode::Feed { rows, first, .. } if !rows.is_empty() => {
+            let hint = rows.iter().position(|row| !row.hint.is_empty());
+            let mut all = vec![
+                Interaction::Pick(*first),
+                Interaction::Open(*first),
+                Interaction::Mark(*first),
+            ];
+            all.extend(hint.map(|at| Interaction::Accept(first.saturating_add(at))));
+            all
+        }
         UiNode::Menu { items: choices, .. }
         | UiNode::Tabs { labels: choices, .. }
         | UiNode::Radio { options: choices, .. }
@@ -112,6 +123,21 @@ pub fn complete(node: &UiNode, payload: &mut Map<String, Value>) -> Result<(), S
         | UiNode::Radio { options: choices, .. }
         | UiNode::Select { options: choices, .. } => choices.len(),
         UiNode::Table { rows, .. } => rows.len(),
+        // A letter, or the question for rows.
+        UiNode::Feed { .. } if payload.contains_key("key") || payload.contains_key("count") => {
+            return Ok(());
+        }
+        UiNode::Feed { rows, first, total, .. } => {
+            let index = payload.get("index").and_then(Value::as_u64).map(|index| index as usize);
+            let row = index.and_then(|index| rows.get(index.checked_sub(*first)?));
+            let has_hint = row.is_some_and(|row| !row.hint.is_empty());
+            if payload.get("accept").is_some_and(|it| it == true) && !has_hint {
+                return Err(format!(
+                    "nobody can accept a hint in `{id}`, because that row has none"
+                ));
+            }
+            (*total).max(first.saturating_add(rows.len()))
+        }
         _ => return Ok(()),
     };
     let index = payload.get("index").and_then(Value::as_u64);
@@ -192,6 +218,12 @@ fn texts(node: &UiNode) -> Vec<String> {
         UiNode::Menu { label, items, .. } => [std::slice::from_ref(label), items].concat(),
         UiNode::Table { headers, rows, .. } => {
             headers.iter().chain(rows.iter().flatten()).cloned().collect()
+        }
+        UiNode::Feed { rows, .. } => {
+            let words = |row: &FeedRow| {
+                [&row.title, &row.line, &row.start, &row.note, &row.hint].map(String::clone)
+            };
+            rows.iter().flat_map(words).collect()
         }
         UiNode::Diff { lines } => lines.iter().map(|line| line.text.clone()).collect(),
         UiNode::Terminal { lines, prompt, value, .. } => {

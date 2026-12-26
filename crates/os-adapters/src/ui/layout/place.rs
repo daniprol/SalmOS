@@ -6,6 +6,7 @@ use os_core::{PictureFit, UiNode};
 use os_look::Theme;
 
 use super::diff::DiffPart;
+use super::feed::FeedPart;
 use super::fit::{fitted_heights, heights, row_sizes, split_gap, split_widths, total};
 use super::flow::{Fragment, flow, is_words};
 use super::flush::{page_top, text_margin};
@@ -168,6 +169,9 @@ impl<'a, 'v> Placer<'a, 'v> {
             }
             UiNode::Steps { id, follow, .. } => {
                 Parts::Rows(rows_in_box(rect, node, self.scroll_start(window, id, *follow), theme))
+            }
+            UiNode::Feed { id, .. } => {
+                Parts::Feed(FeedPart::new(rect, node, view.feed_place(window, id), false, theme))
             }
             UiNode::Radio { options, .. } => {
                 Parts::Options(radio_boxes(rect, options.len(), theme))

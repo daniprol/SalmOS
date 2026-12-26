@@ -1,6 +1,6 @@
 # Widgets
 
-`view` returns a `Window` with widgets in it. There are 26 of them. The app Showcase has nearly all in
+`view` returns a `Window` with widgets in it. There are 27 of them. The app Showcase has nearly all in
 one place, and `apps/showcase.lua` is good to copy from.
 
 ![Four pages of the app Showcase](../images/widgets.png)
@@ -110,6 +110,51 @@ Steps { id = "plan", selected_index = m.step, items = {
 
 Sends `msg.index`, and also `msg.open` for a double click or ++enter++.
 
+### `Feed(id, rows)`
+
+A long list with a few words about each entry, such as the letters in a mailbox. It fills its place. In a
+narrow place each row has two lines, and from about 620 pixels one.
+
+```lua
+Feed { id = "letters:inbox", first = m.first, total = m.total, selected_index = m.letter, rows = {
+  { title = "Anna Berg", line = "Lunch on Friday?", start = "Hey, are you free around noon?",
+    note = "13:41", icons = { "attach" }, strong = true, hint = "Answer: Yes" },
+  { title = "Pedro Lopez", line = "Contract", start = "I signed it.", note = "11:58" },
+} }
+```
+
+| In a row | |
+| :-- | :-- |
+| `title` | Who or what it is. Required |
+| `line`, `start` | What it is about, and more of it in a quiet color, as far as there is room |
+| `note`, `icons` | At the right end: something short such as a date, and small icons before it |
+| `strong` | `true` for something new: bold, with a dot |
+| `marked` | `true` for one that is chosen together with others |
+| `hint` | A suggestion, as a small dotted button |
+
+`rows` can be a part of the list. Then `first` is the position of the first of them, and `total` is the
+length of the whole list. Without the two, `rows` is all there is. When somebody scrolls to rows that are not
+there, the feed shows bars in their place and asks for them once. Give it at least those, and keep
+some of the others.
+
+| What the person does | Sends |
+| :-- | :-- |
+| A click, or the arrow keys, ++page-up++, ++page-down++, ++home++ and ++end++ | `msg.index` |
+| A double click, or ++enter++ | `msg.index` and `msg.open == true` |
+| A click on the box at the start of a row, ++ctrl++ and a click, or ++space++. ++shift++ and a click sends one message for each row up to there | `msg.index` and `msg.mark == true` |
+| A click on the hint, or ++tab++ when the chosen row has one | `msg.index` and `msg.accept == true` |
+| A letter, a digit, a sign such as `/`, or ++delete++ | `msg.key`: the character as typed, such as `"U"` with ++shift++, or `"delete"` |
+| Scrolls to rows that are not there | `msg.first` and `msg.count` |
+
+- In a window with a feed, the keyboard is on it from the start, unless there is a text editor. Letters
+  are always for the feed and never jump to an input. But an input that appears later gets the keyboard, so
+  showing one is how an app answers `/` with a search field, or `r` with an editor.
+- A row that is chosen by the app is scrolled into view once, when `selected_index` changes.
+- What a person reads stays in its place when rows are added or removed above it. A feed knows its rows by
+  their texts.
+- Give each list an `id` of its own, such as `letters:inbox` and `letters:sent`. Then each one keeps its
+  place, and the name arrives as `msg.arg`.
+
 ## Content
 
 ### `Text(content, style)`
@@ -215,7 +260,7 @@ The fields in the brackets are required, except `value` of `Input`.
 - The last column of a `Table` is at the right when it holds only numbers, also with a unit such as `2 KB`.
   With `icons`, the first column then takes the free space.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
-- `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
+- `List`, `Table`, `Feed`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough. A `Grid` with buttons takes the free height too.
 
 ## From edge to edge
@@ -235,7 +280,7 @@ Window { title = "Letters", w = 620, h = 400, flush = true,
 
 - The widgets touch each other and the edges of the window. A `Row` at the top is the toolbar, and a `Text`
   at the end is the line at the bottom that says how things are.
-- `List`, `Table`, `Scroll` and a `plain` input have no box.
+- `List`, `Table`, `Feed`, `Scroll` and a `plain` input have no box.
 - A `List` at the left of a `SplitPane` is a sidebar, never wider than 220 pixels. What stands beside a `Table`
   is left out while there is less than 560 pixels for both.
 - Any other widget gets the usual space around it.

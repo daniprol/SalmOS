@@ -211,3 +211,12 @@ fn odd_views_do_no_harm() {
         }
     }
 }
+
+#[test]
+fn a_feed_needs_room_for_its_texts() {
+    let feed = json!({ "type": "feed", "id": "f", "rows": [{ "title": "A", "note": "13:41" }] });
+    assert!(flush(json!([feed])).is_empty());
+    let found = flush(json!([{ "type": "split_pane", "ratio": 0.8,
+        "left": text("a"), "right": feed }]));
+    assert_says(&found, &["feed"]);
+}

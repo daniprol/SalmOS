@@ -1,12 +1,17 @@
 //! The desktop as an indented outline. It has everything an agent needs to use an app, in few
 //! tokens. Rows and columns are left out, because they only matter to the eye.
 
+mod feed;
+
 use std::fmt::Write;
 
+pub use feed::with_visible_rows;
+use feed::write_feed;
 use os_core::ui::StepItem;
 use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, TextStyle, UiNode};
 
 use super::icons::icon_name;
+use super::layout::feed::feed_total;
 
 /// Longer texts and lists are cut, and say how much is missing.
 const MAX_CHARS: usize = 400;
@@ -41,6 +46,9 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
         }
         UiNode::Steps { items, selected_index, .. } => {
             write_rows(out, &indent, *selected_index, items.iter().map(step));
+        }
+        UiNode::Feed { rows, first, selected_index, .. } => {
+            write_feed(out, &indent, *first, rows, *selected_index);
         }
         UiNode::Table { headers, rows, selected_index, .. } => {
             let _ = writeln!(out, "{indent}    {}", one_line(&headers.join(" | ")));
@@ -195,7 +203,9 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::List { id, items, .. } => format!("list #{id} {} items", items.len()),
         UiNode::Table { id, rows, .. } => format!("table #{id} {} rows", rows.len()),
         UiNode::Steps { id, items, .. } => format!("steps #{id} {} items", items.len()),
-        UiNode::Feed { id, total, .. } => format!("feed #{id} {total} rows"),
+        UiNode::Feed { id, first, rows, total, .. } => {
+            format!("feed #{id} {} rows", feed_total(*first, rows, *total))
+        }
         UiNode::Grid { .. } => return None,
         UiNode::Preview { id, theme, selected, .. } => {
             format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })
