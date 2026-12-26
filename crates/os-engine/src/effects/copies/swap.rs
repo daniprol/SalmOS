@@ -5,7 +5,7 @@ use std::fs;
 use os_core::{ChangeKind, FileSwap, FileVersion, OsError};
 
 use super::{RUNNING, modified, no_copies, number_of};
-use crate::effects::workspace::{TRASH, Workspace, is_present};
+use crate::effects::workspace::{Workspace, is_present};
 
 impl Workspace {
     /// Exchanges what a command left for what was there before, or the other way round. Does
@@ -31,7 +31,9 @@ impl Workspace {
                 let text = format!("`{}` was changed by something else", file.path);
                 return Err(OsError::File(text));
             }
-            if to.is_some_and(|to| !is_present(&self.root().join(to.kept))) {
+            if let Some(to) = to
+                && !is_present(&self.inside(&to.kept)?)
+            {
                 return Err(OsError::File(format!("the copy of `{}` is gone", file.path)));
             }
         }
@@ -82,7 +84,7 @@ impl Workspace {
 
     /// Removes the copies that were made for a command when SalmOS crashed.
     pub(in crate::effects) fn clean_up(&self) {
-        let entries = fs::read_dir(self.root().join(TRASH)).into_iter().flatten().flatten();
+        let entries = fs::read_dir(self.trash()).into_iter().flatten().flatten();
         for entry in entries {
             if entry.file_name().to_string_lossy().starts_with(&format!("{RUNNING}-")) {
                 let _ = fs::remove_dir_all(entry.path());

@@ -50,6 +50,13 @@ fn writes(text: &str, path: &str) -> ToolCall {
     shell(&test_shell::writes(text, path))
 }
 
+/// Takes the place away where copies and deleted files go.
+fn without_a_trash(desk: &TestDesk) {
+    let trash = desk.os.workspace.trash();
+    std::fs::remove_dir_all(trash).unwrap();
+    std::fs::write(trash, "").unwrap();
+}
+
 fn shell(command: &str) -> ToolCall {
     ToolCall::RunCommand { command: command.into(), network: false }
 }

@@ -11,7 +11,9 @@ use landlock::ABI;
 use serde_json::Value;
 use tempfile::TempDir;
 
+use super::super::copies::Copies;
 use super::super::shell::Shell;
+use super::super::workspace::Workspace;
 use super::{Confinement, is_possible};
 
 const LIMIT: Duration = Duration::from_secs(20);
@@ -208,6 +210,26 @@ fn nothing_can_be_sent_to_other_programs() {
     }
     let pair = "perl -MSocket -e 'socketpair(A, B, PF_UNIX, SOCK_STREAM, 0) or die; print \"ok\"'";
     assert_eq!(place.run(pair, false)["stdout"], "ok", "programs that talk to their own parts");
+}
+
+/// SalmOS moves the copies when the command has ended, with all the rights of the person. So a command
+/// must not be able to put a link in their place.
+#[test]
+fn the_copies_for_undo_are_out_of_reach() {
+    let Some(place) = Place::new() else { return };
+    let workspace = Workspace::open(&place.all.path().join("work")).unwrap();
+    workspace.write("d/key", "mine").unwrap();
+    let copies = Copies::new(&workspace).unwrap();
+    let result = place.run(
+        "echo changed > d/key; rm -rf .trash; mkdir -p .trash/running-1 \
+         && ln -s ../../../outside .trash/running-1/d && ls ../.work-trash",
+        false,
+    );
+    assert!(is_denied(&result), "{result}");
+    let change = copies.finish().unwrap();
+    assert_eq!(place.key(), "secret");
+    workspace.apply(&change, true).unwrap();
+    assert_eq!(workspace.read("d/key").unwrap(), "mine");
 }
 
 #[test]

@@ -153,20 +153,20 @@ fn nobody_else_can_type_into_a_program() {
 fn closing_the_window_or_salmos_stops_the_program_and_its_children() {
     for quits in [false, true] {
         let mut desk = terminal();
-        let sleeper = Sleeper::new(desk.home.path());
+        let sleeper = Sleeper::new(&desk.home);
         desk.start(&sleeper.command, "ready");
         let connection = sleeper.connect();
-        let home = if quits {
-            let Desk { os, home, .. } = desk;
+        let folder = if quits {
+            let Desk { os, folder, .. } = desk;
             drop(os);
-            home
+            folder
         } else {
             desk.os
                 .dispatch(Message::new(Actor::Human, "terminal", "os.close", json!({})))
                 .unwrap();
-            desk.home
+            desk.folder
         };
         wait_for_the_end(connection);
-        drop(home);
+        drop(folder);
     }
 }

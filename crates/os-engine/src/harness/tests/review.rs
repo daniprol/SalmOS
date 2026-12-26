@@ -205,7 +205,7 @@ fn a_command_that_ends_in_the_past_keeps_what_can_be_redone() {
 fn a_command_without_copies_says_so_in_the_history() {
     let mut desk = desk_with_files(vec![vec![writes("new\n", "b.txt")], vec![]]);
     // There is no place for copies.
-    desk.write(".trash", "");
+    without_a_trash(&desk);
     answer(&mut desk, json!({}));
     assert_eq!(desk.read("b.txt").unwrap(), "new\n");
     let label = desk.os.system_info().changes.pop().unwrap().label;

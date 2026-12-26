@@ -97,8 +97,12 @@ opens it again.
 ## Files
 
 Apps and agents reach one folder, the workspace. A path that leaves it is refused, also through a
-symbolic link. Deleted files go to a hidden folder `.trash` in the workspace, so undo can bring them
-back. Only text files up to 1 MB can be read and written.
+symbolic link. Only text files up to 1 MB can be read and written.
+
+Deleted files go to a hidden folder next to the workspace, so undo can bring them back. For the workspace
+`~/SalmOS` it is `~/.SalmOS-trash`. A confined command can't reach it. When nothing can move there, for example
+because the workspace is a disk of its own, deleted files go to `.trash` in the workspace, and undo can't take back
+[what a command changed](history.md#files-that-a-command-changed).
 
 Photos and PDFs are read by a separate process that has none of your keys and little time and memory. See
 [Viewer](../get-started/apps.md#viewer).
@@ -149,8 +153,11 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
     command before you press **Allow once**. Undo only
     [brings back files in the workspace](history.md#files-that-a-command-changed).
 
-- **A confined command can still do harm in the workspace.** It can delete everything there, and also the copies
-  in `.trash` that Undo needs. It can also write a script or a hook of git that *you* run later.
+- **A confined command can still do harm in the workspace.** It can delete everything there. Undo brings back
+  [what it has copies of](history.md#files-that-a-command-changed). It can also write a script or a hook of git that
+  *you* run later.
+- **It can leave a program in the background**, which stays confined. While SalmOS opens a file for the agent, such a
+  program could put a link in its place at just the right moment, and so show the agent a file outside.
 - **What it can send, it can send anywhere.** With the network, a command can upload any file of the workspace and
   reach programs that listen on this computer or in your home network.
 - **It can see that a file exists** outside of the workspace, how large it is, and which programs run. If a file is

@@ -70,7 +70,7 @@ impl Runtime {
         else {
             return;
         };
-        let folder = self.workspace.root().to_path_buf();
+        let workspace = self.workspace.clone();
         let shell = Shell::new();
         let (id, since_ms) = (self.next_id(), (self.clock)());
         let (copy, handle) = (request.clone(), shell.handle());
@@ -86,16 +86,17 @@ impl Runtime {
         let is_own = !ask_first && request.is_for_person() == Some(true);
         let is_confined = self.confines && !is_own;
         self.run_in_background(request, move || {
-            let limits = is_confined.then(|| Confinement::new(&folder, network)).transpose();
+            let folder = workspace.root();
+            let limits = is_confined.then(|| Confinement::new(folder, network)).transpose();
             let limits = limits.map_err(|error| {
                 OsError::Invalid(format!(
                     "the command did not run, as nothing could confine it: {error}"
                 ))
             })?;
-            let copies = ask_first.then(|| Copies::new(&folder));
+            let copies = ask_first.then(|| Copies::new(&workspace));
             let done = match mode {
                 ShellMode::Quick | ShellMode::Piped => {
-                    shell.run(&command, &folder, limits.as_ref(), limit)
+                    shell.run(&command, folder, limits.as_ref(), limit)
                 }
                 ShellMode::Terminal { cols, rows } => {
                     let show = |screen| {
@@ -106,7 +107,7 @@ impl Runtime {
                     };
                     shell.run_in_terminal(
                         &command,
-                        &folder,
+                        folder,
                         limits.as_ref(),
                         (cols, rows),
                         limit,
