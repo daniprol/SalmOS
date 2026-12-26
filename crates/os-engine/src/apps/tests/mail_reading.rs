@@ -1,15 +1,16 @@
 //! Reading a letter in Mail, and what a click in it does. Whoever wrote it decides nothing.
 
-use os_core::mail::{Invite, LetterPart, LetterWarning, MailChange, Unsubscribe};
+use os_core::mail::{Invite, Letter, LetterPart, LetterWarning, MailChange, MailNews, Unsubscribe};
 use os_core::{MailAction, ToolCall};
 
 use super::mail_office::*;
 use super::mail_post::*;
+use super::*;
 use crate::harness::MockBrain;
 use crate::runtime::test_app::SharedStore;
 
 /// The first conversation has a letter that is like this.
-fn with_letter(change: impl FnOnce(&mut os_core::mail::Letter)) -> Post {
+fn with_letter(change: impl FnOnce(&mut Letter)) -> Post {
     let mut post = post_with(&SharedStore::default(), None, |office| change(office.letter(1)));
     post.open(0);
     post.asked();
@@ -168,4 +169,41 @@ fn a_link_that_names_another_site_asks_first() {
     assert_eq!(post.value("to"), "club@example.org");
     assert_eq!(post.value("subject"), "", "a link writes nothing for the person");
     assert!(!post.text().contains("eve@evil.example"));
+}
+
+#[test]
+fn a_letter_that_comes_into_the_open_conversation_is_read() {
+    let mut post = post();
+    post.open(0);
+    post.did();
+    let comes = |office: &mut Office, id| {
+        let old = office.letter(1).clone();
+        office.letters.push(Letter {
+            id,
+            unread: true,
+            parts: vec![text_part(&format!("Letter {id}."))],
+            ..old
+        });
+    };
+    comes(&mut post.office(), 31);
+    post.news(MailNews::Changed);
+    post.sees("Letter 31.");
+    post.sees("Are you free at noon?");
+    assert_eq!(only_change(post.did()), (vec![1], MailChange::Read(true)));
+    post.news(MailNews::Changed);
+    assert_eq!(post.did(), [], "once is enough");
+
+    // Nobody sees it in a window that is only a button on the taskbar.
+    let minimize = Message::new(Actor::Human, MAIL, "os.minimize", json!({}));
+    post.desk.os.dispatch(minimize).unwrap();
+    post.desk.os.desktop();
+    comes(&mut post.office(), 32);
+    post.news(MailNews::Changed);
+    assert_eq!(post.did(), []);
+    let restore = Message::new(Actor::Human, MAIL, "os.focus", json!({}));
+    post.desk.os.dispatch(restore).unwrap();
+    post.desk.os.desktop();
+    post.wait();
+    post.open(0);
+    assert_eq!(only_change(post.did()), (vec![1], MailChange::Read(true)));
 }

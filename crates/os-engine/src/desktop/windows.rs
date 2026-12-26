@@ -7,6 +7,7 @@ use super::room::{is_tall, room_for};
 use super::{BAR_ID, DESKTOP_ID};
 use crate::builds::Trial;
 use crate::harness::AGENT_NAME;
+use crate::history::Author;
 use crate::permissions::HINT_NAME;
 
 const DEFAULT_AREA: Rect = Rect { x: 0, y: 0, w: 1280, h: 684 };
@@ -50,6 +51,8 @@ pub struct Window {
     pub hint_ends_ms: u64,
     /// Its app is doing what it still has to do before the window closes.
     pub is_closing: bool,
+    /// Somebody closed it, and it waits until its app has saved everything.
+    pub closes_for: Option<Author>,
     /// The version of the history that its app was told about.
     pub history_seen: u64,
     /// The app whose memory this window keeps, see [`crate::drawer::memory`]. No two windows have the
@@ -163,6 +166,7 @@ impl Windows {
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
+            closes_for: None,
             history_seen: 0,
             memory: None,
         })

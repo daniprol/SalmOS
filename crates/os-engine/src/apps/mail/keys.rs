@@ -3,7 +3,7 @@
 use os_core::mail::MailChange;
 use os_core::{Command, to_translate, tr};
 
-use super::model::{Model, Notice, Offer, Page};
+use super::model::{Model, Next, Notice, Offer, Page};
 use super::times::TOMORROW;
 
 /// For the page that explains them.
@@ -11,7 +11,7 @@ pub const KEYS: [(&str, &str); 17] = [
     ("J  K", to_translate("The next or the previous conversation")),
     ("Enter  O", to_translate("Open it")),
     ("Space  X", to_translate("Choose several")),
-    ("E", to_translate("Archive")),
+    ("E", to_translate("act|Archive")),
     ("#  Delete", to_translate("Move to the trash")),
     ("Z", to_translate("Undo the last change here")),
     ("S", to_translate("Add a star, or take it away")),
@@ -20,7 +20,7 @@ pub const KEYS: [(&str, &str); 17] = [
     ("!", to_translate("This is spam")),
     ("Tab", to_translate("Do what the dotted button in the row says")),
     ("R  A", to_translate("Reply, to one or to all")),
-    ("F", to_translate("Forward")),
+    ("F", to_translate("letter|Forward")),
     ("C", to_translate("Write a new letter")),
     ("/", to_translate("Search")),
     ("Q", to_translate("Close the letter")),
@@ -70,12 +70,15 @@ impl Model {
                     return self.take_offer();
                 }
             }
-            "r" => return self.answer(false),
-            "a" => return self.answer(true),
-            "f" => return self.forward(),
+            "r" => return self.begin(Next::Reply),
+            "a" => return self.begin(Next::ReplyAll),
+            "f" => return self.begin(Next::Forward),
             "c" => return self.write_new(""),
             "/" => self.search_number += 1,
-            "q" => (self.open, self.page) = (None, Page::Letters),
+            "q" => {
+                self.open = None;
+                return self.leave_for(Page::Letters);
+            }
             "?" => return self.leave_for(Page::Keys),
             _ => {}
         }
@@ -84,6 +87,10 @@ impl Model {
 
     /// Goes to a row beside the chosen one, and opens it when a letter is open.
     fn step(&mut self, step: isize) -> Vec<Command> {
+        // The rows are still those of the place before, and their numbers mean something else here.
+        if !self.list.is_known {
+            return Vec::new();
+        }
         let rows = &self.list.rows;
         let at = rows.iter().position(|row| Some(row.thread) == self.chosen);
         let next = match at {

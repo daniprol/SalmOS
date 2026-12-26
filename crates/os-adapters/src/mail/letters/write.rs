@@ -113,8 +113,8 @@ fn ids(message_id: &str, original: Option<&ReadLetter>, is_answer: bool) -> Stri
 }
 
 fn with_signature(body: &str, signature: &str) -> String {
-    let body = clean::clean(body);
-    let signature = clean::clean(signature);
+    let body = clean::clean_text(body);
+    let signature = clean::clean_text(signature);
     let body = body.trim_end();
     if signature.trim().is_empty() {
         body.into()

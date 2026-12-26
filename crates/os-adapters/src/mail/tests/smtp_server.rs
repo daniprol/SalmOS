@@ -2,6 +2,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -16,6 +17,8 @@ pub struct State {
     pub is_silent: bool,
     /// Ends connections before they begin.
     pub is_closed: bool,
+    /// The next connection tells here that it came, and hears nothing before the other one says so.
+    pub hold: Option<(Sender<()>, Receiver<()>)>,
 }
 
 #[derive(Clone)]
@@ -44,9 +47,20 @@ impl Server {
         change(&mut self.state.lock().unwrap())
     }
 
+    /// Holds the next connection. Returns what says that it came, and what lets it go on.
+    pub fn hold(&self) -> (Receiver<()>, Sender<()>) {
+        let ((came, comes), (go, goes)) = (channel(), channel());
+        self.with(|state| state.hold = Some((came, goes)));
+        (comes, go)
+    }
+
     fn serve(&self, stream: TcpStream) -> Option<()> {
         if self.with(|state| state.is_closed) {
             return None;
+        }
+        if let Some((came, goes)) = self.with(|state| state.hold.take()) {
+            came.send(()).ok()?;
+            goes.recv().ok()?;
         }
         let mut writer = stream.try_clone().ok()?;
         let mut lines = BufReader::new(stream).lines();

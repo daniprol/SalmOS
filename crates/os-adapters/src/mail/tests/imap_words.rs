@@ -59,9 +59,15 @@ pub fn run(state: &mut State, name: &str, words: &[Value], open: Option<String>)
         "UID SEARCH" => {
             let folder = state.folder(&open.clone().unwrap());
             let id = words.last().filter(|_| words.len() > 1).map(Value::text);
+            let wants_deleted = text(0) == "DELETED";
             let is_wanted = |letter: &&Letter| {
+                if has(letter, "\\Deleted") != wants_deleted {
+                    return false;
+                }
                 let raw = String::from_utf8_lossy(&letter.raw);
-                id.as_ref().is_none_or(|id| raw.contains(&format!("Message-ID: <{id}>")))
+                // Like real servers, any part of the line is enough.
+                let line = raw.lines().find_map(|line| line.strip_prefix("Message-ID: "));
+                id.as_ref().is_none_or(|id| line.is_some_and(|line| line.contains(id.as_str())))
             };
             let found = folder.letters.iter().filter(is_wanted).map(|it| format!(" {}", it.uid));
             answer.extend(format!("* SEARCH{}\r\n", found.collect::<String>()).bytes());
@@ -107,8 +113,9 @@ pub fn run(state: &mut State, name: &str, words: &[Value], open: Option<String>)
             }
         }
         "UID EXPUNGE" | "EXPUNGE" => {
+            let is_wanted = |uid| words.first().is_none_or(|wanted| uids(wanted)(uid));
             let folder = state.folder(&open.clone().unwrap());
-            folder.letters.retain(|letter| !has(letter, "\\Deleted"));
+            folder.letters.retain(|it| !(has(it, "\\Deleted") && is_wanted(it.uid)));
             folder.changes += 1;
         }
         "NOOP" | "SUBSCRIBE" | "LOGIN" => {}

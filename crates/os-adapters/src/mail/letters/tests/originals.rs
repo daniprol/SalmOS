@@ -3,18 +3,18 @@
 use os_core::mail::OriginalLink;
 
 use super::super::css;
-use super::super::original::{OriginalPage, original_page};
+use super::super::original::OriginalPage;
 use super::*;
 
 fn page(html: &str, pictures: bool) -> String {
     let raw = format!("Content-Type: text/html; charset=utf-8\n\n{html}");
-    let page = original_page(raw.as_bytes(), pictures).unwrap().html;
+    let page = original(raw.as_bytes(), pictures).unwrap().html;
     page.split_once("<body>").unwrap().1.strip_suffix("</body></html>").unwrap().into()
 }
 
 #[test]
 fn nothing_that_runs_or_loads_survives() {
-    let OriginalPage { html, links } = original_page(&raw(PHISHING), false).unwrap();
+    let OriginalPage { html, links } = original(&raw(PHISHING), false).unwrap();
     let small = html.to_lowercase();
     for word in [
         "evil",
@@ -46,7 +46,7 @@ fn nothing_that_runs_or_loads_survives() {
     let url = "https://evil.example/login".to_string();
     assert_eq!(links, [OriginalLink { text: "www.banco.example".into(), url }]);
 
-    let html = original_page(&raw(PHISHING), true).unwrap().html;
+    let html = original(&raw(PHISHING), true).unwrap().html;
     for address in ["bg.png", "p.png", "1.png 1x", "2.png 2x", "css.png"] {
         assert!(html.contains(&format!("https://evil.example/{address}")), "{address}: {html}");
     }
@@ -58,7 +58,7 @@ fn nothing_that_runs_or_loads_survives() {
 
 #[test]
 fn pictures_of_the_letter_are_in_the_page() {
-    let page = original_page(&raw(OUTLOOK), false).unwrap().html;
+    let page = original(&raw(OUTLOOK), false).unwrap().html;
     assert!(page.contains("src=\"data:image/png;base64,iVBORw0KGgo"), "{page}");
     assert!(page.contains("border-top:solid #E1E1E1 1") && page.contains("Viele Grüße"), "{page}");
     assert!(!page.contains("behavior:url(#") && !page.contains("@font-face"), "{page}");
@@ -113,6 +113,6 @@ fn styles_load_nothing() {
 
 #[test]
 fn a_letter_in_plain_text_has_no_original() {
-    assert_eq!(original_page(b"Subject: x\r\n\r\nHello", false), None);
+    assert_eq!(original(b"Subject: x\r\n\r\nHello", false), None);
     assert!(!letter("text/plain", "Hello").letter.has_original);
 }

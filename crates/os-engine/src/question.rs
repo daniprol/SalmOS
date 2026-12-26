@@ -32,6 +32,8 @@ pub struct Question {
     foreign: Vec<Source>,
     /// It asks only because of that.
     is_reason: bool,
+    /// It is about a file that probably has keys or passwords.
+    is_private: bool,
 }
 
 impl Question {
@@ -108,7 +110,9 @@ impl Runtime {
     ) -> Question {
         let id = self.next_id();
         let (before, diff) = (Vec::new(), Vec::new());
-        let mut question = Question { id, request, also, before, diff, foreign, is_reason };
+        let is_private = self.workspace.reach(&request.command).is_private;
+        let mut question =
+            Question { id, request, also, before, diff, foreign, is_reason, is_private };
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
         for (request, before) in question.requests().zip(&question.before) {

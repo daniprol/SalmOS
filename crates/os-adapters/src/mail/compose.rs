@@ -5,7 +5,7 @@ use os_core::mail::{Draft, MailAccount, MailAnswer, Reply};
 use os_core::{MailFile, OsError, tr};
 
 use super::engine::Engine;
-use super::store::{accounts, drafts, letters, marks};
+use super::store::{accounts, drafts, letters, marks, parcels};
 use super::tools::{
     answer_invite, read_letter, read_people, start_answer, start_forward, write_letter,
 };
@@ -41,7 +41,7 @@ impl Engine {
 
     pub fn keep_draft(&self, draft: &Draft) -> Result<MailAnswer, OsError> {
         let now_ms = self.now_ms();
-        let draft = self.store.write(|db| {
+        let draft = self.write_drafts(|db| {
             accounts::get(db, &draft.account)?;
             drafts::keep(db, draft, now_ms)
         })?;
@@ -49,7 +49,7 @@ impl Engine {
     }
 
     pub fn attach(&self, draft: i64, file: &MailFile) -> Result<MailAnswer, OsError> {
-        let draft = self.store.write(|db| {
+        let draft = self.write_drafts(|db| {
             drafts::attach(db, draft, file)?;
             drafts::open(db, draft)
         })?;
@@ -57,7 +57,7 @@ impl Engine {
     }
 
     pub fn detach(&self, draft: i64, file: usize) -> Result<MailAnswer, OsError> {
-        let draft = self.store.write(|db| {
+        let draft = self.write_drafts(|db| {
             drafts::detach(db, draft, file)?;
             drafts::open(db, draft)
         })?;
@@ -67,9 +67,8 @@ impl Engine {
     /// Makes the letter now, so that every mistake shows at once and not when nobody looks anymore.
     pub fn send(&self, draft: &Draft, at_ms: u64) -> Result<MailAnswer, OsError> {
         let account = self.store.read(|db| accounts::get(db, &draft.account))?;
-        let draft = Draft { problem: String::new(), ..draft.clone() };
         let now_ms = self.now_ms();
-        let draft = self.store.write(|db| drafts::keep(db, &draft, now_ms))?;
+        let draft = self.write_drafts(|db| drafts::keep(db, draft, now_ms))?;
         let mut receivers = Vec::new();
         for line in [&draft.to, &draft.cc, &draft.bcc] {
             receivers.extend(read_people(line)?);
@@ -90,13 +89,13 @@ impl Engine {
         let id = message_id(&account)?;
         let letter = write_letter(&account, &draft, &files, original.as_deref(), at_ms, &id)?;
         let kind = drafts::LETTER;
-        self.store.write(|db| drafts::queue(db, draft.id, kind, &letter, at_ms))?;
+        self.write_drafts(|db| parcels::queue(db, draft.id, kind, &letter, at_ms))?;
         self.ring_outbox();
         Ok(MailAnswer::Sending { draft: draft.id, at_ms })
     }
 
     pub fn unsend(&self, draft: i64) -> Result<MailAnswer, OsError> {
-        let draft = self.store.write(|db| drafts::take_back(db, draft))?;
+        let draft = self.store.write(|db| parcels::take_back(db, draft))?;
         Ok(MailAnswer::Draft { draft })
     }
 
@@ -116,7 +115,7 @@ impl Engine {
         self.store.write(|db| {
             let id = drafts::keep(db, &draft, now_ms)?.id;
             letters::set_reply(db, letter, Some(reply))?;
-            drafts::queue(db, id, drafts::INVITE, &answer, now_ms)
+            parcels::queue(db, id, drafts::INVITE, &answer, now_ms)
         })?;
         self.ring_outbox();
         Ok(MailAnswer::Done)
@@ -137,7 +136,7 @@ impl Engine {
         let letter = write_letter(&account, &draft, &[], None, now_ms, &id)?;
         self.store.write(|db| {
             let id = drafts::keep(db, &draft, now_ms)?.id;
-            drafts::queue(db, id, drafts::UNSUBSCRIBE, &letter, now_ms)
+            parcels::queue(db, id, drafts::UNSUBSCRIBE, &letter, now_ms)
         })?;
         self.ring_outbox();
         Ok(MailAnswer::Done)

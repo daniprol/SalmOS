@@ -25,7 +25,7 @@ use super::engine::Engine;
 use super::imap::Imap;
 use super::office::{Office, Wishes};
 use super::store::accounts::{self, Folder};
-use super::store::{drafts, letters, shelves};
+use super::store::{letters, parcels, shelves};
 use super::trouble::Trouble;
 
 /// How often all folders are looked at.
@@ -140,7 +140,7 @@ fn visit(
     *was_connected = true;
     let (engine, office) = (engine.clone(), office.clone());
     let mut visit = Visit { engine, office, account, own, imap, total: 0, is_in_inbox: false };
-    if visit.engine.store.write(|db| drafts::hurry(db, &visit.account.id))? {
+    if visit.engine.store.write(|db| parcels::hurry(db, &visit.account.id))? {
         visit.engine.ring_outbox();
     }
     visit.read_folders()?;

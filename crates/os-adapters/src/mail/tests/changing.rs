@@ -182,6 +182,8 @@ fn with_labels_a_letter_is_here_once_and_the_archive_is_all_mail() {
     desk.act(MailAction::Undo { change: undo.unwrap() });
     assert_eq!(desk.rows(MailPlace::Folder(desk.folder("Family"))).len(), 1);
     desk.change(thread, MailChange::Archive);
-    desk.imap.until(|state| state.has("UID MOVE 1 \"[Gmail]/All Mail\""));
+    // It has another number when the server had moved it already.
+    let is_it = |it: &String| it.starts_with("UID MOVE") && it.ends_with("\"[Gmail]/All Mail\"");
+    desk.imap.until(|state| state.commands.iter().any(is_it));
     assert_eq!(desk.rows(MailPlace::Archive).len(), 2);
 }

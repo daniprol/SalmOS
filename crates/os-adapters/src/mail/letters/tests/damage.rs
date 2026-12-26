@@ -2,7 +2,6 @@
 
 use os_core::mail::MailAccount;
 
-use super::super::original::original_page;
 use super::super::read::all_files;
 use super::super::write::{answer_invite, start_answer, start_forward};
 use super::*;
@@ -11,7 +10,7 @@ use super::*;
 fn try_all(raw: &[u8]) {
     let read = read_letter(raw);
     assert_eq!(all_files(raw).len(), read.letter.files.len());
-    original_page(raw, true);
+    original(raw, true);
     let account = MailAccount { address: "a@a.example".into(), ..Default::default() };
     start_answer(&account, &[], raw, true);
     start_forward(&account, raw);

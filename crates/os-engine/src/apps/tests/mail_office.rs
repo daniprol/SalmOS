@@ -1,14 +1,15 @@
 //! The mail engine of the tests of Mail. It answers from memory, writes down what it was asked, and can keep
 //! an answer back until the test wants it.
 
-use std::sync::mpsc::{Sender, channel};
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::collections::BTreeMap;
+use std::sync::mpsc::Sender;
+use std::sync::{Condvar, Mutex};
 
+use os_core::MailAction;
 use os_core::mail::{
-    AccountStatus, Draft, DraftFile, Letter, LetterPart, MailAnswer, MailChange, MailPlace,
-    MailQuery, MailRow, OriginalLink, Person, TellNews, Unsubscribe,
+    AccountStatus, Draft, Letter, LetterPart, MailAnswer, MailChange, MailPlace, MailQuery,
+    MailRow, OriginalLink, Person, TellNews, Unsubscribe,
 };
-use os_core::{Mail, MailAction, MailFile};
 
 pub use super::mail_letters::*;
 use super::*;
@@ -23,6 +24,8 @@ pub struct Office {
     pub letters: Vec<Letter>,
     pub drafts: Vec<Draft>,
     pub outbox: Vec<Draft>,
+    /// Why these letters could not be sent.
+    pub problems: BTreeMap<i64, String>,
     /// Keys and their names, as the keyring got them.
     pub keys: Vec<(String, String)>,
     /// These actions fail, once for each time that they are here.
@@ -39,10 +42,6 @@ pub struct Office {
 }
 
 pub type Shared = Arc<(Mutex<Office>, Condvar)>;
-
-fn name_of(action: &MailAction) -> String {
-    json!(action)["do"].as_str().unwrap().into()
-}
 
 impl Office {
     /// A conversation with one letter, which both have the same number.
@@ -84,11 +83,17 @@ impl Office {
         self.letters.iter_mut().find(|it| it.id == id).unwrap()
     }
 
+    fn accounts(&self) -> MailAnswer {
+        let not_sent = self.drafts.iter().filter(|it| self.problems.contains_key(&it.id)).count();
+        MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent }
+    }
+
     fn list(&self, query: MailQuery, first: usize, count: usize) -> MailAnswer {
         let as_row = |draft: &Draft| MailRow {
             thread: draft.id,
             subject: draft.subject.clone(),
             people: vec![person("", &draft.to)],
+            problem: self.problems.get(&draft.id).cloned().unwrap_or_default(),
             ..MailRow::default()
         };
         let words = query.words.to_lowercase();
@@ -144,7 +149,7 @@ impl Office {
         at.map(|at| drafts.remove(at)).ok_or_else(|| OsError::Invalid("no such draft".into()))
     }
 
-    fn answer(&mut self, action: MailAction) -> Result<MailAnswer, OsError> {
+    pub fn answer(&mut self, action: MailAction) -> Result<MailAnswer, OsError> {
         Ok(match action {
             MailAction::FindServers { address } => {
                 let is_sure = address.ends_with("@home.example");
@@ -159,20 +164,18 @@ impl Office {
                 let is_it = |it: &AccountStatus| it.account.id == account.id;
                 self.accounts.retain(|it| !is_it(it));
                 self.accounts.push(AccountStatus { account, ..self::account("x@y.example") });
-                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
+                self.accounts()
             }
             MailAction::ChangeAccount { account } => {
                 let mut accounts = self.accounts.iter_mut().map(|it| &mut it.account);
                 *accounts.find(|it| it.id == account.id).unwrap() = account.clone();
-                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
+                self.accounts()
             }
             MailAction::RemoveAccount { account } => {
                 self.accounts.retain(|it| it.account.id != account);
-                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
+                self.accounts()
             }
-            MailAction::Accounts => {
-                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
-            }
+            MailAction::Accounts => self.accounts(),
             MailAction::List { query, first, count } => self.list(query, first, count),
             MailAction::Open { thread } => {
                 let letters = self.letters.iter().filter(|it| it.thread == thread);
@@ -220,8 +223,9 @@ impl Office {
                 self.keep(Draft { subject, forwards: Some(letter), ..Draft::default() })
             }
             MailAction::OpenDraft { draft } => {
-                let found = self.drafts.iter().find(|it| it.id == draft).cloned();
-                MailAnswer::Draft { draft: found.unwrap() }
+                let found = self.drafts.iter().find(|it| it.id == draft).cloned().unwrap();
+                let problem = self.problems.get(&draft).cloned().unwrap_or_default();
+                MailAnswer::Draft { draft: Draft { problem, ..found } }
             }
             MailAction::KeepDraft { draft } => self.keep(draft),
             MailAction::DetachFile { draft, file } => {
@@ -253,62 +257,5 @@ impl Office {
             }
             other => panic!("the engine never gets {other:?}"),
         })
-    }
-}
-
-pub fn lock(office: &Shared) -> MutexGuard<'_, Office> {
-    office.0.lock().unwrap()
-}
-
-pub fn ring(office: &Shared) {
-    lock(office).rings += 1;
-    office.1.notify_all();
-}
-
-/// Writes down what somebody wants, and does it. The answer may have to wait.
-fn work<T>(
-    office: &Shared,
-    action: MailAction,
-    work: impl FnOnce(&mut Office) -> Result<T, OsError>,
-) -> Result<T, OsError> {
-    let name = name_of(&action);
-    let mut state = lock(office);
-    state.asked.push(action);
-    let result = match state.fails.iter().position(|it| *it == name) {
-        Some(at) => {
-            state.fails.remove(at);
-            Err(OsError::Invalid("the disk is full".into()))
-        }
-        None => work(&mut state),
-    };
-    if state.held.contains(&name.as_str()) {
-        let (go_on, waits) = channel();
-        state.waiting.push((name, go_on));
-        drop(state);
-        ring(office);
-        let _ = waits.recv();
-    }
-    result
-}
-
-pub fn port(office: &Shared) -> Mail {
-    let [act, attach, file, start] = [0; 4].map(|_| office.clone());
-    Mail {
-        act: Arc::new(move |action| work(&act, action.clone(), |it| it.answer(action))),
-        attach: Arc::new(move |draft, file| {
-            let action = MailAction::AttachFile { draft, path: file.name.clone() };
-            work(&attach, action, |office| {
-                let kept = office.drafts.iter_mut().find(|it| it.id == draft).unwrap();
-                kept.files.push(DraftFile { name: file.name, size: file.bytes.len() as u64 });
-                Ok(MailAnswer::Draft { draft: kept.clone() })
-            })
-        }),
-        file: Arc::new(move |letter, number| {
-            work(&file, MailAction::KeepFile { letter, file: number }, |office| {
-                let name = office.letter(letter).files[number].name.clone();
-                Ok(MailFile { name, bytes: b"bytes".to_vec() })
-            })
-        }),
-        start: Arc::new(move |tell| lock(&start).tell = Some(tell)),
     }
 }

@@ -1,19 +1,19 @@
 //! A letter as its sender designed it: a web page without anything that could run or tell somebody that it
 //! was read, for a browser that draws it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use base64::prelude::{BASE64_STANDARD, Engine};
-use mail_parser::{Message, MessagePart, PartKind};
+use mail_parser::{Message, PartKind};
 use os_core::mail::OriginalLink;
 use os_core::picture::Picture;
 use os_core::{OsError, tr};
 
+use super::body;
 use super::dom::Dom;
 use super::escape::escape;
 use super::page::{Written, write};
-use super::{body, links};
 use crate::browser;
 
 /// What the browser itself keeps to, in case something gets through.
@@ -29,14 +29,15 @@ pub struct OriginalPage {
     pub links: Vec<OriginalLink>,
 }
 
-/// `None` when the letter is only text. Without `pictures` the page loads nothing from the network.
-pub fn original_page(raw: &[u8], pictures: bool) -> Option<OriginalPage> {
+/// `None` when the letter is only text. `outside` are its pictures from the network, as `data:` addresses
+/// by their real ones. The page itself loads nothing.
+pub fn original_page(raw: &[u8], outside: HashMap<String, String>) -> Option<OriginalPage> {
     let message = body::parse(raw)?;
     let parts = body::pages(&message)?;
-    let known = inner_pictures(&message);
+    let mut known = outside;
+    known.extend(inner_pictures(&message));
     let mut html = String::from("<!doctype html><html><head><meta charset=\"utf-8\">");
-    let outside = if pictures { " https: http:" } else { "" };
-    html += &format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{RULES}{outside}\">");
+    html += &format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{RULES}\">");
     html += "<meta name=\"referrer\" content=\"no-referrer\">";
     html += "<style>body { margin: 8px; background: #fff; color: #000; overflow-wrap: anywhere }";
     html += " .salmos-text { white-space: pre-wrap }</style></head><body>";
@@ -44,7 +45,7 @@ pub fn original_page(raw: &[u8], pictures: bool) -> Option<OriginalPage> {
     for part in parts {
         let text = part.text().unwrap_or_default();
         if matches!(part.kind(), PartKind::Html) {
-            let written = write(&Dom::read(&text), &known, pictures);
+            let written = write(&Dom::read(&text), &known);
             html += &written.html;
             links.extend(written.links);
         } else {
@@ -57,11 +58,20 @@ pub fn original_page(raw: &[u8], pictures: bool) -> Option<OriginalPage> {
     Some(OriginalPage { html, links })
 }
 
+/// The addresses of all pictures in the network that a letter can show.
+pub fn outside_pictures(raw: &[u8]) -> HashSet<String> {
+    let Some(message) = body::parse(raw) else { return HashSet::new() };
+    let pages = body::pages(&message).unwrap_or_default();
+    let pages = pages.iter().filter(|it| matches!(it.kind(), PartKind::Html));
+    let doms: Vec<Dom> = pages.map(|it| Dom::read(&it.text().unwrap_or_default())).collect();
+    look_at(&doms).outside
+}
+
 /// What the page of a letter needs, without its pictures.
 pub fn look_at(parts: &[Dom]) -> Written {
     let mut all = Written::default();
     for dom in parts {
-        let written = write(dom, &HashMap::new(), false);
+        let written = write(dom, &HashMap::new());
         all.outside.extend(written.outside);
         all.shown.extend(written.shown);
     }
@@ -74,71 +84,33 @@ fn inner_pictures(message: &Message) -> HashMap<String, String> {
     for part in message.root().parts() {
         let names = [part.content_id(), part.content_location()].into_iter().flatten();
         let names: Vec<&str> = names.collect();
-        if let Some(kind) = names.first().and_then(|_| picture_kind(&part)) {
-            let data = format!("data:{kind};base64,{}", BASE64_STANDARD.encode(part.decoded()));
+        if names.is_empty() || part.is_multipart() || part.is_message() {
+            continue;
+        }
+        if let Some(data) = picture_data(&part.decoded()) {
             pictures.extend(names.iter().map(|it| (it.to_string(), data.clone())));
         }
     }
     pictures
 }
 
-/// What kind of picture it is, whatever the letter says. Many of them say nothing.
-fn picture_kind(part: &MessagePart) -> Option<&'static str> {
-    if part.is_multipart() || part.is_message() {
-        return None;
-    }
-    Some(match part.decoded().as_ref() {
+/// A picture as a `data:` address. `None` for anything else, whatever the letter or a website says about
+/// it. Many of them say nothing.
+pub fn picture_data(bytes: &[u8]) -> Option<String> {
+    let kind = match bytes {
         [0x89, b'P', b'N', b'G', ..] => "image/png",
         [0xff, 0xd8, 0xff, ..] => "image/jpeg",
         [b'G', b'I', b'F', b'8', ..] => "image/gif",
         [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "image/webp",
         [b'B', b'M', ..] => "image/bmp",
         _ => return None,
-    })
+    };
+    Some(format!("data:{kind};base64,{}", BASE64_STANDARD.encode(bytes)))
 }
 
-/// Draws a page, `width` pixels wide, with the browser of this computer.
-pub fn draw(
-    program: Option<&Path>,
-    page: &OriginalPage,
-    width: u32,
-    pictures: bool,
-) -> Result<Picture, OsError> {
-    let may_load = |url: &str| pictures && is_public(url);
-    draw_with(program, page, width, if pictures { Some(&may_load) } else { None })
-}
-
-pub(super) fn draw_with(
-    program: Option<&Path>,
-    page: &OriginalPage,
-    width: u32,
-    may_load: Option<&dyn Fn(&str) -> bool>,
-) -> Result<Picture, OsError> {
+/// Draws a page, `width` pixels wide, with the browser of this computer, which has no network for that.
+pub fn draw(program: Option<&Path>, page: &OriginalPage, width: u32) -> Result<Picture, OsError> {
     let size = (width.clamp(200, 2000), TALLEST);
-    let drawn = browser::draw(program, &page.html, size, may_load)?;
+    let drawn = browser::draw(program, &page.html, size, None)?;
     drawn.ok_or_else(|| OsError::Web(tr("The browser needs Chromium or Chrome").into()))
-}
-
-/// A picture in the network of the person's home is a trick to reach the devices there.
-fn is_public(url: &str) -> bool {
-    let Ok(url) = url::Url::parse(url) else { return false };
-    if links::allowed(url.as_str()).is_none() {
-        return false;
-    }
-    match url.host() {
-        Some(url::Host::Domain(name)) => {
-            let name = name.trim_end_matches('.').to_lowercase();
-            name.contains('.')
-                && ![".localhost", ".local", ".internal", ".lan", ".home.arpa"]
-                    .iter()
-                    .any(|it| name.ends_with(it))
-        }
-        Some(url::Host::Ipv4(it)) => {
-            let is_shared = it.octets()[0] == 100 && it.octets()[1] & 0xc0 == 64;
-            !(it.is_private() || it.is_loopback() || it.is_link_local() || it.is_unspecified())
-                && !(it.is_broadcast() || it.is_multicast() || it.octets()[0] == 0 || is_shared)
-        }
-        // Nobody has pictures there.
-        Some(url::Host::Ipv6(_)) | None => false,
-    }
 }

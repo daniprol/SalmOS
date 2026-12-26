@@ -1,6 +1,6 @@
 //! What the OS needs from outside, and how it starts with it.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use os_core::language::spoken;
@@ -120,6 +120,7 @@ impl Runtime {
             windows: Windows::default(),
             history,
             events: VecDeque::new(),
+            timer_words: BTreeMap::new(),
             queue: VecDeque::new(),
             depth: 0,
             jobs: Jobs::default(),

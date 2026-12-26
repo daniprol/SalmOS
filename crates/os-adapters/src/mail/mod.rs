@@ -6,7 +6,7 @@
 //! - `sync`: the threads of an account, and `office` what they share.
 //! - `outbox`: sends letters when their time has come.
 //! - `find`: the servers for an address. `sign_in`: Microsoft. `advice`: when a password is refused.
-//! - `compose`, `open`, `unsubscribe`: what the person does with letters.
+//! - `compose`, `open`, `unsubscribe`: what the person does with letters. `pictures`: those on websites.
 //! - [`letters`]: what is in a letter, and how a new one is made. Knows no network and no database.
 
 mod advice;
@@ -20,6 +20,7 @@ mod line;
 mod office;
 mod open;
 mod outbox;
+mod pictures;
 mod secret;
 mod sign_in;
 mod smtp;
@@ -33,9 +34,11 @@ mod unsubscribe;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use os_core::mail::{
-    AccountStatus, HintAction, MailAccount, MailAnswer, MailChange, MailNews, MailQuery, MailSignIn,
+    AccountStatus, HintAction, MailAccount, MailAnswer, MailChange, MailNews, MailPlace, MailQuery,
+    MailSignIn,
 };
 use os_core::{Mail, MailAction, OsError, tr};
 use rusqlite::params;
@@ -83,12 +86,15 @@ fn connect_with(
     })
 }
 
+/// How long the end of SalmOS waits for letters that leave right then.
+const LAST_PATIENCE: Duration = Duration::from_secs(8);
+
 /// Ends the threads when nobody has the mail anymore. They have only the engine, not this.
 struct Handle(Arc<Engine>);
 
 impl Drop for Handle {
     fn drop(&mut self) {
-        self.0.stop();
+        self.0.stop(LAST_PATIENCE);
     }
 }
 
@@ -135,7 +141,9 @@ impl Engine {
                 let people = self.store.read(|db| people::find(db, &words))?;
                 Ok(MailAnswer::People { words, people })
             }
-            MailAction::Change { threads, change, .. } => self.change(&threads, &change),
+            MailAction::Change { threads, change, place, .. } => {
+                self.change(&threads, &change, place)
+            }
             MailAction::Undo { change } => {
                 let now_ms = self.now_ms();
                 let threads = self.store.write(|db| undo::undo(db, change, now_ms))?;
@@ -148,7 +156,7 @@ impl Engine {
             MailAction::OpenDraft { draft } => self.open_draft(draft),
             MailAction::KeepDraft { draft } => self.keep_draft(&draft),
             MailAction::DropDraft { draft } => {
-                self.store.write(|db| drafts::drop(db, draft))?;
+                self.write_drafts(|db| drafts::drop(db, draft))?;
                 Ok(MailAnswer::Done)
             }
             MailAction::DetachFile { draft, file } => self.detach(draft, file),
@@ -166,14 +174,14 @@ impl Engine {
     }
 
     fn accounts(&self) -> Result<MailAnswer, OsError> {
-        let accounts = self.store.read(|db| {
+        let (accounts, not_sent) = self.store.read(|db| {
             let accounts = accounts::all(db)?.into_iter().map(|account| {
                 let folders = accounts::folders_to_show(db, &account.id)?;
                 Ok(AccountStatus { state: self.state(&account.id), account, folders })
             });
-            accounts.collect::<Result<Vec<_>, OsError>>()
+            Ok((accounts.collect::<Result<Vec<_>, OsError>>()?, drafts::count_not_sent(db)?))
         })?;
-        Ok(MailAnswer::Accounts { accounts, not_sent: 0 })
+        Ok(MailAnswer::Accounts { accounts, not_sent })
     }
 
     fn add_account(self: &Arc<Self>, account: MailAccount) -> Result<MailAnswer, OsError> {
@@ -245,9 +253,14 @@ impl Engine {
         Ok(MailAnswer::Rows { query, first, total, rows })
     }
 
-    fn change(&self, threads: &[i64], change: &MailChange) -> Result<MailAnswer, OsError> {
+    fn change(
+        &self,
+        threads: &[i64],
+        change: &MailChange,
+        place: Option<MailPlace>,
+    ) -> Result<MailAnswer, OsError> {
         let now_ms = self.now_ms();
-        let undo = self.store.write(|db| changes::change(db, threads, change, now_ms))?;
+        let undo = self.store.write(|db| changes::change(db, threads, change, place, now_ms))?;
         self.tell_change();
         Ok(MailAnswer::Changed { undo, threads: threads.to_vec() })
     }

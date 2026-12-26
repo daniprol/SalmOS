@@ -1,6 +1,6 @@
 //! What the person does with conversations. It counts here at once, and becomes tasks for the server.
 
-use os_core::mail::{FolderRole, MailChange};
+use os_core::mail::{FolderRole, MailChange, MailPlace};
 use os_core::{OsError, tr};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
@@ -13,8 +13,10 @@ use super::{integer, row, rows, run};
 use crate::mail::imap::flag;
 
 mod folders;
+mod scope;
 
-pub use folders::made_here;
+pub use folders::{folder_for, made_here};
+use scope::Scope;
 
 /// One thing that a change did, for [`super::undo`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -66,11 +68,13 @@ struct Work<'a> {
     steps: Vec<Step>,
 }
 
-/// Changes conversations. Returns the id to undo it, if there is something to undo.
+/// Changes conversations, or their letters in `place`, see [`scope`]. Returns the id to undo it, if there
+/// is something to undo.
 pub fn change(
     db: &Connection,
     threads: &[i64],
     change: &MailChange,
+    place: Option<MailPlace>,
     now_ms: u64,
 ) -> Result<Option<i64>, OsError> {
     let sql = "INSERT INTO changes (at_ms, steps) VALUES (?1, '[]')";
@@ -85,7 +89,7 @@ pub fn change(
         };
         let has_labels = accounts::has_labels(db, &account)?;
         let mut work = Work { db, account, has_labels, change: id, now_ms, steps };
-        work.carry_out(thread, change)?;
+        work.carry_out(thread, change, place)?;
         steps = work.steps;
         shelves::refresh(db, thread)?;
     }
@@ -99,7 +103,12 @@ pub fn change(
 }
 
 impl Work<'_> {
-    fn carry_out(&mut self, thread: i64, change: &MailChange) -> Result<(), OsError> {
+    fn carry_out(
+        &mut self,
+        thread: i64,
+        change: &MailChange,
+        place: Option<MailPlace>,
+    ) -> Result<(), OsError> {
         let mut items = rows(
             self.db,
             "SELECT id, is_own, unread, starred FROM letters WHERE thread = ?1 ORDER BY at_ms, id",
@@ -113,6 +122,7 @@ impl Work<'_> {
             item.spots = spots(self.db, item.letter)?;
         }
         items.retain(|item| !item.spots.is_empty());
+        let scope = Scope::of(&mut items, place, self.has_labels);
         match change {
             MailChange::Read(true) => items
                 .iter()
@@ -134,33 +144,34 @@ impl Work<'_> {
                 self.snooze(thread, None)?;
                 let role = if self.has_labels { FolderRole::All } else { FolderRole::Archive };
                 let archive = self.folder(role)?;
-                self.move_all(&items, bit::INBOX, &archive)
+                let has_labels = self.has_labels;
+                self.move_all(&items, &|spot| scope.goes_to_archive(spot, has_labels), &archive)
             }
             MailChange::Inbox => {
                 self.snooze(thread, None)?;
-                self.put_in_inbox(&items)
+                self.put_in_inbox(&items, &scope)
             }
             MailChange::Spam => {
                 self.snooze(thread, None)?;
-                self.put_in_spam(&items)
+                self.put_in_spam(&items, &scope)
             }
             MailChange::Trash => {
                 self.snooze(thread, None)?;
                 let trash = self.folder(FolderRole::Trash)?;
-                self.move_all(&items, !bit::TRASH, &trash)
+                self.move_all(&items, &|spot| scope.shows(spot, !bit::TRASH), &trash)
             }
             MailChange::Move(folder) => {
                 self.snooze(thread, None)?;
-                self.put_in_folder(&items, *folder)
+                self.put_in_folder(&items, &scope, *folder)
             }
             MailChange::Snooze(until) => {
                 let in_inbox = |it: &Item| it.spots.iter().any(|spot| spot.bit == bit::INBOX);
                 if !items.iter().any(in_inbox) {
-                    self.put_in_inbox(&items)?;
+                    self.put_in_inbox(&items, &scope)?;
                 }
                 self.snooze(thread, Some(integer(*until)))
             }
-            MailChange::Delete => self.delete(&items),
+            MailChange::Delete => self.delete(&items, &scope),
         }
     }
 
@@ -191,10 +202,15 @@ impl Work<'_> {
         Ok(())
     }
 
-    /// Moves the letters of these kinds of folders to another folder.
-    fn move_all(&mut self, items: &[Item], from: i64, to: &Folder) -> Result<(), OsError> {
+    /// Moves the letters from these spots to another folder.
+    fn move_all(
+        &mut self,
+        items: &[Item],
+        is_from: &dyn Fn(&Spot) -> bool,
+        to: &Folder,
+    ) -> Result<(), OsError> {
         for item in items {
-            let spots = item.spots.iter().filter(|spot| spot.bit & from != 0);
+            let spots = item.spots.iter().filter(|spot| is_from(spot));
             // With labels, all others go with the first one, and are not there anymore.
             let most = if self.has_labels { 1 } else { usize::MAX };
             spots.take(most).try_for_each(|spot| self.move_letter(item, spot, to))?;
@@ -246,10 +262,10 @@ impl Work<'_> {
     }
 
     /// For ever, and only out of the trash and the spam.
-    fn delete(&mut self, items: &[Item]) -> Result<(), OsError> {
+    fn delete(&mut self, items: &[Item], scope: &Scope) -> Result<(), OsError> {
         let mut count = 0;
         for item in items {
-            for spot in item.spots.iter().filter(|it| it.bit & (bit::TRASH | bit::SPAM) != 0) {
+            for spot in item.spots.iter().filter(|it| scope.shows(it, bit::TRASH | bit::SPAM)) {
                 remove_place(self.db, item.letter, spot.folder)?;
                 let task = Task::new(item.letter, Kind::Delete, spot.folder, spot.uid);
                 tasks::add(self.db, &self.account, None, &task)?;

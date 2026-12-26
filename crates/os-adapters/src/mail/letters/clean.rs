@@ -22,8 +22,29 @@ fn is_joiner(letter: char) -> bool {
     matches!(letter, '\u{200c}' | '\u{200d}')
 }
 
+/// Marks that turn the direction. Arabic and Hebrew letters need them in their text, but in a name they
+/// can make it look like another one.
+pub fn is_turn(letter: char) -> bool {
+    matches!(letter,
+        '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// They choose one of the forms of the letter before them, in Chinese, Japanese and Mongolian.
+fn is_selector(letter: char) -> bool {
+    matches!(letter, '\u{180b}'..='\u{180d}' | '\u{180f}' | '\u{e0100}'..='\u{e01ef}')
+}
+
 /// The text without hidden letters. Its spaces and lines stay.
 pub fn clean(text: &str) -> String {
+    without_hidden(text, false)
+}
+
+/// The same for the text of a letter, in which the marks for the direction stay.
+pub fn clean_text(text: &str) -> String {
+    without_hidden(text, true)
+}
+
+fn without_hidden(text: &str, keeps_turns: bool) -> String {
     let mut cleaned = String::with_capacity(text.len());
     let mut letters = text.chars().peekable();
     while let Some(letter) = letters.next() {
@@ -41,6 +62,14 @@ pub fn clean(text: &str) -> String {
                     && letters.peek().copied().is_some_and(joins)
                 {
                     cleaned.push(joiner);
+                }
+            }
+            turn if keeps_turns && is_turn(turn) => cleaned.push(turn),
+            selector if is_selector(selector) => {
+                if cleaned.chars().next_back().is_some_and(char::is_alphabetic)
+                    && !cleaned.ends_with(|it: char| it.is_ascii())
+                {
+                    cleaned.push(selector);
                 }
             }
             letter if is_hidden(letter) => {}
@@ -66,7 +95,9 @@ pub fn clean_line(text: &str) -> String {
 /// An address for mail, or the id of a letter: without spaces and without the marks around it.
 pub fn clean_address(text: &str) -> String {
     let is_part = |it: &char| {
-        !it.is_whitespace() && !is_hidden(*it) && !matches!(it, '<' | '>' | '"' | ',' | ';')
+        !it.is_whitespace()
+            && !is_hidden(*it)
+            && !matches!(it, '<' | '>' | '"' | ',' | ';' | '\u{fe00}'..='\u{fe0f}')
     };
     text.chars().filter(is_part).collect()
 }

@@ -5,7 +5,7 @@ use os_core::{ButtonKind, Command, IconName, MailAction, Message, TextStyle, UiN
 
 use super::letter::{Shown, view_parts};
 use super::list::{name_of, subject};
-use super::model::{Model, Notice, Open, Original, Page, mail};
+use super::model::{Model, Next, Notice, Open, Original, Page, mail};
 use crate::apps::file_icon;
 use crate::apps::widgets::{dim, note, row, scroll, shorten, spaced, text};
 
@@ -126,9 +126,9 @@ impl Model {
     /// The messages of the reader. `None` for all others.
     pub fn use_reader(&mut self, msg: &Message) -> Option<Vec<Command>> {
         match msg.msg_type.as_str() {
-            "reply" => return Some(self.answer(false)),
-            "reply_all" => return Some(self.answer(true)),
-            "forward" => return Some(self.forward()),
+            "reply" => return Some(self.begin(Next::Reply)),
+            "reply_all" => return Some(self.begin(Next::ReplyAll)),
+            "forward" => return Some(self.begin(Next::Forward)),
             "close" => {
                 if matches!(self.page, Page::Letters | Page::Write(_)) {
                     self.open = None;

@@ -2,7 +2,7 @@
 
 use os_core::mail::LetterPart;
 
-use super::clean;
+use super::clean::{clean_text, is_turn};
 use super::flow::{code, words};
 
 /// How long the lines are that a program broke, and not the person.
@@ -27,13 +27,15 @@ struct Line {
 }
 
 pub fn parts(text: &str, wrap: Wrap) -> Vec<LetterPart> {
-    let text = clean::clean(text);
+    let text = clean_text(text);
     let lines: Vec<Line> = join_flowed(text.split('\n').map(|it| read_line(it, wrap)), wrap);
     quoted(&lines, 0)
 }
 
 fn read_line(line: &str, wrap: Wrap) -> Line {
-    let (mut quotes, mut rest) = (0, line);
+    // Marks for the direction can be in front of everything.
+    let inner = line.trim_start_matches(is_turn);
+    let (mut quotes, mut rest) = (0, if inner.starts_with('>') { inner } else { line });
     while let Some(after) = rest.strip_prefix('>') {
         quotes += 1;
         // Some programs write `> > `.
@@ -44,6 +46,9 @@ fn read_line(line: &str, wrap: Wrap) -> Line {
     }
     if quotes > 0 || wrap != Wrap::Fixed {
         rest = rest.strip_prefix(' ').unwrap_or(rest);
+    }
+    if rest.trim_matches(is_turn).is_empty() {
+        rest = "";
     }
     let goes_on = wrap != Wrap::Fixed && rest.ends_with(' ') && rest != "-- ";
     Line { quotes: quotes.min(DEEPEST_QUOTE), text: rest.into(), goes_on }
@@ -113,7 +118,7 @@ fn paragraphs(lines: &[&str], parts: &mut Vec<LetterPart>) {
 
 /// `--` before a name, or a line that somebody drew.
 fn is_rule(line: &str) -> bool {
-    let line = line.trim();
+    let line = line.trim_matches(|it: char| it.is_whitespace() || is_turn(it));
     let first = line.chars().next().filter(|it| matches!(it, '-' | '_' | '=' | '*' | '─' | '—'));
     let count = line.chars().count();
     first.is_some_and(|first| line.chars().all(|it| it == first))
@@ -171,6 +176,7 @@ fn is_broken(line: &str, next: &str) -> bool {
 fn mark(line: &str) -> Option<(usize, &str, &str)> {
     let text = line.trim_start();
     let depth = (line.len() - text.len()) / 2;
+    let text = text.trim_start_matches(is_turn);
     let depth = depth.min(5);
     let (first, rest) = text.split_once(' ')?;
     let rest = rest.trim();

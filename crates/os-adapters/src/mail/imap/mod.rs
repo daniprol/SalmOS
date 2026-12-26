@@ -13,7 +13,7 @@ pub mod names;
 pub mod parse;
 
 pub use folders::Listed;
-pub use letters::{Fetched, flag};
+pub use letters::{Fetched, Moved, flag};
 
 use os_core::{tr, tr_with};
 use parse::{Kind, Response, Value, literal_after, read_response};
@@ -30,8 +30,8 @@ pub struct Imap {
     count: u64,
     /// What the server can do, such as `IDLE`, in capital letters.
     abilities: Vec<String>,
-    /// The folder that is open.
-    open: Option<String>,
+    /// The folder that is open, and the number for the count of its UIDs.
+    open: Option<(String, u32)>,
 }
 
 /// A part of a command. Text of people can have anything in it, so it goes as bytes with their number.

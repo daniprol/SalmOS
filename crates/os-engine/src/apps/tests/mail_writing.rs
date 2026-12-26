@@ -32,11 +32,6 @@ impl Post {
         self.write("subject", "Boat");
         self.write("body", body);
     }
-
-    /// The bodies of all drafts that the engine has.
-    fn drafts(&self) -> Vec<String> {
-        self.office().drafts.iter().map(|draft| draft.body.clone()).collect()
-    }
 }
 
 #[test]
@@ -155,6 +150,21 @@ fn what_could_be_forgotten_is_asked_once() {
     assert_eq!(sent(post.asked()), []);
     post.click("send");
     assert_eq!(sent(post.asked()).len(), 1);
+}
+
+#[test]
+fn send_anyway_remembers_the_time() {
+    let mut post = post();
+    post.click("write");
+    post.write("to", "ana@example.org");
+    post.write("body", "Hello Ana");
+    post.choose("send_later", "Tomorrow, 08:00");
+    post.sees("It has no subject.");
+    post.asked();
+    post.click("send");
+    let at_ms = sent(post.asked())[0].1;
+    assert!(at_ms > post.desk.now.get() + 60_000, "not in a few seconds");
+    post.sees("It leaves: ");
 }
 
 #[test]

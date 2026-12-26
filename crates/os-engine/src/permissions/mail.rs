@@ -4,8 +4,9 @@
 //!   something. An agent makes a draft, and the person reads and sends it.
 //! - What changes something in the mailbox asks, unless the person did it in the original app. So does a
 //!   file on its way in or out.
-//! - Reading and searching are free, because all of it stays on this computer. But whoever has read mail
-//!   has read something that is not from the person, see [`crate::origin`].
+//! - Reading and searching are free. What an agent reads goes to the company of its model, as with every
+//!   window: it reads mail because the person asked it to. But whoever has read mail has read something
+//!   that is not from the person, see [`crate::origin`].
 
 use os_core::{Actor, MailAction};
 

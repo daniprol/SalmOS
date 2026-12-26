@@ -5,29 +5,35 @@
 //! Nothing that somebody wrote goes into the history or the event log: the window begins empty at each
 //! start and gets everything again.
 //!
-//! - `model`, `times`: what the window knows.
-//! - `answers`: what comes from the engine.
+//! - `model`, `loads`, `times`, `calendar`: what the window knows.
+//! - `answers`, `problems`: what comes from the engine.
 //! - `folders`, `list`, `changes`, `offers`, `keys`: finding conversations, and putting them in order.
 //! - `reader`, `letter`, `invite`, `links`: reading.
-//! - `writing`, `sending`, `people`, `editor`: writing.
+//! - `writing`, `saving`, `files`, `sending`, `people`, `editor`: writing.
 //! - `setup`, `setup_page`, `accounts`: connecting accounts.
-//! - `agent`: what the agent sees and can do.
+//! - `agent`, `guests`: what others than the person see and can do.
 
 mod accounts;
 mod agent;
 mod answers;
+mod calendar;
 mod changes;
 mod editor;
+mod files;
 mod folders;
+mod guests;
 mod invite;
 mod keys;
 mod letter;
 mod links;
 mod list;
+mod loads;
 mod model;
 mod offers;
 mod people;
+mod problems;
 mod reader;
+mod saving;
 mod sending;
 mod setup;
 mod setup_page;
@@ -61,20 +67,25 @@ impl App for Mail {
         self.model.for_agent()
     }
 
-    /// `opened` and `news` come from the OS. What the widgets send is only for the person, so it isn't here.
+    /// `opened`, `closing` and `news` come from the OS. What the widgets send is only for the person, so it isn't here.
     fn available_messages(&self) -> Vec<String> {
-        ["opened", "news"].iter().chain(&agent::FOR_AGENTS).map(ToString::to_string).collect()
+        ["opened", "closing", "news"]
+            .iter()
+            .chain(&agent::FOR_AGENTS)
+            .map(ToString::to_string)
+            .collect()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         match &msg.actor {
             Actor::System => self.model.take_from_os(&msg),
             Actor::Agent(_) => self.model.take_from_agent(&msg),
+            _ if msg.msg_type == "closing" => self.model.put_away(),
             Actor::Human => self.model.take_from_person(&msg),
             Actor::Remote(_) if self.model.is_for_owner() => vec![Command::ReportError {
                 error: tr("Only the person at this computer can do that").into(),
             }],
-            Actor::Remote(_) => self.model.take_from_person(&msg),
+            Actor::Remote(_) => self.model.take_from_guest(&msg),
         }
     }
 
@@ -114,6 +125,10 @@ impl App for Mail {
         self.model.keeps()
     }
 
+    fn is_saving(&self) -> bool {
+        self.model.is_saving()
+    }
+
     fn remembers(&self) -> Vec<String> {
         vec!["searches".into(), "shows_folders".into()]
     }
@@ -130,6 +145,11 @@ impl App for Mail {
         if let Some(setup) = &system.agent_setup {
             model.keys_go_to.clone_from(&setup.keys_go_to);
         }
+        // There is one window of this app at most, but its id can have a number.
+        let title = self.title();
+        let mut windows = system.windows.iter();
+        self.model.is_minimized = windows.any(|it| it.title == title && it.minimized);
+        let model = &mut self.model;
         if let Some(event) = system.events.last() {
             model.times.set_now(event.at_ms);
         }
@@ -151,7 +171,9 @@ impl Model {
                 Vec::new()
             }
             "effect_failed" => {
-                self.forget_question(msg);
+                if msg.text("cmd") == Some("mail") {
+                    self.opens_file = None;
+                }
                 Vec::new()
             }
             _ => Vec::new(),
@@ -163,7 +185,7 @@ impl Model {
             "place" => return self.pick_place(msg),
             "search" => return self.search(msg),
             "search_end" => return self.end_search(),
-            "keep_search" => self.keep_search(),
+            "keep_search" => return self.keep_search(),
             "drop_search" => return self.drop_search(),
             "letters" => return self.use_list(msg),
             "write" => return self.write_new(""),

@@ -43,6 +43,7 @@ CREATE TABLE letters (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     account      TEXT NOT NULL REFERENCES accounts (id),
     key          TEXT NOT NULL,            -- Message-ID, or a hash when there is none
+    mark         TEXT NOT NULL,            -- a hash of From, Date and Subject, see `letters/keys.rs`
     thread       INTEGER NOT NULL,
     at_ms        INTEGER NOT NULL,
     from_name    TEXT NOT NULL,
@@ -131,6 +132,7 @@ CREATE TABLE drafts (
     at_ms      INTEGER NOT NULL DEFAULT 0, -- when it should leave
     next_ms    INTEGER NOT NULL DEFAULT 0, -- when it is tried next
     tries      INTEGER NOT NULL DEFAULT 0,
+    turn       INTEGER NOT NULL DEFAULT 0, -- goes up whenever it is put into the outbox
     receivers  TEXT NOT NULL DEFAULT '',
     raw        BLOB
 );

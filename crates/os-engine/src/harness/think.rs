@@ -9,7 +9,7 @@ use os_core::{
 };
 
 use super::AgentPrompt;
-use super::calls::SKIPPED;
+use super::calls::{REASON_NOT_KEPT, SKIPPED};
 use super::task::Wait;
 use crate::builds::build_of;
 use crate::builds::look::shorten_steps;
@@ -143,6 +143,14 @@ impl Runtime {
             Err(error) => self.end_task(id, Some(error.to_string())),
             Ok(calls) if calls.is_empty() => {
                 let mut failure = failure_of(&task.history);
+                // The last call that ran, which is the one that failed.
+                let last = task.history.iter().rfind(|(_, result)| result.output != SKIPPED);
+                let last = last.cloned();
+                if failure.is_some()
+                    && last.is_some_and(|(call, result)| self.has_private_reason(&call, &result))
+                {
+                    failure = Some(tr(REASON_NOT_KEPT).into());
+                }
                 let run = self.harness.run(id);
                 if failure.is_some() && run.is_some_and(|it| build_of(&it.conversation).is_some()) {
                     // The person sees what is wrong with the app. The other words are for the agent.

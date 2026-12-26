@@ -3,9 +3,6 @@
 
 use std::collections::BTreeSet;
 
-use aws_lc_rs::digest::{SHA256, digest};
-use base64::Engine;
-use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use os_core::OsError;
 use os_core::mail::{MailHint, Person, Reply};
 use rusqlite::{Connection, params};
@@ -15,6 +12,10 @@ use super::threads::{Newcomer, thread_for, topic};
 use super::{integer, people, raws, row, rows, run, word};
 use crate::mail::imap::flag;
 use crate::mail::letters::read::ReadLetter;
+
+mod keys;
+
+pub use keys::{follow_new_id, identity, key_of, mark_of};
 
 /// Clocks are not exact. A letter from further in the future wants to be on top for ever.
 const MOST_AHEAD_MS: u64 = 10 * 60 * 1000;
@@ -49,15 +50,6 @@ pub struct Added {
     pub is_new: bool,
 }
 
-/// The id of a letter, or a hash of its head when it has none.
-pub fn key_of(read: &ReadLetter, bytes: &[u8]) -> String {
-    if !read.message_id.is_empty() {
-        return read.message_id.clone();
-    }
-    let end = bytes.windows(4).position(|end| end == b"\r\n\r\n").unwrap_or(bytes.len());
-    format!("hash:{}", BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, &bytes[..end])))
-}
-
 /// Keeps a letter, and where it is. The conversation needs a `shelves::refresh` afterwards.
 pub fn add(
     db: &Connection,
@@ -66,34 +58,35 @@ pub fn add(
     read: &ReadLetter,
     now_ms: u64,
 ) -> Result<Added, OsError> {
-    let key = key_of(read, new.bytes);
-    if let Some((letter, thread)) = find(db, new.account, &key)? {
+    let (key, known) = key_of(db, new.account, read, new.bytes)?;
+    if let Some((letter, thread)) = known {
         place(db, letter, new, now_ms)?;
         return Ok(Added { letter, thread, is_new: false });
     }
     let head = &read.letter;
     let at_ms = time_of(head.at_ms, new.at_ms, now_ms);
     let receivers = head.to.iter().chain(&head.cc).map(|person| person.address.as_str()).collect();
-    let thread = thread_for(
-        db,
-        &Newcomer {
-            account: new.account,
-            key: &key,
-            references: &read.references,
-            subject: &head.subject,
-            at_ms,
-            from: &head.from.address,
-            receivers,
-        },
-    )?;
+    let newcomer = Newcomer {
+        account: new.account,
+        key: &key,
+        references: &read.references,
+        subject: &head.subject,
+        at_ms,
+        from: &head.from.address,
+        receivers,
+    };
+    let thread = match keys::thread_of_copy(db, new.account, read)? {
+        Some(thread) => thread,
+        None => thread_for(db, &newcomer)?,
+    };
     let is_own = own.contains(&head.from.address.to_lowercase());
     let receivers = Receivers { to: head.to.clone(), cc: head.cc.clone() };
     let has = |flag: u8| new.flags & flag != 0;
     run(
         db,
         "INSERT INTO letters (account, key, thread, at_ms, from_name, from_address, receivers,
-            subject, topic, size, is_own, is_bulk, unread, starred, answered)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+            subject, topic, size, is_own, is_bulk, unread, starred, answered, mark)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         params![
             new.account,
             key,
@@ -109,7 +102,8 @@ pub fn add(
             read.is_bulk,
             !has(flag::READ),
             has(flag::STAR),
-            has(flag::ANSWERED)
+            has(flag::ANSWERED),
+            mark_of(read)
         ],
     )?;
     let letter = db.last_insert_rowid();
@@ -212,36 +206,6 @@ fn index(db: &Connection, letter: i64, read: &ReadLetter) -> Result<(), OsError>
         ],
     )
     .map(|_| ())
-}
-
-pub fn find(db: &Connection, account: &str, key: &str) -> Result<Option<(i64, i64)>, OsError> {
-    let sql = "SELECT id, thread FROM letters WHERE account = ?1 AND key = ?2";
-    row(db, sql, [account, key], |row| Ok((row.get(0)?, row.get(1)?)))
-}
-
-/// Outlook gives letters a new id when it sends them. Finds the one here that is the same, and lets it
-/// have both ids.
-pub fn follow_new_id(
-    db: &Connection,
-    account: &str,
-    folder: i64,
-    key: &str,
-    read: &ReadLetter,
-) -> Result<(), OsError> {
-    if find(db, account, key)?.is_some() {
-        return Ok(());
-    }
-    let same = row(
-        db,
-        "SELECT l.id, l.thread FROM places p JOIN letters l ON l.id = p.letter
-         WHERE p.folder = ?1 AND p.uid IS NULL AND l.is_own = 1 AND l.subject = ?2
-            AND ABS(l.at_ms - ?3) < ?4 LIMIT 1",
-        params![folder, read.letter.subject, integer(read.letter.at_ms), integer(MOST_AHEAD_MS)],
-        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
-    )?;
-    let Some((letter, thread)) = same else { return Ok(()) };
-    run(db, "UPDATE letters SET key = ?2 WHERE id = ?1", params![letter, key])?;
-    super::threads::remember_id(db, account, key, thread)
 }
 
 pub fn thread_of(db: &Connection, letter: i64) -> Result<Option<i64>, OsError> {

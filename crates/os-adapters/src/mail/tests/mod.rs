@@ -3,8 +3,12 @@
 
 mod changing;
 mod imap_server;
+mod imap_session;
 mod imap_words;
 mod lists;
+mod numbers;
+mod outbox;
+mod places;
 mod sending;
 mod signing_in;
 mod smtp_server;
@@ -171,12 +175,13 @@ impl Desk {
 
     /// Changes one conversation and returns the number to undo it.
     fn change(&self, thread: i64, change: MailChange) -> Option<i64> {
-        match self.act(MailAction::Change {
-            threads: vec![thread],
-            change,
-            place: None,
-            names: vec![],
-        }) {
+        self.change_in(None, thread, change)
+    }
+
+    /// The same for a conversation in the list of `place`.
+    fn change_in(&self, place: Option<MailPlace>, thread: i64, change: MailChange) -> Option<i64> {
+        let (threads, names) = (vec![thread], vec![]);
+        match self.act(MailAction::Change { threads, change, place, names }) {
             MailAnswer::Changed { undo, .. } => undo,
             other => panic!("{other:?}"),
         }

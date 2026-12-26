@@ -137,3 +137,78 @@ fn throwing_drafts_away_asks_first() {
     assert_eq!(post.did(), [MailAction::DropDraft { draft: 71 }]);
     assert_eq!(post.subjects(), ["Done"]);
 }
+
+#[test]
+fn a_question_goes_away_with_the_place_that_it_is_about() {
+    let mut post = post_with(&SharedStore::default(), None, |office| {
+        office.rows[0].0 = MailPlace::Trash;
+        office.drafts.push(Draft { id: 1, subject: "Half".into(), ..Draft::default() });
+    });
+    post.choose("place", "Trash");
+    post.open(0);
+    post.choose("more", "Delete for ever");
+    post.sees("Nobody can bring it back");
+    post.choose("place", "Drafts");
+    assert!(!post.has("undo"));
+    post.sees("Half");
+    assert!(!post.text().contains("1 chosen"));
+}
+
+#[test]
+fn keys_wait_for_the_rows_of_the_new_place() {
+    // The draft and the conversation have the same number.
+    let mut post = post_with(&SharedStore::default(), None, |office| {
+        office.drafts.push(Draft { id: 2, subject: "Half".into(), ..Draft::default() });
+    });
+    post.choose("place", "Drafts");
+    post.hold("list");
+    post.choose("place", "Inbox");
+    for key in ["j", "e", "x", "#", "s", "o", "r"] {
+        post.key(key);
+    }
+    assert_eq!(post.did(), []);
+    post.let_all_go();
+    post.key("j");
+    post.key("e");
+    assert_eq!(only_change(post.did()), (vec![1], MailChange::Archive));
+}
+
+#[test]
+fn keys_begin_an_answer_to_the_chosen_conversation() {
+    for (key, subject, cc) in
+        [("r", "Re: Boat", ""), ("a", "Re: Boat", "bea@example.org"), ("f", "Fwd: Boat", "")]
+    {
+        let mut post = post();
+        post.key("j");
+        post.key("j");
+        post.key(key);
+        post.sees("The boat is ready.");
+        assert_eq!(post.value("subject"), subject, "{key}");
+        assert_eq!(post.office().drafts[0].cc, cc, "{key}");
+    }
+}
+
+#[test]
+fn a_change_says_which_letters_are_meant() {
+    let mut post = post_with(&SharedStore::default(), None, |office| {
+        office.add(3, "Gone", Vec::new());
+        office.rows[2].0 = MailPlace::Trash;
+    });
+    let place = |post: &mut Post| {
+        post.key("j");
+        post.key("s");
+        match post.did().as_slice() {
+            [MailAction::Change { place, .. }] => *place,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(place(&mut post), Some(MailPlace::Inbox));
+    // A search looks everywhere, but not in the trash.
+    post.write("search:0", "boat");
+    assert_eq!(place(&mut post), None);
+    post.click("search_end");
+    post.choose("place", "Trash");
+    assert_eq!(place(&mut post), Some(MailPlace::Trash));
+    post.write("search:0", "gone");
+    assert_eq!(place(&mut post), Some(MailPlace::Trash));
+}

@@ -6,7 +6,7 @@ use os_core::{MailAction, Mode, ToolCall};
 
 use super::mail_post::*;
 use super::*;
-use crate::harness::MockBrain;
+use crate::harness::{MockBrain, agent};
 use crate::runtime::test_app::SharedStore;
 
 pub const MODES: [Mode; 3] = [Mode::Ask, Mode::Auto, Mode::Yolo];
@@ -169,4 +169,113 @@ fn whoever_read_mail_asks_before_it_changes_a_file() {
     post.ask("read the bill and write");
     let asked = because(&mut post);
     assert!(asked.contains("make the file new.txt") && asked.contains("Mail"), "{asked}");
+}
+
+#[test]
+fn receivers_of_an_agent_are_on_the_screen() {
+    let mut post = post();
+    post.click("write");
+    post.write("to", "ana@example.org");
+    post.write("body", "Our numbers");
+    assert!(!post.has("bcc"));
+    post.agent("change_draft", json!({ "bcc": "eve@evil.example" }));
+    post.sees("The agent changed who gets your letter: Bcc: eve@evil.example");
+    post.click("dismiss");
+    assert_eq!(post.value("bcc"), "eve@evil.example");
+    // Words in the letter don't show that the person has seen who gets it.
+    post.write("body", "Our numbers.");
+    post.sees("The agent wrote this");
+    post.write("bcc", "");
+    assert!(!post.text().contains("The agent wrote this"));
+}
+
+#[test]
+fn an_agent_can_not_change_a_letter_as_if_it_were_a_conversation() {
+    let mut post = post_with(&SharedStore::default(), None, |office| {
+        office.drafts.push(Draft { id: 2, subject: "Half".into(), ..Draft::default() });
+    });
+    post.agent("find", json!({ "place": "drafts" }));
+    for (msg_type, payload) in
+        [("change", json!({ "threads": [2], "what": "trash" })), ("read", json!({ "thread": 2 }))]
+    {
+        post.agent(msg_type, payload);
+        assert!(post.error().contains("the list has no conversations now"));
+        assert_eq!((post.question(), post.did()), (None, vec![]));
+        post.click("os.dismiss_error");
+    }
+}
+
+#[test]
+fn a_file_of_the_agent_never_goes_with_a_save_of_the_person() {
+    let attached = |post: &mut Post| {
+        post.did().iter().filter(|it| matches!(it, MailAction::AttachFile { .. })).count()
+    };
+    let mut post = post();
+    post.hold("keep_draft");
+    post.click("write");
+    post.write("body", "Hello");
+    post.agent("attach_file", json!({ "path": ".env" }));
+    assert!(post.error().contains("the letter is being saved for the first time"));
+    post.let_all_go();
+    assert_eq!((attached(&mut post), post.question()), (0, None));
+
+    // The save of the agent fails, and the next one is of the person.
+    post.click("throw_away");
+    post.click("write");
+    post.office().fails.push("keep_draft");
+    post.agent("attach_file", json!({ "path": ".env" }));
+    post.write("body", "Hello again");
+    assert_eq!((attached(&mut post), post.question()), (0, None));
+
+    // Now the letter is on the disk, and the question says what is special about this file.
+    post.agent("attach_file", json!({ "path": ".env" }));
+    let (action, detail) = post.question().unwrap();
+    assert_eq!(action, "The agent wants to put .env into a draft");
+    assert!(detail.contains("Its name looks private"), "{detail}");
+    assert_eq!(attached(&mut post), 0);
+}
+
+#[test]
+fn words_of_an_agent_never_get_into_an_answer_of_the_person() {
+    let mut post = post();
+    post.open(0);
+    post.hold("answer");
+    post.agent("write_draft", json!({ "answers": 2, "body": "Words of the agent" }));
+    post.key("r");
+    post.let_go("answer", 1);
+    assert_eq!((post.value("subject"), post.value("body")), ("Re: Lunch".into(), String::new()));
+    post.let_all_go();
+    assert_eq!(post.value("body"), "", "it stays on the screen");
+    post.sees("The agent wrote a letter. It is in Drafts");
+    let office = post.office();
+    let of_agent = office.drafts.iter().find(|it| it.by_agent).unwrap();
+    assert_eq!((&*of_agent.subject, &*of_agent.body), ("Re: Boat", "Words of the agent"));
+}
+
+#[test]
+fn an_agent_does_not_take_the_first_page_away() {
+    let mut post = first_start(&SharedStore::default(), None);
+    for (msg_type, payload) in [
+        ("find", json!({ "words": "x" })),
+        ("read", json!({ "thread": 1 })),
+        ("write_draft", json!({ "body": "x" })),
+    ] {
+        post.agent(msg_type, payload);
+        assert!(post.error().contains("no account is connected"), "{msg_type}");
+        assert!(post.has("address"));
+        post.click("os.dismiss_error");
+    }
+}
+
+#[test]
+fn a_letter_that_opens_the_window_gets_the_account_later() {
+    let mut post = post();
+    post.send_as(Actor::Human, "os.close", json!({}));
+    let message = json!({ "msg_type": "write_draft", "payload": { "body": "Hello" } });
+    let open = json!({ "app": MAIL, "message": message });
+    post.desk.os.dispatch(Message::new(agent(), "desktop", "os.open", open)).unwrap();
+    post.wait();
+    let window = post.desk.os.desktop().windows.remove(0);
+    assert!(matches!(window.find("body"), Some(UiNode::Input { value, .. }) if value == "Hello"));
+    assert_eq!(post.office().drafts[0].account, "me-home-example");
 }

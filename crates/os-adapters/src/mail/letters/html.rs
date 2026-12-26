@@ -71,7 +71,7 @@ impl Walk<'_> {
         if place.tiny {
             return;
         }
-        let text = clean::clean(text);
+        let text = clean::clean_text(text);
         if !place.keeps_lines {
             return self.flow.text(&text, &place.look);
         }

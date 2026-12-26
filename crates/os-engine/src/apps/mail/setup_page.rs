@@ -41,7 +41,7 @@ impl Model {
         let is_busy = !form.busy.is_empty();
         let mut buttons = vec![UiNode::Button {
             id: "connect".into(),
-            label: if form.is_found { tr("Connect") } else { tr("Next") }.into(),
+            label: if form.is_found { tr("Connect") } else { tr("step|Next") }.into(),
             kind: ButtonKind::Primary,
             disabled: is_busy,
             icon: None,

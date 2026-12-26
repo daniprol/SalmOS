@@ -3,10 +3,13 @@
 
 use os_core::mail::{LetterPart, LetterWords};
 
-use super::clean;
+use super::clean::{self, is_turn};
 
 /// No letter that a person reads is longer. What comes after it is only in the original.
 const MOST_LETTERS: usize = 1_000_000;
+
+/// More marks for the direction in a row do nothing.
+const MOST_TURNS: usize = 8;
 
 /// How a piece of text looks.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -43,6 +46,8 @@ pub struct Flow {
     words: Vec<LetterWords>,
     pub block: Block,
     gap: Gap,
+    /// Marks for the direction that belong to the next letter.
+    turns: String,
     /// Nothing is in this line yet but maybe spaces.
     line_is_empty: bool,
     /// The line has a space that a person put there to keep it empty.
@@ -66,9 +71,23 @@ impl Flow {
             if letter.is_whitespace() {
                 self.has_blank |= letter == '\u{a0}';
                 self.gap = if self.gap < Gap::Space { Gap::Space } else { self.gap };
+            } else if is_turn(letter) {
+                self.turn(letter);
             } else {
                 self.letter(letter, look);
             }
+        }
+    }
+
+    /// A mark for the direction is no letter: a line with nothing else is empty.
+    fn turn(&mut self, mark: char) {
+        let place = match self.words.last_mut() {
+            Some(last) if self.gap == Gap::None => &mut last.text,
+            _ => &mut self.turns,
+        };
+        let count = place.chars().rev().take_while(|it| is_turn(*it)).count();
+        if count < MOST_TURNS && !place.ends_with(mark) {
+            place.push(mark);
         }
     }
 
@@ -84,15 +103,15 @@ impl Flow {
         }
         (self.line_is_empty, self.has_blank) = (false, false);
         self.written += 1;
+        let mut text = std::mem::take(&mut self.turns);
+        text.push(letter);
         match self.words.last_mut() {
             Some(last) if last.strong == look.strong && last.link == look.link => {
-                last.text.push(letter);
+                last.text += &text;
             }
-            _ => self.words.push(LetterWords {
-                text: letter.into(),
-                strong: look.strong,
-                link: look.link.clone(),
-            }),
+            _ => {
+                self.words.push(LetterWords { text, strong: look.strong, link: look.link.clone() })
+            }
         }
     }
 
@@ -129,6 +148,8 @@ impl Flow {
 
     fn end_line(&mut self, gap: Gap) {
         self.gap = if self.gap < gap { gap } else { self.gap };
+        // They would turn the next line around.
+        self.turns.clear();
         (self.line_is_empty, self.has_blank) = (true, false);
     }
 
@@ -224,7 +245,7 @@ pub fn all_text(parts: &[LetterPart], quotes: bool) -> String {
 
 /// Code as it is, without the empty lines around it.
 pub fn code(text: &str) -> Option<LetterPart> {
-    let text = clean::clean(text);
+    let text = clean::clean_text(text);
     let text = text.trim_end().trim_start_matches(['\n']);
     (!text.trim().is_empty()).then(|| LetterPart::Code { text: text.into() })
 }

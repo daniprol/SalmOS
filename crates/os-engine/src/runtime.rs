@@ -12,6 +12,7 @@ mod activity;
 mod agent_api;
 mod bus;
 mod clipboard;
+mod private;
 mod queue;
 pub(crate) mod schedule;
 mod settings;
@@ -22,7 +23,7 @@ pub(crate) mod test_app;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -102,6 +103,9 @@ pub struct Runtime {
     pub(crate) history: History,
     /// The latest events, oldest first.
     pub(crate) events: VecDeque<EventRecord>,
+
+    /// What a timer in the store says to a private app, by its id.
+    timer_words: BTreeMap<u64, Message>,
 
     queue: VecDeque<Queued>,
     /// The `depth` of the message that is being handled.
@@ -189,7 +193,11 @@ impl Runtime {
         // All timers share one limit for what follows from them.
         let due = self.store.take_due_timers((self.clock)(), MAX_TIMERS).unwrap_or_default();
         if !due.is_empty() {
-            due.into_iter().for_each(|timer| self.enqueue(timer.message, Origin::Timer));
+            for timer in due {
+                if let Some(message) = self.timer_message(timer.id, timer.message) {
+                    self.enqueue(message, Origin::Timer);
+                }
+            }
             self.settle_and_show_errors();
         }
         self.run_due_tasks();
@@ -287,10 +295,9 @@ impl Runtime {
         }
         let picture = take_pixels(&mut message);
         let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
-        let is_private = self.app(&message.window_id).is_some_and(|app| app.is_private());
+        let is_private = self.is_private_window(&message.window_id);
         let event = match is_logged {
-            true if is_private => self.log_without_words(message)?,
-            true => self.log(message)?,
+            true => self.log_without_words(message)?,
             false => self.unlogged(message),
         };
         let message = &event.message;
@@ -344,6 +351,11 @@ impl Runtime {
             self.windows.grow(&message.window_id);
         }
         if is_action {
+            if !matches!(message.actor, Actor::Agent(_))
+                && let Some(window) = self.windows.get_mut(&message.window_id)
+            {
+                window.closes_for = None;
+            }
             if changed {
                 self.set_hint(&message.window_id, None);
             }
@@ -362,7 +374,7 @@ impl Runtime {
             };
             self.submit(request, &capabilities);
         }
-        Ok(())
+        self.close_when_saved(&message.window_id)
     }
 
     /// Whether something that followed from this event still runs or waits for a person.

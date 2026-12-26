@@ -8,6 +8,7 @@ use os_core::mail::{FolderRole, MailNews, MailPlace};
 use rusqlite::{Connection, params};
 
 use super::Visit;
+use crate::mail::imap::flag;
 use crate::mail::store::accounts::{self, Folder};
 use crate::mail::store::{integer, lists, rows, run, unsigned};
 use crate::mail::trouble::Trouble;
@@ -43,9 +44,7 @@ impl Visit {
     pub(super) fn sync(&mut self, folder: &Folder) -> Result<(), Trouble> {
         let now = self.imap.select(&folder.path)?;
         let is_same_numbering = folder.validity == now.validity;
-        if folder.validity != 0 && !is_same_numbering {
-            self.write(|db| accounts::forget_folder_uids(db, folder.id))?;
-        }
+        self.write(|db| accounts::note_validity(db, folder.id, now.validity))?;
         let known = self.engine.store.read(|db| known_uids(db, folder.id))?;
         let mut new = Vec::new();
         let is_as_before = is_same_numbering && now.next != 0 && folder.next == now.next;
@@ -68,20 +67,25 @@ impl Visit {
             let (batch, rest) = left.split_at(step.min(left.len()));
             left = rest;
             self.do_urgent()?;
-            self.imap.enter(&folder.path)?;
+            if self.imap.enter(&folder.path)? != now.validity {
+                // The next look begins anew.
+                return Ok(());
+            }
             let heads = self.imap.heads(batch)?;
-            let is_news = |uid: u32| folder.is_loaded && is_same_numbering && uid >= folder.next;
+            // Without a number from the last time, nobody knows what came since then.
+            let knows_next = folder.is_loaded && is_same_numbering && folder.next != 0;
+            let is_news = |uid: u32| knows_next && uid >= folder.next;
             arrived.extend(self.keep_heads(folder, heads, &is_news)?);
             self.show_progress_of(folder)?;
         }
         self.load_texts(folder)?;
         self.tell_new(&arrived)?;
-        let (validity, next, changes) = (now.validity, now.next, integer(now.changes));
+        let (next, changes) = (now.next, integer(now.changes));
         let lost = integer(self.engine.now_ms().saturating_sub(LOST_MS));
-        let sql = "UPDATE folders SET validity = ?2, next = ?3, changes = ?4, is_loaded = 1
-             WHERE id = ?1";
+        let sql = "UPDATE folders SET next = ?2, changes = ?3, is_loaded = 1
+             WHERE id = ?1 AND validity = ?4";
         let has_lost = self.write(|db| {
-            run(db, sql, params![folder.id, validity, next, changes])?;
+            run(db, sql, params![folder.id, next, changes, now.validity])?;
             drop_unconfirmed(db, folder.id, lost)
         })?;
         if has_lost {
@@ -111,7 +115,10 @@ impl Visit {
             self.imap.flags(uids[uids.len().saturating_sub(LATEST)], None)?
         };
         let is_changed = |(uid, flags): &(u32, u8)| known.get(uid).is_some_and(|it| it != flags);
-        let changed: Vec<(u32, u8)> = found.into_iter().filter(is_changed).collect();
+        let (gone, changed): (Vec<_>, Vec<_>) =
+            found.into_iter().filter(is_changed).partition(|(_, flags)| flags & flag::DELETED != 0);
+        // Another program marked them, and nobody shows them anymore.
+        self.drop_places(folder.id, gone.into_iter().map(|(uid, _)| uid).collect())?;
         self.keep_flags(folder.id, &changed)
     }
 
@@ -142,7 +149,9 @@ impl Visit {
                 return Ok(());
             }
             self.do_urgent()?;
-            self.imap.enter(&folder.path)?;
+            if self.enter(folder)? {
+                return Ok(());
+            }
             let uids: Vec<u32> = batch.iter().map(|(_, uid)| *uid).collect();
             let letters = self.imap.whole(&uids)?;
             self.keep_texts(&batch, &letters)?;

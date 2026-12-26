@@ -1,7 +1,7 @@
 //! What the engine says: answers to what the window asked, and news that nobody asked for.
 
 use os_core::mail::{Draft, Letter, MailAnswer, MailChange, MailNews, Reply};
-use os_core::{Command, MailAction, Message, tr, tr_with};
+use os_core::{Command, MailAction, tr, tr_with};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -9,8 +9,9 @@ use super::changes::browse;
 use super::invite::{moments, reply_in_words};
 use super::list::learn_times;
 use super::model::{Model, Notice, Offer, Page, mail};
+use super::writing::Writing;
 use crate::apps::file_kinds::opens_path;
-use crate::apps::widgets::{send, shorten};
+use crate::apps::widgets::send;
 
 /// For so many letters that come at once the small model is asked. After a night without network the
 /// others go without.
@@ -31,7 +32,7 @@ impl Model {
             }
             MailNews::Sent { draft } => {
                 if self.offers_unsend(draft) {
-                    self.notice = Some(Notice::of(tr("Sent")));
+                    self.notice = Some(Notice::of(tr("letter|Sent")));
                 }
                 self.load_list()
             }
@@ -64,16 +65,23 @@ impl Model {
 
     fn take(&mut self, action: MailAction, answer: MailAnswer) -> Vec<Command> {
         match (action, answer) {
-            (action, MailAnswer::Accounts { accounts, .. }) => {
+            (action, MailAnswer::Accounts { accounts, not_sent }) => {
+                let is_first = !std::mem::replace(&mut self.is_ready, true);
                 let was_empty = self.accounts.is_empty();
                 let is_old = action == MailAction::Accounts && self.accounts_asked.end();
-                (self.accounts, self.is_ready) = (accounts, true);
+                (self.accounts, self.not_sent) = (accounts, not_sent);
                 if self.accounts.is_empty() {
                     // Without an account there is nothing else to show.
                     let is_shown = matches!(self.page, Page::Setup(_));
                     return if is_shown { Vec::new() } else { self.show_setup() };
                 }
-                let mut commands = if is_old { self.load_accounts() } else { Vec::new() };
+                let mut commands = self.give_account();
+                if is_old {
+                    commands.extend(self.load_accounts());
+                }
+                if is_first && self.notice.is_none() {
+                    self.notice = self.not_sent_in_words();
+                }
                 if let MailAction::AddAccount { account } = action {
                     self.page = Page::Letters;
                     let text = tr_with("{address} is connected", &[("address", &account.address)]);
@@ -172,125 +180,77 @@ impl Model {
         }
     }
 
-    fn take_thread(&mut self, thread: i64, subject: String, letters: Vec<Letter>) -> Vec<Command> {
+    fn take_thread(
+        &mut self,
+        thread: i64,
+        subject: String,
+        mut letters: Vec<Letter>,
+    ) -> Vec<Command> {
         let Some(open) = self.open.as_mut().filter(|open| open.thread == thread) else {
             return Vec::new();
         };
         let is_old = open.asked.end();
-        if letters.is_empty() {
+        let Some(last) = letters.last().map(|letter| letter.id) else {
             self.open = None;
             return Vec::new();
-        }
+        };
         let invites = letters.iter().filter_map(|letter| letter.invite.as_ref()).flat_map(moments);
         self.times.learn(letters.iter().map(|letter| letter.at_ms).chain(invites));
-        let is_new = letters.iter().any(|letter| letter.unread);
-        // What was new stays open, also after it counts as read.
-        let last = letters.len() - 1;
-        let new = letters[..last].iter().filter(|letter| letter.unread).map(|letter| letter.id);
-        if !open.by_agent && !open.is_seen {
-            open.turned.extend(new);
+        let before = open.letters.last().map(|letter| letter.id).filter(|it| *it != last);
+        let before = before.map(|it| (it, !open.turned.contains(&it)));
+        let new = letters.iter().filter(|it| it.unread && !open.seen.contains(&it.id));
+        let new: Vec<i64> = new.map(|letter| letter.id).collect();
+        let is_read = !open.by_other && !open.stays_new && !self.is_minimized && !new.is_empty();
+        if is_read {
+            // What was new stays open, also after it counts as read.
+            open.turned.extend(new.iter().filter(|it| **it != last));
+            open.seen.extend(new);
+            letters.iter_mut().for_each(|letter| letter.unread = false);
+        }
+        // The last one doesn't fold because another one comes after it.
+        if let Some((letter, is_shown)) = before {
+            let is_unread = letters.iter().any(|it| it.id == letter && it.unread);
+            match is_unread == is_shown {
+                true => open.turned.remove(&letter),
+                false => open.turned.insert(letter),
+            };
         }
         (open.subject, open.letters) = (subject, letters);
         let mut commands = Vec::new();
-        if is_new && !open.by_agent && !open.is_seen {
-            let change = MailChange::Read(true);
-            commands.push(mail(MailAction::Change {
-                threads: vec![thread],
-                change,
-                place: None,
-                names: Vec::new(),
-            }));
+        if is_read {
+            commands.push(self.change_of(vec![thread], MailChange::Read(true), Vec::new()));
         }
-        open.is_seen |= !open.by_agent;
         if is_old {
             commands.extend(self.load_open());
         }
-        if self.answers_next.take_if(|it| *it == thread).is_some() {
-            commands.extend(self.answer(false));
+        if let Some((_, next)) = self.begins.take_if(|(it, _)| *it == thread) {
+            commands.extend(self.begin(next));
         }
         commands
     }
 
     fn take_draft(&mut self, action: MailAction, draft: Draft) -> Vec<Command> {
         match action {
-            MailAction::KeepDraft { draft: sent } => self.take_saved(&sent, Some(draft)),
+            MailAction::KeepDraft { draft: sent } => self.take_saved(sent, draft),
             MailAction::AttachFile { .. } | MailAction::DetachFile { .. } => {
                 if let Some(it) = self.writing().filter(|it| it.draft.id == draft.id) {
                     (it.draft.files, it.doubt) = (draft.files, None);
                 }
                 Vec::new()
             }
-            MailAction::Answer { .. } | MailAction::Forward { .. }
-                if self.agent_writes.is_some() =>
-            {
-                self.write_words(draft)
+            MailAction::Answer { .. } | MailAction::Forward { .. } => {
+                let is_untouched = matches!(action, MailAction::Answer { .. });
+                let writing = Writing { is_untouched, ..Writing::kept(draft) };
+                match self.words_for(&action) {
+                    Some(words) => self.write_words(writing, words),
+                    None => self.write(writing),
+                }
             }
             MailAction::Unsend { .. } => {
                 self.notice = Some(Notice::of(tr("It was not sent")));
-                self.write(draft)
+                self.write(Writing::kept(draft))
             }
-            _ => self.write(draft),
-        }
-    }
-
-    fn take_problem(&mut self, action: MailAction, problem: String) -> Vec<Command> {
-        match action {
-            MailAction::Accounts => {
-                self.is_ready = true;
-                self.accounts_asked.end();
-            }
-            MailAction::List { .. } => {
-                // The rows are those of the place before.
-                let is_old = self.list.asked.end();
-                (self.list.rows, self.list.total) = (Vec::new(), 0);
-                if is_old {
-                    return self.load_list();
-                }
-            }
-            MailAction::Open { thread } => {
-                if let Some(open) = self.open.as_mut().filter(|open| open.thread == thread) {
-                    open.asked.end();
-                    if open.letters.is_empty() {
-                        self.open = None;
-                    }
-                }
-            }
-            MailAction::FindServers { .. }
-            | MailAction::AddAccount { .. }
-            | MailAction::SignIn { .. } => {
-                if let Page::Setup(form) = &mut self.page {
-                    form.busy.clear();
-                    form.problem = problem;
-                    return Vec::new();
-                }
-            }
-            MailAction::Original { letter, .. } => {
-                if let Some(open) = &mut self.open {
-                    open.original.take_if(|original| original.letter == letter);
-                }
-            }
-            MailAction::FindPeople { words } => return self.take_people(&words, Vec::new()),
-            MailAction::KeepDraft { draft } => {
-                self.take_saved(&draft, None);
-            }
-            // Nothing is lost: the person sees the letter again, with the reason.
-            MailAction::Send { draft, .. } => {
-                let commands = self.write(Draft { problem, ..draft });
-                return commands;
-            }
-            // The person didn't ask for it, and nothing is missing without it.
-            MailAction::AskHint { .. } | MailAction::KeepHint { .. } => return Vec::new(),
-            MailAction::Answer { .. } | MailAction::Forward { .. } => self.agent_writes = None,
-            _ => {}
-        }
-        self.notice = Some(Notice::error(shorten(&problem, 300)));
-        Vec::new()
-    }
-
-    /// The gate refused a command, or the person did when an agent wanted it.
-    pub fn forget_question(&mut self, msg: &Message) {
-        if msg.text("cmd") == Some("mail") {
-            (self.agent_writes, self.opens_file) = (None, None);
+            _ => self.write(Writing::kept(draft)),
         }
     }
 }

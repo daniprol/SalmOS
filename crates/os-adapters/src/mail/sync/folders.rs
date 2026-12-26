@@ -16,23 +16,27 @@ const REPEATS: [&str; 2] = ["\\Important", "\\Flagged"];
 
 impl Visit {
     pub(super) fn read_folders(&mut self) -> Result<(), Trouble> {
-        self.make_folders()?;
-        let folders = known_folders(&self.imap.folders()?);
-        if folders.is_empty() {
-            return Ok(());
-        }
         let id = self.account.id.clone();
-        if self.write(|db| accounts::set_folders(db, &id, &folders))? {
-            self.engine.tell(MailNews::Accounts);
+        loop {
+            let folders = known_folders(&self.imap.folders()?);
+            if folders.is_empty() {
+                return Ok(());
+            }
+            if self.write(|db| accounts::set_folders(db, &id, &folders))? {
+                self.engine.tell(MailNews::Accounts);
+            }
+            // Only now it is clear which ones the server has already.
+            if !self.make_folders()? {
+                return Ok(());
+            }
         }
-        Ok(())
     }
 
-    /// Makes folders that the person needed, such as the first archive.
-    pub(super) fn make_folders(&mut self) -> Result<(), Trouble> {
+    /// Makes folders that the person needed, such as the first archive. Returns whether there were any.
+    pub(super) fn make_folders(&mut self) -> Result<bool, Trouble> {
         let made = self.engine.store.read(|db| changes::made_here(db, &self.account.id))?;
-        for (id, path) in made {
-            match self.imap.create(&path) {
+        for (id, path) in &made {
+            match self.imap.create(path) {
                 // It may be there already.
                 Ok(()) | Err(Trouble::No(_)) => {}
                 Err(trouble) => return Err(trouble),
@@ -40,7 +44,7 @@ impl Visit {
             let sql = "UPDATE folders SET status = '' WHERE id = ?1";
             self.write(|db| run(db, sql, [id]))?;
         }
-        Ok(())
+        Ok(!made.is_empty())
     }
 
     /// Counts what there is to load.

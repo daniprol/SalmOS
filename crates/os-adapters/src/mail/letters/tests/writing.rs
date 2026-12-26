@@ -4,7 +4,7 @@ use os_core::language::speak;
 use os_core::mail::Draft;
 use os_core::{Language, MailFile};
 
-use super::super::quotes::is_title;
+use super::super::quote_words::is_title;
 use super::super::read::all_files;
 use super::super::write::{Outgoing, read_people, start_answer, start_forward, write_letter};
 use super::*;

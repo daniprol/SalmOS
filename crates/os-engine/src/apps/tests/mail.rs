@@ -186,3 +186,17 @@ fn a_problem_of_the_engine_is_said_and_nothing_is_lost() {
     assert_eq!(post.subjects(), ["Lunch", "Boat"]);
     assert!(!post.has("undo") && !post.has("os.dismiss_error"));
 }
+
+#[test]
+fn a_search_that_is_kept_shows_what_it_finds_everywhere() {
+    let mut post = post_with(&SharedStore::default(), None, |office| {
+        office.rows[0].0 = MailPlace::Trash;
+    });
+    post.choose("place", "Trash");
+    post.write("search:0", "noon");
+    post.asked();
+    post.click("keep_search");
+    let query = MailQuery { words: "noon".into(), ..MailQuery::default() };
+    assert_eq!(lists(post.asked()), [(query, 0, 100)]);
+    assert_eq!(post.subjects(), ["Lunch"]);
+}

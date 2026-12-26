@@ -2,11 +2,13 @@
 
 use os_core::{ButtonKind, Command, IconName, MailAction, Message, TextStyle, UiNode, tr, tr_with};
 
+use super::files::FilePicker;
 use super::model::{Model, Page, mail};
 use super::reader::size_in_words;
-use super::writing::{FilePicker, Writing};
+use super::writing::{TEXT, Writing};
 use crate::apps::file_icon;
 use crate::apps::widgets::{dim, input, row, spaced, text};
+use crate::question::capitalized;
 
 /// The least height of the letter. It gets all the space that is left.
 const ROWS: u16 = 8;
@@ -16,7 +18,7 @@ impl Model {
         let draft = &writing.draft;
         let title = match (draft.answers, draft.forwards) {
             (Some(_), _) => tr("Answer"),
-            (_, Some(_)) => tr("Forward"),
+            (_, Some(_)) => tr("letter|Forward"),
             _ => tr("New letter"),
         };
         let close = tr("Close. It stays in Drafts");
@@ -29,7 +31,7 @@ impl Model {
             parts.push(text(words, TextStyle::Strong));
         }
         if !draft.problem.is_empty() {
-            parts.push(text(draft.problem.clone(), TextStyle::Error));
+            parts.push(text(capitalized(&draft.problem), TextStyle::Error));
         }
         if self.accounts.len() > 1 {
             let options = self.accounts.iter().map(|it| it.account.address.clone()).collect();
@@ -41,13 +43,15 @@ impl Model {
             ]));
         }
         let mut to = vec![writing.line("to", &draft.to, tr("To"))];
-        if !writing.shows_copies {
+        // What stands there shows, whoever wrote it.
+        let shows_copies = writing.shows_copies || !draft.cc.is_empty() || !draft.bcc.is_empty();
+        if !shows_copies {
             let label = tr("Copies");
             to.push(UiNode::button("copies", label, ButtonKind::Plain));
         }
         parts.push(row(to));
         parts.extend(writing.finding.view("to"));
-        if writing.shows_copies {
+        if shows_copies {
             parts.push(writing.line("cc", &draft.cc, tr("Cc: a copy that everybody sees")));
             parts.extend(writing.finding.view("cc"));
             parts.push(writing.line("bcc", &draft.bcc, tr("Bcc: a copy that nobody sees")));
@@ -113,7 +117,7 @@ impl Model {
             UiNode::icon_button("attach", IconName::Attach, tr("Add a file"), true),
             UiNode::icon_button("throw_away", IconName::Trash, tr("Throw it away"), true),
         ];
-        parts.extend(writing.doubt.clone().map(|doubt| text(doubt, TextStyle::Error)));
+        parts.extend(writing.doubt.iter().map(|doubt| text(doubt.text.clone(), TextStyle::Error)));
         row(parts)
     }
 
@@ -122,7 +126,12 @@ impl Model {
         match msg.msg_type.as_str() {
             "to" | "cc" | "bcc" => return self.use_line(msg),
             "people" => return self.take_person(index),
-            "send" => return self.send(0),
+            "send" => {
+                // After a doubt it still leaves when the person wanted it to.
+                let doubt = self.writing().and_then(|writing| writing.doubt.as_ref());
+                let at_ms = doubt.map_or(0, |doubt| doubt.at_ms);
+                return self.send(at_ms);
+            }
             "send_later" => return self.send_later(index.unwrap_or(usize::MAX)),
             "throw_away" => return self.throw_away(),
             "find_file" => return self.look_for_files(msg),
@@ -131,6 +140,7 @@ impl Model {
         }
         let account = index.and_then(|index| self.accounts.get(index));
         let account = account.map(|it| it.account.id.clone());
+        let is_guest = self.is_guest;
         let Some(writing) = self.writing() else { return Vec::new() };
         match msg.msg_type.as_str() {
             "subject" | "body" => {
@@ -138,8 +148,9 @@ impl Model {
                 let is_body = msg.msg_type == "body";
                 let draft = &mut writing.draft;
                 *(if is_body { &mut draft.body } else { &mut draft.subject }) = value.into();
-                // From now on, the person knows what is in it.
-                draft.by_agent = false;
+                if !is_guest {
+                    writing.is_read(TEXT);
+                }
                 (writing.doubt, writing.finding.people) = (None, Vec::new());
             }
             "from" => writing.draft.account = account.unwrap_or_default(),
@@ -191,7 +202,7 @@ fn view_picker(picker: &FilePicker) -> Vec<UiNode> {
             id: "file".into(),
             items: picker.paths.iter().map(name).collect(),
             icons: picker.paths.iter().map(|path| file_icon(&name(path), false)).collect(),
-            notes: picker.paths.iter().map(folder_of).collect(),
+            notes: picker.paths.iter().map(|path| folder_of(path)).collect(),
             selected_index: None,
         });
     } else if !picker.words.trim().is_empty() && picker.answered == picker.words {
@@ -200,6 +211,6 @@ fn view_picker(picker: &FilePicker) -> Vec<UiNode> {
     parts
 }
 
-fn folder_of(path: &String) -> String {
+fn folder_of(path: &str) -> String {
     path.rsplit_once('/').map(|(folder, _)| folder.to_string()).unwrap_or_default()
 }

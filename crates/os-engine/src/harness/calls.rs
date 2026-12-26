@@ -1,16 +1,21 @@
 //! Carries out the tool calls of an answer, one after the other, and remembers their results.
 
-use os_core::{JournalStep, ToolCall, ToolResult};
+use os_core::{JournalStep, ToolCall, ToolResult, to_translate, tr};
 use serde_json::json;
 
+use super::agent;
 use super::inspect::shorten_output;
 use super::task::Wait;
 use super::tools::Ran;
 use crate::builds::build_of;
+use crate::question::refusal;
 use crate::runtime::Runtime;
 
 /// The result of the calls after one that failed.
 pub(super) const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
+/// Stored instead of the reason when a call for such an app failed, because it can repeat the words.
+pub(super) const REASON_NOT_KEPT: &str =
+    to_translate("it did not work, and the reason is not kept because it can have private words");
 /// Stored instead of what an agent saw in an app such as Mail.
 const NOT_KEPT: &str = "what this app shows is private, so it is not kept here";
 
@@ -18,7 +23,7 @@ impl Runtime {
     /// Runs one tool call. It is in the journal before it runs, so that a crash can't hide it.
     pub(super) fn run_next_call(&mut self, id: &str) {
         let Some((window_id, step)) = self.next_step(id) else { return };
-        let kept = self.without_words(&step.call);
+        let kept = self.call_without_words(&step.call);
         if let Err(error) = self.store.put_step(&JournalStep { call: kept.clone(), ..step.clone() })
         {
             return self.end_task(id, Some(error.to_string()));
@@ -79,13 +84,15 @@ impl Runtime {
             true
         });
         // The agent has read it now, and no history does.
-        if !failed && self.reads_private_app(&call) {
+        if self.has_private_reason(&call, &result) {
+            result.output = json!(tr(REASON_NOT_KEPT));
+        } else if !failed && self.reads_private_app(&call) {
             result.output = json!(NOT_KEPT);
         }
         if result.output != SKIPPED {
             self.show_result(&id, &call, &result);
         }
-        let kept = self.without_words(&call);
+        let kept = self.call_without_words(&call);
         let stored = self.store.put_step(&JournalStep { call: kept, result: Some(result), ..step });
         if !is_open {
             return;
@@ -109,24 +116,34 @@ impl Runtime {
         }
     }
 
-    /// A call as the journal and the history keep it: without what the agent writes in an app such as
+    /// A call as the journal and the history keep it: without what the agent writes for an app such as
     /// Mail.
-    fn without_words(&self, call: &ToolCall) -> ToolCall {
+    fn call_without_words(&self, call: &ToolCall) -> ToolCall {
         let mut kept = call.clone();
-        if self.reads_private_app(call)
-            && let ToolCall::SendMessage { payload, .. } = &mut kept
+        if let ToolCall::SendMessage { window_id, msg_type, payload }
+        | ToolCall::ScheduleEvent { window_id, msg_type, payload, .. } = &mut kept
+            && let Some(words) = self.without_words(&agent(), window_id, msg_type, payload)
         {
-            *payload = json!({});
+            (*msg_type, *payload) = words;
         }
         kept
+    }
+
+    /// Whether a call failed with words that must not be stored.
+    pub(super) fn has_private_reason(&self, call: &ToolCall, result: &ToolResult) -> bool {
+        let is_fine = result.output == SKIPPED || result.output == refusal().to_string();
+        let is_private = self.reads_private_app(call) || self.call_without_words(call) != *call;
+        !result.ok && !is_fine && is_private
     }
 
     fn reads_private_app(&self, call: &ToolCall) -> bool {
         let window_id = match call {
             ToolCall::InspectUi { window_id } => window_id.as_deref(),
-            ToolCall::SendMessage { window_id, .. } => Some(window_id.as_str()),
+            ToolCall::SendMessage { window_id, .. } | ToolCall::ScheduleEvent { window_id, .. } => {
+                Some(window_id.as_str())
+            }
             _ => None,
         };
-        window_id.and_then(|id| self.app(id)).is_some_and(|app| app.is_private())
+        window_id.is_some_and(|id| self.is_private_window(id))
     }
 }

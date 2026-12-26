@@ -4,7 +4,7 @@ use os_core::mail::{HintAction, MailHint, MailPlace, MailRow, Person};
 use os_core::ui::FeedRow;
 use os_core::{Command, IconName, MailAction, Message, UiNode, tr, tr_with};
 
-use super::model::{Model, Notice, Offer, Open, Page, mail};
+use super::model::{Model, Next, Notice, Offer, Open, Page, mail};
 use super::times::Times;
 use crate::apps::widgets::{shorten, spaced, text};
 
@@ -45,7 +45,9 @@ impl Model {
             (row.has_files, IconName::Attach),
             (row.answered, IconName::Reply),
             (row.due_ms.is_some(), IconName::Snooze),
+            (!row.problem.is_empty(), IconName::Warning),
         ];
+        let when = self.times.short(row.due_ms.unwrap_or(row.at_ms));
         let is_to_others = self.has_drafts() || self.query.place == MailPlace::Sent;
         let mut title = self.names(&row.people);
         if is_to_others {
@@ -61,7 +63,7 @@ impl Model {
             title,
             line: subject(&row.subject),
             start: row.start.clone(),
-            note: self.times.short(row.due_ms.unwrap_or(row.at_ms)),
+            note: if row.problem.is_empty() { when } else { tr("Not sent").into() },
             icons: icons.into_iter().filter(|(shows, _)| *shows).map(|(_, icon)| icon).collect(),
             strong: row.unread,
             marked: self.marked.contains(&row.thread),
@@ -140,9 +142,17 @@ impl Model {
     }
 
     pub fn open_thread(&mut self, thread: i64, by_agent: bool) -> Vec<Command> {
+        let by_other = by_agent || self.is_guest;
+        self.begins = None;
         match &mut self.open {
-            Some(open) if open.thread == thread => open.by_agent &= by_agent,
-            _ => self.open = Some(Open { thread, by_agent, ..Open::default() }),
+            Some(open) if open.thread == thread => {
+                open.by_other &= by_other;
+                if !by_other {
+                    open.stays_new = false;
+                    open.seen.clear();
+                }
+            }
+            _ => self.open = Some(Open { thread, by_other, ..Open::default() }),
         }
         self.load_open()
     }
@@ -150,10 +160,14 @@ impl Model {
     fn explain_outbox(&mut self, draft: i64) {
         let Some(row) = self.row(draft) else { return };
         let when = self.times.long(row.due_ms.unwrap_or(row.at_ms));
-        let text = tr_with(
-            "“{subject}” leaves: {time}",
-            &[("subject", &subject(&row.subject)), ("time", &when)],
-        );
+        let name = subject(&row.subject);
+        let text = match row.problem.is_empty() {
+            true => tr_with("“{subject}” leaves: {time}", &[("subject", &name), ("time", &when)]),
+            false => tr_with(
+                "“{subject}” was not sent yet, and it tries again: {problem}",
+                &[("subject", &name), ("problem", &row.problem)],
+            ),
+        };
         self.notice = Some(Notice::of(text).with(Offer::Unsend(draft)));
     }
 
@@ -171,7 +185,7 @@ impl Model {
                 self.marked.clear();
                 self.chosen = Some(thread);
                 match action {
-                    HintAction::Reply => self.answer_row(thread),
+                    HintAction::Reply => self.begin_row(thread, Next::Reply),
                     HintAction::Archive => self.press("e"),
                     HintAction::Star => self.press("s"),
                     HintAction::Snooze => self.press("h"),
@@ -195,7 +209,7 @@ fn hint_in_words(hint: &MailHint) -> String {
         MailHint::Invite { .. } => tr("Answer the invitation").into(),
         MailHint::Suggested { action } => match action {
             HintAction::Reply => tr("Reply"),
-            HintAction::Archive => tr("Archive"),
+            HintAction::Archive => tr("act|Archive"),
             HintAction::Star => tr("Add a star"),
             HintAction::Snooze => tr("Tomorrow"),
             HintAction::Unsubscribe => tr("Unsubscribe"),

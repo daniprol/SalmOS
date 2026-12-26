@@ -9,15 +9,16 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use os_core::mail::{FolderRole, MailNews, MailPlace};
+use os_core::mail::{FolderRole, MailAccount, MailNews, MailPlace};
 use os_core::{OsError, tr};
 
-use super::engine::Engine;
+use super::engine::{Engine, SECOND_THOUGHTS_MS};
 use super::smtp::{Failure, send};
-use super::store::drafts::{self, Parcel};
-use super::store::letters::{Arrived, add, note_people, set_reply};
+use super::store::accounts::{self, Folder};
+use super::store::letters::{Arrived, add, note_people};
+use super::store::parcels::{self, Parcel};
 use super::store::tasks::{self, Kind, Task};
-use super::store::{accounts, lists, marks, row, shelves, undo};
+use super::store::{changes, lists, marks, row, shelves, undo};
 use super::tools::read_letter;
 use super::trouble::Trouble;
 use super::{advice, imap, saves_sent};
@@ -31,6 +32,7 @@ const MOST_TRIES: u32 = 100;
 
 pub fn start(engine: &Arc<Engine>) {
     let engine = engine.clone();
+    engine.set_outbox_at_work(true);
     thread::spawn(move || {
         engine.speak();
         let started = engine
@@ -41,21 +43,31 @@ pub fn start(engine: &Arc<Engine>) {
         }
         while !engine.stopper.is_stopped() {
             engine.speak();
-            let wait = engine.do_due().unwrap_or_else(|error| {
+            let is_leaving = engine.is_leaving();
+            let wait = engine.do_due(is_leaving).unwrap_or_else(|error| {
                 eprintln!("mail: {error}");
                 LONGEST
             });
+            if is_leaving {
+                break;
+            }
             engine.wait_for_outbox(wait);
         }
+        engine.set_outbox_at_work(false);
     });
 }
 
 impl Engine {
-    /// Does all that is due, and returns how long there is nothing to do.
-    fn do_due(&self) -> Result<Duration, OsError> {
-        self.wake_snoozed()?;
+    /// Does all that is due, and returns how long there is nothing to do. When SalmOS ends, a letter that
+    /// waits only for a few seconds is due too.
+    fn do_due(&self, is_leaving: bool) -> Result<Duration, OsError> {
+        if !is_leaving {
+            self.wake_snoozed()?;
+        }
+        let ahead_ms = if is_leaving { SECOND_THOUGHTS_MS } else { 0 };
         while !self.stopper.is_stopped()
-            && let Some(parcel) = self.store.read(|db| drafts::next_parcel(db, self.now_ms()))?
+            && let Some(parcel) =
+                self.store.read(|db| parcels::next_parcel(db, self.now_ms() + ahead_ms))?
         {
             self.send_parcel(&parcel)?;
         }
@@ -63,7 +75,7 @@ impl Engine {
             let sql = "SELECT MIN(snoozed_ms) FROM threads WHERE snoozed_ms IS NOT NULL";
             let snoozed = row(db, sql, [], |row| row.get::<_, Option<i64>>(0))?.flatten();
             let snoozed = snoozed.and_then(|at| u64::try_from(at).ok());
-            Ok(drafts::next_time(db)?.into_iter().chain(snoozed).min())
+            Ok(parcels::next_time(db)?.into_iter().chain(snoozed).min())
         })?;
         let left = next.map(|at| Duration::from_millis(at.saturating_sub(self.now_ms())));
         Ok(left.unwrap_or(LONGEST).min(LONGEST))
@@ -94,13 +106,14 @@ impl Engine {
     }
 
     fn send_parcel(&self, parcel: &Parcel) -> Result<(), OsError> {
+        let (id, turn) = (parcel.id, parcel.turn);
         let account = self.store.read(|db| accounts::get(db, &parcel.draft.account))?;
         let secret = match self.secret(&account) {
             Ok(secret) => secret,
-            Err(Trouble::Refused(why)) => return self.give_back(parcel, &why),
+            Err(Trouble::Refused(why)) => return self.give_back(id, turn, &why),
             Err(trouble) => return self.postpone(parcel, &trouble.in_words()),
         };
-        let mut before_last = || self.store.write(|db| drafts::set_sending(db, parcel.id));
+        let mut before_last = || self.store.write(|db| parcels::set_sending(db, id, turn));
         let sent = send(&account, &secret, &parcel.letter, &self.stopper, &mut before_last);
         match sent {
             Ok(()) => self.finish(parcel),
@@ -109,11 +122,17 @@ impl Engine {
             Err(Failure::Refused(why)) => {
                 self.tokens.forget(&account.id);
                 let why = advice::for_person(&account, Trouble::Refused(why)).in_words();
-                self.give_back(parcel, &why)
+                self.give_back(id, turn, &why)
             }
-            Err(Failure::Never(why)) => self.give_back(parcel, &why),
-            Err(Failure::Unknown) => self.give_back(parcel, maybe_sent()),
-            Err(Failure::Later(why)) if parcel.tries >= MOST_TRIES => self.give_back(parcel, &why),
+            Err(Failure::Never(why)) => self.give_back(id, turn, &why),
+            Err(Failure::Unknown) => self.give_back(id, turn, maybe_sent()),
+            // SalmOS ended the connection itself, before the last word.
+            Err(Failure::Later(_)) if self.stopper.is_stopped() => {
+                self.store.write(|db| parcels::leave_waiting(db, id, turn))
+            }
+            Err(Failure::Later(why)) if parcel.tries >= MOST_TRIES => {
+                self.give_back(id, turn, &why)
+            }
             Err(Failure::Later(why)) => self.postpone(parcel, &why),
         }
     }
@@ -121,33 +140,24 @@ impl Engine {
     fn postpone(&self, parcel: &Parcel, why: &str) -> Result<(), OsError> {
         let wait = WAITS[(parcel.tries as usize).min(WAITS.len() - 1)];
         let until = self.now_ms() + wait * 1000;
-        self.store.write(|db| drafts::postpone(db, parcel.id, until, why))?;
+        self.store.write(|db| parcels::postpone(db, parcel.id, parcel.turn, until, why))?;
         self.tell(MailNews::Changed);
         Ok(())
     }
 
     /// It is among the drafts again, and the person hears why.
-    fn give_back(&self, parcel: &Parcel, why: &str) -> Result<(), OsError> {
-        self.store.write(|db| {
-            if parcel.kind == drafts::INVITE
-                && let Some(letter) = parcel.draft.answers
-            {
-                set_reply(db, letter, None)?;
-            }
-            drafts::give_back(db, parcel.id, &parcel.kind, why)
-        })?;
-        self.tell(MailNews::NotSent { draft: parcel.id, problem: why.into() });
-        self.tell(MailNews::Changed);
+    fn give_back(&self, id: i64, turn: u32, why: &str) -> Result<(), OsError> {
+        if self.write_drafts(|db| parcels::give_back(db, id, turn, why))? {
+            self.tell(MailNews::NotSent { draft: id, problem: why.into() });
+            self.tell(MailNews::Changed);
+        }
         Ok(())
     }
 
     /// The letters that were on their way when SalmOS ended.
     fn give_back_interrupted(&self) -> Result<(), OsError> {
-        for (id, kind) in self.store.read(drafts::interrupted)? {
-            self.store.write(|db| drafts::give_back(db, id, &kind, maybe_sent()))?;
-            self.tell(MailNews::NotSent { draft: id, problem: maybe_sent().into() });
-        }
-        Ok(())
+        let interrupted = self.store.read(parcels::interrupted)?;
+        interrupted.iter().try_for_each(|(id, turn)| self.give_back(*id, *turn, maybe_sent()))
     }
 
     /// The letter is with the others that the person sent, at once.
@@ -158,10 +168,8 @@ impl Engine {
         self.store.write(|db| {
             let account = accounts::get(db, &parcel.draft.account)?;
             let own = accounts::own_addresses(db)?;
-            drafts::finish(db, parcel.id)?;
-            let Some(sent) = accounts::with_role(db, &account.id, FolderRole::Sent)? else {
-                return Ok(());
-            };
+            parcels::finish(db, parcel.id, parcel.turn)?;
+            let Some(sent) = folder_for_sent(db, &account)? else { return Ok(()) };
             let arrived = Arrived {
                 account: &account.id,
                 folder: sent.id,
@@ -185,6 +193,18 @@ impl Engine {
         self.tell(MailNews::Changed);
         Ok(())
     }
+}
+
+/// Where a sent letter is kept. A server that keeps it itself has its own place for it.
+fn folder_for_sent(
+    db: &rusqlite::Connection,
+    account: &MailAccount,
+) -> Result<Option<Folder>, OsError> {
+    if !saves_sent(account) {
+        return changes::folder_for(db, &account.id, FolderRole::Sent).map(Some);
+    }
+    let sent = accounts::with_role(db, &account.id, FolderRole::Sent)?;
+    sent.map_or_else(|| accounts::with_role(db, &account.id, FolderRole::All), |it| Ok(Some(it)))
 }
 
 fn maybe_sent() -> &'static str {

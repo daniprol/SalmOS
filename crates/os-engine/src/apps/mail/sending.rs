@@ -7,6 +7,7 @@ use os_core::mail::Draft;
 use os_core::{Command, MailAction, tr};
 
 use super::model::{Model, TimeFor, mail};
+use super::writing::Doubt;
 
 /// Words for a file that comes with a letter, in the languages of SalmOS. All in small letters.
 const FILE_WORDS: [&str; 14] = [
@@ -33,11 +34,14 @@ impl Model {
         let had_doubt = writing.doubt.take().is_some();
         let doubt = doubt_about(&writing.draft).filter(|(_, is_wrong)| *is_wrong || !had_doubt);
         if let Some((doubt, _)) = doubt {
-            writing.doubt = Some(doubt.into());
+            writing.doubt = Some(Doubt { text: doubt.into(), at_ms });
             return Vec::new();
         }
         let draft = writing.draft.clone();
-        self.after_send();
+        // The gate lets no guest send it, so the letter stays where it is.
+        if !self.is_guest {
+            self.after_send();
+        }
         vec![mail(MailAction::Send { draft, at_ms })]
     }
 

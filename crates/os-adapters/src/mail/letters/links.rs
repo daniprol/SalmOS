@@ -2,6 +2,8 @@
 
 use url::Url;
 
+use super::clean::is_turn;
+
 /// Longer addresses are no use for anybody.
 const LONGEST: usize = 16_000;
 /// The time for a word in a text grows with the square of its length.
@@ -44,7 +46,9 @@ pub fn find(text: &str) -> Vec<(&str, Option<String>)> {
     let mut pieces = Vec::new();
     let mut done = 0;
     let ends_word = |it: char| {
-        it.is_whitespace() || matches!(it, '<' | '>' | '"' | '“' | '”' | '«' | '»' | '`' | '|')
+        it.is_whitespace()
+            || is_turn(it)
+            || matches!(it, '<' | '>' | '"' | '“' | '”' | '«' | '»' | '`' | '|')
     };
     let mut start = 0;
     while start < text.len() {

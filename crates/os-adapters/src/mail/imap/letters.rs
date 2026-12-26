@@ -6,15 +6,25 @@ use super::{Code, Imap, Part};
 use crate::mail::dates::{read_imap_time, write_imap_time};
 use crate::mail::trouble::Trouble;
 
+/// More letters than this never have the same id.
+const MOST_WITH_ID: usize = 100;
+
 /// The flags that matter here, as bits.
 pub mod flag {
     pub const READ: u8 = 1;
     pub const STAR: u8 = 2;
     pub const ANSWERED: u8 = 4;
     pub const DRAFT: u8 = 8;
+    /// Somebody deleted it, but the server keeps it until a program clears the folder.
+    pub const DELETED: u8 = 16;
 
-    const NAMES: [(&str, u8); 4] =
-        [("\\Seen", READ), ("\\Flagged", STAR), ("\\Answered", ANSWERED), ("\\Draft", DRAFT)];
+    const NAMES: [(&str, u8); 5] = [
+        ("\\Seen", READ),
+        ("\\Flagged", STAR),
+        ("\\Answered", ANSWERED),
+        ("\\Draft", DRAFT),
+        ("\\Deleted", DELETED),
+    ];
 
     pub fn read(names: &[super::Value]) -> u8 {
         let known = |name: &super::Value| NAMES.iter().find(|(known, _)| name.is(known));
@@ -33,15 +43,33 @@ pub struct Fetched {
     pub bytes: Vec<u8>,
 }
 
+/// Where letters are after a command, if the server tells it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Moved {
+    /// The [`super::folders::Selected::validity`] of the new UIDs.
+    pub validity: u32,
+    /// The old and the new UIDs.
+    pub uids: Vec<(u32, u32)>,
+}
+
 impl Imap {
     /// The UIDs of all letters in the open folder that nobody has marked as deleted.
     pub fn uids(&mut self) -> Result<Vec<u32>, Trouble> {
         self.search(&[Part::Word("UNDELETED")])
     }
 
-    pub fn find(&mut self, message_id: &str) -> Result<Vec<u32>, Trouble> {
+    /// The heads of letters that may have this id, which is without brackets. Servers look for a part of
+    /// the line, so the caller has to compare it.
+    pub fn with_id(&mut self, message_id: &str) -> Result<Vec<Fetched>, Trouble> {
         let words = Part::Word("UNDELETED HEADER MESSAGE-ID");
-        self.search(&[words, Part::Text(message_id)])
+        let mut uids = self.search(&[words, Part::Text(&format!("<{message_id}>"))])?;
+        if uids.is_empty() {
+            // Some programs forget the brackets.
+            uids = self.search(&[words, Part::Text(message_id)])?;
+        }
+        uids.reverse();
+        uids.truncate(MOST_WITH_ID);
+        self.heads(&uids)
     }
 
     fn search(&mut self, wanted: &[Part]) -> Result<Vec<u32>, Trouble> {
@@ -121,8 +149,8 @@ impl Imap {
         self.for_uids("UID STORE", uids, &[Part::Word(what), Part::Word(&flags)]).map(|_| ())
     }
 
-    /// Moves letters to another folder. Returns their old and new UIDs, if the server tells them.
-    pub fn move_to(&mut self, uids: &[u32], path: &str) -> Result<Vec<(u32, u32)>, Trouble> {
+    /// Moves letters to another folder.
+    pub fn move_to(&mut self, uids: &[u32], path: &str) -> Result<Moved, Trouble> {
         if self.can("MOVE") {
             return self.with_new_uids("UID MOVE", uids, path);
         }
@@ -131,53 +159,59 @@ impl Imap {
         Ok(moved)
     }
 
-    pub fn copy_to(&mut self, uids: &[u32], path: &str) -> Result<Vec<(u32, u32)>, Trouble> {
+    pub fn copy_to(&mut self, uids: &[u32], path: &str) -> Result<Moved, Trouble> {
         self.with_new_uids("UID COPY", uids, path)
     }
 
-    /// For ever.
+    /// For ever. Without UIDPLUS a server can only clear the whole folder. When somebody else has marked
+    /// letters there too, ours stay marked, and nobody shows them: see [`Imap::uids`].
     pub fn delete(&mut self, uids: &[u32]) -> Result<(), Trouble> {
         self.mark(uids, "\\Deleted", true)?;
         if self.can("UIDPLUS") {
             return self.for_uids("UID EXPUNGE", uids, &[]).map(|_| ());
         }
-        self.tell(&[Part::Word("EXPUNGE")]).map(|_| ())
+        let marked = self.search(&[Part::Word("DELETED")])?;
+        if marked.iter().all(|uid| uids.contains(uid)) {
+            self.tell(&[Part::Word("EXPUNGE")])?;
+        }
+        Ok(())
     }
 
-    /// Puts a letter into a folder. Returns its UID, if the server tells it.
+    /// Puts a letter into a folder. Its old UID is 0.
     pub fn append(
         &mut self,
         path: &str,
         flags: &str,
         at_ms: u64,
         raw: &[u8],
-    ) -> Result<Option<u32>, Trouble> {
+    ) -> Result<Moved, Trouble> {
         let about = format!("({flags}) \"{}\"", write_imap_time(at_ms));
         let parts = [Part::Word("APPEND"), Part::Text(path), Part::Word(&about), Part::Bytes(raw)];
         let code = self.tell(&parts)?;
-        let is_uid = code.first().is_some_and(|name| name.is("APPENDUID"));
-        Ok(code.get(2).filter(|_| is_uid).and_then(Value::number).map(|uid| uid as u32))
+        let number = |at: usize| code.get(at).and_then(Value::number).map(|it| it as u32);
+        Ok(match (code.first(), number(1), number(2)) {
+            (Some(name), Some(validity), Some(uid)) if name.is("APPENDUID") => {
+                Moved { validity, uids: vec![(0, uid)] }
+            }
+            _ => Moved::default(),
+        })
     }
 
-    fn with_new_uids(
-        &mut self,
-        command: &str,
-        uids: &[u32],
-        path: &str,
-    ) -> Result<Vec<(u32, u32)>, Trouble> {
+    fn with_new_uids(&mut self, command: &str, uids: &[u32], path: &str) -> Result<Moved, Trouble> {
         let codes = self.for_uids(command, uids, &[Part::Text(path)])?;
-        let mut pairs = Vec::new();
+        let mut moved = Moved::default();
         for code in codes {
-            if let [name, _, old, new, ..] = code.as_slice()
+            if let [name, validity, old, new, ..] = code.as_slice()
                 && name.is("COPYUID")
             {
                 let (old, new) = (read_uids(&old.text()), read_uids(&new.text()));
                 if old.len() == new.len() {
-                    pairs.extend(old.into_iter().zip(new));
+                    moved.validity = validity.number().unwrap_or(0) as u32;
+                    moved.uids.extend(old.into_iter().zip(new));
                 }
             }
         }
-        Ok(pairs)
+        Ok(moved)
     }
 
     /// A command for some UIDs, with what follows them. Returns all codes, because the one of a move

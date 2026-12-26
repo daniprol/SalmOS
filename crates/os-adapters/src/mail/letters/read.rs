@@ -6,7 +6,7 @@ use mail_parser::{Message, MessagePart, PartKind};
 use os_core::mail::{Invite, Letter, LetterPart, MailHint};
 use os_core::{MailFile, OsError, tr};
 
-use super::clean::{clean_address, clean_line, cut};
+use super::clean::{clean, clean_address, clean_line, cut};
 use super::dom::Dom;
 use super::flow::{all_text, find_links};
 use super::plain::{self, Wrap};
@@ -68,7 +68,7 @@ pub fn read_letter(raw: &[u8]) -> ReadLetter {
         parts: text.parts,
         ..Letter::default()
     };
-    let own = all_text(&letter.parts, false);
+    let own = clean(&all_text(&letter.parts, false));
     let any = if own.is_empty() { all_text(&letter.parts, true) } else { own.clone() };
     ReadLetter {
         message_id: clean_address(message.message_id().unwrap_or_default()),

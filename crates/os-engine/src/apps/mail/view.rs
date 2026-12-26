@@ -193,7 +193,7 @@ impl Model {
     /// Goes to a page. What the person writes is kept.
     pub fn leave_for(&mut self, page: Page) -> Vec<Command> {
         let commands = self.put_away();
-        self.page = page;
+        (self.page, self.begins) = (page, None);
         commands
     }
 }
@@ -224,8 +224,8 @@ pub fn place_in_words(place: MailPlace) -> &'static str {
         MailPlace::Snoozed => tr("Snoozed"),
         MailPlace::Drafts => tr("Drafts"),
         MailPlace::Outbox => tr("Outbox"),
-        MailPlace::Sent => tr("Sent"),
-        MailPlace::Archive => tr("Archive"),
+        MailPlace::Sent => tr("place|Sent"),
+        MailPlace::Archive => tr("place|Archive"),
         MailPlace::Spam => tr("Spam"),
         MailPlace::Trash => tr("Trash"),
         MailPlace::All => tr("All letters"),
@@ -237,7 +237,7 @@ fn view_keys() -> UiNode {
     let line = |(keys, what): (&str, &'static str)| vec![keys.to_string(), tr(what).to_string()];
     let table = UiNode::Table {
         id: "keys".into(),
-        headers: vec![tr("Key").into(), tr("What it does").into()],
+        headers: vec![tr("keyboard|Key").into(), tr("What it does").into()],
         rows: super::keys::KEYS.into_iter().map(line).collect(),
         icons: Vec::new(),
         selected_index: None,

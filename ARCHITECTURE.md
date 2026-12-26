@@ -117,6 +117,8 @@ person, agent, remote viewer, timer
 - **A private app keeps its words to itself.** Messages to an app with `App::is_private` are on the event
   bus without what they said, no model suggests anything about them, and the next start gets only what
   `App::keeps` has. News from outside, such as a new mail, comes as `news` (`JobResult::News`) and is not stored.
+  `runtime/private.rs` leaves out the words of an agent on every way to such an app, and its timers forget them with
+  a restart. A window with `App::is_saving` closes when its last words are on the disk, or with a second click.
 - **The agent is a guest in a chat.** SalmIRC (`apps/chat`) shows an agent only the conversations that the person
   switched on, and `permissions/chat.rs` asks before each message, in every mode. `effects/chat.rs` marks the words of
   an agent as such. What strangers write is only ever the text of a widget.

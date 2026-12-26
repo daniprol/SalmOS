@@ -7,7 +7,7 @@ use os_core::mail::{MailPlace, MailQuery};
 use crate::mail::imap::flag;
 use crate::mail::store::accounts::{self, NewFolder};
 use crate::mail::store::letters::{Arrived, add};
-use crate::mail::store::{Store, lists, shelves};
+use crate::mail::store::{Store, lists, row, shelves};
 use crate::mail::tests::NOW;
 use crate::mail::tools::read_letter;
 
@@ -104,6 +104,16 @@ fn a_late_letter_joins_two_conversations() {
     assert_eq!(find(&store, "x").len(), 2);
     put(&store, inbox, [(3, letter("2", "Trip", "References: <1> <3>\r\n"))].into_iter());
     assert_eq!(find(&store, "x").len(), 1);
+}
+
+/// Without this, the last changes can be missing after a power cut: a letter that has left would leave
+/// again.
+#[test]
+fn every_change_is_on_the_disk_before_anything_follows_from_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::open(&folder.path().join("mail.db")).unwrap();
+    let full = store.write(|db| row(db, "PRAGMA synchronous", [], |row| row.get::<_, i64>(0)));
+    assert_eq!(full.unwrap(), Some(2));
 }
 
 /// Prints how long a page takes: `cargo test --release -p os-adapters --no-default-features mail::tests::lists

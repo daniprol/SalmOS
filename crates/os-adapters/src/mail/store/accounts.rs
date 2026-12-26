@@ -29,6 +29,9 @@ pub struct NewFolder {
     pub role: Option<FolderRole>,
 }
 
+/// The status of a folder that the server doesn't have yet.
+pub const MADE_HERE: &str = "new";
+
 const FOLDER: &str =
     "SELECT id, path, role, validity, next, changes, status, is_loaded FROM folders";
 
@@ -144,22 +147,26 @@ pub fn folders_to_show(db: &Connection, account: &str) -> Result<Vec<MailFolder>
     Ok(found)
 }
 
-/// Brings the folders here up to date. Returns whether something is not the same.
+/// Brings the folders here up to date. Returns whether something is not the same. One that was made here
+/// waits until the server has it, unless the server has another one for the same.
 pub fn set_folders(db: &Connection, account: &str, now: &[NewFolder]) -> Result<bool, OsError> {
     let mut has_changed = false;
+    let mut replaced = Vec::new();
     for known in folders(db, account)? {
         if !now.iter().any(|folder| folder.path == known.path) {
-            let threads = rows(
-                db,
-                "SELECT DISTINCT l.thread FROM places p JOIN letters l ON l.id = p.letter
-                 WHERE p.folder = ?1",
-                [known.id],
-                |row| row.get::<_, i64>(0),
-            )?;
+            if known.status == MADE_HERE {
+                if now.iter().any(|folder| folder.role.is_some() && folder.role == known.role) {
+                    // The new one has the role alone.
+                    run(db, "UPDATE folders SET role = NULL WHERE id = ?1", [known.id])?;
+                    replaced.push(known);
+                }
+                continue;
+            }
+            let threads = threads_in(db, known.id)?;
             run(db, "DELETE FROM places WHERE folder = ?1", [known.id])?;
             run(db, "DELETE FROM tasks WHERE folder = ?1 OR target = ?1", [known.id])?;
             run(db, "DELETE FROM folders WHERE id = ?1", [known.id])?;
-            shelves::refresh_all(db, &threads.into_iter().collect::<BTreeSet<_>>())?;
+            shelves::refresh_all(db, &threads)?;
             has_changed = true;
         }
     }
@@ -173,9 +180,30 @@ pub fn set_folders(db: &Connection, account: &str, now: &[NewFolder]) -> Result<
         )?;
         has_changed |= changed > 0;
     }
+    for old in replaced {
+        let role = old.role.map(word);
+        let sql = "SELECT id FROM folders WHERE account = ?1 AND role = ?2";
+        let new = row(db, sql, params![account, role], |row| row.get::<_, i64>(0))?;
+        for sql in [
+            "UPDATE places SET folder = ?2 WHERE folder = ?1",
+            "UPDATE tasks SET folder = ?2 WHERE folder = ?1",
+            "UPDATE tasks SET target = ?2 WHERE target = ?1",
+        ] {
+            run(db, sql, params![old.id, new])?;
+        }
+        run(db, "DELETE FROM folders WHERE id = ?1", [old.id])?;
+        has_changed = true;
+        shelves::refresh_all(db, &threads_in(db, new.unwrap_or_default())?)?;
+    }
     let has_labels = now.iter().any(|folder| folder.role == Some(FolderRole::All));
     run(db, "UPDATE accounts SET has_labels = ?2 WHERE id = ?1", params![account, has_labels])?;
     Ok(has_changed)
+}
+
+fn threads_in(db: &Connection, folder: i64) -> Result<BTreeSet<i64>, OsError> {
+    let sql = "SELECT DISTINCT l.thread FROM places p JOIN letters l ON l.id = p.letter
+         WHERE p.folder = ?1";
+    Ok(rows(db, sql, [folder], |row| row.get(0))?.into_iter().collect())
 }
 
 /// The account has another server now, so its numbers mean nothing anymore. The letters stay.
@@ -185,11 +213,26 @@ pub fn forget_uids(db: &Connection, account: &str) -> Result<(), OsError> {
 
 /// The server has numbered the folder anew. The letters are the same, and find their places again by
 /// their ids.
-pub fn forget_folder_uids(db: &Connection, folder: i64) -> Result<(), OsError> {
+fn forget_folder_uids(db: &Connection, folder: i64) -> Result<(), OsError> {
     run(db, "UPDATE places SET uid = NULL, since_ms = 0 WHERE folder = ?1", [folder])?;
     run(db, "UPDATE tasks SET uid = NULL WHERE folder = ?1", [folder])?;
     let sql = "UPDATE folders SET validity = 0, next = 0, changes = 0, status = '' WHERE id = ?1";
     run(db, sql, [folder]).map(|_| ())
+}
+
+/// Notes how the server numbers a folder now. All that is known by older numbers has to be found again.
+/// Returns whether there was something like that.
+pub fn note_validity(db: &Connection, folder: i64, validity: u32) -> Result<bool, OsError> {
+    let sql = "SELECT validity FROM folders WHERE id = ?1";
+    let before = row(db, sql, [folder], |row| row.get::<_, u32>(0))?.unwrap_or(validity);
+    if before == validity {
+        return Ok(false);
+    }
+    if before != 0 {
+        forget_folder_uids(db, folder)?;
+    }
+    run(db, "UPDATE folders SET validity = ?2 WHERE id = ?1", params![folder, validity])?;
+    Ok(before != 0)
 }
 
 /// Whether a letter can be in several folders at once, as with Gmail, where a folder is a label.

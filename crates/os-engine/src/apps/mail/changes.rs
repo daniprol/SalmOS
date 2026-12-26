@@ -1,10 +1,10 @@
 //! Putting conversations in order: archive, trash, stars and so on, with the way back.
 
 use os_core::mail::{MailChange, MailPlace};
-use os_core::{Command, IconName, MailAction, Message, UiNode, fill, tr, tr_with};
+use os_core::{Command, IconName, Message, UiNode, fill, tr, tr_with};
 use serde_json::json;
 
-use super::model::{Model, Notice, Offer, TimeFor, mail};
+use super::model::{Model, Notice, Offer, TimeFor};
 use super::times::Later;
 use crate::apps::BROWSER_ID;
 use crate::apps::widgets::send;
@@ -172,7 +172,7 @@ impl Model {
         if change == MailChange::Read(false)
             && let Some(open) = self.open.as_mut().filter(|open| threads.contains(&open.thread))
         {
-            open.is_seen = true;
+            open.stays_new = true;
         }
         let mut commands = Vec::new();
         if leaves {
@@ -184,10 +184,7 @@ impl Model {
             }
         }
         self.marked.clear();
-        commands.insert(
-            0,
-            mail(MailAction::Change { threads, change, place: None, names: Vec::new() }),
-        );
+        commands.insert(0, self.change_of(threads, change, Vec::new()));
         commands
     }
 

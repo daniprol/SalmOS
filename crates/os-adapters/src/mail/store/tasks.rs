@@ -50,6 +50,15 @@ impl Task {
         let (id, target, flags, tries) = Default::default();
         Task { id, letter, kind, folder, uid, target, flags, tries }
     }
+
+    /// The folder where the letter has a new place afterwards.
+    pub fn place_after(&self) -> Option<i64> {
+        match self.kind {
+            Kind::Move | Kind::Copy => self.target,
+            Kind::Append => Some(self.folder),
+            _ => None,
+        }
+    }
 }
 
 pub fn add(
@@ -110,12 +119,7 @@ fn read(row: &Row) -> rusqlite::Result<Task> {
 /// The server did it. `new_uid` is the UID of the letter in the folder where it is now.
 pub fn done(db: &Connection, task: &Task, new_uid: Option<u32>) -> Result<(), OsError> {
     drop(db, task.id)?;
-    let place = match task.kind {
-        Kind::Move | Kind::Copy => task.target,
-        Kind::Append => Some(task.folder),
-        _ => None,
-    };
-    let (Some(folder), Some(uid)) = (place, new_uid) else { return Ok(()) };
+    let (Some(folder), Some(uid)) = (task.place_after(), new_uid) else { return Ok(()) };
     let sql = "UPDATE OR IGNORE places SET uid = ?3
          WHERE letter = ?1 AND folder = ?2 AND uid IS NULL";
     run(db, sql, params![task.letter, folder, uid])?;

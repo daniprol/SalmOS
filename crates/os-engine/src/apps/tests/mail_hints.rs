@@ -1,7 +1,8 @@
 //! The dotted button in a row of Mail: the next step, that one key takes.
 
 use os_core::mail::{
-    HintAction, Invite, LetterFile, MailChange, MailHint, MailNews, MailRow, Reply, Unsubscribe,
+    HintAction, Invite, LetterFile, MailChange, MailHint, MailNews, MailPlace, MailRow, Reply,
+    Unsubscribe,
 };
 use os_core::{BouncerDecision, CallStatus, MailAction, Mode, Tier, Usage};
 
@@ -135,7 +136,12 @@ fn an_invitation_opens_and_the_person_answers_it() {
 #[test]
 fn each_step_of_the_small_model_does_what_its_label_says() {
     let change = |change| {
-        vec![MailAction::Change { threads: vec![1], change, place: None, names: Vec::new() }]
+        vec![MailAction::Change {
+            threads: vec![1],
+            change,
+            place: Some(MailPlace::Inbox),
+            names: Vec::new(),
+        }]
     };
     for (action, label, expected) in [
         (HintAction::Archive, "Archive", change(MailChange::Archive)),
@@ -223,4 +229,16 @@ fn the_small_model_can_only_choose_from_the_list() {
     assert_eq!(post.hint(), "Tomorrow", "in the words of the app");
     let text = post.text();
     assert!(!text.contains("password") && !text.contains("evil"), "{text}");
+}
+
+#[test]
+fn an_answer_does_not_begin_later_when_its_letter_can_not_be_read() {
+    let mut post = with_hint(MailHint::Suggested { action: HintAction::Reply });
+    post.office().fails.push("open");
+    post.in_list(Interaction::Accept(0));
+    post.sees("The disk is full");
+    post.did();
+    post.open(0);
+    assert!(post.did().iter().all(|it| matches!(it, MailAction::Change { .. })), "it is only read");
+    assert!(!post.has("body"));
 }

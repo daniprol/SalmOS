@@ -3,8 +3,8 @@
 use os_core::mail::{MailChange, Reply};
 use os_core::{MailAction, tr, tr_with};
 
-/// What would happen, to go after `wants to`, and more about it.
-pub(super) fn mail_question(action: &MailAction) -> (String, String) {
+/// What would happen, to go after `wants to`, and more about it. `is_private` is about the file.
+pub(super) fn mail_question(action: &MailAction, is_private: bool) -> (String, String) {
     match action {
         MailAction::Send { draft, .. } => {
             let files = draft.files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>();
@@ -43,7 +43,13 @@ pub(super) fn mail_question(action: &MailAction) -> (String, String) {
             (what.into(), names.join("\n"))
         }
         MailAction::AttachFile { path, .. } => {
-            (tr_with("put {path} into a draft", &[("path", path)]), String::new())
+            let detail = match is_private {
+                true => {
+                    tr("Its name looks private. Whoever gets the letter could read what is in it.")
+                }
+                false => "",
+            };
+            (tr_with("put {path} into a draft", &[("path", path)]), detail.into())
         }
         MailAction::KeepFile { .. } => {
             (tr("save a file from a letter").into(), tr("It goes to the folder Downloads.").into())

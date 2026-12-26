@@ -125,7 +125,7 @@ pub fn wake(db: &Connection, now_ms: u64) -> Result<Vec<i64>, OsError> {
         let sql = "SELECT 1 FROM letters WHERE thread = ?1 AND seen_in & ?2 != 0 LIMIT 1";
         // Somebody can have moved it on another computer.
         if row(db, sql, [thread, bit::INBOX], |_| Ok(()))?.is_some() {
-            let undo = change(db, &[thread], &MailChange::Read(false), now_ms)?;
+            let undo = change(db, &[thread], &MailChange::Read(false), None, now_ms)?;
             run(db, "DELETE FROM changes WHERE id = ?1", [undo])?;
             back.push(thread);
         }

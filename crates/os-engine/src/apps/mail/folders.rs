@@ -23,7 +23,8 @@ struct Entry {
     query: MailQuery,
     name: String,
     icon: IconName,
-    unread: usize,
+    /// Of new letters, or of those that could not be sent.
+    count: usize,
 }
 
 impl Model {
@@ -37,10 +38,15 @@ impl Model {
             .map(|(place, icon)| Entry {
                 query: MailQuery { place, ..MailQuery::default() },
                 name: place_in_words(place).into(),
-                icon,
-                unread: match place {
+                // The rows of these letters have it too.
+                icon: match place {
+                    MailPlace::Drafts if self.not_sent > 0 => IconName::Warning,
+                    _ => icon,
+                },
+                count: match place {
                     MailPlace::Inbox => unread(FolderRole::Inbox),
                     MailPlace::Spam => unread(FolderRole::Spam),
+                    MailPlace::Drafts => self.not_sent,
                     _ => 0,
                 },
             })
@@ -49,7 +55,7 @@ impl Model {
             query: MailQuery { words: words.clone(), ..MailQuery::default() },
             name: words.clone(),
             icon: IconName::Search,
-            unread: 0,
+            count: 0,
         }));
         for it in &self.accounts {
             let account = Some(it.account.id.clone());
@@ -59,7 +65,7 @@ impl Model {
                     query: MailQuery { account: account.clone(), ..MailQuery::default() },
                     name: it.account.address.clone(),
                     icon: IconName::Mail,
-                    unread: inbox.map_or(0, |inbox| inbox.unread),
+                    count: inbox.map_or(0, |inbox| inbox.unread),
                 });
             }
             let folders =
@@ -72,7 +78,7 @@ impl Model {
                 },
                 name: folder.name.clone(),
                 icon: IconName::Folder,
-                unread: folder.unread,
+                count: folder.unread,
             }));
         }
         entries
@@ -81,9 +87,9 @@ impl Model {
     pub fn view_folders(&self) -> UiNode {
         let entries = self.entries();
         let is_shown = matches!(self.page, Page::Letters | Page::Write(_));
-        let note = |entry: &Entry| match entry.unread {
+        let note = |entry: &Entry| match entry.count {
             0 => String::new(),
-            unread => unread.to_string(),
+            count => count.to_string(),
         };
         UiNode::List {
             id: "place".into(),
@@ -120,12 +126,15 @@ impl Model {
         self.go(MailQuery { words: String::new(), ..self.query.clone() })
     }
 
-    pub fn keep_search(&mut self) {
+    /// From now on it finds letters everywhere, wherever the person was when they typed it.
+    pub fn keep_search(&mut self) -> Vec<Command> {
         let words = self.query.words.trim().to_string();
-        if !words.is_empty() && !self.kept.searches.contains(&words) {
-            self.kept.searches.push(words.clone());
-            self.query = MailQuery { words, ..MailQuery::default() };
+        if words.is_empty() || self.kept.searches.contains(&words) {
+            return Vec::new();
         }
+        self.kept.searches.push(words.clone());
+        let query = MailQuery { words, ..MailQuery::default() };
+        if query == self.query { Vec::new() } else { self.go(query) }
     }
 
     pub fn drop_search(&mut self) -> Vec<Command> {

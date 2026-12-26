@@ -1,11 +1,14 @@
 //! Opens conversations, letters as their senders designed them, and files.
 
+use std::collections::HashMap;
+
 use os_core::mail::{Letter, LetterPart, LetterWords, MailAnswer, Person, Reply};
 use os_core::{MailFile, OsError, tr};
 use rusqlite::Connection;
 
 use super::engine::Engine;
-use super::letters::original::{draw, original_page};
+use super::letters::original::{draw, original_page, outside_pictures};
+use super::pictures;
 use super::store::letters::Receivers;
 use super::store::shelves::bit;
 use super::store::{from_word, rows, threads, unsigned};
@@ -48,10 +51,13 @@ impl Engine {
     }
 
     pub fn original(&self, letter: i64, width: u32, pictures: bool) -> Result<MailAnswer, OsError> {
-        let page = original_page(&self.raw(letter)?, pictures).ok_or_else(|| {
+        let raw = self.raw(letter)?;
+        let pictures =
+            if pictures { pictures::load(outside_pictures(&raw)) } else { HashMap::new() };
+        let page = original_page(&raw, pictures).ok_or_else(|| {
             OsError::Invalid(tr("this letter is only text, so there is nothing more to see").into())
         })?;
-        let picture = draw(self.browser.as_deref(), &page, width, pictures)?;
+        let picture = draw(self.browser.as_deref(), &page, width)?;
         Ok(MailAnswer::Original { letter, picture, links: page.links })
     }
 

@@ -1,6 +1,6 @@
 //! No word of the person's mail is anywhere but in Mail and its engine.
 
-use os_core::mail::{Draft, LetterFile, MailHint, MailNews};
+use os_core::mail::{LetterFile, MailHint, MailNews};
 use os_core::{Mode, ToolCall};
 
 use super::mail_office::*;
@@ -181,18 +181,57 @@ fn no_code_gets_into_mail() {
     assert!(post.desk.os.open_app_from_source(agent(), "other", app).is_err());
 }
 
+/// Everything that an agent can write on its way to the app, and not only straight to its window.
 #[test]
-fn a_guest_sends_nothing_from_the_persons_account() {
-    let mut post = post_with(&SharedStore::default(), None, |office| {
-        let (id, to) = (7, "ana@example.org".into());
-        let (subject, body) = ("Boat".into(), "Hello".into());
-        office.drafts.push(Draft { id, to, subject, body, ..Draft::default() });
-    });
-    post.choose("place", "Drafts");
-    post.open(0);
-    post.asked();
-    post.guest("send", json!({}));
-    assert!(post.error().contains("only the person can send a letter"));
-    assert_eq!((post.did(), post.question()), (vec![], None));
-    assert_eq!(post.office().drafts.len(), 1);
+fn words_of_an_agent_are_stored_on_no_way_to_the_app() {
+    let tell = |window: &str, msg_type: &str, payload| ToolCall::SendMessage {
+        window_id: window.into(),
+        msg_type: msg_type.into(),
+        payload,
+    };
+    let letter = || json!({ "body": DRAFT });
+    let first = json!({ "msg_type": "write_draft", "payload": letter() });
+    let opens = |app: Value, msg_type: &str| {
+        let mut payload = app;
+        payload["message"] = first.clone();
+        tell("desktop", msg_type, payload)
+    };
+    let later = ToolCall::ScheduleEvent {
+        window_id: MAIL.into(),
+        delay_ms: 1000,
+        msg_type: "write_draft".into(),
+        payload: letter(),
+    };
+    let ways = [
+        ("the letter", tell(MAIL, "write_draft", letter()), true),
+        ("later", later, true),
+        ("with the window", opens(json!({ "app": MAIL }), "os.open"), true),
+        ("in the name", opens(json!({}), "os.open:mail"), true),
+        ("in an error", tell(MAIL, "find", json!({ "place": DRAFT })), false),
+        ("as a name", tell(MAIL, DRAFT, json!({})), false),
+    ];
+    for (way, call, gets_there) in ways {
+        let store = SharedStore::default();
+        let done = ToolCall::Reply { text: "Done.".into() };
+        let mut post = private_post(&store, vec![call, done]);
+        post.ask("write to them");
+        post.desk.pause(5000);
+        post.wait();
+        assert_eq!(post.has("body"), gets_there, "{way}");
+        if gets_there {
+            assert_eq!(post.value("body"), DRAFT, "{way}");
+        }
+        let stored = store.stored();
+        assert!(!stored.contains(DRAFT), "{way}: {stored}");
+    }
+}
+
+#[test]
+fn an_error_with_words_is_not_stored_when_the_agent_looks_at_it() {
+    let store = SharedStore::default();
+    let mut post = private_post(&store, vec![ToolCall::Reply { text: "Done.".into() }]);
+    post.agent("find", json!({ "place": DRAFT }));
+    assert!(post.error().contains(DRAFT), "the person sees it");
+    post.click("os.fix");
+    nothing_is_stored(&store);
 }

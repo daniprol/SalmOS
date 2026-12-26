@@ -1,5 +1,5 @@
 //! Writes the page of a letter new, with only those tags and attributes that show something. Nothing in
-//! it can run, load or send anything, but pictures if they are allowed.
+//! it can run, load or send anything.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
@@ -9,132 +9,8 @@ use os_core::mail::OriginalLink;
 use super::clean::{clean_line, cut};
 use super::dom::{Dom, ROOT};
 use super::escape::{escape, percent_decoded};
+use super::page_words::{GONE, KEPT, LOOKS, MORE_LOOKS, SINGLE};
 use super::{css, links};
-
-/// Tags that stay. The content of all others stays without them, except for those in [`GONE`].
-const KEPT: [&str; 78] = [
-    "a",
-    "abbr",
-    "address",
-    "article",
-    "aside",
-    "b",
-    "bdi",
-    "bdo",
-    "big",
-    "blockquote",
-    "br",
-    "caption",
-    "center",
-    "cite",
-    "code",
-    "col",
-    "colgroup",
-    "dd",
-    "del",
-    "details",
-    "dfn",
-    "dir",
-    "div",
-    "dl",
-    "dt",
-    "em",
-    "figcaption",
-    "figure",
-    "font",
-    "footer",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "header",
-    "hr",
-    "i",
-    "img",
-    "ins",
-    "kbd",
-    "li",
-    "main",
-    "mark",
-    "menu",
-    "nav",
-    "ol",
-    "p",
-    "pre",
-    "q",
-    "rp",
-    "rt",
-    "ruby",
-    "s",
-    "samp",
-    "section",
-    "small",
-    "span",
-    "strike",
-    "strong",
-    "sub",
-    "summary",
-    "sup",
-    "table",
-    "tbody",
-    "td",
-    "tfoot",
-    "th",
-    "thead",
-    "time",
-    "tr",
-    "tt",
-    "u",
-    "ul",
-    "var",
-    "wbr",
-    "nobr",
-];
-/// Tags that go with all that is in them.
-const GONE: [&str; 21] = [
-    "script", "template", "iframe", "frame", "frameset", "object", "embed", "applet", "noembed",
-    "noframes", "svg", "audio", "video", "canvas", "map", "select", "textarea", "input", "title",
-    "meta", "link",
-];
-/// Tags without an end.
-const SINGLE: [&str; 5] = ["br", "col", "hr", "img", "wbr"];
-/// Attributes that only change how something looks.
-const LOOKS: [&str; 30] = [
-    "align",
-    "alt",
-    "bgcolor",
-    "border",
-    "bordercolor",
-    "cellpadding",
-    "cellspacing",
-    "class",
-    "clear",
-    "color",
-    "colspan",
-    "compact",
-    "dir",
-    "face",
-    "frame",
-    "height",
-    "hidden",
-    "hspace",
-    "id",
-    "lang",
-    "noshade",
-    "nowrap",
-    "rowspan",
-    "rules",
-    "size",
-    "span",
-    "start",
-    "type",
-    "valign",
-    "value",
-];
-/// These have more letters than others, so they are not in the list above.
-const MORE_LOOKS: [&str; 4] = ["vspace", "width", "open", "reversed"];
 
 /// The pictures inside of a page may be of these kinds. They have no scripts.
 const PICTURES: [&str; 6] = ["png", "jpeg", "jpg", "gif", "webp", "bmp"];
@@ -156,15 +32,14 @@ pub struct Written {
 struct Writer<'a> {
     dom: &'a Dom,
     written: Written,
-    /// The pictures of the letter by their id, as `data:` addresses.
+    /// The pictures of the letter by their id, and those from the network by their address, all as
+    /// `data:` addresses.
     pictures: &'a HashMap<String, String>,
-    /// Whether pictures from the network may be loaded.
-    outside: bool,
     bytes: usize,
 }
 
-pub fn write(dom: &Dom, pictures: &HashMap<String, String>, outside: bool) -> Written {
-    let mut writer = Writer { dom, written: Written::default(), pictures, outside, bytes: 0 };
+pub fn write(dom: &Dom, pictures: &HashMap<String, String>) -> Written {
+    let mut writer = Writer { dom, written: Written::default(), pictures, bytes: 0 };
     writer.inside(ROOT);
     writer.written
 }
@@ -251,13 +126,17 @@ impl Writer<'_> {
         }
         let url = links::allowed(address).filter(|it| it.starts_with("http"))?;
         self.written.outside.insert(url.clone());
-        self.outside.then_some(url)
+        self.known_picture(&url)
     }
 
     fn inner_picture(&mut self, id: &str) -> Option<String> {
         let id = percent_decoded(id);
         self.written.shown.insert(id.clone());
-        let data = self.pictures.get(&id)?;
+        self.known_picture(&id)
+    }
+
+    fn known_picture(&mut self, name: &str) -> Option<String> {
+        let data = self.pictures.get(name)?;
         self.bytes += data.len();
         (self.bytes <= MOST_PICTURE_BYTES).then(|| data.clone())
     }

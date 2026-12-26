@@ -126,3 +126,40 @@ fn marks_that_nobody_sees_are_gone() {
         read("From: \"Ana\u{202e} \" <ana\u{200b}@a.example>\nSubject: a\u{202e}b\n\nx").letter;
     assert_eq!((letter.from, letter.subject), (person("Ana", "ana@a.example"), "ab".into()));
 }
+
+/// The text has its true order on the screen, so these marks do in it what the writer wanted.
+#[test]
+fn the_text_keeps_its_marks_for_the_direction_and_the_names_do_not() {
+    use super::super::clean::{clean, clean_text};
+    let head = "From: \"\u{2067}Ana\u{2069}\" <a\u{fe0f}na@a.example>\nSubject: a\u{200f}b\u{61c}\n\
+        Content-Type: text/plain; charset=utf-8\n\n";
+    let text = "\u{202b}מחיר: ABC-1!\u{202c}\n\n\u{200f}\n\n\u{200f}> old\n\n\u{202a}https://a.example/x\u{202c}";
+    let read = read(&format!("{head}{text}"));
+    assert_eq!(read.letter.from, person("Ana", "ana@a.example"));
+    assert_eq!(read.letter.subject, "ab");
+    assert_eq!(
+        super::outline(&read.letter.parts),
+        [
+            "\u{202b}מחיר: ABC-1!\u{202c}",
+            "> old",
+            "\u{202a}[https://a.example/x](https://a.example/x)\u{202c}"
+        ]
+    );
+    // The search and the list know nothing of them.
+    assert!(read.text.starts_with("מחיר: ABC-1!\n") && read.start.starts_with("מחיר: ABC-1!"));
+    let page = "<p>\u{200f}</p><p>א \u{202a}<b>ab</b>\u{202c}.</p><p>&zwnj;&rlm;</p>";
+    assert_eq!(
+        super::outline(&letter("text/html", page).letter.parts),
+        ["א *\u{202a}ab\u{202c}*."]
+    );
+    // Gmail puts them around an address.
+    let answer =
+        "Yes\n\nOn Mon, 3 Dec 2026 at 10:05, Ana <\u{202a}ana@a.example\u{202c}> wrote:\n\n> No";
+    assert!(matches!(
+        letter("text/plain", answer).letter.parts.as_slice(),
+        [LetterPart::Paragraph { .. }, LetterPart::Quote { .. }]
+    ));
+    assert_eq!(clean_text("a\u{7}\u{202e}b\u{200b}"), "a\u{202e}b");
+    // Forms of Chinese letters and of emoji stay, but not where they are only a trick.
+    assert_eq!(clean("葛\u{e0100} ❤\u{fe0f} a\u{e0100}"), "葛\u{e0100} ❤\u{fe0f} a");
+}

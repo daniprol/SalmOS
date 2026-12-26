@@ -35,15 +35,15 @@ impl Visit {
             let has_labels = accounts::has_labels(db, &id)?;
             let (mut news, mut threads) = (Vec::new(), BTreeSet::new());
             for (read, head) in &read {
-                let key = letters::key_of(read, &head.bytes);
+                let (_, known) = letters::key_of(db, &id, read, &head.bytes)?;
                 // What the person did with it counts, and the server doesn't know that yet.
-                if let Some((letter, _)) = letters::find(db, &id, &key)?
+                if let Some((letter, _)) = known
                     && is_leaving(db, letter, folder.id, has_labels)?
                 {
                     continue;
                 }
                 if saves_sent && shelves::bit_of(folder.role) == shelves::bit::SENT {
-                    letters::follow_new_id(db, &id, folder.id, &key, read)?;
+                    letters::follow_new_id(db, &id, folder.id, read, &head.bytes)?;
                 }
                 let arrived = Arrived {
                     account: &id,
@@ -138,23 +138,18 @@ impl Visit {
 
     /// Gets the text of a letter that somebody waits for.
     pub(super) fn fetch(&mut self, fetch: Fetch) -> Result<(), Trouble> {
-        let sql = "SELECT f.path, p.uid FROM places p JOIN folders f ON f.id = p.folder
-             WHERE p.letter = ?1 AND p.uid IS NOT NULL";
+        let sql = "SELECT folder, uid FROM places WHERE letter = ?1 ORDER BY uid IS NULL";
         let places = self.engine.store.read(|db| {
             rows(db, sql, [fetch.letter], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+                Ok((row.get::<_, i64>(0)?, row.get::<_, Option<u32>>(1)?))
             })
         })?;
         let mut result = Ok(());
-        for (path, uid) in places {
-            let found = self.imap.enter(&path).and_then(|()| self.imap.whole(&[uid]));
-            match found {
-                Ok(found) if !found.is_empty() => {
-                    result = self.keep_texts(&[(fetch.letter, uid)], &found);
-                    break;
-                }
+        for (folder, uid) in places {
+            match self.fetch_from(fetch.letter, folder, uid) {
+                Ok(true) => break,
                 // It is not in this folder anymore, but maybe in the next one.
-                Ok(_) | Err(Trouble::No(_)) => {}
+                Ok(false) | Err(Trouble::No(_)) => {}
                 Err(trouble) => {
                     result = Err(trouble);
                     break;
@@ -164,6 +159,22 @@ impl Visit {
         // Whoever asked may not wait anymore.
         let _ = fetch.answer.send(result.clone().map_err(Trouble::into_error));
         result
+    }
+
+    /// Returns whether the letter was in this folder.
+    fn fetch_from(&mut self, letter: i64, id: i64, uid: Option<u32>) -> Result<bool, Trouble> {
+        let folder = self.engine.store.read(|db| accounts::folder(db, id))?;
+        let Some(folder) = folder else { return Ok(false) };
+        // After new numbers, this one belongs to another letter.
+        let uid = if self.enter(&folder)? { None } else { uid };
+        let uid = match uid {
+            Some(uid) => Some(uid),
+            None => self.find_letter(letter, false)?,
+        };
+        let Some(uid) = uid else { return Ok(false) };
+        let found = self.imap.whole(&[uid])?;
+        self.keep_texts(&[(letter, uid)], &found)?;
+        Ok(!found.is_empty())
     }
 
     pub(super) fn tell_changed(&self) {

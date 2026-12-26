@@ -214,7 +214,6 @@ pub enum Command {
         arguments: Value,
     },
     /// Does something with the person's mail. Lua has no word for it: only the Mail app uses it.
-    /// Others can use the tools `mail.search` and `mail.read` with [`Command::UseService`].
     ///
     /// `=> mail_answered { action, answer, at_ms }`, with a [`crate::MailAnswer`], or with `problem`
     Mail { action: MailAction },

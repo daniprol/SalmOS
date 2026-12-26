@@ -9,20 +9,20 @@ use super::*;
 const ANA: &str = "Ana <ana@a.example>";
 
 impl Desk {
-    fn draft(&self, action: MailAction) -> Draft {
+    pub fn draft(&self, action: MailAction) -> Draft {
         match self.act(action) {
             MailAnswer::Draft { draft } => draft,
             other => panic!("{other:?}"),
         }
     }
 
-    fn write(&self, to: &str, subject: &str) -> Draft {
+    pub fn write(&self, to: &str, subject: &str) -> Draft {
         let (to, subject, body) = (to.into(), subject.into(), "Hello".into());
         Draft { account: "me".into(), to, subject, body, ..Draft::default() }
     }
 
     /// Puts a letter into the outbox and returns its number there.
-    fn send(&self, draft: Draft, at_ms: u64) -> i64 {
+    pub fn send(&self, draft: Draft, at_ms: u64) -> i64 {
         match self.act(MailAction::Send { draft, at_ms }) {
             MailAnswer::Sending { draft, .. } => draft,
             other => panic!("{other:?}"),

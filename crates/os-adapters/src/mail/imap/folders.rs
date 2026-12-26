@@ -68,16 +68,17 @@ impl Imap {
                 selected.changes = changes;
             }
         })?;
-        self.open = Some(path.into());
+        self.open = Some((path.into(), selected.validity));
         Ok(selected)
     }
 
-    /// Opens a folder if another one is open.
-    pub fn enter(&mut self, path: &str) -> Result<(), Trouble> {
-        if self.open.as_deref() != Some(path) {
-            self.select(path)?;
+    /// Opens a folder if another one is open. Returns its [`Selected::validity`]. A UID from another one
+    /// means another letter.
+    pub fn enter(&mut self, path: &str) -> Result<u32, Trouble> {
+        match &self.open {
+            Some((open, validity)) if open == path => Ok(*validity),
+            _ => Ok(self.select(path)?.validity),
         }
-        Ok(())
     }
 
     /// The numbers of a folder without opening it, as one text to compare, and how many letters it has.

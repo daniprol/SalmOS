@@ -11,9 +11,12 @@ mod senders;
 mod threads;
 mod writing;
 
+use std::collections::HashSet;
+
 use os_core::mail::{LetterPart, LetterWords, MailAccount, Person};
 
 use super::flow::text_of;
+use super::original::{OriginalPage, original_page, outside_pictures};
 use super::read::{ReadLetter, read_letter};
 
 pub const GMAIL: &str = include_str!("../samples/gmail_thread.eml");
@@ -49,6 +52,13 @@ pub fn read(sample: &str) -> ReadLetter {
 
 pub fn raw(sample: &str) -> Vec<u8> {
     sample.replace("\r\n", "\n").replace('\n', "\r\n").into_bytes()
+}
+
+/// A letter as a page, in which every picture of the network is one that says where it is from.
+pub fn original(raw: &[u8], pictures: bool) -> Option<OriginalPage> {
+    let outside = if pictures { outside_pictures(raw) } else { HashSet::new() };
+    let named = outside.into_iter().map(|url| (url.clone(), format!("data:{url}")));
+    original_page(raw, named.collect())
 }
 
 /// A short letter with this kind of text.

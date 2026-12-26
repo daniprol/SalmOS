@@ -8,7 +8,7 @@
 //! - [`changes`]: what the person does with conversations, and [`undo`] takes it back.
 //! - [`marks`]: flags and folders of a single letter.
 //! - [`tasks`]: what the server has to do yet because of that.
-//! - [`drafts`]: letters that the person writes, and the outbox.
+//! - [`drafts`]: letters that the person writes, and [`parcels`] those in the outbox.
 //! - [`people`]: whom the person writes to.
 
 pub mod accounts;
@@ -17,6 +17,7 @@ pub mod drafts;
 pub mod letters;
 pub mod lists;
 pub mod marks;
+pub mod parcels;
 pub mod people;
 pub mod raws;
 mod schema;
@@ -96,9 +97,9 @@ fn connect(path: &Path) -> Result<Connection, OsError> {
         .map_err(|error| OsError::Store(format!("{}: {error}", path.display())))?;
     db.busy_timeout(Duration::from_secs(10)).map_err(store_error)?;
     db.set_prepared_statement_cache_capacity(100);
-    // After a power cut the last changes may be missing, but the file is never damaged.
+    // Nothing is lost after a power cut. A letter that is on its way must not leave a second time.
     db.execute_batch(
-        "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;
+        "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;
          PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;",
     )
     .map_err(store_error)?;

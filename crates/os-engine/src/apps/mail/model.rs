@@ -3,18 +3,17 @@
 use std::collections::BTreeSet;
 
 use os_core::mail::{
-    AccountStatus, Draft, FolderRole, Letter, MailPlace, MailQuery, MailRow, OriginalLink,
+    AccountStatus, Draft, FolderRole, Letter, MailChange, MailPlace, MailQuery, MailRow,
+    OriginalLink,
 };
 use os_core::{Command, MailAction, Picture};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::loads::{Asked, List};
 use super::setup::Form;
 use super::times::Times;
 use super::writing::Writing;
-
-/// How many conversations it gets at once.
-pub const PAGE: usize = 100;
 
 #[derive(Default)]
 pub struct Model {
@@ -22,6 +21,8 @@ pub struct Model {
     /// The engine has said which accounts there are.
     pub is_ready: bool,
     pub accounts_asked: Asked,
+    /// How many letters are in Drafts because they could not be sent.
+    pub not_sent: usize,
     pub kept: Kept,
     pub query: MailQuery,
     pub list: List,
@@ -31,18 +32,19 @@ pub struct Model {
     pub marked: BTreeSet<i64>,
     pub open: Option<Open>,
     pub page: Page,
-    /// Letters that were put away while their last words were still on the way to the disk.
+    /// Letters that left the screen before their last words were on the disk.
     pub leaving: Vec<Writing>,
+    pub letters_begun: usize,
     pub notice: Option<Notice>,
     pub asks_time: Option<TimeFor>,
     /// What the person typed as a time.
     pub typed_time: String,
-    /// The conversation that the person wants to answer as soon as its letters are here.
-    pub answers_next: Option<i64>,
+    /// What the person begins as soon as the letters of this conversation are here.
+    pub begins: Option<(i64, Next)>,
     /// The file of a letter that the person wants to see as soon as it is saved.
     pub opens_file: Option<(i64, usize)>,
-    /// What an agent wants to write, until the engine has made the draft for it.
-    pub agent_writes: Option<super::agent::Words>,
+    /// What an agent wants to write, until the engine has made the drafts for it.
+    pub agent_writes: Vec<(MailAction, super::agent::Words)>,
     /// A new number gives the line for searching the keyboard, like every line that is new.
     pub search_number: usize,
     pub times: Times,
@@ -52,6 +54,10 @@ pub struct Model {
     pub has_brain: bool,
     /// The person allowed the small model to read new letters.
     pub has_hints: bool,
+    /// The window is only a button on the taskbar now.
+    pub is_minimized: bool,
+    /// A guest does what happens just now, and not the person at this computer.
+    pub is_guest: bool,
 }
 
 /// What stays for the next start.
@@ -70,28 +76,16 @@ pub enum Page {
     Letters,
     Write(Box<Writing>),
     Setup(Box<Form>),
-    Accounts(super::accounts::Accounts),
+    Accounts(Box<super::accounts::Accounts>),
     Keys,
 }
 
-/// Something that the engine was asked for and can be needed again before it answers.
-#[derive(Default, Clone, Copy)]
-pub struct Asked {
-    is_busy: bool,
-    again: bool,
-}
-
-/// A part of a long list.
-#[derive(Default)]
-pub struct List {
-    pub first: usize,
-    pub total: usize,
-    pub rows: Vec<MailRow>,
-    /// These are the rows of the place that is chosen now, and not still those of the one before.
-    pub is_known: bool,
-    pub asked: Asked,
-    /// The rows that are wanted, when they are not those that are here.
-    pub wanted: Option<(usize, usize)>,
+/// What can begin with a letter that somebody got.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Next {
+    Reply,
+    ReplyAll,
+    Forward,
 }
 
 /// The conversation that the person reads.
@@ -108,10 +102,12 @@ pub struct Open {
     /// Those that show with all of their text, although it is very long.
     pub whole: BTreeSet<i64>,
     pub original: Option<Original>,
-    /// An agent opened it, so nobody has read it yet.
-    pub by_agent: bool,
-    /// It was marked as read once. When the person marks it as unread, it stays like that.
-    pub is_seen: bool,
+    /// An agent or a guest opened it, so the person has not read it yet.
+    pub by_other: bool,
+    /// The letters that were new and count as read now.
+    pub seen: BTreeSet<i64>,
+    /// The person marked it as unread, and it stays like that until they open it again.
+    pub stays_new: bool,
 }
 
 /// A letter as its sender designed it.
@@ -123,7 +119,7 @@ pub struct Original {
 }
 
 /// A line at the bottom about what just happened.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Notice {
     pub text: String,
     pub is_error: bool,
@@ -131,6 +127,7 @@ pub struct Notice {
 }
 
 /// What the button of a notice does.
+#[derive(Clone)]
 pub enum Offer {
     /// Takes back a change of the mailbox.
     Undo(i64),
@@ -139,12 +136,17 @@ pub enum Offer {
     /// Goes to an address that is not what the link said.
     Go(String),
     ShowFile(String),
-    /// Brings back what the person wrote before an agent changed it.
-    OldDraft(Box<Draft>),
+    /// Brings back what the person wrote before an agent changed it, in the letter with this number.
+    OldDraft {
+        draft: Box<Draft>,
+        number: usize,
+    },
     /// Throws these drafts away.
     Drop(Vec<i64>),
     /// Deletes these for ever.
     Delete(Vec<i64>),
+    /// Goes to the letters that were not sent.
+    Drafts,
 }
 
 /// What a typed time is for.
@@ -152,24 +154,6 @@ pub enum Offer {
 pub enum TimeFor {
     Snooze,
     Send,
-}
-
-impl Asked {
-    /// Whether to ask now. Otherwise somebody else asks when the answer is here.
-    pub fn begin(&mut self) -> bool {
-        self.again |= self.is_busy;
-        !std::mem::replace(&mut self.is_busy, true)
-    }
-
-    pub fn is_busy(self) -> bool {
-        self.is_busy
-    }
-
-    /// The answer is here. Whether it is too old already.
-    pub fn end(&mut self) -> bool {
-        self.is_busy = false;
-        std::mem::take(&mut self.again)
-    }
 }
 
 impl Notice {
@@ -191,41 +175,18 @@ pub fn mail(action: MailAction) -> Command {
 }
 
 impl Model {
-    /// Asks for the accounts again.
-    pub fn load_accounts(&mut self) -> Vec<Command> {
-        self.accounts_asked.begin().then(|| mail(MailAction::Accounts)).into_iter().collect()
-    }
-
-    /// Asks for the list again, around what it shows now.
-    pub fn load_list(&mut self) -> Vec<Command> {
-        if !self.list.asked.begin() {
-            return Vec::new();
-        }
-        let (first, count) =
-            self.list.wanted.unwrap_or((self.list.first, self.list.rows.len().max(PAGE)));
-        vec![mail(MailAction::List { query: self.query.clone(), first, count })]
-    }
-
-    /// Asks for the open conversation again.
-    pub fn load_open(&mut self) -> Vec<Command> {
-        let Some(open) = &mut self.open else { return Vec::new() };
-        let thread = open.thread;
-        open.asked.begin().then(|| mail(MailAction::Open { thread })).into_iter().collect()
-    }
-
-    /// Shows other conversations.
-    pub fn go(&mut self, query: MailQuery) -> Vec<Command> {
-        // The old rows stay on the screen for the moment until the new ones are here.
-        (self.list.is_known, self.list.wanted) = (false, Some((0, PAGE)));
-        self.query = query;
-        (self.chosen, self.open, self.asks_time) = (None, None, None);
-        self.marked.clear();
-        self.load_list()
-    }
-
     /// Whether the rows are letters that the person writes, and not conversations.
     pub fn has_drafts(&self) -> bool {
         matches!(self.query.place, MailPlace::Drafts | MailPlace::Outbox)
+    }
+
+    /// A change of conversations. Letters in the place that the person looks at are meant, or all of them
+    /// after a search everywhere.
+    pub fn change_of(&self, threads: Vec<i64>, change: MailChange, names: Vec<String>) -> Command {
+        let is_apart = matches!(self.query.place, MailPlace::Spam | MailPlace::Trash);
+        let is_here = self.query.words.trim().is_empty() || is_apart;
+        let place = is_here.then_some(self.query.place);
+        mail(MailAction::Change { threads, change, place, names })
     }
 
     /// The conversations that a button or a key is about.

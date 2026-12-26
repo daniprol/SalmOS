@@ -6,7 +6,8 @@ use os_core::mail::{MailChange, MailNews};
 use os_core::ui::FeedRow;
 use os_core::{MailAction, Mode, Secrets};
 
-use super::mail_office::{Office, START, Shared, account, lock, port, ring, text_part};
+use super::mail_office::{Office, START, Shared, account, text_part};
+use super::mail_port::{lock, port, ring};
 use super::*;
 use crate::harness::agent;
 use crate::runtime::test_app::SharedStore;

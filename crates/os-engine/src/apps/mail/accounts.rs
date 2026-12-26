@@ -23,7 +23,7 @@ pub struct Accounts {
 
 impl Model {
     pub fn show_accounts(&mut self) -> Vec<Command> {
-        self.leave_for(Page::Accounts(Accounts::default()))
+        self.leave_for(Page::Accounts(Box::default()))
     }
 
     pub fn view_accounts(&self, page: &Accounts) -> UiNode {
@@ -61,7 +61,7 @@ impl Model {
         match msg.msg_type.as_str() {
             "account" => {
                 let chosen = msg.index("index").unwrap_or_default();
-                *page = Accounts { chosen, ..Accounts::default() };
+                **page = Accounts { chosen, ..Accounts::default() };
                 return Vec::new();
             }
             "account_name" => account.name = value(),
@@ -80,7 +80,7 @@ impl Model {
             "remove" => page.removes = !page.removes,
             "remove_yes" => {
                 let account = known.id.clone();
-                *page = Accounts::default();
+                **page = Accounts::default();
                 let key = json!({ "name": mail_key(&account), "value": "" });
                 return vec![mail(MailAction::RemoveAccount { account }), send("os.secret", key)];
             }
@@ -138,8 +138,8 @@ fn view_account(status: &AccountStatus, page: &Accounts) -> Vec<UiNode> {
                 vec![
                     text(question, TextStyle::Normal),
                     row(vec![
-                        button("remove_yes", tr("Remove it"), true),
-                        UiNode::button("remove", tr("Keep it"), ButtonKind::Primary),
+                        button("remove_yes", tr("account|Remove it"), true),
+                        UiNode::button("remove", tr("account|Keep it"), ButtonKind::Primary),
                     ]),
                 ],
             )],
