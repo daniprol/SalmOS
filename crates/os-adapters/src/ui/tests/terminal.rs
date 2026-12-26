@@ -155,7 +155,7 @@ fn the_selection_is_of_the_typed_line_or_of_everything() {
 #[test]
 fn the_block_is_full_with_the_keyboard_and_empty_without() {
     let desktop = desktop_with(vec![terminal(SMALL, &[], json!({ "value": "ls" }))]);
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let caret_pixels = |view: &ViewState| {
             let layout = layout_desktop(&desktop, theme, view, W, H);
             let Parts::Terminal(part) = &layout.find("term", "line").unwrap().parts else {
@@ -229,7 +229,7 @@ fn the_colors_of_a_program_come_from_the_theme() {
     let UiNode::Terminal { lines, .. } = &mut children[0] else { panic!() };
     lines.push(serde_json::from_value(line).unwrap());
     let desktop = desktop_with(vec![node]);
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let layout = layout_desktop(&desktop, theme, &ViewState::default(), W, H);
         let Parts::Terminal(part) = &layout.find("term", "line").unwrap().parts else { panic!() };
         let row = &part.rows[0];

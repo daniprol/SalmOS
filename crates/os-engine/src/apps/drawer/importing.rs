@@ -1,5 +1,5 @@
-//! An app from a file or a link: the person chooses it, sees what it may do and its code, and only
-//! then puts it in the drawer.
+//! An app or a theme from a file or a link: the person chooses it, sees what it may do or what it looks
+//! like, and only then adds it.
 
 use os_core::{Actor, Command, Message, Source};
 use serde::Serialize;
@@ -11,10 +11,12 @@ use crate::drawer::{May, read};
 use crate::lua::load;
 
 const ENDING: &str = ".lua";
+/// Every theme has a line with this word, and other JSON files rarely do.
+const IN_THEMES: &str = "\"like\"";
 
 #[derive(Default, Serialize)]
 pub struct Importing {
-    /// The Lua files in the workspace. `None` until the OS has looked.
+    /// The Lua files and themes in the workspace. `None` until the OS has looked.
     pub files: Option<Vec<String>>,
     /// What is in the field for a link.
     pub link: String,
@@ -37,14 +39,21 @@ pub enum Chosen {
 #[derive(Serialize)]
 pub struct Candidate {
     pub code: String,
-    /// The title of the app and what it may do, or why it is no app.
+    /// Or why it is nothing that can be added.
     #[serde(skip)]
-    pub about: Result<(String, May), String>,
+    pub about: Result<About, String>,
+}
+
+pub enum About {
+    /// Its title, and what it may do.
+    App(String, May),
+    /// The id for a preview, and the name.
+    Theme(String, String),
 }
 
 /// What only the OS says.
 pub fn is_answer(msg_type: &str) -> bool {
-    matches!(msg_type, "files_found" | "file_read" | "link_read" | "effect_failed")
+    matches!(msg_type, "files_found" | "file_read" | "link_read" | "theme_read" | "effect_failed")
 }
 
 impl Model {
@@ -57,14 +66,19 @@ impl Model {
         }
         if msg.msg_type == "import" {
             let starts = self.importing.is_none();
+            if !starts && msg.payload["open"] == true {
+                return Vec::new();
+            }
             self.importing = starts.then(Importing::default);
-            let look = Command::FindFiles { path: ".".into(), words: ENDING.into() };
-            return starts.then_some(look).into_iter().collect();
+            let words = [ENDING, IN_THEMES].into_iter().filter(|_| starts);
+            let look = |words: &str| Command::FindFiles { path: ".".into(), words: words.into() };
+            return words.map(look).collect();
         }
         let Some(importing) = &mut self.importing else { return Vec::new() };
         if msg.msg_type == "add" {
             let Some(add) = importing.add() else { return Vec::new() };
-            (self.importing, self.expects_app) = (None, true);
+            self.expects_app = matches!(importing.about(), Some(About::App(..)));
+            self.importing = None;
             return vec![add];
         }
         importing.change(msg)
@@ -76,12 +90,12 @@ impl Importing {
         let content = msg.text("content").unwrap_or_default();
         match msg.msg_type.as_str() {
             "files_found" => {
+                let ending = if msg.text("words") == Some(ENDING) { ENDING } else { ".json" };
                 let found = msg.payload["found"].as_array().into_iter().flatten();
                 let paths = found.filter_map(|file| file["path"].as_str());
-                let mut paths: Vec<_> =
-                    paths.filter(|path| path.ends_with(ENDING)).map(String::from).collect();
-                paths.sort();
-                self.files = Some(paths);
+                let files = self.files.get_or_insert_default();
+                files.extend(paths.filter(|path| path.ends_with(ending)).map(String::from));
+                files.sort();
             }
             "file" => {
                 let files = self.files.iter().flatten();
@@ -103,14 +117,24 @@ impl Importing {
             "file_read" => {
                 let path = msg.text("path").unwrap_or_default().to_string();
                 if self.chosen == Some(Chosen::File(path.clone())) {
-                    self.show(content, Source::File { path });
+                    return self.show(content, Source::File { path });
                 }
             }
             "link_read" => {
                 let address = msg.text("address").unwrap_or_default().to_string();
                 if self.chosen == Some(Chosen::Link(address)) {
                     let site = msg.text("site").unwrap_or_default().into();
-                    self.show(content, Source::Page { site });
+                    return self.show(content, Source::Page { site });
+                }
+            }
+            "theme_read" => {
+                let source = msg.text("source").unwrap_or_default();
+                if let Some(app) = self.app.as_mut().filter(|app| app.code == source) {
+                    let field = |name: &str| msg.text(name).map(String::from);
+                    app.about = match field("id").zip(field("name")) {
+                        Some((id, name)) => Ok(About::Theme(id, name)),
+                        None => Err(field("problem").unwrap_or_default()),
+                    };
                 }
             }
             // The window shows the error.
@@ -124,15 +148,32 @@ impl Importing {
         (self.chosen, self.app, self.foreign) = (chosen, None, Vec::new());
     }
 
-    fn show(&mut self, content: &str, from: Source) {
-        self.app = Some(Candidate::new(content));
+    fn show(&mut self, content: &str, from: Source) -> Vec<Command> {
         self.foreign = vec![from];
+        // A theme is JSON. Only the OS can tell what is in it.
+        if content.trim_start_matches('\u{feff}').trim_start().starts_with('{') {
+            let source: String = content.trim_start_matches('\u{feff}').into();
+            self.app = Some(Candidate { code: source.clone(), about: Err(String::new()) });
+            return vec![Command::ReadTheme { source }];
+        }
+        self.app = Some(Candidate::new(content));
+        Vec::new()
     }
 
-    /// The message that adds the app, if there is one to add.
+    /// What there is to add.
+    pub fn about(&self) -> Option<&About> {
+        self.app.as_ref()?.about.as_ref().ok()
+    }
+
+    /// The message that adds the app or the theme, if there is one.
     fn add(&self) -> Option<Command> {
         let app = self.app.as_ref()?;
-        let (title, _) = app.about.as_ref().ok()?;
+        let title = match self.about()? {
+            About::App(title, _) => title,
+            About::Theme(..) => {
+                return Some(send("os.import_theme", json!({ "source": app.code })));
+            }
+        };
         let name = match self.chosen.as_ref()? {
             Chosen::File(path) => path.rsplit('/').next().unwrap_or(path).trim_end_matches(ENDING),
             // The end of a link often says nothing, such as `raw`.
@@ -152,7 +193,7 @@ impl Candidate {
             Ok(app) => {
                 let may = May::of(&app);
                 let code = crate::drawer::with_tags(&tags, &may.pin(code));
-                Candidate { code, about: Ok((os_core::App::title(&app).into(), may)) }
+                Candidate { code, about: Ok(About::App(os_core::App::title(&app).into(), may)) }
             }
             Err(error) => Candidate { code: content.into(), about: Err(error.to_string()) },
         }

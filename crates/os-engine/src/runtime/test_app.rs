@@ -227,6 +227,7 @@ impl TestDesk {
             ambient: true,
             browser: None,
             link_reader: None,
+            theme_shelf: None,
             pictures: None,
             secrets: None,
             services: None,

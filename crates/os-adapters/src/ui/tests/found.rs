@@ -42,7 +42,7 @@ fn enter(layout: &ScreenLayout) -> &'static str {
 #[test]
 fn results_are_above_the_input_and_can_be_clicked() {
     let view = view(&["budget.csv", "buds.txt"], Some(0));
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let desktop = desktop(true);
         let layout = layout_desktop(&desktop, theme, &view, 960, 600);
         let top = |id: &str| layout.find(DESKTOP, id).unwrap().rect.y;

@@ -1,6 +1,8 @@
 //! The traits between the engine and the outside world. Together with [`crate::App`] these
 //! are the only five traits in the OS.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -95,6 +97,26 @@ pub trait Brain: Send {
     fn name(&self) -> String {
         "an agent".into()
     }
+}
+
+/// Takes the text of a theme, and returns its id and name.
+pub type ThemeReader = Arc<dyn Fn(&str) -> Result<(String, String), OsError>>;
+/// Takes the id of a theme.
+pub type ThemeRemover = Arc<dyn Fn(&str) -> Result<(), OsError>>;
+
+/// The themes that the person adds from a file or a link. An adapter keeps them, because the engine knows
+/// only their names. What is in a theme is somebody else's: both functions refuse one that could hide a
+/// question of the OS, and choose an id and a name that say nothing else.
+#[derive(Clone)]
+pub struct ThemeShelf {
+    /// The ids of those that were added before.
+    pub added: Vec<String>,
+    /// Reads a theme for a preview, and returns its id and name. It is not kept.
+    pub read: ThemeReader,
+    /// Keeps a theme for good, and returns its id and name. Never replaces another one.
+    pub keep: ThemeReader,
+    /// Forgets the one with this id.
+    pub remove: ThemeRemover,
 }
 
 /// One end of a connection between two SalmOS computers.

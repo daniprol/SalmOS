@@ -159,7 +159,7 @@ impl Painter<'_> {
         let (picture, name) = preview_parts(placed.rect);
         let radius = theme.window.radius[2].min(8.0);
         let radii = [radius; 4];
-        if let Some(pixels) = self.previews.get(&(id.to_string(), picture.w)) {
+        if let Some((_, pixels)) = self.previews.get(&(id.to_string(), picture.w)) {
             self.ui.c.clip(picture.into(), radii);
             self.ui.c.stamp(picture.into(), pixels, false);
             self.ui.c.unclip();

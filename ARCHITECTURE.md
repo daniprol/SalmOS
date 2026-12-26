@@ -58,6 +58,7 @@ person, agent, remote viewer, timer
 - **A shared app never gets more than the person saw.** The line `-- may:` at the top of its file is a limit, which
   `lua/pin.rs` keeps on every start. The drawer writes it before the person sees the app. A link is only the address
   of a file (`os-adapters/src/link.rs`), and the app has the mark of where it is from for ever.
+- **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.
 - **An app in a trial stays in its room.** The person can try a build before they install it. All commands
   of that window go to `builds/room.rs`, at the top of `Runtime::submit`, and find practice files there
   instead of the person's. A widget with an `os.` id is not shown in it. Nothing of a trial is in the

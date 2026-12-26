@@ -39,6 +39,8 @@
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
+//! | `os.import_theme` | `source` | Adds a theme that the person has looked at, and uses it. Only [`Actor::Human`] |
+//! | `os.remove_theme` | `id` or `arg` | Removes a theme that was added. Only [`Actor::Human`] |
 //! | `os.build` | `goal` or `value`, `name?`, `app?` | An agent makes a whole app in the background, or a new version of a saved one |
 //! | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on. `os.ask` and `os.fix` of a trial window do the same |
 //! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
@@ -54,6 +56,7 @@ mod room;
 mod screen;
 mod session;
 mod stand_in;
+mod themes;
 mod windows;
 
 pub use os_core::Rect;
@@ -203,6 +206,8 @@ impl Runtime {
             "os.tag_app" => self.tag_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,
+            "os.import_theme" => self.import_theme(message)?,
+            "os.remove_theme" => self.remove_theme(text(message, "id")?)?,
             "os.build" => self.request_build(message)?,
             "os.change_build" => self.change_build(message)?,
             "os.try_build" => self.try_build(message)?,

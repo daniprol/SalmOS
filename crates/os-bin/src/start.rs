@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::store_sqlite::SqliteEventStore;
-use os_adapters::ui::{Themes, fit_check, work_area};
+use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, link, picture};
 use os_core::{Actor, Message, OsError, Rect};
@@ -32,12 +32,12 @@ const WELCOME_PATH: &str = "notes/Welcome.txt";
 
 /// The built-in themes and the person's own. A broken file is reported and left out.
 pub fn load_themes(options: &Options) -> Result<Themes, OsError> {
-    let mut themes = Themes::built_in();
+    let themes = Themes::built_in();
     themes.add_folder(&options.themes).iter().for_each(|problem| eprintln!("theme {problem}"));
     if let Some(wanted) = &options.theme
         && !themes.all().iter().any(|theme| theme.id == *wanted)
     {
-        let ids: Vec<_> = themes.all().iter().map(|theme| theme.id.as_str()).collect();
+        let ids: Vec<_> = themes.all().iter().map(|theme| theme.id.clone()).collect();
         let ids = ids.join(", ");
         return Err(OsError::Invalid(format!("there is no theme `{wanted}`. Choose one of {ids}")));
     }
@@ -79,6 +79,7 @@ pub fn start_runtime(
         registry: find_apps(options),
         from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
+        theme_shelf: Some(theme_shelf(themes, &options.themes)),
         clock: Box::new(now_ms),
         brain: agent.brain,
         agents: agent.agents,
@@ -113,7 +114,7 @@ pub fn watch_files(options: &Options, changed: Arc<AtomicBool>, wake: impl Fn() 
 /// Tells the desktop how much space its windows have. The taskbar is not the same in every theme,
 /// so this is needed after a change of the theme too.
 pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, (width, height): (i32, i32)) {
-    let area = work_area(themes.find(runtime.theme()), width, height);
+    let area = work_area(&themes.find(runtime.theme()), width, height);
     runtime.set_area(Rect { x: area.x, y: area.y, w: area.w, h: area.h });
 }
 

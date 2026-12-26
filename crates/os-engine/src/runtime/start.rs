@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use os_core::{
     AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, OsError,
-    PictureReader, Provider, Secrets, Services, Settings,
+    PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -40,6 +40,8 @@ pub struct RuntimeConfig {
     pub builds: PathBuf,
     /// `(id, name)` of every theme.
     pub themes: Vec<(String, String)>,
+    /// Keeps the themes that the person adds.
+    pub theme_shelf: Option<ThemeShelf>,
     /// Milliseconds since 1970.
     pub clock: Box<dyn Fn() -> u64>,
     /// The AI. Without one, the agent box only says that it is missing.
@@ -85,6 +87,7 @@ impl Runtime {
             registry: config.registry,
             from_source: config.from_source,
             themes: config.themes,
+            theme_shelf: config.theme_shelf,
             clock: config.clock,
             browser: config.browser,
             link_reader: config.link_reader,

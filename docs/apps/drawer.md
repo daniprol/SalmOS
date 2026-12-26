@@ -69,7 +69,7 @@ The app stays somebody else's work:
     To show you the name and the abilities, SalmOS runs the first lines of the code, in the sandbox: it
     reaches no file, no network and no other window.
 
-A [theme](../themes/make-your-own.md) is one file too. Send the JSON file, and the other person puts it in their folder `themes`.
+A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in on the same page.
 
 ## Where the files are
 

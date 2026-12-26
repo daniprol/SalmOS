@@ -52,6 +52,22 @@ theme ./themes/ocean.json: hard to read: dim has contrast 1.4, needs 4.5
 
 A theme with the id of a built-in one replaces it.
 
+## Share a theme
+
+Send the JSON file, or put it on the web and send the link, as with [an app](../apps/drawer.md#share-an-app).
+
+To add one from somebody else, open **Settings**, **Appearance** and press **Add a theme from a link or file**. You see a
+picture of it first. **Add and use** keeps it, and **Remove** in the settings takes it away again.
+
+A theme runs nothing, but it draws the questions of SalmOS too. So SalmOS refuses a shared theme that could hide one:
+
+- texts that are hard to read, and see-through colors under or in a text,
+- letters, buttons and spaces that are much smaller or larger than in the theme that it is like,
+- `gloss`, and a `like` that is not a built-in theme.
+
+Files that you put into the folder `themes` yourself only get a warning. Added themes are in the same folder, as
+`shared-<id>.json`.
+
 ## The fields
 
 `id`, `name` and `like` are required. `like` is the id of any built-in theme. All others keep the value of

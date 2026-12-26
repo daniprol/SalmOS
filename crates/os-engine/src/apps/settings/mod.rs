@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::widgets::{column, icon_list, page, scroll, send, split, text};
-use super::{SETTINGS_ID, patches_only};
+use super::{DRAWER_ID, SETTINGS_ID, patches_only};
 use crate::lua::LuaHooks;
 
 /// The page about the agent. The agent box opens it when no agent is connected.
@@ -80,6 +80,11 @@ impl App for Settings {
         }
         match msg.msg_type.as_str() {
             "tab" => self.model.tab = msg.index("index").unwrap_or(0),
+            appearance::ADD => {
+                let import = json!({ "msg_type": "import", "payload": { "open": true } });
+                let open = json!({ "app": DRAWER_ID, "reuse": true, "message": import });
+                return vec![send("os.open", open)];
+            }
             "theme" => {
                 let id = msg.text("arg").or_else(|| msg.text("id"));
                 return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
