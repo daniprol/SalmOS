@@ -24,29 +24,29 @@ irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex
 ```
 
 Then open SalmOS from your menu. To try it with a small demo agent, which needs no key, start it with
-`salmos --brain demo`. `salmos update` [updates it](docs/get-started/install.md#update-it).
-[Removing it](docs/get-started/install.md#remove-it) keeps your files. You can also [build it yourself](docs/get-started/install.md#build-it-yourself).
+`salmos --brain demo`. `salmos update` [updates it](https://daniprol.github.io/SalmOS/get-started/install/#update-it).
+[Removing it](https://daniprol.github.io/SalmOS/get-started/install/#remove-it) keeps your files. You can also [build it yourself](https://daniprol.github.io/SalmOS/get-started/install/#build-it-yourself).
 
 Write a few words in Notes, wait for the dotted button and press <kbd>Tab</kbd>. Then press
 <kbd>Ctrl</kbd>+<kbd>K</kbd> and type `make a timer`.
 
 For Claude, OpenAI or Gemini, choose the agent in Settings and paste your key there. Models on your own computer
-[work too](docs/get-started/models.md).
+[work too](https://daniprol.github.io/SalmOS/get-started/models/).
 
 ## Learn more
 
-- [A five minute tour](docs/get-started/tour.md)
-- [Build the demo for a web page](docs/get-started/demo.md), with recorded answers
-- [Browse the web](docs/get-started/browser.md) with native widgets
-- [Read and write mail](docs/get-started/mail.md) from all your accounts
-- [Chat on IRC](docs/get-started/chat.md) with SalmIRC
-- [Write your first app](docs/apps/tutorial.md), in one Lua file
-- [The ten themes](docs/themes/gallery.md), from Windows 95 to manga
-- [Permissions and safety](docs/how-it-works/permissions.md), with the limits
-- [Architecture](ARCHITECTURE.md), one page to read before the code
-- [Contributing](CONTRIBUTING.md)
+The documentation is at **[daniprol.github.io/SalmOS](https://daniprol.github.io/SalmOS/)**. Good places to start:
 
-All of the documentation is at [daniprol.github.io/SalmOS](https://daniprol.github.io/SalmOS/).
+- [A five minute tour](https://daniprol.github.io/SalmOS/get-started/tour/)
+- [Build the demo for a web page](https://daniprol.github.io/SalmOS/get-started/demo/), with recorded answers
+- [Browse the web](https://daniprol.github.io/SalmOS/get-started/browser/) with native widgets
+- [Read and write mail](https://daniprol.github.io/SalmOS/get-started/mail/) from all your accounts
+- [Chat on IRC](https://daniprol.github.io/SalmOS/get-started/chat/) with SalmIRC
+- [Write your first app](https://daniprol.github.io/SalmOS/apps/tutorial/), in one Lua file
+- [The ten themes](https://daniprol.github.io/SalmOS/themes/gallery/), from Windows 95 to manga
+- [Permissions and safety](https://daniprol.github.io/SalmOS/how-it-works/permissions/), with the limits
+- [Architecture](https://daniprol.github.io/SalmOS/how-it-works/architecture/), one page to read before the code
+- [Contributing](CONTRIBUTING.md)
 
 ## Status
 
