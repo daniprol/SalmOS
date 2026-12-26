@@ -135,12 +135,31 @@ fn it_comes_back_after_a_break_with_the_reason() {
     assert_eq!(person.next(), ChatNews::Lost { reason, again_in_s: Some(FIRST_WAIT_S) });
 }
 
+/// Only on Linux do words that came before the break always stay readable.
+#[cfg(target_os = "linux")]
+#[test]
+fn who_is_thrown_out_at_once_hears_why() {
+    let (listener, port) = listen();
+    thread::spawn(move || {
+        let mut socket = listener.accept().unwrap().0;
+        socket.write_all(b":s 465 * :Too many connections\r\n").unwrap();
+    });
+    let person = Person::connect(port, ChatSignIn::None, None);
+    person.next();
+    let lost = person.next();
+    let ChatNews::Lost { reason, again_in_s: None } = &lost else { panic!("{lost:?}") };
+    assert!(reason.contains("Too many connections"), "{reason}");
+}
+
 #[test]
 fn a_refused_password_ends_it_and_is_never_repeated() {
     let (listener, port) = listen();
     thread::spawn(move || {
         let mut socket = BufReader::new(listener.accept().unwrap().0);
         hear(&mut socket, "PASS :secret words");
+        // Like real servers, it answers when it knows everything. Hanging up on words that it has not
+        // read would throw away its own answer on Windows.
+        hear(&mut socket, "USER");
         socket.get_mut().write_all(b":s 464 dani :No\r\n").unwrap();
     });
     let person = Person::connect(port, ChatSignIn::Server, None);

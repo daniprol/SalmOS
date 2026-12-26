@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use os_core::{ChatNews, ChatOrder, HearChat, IrcLine, Network, tr, tr_with};
 use tokio::sync::mpsc::UnboundedReceiver;
-use tokio::time::{Instant, sleep_until};
+use tokio::time::{Instant, sleep_until, timeout};
 use tokio_rustls::rustls::ClientConfig;
 
 use super::queue::Queue;
@@ -17,6 +17,8 @@ const TO_CONFIRM: Duration = Duration::from_secs(5);
 /// After so long without a line, the server is asked whether it is still there.
 const QUIET: Duration = Duration::from_secs(120);
 const TO_ANSWER: Duration = Duration::from_secs(60);
+/// How long to look for the reason when the connection broke.
+const TO_LEAVE: Duration = Duration::from_secs(1);
 /// Lines that come so close together are one piece of news, so that a crowded channel is not drawn
 /// for each of them.
 const TOGETHER: Duration = Duration::from_millis(40);
@@ -96,10 +98,13 @@ impl Visit<'_> {
             is_asked: false,
             farewell: None,
         };
-        let ended = match self.exchange(&mut state, &mut receiver, &mut sender, orders).await {
+        let mut ended = match self.exchange(&mut state, &mut receiver, &mut sender, orders).await {
             Err(ended) => ended,
             Ok(never) => match never {},
         };
+        if matches!(ended, Ended::Broke(_)) && state.farewell.is_none() {
+            ended = self.last_words(&mut state, &mut receiver, &mut sender).await.unwrap_or(ended);
+        }
         if state.is_in {
             self.tell(&mut state);
         }
@@ -108,6 +113,27 @@ impl Visit<'_> {
             (Ended::Broke(_), Some(words)) => Ended::Broke(words),
             (ended, _) => ended,
         }
+    }
+
+    /// Servers that throw somebody out hang up at once. Then sending fails first, although the reason
+    /// has already come.
+    async fn last_words(
+        &self,
+        state: &mut State<'_>,
+        receiver: &mut Receiver,
+        sender: &mut Sender,
+    ) -> Option<Ended> {
+        while let Ok(Ok(lines)) = timeout(TO_LEAVE, receiver.next()).await {
+            for line in lines {
+                if let Err(ended @ Ended::Refused(_)) = self.take(state, line, sender).await {
+                    return Some(ended);
+                }
+            }
+            if state.farewell.is_some() {
+                break;
+            }
+        }
+        None
     }
 
     async fn exchange(
