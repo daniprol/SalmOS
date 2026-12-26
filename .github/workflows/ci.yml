@@ -64,9 +64,3 @@ jobs:
           curl --silent --retry 9 --retry-connrefused --output /dev/null http://127.0.0.1:8000/
           npm install --no-save --no-package-lock playwright-core@1.63.0
           node crates/os-web/test-page.js http://127.0.0.1:8000/
-
-  docs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: pipx run zensical build --strict

@@ -20,7 +20,8 @@ cargo clippy --workspace --all-targets -- -D warnings   # also the window code
 uvx zensical build --strict                      # the documentation
 ```
 
-CI runs the same ones.
+CI runs the same ones. To see the documentation while you write, run `uvx zensical serve`. It is published at
+<https://daniprol.github.io/salmos/> when `main` changes.
 
 ## Rules for code
 
