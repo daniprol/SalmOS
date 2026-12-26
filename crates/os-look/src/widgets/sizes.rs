@@ -95,7 +95,7 @@ impl Theme {
     pub fn progress_h(&self) -> f32 {
         self.control_size(match self.family {
             Family::Mac | Family::Breeze => 7.,
-            Family::Shadcn => 8.,
+            Family::Shadcn | Family::Upstream => 8.,
             Family::Material => 4.,
             Family::Win95 | Family::Xp => 17.,
             _ => 16.,

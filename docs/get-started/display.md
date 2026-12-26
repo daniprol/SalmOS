@@ -39,7 +39,7 @@ The sizes change one kind of thing, and whatever holds it makes room:
 | Space between things | |
 | Taskbar | Its height |
 
-**Compact**, **Usual** and **Large** change all of them at once. They work in all ten [themes](../themes/gallery.md) and
+**Compact**, **Usual** and **Large** change all of them at once. They work in all eleven [themes](../themes/gallery.md) and
 in your own ones. Windows that still have their first size grow with the text. Those that you resized stay as they are.
 
 ## On another computer

@@ -94,7 +94,7 @@ impl Ui<'_> {
         let cy = (r.y + r.h / 2.).round();
         let thick = t.control_size(match t.family {
             Family::Pop | Family::Manga => 10.,
-            Family::Breeze | Family::Shadcn => 6.,
+            Family::Breeze | Family::Shadcn | Family::Upstream => 6.,
             _ => 4.,
         });
         let track = rect(r.x, cy - thick / 2., r.w, thick);
@@ -106,7 +106,7 @@ impl Ui<'_> {
         }
         let n = match t.family {
             Family::Win95 | Family::Xp => (11., 21.),
-            Family::Shadcn | Family::Mac => (16., 16.),
+            Family::Shadcn | Family::Mac | Family::Upstream => (16., 16.),
             _ => (18., 18.),
         };
         let n = (t.control_size(n.0), t.control_size(n.1));

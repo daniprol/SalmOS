@@ -62,7 +62,7 @@ button of the toolbar shows every event.
 
 ## 5. Change the look
 
-Open **Settings**. It shows a small picture of each of the ten themes. Click on one, and the whole desktop
+Open **Settings**. It shows a small picture of each of the eleven themes. Click on one, and the whole desktop
 changes at once.
 
 The page **Display** makes everything larger or smaller, or only the letters, the icons or the buttons. See

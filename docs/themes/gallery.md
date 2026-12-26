@@ -1,4 +1,4 @@
-# The ten themes
+# The eleven themes
 
 ![The same desktop in nine themes](../images/themes.png)
 
@@ -7,7 +7,8 @@ once. You can also ask the agent for one, or choose it when you start: `--theme 
 
 | Name | Id | |
 | :-- | :-- | :-- |
-| shadcn | `shadcn` | Quiet black, white and grey, in the manner of today's web apps. The default |
+| Upstream | `upstream` | The look of SalmOS itself: a clear river, pebbles, and a salmon that swims up it. The default |
+| shadcn | `shadcn` | Quiet black, white and grey, in the manner of today's web apps |
 | macOS 2010s | `macos` | Soft grey windows, three round lights, a menu bar and a dock |
 | Material | `material` | Flat paper, strong colors and capitals on the buttons |
 | KDE Breeze | `kde` | Light, blue and tidy, with a panel that floats |

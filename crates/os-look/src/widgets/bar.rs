@@ -182,6 +182,7 @@ impl Ui<'_> {
         let y = (r.y + (r.h - logo) / 2.).round() + push;
         match t.family {
             Family::Manga => mark(self.c, x, y, logo, s.ink, t.text),
+            Family::Upstream => self.small_picture("salmon", x, y, logo, None),
             Family::Mac => return mark(self.c, x, y, logo, t.text, hex(0xe8e8ee)),
             _ => self.small_picture("salmon", x, y, logo, (state == State::On).then_some(&s)),
         }

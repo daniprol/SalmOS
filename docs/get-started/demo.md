@@ -1,7 +1,7 @@
 # The demo in a web page
 
 SalmOS also runs inside a web page, as a demo. It is the same desktop: the windows, the Lua apps, undo and
-all ten themes. The answers of the agent are recordings.
+all eleven themes. The answers of the agent are recordings.
 
 ## Build and open it
 

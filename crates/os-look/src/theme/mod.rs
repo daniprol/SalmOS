@@ -12,6 +12,7 @@ mod pop;
 pub(crate) mod readable;
 mod shadcn;
 mod sized;
+mod upstream;
 mod win95;
 mod xfce;
 mod xp;
@@ -135,6 +136,7 @@ pub struct Theme {
 /// Every built-in theme, in the order of the settings.
 pub fn all() -> Vec<Theme> {
     vec![
+        upstream::theme(),
         shadcn::theme(),
         mac::theme(),
         material::theme(),

@@ -108,7 +108,7 @@ fn the_first_start_shows_a_welcome() {
     let computer = Computer::new();
     let screen = computer.run_ok(&[], &["windows", "tree"]);
     assert!(screen.starts_with("notes \"Welcome\""), "{screen}");
-    assert!(screen.contains("theme=shadcn"));
+    assert!(screen.contains("theme=upstream"));
     assert!(screen.contains("This is your desktop."));
 }
 
