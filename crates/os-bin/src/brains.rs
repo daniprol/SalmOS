@@ -67,7 +67,8 @@ pub fn keys_file(options: &Options) -> PathBuf {
     options.keys.clone().or_else(usual).unwrap_or_else(|| "./.salmos/keys.json".into())
 }
 
-fn keys(options: &Options) -> Arc<Keys> {
+/// The keys that SalmOS keeps for the person.
+pub fn keys(options: &Options) -> Arc<Keys> {
     Arc::new(match &options.keys {
         Some(path) => Keys::in_file(path.clone()),
         None => Keys::open(keys_file(options)),

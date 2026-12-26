@@ -122,6 +122,8 @@ jobs:
         with: { pattern: salmos-*, path: downloads, merge-multiple: true }
       - run: sha256sum salmos-* | tee SHA256SUMS
         working-directory: downloads
+      # The install scripts read it, to say which version they found.
+      - run: cp packaging/public-version.txt downloads/VERSION
       - name: Publish the version if it is a new one
         run: |
           version=$(cat packaging/public-version.txt)

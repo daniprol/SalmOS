@@ -51,9 +51,15 @@ All but the program can be somewhere else: see the [command line](../reference/c
 salmos update
 ```
 
-This gets the newest version. For another one, name it: `salmos update 0.2.0`. The
+This looks for a new version, says which one it found, and asks before it installs it. SalmOS never updates
+itself. For another version, name it: `salmos update 0.2.0`. The
 [list of versions](https://github.com/daniprol/salmos/releases) says which there are. Your files and open
 windows stay. `salmos upgrade` does the same.
+
+`salmos update --yes` installs it without a question, for example in a script. Without `--yes`, and without a
+terminal in which you can answer, nothing is changed.
+
+Version 0.2.0 doesn't ask yet: its `salmos update` installs the newest version at once.
 
 The first public build, from 26 December 2026, doesn't know this command yet. Run the install command again
 instead.
@@ -76,8 +82,10 @@ On Windows, close SalmOS before you update it.
     | Option | |
     | :-- | :-- |
     | `--version 0.2.0` | Install this version, and not the newest one |
-    | `--no-questions` | Ask nothing, and do nothing that would need a yes. A script without a terminal gets this by itself |
-    | `--uninstall` | Remove SalmOS |
+    | `--no-questions` | Ask nothing. It updates at once, and leaves out all that is extra. Without a terminal, a new installation needs no option, but an update needs this one |
+    | `--uninstall` | Remove SalmOS, and ask if your files should stay. Without a terminal they stay |
+    | `--keep-files` | With `--uninstall`: your files stay, without a question |
+    | `--delete-files` | With `--uninstall`: delete your files, without a question |
 
 === "Windows"
 
@@ -88,23 +96,34 @@ On Windows, close SalmOS before you update it.
     | Option | |
     | :-- | :-- |
     | `-Version 0.2.0` | Install this version, and not the newest one |
-    | `-NoQuestions` | Ask nothing, and do nothing that would need a yes. A script without a terminal gets this by itself |
-    | `-Uninstall` | Remove SalmOS |
+    | `-NoQuestions` | Ask nothing. It updates at once, and leaves out all that is extra. Without a terminal, a new installation needs no option, but an update needs this one |
+    | `-Uninstall` | Remove SalmOS, and ask if your files should stay. Without a terminal they stay |
+    | `-KeepFiles` | With `-Uninstall`: your files stay, without a question |
+    | `-DeleteFiles` | With `-Uninstall`: delete your files, without a question |
 
 ## Remove it
 
-=== "Linux"
+Close SalmOS, then type:
 
-    ```bash
-    sh ~/.local/lib/salmos/install.sh --uninstall
-    ```
+```bash
+salmos uninstall
+```
 
-=== "Windows"
+It shows where your files are, and you choose:
 
-    Open **Settings**, then **Apps**, and remove SalmOS as you remove every other program.
+- **Keep my files** removes only the program. If you install SalmOS again, it finds them.
+- **Delete my files** also deletes your workspace, the bin, the open windows, the history, the copy of your mail,
+  your own apps and themes, and the keys that you entered. They can't come back, so it asks you to type
+  `delete` first.
 
-Your files stay, and on Linux the script says where they are. Keys that you entered stay in the keyring of your computer,
-unless you removed them in SalmOS first.
+<kbd>Enter</kbd> alone changes nothing. In a script, use `salmos uninstall --keep-files` or
+`salmos uninstall --delete-files`. Files that you put somewhere else with a flag, such as `--workspace`,
+always stay.
+
+On Windows you can also open **Settings**, then **Apps**, and remove SalmOS as you remove every other program.
+
+Version 0.2.0 doesn't know this command yet. On Linux, use `sh ~/.local/lib/salmos/install.sh --uninstall`,
+which keeps your files.
 
 ## Try the agent without a model
 
