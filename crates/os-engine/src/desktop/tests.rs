@@ -254,7 +254,8 @@ fn closing_a_window_drops_its_questions() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.write("a.txt", "keep me");
-    desk.run("one", Command::DeletePath { path: "a.txt".into() });
+    let delete = json!({ "commands": [Command::DeletePath { path: "a.txt".into() }] });
+    desk.send(Actor::System, "one", "run", delete).unwrap();
     assert!(desk.question().is_some());
     desk.person("one", "os.close", json!({}));
     assert_eq!(desk.question(), None);

@@ -200,8 +200,6 @@ fn undo_brings_files_back() {
     assert_eq!(desk.result("one").0, "file_written");
     desk.run("one", write("a.txt", "second"));
     desk.run("one", delete("a.txt"));
-    let id = desk.question().unwrap().0;
-    desk.person("desktop", "os.permit", json!({ "arg": id }));
     assert_eq!(desk.result("one"), ("path_deleted".into(), json!({ "path": "a.txt" })));
     assert_eq!(desk.read("a.txt"), None);
 

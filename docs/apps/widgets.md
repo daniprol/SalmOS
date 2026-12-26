@@ -144,6 +144,7 @@ some of the others.
 | A double click, or ++enter++ | `msg.index` and `msg.open == true` |
 | A click on the box at the start of a row, ++ctrl++ and a click, or ++space++. ++shift++ and a click sends one message for each row up to there | `msg.index` and `msg.mark == true` |
 | A click on the hint, or ++tab++ when the chosen row has one | `msg.index` and `msg.accept == true` |
+| A right click on a row that is not `marked`, when the window has a [menu](#right-click) for the feed | `msg.index` and `msg.selected`, a list with only this row |
 | A letter, a digit, a sign such as `/`, or ++delete++ | `msg.key`: the character as typed, such as `"U"` with ++shift++, or `"delete"` |
 | Scrolls to rows that are not there | `msg.first` and `msg.count` |
 

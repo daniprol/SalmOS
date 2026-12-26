@@ -163,7 +163,7 @@ fn a_person_still_does_their_own_things_at_once() {
     assert!(desk.os.app("two").is_none());
     assert_eq!((desk.question(), desk.read("a.txt").as_deref()), (None, Some("two")));
     desk.run("one", delete("a.txt"));
-    assert_eq!(desk.question().unwrap().2, "Delete a.txt?");
+    assert_eq!((desk.question(), desk.read("a.txt")), (None, None), "it is in the bin");
 }
 
 #[test]
@@ -205,12 +205,14 @@ fn a_person_can_agree_to_one_file_until_the_code_changes() {
 #[test]
 fn deleting_has_no_lasting_yes() {
     let mut desk = TestDesk::new();
-    desk.open("one");
-    for name in ["a.txt", "a.txt"] {
-        desk.write(name, "text");
-        desk.run("one", Command::DeletePath { path: name.into() });
-        let id = desk.question().unwrap().0;
+    let source =
+        agent_app("'fs_delete'", "if msg.type == 'go' then return m, { cmd.delete('a.txt') } end");
+    desk.os.open_app_from_source(claude(), "clock", &source).unwrap();
+    for _ in 0..2 {
+        desk.write("a.txt", "text");
+        desk.person("clock", "go", json!({}));
+        let id = desk.question().expect("an agent wrote this code").0;
         desk.person("desktop", "os.permit", json!({ "arg": id, "always": true }));
-        assert_eq!(desk.read(name), None);
+        assert_eq!(desk.read("a.txt"), None);
     }
 }

@@ -12,7 +12,6 @@ fn the_bin_puts_things_back_where_they_were() {
     desk.double_click("docs");
     desk.select("files", &[0]);
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     assert_eq!(desk.items("bin", "pick"), ["plan.txt"]);
     assert!(desk.text("bin").contains(r#"["plan.txt","docs","#));
 
@@ -34,7 +33,6 @@ fn what_is_deleted_for_good_is_gone_and_undo_says_so() {
     desk.open("files");
     desk.select("files", &[1, 2, 3]);
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     desk.open("bin");
     desk.select("bin", &[0]);
     desk.menu("bin", "delete");
@@ -59,7 +57,6 @@ fn undo_never_finds_something_else_in_the_place_of_what_was_emptied() {
     let delete = |desk: &mut Desk| {
         desk.select("files", &[0]);
         desk.menu("files", "delete");
-        desk.answer("os.permit");
     };
     delete(&mut desk);
     desk.open("bin");
@@ -83,7 +80,6 @@ fn a_folder_that_came_back_with_its_file_goes_again_with_undo() {
     desk.double_click("docs");
     desk.select("files", &[0]);
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     std::fs::remove_dir(desk.home.join("docs")).unwrap();
     desk.open("bin");
     desk.select("bin", &[0]);
@@ -101,7 +97,6 @@ fn the_next_one_is_selected_and_an_undone_copy_can_come_back() {
     desk.open("files");
     desk.select("files", &[1, 2, 3]);
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     desk.open("bin");
     desk.select("bin", &[0]);
     desk.menu("bin", "restore");

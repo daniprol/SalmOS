@@ -66,10 +66,11 @@ person, agent, remote viewer, timer
   of that window go to `builds/room.rs`, at the top of `Runtime::submit`, and find practice files there
   instead of the person's. A widget with an `os.` id is not shown in it. Nothing of a trial is in the
   history or the session.
-- **Agents ask first.** Deleting files always asks a person. Shell commands ask unless a person
-  typed them into an app whose code was not patched. The same goes for all that sends something to a
-  website: an address, a form, a function of the site. Only `Actor::Human` can answer. After a no, the
-  window can't ask again until the person uses it. Guests see the question without its id and buttons.
+- **Agents ask first.** Deleting files and shell commands ask, unless a person did it in an app whose
+  code was not patched. What a person deletes goes to the bin, and only emptying that asks them too.
+  All that sends something to a website asks in the same way: an address, a form, a function of the site.
+  Only `Actor::Human` can answer. After a no, the window can't ask again until the person uses it.
+  Guests see the question without its id and buttons.
 - **Only the person's own commands are free.** Every other shell command, also after a yes, runs in
   `effects/confine`: Linux keeps it in the workspace, and without the network unless the command asked for it. What
   a computer can do is measured at the start (`Runtime.confines`), and the question says it. A command that can't be

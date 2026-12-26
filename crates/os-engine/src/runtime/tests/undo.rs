@@ -92,8 +92,6 @@ fn a_deleted_folder_comes_back_although_a_new_one_took_its_place() {
     desk.open("one");
     desk.run("one", write("docs/thesis.txt", "years of work"));
     desk.run("one", delete("docs"));
-    let id = desk.question().unwrap().0;
-    desk.person("desktop", "os.permit", json!({ "arg": id }));
     desk.run("one", write("docs/new.txt", "new"));
     desk.person("desktop", "os.undo", json!({}));
     desk.person("desktop", "os.undo", json!({}));

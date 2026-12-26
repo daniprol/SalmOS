@@ -92,6 +92,55 @@ fn several_conversations_change_together() {
     post.sees("Nothing is waiting for you");
 }
 
+/// The row menu: the labels of what can be chosen.
+fn row_menu(post: &mut Post) -> Vec<String> {
+    let window = post.desk.window(MAIL);
+    window
+        .menu_items()
+        .filter(|item| !item.is_line() && !item.disabled)
+        .map(|item| item.label.clone())
+        .collect()
+}
+
+fn choose_in_menu(post: &mut Post, id: &str) {
+    post.desk.menu(MAIL, id);
+    post.wait();
+}
+
+fn right_click(post: &mut Post, row: usize) {
+    post.in_list(Interaction::Choose { index: Some(row), selected: vec![row] });
+}
+
+#[test]
+fn a_right_click_chooses_a_row_without_opening_it() {
+    let mut post = post();
+    assert_eq!(row_menu(&mut post), [""; 0], "nothing is chosen");
+    right_click(&mut post, 1);
+    assert!(!post.has("close"), "it stays unread");
+    assert_eq!(row_menu(&mut post)[..2], ["Reply", "Reply to all"]);
+    choose_in_menu(&mut post, "row:spam");
+    assert_eq!(only_change(post.did()), (vec![2], MailChange::Spam));
+
+    post.key("z");
+    post.did();
+    post.in_list(Interaction::Mark(0));
+    post.in_list(Interaction::Mark(1));
+    assert!(!row_menu(&mut post).contains(&"Reply".into()), "there are two");
+    right_click(&mut post, 0);
+    choose_in_menu(&mut post, "archive");
+    assert_eq!(only_change(post.did()), (vec![1], MailChange::Archive));
+}
+
+#[test]
+fn beside_an_open_letter_a_right_click_opens_the_other_one() {
+    let mut post = post();
+    post.open(0);
+    right_click(&mut post, 1);
+    post.sees("The boat is ready.");
+    choose_in_menu(&mut post, "row:reply");
+    assert!(post.has("send"));
+}
+
 #[test]
 fn the_next_conversation_opens_when_one_leaves() {
     let mut post = post();

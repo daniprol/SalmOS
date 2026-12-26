@@ -49,6 +49,7 @@ answer the invitation. ++tab++ does it. Mail finds these on this computer, witho
 | Choose several | ++x++ |
 | Undo | ++z++ |
 | Reply, reply to all, forward | ++r++, ++a++, ++f++ |
+| See what you can do with a conversation | Right click |
 | Write a letter, and send it | ++c++, ++ctrl+enter++ |
 | Search | ++slash++ |
 | Show all keys | ++question++ |

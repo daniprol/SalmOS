@@ -169,18 +169,24 @@ fn a_new_name_keeps_the_ending_and_another_click_gives_up() {
 }
 
 #[test]
-fn several_files_are_deleted_with_one_question() {
+fn only_the_person_deletes_without_a_question() {
     let mut desk = desk(&THREE);
     desk.open("files");
     desk.select("files", &[1, 2]);
-    desk.menu("files", "delete");
-    assert_eq!(desk.questions(), 1);
+    // An agent presses the same button.
+    let by_agent = |desk: &mut Desk| {
+        let message = Interaction::Click.into_message(agent(), "files", "delete");
+        desk.os.dispatch(message).unwrap();
+        assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    };
+    by_agent(&mut desk);
+    assert_eq!(desk.questions(), 1, "one for both files");
     desk.answer("os.deny");
     assert_eq!(desk.items("files", "pick").len(), 4);
     assert_eq!(desk.questions(), 0);
 
     desk.menu("files", "delete");
-    desk.answer("os.permit");
+    assert_eq!(desk.questions(), 0);
     assert_eq!(desk.items("files", "pick"), ["docs", "c.txt"]);
     assert_eq!(desk.selected(), json!(["c.txt"]), "the next one");
     desk.os("os.undo", json!({}));
@@ -193,7 +199,6 @@ fn an_agent_can_copy_and_not_empty_the_bin_or_move_icons() {
     desk.open("files");
     desk.select("files", &[1]);
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     desk.open("bin");
     let icons = desk.icons();
     for (window, msg_type, payload) in [

@@ -198,6 +198,37 @@ fn a_click_chooses_marks_opens_or_accepts() {
 }
 
 #[test]
+fn a_right_click_chooses_one_row_for_the_menu() {
+    let mut letters = feed(0..10, json!({ "selected_index": 1, "total": 12 }));
+    letters["rows"][3]["marked"] = true.into();
+    letters["rows"][4]["marked"] = true.into();
+    let mut person = person(vec![mail(letters)]);
+    let row = |person: &mut Person, index: usize| {
+        let line = person.feed().lines.into_iter().find(|line| line.index == index).unwrap();
+        (line.rect.x + line.rect.w / 2, line.rect.y + line.rect.h / 2)
+    };
+    let at = row(&mut person, 2);
+    assert_sent(&person.right_clicks_at(at), &[]);
+    person.presses(Key::Escape);
+    let UiNode::Window { menus, .. } = &mut person.desktop.windows[0] else { panic!() };
+    *menus = serde_json::from_value(json!([
+        { "of": "letters:inbox", "items": [{ "id": "archive", "label": "Archive", "keys": "e" }] }
+    ]))
+    .unwrap();
+    let sent = person.right_clicks_at(at);
+    assert_sent(&sent, &[r#"mail letters {"arg":"inbox","index":2,"selected":[2]}"#]);
+    assert_eq!(person.menu()[0], "Archive");
+    assert_sent(&person.chooses("Archive"), &["mail archive {}"]);
+    // Its menu is about both.
+    let at = row(&mut person, 3);
+    assert_sent(&person.right_clicks_at(at), &[]);
+    assert_eq!(person.menu()[0], "Archive");
+    person.presses(Key::Escape);
+    // The key still belongs to the feed.
+    assert_sent(&person.types("e"), &[r#"mail letters {"arg":"inbox","key":"e"}"#]);
+}
+
+#[test]
 fn a_double_click_on_a_suggestion_accepts_it_once() {
     let mut person = reader(None);
     let hint = person.feed().lines[2].hint.unwrap();
