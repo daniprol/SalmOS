@@ -124,7 +124,8 @@ right end of its space, for a number or a short note.
 `check`, `copy`, `menu`, `picture`, `shapes`, `palette`, `bell`, `lock`, `play`, `pause`, `sun`, `moon`, `plus`, `up`, `undo`,
 `redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
 `calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag`,
-`key` and `keyboard`. `label` is optional. A click sends the message without fields.
+`key`, `keyboard`, `mail`, `inbox`, `send`, `reply`, `reply_all`, `archive`, `attach`, `snooze`,
+`users`, `chat` and `hash`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 

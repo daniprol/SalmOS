@@ -103,11 +103,14 @@ impl App for TestApp {
     }
 
     fn snapshot(&self) -> AppState {
-        AppState { model: self.model.clone(), patches: self.patches.clone() }
+        let model = if self.id == LETTERS { json!({}) } else { self.model.clone() };
+        AppState { model, patches: self.patches.clone() }
     }
 
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
-        self.model = state.model.clone();
+        for (name, value) in state.model.as_object().into_iter().flatten() {
+            self.model[name] = value.clone();
+        }
         self.patches = state.patches.clone();
         Ok(())
     }
@@ -121,10 +124,34 @@ impl App for TestApp {
         if self.id == "one" { tools.map(String::from).to_vec() } else { Vec::new() }
     }
 
+    fn is_private(&self) -> bool {
+        self.id == LETTERS
+    }
+
+    /// It keeps its number only.
+    fn keeps(&self) -> Value {
+        if self.id == LETTERS {
+            json!({ "count": self.model["count"] })
+        } else {
+            self.model.clone()
+        }
+    }
+
+    fn view_for_agent(&self) -> UiNode {
+        if self.id == LETTERS { UiNode::window("Letters", Vec::new()) } else { self.view() }
+    }
+
+    fn news(&self) -> usize {
+        if self.id == LETTERS { self.model["count"].as_u64().unwrap() as usize } else { 0 }
+    }
+
     fn observe(&mut self, system: &SystemInfo) {
         self.system = system.clone();
     }
 }
+
+/// A private app.
+pub const LETTERS: &str = "letters";
 
 /// A text editor in Lua. `trash` deletes the file `a.txt`.
 const PAD: &str = r#"
@@ -163,8 +190,8 @@ pub const ALL: [Capability; 6] = [
 ];
 
 impl TestDesk {
-    /// Has the apps `one` and `two` with all capabilities, `one` also with three tools of GitHub, `weak` with none, a `dialog`, and a
-    /// taskbar.
+    /// Has the apps `one` and `two` with all capabilities, `one` also with three tools of GitHub, `weak` with none, a `dialog`, the private
+    /// `letters`, and a taskbar.
     pub fn new() -> Self {
         Self::with_store(Box::new(InMemoryEventStore::default()))
     }
@@ -198,6 +225,7 @@ impl TestDesk {
         add("two", &ALL, false);
         add("weak", &[], false);
         add("dialog", &[], true);
+        add(LETTERS, &[], true);
         add(super::BAR_ID, &ALL, true);
         let info = AppInfo { id: "pad".into(), title: "Pad".into(), icon: IconName::Notes };
         if has_pad {

@@ -7,7 +7,6 @@ use serde_json::json;
 
 use super::stand_in::StandIn;
 use super::{DEFAULT_THEME, Window};
-use crate::apps::BROWSER_ID;
 use crate::history::{Author, History, closed_label};
 use crate::runtime::{RECENT_EVENTS, Runtime};
 
@@ -185,25 +184,15 @@ impl Runtime {
 
 impl Window {
     pub fn save(&self) -> SavedWindow {
-        // System apps keep their model out of the history, but the next start needs it.
-        let mut state = self.app.snapshot();
-        if state.model == json!({}) {
-            state.model = self.app.state_json();
-            // A page can be private. The next start only needs its address.
-            if self.app_id == BROWSER_ID
-                && let Some(model) = state.model.as_object_mut()
-            {
-                model.retain(|name, _| name.starts_with("address"));
-            }
-        }
         SavedWindow {
             id: self.id.clone(),
             app_id: self.app_id.clone(),
             source: self.source.clone(),
             memory: self.memory.clone(),
             place: self.place,
-            error: self.error.clone(),
-            state,
+            // It can have the private words too.
+            error: self.error.clone().filter(|_| !self.app.is_private()),
+            state: AppState { model: self.app.keeps(), patches: self.app.snapshot().patches },
         }
     }
 }

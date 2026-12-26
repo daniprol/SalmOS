@@ -1,5 +1,7 @@
 //! The whole screen as data, with the conversations in the agent box.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::UiNode;
@@ -20,6 +22,9 @@ pub struct Desktop {
     /// The ids of the windows in which the person tries an app before it is installed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trials: Vec<String>,
+    /// How many new things wait in a window, by its id. Only the windows where something does.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub news: BTreeMap<String, usize>,
     /// The id of the window that gets the keyboard.
     pub focused: Option<String>,
     /// What the person has to allow or refuse, oldest first. Each can be answered on its own.

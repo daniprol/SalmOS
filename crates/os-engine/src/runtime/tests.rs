@@ -7,6 +7,7 @@ use super::test_app::{ALL, SharedStore, TestDesk};
 
 mod consent;
 mod limits;
+mod private;
 mod settings;
 mod shortcuts;
 mod undo;

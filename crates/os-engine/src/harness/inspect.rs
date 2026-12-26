@@ -93,7 +93,7 @@ impl Runtime {
     }
 
     /// The answer to `inspect_ui`.
-    pub(super) fn inspect(&mut self, window_id: &str) -> Result<Value, OsError> {
+    pub(crate) fn inspect(&mut self, window_id: &str) -> Result<Value, OsError> {
         let look = self.look_at(window_id)?;
         let error = self.windows.get(window_id).and_then(|window| window.error.clone());
         let mut description = json!({
@@ -163,7 +163,7 @@ pub(super) fn private_note(private: &str) -> String {
 }
 
 fn widgets(app: &dyn App) -> Value {
-    brief_widgets(&app.view())
+    brief_widgets(&app.view_for_agent())
 }
 
 pub(crate) fn brief_widgets(view: &UiNode) -> Value {

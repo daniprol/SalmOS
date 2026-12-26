@@ -9,7 +9,7 @@ mod manga;
 mod material;
 mod parts;
 mod pop;
-mod readable;
+pub(crate) mod readable;
 mod shadcn;
 mod win95;
 mod xfce;
