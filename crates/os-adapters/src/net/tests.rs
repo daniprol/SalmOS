@@ -25,6 +25,7 @@ fn desktop(text: &str) -> Desktop {
     let content =
         UiNode::Text { content: text.into(), style: TextStyle::Normal, align: TextAlign::Left };
     let window = UiNode::Window {
+        menus: Vec::new(),
         id: "notes".into(),
         title: "Notes".into(),
         x: 10,
@@ -259,6 +260,41 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
         host.server.publish(&Desktop { questions: vec![question("7")], ..desktop("one") }).unwrap();
         let guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop().questions, [question("")]);
+    }
+}
+
+#[test]
+fn guests_get_menus_and_selections_and_use_them() {
+    let shared = |selected: &[usize], disabled: bool| -> Desktop {
+        let window = json!({
+            "type": "window", "id": "files", "title": "Files",
+            "menus": [{ "of": "pick", "items": [
+                { "id": "bin", "label": "Bin", "keys": "delete", "disabled": disabled },
+            ] }],
+            "children": [{ "type": "list", "id": "pick", "items": ["a", "b"],
+                "selected": selected, "drops": [1] }],
+        });
+        let icon_menu = json!([{ "of": "os.open:files", "items": [{ "id": "x", "label": "X" }] }]);
+        Desktop {
+            windows: vec![serde_json::from_value(window).unwrap()],
+            menus: serde_json::from_value(icon_menu).unwrap(),
+            ..Desktop::default()
+        }
+    };
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.server.publish(&shared(&[], true)).unwrap();
+        let mut guest = host.join("ana", EDITOR);
+        assert_eq!(guest.remote.desktop(), &shared(&[], true));
+
+        guest.remote.send(click("bin")).unwrap();
+        let actor = Actor::Remote("ana".into());
+        assert_eq!(host.next_messages(), [Message { actor, ..click("bin") }]);
+
+        for next in [shared(&[0, 1], false), shared(&[1], false), Desktop::default()] {
+            host.server.publish(&next).unwrap();
+            guest.wait_for(|remote| remote.desktop() == &next);
+        }
     }
 }
 

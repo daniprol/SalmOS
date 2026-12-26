@@ -65,6 +65,8 @@ pub struct Outcome {
     pub payload: Value,
     /// What undo has to take back.
     pub change: Option<ChangeKind>,
+    /// The outermost folder that was made for it. Undo takes that away too.
+    pub made_folder: Option<String>,
     /// Files may be different now, so file lists should refresh.
     pub files_changed: bool,
 }

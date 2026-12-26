@@ -4,6 +4,7 @@ mod agent;
 mod badge;
 mod bar;
 mod buttons;
+mod cargo;
 mod chart;
 mod chat;
 mod desk;
@@ -23,11 +24,13 @@ mod window;
 pub use agent::{STAGE_ICON, Stage, TURNS};
 pub use badge::badge_w;
 pub use bar::{BarBoxes, Task, bar_boxes};
+pub use cargo::cargo_size;
 pub use chart::Chart;
 pub use desk::{DESK_ICON_H, DESK_ICON_W};
 pub use diff::Change;
-pub use dock::{dock_box, dock_item};
+pub use dock::dock_boxes;
 pub use feed::FEED_ICON;
+pub use panels::MenuRow;
 pub use panes::RowsRoom;
 pub use preview::preview;
 pub use sizes::{MENU_RULE, SMALL_ICON};
@@ -74,25 +77,29 @@ impl Ui<'_> {
         match self.t.focus {
             Focus::Dotted => {
                 let q = r.inset(if self.is(Family::Win95) { 4. } else { 3. });
-                let l = 1.;
-                let mut x = q.x;
-                let k = self.t.text.a(70);
-                while x < q.right() {
-                    self.c.rect(rect(x, q.y, l, l), k);
-                    self.c.rect(rect(x, q.bottom() - l, l, l), k);
-                    x += 2.
-                }
-                let mut y = q.y;
-                while y < q.bottom() {
-                    self.c.rect(rect(q.x, y, l, l), k);
-                    self.c.rect(rect(q.right() - l, y, l, l), k);
-                    y += 2.
-                }
+                self.dotted(q, self.t.text.a(70));
             }
             Focus::Ring { gap, width, color } => {
                 let g = r.grow(gap + width);
                 self.c.ring(g, [radius + gap + width; 4], width, &Fill::Solid(color))
             }
+        }
+    }
+
+    /// Every second pixel of a line around `q`.
+    fn dotted(&mut self, q: Rect, k: Rgba) {
+        let l = 1.;
+        let mut x = q.x;
+        while x < q.right() {
+            self.c.rect(rect(x, q.y, l, l), k);
+            self.c.rect(rect(x, q.bottom() - l, l, l), k);
+            x += 2.
+        }
+        let mut y = q.y;
+        while y < q.bottom() {
+            self.c.rect(rect(q.x, y, l, l), k);
+            self.c.rect(rect(q.right() - l, y, l, l), k);
+            y += 2.
         }
     }
 

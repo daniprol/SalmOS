@@ -36,9 +36,22 @@ pub struct Settings {
     /// The tools of outside services that the person switched on or off, by id. The others are on when
     /// they only read. Nobody can propose a change here, not even with a question.
     pub tools: BTreeMap<String, bool>,
+    /// What is on the desktop. Only `os.pin`, `os.unpin` and `os.reset_icons` change it.
+    pub icons: Icons,
     /// The addresses of web pages that the person keeps, in the order in which they came. Without the
     /// titles, because websites write those and agents read this.
     pub bookmarks: Vec<String>,
+}
+
+/// The icons on the desktop, by the ids of their widgets: `os.open:files` for an app, and
+/// `os.open_path:notes/plan.md` for a file or folder of the workspace.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Icons {
+    /// Those that the person pinned or moved, in their order. The other apps of SalmOS come after them.
+    pub order: Vec<String>,
+    /// The apps of SalmOS that the person took away.
+    pub hidden: Vec<String>,
 }
 
 /// Which language model is the agent.
@@ -155,6 +168,7 @@ impl Default for Settings {
             budget: Budget::default(),
             shortcuts: ChangedKeys::new(),
             tools: BTreeMap::new(),
+            icons: Icons::default(),
             bookmarks: Vec::new(),
         }
     }

@@ -15,6 +15,7 @@
 //! - [`taskbar`], [`agent_box`], [`talk`], [`card`], [`permission`], [`switcher`],
 //!   [`shortcut_list`]: what only the OS shows.
 //! - [`key_caps`]: the keys of a shortcut.
+//! - [`icons`]: the icons on the desktop and in the dock, and what the mouse carries.
 //! - [`screen`]: the whole desktop.
 
 mod agent_box;
@@ -27,6 +28,7 @@ mod fit;
 pub mod flow;
 mod flush;
 mod grid;
+mod icons;
 pub mod key_caps;
 mod permission;
 mod place;
@@ -58,6 +60,7 @@ pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
 pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;
+pub use icons::{CarriedPart, is_icon_of};
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
 pub use rows::RowsPart;

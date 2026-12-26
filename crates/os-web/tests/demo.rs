@@ -125,4 +125,15 @@ fn the_page_and_the_program_talk_through_files() {
         json!({ "event": "keys", "keys": "a key that nobody knows" }),
     ]);
     assert_eq!(news.unwrap()["copied"], "hello");
+
+    // Paste in the menu of the input: the page has to read the clipboard for us.
+    let news = turn(&[
+        json!({ "event": "keys", "keys": "end" }),
+        json!({ "event": "keys", "keys": "menu" }),
+        json!({ "event": "keys", "keys": "enter" }),
+    ]);
+    assert_eq!(news.unwrap()["paste"], true);
+    turn(&[json!({ "event": "paste", "text": " there" }), json!({ "event": "paste" })]);
+    turn(&[json!({ "event": "right_click", "x": 500, "y": 300 })]);
+    assert_eq!(page.screen.controller.view.agent_box.draft, "hello there there");
 }

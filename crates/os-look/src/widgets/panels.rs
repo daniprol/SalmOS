@@ -1,8 +1,25 @@
 //! Groups, the heads of tables, menus, tips, keys and lines.
 
-use super::sizes::SMALL_ICON;
+use super::sizes::{MENU_KEYS_GAP, SMALL_ICON};
 use super::*;
 use crate::text::Font;
+
+/// An item of a menu.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MenuRow<'a> {
+    pub icon: Option<&'a str>,
+    /// The icon is made of lines, also when there is a picture with colors for it.
+    pub is_line: bool,
+    /// This item or another one of the menu has an icon, so all labels start further right.
+    pub has_icons: bool,
+    pub label: &'a str,
+    /// The keys that do the same, at the right.
+    pub keys: &'a str,
+    /// The mouse or the keyboard is on it.
+    pub on: bool,
+    /// It can't be chosen now.
+    pub off: bool,
+}
 
 impl Ui<'_> {
     /// A frame with a name.
@@ -98,32 +115,51 @@ impl Ui<'_> {
     }
 
     /// `r` goes from edge to edge.
-    pub fn menu_row(&mut self, r: Rect, icon: Option<&str>, label: &str, key: &str, on: bool) {
+    pub fn menu_row(&mut self, r: Rect, item: &MenuRow) {
         let t = self.t;
         let side = match t.family {
             Family::Mac | Family::Material => t.menu.border.0.min(1.),
             _ => t.menu_pad() + t.menu.border.0.min(1.),
         };
         let b = rect(r.x + side, r.y, r.w - side * 2., r.h);
-        let look = if on { &t.menu_on } else { &t.menu };
-        if on {
+        let look = if item.on { &t.menu_on } else { &t.menu };
+        if item.on {
             self.c.skin(b, look);
         }
+        // Old Windows presses what can't be chosen into the ground.
+        let is_pressed_in = item.off && t.family == Family::Win95;
+        let ink = if item.off { t.menu_off() } else { look.ink };
         let mut x = b.x + t.menu_inset();
-        if let Some(icon) = icon {
+        if let Some(icon) = item.icon {
             let y = (b.y + (b.h - SMALL_ICON) / 2.).round();
-            if is_picture(icon) {
-                self.small_picture(icon, x, y, SMALL_ICON, on.then_some(look));
+            if is_picture(icon) && !item.is_line {
+                self.small_picture(icon, x, y, SMALL_ICON, item.on.then_some(look));
             } else {
-                line_icon(self.c, t, icon, x, y, SMALL_ICON, look.ink);
+                if is_pressed_in {
+                    line_icon(self.c, t, icon, x + 1., y + 1., SMALL_ICON, WHITE);
+                }
+                line_icon(self.c, t, icon, x, y, SMALL_ICON, ink);
             }
+        }
+        if item.has_icons {
             x += t.menu_icon_w();
         }
-        self.c.label_cut(rect(x, b.y, b.right() - x - 4., b.h), label, t.body, look.ink, 0.);
-        if !key.is_empty() {
-            let ink = if on { look.ink } else { t.dim };
-            self.c.label(rect(b.x, b.y, b.w - 10., b.h), key, t.small, ink, 1.);
+        let mut right = b.right() - 4.;
+        if !item.keys.is_empty() {
+            let to = b.right() - t.menu_inset() - 2.;
+            let room = rect(b.x, b.y, to - b.x, b.h);
+            if is_pressed_in {
+                self.c.label(room.shift(1., 1.), item.keys, t.small, WHITE, 1.);
+            }
+            let ink = if item.on || item.off { ink } else { t.dim };
+            self.c.label(room, item.keys, t.small, ink, 1.);
+            right = to - self.c.measure(item.keys, t.small) - MENU_KEYS_GAP / 2.;
         }
+        let room = rect(x, b.y, right - x, b.h);
+        if is_pressed_in {
+            self.c.label_cut(room.shift(1., 1.), item.label, t.body, WHITE, 0.);
+        }
+        self.c.label_cut(room, item.label, t.body, ink, 0.);
     }
 
     /// The ground of what went wrong. Returns the color for its text.
@@ -171,6 +207,15 @@ impl Ui<'_> {
 }
 
 impl Theme {
+    /// The color of an item that can't be chosen now.
+    fn menu_off(&self) -> Rgba {
+        let ground = if let Fill::Solid(color) = self.menu.fill { color } else { WHITE };
+        match self.family {
+            Family::Win95 => hex(0x808080),
+            _ => self.menu.ink.mix(ground, 0.6),
+        }
+    }
+
     /// The name of a group is on its frame. In the other themes it is above it.
     fn has_name_on_frame(&self) -> bool {
         self.is_classic() || self.family == Family::Manga

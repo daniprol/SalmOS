@@ -10,7 +10,7 @@ use os_core::{
 use super::mail::mail_question;
 use super::{Question, capitalized};
 use crate::desktop::Windows;
-use crate::effects::{command_name, confine};
+use crate::effects::{command_name, confine, few_of, names_of};
 use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::schedule::{Schedule, changes_schedule};
@@ -73,6 +73,7 @@ impl Question {
                 links.words(tool).is_some_and(|(_, only_reads)| !only_reads)
             }
             Command::Chat { action } => matches!(action, ChatAction::Say { .. }),
+            Command::EmptyBin { .. } => true,
             _ => false,
         }
     }
@@ -149,9 +150,43 @@ impl Question {
         links: &Links,
     ) -> (String, String) {
         match &self.request.command {
+            Command::DeletePath { .. } if !self.also.is_empty() => {
+                let names: Vec<&str> = self
+                    .requests()
+                    .filter_map(|request| match &request.command {
+                        Command::DeletePath { path } => Some(path.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                let what = tr_with("delete {count} items", &[("count", &names.len())]);
+                let where_to = tr("They go to the bin. Undo brings them back.");
+                // Whoever else asks could hide something behind `and 3 more`.
+                let is_own = self.request.acting_as() == Actor::Human;
+                let names = if is_own { few_of(&names) } else { names.join("\n") };
+                (what, format!("{names}\n{where_to}"))
+            }
+            Command::MakeFolder { path } => (
+                tr_with("make the folder {path}", &[("path", path)]),
+                tr("Undo takes it away again.").into(),
+            ),
+            Command::CopyPath { path, new_path } => (
+                tr_with("copy {path} to {new_path}", &[("path", path), ("new_path", new_path)]),
+                tr("Undo takes it away again.").into(),
+            ),
+            Command::RestorePath { item } => {
+                let what = names_of(std::slice::from_ref(item)).concat();
+                (tr_with("put {path} back from the bin", &[("path", &what)]), String::new())
+            }
+            Command::EmptyBin { items } => {
+                let what = match &names_of(items)[..] {
+                    [name] => tr_with("delete {path} for good", &[("path", name)]),
+                    _ => tr_with("delete {count} items for good", &[("count", &items.len())]),
+                };
+                (what, if items.len() > 1 { few_of(&names_of(items)) } else { String::new() })
+            }
             Command::DeletePath { path } => (
                 tr_with("delete {path}", &[("path", path)]),
-                tr("It goes to the trash. Undo brings it back.").into(),
+                tr("It goes to the bin. Undo brings it back.").into(),
             ),
             Command::WriteFile { .. } if !self.also.is_empty() => {
                 let is_new = self.before.iter().any(Option::is_none);

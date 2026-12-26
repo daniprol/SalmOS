@@ -105,6 +105,21 @@ impl Ui<'_> {
         ink
     }
 
+    /// The row with the keyboard. In old Windows it is always marked, elsewhere among several that are
+    /// selected.
+    pub fn row_mark(&mut self, r: Rect, on: bool) {
+        let t = self.t;
+        let look = if self.front { &t.select } else { &t.select_off };
+        let ink = if on { look.ink } else { t.text };
+        if t.is_classic() {
+            return self.dotted(r, ink.a(80));
+        }
+        // Some themes have a line around chosen rows already.
+        let inside = 1. + t.select.border.0;
+        let radius = (t.select.radius[0] - inside).max(0.);
+        self.c.ring(r.inset(inside), [radius; 4], 1., &Fill::Solid(ink.a(45)));
+    }
+
     /// Between two rows of a table.
     pub fn row_line(&mut self, r: Rect, index: usize) {
         let t = self.t;

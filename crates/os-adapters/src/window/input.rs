@@ -1,6 +1,6 @@
 //! From winit's events to the [`Input`] that the controller understands.
 
-use winit::event::{Ime, MouseScrollDelta};
+use winit::event::{Ime, MouseButton, MouseScrollDelta};
 use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey};
 
 use crate::ui::events::{Input, Key, Mods};
@@ -18,6 +18,15 @@ pub fn mods(state: ModifiersState) -> Mods {
         shift: state.shift_key(),
         alt: state.alt_key(),
         meta: !IS_MAC && state.super_key(),
+    }
+}
+
+/// On a Mac, Ctrl and a click are the same as the right button.
+pub fn is_right_click(button: MouseButton, held: ModifiersState) -> bool {
+    match button {
+        MouseButton::Right => true,
+        MouseButton::Left => IS_MAC && held.control_key(),
+        _ => false,
     }
 }
 
@@ -131,6 +140,13 @@ mod tests {
         let expected = Input::Key { key: Key::Char(' '), mods: ctrl };
         assert_eq!(press(NamedKey::Space, Some(" "), ctrl), Some(expected));
         assert_eq!(press(NamedKey::Shift, None, NONE), None);
+    }
+
+    #[test]
+    fn the_right_button_opens_menus_and_on_a_mac_ctrl_does_too() {
+        assert!(is_right_click(MouseButton::Right, ModifiersState::empty()));
+        assert!(!is_right_click(MouseButton::Left, ModifiersState::empty()));
+        assert_eq!(is_right_click(MouseButton::Left, ModifiersState::CONTROL), IS_MAC);
     }
 
     #[test]

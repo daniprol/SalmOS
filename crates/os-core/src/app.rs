@@ -152,6 +152,9 @@ pub struct SystemInfo {
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
     pub settings: Settings,
+    /// The files that the person copied or cut, until they paste them.
+    #[serde(default)]
+    pub copied_files: CopiedFiles,
     /// The language of SalmOS when the settings don't name one.
     #[serde(default)]
     pub computer_language: Language,
@@ -179,6 +182,14 @@ pub struct SystemInfo {
     pub runs: Vec<Run>,
     /// How busy the computer was, oldest first. Only while an activity monitor is on the screen.
     pub readings: Vec<Reading>,
+}
+
+/// Files that wait to be pasted, by their paths. All windows share them.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct CopiedFiles {
+    pub paths: Vec<String>,
+    /// Whether they go away from where they are.
+    pub cut: bool,
 }
 
 /// A [`crate::Change`] without what changed.

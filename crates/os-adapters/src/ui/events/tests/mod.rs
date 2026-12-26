@@ -2,8 +2,10 @@
 
 mod answering;
 mod asking;
+mod carrying;
 mod chat_log;
 mod choosing;
+mod context;
 mod feed;
 mod finding;
 mod follow;
@@ -14,6 +16,7 @@ mod previews;
 mod program;
 mod scrolling;
 mod secret;
+mod selecting;
 mod shortcuts;
 mod sliding;
 mod staying;
@@ -66,6 +69,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         theme: "win95".into(),
         bar: Some(node(bar)),
         icons: vec![icon("notes"), icon("files")],
+        menus: Vec::new(),
         focused: windows.last().and_then(UiNode::id).map(String::from),
         windows,
         questions: Vec::new(),

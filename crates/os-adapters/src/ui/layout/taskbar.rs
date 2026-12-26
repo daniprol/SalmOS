@@ -1,10 +1,10 @@
 //! The bar at the edge of the screen: the app `os_bar`, and at its end the Ask button and the clock,
-//! which are the OS's own. Some themes also have a dock, with the apps of the desktop.
+//! which are the OS's own.
 
 use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 use os_look::theme::Bar;
-use os_look::widgets::{bar_boxes, dock_box, dock_item};
+use os_look::widgets::bar_boxes;
 
 use super::place::{Inside, Placer};
 use super::size::natural_size;
@@ -145,50 +145,8 @@ fn place_windows<'a>(
     }
 }
 
-/// The apps of the desktop, and the windows of all other apps after them. The first box is the
-/// ground. Empty in themes without a dock.
-pub fn dock<'a>(
-    desktop: &'a Desktop,
-    theme: &Theme,
-    view: &ViewState,
-    screen: Rect,
-) -> Vec<Placed<'a>> {
-    if theme.bar_style != Bar::Dock {
-        return Vec::new();
-    }
-    let windows = desktop.bar.iter().flat_map(UiNode::children).filter(|it| is_window_button(it));
-    let mut windows: Vec<&UiNode> = windows.collect();
-    let mut items: Vec<&UiNode> = Vec::new();
-    for app in &desktop.icons {
-        // An app that runs is there with its window, so that a click brings it to the front.
-        let runs = windows.iter().position(|window| icon_of(window) == icon_of(app));
-        items.push(runs.map_or(app, |index| windows.remove(index)));
-    }
-    items.extend(windows);
-
-    let ground = dock_box(screen.w as f32, screen.h as f32, items.len());
-    let mut placer = Placer::new(theme, view);
-    let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };
-    let nothing = UiNode::Row { gap: None, children: Vec::new() };
-    let mut empty = Placer::new(theme, view);
-    empty.add(&nothing, ground.into(), inside, Parts::Dock);
-    placer.placed.extend(empty.placed.into_iter().map(|it| owned(it, "")));
-    for (index, item) in items.into_iter().enumerate() {
-        placer.add(item, dock_item(ground, index).into(), inside, Parts::Dock);
-    }
-    placer.placed
-}
-
 fn is_active(button: &UiNode) -> bool {
     matches!(button, UiNode::Button { active: true, .. })
-}
-
-fn icon_of(node: &UiNode) -> Option<IconName> {
-    match node {
-        UiNode::Icon { name, .. } => Some(*name),
-        UiNode::Button { icon, .. } => *icon,
-        _ => None,
-    }
 }
 
 pub(super) fn label_of(node: &UiNode) -> &str {

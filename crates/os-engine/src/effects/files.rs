@@ -25,6 +25,7 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
                 payload: json!({ "path": path }),
                 files_changed: change.is_some(),
                 change,
+                ..Outcome::default()
             })
         }
         Command::DeletePath { path } => workspace.delete(path).map(|change| Outcome {
@@ -32,15 +33,58 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
             payload: json!({ "path": path }),
             files_changed: true,
             change: Some(change),
+            ..Outcome::default()
         }),
         Command::RenamePath { path, new_path } => {
+            let made_folder = workspace.missing_folder(new_path);
             workspace.rename(path, new_path).map(|change| Outcome {
                 msg_type: "path_renamed",
                 payload: json!({ "path": path, "new_path": new_path }),
                 files_changed: true,
                 change: Some(change),
+                made_folder,
             })
         }
+        Command::MakeFolder { path } => workspace.make_folder(path).map(|change| Outcome {
+            msg_type: "folder_made",
+            payload: json!({ "path": path }),
+            files_changed: true,
+            change: Some(change),
+            ..Outcome::default()
+        }),
+        // The desktop does this one in the background, because a folder can be large.
+        Command::CopyPath { path, new_path } => {
+            let made_folder = workspace.missing_folder(new_path);
+            workspace.copy(path, new_path).map(|(new_path, change)| Outcome {
+                msg_type: "path_copied",
+                payload: json!({ "path": path, "new_path": new_path }),
+                files_changed: true,
+                change: Some(change),
+                made_folder,
+            })
+        }
+        Command::ListBin => workspace.list_bin().map(|payload| Outcome {
+            msg_type: "bin_listed",
+            payload,
+            ..Outcome::default()
+        }),
+        Command::RestorePath { item } => {
+            let made_folder = workspace.missing_folder(&workspace.place_of(item));
+            workspace.restore(item).map(|(path, change)| Outcome {
+                msg_type: "path_restored",
+                payload: json!({ "item": item, "path": path }),
+                files_changed: true,
+                change: Some(change),
+                made_folder,
+            })
+        }
+        // Undo can't take it back, so it is not in the history.
+        Command::EmptyBin { items } => workspace.empty_bin(items).map(|()| Outcome {
+            msg_type: "bin_emptied",
+            payload: json!({ "items": items }),
+            files_changed: true,
+            ..Outcome::default()
+        }),
         _ => Err(OsError::Invalid("this command is not about a file".into())),
     }
 }

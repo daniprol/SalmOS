@@ -36,7 +36,7 @@ use crate::compare::compare_changes;
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, in_the_past};
 use crate::jobs::JobResult;
-use crate::permissions::{Attempt, Verdict, check};
+use crate::permissions::{Attempt, Verdict, changes_file, check};
 use crate::question::refusal;
 use crate::runtime::Runtime;
 use crate::search::files as search_files;
@@ -55,6 +55,8 @@ pub use shell::NAME as SHELL_NAME;
 pub(crate) use touch::Hands;
 use web::{LINK_READ, PAGE_LOADED, PAGE_PICTURE};
 pub use workspace::Workspace;
+pub(crate) use workspace::bin::{few_of, names_of};
+pub(crate) use workspace::making::next_name;
 pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
@@ -146,10 +148,7 @@ impl Runtime {
     /// Whether a file would change although no person did anything new, while they look at the
     /// past.
     fn would_end_future(&self, request: &Request) -> bool {
-        let changes_file = matches!(
-            request.command,
-            Command::WriteFile { .. } | Command::DeletePath { .. } | Command::RenamePath { .. }
-        );
+        let changes_file = changes_file(&request.command);
         // An agent's command can change any file.
         let is_command = matches!(request.command, Command::RunShell { .. });
         let is_refused = self.check_moment(&request.acting_as()).is_err();
@@ -196,6 +195,18 @@ impl Runtime {
                     ..Outcome::default()
                 })
             }
+            Command::CopyPath { .. } => {
+                if request.actor == Actor::Human {
+                    // It is something new, although the history gets it only at the end.
+                    if let Err(error) = self.history.end_future(self.store.as_mut()) {
+                        return self.finish(request, Err(error));
+                    }
+                    self.copying += 1;
+                }
+                let (workspace, command) = (self.workspace.clone(), request.command.clone());
+                return self
+                    .run_in_background(request, move || files::carry_out(&workspace, &command));
+            }
             Command::FindFiles { path, words } => {
                 let (path, words) = (path.clone(), words.clone());
                 match self.workspace.folder(&path) {
@@ -221,7 +232,11 @@ impl Runtime {
             | Command::ReadFile { .. }
             | Command::WriteFile { .. }
             | Command::DeletePath { .. }
-            | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
+            | Command::RenamePath { .. }
+            | Command::MakeFolder { .. }
+            | Command::ListBin
+            | Command::RestorePath { .. }
+            | Command::EmptyBin { .. } => files::carry_out(&self.workspace, &request.command),
             Command::Chat { action } => {
                 let action = action.clone();
                 self.chat(&request, action)

@@ -215,6 +215,8 @@ fn view_picker(picker: &FilePicker) -> Vec<UiNode> {
             icons: picker.paths.iter().map(|path| file_icon(&name(path), false)).collect(),
             notes: picker.paths.iter().map(|path| folder_of(path)).collect(),
             selected_index: None,
+            selected: None,
+            drops: Vec::new(),
         });
     } else if !picker.words.trim().is_empty() && picker.answered == picker.words {
         parts.push(dim(tr_with("No file is called {name}", &[("name", &picker.words.trim())])));

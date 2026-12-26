@@ -9,8 +9,8 @@
 //! - A whole number is saved without a fraction, so `10 / 2` is shown as `5` and not as `5.0`.
 //!
 //! Lua counts from 1 and the rest of the OS counts from 0. This file is the only place that
-//! converts: `selected_index` in widgets, `first` in a `Feed`, and `index` in the payload of messages, or
-//! `first` with a `count`.
+//! converts: `selected_index`, `selected` and `drops` in widgets, `first` in a `Feed`, and `index` and
+//! `selected` in the payload of messages, or `first` with a `count`.
 
 use mlua::serde::SerializeOptions;
 use mlua::{Lua, LuaSerdeExt, Table, Value as LuaValue};
@@ -89,6 +89,8 @@ pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
 fn shift_selections(node: &mut Value, by: i64) {
     let Some(fields) = node.as_object_mut() else { return };
     shift(fields, "selected_index", by);
+    shift_all(fields, "selected", by);
+    shift_all(fields, "drops", by);
     if fields.get("type").is_some_and(|name| name == "feed") {
         shift(fields, "first", by);
     }
@@ -105,14 +107,25 @@ fn shift_selections(node: &mut Value, by: i64) {
 /// In the payload of a message. A feed that needs rows says which ones with `first` and `count`.
 pub fn shift_positions(payload: &mut Map<String, Value>, by: i64) {
     shift(payload, "index", by);
+    shift_all(payload, "selected", by);
     if payload.contains_key("count") {
         shift(payload, "first", by);
     }
 }
 
 fn shift(fields: &mut Map<String, Value>, key: &str, by: i64) {
-    if let Some(position) = fields.get(key).and_then(Value::as_i64) {
-        fields.insert(key.into(), json!(position.saturating_add(by)));
+    fields.get_mut(key).into_iter().for_each(|position| move_by(position, by));
+}
+
+/// The same for a list of positions. A `Preview` has a `selected` that is none.
+fn shift_all(fields: &mut Map<String, Value>, key: &str, by: i64) {
+    let positions = fields.get_mut(key).and_then(Value::as_array_mut);
+    positions.into_iter().flatten().for_each(|position| move_by(position, by));
+}
+
+fn move_by(position: &mut Value, by: i64) {
+    if let Some(number) = position.as_i64() {
+        *position = json!(number.saturating_add(by));
     }
 }
 

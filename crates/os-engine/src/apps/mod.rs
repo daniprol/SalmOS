@@ -10,6 +10,7 @@
 mod activity;
 mod agents;
 mod app_words;
+mod bin;
 pub(crate) mod browser;
 mod builds;
 mod chat;
@@ -39,6 +40,7 @@ use crate::registry::Registry;
 
 use activity::Activity;
 use agents::Agents;
+use bin::Bin;
 use browser::Browser;
 use chat::Chat;
 use drawer::Drawer;
@@ -66,6 +68,7 @@ pub(crate) const ACTIVITY_ID: &str = "activity";
 pub(crate) const AGENTS_ID: &str = "agents";
 pub(crate) const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
+const BIN_ID: &str = "bin";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
@@ -82,6 +85,7 @@ pub(crate) fn needs_one_window(app_id: &str) -> bool {
         HISTORY_ID,
         USAGE_ID,
         SETTINGS_ID,
+        BIN_ID,
     ]
     .contains(&app_id)
 }
@@ -121,6 +125,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, SETTINGS_ID, to_translate("Settings"), IconName::Gear, || {
         Box::new(Settings::default())
     });
+    add(registry, BIN_ID, to_translate("Bin"), IconName::Trash, || Box::new(Bin::default()));
     add(registry, OUTPUT_ID, to_translate("Output"), IconName::Terminal, || {
         Box::new(Output::default())
     });

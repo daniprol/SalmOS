@@ -1,7 +1,8 @@
 //! What the window shows.
 
 use os_core::{
-    ButtonKind, IconName, ServiceInfo, Source, TextStyle, UiNode, to_translate, tr, tr_with,
+    ButtonKind, IconName, MenuItem, ServiceInfo, Source, TextStyle, UiNode, WidgetMenu,
+    to_translate, tr, tr_with,
 };
 
 use super::Drawer;
@@ -9,7 +10,8 @@ use super::choosing::{Item, Shelf};
 use super::importing::{About, Candidate, Chosen, Importing};
 use crate::apps::app_words::{abilities, permissions};
 use crate::apps::widgets::{
-    button, column, dim, icon_list, input, page, row, scroll, section, shorten, spaced, split, text,
+    button, column, dim, icon_list, input, page, row, scroll, section, shorten, spaced, split,
+    text, with_menus,
 };
 use crate::question::visible;
 
@@ -26,7 +28,26 @@ impl Drawer {
             None => (self.toolbar(), self.apps(), self.status()),
         };
         // In a smaller window, some themes have no room for the three buttons.
-        page(tr("App drawer"), 800, 440, vec![toolbar, content, dim(status)])
+        let window = page(tr("App drawer"), 800, 440, vec![toolbar, content, dim(status)]);
+        with_menus(window, self.menus())
+    }
+
+    fn menus(&self) -> Vec<WidgetMenu> {
+        let items = match self.selected() {
+            Some(Item::App(_)) => vec![
+                MenuItem::new("open", tr("Open"), IconName::Play).keys("enter"),
+                MenuItem::line(),
+                MenuItem::new("pin", tr("Add to the desktop"), IconName::Pin),
+                MenuItem::new("export", tr("Export"), IconName::Export),
+                MenuItem::new("remove", tr("Remove"), IconName::Trash).keys("delete backspace"),
+            ],
+            Some(Item::Window(_)) => vec![
+                MenuItem::new("show", tr("Show"), IconName::Play).keys("enter"),
+                MenuItem::new("save", tr("Save"), IconName::Save),
+            ],
+            None => return Vec::new(),
+        };
+        vec![WidgetMenu::new("pick", items)]
     }
 
     fn toolbar(&self) -> UiNode {
@@ -63,6 +84,8 @@ impl Drawer {
             Item::Window(window) => window.icon,
         };
         UiNode::Table {
+            selected: None,
+            drops: Vec::new(),
             id: "pick".into(),
             headers: [tr("Name"), tr("Tags")].map(String::from).to_vec(),
             rows: shown.iter().map(|it| vec![it.title().into(), it.tags().join(", ")]).collect(),

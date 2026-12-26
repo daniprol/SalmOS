@@ -39,7 +39,7 @@ helps you to install one.
 | | Linux | Windows |
 | :-- | :-- | :-- |
 | Your files, the only ones that apps can touch | `~/SalmOS` | `SalmOS` in your user folder |
-| Deleted files, for undo | `~/.SalmOS-trash` | `.SalmOS-trash` in your user folder |
+| Deleted files, for undo and the [bin](files.md#the-bin) | `~/.SalmOS-trash` | `.SalmOS-trash` in your user folder |
 | Open windows, history, your own apps and themes | `~/.local/share/salmos` | `%LOCALAPPDATA%\SalmOS` |
 | The program | `~/.local/lib/salmos` | `%LOCALAPPDATA%\Programs\SalmOS` |
 

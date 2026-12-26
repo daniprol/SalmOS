@@ -3,13 +3,15 @@
 
 use std::time::{Duration, Instant};
 
+use os_adapters::ui::events::Mods;
 use os_core::Outcome;
 use os_core::{Desktop, DiffKind, DiffLine, Interaction, Message, Renderer, UiNode, WindowInfo};
-use os_engine::desktop::{BAR_ID, DESKTOP_ID};
+use os_engine::desktop::DESKTOP_ID;
 use os_engine::harness::prompt;
 use serde_json::{Value, json};
 
 use super::Headless;
+use super::widgets::{entry, find_widget, menu_item, pick};
 
 const HELP: &str = include_str!("help.txt");
 
@@ -41,14 +43,7 @@ impl Headless {
                 self.send(DESKTOP_ID, "os.open", json!({ "app": rest }))?;
                 Ok(format!("opened {}", self.runtime.desktop().focused.unwrap_or_default()))
             }
-            "click" => self.interact(rest, |node, _| match node {
-                UiNode::Button { disabled: true, .. } => Err("the button is disabled".into()),
-                UiNode::Button { .. }
-                | UiNode::Link { .. }
-                | UiNode::Icon { .. }
-                | UiNode::Preview { .. } => Ok(Interaction::Click),
-                _ => Err("only buttons, links, icons and previews can be clicked".into()),
-            }),
+            "click" => self.click(rest),
             "type" => self.interact(rest, |node, text| match node {
                 UiNode::Input { secret: true, .. } => Err("use `submit` for a key".into()),
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),
@@ -72,7 +67,7 @@ impl Headless {
                 }
                 _ => Err("this is not a slider".into()),
             }),
-            "pick" => self.interact(rest, |node, n| entry(node, n).map(Interaction::Pick)),
+            "pick" => self.interact(rest, pick),
             "double-click" => self.interact(rest, |node, n| match node {
                 UiNode::List { .. }
                 | UiNode::Table { .. }
@@ -95,7 +90,12 @@ impl Headless {
             "release" => self.release(),
             "write" => self.write(rest),
             "mouse" => self.mouse(rest),
-            "mouse-click" => self.mouse_click(rest),
+            "mouse-click" => self.mouse_click(rest, Mods::default()),
+            "ctrl-click" => self.mouse_click(rest, Mods { ctrl: true, ..Mods::default() }),
+            "shift-click" => self.mouse_click(rest, Mods { shift: true, ..Mods::default() }),
+            "mouse-double-click" => self.mouse_double_click(rest),
+            "right-click" => self.right_click(rest),
+            "drag" => self.drag(rest),
 
             "ask" => {
                 let (window_id, prompt) = first_word(rest);
@@ -129,11 +129,38 @@ impl Headless {
         interaction: fn(&UiNode, &str) -> Result<Interaction, String>,
     ) -> Answer {
         let (window_id, rest) = first_word(rest);
-        let (widget_id, value) = first_word(rest);
         let desktop = self.runtime.desktop();
+        // The id of an icon can have spaces, when it is for a file.
+        let (widget_id, value) = match find_widget(&desktop, window_id, rest) {
+            Ok(_) => (rest, ""),
+            Err(_) => first_word(rest),
+        };
         let widget = find_widget(&desktop, window_id, widget_id)?;
         let interaction = interaction(widget, value)?;
         self.deliver(interaction.into_message(self.actor.clone(), window_id, widget_id))
+    }
+
+    /// Presses a button and the like, or an item of a menu that a right click would open.
+    fn click(&mut self, rest: &str) -> Answer {
+        let (window_id, widget_id) = first_word(rest);
+        let desktop = self.runtime.desktop();
+        if let Some(item) = menu_item(&desktop, window_id, widget_id) {
+            if item.disabled {
+                return Err("this item is disabled".into());
+            }
+            let click = Interaction::Click;
+            return self.deliver(click.into_message(self.actor.clone(), window_id, widget_id));
+        }
+        self.interact(rest, |node, _| match node {
+            UiNode::Button { disabled: true, .. } => Err("the button is disabled".into()),
+            UiNode::Button { .. }
+            | UiNode::Link { .. }
+            | UiNode::Icon { .. }
+            | UiNode::Preview { .. } => Ok(Interaction::Click),
+            _ => {
+                Err("only buttons, links, icons, previews and items of menus can be clicked".into())
+            }
+        })
     }
 
     fn send(&mut self, window_id: &str, msg_type: &str, payload: Value) -> Answer {
@@ -263,38 +290,6 @@ pub(super) fn first_word(text: &str) -> (&str, &str) {
 
 pub(super) fn text(error: impl ToString) -> String {
     error.to_string()
-}
-
-fn find_widget<'a>(
-    desktop: &'a Desktop,
-    window_id: &str,
-    widget_id: &str,
-) -> Result<&'a UiNode, String> {
-    let places: Vec<&UiNode> = match window_id {
-        DESKTOP_ID => desktop.icons.iter().collect(),
-        BAR_ID => desktop.bar.iter().collect(),
-        _ => desktop.windows.iter().filter(|window| window.id() == Some(window_id)).collect(),
-    };
-    if places.is_empty() {
-        return Err(format!("no window called `{window_id}` on the screen"));
-    }
-    let widget = places.into_iter().find_map(|place| place.find(widget_id));
-    widget.ok_or_else(|| format!("`{window_id}` has no widget `{widget_id}`. `tree` shows them"))
-}
-
-/// The number of an entry that exists.
-fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
-    let length = match node {
-        UiNode::List { items, .. } | UiNode::Menu { items, .. } => items.len(),
-        UiNode::Table { rows, .. } => rows.len(),
-        UiNode::Steps { items, .. } => items.len(),
-        UiNode::Feed { first, rows, total, .. } => (*total).max(first.saturating_add(rows.len())),
-        UiNode::Select { options, .. } | UiNode::Radio { options, .. } => options.len(),
-        UiNode::Tabs { labels, .. } => labels.len(),
-        _ => return Err("this widget has no entries".into()),
-    };
-    let index = number.parse().map_err(|_| format!("`{number}` is not the number of an entry"))?;
-    if index < length { Ok(index) } else { Err(format!("there are only {length} entries")) }
 }
 
 /// The errors on all windows that the OS put there: a row with a button to dismiss it. And what the

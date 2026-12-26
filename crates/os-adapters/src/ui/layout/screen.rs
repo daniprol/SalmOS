@@ -3,25 +3,24 @@
 
 use os_core::{Desktop, IconName, UiNode};
 use os_look::Theme;
-use os_look::theme::Bar;
-use os_look::widgets::{DESK_ICON_H, DESK_ICON_W};
 
 use super::agent_box::agent_box;
 use super::content::window_height;
+use super::icons::{CarriedPart, carried, dock, icon_slots, icons};
 use super::permission::permission;
 use super::place::{Inside, Placer};
-use super::popup::{Popup, popup_of};
+use super::popup::{Popup, context_popup, popup_of};
 use super::shortcut_list::{ShortcutList, shortcut_list};
 use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
-use super::taskbar::{dock, taskbar, work_area};
+use super::taskbar::{taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
 use super::window::{TRIAL_H, WindowPart, split_content};
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
 use crate::ui::at_work::worked_on;
 use crate::ui::card::covering;
-use crate::ui::rect::{Rect, px};
+use crate::ui::rect::Rect;
 use crate::ui::view_state::ViewState;
 
 /// For a window that does not say how wide it is.
@@ -34,6 +33,8 @@ const FAR: i32 = 20_000;
 pub struct ScreenLayout<'a> {
     pub width: i32,
     pub height: i32,
+    /// The space for windows.
+    pub area: Rect,
     pub icons: Vec<Placed<'a>>,
     /// One list per window. The first box is the window itself.
     pub windows: Vec<Vec<Placed<'a>>>,
@@ -49,11 +50,15 @@ pub struct ScreenLayout<'a> {
     pub permission: Vec<Placed<'a>>,
     /// The icon of each window, by the id of the window.
     icon_names: Vec<(&'a str, IconName)>,
+    /// One place for each icon of the desktop, there or in the dock, in their order.
+    pub icon_slots: Vec<Rect>,
     pub popup: Option<Popup>,
     /// The window switcher. It is on top of everything, like the list of all shortcuts.
     pub switcher: Option<SwitcherPart>,
     pub shortcut_list: Option<ShortcutList>,
     pub tooltip: Option<Tooltip>,
+    /// What the mouse carries. It can't be hit.
+    pub carried: Option<CarriedPart<'a>>,
     /// The id of the window that has the keyboard.
     pub focused: Option<&'a str>,
     /// The window that a request would be about, while the person writes one.
@@ -103,14 +108,21 @@ pub fn layout_desktop<'a>(
     let question = covering(desktop);
     let is_writing = view.is_asking() && question.is_none();
     let asked_about = asked_about(desktop, view).filter(|_| is_writing);
+    let slots = icon_slots(desktop.icons.len(), theme, area);
+    let dock = dock(desktop, theme, view, screen);
+    let icons = icons(&desktop.icons, &slots, theme, view, area);
+    let slots = if slots.is_empty() { dock.slots } else { slots };
     let mut layout = ScreenLayout {
         width: screen.w,
         height: screen.h,
-        icons: icons(&desktop.icons, theme, view, area),
+        area,
+        icons,
         suggestion: suggestion(desktop, &windows, theme, view, area),
         windows,
         bar: taskbar(desktop, theme, view, screen),
-        dock: dock(desktop, theme, view, screen),
+        dock: dock.placed,
+        carried: carried(desktop, &slots, theme, view, screen),
+        icon_slots: slots,
         agent_box: agent_box(desktop, theme, view, screen, area),
         permission: Vec::new(),
         icon_names: icon_names(desktop),
@@ -132,6 +144,8 @@ pub fn layout_desktop<'a>(
         layout.popup = layout
             .find(&open.window, &open.widget)
             .and_then(|owner| popup_of(owner, view, theme, screen));
+    } else if let Some(menu) = &view.context {
+        layout.popup = context_popup(menu, desktop, view, &layout, theme);
     } else if let Some(key) = &view.tip {
         let button = layout.find(&key.window, &key.widget);
         layout.tooltip = button.and_then(|button| tooltip_of(button, theme, screen));
@@ -174,28 +188,6 @@ fn suggestion<'a>(
     let mut placer = Placer::new(theme, view);
     let inside = Inside { window: id, clip: area, surface: Surface::Face };
     placer.place(node, Rect::new(x, y, w, size.h), inside);
-    placer.placed
-}
-
-/// Icons fill the screen in columns from the top left. In themes with a dock they are there.
-fn icons<'a>(icons: &'a [UiNode], theme: &Theme, view: &ViewState, area: Rect) -> Vec<Placed<'a>> {
-    const EDGE: (i32, i32) = (10, 14);
-    if theme.bar_style == Bar::Dock {
-        return Vec::new();
-    }
-    let mut placer = Placer::new(theme, view);
-    let on_desktop = Inside { window: "", clip: area, surface: Surface::Desktop };
-    let (w, h) = (px(DESK_ICON_W), px(DESK_ICON_H));
-    // A little closer together when that saves a column.
-    let count = icons.len().max(1) as i32;
-    let room = area.h - EDGE.1;
-    let step = if room / count >= h - 8 { (room / count).min(h + 4) } else { h + 4 };
-    let per_column = (room / step).max(1);
-    for (icon, index) in icons.iter().zip(0..) {
-        let x = EDGE.0 + index / per_column * w;
-        let y = area.y + EDGE.1 + index % per_column * step;
-        placer.place(icon, Rect::new(x, y, w, h.min(step)), on_desktop);
-    }
     placer.placed
 }
 

@@ -34,7 +34,7 @@ impl Model {
         match (msg.msg_type.as_str(), &mut self.finding) {
             ("search", finding) => {
                 *finding = if finding.is_none() { Some(Finding::default()) } else { None };
-                self.new_name = None;
+                self.naming = None;
                 Some(Vec::new())
             }
             ("find", finding) => {
@@ -61,6 +61,14 @@ impl Model {
                 finding.selected = Some(index);
                 let is_double_click = msg.payload.get("open").is_some();
                 Some(if is_double_click { self.open_hit(index) } else { Vec::new() })
+            }
+            ("open_hit", Some(finding)) => {
+                let index = finding.selected.unwrap_or(0);
+                Some(self.open_hit(index))
+            }
+            ("show_hit", Some(finding)) => {
+                let hit = finding.hits.get(finding.selected.unwrap_or(0)).cloned();
+                Some(hit.map(|hit| self.show(&hit.path, false)).unwrap_or_default())
             }
             // The folder behind the search changes too.
             ("files_changed", Some(finding)) => {
@@ -121,6 +129,8 @@ impl Finding {
         };
         let name = |hit: &Hit| hit.path.rsplit('/').next().unwrap_or_default().to_string();
         UiNode::Table {
+            selected: None,
+            drops: Vec::new(),
             id: "hit".into(),
             headers: [tr("Name"), tr("Folder"), tr("Line")].map(String::from).to_vec(),
             rows: self.hits.iter().map(row).collect(),

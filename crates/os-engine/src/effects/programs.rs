@@ -129,6 +129,7 @@ impl Runtime {
                 payload,
                 files_changed: true,
                 change: copies.and_then(|it| it.map_or(Some(copies::no_copies()), Copies::finish)),
+                ..Outcome::default()
             })
         });
     }

@@ -4,6 +4,7 @@ use os_core::{Interaction, Message, UiNode};
 
 use super::answering::answer_message;
 use super::{Controller, Key, Mods, Scene, find, message};
+use crate::ui::context_menu::Does;
 use crate::ui::layout::{ALLOW, ALWAYS, DENY, Placed, Popup};
 use crate::ui::view_state::WidgetKey;
 
@@ -24,6 +25,12 @@ impl Controller {
         if self.question.is_some() {
             return self.question_key(key, scene).into_iter().collect();
         }
+        if self.view.carried.is_some() {
+            if key == Key::Escape {
+                self.drop_nothing();
+            }
+            return Vec::new();
+        }
         if self.view.switcher.is_some() {
             return self.switcher_key(key, mods, scene);
         }
@@ -33,12 +40,10 @@ impl Controller {
                 return Vec::new();
             }
         }
-        if self.view.open.is_some() {
-            if action.is_none() {
-                return self.popup_key(key, scene).into_iter().collect();
-            }
-            self.close_popup();
+        if action.is_none() && self.view.has_popup() && scene.layout.popup.is_some() {
+            return self.popup_key(key, scene).into_iter().collect();
         }
+        self.close_popup();
         if let Some(action) = action {
             return self.act(action, mods, scene);
         }
@@ -47,6 +52,10 @@ impl Controller {
         }
         if let Some(messages) = self.picture_key(key, mods, scene) {
             return messages;
+        }
+        if key == Key::Menu || key == Key::F(10) && mods.shift {
+            self.open_menu_with_keys(scene);
+            return Vec::new();
         }
         if let Some(messages) = self.terminal_key(key, mods, scene) {
             return messages;
@@ -63,11 +72,19 @@ impl Controller {
         if let Some(messages) = self.feed_key(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.selection_key(key, mods, scene) {
+            return messages;
+        }
+        if !self.is_for_widget(key, mods)
+            && let Some(message) = self.item_key(key, mods, scene)
+        {
+            return vec![message];
+        }
         let message = match key {
             Key::Tab => self.tab(mods.shift, scene),
             Key::Escape => self.escape(scene),
             Key::Backspace => self.press_back(scene),
-            _ => self.widget_key(key, scene),
+            _ => self.widget_key(key, mods.shift, scene),
         };
         message.into_iter().collect()
     }
@@ -81,7 +98,7 @@ impl Controller {
         if self.view.switcher.is_some() || self.view.shows_shortcuts {
             return Vec::new();
         }
-        if self.question.is_some() || self.view.open.is_some() {
+        if self.question.is_some() || self.view.has_popup() {
             return if is_space {
                 self.key(Key::Enter, Mods::default(), scene)
             } else {
@@ -104,10 +121,15 @@ impl Controller {
         if let Some(messages) = self.text_for_feed(text, scene) {
             return messages;
         }
+        let focus = self.view.focus.clone();
+        if (!is_space || focus.is_none())
+            && let Some(message) = self.item_text(text, scene)
+        {
+            return vec![message];
+        }
         if !is_space {
             return self.stray_text(text, scene);
         }
-        let focus = self.view.focus.clone();
         focus.and_then(|key| self.activate(&key, scene)).into_iter().collect()
     }
 
@@ -154,8 +176,13 @@ impl Controller {
 
     /// An item of the open menu or select was chosen.
     pub(super) fn choose(&mut self, popup: &Popup, index: usize, scene: Scene) -> Option<Message> {
-        popup.items.get(index)?;
-        Some(message(scene.desktop, &popup.owner, Interaction::Pick(index)))
+        match &popup.items.get(index)?.does {
+            Does::Nothing => None,
+            Does::Pick(index) => {
+                Some(message(scene.desktop, &popup.owner, Interaction::Pick(*index)))
+            }
+            does => self.do_from_menu(does, scene),
+        }
     }
 
     fn popup_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
@@ -165,7 +192,11 @@ impl Controller {
         };
         match key {
             Key::Up | Key::Down => {
-                self.view.popup_item = next_item(popup, key == Key::Down);
+                let next = next_item(popup, key == Key::Down);
+                match &mut self.view.context {
+                    Some(menu) => menu.picked = next.map(|at| popup.items[at].does.clone()),
+                    None => self.view.popup_item = next,
+                }
             }
             Key::Left | Key::Right => {
                 let boxes = scene.layout.all().filter(|placed| placed.window == popup.owner.window);
@@ -178,8 +209,9 @@ impl Controller {
                 }
             }
             Key::Enter => {
+                let chosen = popup.highlighted.and_then(|index| self.choose(popup, index, scene));
                 self.close_popup();
-                return self.choose(popup, popup.highlighted?, scene);
+                return chosen;
             }
             Key::Escape | Key::Tab => self.close_popup(),
             _ => {}
@@ -188,14 +220,14 @@ impl Controller {
     }
 }
 
-/// The item above or below the highlighted one. It goes around, and jumps over dividing lines.
+/// The item above or below the highlighted one. It goes around, and jumps over what can't be chosen.
 fn next_item(popup: &Popup, down: bool) -> Option<usize> {
     let count = popup.items.len();
     let step = if down { 1 } else { count.saturating_sub(1) };
     let mut at = popup.highlighted.unwrap_or(if down { count.saturating_sub(1) } else { 0 });
     for _ in 0..count {
         at = (at + step) % count;
-        if !popup.items[at].is_divider() {
+        if popup.items[at].can_choose() {
             return Some(at);
         }
     }

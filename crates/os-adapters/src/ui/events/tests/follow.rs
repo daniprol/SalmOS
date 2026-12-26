@@ -86,3 +86,33 @@ fn a_minimized_window_comes_back_with_its_scroll_position() {
     person.desktop.windows.pop();
     assert!(person.view().scroll.is_empty(), "it was closed, not minimized");
 }
+
+#[test]
+fn an_input_for_a_new_name_gets_the_keyboard_with_its_text_selected() {
+    let mut person = notes_and_files();
+    let rename = |person: &mut Person, value: Option<&str>| {
+        let input =
+            |value| json!({ "type": "input", "id": "name", "value": value, "select_all": true });
+        let cancel = json!({ "type": "button", "id": "cancel", "label": "Cancel" });
+        let children: Vec<Value> = value.into_iter().map(input).chain([cancel]).collect();
+        person.desktop.windows[1] = window("notes", [300, 40, 240, 260], json!(children));
+    };
+    rename(&mut person, None);
+    assert_eq!(person.view().focus, None);
+    rename(&mut person, Some("old.txt"));
+    assert_eq!(person.view().focus, Some(key("notes", "name")));
+    assert_eq!(person.view().caret.anchor, 0);
+    assert_sent(&person.types("n"), &[r#"notes name {"value":"n"}"#]);
+
+    assert_sent(&person.presses(Key::Escape), &["notes cancel {}"]);
+
+    // Only once: the person can go elsewhere.
+    person.controller.view.focus = None;
+    assert_eq!(person.view().focus, None);
+    rename(&mut person, None);
+    person.view();
+    person.presses_ctrl(Key::Char('k'));
+    rename(&mut person, Some("old.txt"));
+    assert!(person.view().is_asking(), "the person writes to the agent");
+    assert_ne!(person.view().focus, Some(key("notes", "name")));
+}

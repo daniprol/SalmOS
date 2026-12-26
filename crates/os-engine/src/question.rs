@@ -22,7 +22,8 @@ pub use self::grants::Grant;
 pub struct Question {
     pub id: u64,
     pub request: Request,
-    /// More files that the same answer of the agent overwrites. A yes counts for them too.
+    /// More files that the same answer of the agent overwrites, or that the same step deletes. A yes counts
+    /// for them too.
     also: Vec<Request>,
     /// What was in the files when the person was asked.
     before: Vec<Option<String>>,
@@ -84,8 +85,15 @@ impl Runtime {
             if let Command::RunShell { ask_first, .. } = &mut question.request.command {
                 *ask_first = true;
             }
+            let deletes = question.also.into_iter().filter(is_delete);
+            let deletes: Vec<Request> = deletes
+                .map(|it| Request { actor: Actor::Human, code_was_patched: false, ..it })
+                .collect();
             self.execute(question.request);
+            deletes.into_iter().for_each(|request| self.execute(request));
         } else {
+            let others = question.also.iter().filter(|it| is_delete(it));
+            others.for_each(|other| self.report_failure(other, &refusal()));
             self.refuse(question.request);
         }
         Ok(())
@@ -96,6 +104,14 @@ impl Runtime {
     ///
     /// `foreign` is what the agent has read, and whether that is the only reason to ask.
     pub(crate) fn ask_person(&mut self, request: Request, foreign: Vec<Source>, is_reason: bool) {
+        if let Some(last) = self.questions.pop_back_if(|last| is_same_delete(last, &request)) {
+            let Question { request: first, mut also, foreign, is_reason, .. } = last;
+            also.push(request);
+            // It has a new id, so an answer to the shorter list does not count for this one.
+            let question = self.question(first, also, foreign, is_reason);
+            self.questions.push_back(question);
+            return;
+        }
         let also = self.next_writes(&request, is_reason);
         let question = self.question(request, also, foreign, is_reason);
         self.questions.push_back(question);
@@ -211,6 +227,23 @@ impl Runtime {
         let is_known = |asker: &String| self.refused.contains(asker);
         request.ticket.is_none() && self.askers(request).iter().any(is_known)
     }
+}
+
+fn is_delete(request: &Request) -> bool {
+    matches!(request.command, Command::DeletePath { .. })
+}
+
+/// Whether an app wants to delete one more thing because of the same click.
+fn is_same_delete(question: &Question, request: &Request) -> bool {
+    let first = &question.request;
+    let step = |request: &Request| request.step.as_ref().map(|step| step.seq);
+    is_delete(first)
+        && is_delete(request)
+        && request.ticket.is_none()
+        && step(request).is_some()
+        && step(first) == step(request)
+        && Request { command: first.command.clone(), step: first.step.clone(), ..request.clone() }
+            == *first
 }
 
 /// The text with a mark for each character that nobody could see, so that nothing can hide in it. These

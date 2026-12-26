@@ -211,6 +211,7 @@ impl App for LuaApp {
 
     fn view(&self) -> UiNode {
         self.try_view().unwrap_or_else(|error| UiNode::Window {
+            menus: Vec::new(),
             id: String::new(),
             title: self.info.title.clone(),
             x: 0,
@@ -281,6 +282,9 @@ pub fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
         && let Some(name) = node.id().and_then(|id| id.split(':').next())
     {
         messages.insert(name.into());
+    }
+    for item in node.menu_items().filter(|item| !item.id.is_empty()) {
+        messages.insert(item.id.split(':').next().unwrap_or_default().into());
     }
     for child in node.children() {
         collect_messages(child, messages);

@@ -28,8 +28,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Language, LinkReader, Mail,
-    Message, OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    Actor, App, Browser, CopiedFiles, EventRecord, EventStore, FitCheck, Gauge, Language,
+    LinkReader, Mail, Message, OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf,
+    ToolResult,
 };
 
 use crate::builds::Projects;
@@ -91,6 +92,10 @@ pub struct Runtime {
     pub(crate) computer_language: Language,
     /// What the person copied last, and when. Never stored.
     pub(crate) copied: Option<(u64, String)>,
+    /// The files that the person copied or cut. Never stored.
+    pub(crate) copied_files: CopiedFiles,
+    /// How many copies of the person are being made now.
+    pub(crate) copying: usize,
     /// What an app wants on the clipboard, see [`Runtime::text_to_copy`].
     pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,

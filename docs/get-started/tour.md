@@ -14,6 +14,8 @@ Notes is open. Press the plus, and type a title and a few words. There is nothin
 the last key, the note is a file. Open **Files** from the desktop with a double click: your note is in the
 folder `notes`.
 
+[Right click](files.md) on it to see what else you can do.
+
 Now press ++ctrl+z++ a few times. Your words go away, and the file with them. There is one history for the
 whole desktop, so undo works on whatever happened last, in any app. ++ctrl+shift+z++ brings it all
 back.

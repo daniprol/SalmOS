@@ -99,6 +99,8 @@ impl Model {
                 .iter()
                 .position(|it| it.query == self.query)
                 .filter(|_| is_shown),
+            selected: None,
+            drops: Vec::new(),
             items: entries.into_iter().map(|entry| entry.name).collect(),
         }
     }

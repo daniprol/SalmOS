@@ -9,6 +9,9 @@ mod chat;
 mod chat_rules;
 mod connections_page;
 mod drawer;
+mod everyday;
+mod everyday_bin;
+mod everyday_icons;
 mod finding;
 mod mail;
 mod mail_agents;
@@ -305,17 +308,17 @@ fn deleting_asks_first_and_undo_brings_the_file_back() {
     desk.act("files", "pick", Interaction::Pick(1));
     desk.click("files", "delete");
     desk.answer("os.deny");
-    assert_eq!(desk.model("files")["selected"], "b.txt");
+    assert_eq!(desk.model("files")["selected"], json!(["b.txt"]));
 
     desk.click("files", "delete");
     desk.answer("os.permit");
     assert_eq!(desk.items("files", "pick"), ["a.txt"]);
-    assert_eq!(desk.model("files")["selected"], Value::Null);
+    assert_eq!(desk.model("files")["selected"], json!(["a.txt"]), "the next one");
 
     desk.act("files", "pick", Interaction::Pick(0));
     desk.os("os.undo", json!({}));
     assert_eq!(desk.items("files", "pick"), ["a.txt", "b.txt"], "undo is about files");
-    assert_eq!(desk.model("files")["selected"], "a.txt", "and not about what was clicked");
+    assert_eq!(desk.model("files")["selected"], json!(["a.txt"]), "and not about what was clicked");
 }
 
 #[test]
@@ -329,7 +332,7 @@ fn a_new_file_gets_a_free_name() {
     }
     desk.act("files", "name", Interaction::Submit("b.txt".into()));
     assert_eq!(desk.items("files", "pick"), ["a.txt", "b.txt"]);
-    assert_eq!(desk.model("files")["selected"], "b.txt");
+    assert_eq!(desk.model("files")["selected"], json!(["b.txt"]));
     assert_eq!(desk.file("a.txt").unwrap(), "keep me");
 }
 

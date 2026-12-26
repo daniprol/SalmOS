@@ -45,21 +45,24 @@ impl Entry {
         file_icon(&self.name, self.is_dir)
     }
 
-    /// `2026-12-25 19:30` becomes `25 Dec 2026, 19:30`.
-    pub fn changed_text(&self) -> String {
-        let parts: Vec<&str> = self.changed.split([' ', '-']).collect();
-        let [year, month, day, time] = parts[..] else { return String::new() };
-        let month = month.parse::<usize>().ok().and_then(|month| MONTHS.get(month.checked_sub(1)?));
-        let day = day.trim_start_matches('0');
-        month.map_or(String::new(), |month| format!("{day} {} {year}, {time}", tr(month)))
-    }
-
     pub fn size_text(&self) -> String {
-        match self.size {
-            _ if self.is_dir => String::new(),
-            size @ 0..1024 => format!("{size} B"),
-            size if size < 1024 * 1024 => format!("{} KB", size.div_ceil(1024)),
-            size => format!("{} MB", size.div_ceil(1024 * 1024)),
-        }
+        if self.is_dir { String::new() } else { size_text(self.size) }
+    }
+}
+
+/// `2026-12-25 19:30` becomes `25 Dec 2026, 19:30`.
+pub fn day_text(time: &str) -> String {
+    let parts: Vec<&str> = time.split([' ', '-']).collect();
+    let [year, month, day, time] = parts[..] else { return String::new() };
+    let month = month.parse::<usize>().ok().and_then(|month| MONTHS.get(month.checked_sub(1)?));
+    let day = day.trim_start_matches('0');
+    month.map_or(String::new(), |month| format!("{day} {} {year}, {time}", tr(month)))
+}
+
+pub fn size_text(size: u64) -> String {
+    match size {
+        0..1024 => format!("{size} B"),
+        _ if size < 1024 * 1024 => format!("{} KB", size.div_ceil(1024)),
+        _ => format!("{} MB", size.div_ceil(1024 * 1024)),
     }
 }

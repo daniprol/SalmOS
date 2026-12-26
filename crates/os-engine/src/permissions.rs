@@ -63,6 +63,8 @@ pub struct Reach {
     /// A shell command that does nothing but read ordinary files of the workspace, see
     /// [`commands::only_reads`].
     pub only_reads: bool,
+    /// A folder, for a copy. There can be anything in it, also something private.
+    pub is_folder: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -96,10 +98,7 @@ pub fn check(attempt: &Attempt) -> Verdict {
 /// What asks in every mode.
 fn must_ask(attempt: &Attempt) -> bool {
     let Attempt { reach, has_foreign, mode, .. } = *attempt;
-    let changes_file = matches!(
-        attempt.command,
-        Command::WriteFile { .. } | Command::DeletePath { .. } | Command::RenamePath { .. }
-    );
+    let changes_file = changes_file(attempt.command);
     let does_more = match attempt.command {
         Command::RunShell { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
@@ -111,6 +110,20 @@ fn must_ask(attempt: &Attempt) -> bool {
         || has_foreign && does_more
         // Settings of other programs, which can make them run something.
         || reach.is_hidden && changes_file && mode != Mode::Yolo
+}
+
+/// Whether it changes files, one by one. A shell command can change any file.
+pub fn changes_file(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::WriteFile { .. }
+            | Command::DeletePath { .. }
+            | Command::RenamePath { .. }
+            | Command::MakeFolder { .. }
+            | Command::CopyPath { .. }
+            | Command::RestorePath { .. }
+            | Command::EmptyBin { .. }
+    )
 }
 
 /// What the agent may do in its mode although it would usually ask. Only the agent itself has a
@@ -161,6 +174,14 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can close a tab".into())
         }
         Command::DeletePath { .. } => Verdict::Ask,
+        // Nothing brings it back, so nobody else can even ask.
+        Command::EmptyBin { .. } if !trusted => {
+            Verdict::Deny("only the person can empty the bin".into())
+        }
+        Command::EmptyBin { .. } => Verdict::Ask,
+        Command::CopyPath { .. } if attempt.reach.is_folder && !trusted => Verdict::Ask,
+        // Somebody wanted it to be gone.
+        Command::RestorePath { .. } if !trusted => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
         // An address or a form can carry anything out of this computer. An agent may have read the
         // wish to do so on a page, so only the person's own hands send something.
@@ -205,7 +226,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                 }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
-                changes if changes_drawer(changes) => Verdict::Ask,
+                changes if changes_drawer(changes) || changes_icons(changes) => Verdict::Ask,
                 // Only the person's own click in the original app decides about a build.
                 changes if changes_builds(changes) => Verdict::Deny(
                     "only the person decides about an app that is not installed".into(),
@@ -243,7 +264,12 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         | "os.touch" | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
-        _ if changes_drawer(msg_type) || changes_builds(msg_type) => *actor == Actor::Human,
+        _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {
+            *actor == Actor::Human
+        }
+        // What the person pastes is what they copied, and nobody else says what that is.
+        "os.copy_files" => *actor == Actor::Human,
+        "os.open_path" => matches!(actor, Actor::Human | Actor::Remote(_)),
         "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo" | "os.travel"
         | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Remote(_))
@@ -270,6 +296,11 @@ fn changes_drawer(msg_type: &str) -> bool {
     )
 }
 
+/// What is on the desktop, and in which order, is up to the person.
+fn changes_icons(msg_type: &str) -> bool {
+    matches!(msg_type, "os.pin" | "os.unpin" | "os.reset_icons")
+}
+
 /// Whether an `os.setting` is about the tools of outside services.
 fn switches_tools(payload: &Value) -> bool {
     let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
@@ -293,8 +324,14 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadFile { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
-        Command::WriteFile { .. } | Command::RenamePath { .. } => Some(Capability::FsWrite),
-        Command::DeletePath { .. } => Some(Capability::FsDelete),
+        Command::WriteFile { .. }
+        | Command::RenamePath { .. }
+        | Command::MakeFolder { .. }
+        | Command::CopyPath { .. } => Some(Capability::FsWrite),
+        Command::DeletePath { .. }
+        | Command::ListBin
+        | Command::RestorePath { .. }
+        | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
         Command::Browse { .. } | Command::ReadLink { .. } => Some(Capability::Web),

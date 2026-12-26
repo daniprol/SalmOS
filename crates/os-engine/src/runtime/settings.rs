@@ -43,12 +43,16 @@ impl Runtime {
         if !self.settings.clipboard {
             self.copied = None;
         }
-        self.store.set_value(SETTINGS, &json!(self.settings))?;
+        self.save_settings()?;
         // Also when nothing is different, because the person wants to try again.
         if key.starts_with("agent") {
             self.try_agent();
         }
         Ok(())
+    }
+
+    pub(crate) fn save_settings(&mut self) -> Result<(), OsError> {
+        self.store.set_value(SETTINGS, &json!(self.settings))
     }
 
     /// `os.secret`: keeps the key in `value` under a name, or forgets it when the text is empty.

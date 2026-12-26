@@ -10,7 +10,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | :-- | :-- |
 | `fs_read` | List folders, find files and read them |
 | `fs_write` | Create and overwrite files |
-| `fs_delete` | Move files and folders to the trash |
+| `fs_delete` | Move files and folders to the bin, and put them back |
 | `shell` | Run shell commands |
 | `ask_agent` | Ask the agent for help |
 | `web` | Use web pages. Only Browser has it, and the app drawer for links to apps |
@@ -28,7 +28,8 @@ app is agent code, so the second part applies.
 
 | Action | You, in an app with its original code | Everybody else |
 | :-- | :-- | :-- |
-| Read a file, create a new one | Runs | Runs |
+| Read a file, create a new one, copy one, make a folder | Runs | Runs |
+| Copy a folder, because something private can be in it | Runs | Asks |
 | Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, open or choose a tab, look at a page | Runs | Runs |
@@ -36,6 +37,8 @@ app is agent code, so the second part applies.
 | Close a tab of the Browser | Runs | Never |
 | Open a page in your own browser, where your logins are | Runs | Never |
 | Delete a file or folder | Asks | Asks |
+| Put something back from the bin | Runs | Asks |
+| Delete something in the bin for good | Asks | Never |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
 | Read something at a connected service, such as GitHub | Runs | Asks. The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
@@ -113,7 +116,8 @@ opens it again.
 Apps and agents reach one folder, the workspace. A path that leaves it is refused, also through a
 symbolic link. Only text files up to 1 MB can be read and written.
 
-Deleted files go to a hidden folder next to the workspace, so undo can bring them back. For the workspace
+Deleted files go to a hidden folder next to the workspace, so undo can bring them back. The app
+[Bin](../get-started/files.md#the-bin) shows them, and only you can empty it. For the workspace
 `~/SalmOS` it is `~/.SalmOS-trash`. A confined command can't reach it. When nothing can move there, for example
 because the workspace is a disk of its own, deleted files go to `.trash` in the workspace, and undo can't take back
 [what a command changed](history.md#files-that-a-command-changed).

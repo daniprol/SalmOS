@@ -31,6 +31,17 @@ pub enum Interaction {
     Pick(usize),
     /// An entry of a list or table was double-clicked. In a feed also Enter.
     Open(usize),
+    /// Other rows of a list or table with `selected` are chosen now. `index` is the one that was
+    /// clicked, and `None` after a click beside the rows.
+    Choose {
+        index: Option<usize>,
+        selected: Vec<usize>,
+    },
+    /// The selected rows of the widget `from` were dropped on this row.
+    Drop {
+        index: usize,
+        from: String,
+    },
     /// An entry of a feed was chosen together with others, or not anymore: Ctrl and a click, a click on the
     /// sign at its start, or the space bar.
     Mark(usize),
@@ -62,6 +73,11 @@ impl Interaction {
             Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),
             Interaction::Open(index) => json!({ "index": index, "open": true }),
+            Interaction::Choose { index: Some(index), selected } => {
+                json!({ "index": index, "selected": selected })
+            }
+            Interaction::Choose { index: None, selected } => json!({ "selected": selected }),
+            Interaction::Drop { index, from } => json!({ "index": index, "dropped": from }),
             Interaction::Mark(index) => json!({ "index": index, "mark": true }),
             Interaction::Accept(index) => json!({ "index": index, "accept": true }),
             Interaction::Need(first, count) => json!({ "first": first, "count": count }),

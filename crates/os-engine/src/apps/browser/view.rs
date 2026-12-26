@@ -203,6 +203,8 @@ impl Model {
                 icons: Vec::new(),
             }]),
             PagePart::Table { headers, rows } => UiNode::Table {
+                selected: None,
+                drops: Vec::new(),
                 id: format!("row:{index}"),
                 headers: headers.clone(),
                 rows: rows.iter().map(|PageRow { cells, .. }| cells.clone()).collect(),

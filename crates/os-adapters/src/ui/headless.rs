@@ -9,9 +9,10 @@ use os_core::{Desktop, Message, OsError, Renderer};
 use super::ascii::ascii;
 use super::draw::{Sheet, paint};
 use super::events::{Controller, Input};
-use super::layout::layout_desktop;
+use super::layout::{Parts, layout_desktop};
 use super::outline::{outline, with_visible_rows};
 use super::themes::Themes;
+use super::view_state::WidgetKey;
 
 /// Longer than a double click, and long enough to read a question.
 const BETWEEN_INPUTS: Duration = Duration::from_millis(500);
@@ -43,6 +44,11 @@ impl HeadlessRenderer {
     /// The person does something. Returns the messages to send.
     pub fn input(&mut self, input: Input) -> Vec<Message> {
         self.pass(BETWEEN_INPUTS);
+        self.quick_input(input)
+    }
+
+    /// The same without a pause before it, for the second half of a double click.
+    pub fn quick_input(&mut self, input: Input) -> Vec<Message> {
         let desktop = self.controller.follow(&self.desktop, self.now_ms);
         let theme = &*self.themes.find(&desktop.theme);
         let view = self.controller.view.clone();
@@ -59,6 +65,38 @@ impl HeadlessRenderer {
         let shown = layout.find(window, widget)?;
         let rect = shown.rect.intersect(shown.clip);
         (rect.w > 0 && rect.h > 0).then_some((rect.x + rect.w / 2, rect.y + rect.h / 2))
+    }
+
+    /// The middle of a row of a list or table, or of a tab or option. A row that doesn't show is
+    /// scrolled into view.
+    pub fn place_of_entry(&mut self, window: &str, widget: &str, n: usize) -> Option<(i32, i32)> {
+        let theme = &*self.themes.find(&self.desktop.theme);
+        for _ in 0..2 {
+            let view = &self.controller.view;
+            let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
+            let shown = layout.find(window, widget)?;
+            let rect = match &shown.parts {
+                Parts::Rows(part) => {
+                    let row = part.rows.iter().find(|(index, _)| *index == n);
+                    let row_h = part.rows.first()?.1.h;
+                    match row.filter(|(_, row)| row.bottom() <= part.view.bottom() + 1) {
+                        Some((_, row)) if row.y >= part.view.y => *row,
+                        _ => {
+                            let key = WidgetKey::new(window, widget);
+                            let offset = i32::try_from(n).ok()?.checked_mul(row_h)?;
+                            self.controller.view.scroll.insert(key, offset);
+                            continue;
+                        }
+                    }
+                }
+                Parts::Options(options) => *options.get(n)?,
+                _ => return None,
+            };
+            let rect = rect.intersect(shown.clip);
+            let middle = (rect.x + rect.w / 2, rect.y + rect.h / 2);
+            return (rect.w > 0 && rect.h > 0).then_some(middle);
+        }
+        None
     }
 
     /// The last desktop that was rendered.

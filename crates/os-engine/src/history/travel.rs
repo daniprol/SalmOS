@@ -1,6 +1,6 @@
 //! Moves the desktop along its history, and adds to it what is not about an app's own data.
 
-use os_core::{Actor, Change, ChangeKind, Message, OsError, SavedWindow, Timer};
+use os_core::{Actor, Change, ChangeKind, Command, Message, OsError, SavedWindow, Timer, tr};
 use serde_json::json;
 
 use super::{Author, file_label};
@@ -19,16 +19,30 @@ enum Direction {
 
 impl Runtime {
     pub(crate) fn undo(&mut self) -> Result<(), OsError> {
+        self.check_copies()?;
         self.move_one_step(Direction::Back)
     }
 
     pub(crate) fn redo(&mut self) -> Result<(), OsError> {
+        self.check_copies()?;
         self.move_one_step(Direction::Forward)
+    }
+
+    /// While the person's files are being copied, the latest step is not in the history yet, and undo would
+    /// take back the one before.
+    fn check_copies(&self) -> Result<(), OsError> {
+        match self.copying {
+            0 => Ok(()),
+            _ => Err(OsError::Invalid(
+                tr("files are still being copied. Try again after that").into(),
+            )),
+        }
     }
 
     /// Goes to the moment when the first `position` changes were in effect. Keeps going when a
     /// change fails, and returns the first error.
     pub(crate) fn travel(&mut self, position: usize) -> Result<(), OsError> {
+        self.check_copies()?;
         if position > self.history.changes.len() {
             return Err(OsError::Invalid(format!("the history has no position {position}")));
         }
@@ -145,9 +159,19 @@ impl Runtime {
             ChangeKind::DrawerChanged { app, before, after } => {
                 self.drawer.put(app, if back { before } else { after }.as_deref())
             }
+            ChangeKind::PathMade { path, kept } => {
+                let touched = ChangeKind::PathMade { path: path.clone(), kept: None };
+                self.touch(&touched);
+                self.workspace.unmake(path, kept, back)
+            }
             file_change => {
                 self.touch(file_change);
-                self.workspace.apply(file_change, back)
+                self.workspace.apply(file_change, back)?;
+                if let ChangeKind::FileRenamed { path, new_path } = file_change {
+                    let (from, to) = if back { (new_path, path) } else { (path, new_path) };
+                    self.move_icons(from, to)?;
+                }
+                Ok(())
             }
         }
     }
@@ -174,10 +198,21 @@ impl Runtime {
         label: String,
         kind: ChangeKind,
     ) -> Result<(), OsError> {
+        let change = self.change(seq, by, window_id, label, kind);
+        self.history.push(self.store.as_mut(), change)
+    }
+
+    fn change(
+        &self,
+        seq: u64,
+        by: &Author,
+        window_id: &str,
+        label: String,
+        kind: ChangeKind,
+    ) -> Change {
         let (at_ms, why) = ((self.clock)(), self.why(by));
         let (Author { actor, run }, window_id) = (by.clone(), window_id.into());
-        let change = Change { actor, seq, at_ms, window_id, label, why, run, kind };
-        self.history.push(self.store.as_mut(), change)
+        Change { actor, seq, at_ms, window_id, label, why, run, kind }
     }
 
     pub(crate) fn record_file_change(
@@ -193,6 +228,10 @@ impl Runtime {
         let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
         let run = request.run().or_else(|| self.history.run_of_latest(seq)).map(String::from);
         let by = Author { actor, run };
+        if matches!(request.command, Command::CopyPath { .. }) {
+            let change = self.change(seq, &by, &request.window_id, label, kind);
+            return self.history.insert(self.store.as_mut(), change);
+        }
         self.record(seq, &by, &request.window_id, label, kind)
     }
 

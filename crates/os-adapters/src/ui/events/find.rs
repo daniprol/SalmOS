@@ -79,19 +79,73 @@ pub fn placed<'l, 'd>(layout: &'l ScreenLayout<'d>, key: &WidgetKey) -> Option<&
     })
 }
 
+/// The rows of a list or table in which several can be selected. `None` for all other widgets.
+pub fn selected_rows(node: &UiNode) -> Option<&[usize]> {
+    match node {
+        UiNode::List { selected, .. } | UiNode::Table { selected, .. } => selected.as_deref(),
+        _ => None,
+    }
+}
+
+/// The row that the arrow keys go on from.
+pub fn keyboard_row(node: &UiNode) -> Option<usize> {
+    match node {
+        UiNode::List { selected_index, .. }
+        | UiNode::Table { selected_index, .. }
+        | UiNode::Steps { selected_index, .. } => {
+            selected_index.or_else(|| selected_rows(node)?.last().copied())
+        }
+        _ => None,
+    }
+}
+
+pub fn row_count(node: &UiNode) -> usize {
+    match node {
+        UiNode::List { items, .. } => items.len(),
+        UiNode::Table { rows, .. } => rows.len(),
+        UiNode::Steps { items, .. } => items.len(),
+        _ => 0,
+    }
+}
+
+/// The first list or table inside `node` that is right.
+pub fn list_where<'n>(node: &'n UiNode, is_right: &dyn Fn(&UiNode) -> bool) -> Option<&'n str> {
+    match node {
+        UiNode::List { id, .. } | UiNode::Table { id, .. } if is_right(node) => Some(id),
+        _ => node.children().into_iter().find_map(|child| list_where(child, is_right)),
+    }
+}
+
 /// Whether the text in this input is usually replaced and not changed.
 pub fn selects_all(desktop: &Desktop, key: &WidgetKey) -> bool {
     matches!(node(desktop, key), Some(UiNode::Input { select_all: true, .. }))
 }
 
+/// The first such input inside `node`.
+pub fn input_to_replace(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Input { id, select_all: true, .. } => Some(id),
+        _ => node.children().into_iter().find_map(input_to_replace),
+    }
+}
+
 /// The value of an input or a terminal inside `node`, for writing.
 pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String> {
+    if !matches!(node, UiNode::Input { .. } | UiNode::Terminal { .. }) {
+        return children_mut(node).into_iter().find_map(|child| input_value(child, id));
+    }
     match node {
         UiNode::Input { id: found, value, .. } | UiNode::Terminal { id: found, value, .. }
             if found == id =>
         {
             Some(value)
         }
+        _ => None,
+    }
+}
+
+fn children_mut(node: &mut UiNode) -> Vec<&mut UiNode> {
+    match node {
         UiNode::Window { children, .. }
         | UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
@@ -99,14 +153,19 @@ pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String>
         | UiNode::Flow { children }
         | UiNode::Group { children, .. }
         | UiNode::Scroll { children, .. }
-        | UiNode::Tabs { children, .. } => {
-            children.iter_mut().find_map(|child| input_value(child, id))
-        }
-        UiNode::SplitPane { left, right, .. } => {
-            input_value(left, id).or_else(|| input_value(right, id))
-        }
-        _ => None,
+        | UiNode::Tabs { children, .. } => children.iter_mut().collect(),
+        UiNode::SplitPane { left, right, .. } => vec![&mut **left, &mut **right],
+        _ => Vec::new(),
     }
+}
+
+/// A list or table inside `node`, for writing.
+pub fn list_mut<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut UiNode> {
+    if matches!(node, UiNode::List { id: found, .. } | UiNode::Table { id: found, .. } if found == id)
+    {
+        return Some(node);
+    }
+    children_mut(node).into_iter().find_map(|child| list_mut(child, id))
 }
 
 /// The first input whose value and number of rows are right.
@@ -120,7 +179,11 @@ pub fn input_where<'n>(node: &'n UiNode, is_right: &dyn Fn(&str, u16) -> bool) -
 /// The widget that was hit, if it was one.
 pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
     match hit {
-        Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key) => Some(key),
+        Hit::Button(key)
+        | Hit::Icon(key)
+        | Hit::Opener(key)
+        | Hit::Slider(key)
+        | Hit::BesideRows(key) => Some(key),
         Hit::Checkbox { key, .. }
         | Hit::Item { key, .. }
         | Hit::FeedRow { key, .. }

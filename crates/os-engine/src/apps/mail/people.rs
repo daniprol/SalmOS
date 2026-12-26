@@ -111,6 +111,8 @@ impl Finding {
             icons: vec![IconName::Users; self.people.len()],
             notes: self.people.iter().map(|it| it.address.clone()).collect(),
             selected_index: Some(self.chosen),
+            selected: None,
+            drops: Vec::new(),
         })
     }
 }

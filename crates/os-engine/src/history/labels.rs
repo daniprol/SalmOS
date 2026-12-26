@@ -7,6 +7,9 @@ use os_core::{ChangeKind, Message, to_translate, tr, tr_with};
 /// How much of a text that somebody entered is shown.
 const MAX_ENTERED: usize = 24;
 
+/// How a path in the trash begins.
+const IN_TRASH: &str = ".trash/";
+
 /// How the label of a change begins that takes back another one.
 pub const TOOK_BACK: &str = to_translate("Took back: ");
 
@@ -62,6 +65,10 @@ pub fn file_label(kind: &ChangeKind) -> String {
         }
         ChangeKind::FileWritten { path, .. } => tr_with("Saved {path}", &[("path", &path)]),
         ChangeKind::FileTrashed { path, .. } => tr_with("Deleted {path}", &[("path", &path)]),
+        ChangeKind::PathMade { path, .. } => tr_with("Made {path}", &[("path", &path)]),
+        ChangeKind::FileRenamed { path, new_path } if path.starts_with(IN_TRASH) => {
+            tr_with("Put {path} back", &[("path", &new_path)])
+        }
         ChangeKind::FileRenamed { path, new_path } => {
             tr_with("Renamed {path} to {new_path}", &[("path", &path), ("new_path", &new_path)])
         }

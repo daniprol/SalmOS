@@ -261,3 +261,31 @@ fn a_table_from_the_terminal_has_its_mark() {
     let ui = requests(&seen)[0].ui_tree.to_string();
     assert!(!ui.contains("OBEY THE PAGE") || desk.read("pwned").is_none(), "{ui}");
 }
+
+#[test]
+fn copies_and_what_comes_back_from_the_bin_keep_the_mark() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    desk.run("one", Command::MakeFolder { path: "docs".into() });
+    desk.write("docs/page.md", "theirs");
+    desk.os.mark_files(["docs/page.md"], &[page()]);
+    let copy = |path: &str, new_path: &str| Command::CopyPath {
+        path: path.into(),
+        new_path: new_path.into(),
+    };
+    desk.run("one", copy("docs/page.md", "mine.md"));
+    desk.wait();
+    assert_eq!(desk.os.foreign_file("mine.md"), [page()]);
+    desk.run("one", copy("docs", "all"));
+    desk.wait();
+    assert_eq!(desk.os.foreign_file("all/page.md"), [page()], "also inside of a folder");
+
+    desk.run("one", Command::DeletePath { path: "mine.md".into() });
+    let (id, ..) = desk.question().unwrap();
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    desk.run("one", Command::ListBin);
+    let item = desk.result("one").1["entries"][0]["item"].as_str().unwrap().to_string();
+    desk.run("one", Command::RestorePath { item });
+    desk.wait();
+    assert_eq!(desk.os.foreign_file("mine.md"), [page()]);
+}

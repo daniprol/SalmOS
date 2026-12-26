@@ -8,6 +8,7 @@ use os_core::{Desktop, UiNode};
 use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
 use crate::ui::card::covering;
+use crate::ui::context_menu::About;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The permission question on the screen.
@@ -26,13 +27,14 @@ pub struct Dropped {
 }
 
 impl Controller {
-    /// Adapts to the latest desktop and returns it the way this person sees it: with the text
-    /// that they typed but that is not in the desktop yet.
+    /// Adapts to the latest desktop and returns it the way this person sees it: with
+    /// what they typed, selected or moved but that is not in the desktop yet.
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
         self.follow_question(desktop, now_ms);
         self.follow_conversation(desktop, now_ms);
         self.follow_choice(desktop);
         self.follow_card(desktop, now_ms);
+        self.follow_new_input(desktop);
         self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_feeds(desktop);
@@ -41,7 +43,11 @@ impl Controller {
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
         self.follow_tip(now_ms);
-        self.with_typed_text(desktop, now_ms)
+        let desktop = self.with_typed_text(desktop, now_ms);
+        let desktop = self.with_chosen_rows(desktop, now_ms);
+        let desktop = self.with_moved_icon(desktop, now_ms);
+        self.follow_carried(&desktop);
+        desktop
     }
 
     /// A question that covers the desktop interrupts everything. Afterwards the keyboard goes back to where it was.
@@ -61,7 +67,7 @@ impl Controller {
         self.question = Some(Question { id: id.into(), since_ms: now_ms, focus_before });
         self.view.focus = None;
         self.view.pressed = None;
-        self.view.dragging = None;
+        (self.view.dragging, self.view.carried) = (None, None);
         self.press = None;
         (self.view.switcher, self.view.recording) = (None, None);
         self.view.shows_shortcuts = false;
@@ -91,6 +97,24 @@ impl Controller {
         self.view.focus = input.map(|input| WidgetKey::new(id, input));
         self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
         if self.view.focus.as_ref().is_some_and(|key| find::selects_all(desktop, key)) {
+            self.offer_all();
+        }
+    }
+
+    /// An input for a new name, which appears in the window in front, gets the keyboard. Not while the
+    /// person writes somewhere else.
+    fn follow_new_input(&mut self, desktop: &Desktop) {
+        let front = find::front_window(desktop);
+        let input = front.and_then(find::input_to_replace).map(String::from);
+        let is_new = input.is_some() && input != self.offered && self.front == desktop.focused;
+        self.offered = input.clone();
+        let is_free = self.question.is_none() && !self.view.is_asking();
+        if is_new
+            && is_free
+            && self.focused_field(desktop).is_none()
+            && let (Some(window), Some(input)) = (&desktop.focused, input)
+        {
+            self.view.focus = Some(WidgetKey::new(window, input));
             self.offer_all();
         }
     }
@@ -125,6 +149,7 @@ impl Controller {
         view.feeds.retain(|key, _| is_open(&key.window));
         self.seen_feeds.retain(|key, _| view.feeds.contains_key(key));
         view.dragging.take_if(|(window, _)| !is_open(window));
+        view.context.take_if(|menu| !is_there(&menu.about, desktop, view.agent_box.open));
     }
 
     /// The window stays where it was let go until the desktop moves it there.
@@ -136,6 +161,22 @@ impl Controller {
         if !is_waiting {
             self.dropped = None;
             self.view.dragging = None;
+        }
+    }
+}
+
+/// Whether there is still something that a menu can be about.
+fn is_there(about: &About, desktop: &Desktop, has_box: bool) -> bool {
+    match about {
+        About::Widget(key) | About::Place(key) if key.window == DESKTOP => has_box,
+        About::Widget(key) => find::node(desktop, key).is_some(),
+        About::Place(key) => {
+            let has_window = key.window.is_empty() || find::window(desktop, &key.window).is_some();
+            has_window && (key.widget.is_empty() || find::node(desktop, key).is_some())
+        }
+        About::Window { id, .. } => {
+            let button = WidgetKey::new("", format!("window:{id}"));
+            find::window(desktop, id).is_some() || find::node(desktop, &button).is_some()
         }
     }
 }

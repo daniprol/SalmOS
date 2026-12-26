@@ -113,6 +113,8 @@ impl Runtime {
             settings: Settings::default(),
             computer_language: spoken(),
             copied: None,
+            copied_files: Default::default(),
+            copying: 0,
             to_copy: None,
             schedule: Schedule::default(),
             marks: Marks::default(),

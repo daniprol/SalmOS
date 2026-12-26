@@ -156,3 +156,88 @@ fn a_link_is_never_the_trash() {
     assert!(workspace.delete("a.txt").is_err());
     assert_eq!(fs::read_dir(folder.path().join("other")).unwrap().count(), 0);
 }
+
+#[test]
+fn a_copy_never_leaves_the_workspace_or_goes_into_itself() {
+    let (folder, workspace) = workspace();
+    fs::write(folder.path().join("secret.txt"), "secret").unwrap();
+    workspace.write("docs/a.txt", "a").unwrap();
+    link_folder(folder.path(), workspace.root().join("up")).unwrap();
+    link_folder(workspace.root().join("docs"), workspace.root().join("again")).unwrap();
+    let copy = |path: &str, new_path: &str| {
+        let command = Command::CopyPath { path: path.into(), new_path: new_path.into() };
+        workspace.check(&command)?;
+        workspace.copy(path, new_path)
+    };
+    for (path, new_path) in [
+        ("up/secret.txt", "mine.txt"),
+        ("../secret.txt", "mine.txt"),
+        ("docs/a.txt", "up/a.txt"),
+        ("docs/a.txt", "../a.txt"),
+        ("docs/a.txt", ".trash/a.txt"),
+        (".", "all"),
+        ("docs", "docs/docs"),
+        ("docs", "docs/x/docs"),
+        ("docs", "again/docs"),
+        ("nothing", "x"),
+    ] {
+        assert!(copy(path, new_path).is_err(), "{path} to {new_path}");
+    }
+    assert!(!workspace.exists("mine.txt") && !workspace.exists("docs/docs"));
+
+    let (path, _) = copy("docs", "docs").unwrap();
+    let mut kept = None;
+    assert_eq!(path, "docs (2)");
+    assert_eq!(workspace.read("docs (2)/a.txt").unwrap(), "a");
+    workspace.write("docs (2)/new.txt", "new").unwrap();
+    workspace.unmake(&path, &mut kept, true).unwrap();
+    assert!(!workspace.exists("docs (2)"));
+    workspace.unmake(&path, &mut kept, false).unwrap();
+    assert_eq!(workspace.read("docs (2)/new.txt").unwrap(), "new", "later work comes back too");
+}
+
+#[test]
+fn a_long_name_is_whole_again_after_the_bin() {
+    let (_folder, workspace) = workspace();
+    let name = format!("{}.txt", "é".repeat(120));
+    fs::write(workspace.root().join(&name), "x").unwrap();
+    workspace.delete(&name).unwrap();
+    let entry = workspace.list_bin().unwrap()["entries"][0].clone();
+    assert_eq!(entry["name"], *name);
+    assert_eq!(workspace.restore(entry["item"].as_str().unwrap()).unwrap().0, name);
+}
+
+#[test]
+fn the_bin_shows_only_what_was_deleted() {
+    let (_folder, workspace) = workspace();
+    for path in ["a.txt", "docs/a.txt"] {
+        workspace.write(path, path).unwrap();
+        workspace.delete(path).unwrap();
+    }
+    fs::write(workspace.trash.join("undone-9-b.txt"), "").unwrap();
+    let listed = workspace.list_bin().unwrap();
+    let mut entries = listed["entries"].as_array().unwrap().clone();
+    entries.sort_by_key(|entry| entry["path"].to_string());
+    let paths: Vec<_> = entries.iter().map(|entry| (&entry["name"], &entry["path"])).collect();
+    assert_eq!(
+        paths,
+        [(&json!("a.txt"), &json!("a.txt")), (&json!("a.txt"), &json!("docs/a.txt"))]
+    );
+    assert_eq!(entries[0]["deleted"].as_str().unwrap().len(), "2026-12-25 19:30".len());
+
+    // Somebody has the name now.
+    workspace.write("a.txt", "new").unwrap();
+    let item = entries[0]["item"].as_str().unwrap();
+    assert_eq!(workspace.restore(item).unwrap().0, "a (2).txt");
+    assert_eq!(
+        workspace.read("a.txt").unwrap() + &workspace.read("a (2).txt").unwrap(),
+        "newa.txt"
+    );
+    for wrong in ["undone-9-b.txt", "../a.txt", "", ".", "from-1", "deleted-1-../../a.txt"] {
+        assert!(workspace.restore(wrong).is_err(), "{wrong}");
+        assert!(workspace.empty_bin(&[wrong.to_string()]).is_err(), "{wrong}");
+    }
+    assert!(workspace.restore(item).is_err());
+    assert!(workspace.empty_bin(&[item.to_string()]).is_ok(), "it is gone, as wanted");
+    assert!(workspace.exists("a.txt"));
+}

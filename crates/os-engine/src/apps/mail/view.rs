@@ -241,6 +241,8 @@ fn view_keys() -> UiNode {
         rows: super::keys::KEYS.into_iter().map(line).collect(),
         icons: Vec::new(),
         selected_index: None,
+        selected: None,
+        drops: Vec::new(),
     };
     let title = text(tr("Keys in the list of letters"), TextStyle::Heading);
     column(vec![

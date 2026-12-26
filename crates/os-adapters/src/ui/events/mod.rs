@@ -12,6 +12,7 @@
 //! - [`mouse`]: clicks and drags.
 //! - [`windows`]: moving and resizing windows.
 //! - [`key`]: the keys and their names.
+//! - [`context`]: the menu after a right click.
 //! - [`keys`]: where a key goes, menus and the permission question.
 //! - [`shortcuts`]: what each shortcut does.
 //! - [`switching`]: the window switcher.
@@ -21,6 +22,9 @@
 //! - [`tips`]: the label of a button that the mouse rests on.
 //! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
+//! - [`selecting`]: several rows of a list.
+//! - [`carrying`]: dragging rows and icons.
+//! - [`item_keys`]: the keys of a menu that is closed.
 //! - [`feed`]: the mouse and the keys on a feed, such as a mailbox.
 //! - [`staying`]: a feed that changes while the person reads it.
 //! - [`sliding`]: the mouse and the keys on a slider.
@@ -38,13 +42,16 @@
 
 mod answering;
 mod asking;
+mod carrying;
 mod chat_log;
 mod choosing;
+mod context;
 mod feed;
-mod find;
+pub(in crate::ui) mod find;
 mod finding;
 mod focus;
 mod follow;
+mod item_keys;
 mod key;
 mod keys;
 mod mouse;
@@ -54,6 +61,7 @@ mod program;
 mod recording;
 mod scrolling;
 mod secret;
+mod selecting;
 mod shortcuts;
 mod sliding;
 mod staying;
@@ -76,11 +84,13 @@ use serde_json::Value;
 use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use answering::ShownCard;
+use carrying::MovedIcon;
 use finding::Finder;
 use follow::{Dropped, Question};
 pub use key::{Key, Mods, press};
 use mouse::{Click, Press};
 use news::Conversation;
+use selecting::Chosen;
 use sliding::Slid;
 use staying::{SeenFeed, SeenInput};
 use tips::Rest;
@@ -108,6 +118,11 @@ pub enum Input {
         x: i32,
         y: i32,
     },
+    /// The right button went down, or another way to ask for a menu.
+    RightClick {
+        x: i32,
+        y: i32,
+    },
     /// The mouse left the screen.
     MouseLeave,
     /// The wheel turned while the mouse stayed where it was. Positive is down.
@@ -126,6 +141,13 @@ pub enum Input {
     News,
 }
 
+impl Input {
+    /// For whoever chose Paste in a menu: see [`Controller::takes_paste`].
+    pub fn paste() -> Input {
+        Input::Key { key: Key::Char('v'), mods: Mods { ctrl: true, ..Mods::default() } }
+    }
+}
+
 /// One person at one screen.
 #[derive(Default)]
 pub struct Controller {
@@ -139,6 +161,8 @@ pub struct Controller {
     /// Where a slider was let go, until the desktop has the new value.
     slid: Option<Slid>,
     typed: Option<Typed>,
+    chosen: Option<Chosen>,
+    moved_icon: Option<MovedIcon>,
     /// The input for a key that has the focus, and what was typed there.
     secret: Option<(WidgetKey, String)>,
     /// All of the text with the focus is selected, and the person didn't do that. So the next click
@@ -160,10 +184,14 @@ pub struct Controller {
     /// Shared by all inputs of this screen. A window keeps it the same as the clipboard of the
     /// computer.
     pub clipboard: String,
+    /// The person chose Paste in a menu. See [`Controller::takes_paste`].
+    wants_paste: bool,
     /// The column that the up and down keys try to stay in.
     column_x: Option<i32>,
     /// The front window when we last looked.
     front: Option<String>,
+    /// The input there whose text is usually replaced, if it has one.
+    offered: Option<String>,
     /// The question that covers the desktop.
     question: Option<Question>,
     /// The question in the agent box, while it shows.
@@ -225,6 +253,7 @@ impl Controller {
             }
             Input::MouseDown { x, y, mods } => self.mouse_down(x, y, mods, scene),
             Input::MouseUp { x, y } => self.mouse_up(x, y, scene),
+            Input::RightClick { x, y } => self.right_click(x, y, scene),
             Input::MouseLeave => {
                 self.view.hovered = None;
                 self.rest = None;
@@ -243,6 +272,12 @@ impl Controller {
         messages
     }
 
+    /// True once after the person chose Paste in a menu. Then the clipboard has to be brought up to date,
+    /// and [`Input::paste`] handled.
+    pub fn takes_paste(&mut self) -> bool {
+        std::mem::take(&mut self.wants_paste)
+    }
+
     /// Where the mouse was last seen.
     pub fn mouse(&self) -> (i32, i32) {
         self.mouse
@@ -254,6 +289,8 @@ impl Controller {
         self.typed.is_some()
             || self.dropped.is_some()
             || self.slid.is_some()
+            || self.is_choosing()
+            || self.moved_icon.is_some()
             || self.tip_due_ms().is_some()
             || self.talk.is_moving()
     }
@@ -266,6 +303,7 @@ impl Controller {
     fn close_popup(&mut self) {
         self.view.open = None;
         self.view.popup_item = None;
+        self.view.context = None;
     }
 }
 

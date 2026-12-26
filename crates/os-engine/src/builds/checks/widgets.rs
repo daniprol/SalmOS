@@ -29,6 +29,13 @@ impl Action {
             Interaction::Slide(value) => format!("Moving `{id}` to {value}"),
             Interaction::Pick(index) => format!("Choosing item {} of `{id}`", index + 1),
             Interaction::Open(index) => format!("Double-clicking item {} of `{id}`", index + 1),
+            Interaction::Choose { index: Some(index), .. } => {
+                format!("Choosing item {} of `{id}`", index + 1)
+            }
+            Interaction::Choose { index: None, .. } => format!("Choosing nothing in `{id}`"),
+            Interaction::Drop { index, from } => {
+                format!("Dropping what is chosen in `{from}` on item {} of `{id}`", index + 1)
+            }
             Interaction::Mark(index) => format!("Marking item {} of `{id}`", index + 1),
             Interaction::Accept(index) => {
                 format!("Accepting the hint in item {} of `{id}`", index + 1)
@@ -48,6 +55,11 @@ pub fn actions(view: &UiNode) -> Vec<Action> {
         let id = node.id().unwrap_or_default();
         let all = interactions(node).into_iter();
         found.extend(all.map(|interaction| Action { id: id.into(), interaction }));
+    }
+    for item in view.menu_items().filter(|item| !item.disabled && !item.id.is_empty()) {
+        if found.iter().all(|action| action.id != item.id) {
+            found.push(Action { id: item.id.clone(), interaction: Interaction::Click });
+        }
     }
     found
 }

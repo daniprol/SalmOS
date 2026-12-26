@@ -14,6 +14,7 @@ mod commands;
 mod film;
 mod hands;
 mod input;
+mod widgets;
 
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;

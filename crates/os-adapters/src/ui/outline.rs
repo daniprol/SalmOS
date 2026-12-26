@@ -8,8 +8,9 @@ use std::fmt::Write;
 pub use feed::with_visible_rows;
 use feed::write_feed;
 use os_core::ui::{ChatLine, StepItem};
-use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, MenuItem, TextStyle, UiNode, WidgetMenu};
 
+use super::events::find::{keyboard_row, selected_rows};
 use super::icons::icon_name;
 use super::layout::feed::feed_total;
 
@@ -28,6 +29,8 @@ pub fn outline(desktop: &Desktop) -> String {
         out.push_str("icons\n");
         desktop.icons.iter().for_each(|icon| write_node(&mut out, icon, 1, desktop));
     }
+    let of_desktop = desktop.menus.iter().filter(|menu| menu.of.is_empty());
+    of_desktop.for_each(|menu| write_menu(&mut out, "", menu));
     desktop.windows.iter().for_each(|window| write_node(&mut out, window, 0, desktop));
     out
 }
@@ -41,23 +44,23 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
     // Writing to a String can't fail.
     let _ = writeln!(out, "{indent}{line}");
     match node {
-        UiNode::List { items, notes, selected_index, .. } => {
+        UiNode::List { items, notes, .. } => {
             let rows = items.iter().enumerate().map(|(index, item)| match notes.get(index) {
                 Some(note) if !note.is_empty() => one_line(&format!("{item} ({note})")),
                 _ => one_line(item),
             });
-            write_rows(out, &indent, *selected_index, rows);
+            write_rows(out, &indent, &chosen_rows(node), rows);
         }
-        UiNode::Steps { items, selected_index, .. } => {
-            write_rows(out, &indent, *selected_index, items.iter().map(step));
+        UiNode::Steps { items, .. } => {
+            write_rows(out, &indent, &chosen_rows(node), items.iter().map(step));
         }
         UiNode::Feed { rows, first, selected_index, .. } => {
             write_feed(out, &indent, *first, rows, *selected_index);
         }
-        UiNode::Table { headers, rows, selected_index, .. } => {
+        UiNode::Table { headers, rows, .. } => {
             let _ = writeln!(out, "{indent}    {}", one_line(&headers.join(" | ")));
             let rows = rows.iter().map(|row| one_line(&row.join(" | ")));
-            write_rows(out, &indent, *selected_index, rows);
+            write_rows(out, &indent, &chosen_rows(node), rows);
         }
         UiNode::ChatLog { lines, .. } => {
             let earlier = lines.len().saturating_sub(MAX_ROWS);
@@ -81,18 +84,53 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
     if !matches!(node, UiNode::Flow { .. }) {
         node.children().into_iter().for_each(|child| write_node(out, child, depth + 1, desktop));
     }
+    if let UiNode::Window { menus, .. } = node {
+        menus.iter().for_each(|menu| write_menu(out, "  ", menu));
+    }
 }
 
-/// One line per row, with the index that picks it. `>` marks the selected one.
+/// What a right click offers, in one line: `right_click #files [open "Open" | bin "Bin" disabled]`.
+fn write_menu(out: &mut String, indent: &str, menu: &WidgetMenu) {
+    let item = |item: &MenuItem| {
+        let disabled = if item.disabled { " disabled" } else { "" };
+        format!("{} {}{disabled}", item.id, quote(&item.label))
+    };
+    let items: Vec<_> = menu.items.iter().filter(|item| !item.is_line()).map(item).collect();
+    let of = if menu.of.is_empty() { String::new() } else { format!("#{} ", menu.of) };
+    let _ = writeln!(out, "{indent}right_click {of}[{}]", items.join(" | "));
+}
+
+/// The ids alone, because there are many icons, and all have much the same menu.
+fn icon_menu(id: &str, desktop: &Desktop) -> String {
+    let menu = desktop.menus.iter().find(|menu| menu.of == id);
+    let items = menu.into_iter().flat_map(|menu| &menu.items);
+    let ids: Vec<_> =
+        items.filter(|item| !item.is_line() && !item.disabled).map(|item| &*item.id).collect();
+    if ids.is_empty() { String::new() } else { format!(" [{}]", ids.join(" | ")) }
+}
+
+/// Such as `, 2 selected`, where a person can select several rows.
+fn selected_count(selected: Option<&Vec<usize>>) -> String {
+    selected.map_or(String::new(), |rows| format!(", {} selected", rows.len()))
+}
+
+fn chosen_rows(node: &UiNode) -> Vec<usize> {
+    match selected_rows(node) {
+        Some(rows) => rows.to_vec(),
+        None => keyboard_row(node).into_iter().collect(),
+    }
+}
+
+/// One line per row, with the index that picks it. `>` marks the selected ones.
 fn write_rows(
     out: &mut String,
     indent: &str,
-    selected: Option<usize>,
+    selected: &[usize],
     rows: impl ExactSizeIterator<Item = String>,
 ) {
     let more = rows.len().saturating_sub(MAX_ROWS);
     for (index, row) in rows.take(MAX_ROWS).enumerate() {
-        let mark = if selected == Some(index) { '>' } else { ' ' };
+        let mark = if selected.contains(&index) { '>' } else { ' ' };
         let _ = writeln!(out, "{indent} {mark}{index} {row}");
     }
     if more > 0 {
@@ -162,7 +200,8 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             _ => format!("text {}", quote(content)),
         },
         UiNode::Icon { id, name, label } => {
-            format!("icon #{id} {} {}", quote(label), icon_name(*name))
+            let menu = icon_menu(id, desktop);
+            format!("icon #{id} {} {}{menu}", quote(label), icon_name(*name))
         }
         UiNode::Progress { value, max } => format!("progress {value}/{max}"),
         UiNode::Chart { values, labels, limit, .. } => {
@@ -211,8 +250,12 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Menu { id, label, items, .. } => {
             format!("menu #{id} {} [{}]", quote(label), one_line(&items.join(" | ")))
         }
-        UiNode::List { id, items, .. } => format!("list #{id} {} items", items.len()),
-        UiNode::Table { id, rows, .. } => format!("table #{id} {} rows", rows.len()),
+        UiNode::List { id, items, selected, .. } => {
+            format!("list #{id} {} items{}", items.len(), selected_count(selected.as_ref()))
+        }
+        UiNode::Table { id, rows, selected, .. } => {
+            format!("table #{id} {} rows{}", rows.len(), selected_count(selected.as_ref()))
+        }
         UiNode::Steps { id, items, .. } => format!("steps #{id} {} items", items.len()),
         UiNode::Feed { id, first, rows, total, .. } => {
             format!("feed #{id} {} rows", feed_total(*first, rows, *total))

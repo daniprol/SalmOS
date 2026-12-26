@@ -143,6 +143,7 @@ fn nasty_desktop() -> Desktop {
     windows.push(window("deep", [0, 0, 300, 100], json!([deep])));
     // JSON has no NaN, but Rust apps do.
     windows.push(UiNode::Window {
+        menus: Vec::new(),
         id: "nan".into(),
         title: "NaN ".repeat(50),
         x: 5,

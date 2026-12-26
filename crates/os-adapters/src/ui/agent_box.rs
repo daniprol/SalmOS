@@ -201,9 +201,11 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         Some(title) => chip(WINDOW, title, icon_of(desktop, window)),
         None => UiNode::button(WINDOW, tr("Whole desktop"), ButtonKind::Plain),
     });
-    let pointed = view.pointed.as_ref().zip(window);
-    let pointed = pointed.filter(|(key, window)| window.id() == Some(&key.window));
-    if let Some(widget) = pointed.and_then(|(key, window)| window.find(&key.widget)) {
+    let pointed = view.pointed.as_ref().and_then(|key| match window {
+        Some(window) => window.find(&key.widget).filter(|_| window.id() == Some(&key.window)),
+        None => desktop.icons.iter().find(|it| key.is("", it.id().unwrap_or_default())),
+    });
+    if let Some(widget) = pointed {
         content.chips.push(chip(WIDGET, &name_of(widget), None));
     }
     let choosing = view.agent_box.choosing.as_ref();

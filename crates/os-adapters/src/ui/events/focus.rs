@@ -5,6 +5,7 @@ use os_core::{ButtonKind, Interaction, Message, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
+use super::selecting::list_of_several;
 use super::{Controller, Key, Scene, find, message, os_message};
 use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::layout::{CARD_DETAIL, Parts, Placed};
@@ -93,7 +94,8 @@ impl Controller {
         Some(message(scene.desktop, key, interaction))
     }
 
-    pub(super) fn widget_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
+    /// `extends` selects all rows up to where the key leads.
+    pub(super) fn widget_key(&mut self, key: Key, extends: bool, scene: Scene) -> Option<Message> {
         if self.is_in_box() {
             let focus = self.view.focus.clone().filter(|_| key == Key::Enter)?;
             return self.activate(&focus, scene);
@@ -107,19 +109,20 @@ impl Controller {
             if key == Key::Enter {
                 return self.press_main_button(scene);
             }
+            let list = find::front_window(scene.desktop).and_then(list_of_several);
+            if let Some(list) = list
+                && let Some(node) = find::node(scene.desktop, &list)
+            {
+                self.view.focus = Some(list.clone());
+                return self.row_key(key, extends, &list, node, scene);
+            }
             self.scroll_window(key, scene);
             return None;
         };
         let pick = |index| Some(message(scene.desktop, &focus, Interaction::Pick(index)));
         match node {
-            UiNode::List { items, selected_index, .. } => {
-                self.row_key(key, &focus, items.len(), *selected_index, scene)
-            }
-            UiNode::Steps { items, selected_index, .. } => {
-                self.row_key(key, &focus, items.len(), *selected_index, scene)
-            }
-            UiNode::Table { rows, selected_index, .. } => {
-                self.row_key(key, &focus, rows.len(), *selected_index, scene)
+            UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
+                self.row_key(key, extends, &focus, node, scene)
             }
             UiNode::Radio { options: choices, selected_index, .. }
             | UiNode::Tabs { labels: choices, selected_index, .. } => {
@@ -151,12 +154,13 @@ impl Controller {
     fn row_key(
         &mut self,
         key: Key,
+        extends: bool,
         list: &WidgetKey,
-        count: usize,
-        selected: Option<usize>,
+        node: &UiNode,
         scene: Scene,
     ) -> Option<Message> {
-        let last = count.checked_sub(1)?;
+        let last = find::row_count(node).checked_sub(1)?;
+        let selected = find::keyboard_row(node);
         let part = match &find::placed(scene.layout, list)?.parts {
             Parts::Rows(part) => part,
             _ => return None,
@@ -182,15 +186,25 @@ impl Controller {
             let offset = area.offset.min(top).max(top + row_h - page * row_h);
             self.scroll_to(list.clone(), offset, scene);
         }
-        Some(message(scene.desktop, list, Interaction::Pick(index)))
+        self.go_to_row(list, index, extends, scene)
     }
 
     fn move_between_icons(&mut self, key: Key, focus: &WidgetKey, scene: Scene) {
         let icons = &scene.desktop.icons;
         let at = icons.iter().position(|icon| icon.id() == Some(&focus.widget)).unwrap_or(0);
+        // The icons of the first column. With only one column, Left and Right go on in it.
+        let slots = &scene.layout.icon_slots;
+        let in_column = slots.iter().take_while(|slot| slot.x == slots[0].x).count();
+        let across = if in_column < icons.len() { in_column.max(1) } else { 1 };
         let next = match key {
-            Key::Up | Key::Left => at.saturating_sub(1),
-            Key::Down | Key::Right => at + 1,
+            Key::Up => at.saturating_sub(1),
+            Key::Down => at + 1,
+            Key::Left => at.checked_sub(across).unwrap_or(at),
+            // The last column can be shorter.
+            Key::Right if at / across < (icons.len() - 1) / across => {
+                (at + across).min(icons.len() - 1)
+            }
+            Key::Right => at + usize::from(across == 1),
             _ => at,
         };
         if let Some(id) = icons.get(next).and_then(UiNode::id) {

@@ -1,14 +1,25 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
 use os_core::{
-    ButtonKind, Command, IconName, Picture, PictureFit, SystemInfo, TextAlign, TextStyle, UiNode,
-    tr, tr_with,
+    ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
+    UiNode, WidgetMenu, tr, tr_with,
 };
 use serde_json::Value;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
     let (id, title) = (String::new(), title.into());
-    UiNode::Window { id, title, x: 0, y: 0, w, h, modal: false, flush: false, children }
+    UiNode::Window {
+        id,
+        title,
+        x: 0,
+        y: 0,
+        w,
+        h,
+        modal: false,
+        flush: false,
+        menus: Vec::new(),
+        children,
+    }
 }
 
 /// A window from edge to edge, without space around its content.
@@ -18,6 +29,14 @@ pub fn page(title: &str, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
         *flush = true;
     }
     page
+}
+
+/// What a right click in the window offers.
+pub fn with_menus(mut window: UiNode, items: Vec<WidgetMenu>) -> UiNode {
+    if let UiNode::Window { menus, .. } = &mut window {
+        *menus = items;
+    }
+    window
 }
 
 pub fn row(children: Vec<UiNode>) -> UiNode {
@@ -49,7 +68,41 @@ pub fn icon_list(
     selected_index: Option<usize>,
 ) -> UiNode {
     let (icons, items) = rows.into_iter().unzip();
-    UiNode::List { id: id.into(), items, icons, notes: Vec::new(), selected_index }
+    UiNode::List {
+        selected: None,
+        drops: Vec::new(),
+        id: id.into(),
+        items,
+        icons,
+        notes: Vec::new(),
+        selected_index,
+    }
+}
+
+/// Keeps the selected rows as long as they are there. When all of them are gone, the next one is selected, so
+/// that the keyboard can go on from there.
+pub fn kept_or_next<'a>(
+    old: impl Iterator<Item = &'a str>,
+    selected: &[String],
+    is_there: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let old: Vec<&str> = old.collect();
+    let is_selected = |name: &&str| selected.iter().any(|it| it == name);
+    let kept = selected.iter().filter(|name| is_there(name));
+    let kept: Vec<String> = kept.cloned().collect();
+    let last = old.iter().rposition(is_selected);
+    let Some(last) = last.filter(|_| kept.is_empty()) else { return kept };
+    let mut near = old[last..].iter().chain(old[..last].iter().rev());
+    near.find(|name| is_there(name)).map(|name| name.to_string()).into_iter().collect()
+}
+
+/// The rows that are selected after a click on a list or table where a person can select several. Agents
+/// and tests may say only which row they click.
+pub fn chosen_rows(msg: &Message) -> Vec<usize> {
+    let rows = msg.payload["selected"]
+        .as_array()
+        .map(|rows| rows.iter().filter_map(|row| usize::try_from(row.as_u64()?).ok()).collect());
+    rows.unwrap_or_else(|| msg.index("index").into_iter().collect())
 }
 
 pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {
@@ -100,6 +153,8 @@ pub fn table(
     selected: Option<usize>,
 ) -> UiNode {
     UiNode::Table {
+        selected: None,
+        drops: Vec::new(),
         id: id.into(),
         headers: headers.iter().map(|header| header.to_string()).collect(),
         rows,

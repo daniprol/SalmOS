@@ -16,11 +16,13 @@ const OPENED: &str = "opened_private";
 
 impl Workspace {
     pub fn reach(&self, command: &Command) -> Reach {
+        let place;
         let paths: [&str; 2] = match command {
             Command::RunShell { command, .. } => {
                 return Reach {
                     is_private: names_private(command),
                     is_hidden: false,
+                    is_folder: false,
                     only_reads: only_reads(command, cfg!(unix), |path| self.place(path)),
                 };
             }
@@ -29,9 +31,16 @@ impl Workspace {
             | Command::FindFiles { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
+            | Command::MakeFolder { path }
             | Command::DeletePath { path }
             | Command::Mail { action: MailAction::AttachFile { path, .. } } => [path, ""],
-            Command::RenamePath { path, new_path } => [path, new_path],
+            Command::RenamePath { path, new_path } | Command::CopyPath { path, new_path } => {
+                [path, new_path]
+            }
+            Command::RestorePath { item } => {
+                place = self.place_of(item);
+                [&place, ""]
+            }
             _ => return Reach::default(),
         };
         let real = paths.map(|path| self.real(path).unwrap_or_default());
@@ -40,6 +49,7 @@ impl Workspace {
             is_private: all.clone().any(is_private),
             is_hidden: all.any(is_hidden),
             only_reads: false,
+            is_folder: matches!(command, Command::CopyPath { .. }) && self.folder(paths[0]).is_ok(),
         }
     }
 

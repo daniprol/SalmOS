@@ -100,3 +100,21 @@ fn it_shows_the_end_until_the_person_scrolls_up() {
     person.presses(Key::PageDown);
     assert_eq!(end(&mut person), 0);
 }
+
+#[test]
+fn the_menu_copies_what_was_said_and_pastes_into_the_line() {
+    let mut person = talk(1, "");
+    let at = person.letter("see");
+    person.right_clicks_at(at);
+    assert_eq!(person.menu()[..3], ["(Copy)", "Paste", "Select everything"]);
+    person.chooses("Select everything");
+    person.right_clicks_at(at);
+    person.chooses("Copy");
+    let said = "14:02 <ana> see a.example/b ok\n14:03 <bea> yes";
+    assert_eq!(person.controller.clipboard, said);
+    person.controller.clipboard = "hi".into();
+    person.right_clicks_at(at);
+    person.chooses("Paste");
+    assert!(person.controller.takes_paste());
+    assert_sent(&person.does(Input::paste()), &[r#"chat say {"value":"hi"}"#]);
+}

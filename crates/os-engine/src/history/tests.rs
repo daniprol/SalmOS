@@ -175,3 +175,38 @@ fn a_long_history_forgets_whole_steps_at_its_start() {
     assert_eq!((history.after(3), history.after(51)), (0, 2));
     assert_eq!(history.after(9999), history.position());
 }
+
+#[test]
+fn a_change_that_took_long_belongs_to_its_step() {
+    let mut recorder = Recorder::new();
+    let mut steps = Vec::new();
+    for (at, name) in [(1, "one"), (2, "two"), (3, "three")] {
+        steps.push(recorder.record(&message(Actor::Human, name, "add"), at, false, 1));
+    }
+    let taken_back = |ago: usize| {
+        let change = recorder.history.changes[0].kind.clone();
+        ChangeKind::Reverted { change: Box::new(change), ago }
+    };
+    let (near, far) = (taken_back(1), taken_back(3));
+    let Recorder { store, history } = &mut recorder;
+    let like = |history: &History, seq: u64, kind: ChangeKind| Change {
+        seq,
+        kind,
+        label: format!("late {seq}"),
+        ..history.changes[0].clone()
+    };
+    // One takes back the third, the other one the second.
+    history.push(store, like(history, 4, near)).unwrap();
+    history.push(store, like(history, 5, far)).unwrap();
+    let file = ChangeKind::PathMade { path: "docs".into(), kept: None };
+    history.insert(store, like(history, 2, file)).unwrap();
+    assert_eq!(history.position(), 6);
+    let seqs: Vec<u64> = history.changes.iter().map(|change| change.seq).collect();
+    assert_eq!(seqs, [1, 2, 2, 3, 4, 5]);
+    let ago = |index: usize| match history.changes[index].kind {
+        ChangeKind::Reverted { ago, .. } => ago,
+        _ => 0,
+    };
+    assert_eq!((ago(4), ago(5)), (1, 4));
+    assert_eq!(store.changes().unwrap(), history.changes);
+}

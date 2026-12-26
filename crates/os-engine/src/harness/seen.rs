@@ -232,7 +232,9 @@ impl Runtime {
             {
                 moved(!after)
             }
-            ChangeKind::FileRenamed { new_path, .. } if is_in(file, &self.place(new_path)) => {
+            ChangeKind::FileRenamed { new_path: path, .. } | ChangeKind::PathMade { path, .. }
+                if is_in(file, &self.place(path)) =>
+            {
                 moved(after)
             }
             ChangeKind::FilesChanged { files, .. } => {

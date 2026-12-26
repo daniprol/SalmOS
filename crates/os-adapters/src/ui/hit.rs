@@ -6,6 +6,7 @@ use os_look::widgets::Act;
 
 use super::agent_box::ANSWER;
 use super::draw::picture_place;
+use super::events::find::selected_rows;
 use super::layout::{
     ALLOW, ALWAYS, DENY, FeedSpot, Parts, Placed, ScreenLayout, ScrollArea, WindowPart,
 };
@@ -48,6 +49,8 @@ pub enum Hit {
         key: WidgetKey,
         index: usize,
     },
+    /// Below or above the rows of a list or table in which several can be selected.
+    BesideRows(WidgetKey),
     /// A row of a feed.
     FeedRow {
         key: WidgetKey,
@@ -110,7 +113,7 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
     {
         let item = popup.items.iter().position(|item| item.rect.contains(x, y));
         return Some(match item {
-            Some(index) if !popup.items[index].is_divider() => {
+            Some(index) if popup.items[index].can_choose() => {
                 Hit::PopupItem { owner: popup.owner.clone(), index }
             }
             _ => Hit::Blocked,
@@ -159,6 +162,7 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(
             Hit::Checkbox { key, .. }
             | Hit::Item { key, .. }
+            | Hit::BesideRows(key)
             | Hit::FeedRow { key, .. }
             | Hit::Input { key, .. }
             | Hit::Terminal { key, .. }
@@ -324,8 +328,10 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
             Some(Hit::ChatLog { key: key(placed), at: part.position_at(x, y) })
         }
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
-            part.rows.iter().find(|(_, row)| row.contains(x, y)).map(|(index, _)| item(*index))
+            let row = part.rows.iter().find(|(_, row)| row.contains(x, y));
+            row.map(|(index, _)| item(*index)).or_else(|| beside_rows(placed))
         }
+        (_, Parts::Rows(part)) if !part.header.contains(x, y) => beside_rows(placed),
         (_, Parts::Feed(part)) => {
             part.at(x, y).map(|(index, spot)| Hit::FeedRow { key: key(placed), index, spot })
         }
@@ -334,6 +340,10 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         _ => None,
     }
+}
+
+fn beside_rows(placed: &Placed) -> Option<Hit> {
+    selected_rows(&placed.node).map(|_| Hit::BesideRows(key(placed)))
 }
 
 fn bar_part(area: &ScrollArea, y: i32) -> BarPart {

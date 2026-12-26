@@ -172,6 +172,8 @@ fn details(
         vec![name_of(system, id).1, used.calls.to_string(), tokens, money(used)]
     };
     let windows = UiNode::Table {
+        selected: None,
+        drops: Vec::new(),
         id: "window".into(),
         headers: [tr("Window"), tr("Questions"), tr("Tokens"), tr("Spent")]
             .map(String::from)
@@ -187,6 +189,8 @@ fn details(
     let headers =
         [tr("Model"), tr("Questions"), tr("Half in"), tr("95 % in"), tr("99 % in"), tr("Spent")];
     let models = UiNode::Table {
+        selected: None,
+        drops: Vec::new(),
         id: "model".into(),
         headers: headers.map(String::from).to_vec(),
         rows: period.models.iter().map(model_row).collect(),

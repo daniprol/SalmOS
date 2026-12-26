@@ -346,7 +346,7 @@ fn a_mode_gives_no_capability() {
 
 #[test]
 fn the_persons_own_hands_are_free() {
-    let reach = Reach { is_private: true, is_hidden: true, only_reads: false };
+    let reach = Reach { is_private: true, is_hidden: true, ..Reach::default() };
     for command in [read(), write(), rename(), shell()] {
         let attempt = Attempt { has_foreign: true, reach, ..attempt(&Actor::Human, &command) };
         assert_eq!(check(&attempt), Verdict::Allow, "{command:?}");
@@ -475,4 +475,74 @@ fn nobody_but_the_person_switches_on_a_tool_or_connects_a_service() {
             assert!(!may_send(&actor, msg_type));
         }
     }
+}
+
+#[test]
+fn new_folders_and_copies_replace_nothing_so_they_need_no_question() {
+    let (path, new_path) = (String::from("a.txt"), String::from("b.txt"));
+    let make = Command::MakeFolder { path: path.clone() };
+    let copy = Command::CopyPath { path, new_path };
+    for command in [&make, &copy] {
+        for actor in [Actor::Human, agent(), Actor::Remote("ana".into())] {
+            let usual = attempt(&actor, command);
+            assert_eq!(check(&usual), Verdict::Allow);
+            assert!(matches!(check(&Attempt { capabilities: &[], ..usual }), Verdict::Deny(_)));
+        }
+        let ai = agent();
+        let folder = Reach { is_folder: true, ..Reach::default() };
+        let is_copy = matches!(command, Command::CopyPath { .. });
+        let expected = if is_copy { Verdict::Ask } else { Verdict::Allow };
+        assert_eq!(check(&Attempt { reach: folder, ..attempt(&ai, command) }), expected);
+        let human = Attempt { reach: folder, ..attempt(&Actor::Human, command) };
+        assert_eq!(check(&human), Verdict::Allow);
+        // The copy of a private file has another name, and an agent could read that one.
+        let private = Reach { is_private: true, ..Reach::default() };
+        for mode in [Mode::Ask, Mode::Auto, Mode::Yolo] {
+            assert_eq!(
+                check(&Attempt { reach: private, mode, ..attempt(&ai, command) }),
+                Verdict::Ask
+            );
+            assert_eq!(
+                check(&Attempt { has_foreign: true, mode, ..attempt(&ai, command) }),
+                Verdict::Ask
+            );
+        }
+    }
+}
+
+#[test]
+fn only_the_person_empties_the_bin_and_always_with_a_question() {
+    let empty = Command::EmptyBin { items: vec!["deleted-1-a.txt".into()] };
+    let restore = Command::RestorePath { item: "deleted-1-a.txt".into() };
+    assert_eq!(check(&attempt(&Actor::Human, &empty)), Verdict::Ask);
+    assert_eq!(check(&attempt(&Actor::Human, &restore)), Verdict::Allow);
+    for actor in [Actor::System, agent(), Actor::Remote("ana".into())] {
+        for mode in [Mode::Ask, Mode::Auto, Mode::Yolo] {
+            let verdict = check(&Attempt { mode, ..attempt(&actor, &empty) });
+            assert!(matches!(verdict, Verdict::Deny(_)), "{actor:?}");
+        }
+        assert_eq!(check(&attempt(&actor, &restore)), Verdict::Ask);
+    }
+    let patched =
+        Attempt { code_was_patched: true, is_for_person: false, ..attempt(&Actor::Human, &empty) };
+    assert!(matches!(check(&patched), Verdict::Deny(_)));
+}
+
+#[test]
+fn icons_and_copied_files_belong_to_the_person() {
+    for msg_type in ["os.pin", "os.unpin", "os.reset_icons"] {
+        for actor in [Actor::System, agent(), Actor::Remote("ana".into())] {
+            assert!(!may_send(&actor, msg_type), "{actor:?} {msg_type}");
+        }
+        assert!(may_send(&Actor::Human, msg_type));
+        let command = send(None, msg_type);
+        let human = attempt(&Actor::Human, &command);
+        assert_eq!(check(&human), Verdict::Allow);
+        let patched = Attempt { code_was_patched: true, is_for_person: false, ..human };
+        assert_eq!(check(&patched), Verdict::Ask);
+    }
+    for actor in [Actor::System, agent(), Actor::Agent("w".into()), Actor::Remote("ana".into())] {
+        assert!(!may_send(&actor, "os.copy_files"), "{actor:?}");
+    }
+    assert!(may_send(&Actor::Human, "os.copy_files"));
 }
