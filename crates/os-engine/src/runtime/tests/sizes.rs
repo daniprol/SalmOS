@@ -1,10 +1,10 @@
-//! How large everything is: the person changes it at once, and an agent can only propose it.
+//! How large everything is: the person changes it at once, and nobody else does.
 
-use os_core::{Actor, Display, InMemoryEventStore, OsError, Sizes, ToolCall, UiNode};
+use os_core::{Actor, Display, OsError, Sizes, UiNode};
 use serde_json::{Value, json};
 
-use super::LONG;
-use crate::harness::MockBrain;
+use super::claude;
+use crate::runtime::sizes::SizeChange;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
 fn set(desk: &mut TestDesk, key: &str, value: Value) -> Result<(), OsError> {
@@ -114,58 +114,46 @@ fn windows_stay_on_the_desktop_when_everything_gets_larger() {
     assert_eq!(place(&mut desk), (700, 10, 700, 500));
 }
 
-/// An agent that sends `os.setting`, and the question that comes of it.
-fn proposed(key: &str, value: Value) -> (TestDesk, Option<String>) {
-    let call = ToolCall::SendMessage {
-        window_id: "desktop".into(),
-        msg_type: "os.setting".into(),
-        payload: json!({ "key": key, "value": value }),
-    };
-    let store = Box::new(InMemoryEventStore::default());
-    let brain = MockBrain::new(vec![vec![call]]);
-    let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
-    desk.person("desktop", "os.ask", json!({ "prompt": "I can't read this" }));
-    assert!(desk.os.run_until_idle(LONG));
-    let question = desk.os.desktop().questions.first().map(|question| format!("{question:?}"));
-    (desk, question)
+/// What a question about code in a window says.
+fn in_words(key: &str, value: Value) -> (String, String) {
+    let desk = TestDesk::new();
+    let change = SizeChange::read("os.setting", &json!({ "key": key, "value": value })).unwrap();
+    change.in_words(&desk.os.settings, &desk.os.display)
 }
 
 #[test]
-fn an_agent_proposes_sizes_and_the_person_decides() {
-    let (mut desk, question) = proposed("sizes", json!({ "text": 125, "icons": 110 }));
-    let question = question.unwrap();
-    for words in [
-        "The agent wants to change how large things are",
-        "Text: 125%. Now: 100%",
-        "Small icons: 110%. Now: 100%",
-    ] {
-        assert!(question.contains(words), "{question}");
-    }
-    assert!(!question.contains("Taskbar"), "only what changes: {question}");
-    assert!(desk.os.sizes().is_usual(), "nothing before the answer");
-    let (id, ..) = desk.question().unwrap();
-    desk.person("desktop", "os.permit", json!({ "arg": id }));
-    assert_eq!(desk.os.sizes(), Sizes { text: 125, icons: 110, ..Sizes::default() });
-
-    let (_, question) = proposed("scale", json!(150));
-    assert!(question.unwrap().contains("Scale: 150%. Now: Automatic (100%)"));
+fn a_question_says_what_would_be_how_large() {
+    let (what, detail) = in_words("sizes", json!({ "text": 125, "icons": 110 }));
+    assert_eq!(what, "change how large things are");
+    assert_eq!(detail, "Text: 125%. Now: 100%\nSmall icons: 110%. Now: 100%");
+    let (_, detail) = in_words("scale", json!(150));
+    assert_eq!(detail, "Scale: 150%. Now: Automatic (100%)");
+    assert!(SizeChange::read("os.setting", &json!({ "key": "clipboard" })).is_none());
 }
 
 #[test]
-fn nobody_is_asked_about_sizes_that_cannot_be() {
+fn sizes_that_cannot_be_are_unclear() {
     for (key, value) in [
-        ("scale", Value::Null),
-        ("scale", json!(5000)),
-        ("sizes.text", json!(100)),
-        ("sizes.text", json!(20)),
+        ("scale", json!("large")),
         ("sizes.text", json!("huge")),
         ("sizes.nose", json!(125)),
         ("sizes", json!({ "nose": 125 })),
-        ("sizes", json!({ "text": "huge" })),
         ("sizes/text", json!(125)),
     ] {
-        let (desk, question) = proposed(key, value);
-        assert_eq!(question, None, "{key}");
-        assert!(desk.os.sizes().is_usual() && desk.os.scale().is_none());
+        let change = SizeChange::read("os.setting", &json!({ "key": key, "value": value }));
+        assert_eq!(change, Some(SizeChange::Unclear), "{key}");
     }
+}
+
+#[test]
+fn nobody_else_changes_a_size() {
+    let mut desk = TestDesk::new();
+    for actor in [claude(), Actor::Remote("ana".into()), Actor::System] {
+        for (key, value) in [("sizes.text", 125), ("scale", 150)] {
+            let payload = json!({ "key": key, "value": value });
+            let result = desk.send(actor.clone(), "desktop", "os.setting", payload);
+            assert!(matches!(result, Err(OsError::Denied(_))), "{actor} {key}");
+        }
+    }
+    assert!(desk.os.sizes().is_usual() && desk.os.scale().is_none());
 }

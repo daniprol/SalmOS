@@ -42,11 +42,6 @@ The sizes change one kind of thing, and whatever holds it makes room:
 **Compact**, **Usual** and **Large** change all of them at once. They work in all ten [themes](../themes/gallery.md) and
 in your own ones. Windows that still have their first size grow with the text. Those that you resized stay as they are.
 
-## Ask the agent
-
-Press ++ctrl+k++ and write `I can hardly read this`. The agent can propose a scale and sizes. You see what it wants to
-change, and nothing happens without your yes. It can't change any other setting.
-
 ## On another computer
 
 The scale and the sizes belong to your desktop. Whoever [looks at it from another computer](../sharing.md) sees your

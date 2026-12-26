@@ -1,5 +1,5 @@
-//! How large everything is on the screen. Only the person changes it, and an agent can propose it: then
-//! the person reads in the question what would be how large.
+//! How large everything is on the screen. Only the person changes it. When code of an agent in a window
+//! wants to, the person reads in the question what would be how large.
 
 use os_core::display::{PARTS, SizePart, check_scale};
 use os_core::{Command, Display, Message, OsError, Settings, Sizes, tr, tr_with};
@@ -46,11 +46,6 @@ impl SizeChange {
             }
         };
         Some(change.unwrap_or(SizeChange::Unclear))
-    }
-
-    /// Whether somebody else than the person can ask for it.
-    pub fn can_be_proposed(&self) -> bool {
-        *self != SizeChange::Unclear
     }
 
     /// What it would do, to go after `wants to`, and all about it.

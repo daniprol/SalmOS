@@ -54,10 +54,9 @@ These messages control the desktop itself. Send them to the window they are abou
 | `os.schedule` | `{ "prompt": "Sum up the new notes", "repeat": "daily", "time": "08:00" }` gives you a task for later. `repeat` is `once`, `hourly`, `daily`, `weekdays`, or `weekly` with `"day": "monday"`. With the `id` of a task it changes that one |
 | `os.schedule_switch` | `{ "id": 1, "checked": false }` turns a task off or on |
 | `os.unschedule`, `os.run_scheduled` | `{ "id": 1 }` deletes a task, or starts it now |
-| `os.setting` | `{ "key": "shortcuts.open:notes", "value": "alt+n" }` gives an action or an app this keyboard shortcut. Never for a request to yourself. `null` gives back the usual keys |
-| `os.setting` | `{ "key": "sizes.text", "value": 125 }` makes the texts larger, in percent from 75 to 200. The parts are `text`, `code`, `icons`, `desktop_icons`, `controls` (buttons and rows), `spacing` and `taskbar`. For several at once use the key `sizes` and `{ "text": 125, "icons": 125 }`, and the others are 100 again. The key `scale` makes the whole desktop larger, from 100 on, and `null` is what suits the screen. Other settings are only for the person |
+| `os.setting` | `{ "key": "shortcuts.open:notes", "value": "alt+n" }` gives an action or an app this keyboard shortcut. Only for shortcuts, and never for a request to yourself. `null` gives back the usual keys |
 
-Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks, and `shortcuts` the actions with their keys. The person has to allow a new shortcut and other sizes too. `scale` and `sizes` in the state of the desktop say how large things are now.
+Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks, and `shortcuts` the actions with their keys. The person has to allow a new shortcut too. `scale` and `sizes` say how large things are, in percent. Only the person changes them, in Settings on the page Display.
 
 # Patches
 

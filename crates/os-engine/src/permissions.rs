@@ -22,7 +22,6 @@ use serde_json::Value;
 use crate::harness::agent;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
-use crate::runtime::sizes::SizeChange;
 
 pub use services::Access;
 
@@ -210,16 +209,6 @@ fn usual(attempt: &Attempt) -> Verdict {
                 Verdict::Ask
             } else {
                 Verdict::Deny("only the person can change this shortcut".into())
-            }
-        }
-        // An agent can propose how large things are, and the person sees in the question what it means.
-        Command::Send { msg_type, payload, .. }
-            if !trusted && let Some(change) = SizeChange::read(msg_type, payload) =>
-        {
-            if change.can_be_proposed() {
-                Verdict::Ask
-            } else {
-                Verdict::Deny("`scale` and `sizes.text` are percents, such as 125".into())
             }
         }
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
