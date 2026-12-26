@@ -1,13 +1,13 @@
 //! The Browser app in the real runtime, with a website that only exists in the test.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::page::{Look, PageLink, PageOption, PageRow, PageTool, Picture, Touch, Words};
 use os_core::{
-    Actor, App, AppState, Browsed, InMemoryEventStore, Interaction, Message, OsError, Page,
-    PageAction, PagePart, ToolCall, ToolResult, UiNode,
+    Actor, App, AppState, Browsed, Display, InMemoryEventStore, Interaction, Message, OsError,
+    Page, PageAction, PagePart, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -25,6 +25,8 @@ struct Desk {
     actions: Arc<Mutex<Vec<PageAction>>>,
     /// Whether the page never stops moving.
     moves: Arc<AtomicBool>,
+    /// The scale of the desktop that the browser heard last.
+    scale: Arc<AtomicU16>,
     _home: tempfile::TempDir,
 }
 
@@ -116,7 +118,8 @@ fn desk_with(brain: MockBrain) -> Desk {
     add_built_in(&mut registry);
     let actions: Arc<Mutex<Vec<PageAction>>> = Arc::default();
     let moves: Arc<AtomicBool> = Arc::default();
-    let (seen, is_moving) = (actions.clone(), moves.clone());
+    let scale: Arc<AtomicU16> = Arc::default();
+    let (seen, is_moving, seen_scale) = (actions.clone(), moves.clone(), scale.clone());
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().join("home"),
@@ -138,7 +141,8 @@ fn desk_with(brain: MockBrain) -> Desk {
         agents: None,
         link_reader: None,
         theme_shelf: None,
-        browser: Some(Arc::new(move |_, action| {
+        browser: Some(Arc::new(move |_, action, scale| {
+            seen_scale.store(scale, Ordering::Relaxed);
             seen.lock().unwrap().push(action.clone());
             match action {
                 PageAction::Look { wait: true } if is_moving.load(Ordering::Relaxed) => {
@@ -149,7 +153,7 @@ fn desk_with(brain: MockBrain) -> Desk {
         })),
     })
     .unwrap();
-    let mut desk = Desk { os, actions, moves, _home: home };
+    let mut desk = Desk { os, actions, moves, scale, _home: home };
     desk.send(Actor::Human, "os.open", json!({ "app": "browser" }));
     desk
 }
@@ -475,6 +479,22 @@ fn the_page_gets_the_hands_of_the_person_and_nothing_remembers_them() {
     desk.os.patch_app(Actor::Agent("agent".into()), BROWSER_ID, patch).unwrap();
     let _ = desk.touch(Actor::Human, &password);
     assert_eq!(desk.actions(), [], "the picture could be a lie");
+}
+
+#[test]
+fn another_scale_needs_another_picture() {
+    let mut desk = desk();
+    let zoom = |desk: &mut Desk, scale| {
+        let display = Display::new((3840, 2160), (3840, 2160), 200, Some(scale));
+        desk.os.set_display(display);
+        assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+        (desk.actions(), desk.scale.load(Ordering::Relaxed))
+    };
+    assert_eq!(zoom(&mut desk, 200).0, [], "the widgets are no picture");
+    desk.act("view", Interaction::Click);
+    assert_eq!((desk.actions().len(), desk.scale.load(Ordering::Relaxed)), (2, 200));
+    assert_eq!(zoom(&mut desk, 150), (vec![PageAction::Look { wait: true }], 150));
+    assert_eq!(zoom(&mut desk, 150).0, [], "it is the same");
 }
 
 #[test]

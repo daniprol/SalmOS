@@ -33,7 +33,8 @@ impl Runtime {
         if let (true, Some(hand)) = (action.is_about_tabs(), self.hands.get_mut(&window_id)) {
             hand.forget();
         }
-        self.run_in_background(request, move || browser(&window_id, &action).map(outcome));
+        let scale = self.display.scale;
+        self.run_in_background(request, move || browser(&window_id, &action, scale).map(outcome));
     }
 
     pub(super) fn read_link(&mut self, request: Request, address: String) {
@@ -54,7 +55,7 @@ impl Runtime {
         self.hands.remove(window_id);
         if let Some(browser) = &self.browser {
             // There is no window that could show a problem.
-            let _ = browser(window_id, &PageAction::Close);
+            let _ = browser(window_id, &PageAction::Close, self.display.scale);
         }
     }
 }

@@ -44,6 +44,9 @@ pub struct Tab {
     pub new_window: Option<String>,
     /// The same, when the window of Chromium is closed again. The person gets a new tab for it.
     pub next_window: Option<String>,
+    /// The size of the page, and the real pixels of the screen for 100 of its pixels.
+    pub size: (u32, u32),
+    pub scale: u16,
     /// Chromium sends a picture whenever the page changes. This is the last one that nobody has seen
     /// yet, as the base64 text of a PNG file.
     pub frame: Option<String>,
@@ -83,6 +86,8 @@ impl Tab {
             downloads: false,
             new_window: None,
             next_window: None,
+            size: SIZE,
+            scale: 100,
             frame: None,
             is_streaming: false,
             seen: None,
@@ -115,7 +120,7 @@ impl Tab {
         ] {
             self.pipe.call(method, params, START)?;
         }
-        self.resize(SIZE.0, SIZE.1).map_err(|_| CallError::Closed)?;
+        self.tell_size().map_err(|_| CallError::Closed)?;
         self.say_who_it_is()?;
         // An older Chromium has no tools of websites. Everything else works.
         let _ = self.pipe.call("WebMCP.enable", json!({}), START);

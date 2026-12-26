@@ -10,6 +10,7 @@ use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Picture, Tou
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::json;
 
+mod scales;
 mod tabs;
 
 const SHOP: &str = r#"<!doctype html><title>Shop</title>
@@ -143,7 +144,7 @@ fn link(page: &Page, wanted: &str) -> PageLink {
 fn real_pages_can_be_read_and_used() {
     let site = website();
     let browser = super::connect(None);
-    let act = |action| browser("window", &action);
+    let act = |action| browser("window", &action, 100);
     let open = || page(act(PageAction::Open { url: format!("{site}/") }));
     let fill = |page: &Page, fields, button| PageAction::Fill {
         visit: page.visit.clone(),
@@ -209,9 +210,15 @@ fn real_pages_can_be_read_and_used() {
 #[test]
 #[ignore = "needs a Chromium"]
 fn real_pages_can_be_used_by_hand() {
+    [100, 125, 200].into_iter().for_each(use_by_hand);
+}
+
+/// The hand is on the picture, which has more pixels at a larger scale.
+fn use_by_hand(scale: u16) {
     let site = website();
+    let pixels = |at: i32| at * i32::from(scale) / 100;
     let browser = super::connect(None);
-    let act = |action| browser("window", &action);
+    let act = |action| browser("window", &action, scale);
     page(act(PageAction::Open { url: format!("{site}/play") }));
     let touch = |touches: Vec<Touch>| match act(PageAction::Touch { touches }) {
         Ok(Browsed::Picture(look)) => look.picture,
@@ -220,12 +227,14 @@ fn real_pages_can_be_used_by_hand() {
         other => panic!("{other:?}"),
     };
     let click = |x, y| {
+        let (x, y) = (pixels(x), pixels(y));
         touch(vec![Touch::Press { x, y, clicks: 1 }, Touch::Release { x, y }]);
     };
     let title = || page(act(PageAction::Turn { section: 0 })).title;
 
     let picture = touch(vec![Touch::Size { w: 500, h: 300 }]);
-    assert_eq!((picture.w, picture.h, picture.pixels.len()), (500, 300, 150_000));
+    assert_eq!((picture.w as i32, picture.h as i32), (pixels(500), pixels(300)));
+    assert_eq!(picture.pixels.len() as u32, picture.w * picture.h);
     click(20, 70);
     let keys = |keys: &str| Touch::Key(keys.parse().unwrap());
     touch(vec![
@@ -241,7 +250,7 @@ fn real_pages_can_be_used_by_hand() {
     click(20, 110);
     click(40, 160);
     assert_eq!(title(), "sécre Large 0 500");
-    touch(vec![Touch::Wheel { x: 100, y: 100, dy: 120 }]);
+    touch(vec![Touch::Wheel { x: pixels(100), y: pixels(100), dy: 120 }]);
     assert_eq!(title(), "sécre Large 120 500");
 
     // What the person types there is for the page alone.
@@ -249,7 +258,7 @@ fn real_pages_can_be_used_by_hand() {
         click(x, y);
         touch(vec![Touch::Text(words.into())]);
     };
-    touch(vec![Touch::Wheel { x: 100, y: 100, dy: -120 }]);
+    touch(vec![Touch::Wheel { x: pixels(100), y: pixels(100), dy: -120 }]);
     typed(20, 140, "Bea");
     typed(20, 170, "Dear Bea");
     let page_now = page(act(PageAction::Turn { section: 0 }));
@@ -257,11 +266,12 @@ fn real_pages_can_be_used_by_hand() {
     assert!(all.contains("Me") && !all.contains("Bea"), "{all}");
     // Out of the field, because its caret blinks.
     click(400, 20);
-    touch(vec![Touch::Wheel { x: 100, y: 100, dy: 120 }]);
+    touch(vec![Touch::Wheel { x: pixels(100), y: pixels(100), dy: 120 }]);
 
     // Nothing changes anymore, and nobody waits for ever.
     while act(PageAction::Look { wait: true }).unwrap() != Browsed::Nothing {}
-    let button = vec![Touch::Press { x: 20, y: 90, clicks: 1 }, Touch::Release { x: 20, y: 90 }];
+    let (x, y) = (pixels(20), pixels(90));
+    let button = vec![Touch::Press { x, y, clicks: 1 }, Touch::Release { x, y }];
     let mut seen = act(PageAction::Touch { touches: button }).unwrap();
     let new = loop {
         match seen {
@@ -293,7 +303,7 @@ add('Raise', () => { pay.textContent = 'Pay 1000' });
 fn real_buttons_are_pressed_with_the_mouse() {
     let site = website();
     let browser = super::connect(None);
-    let shop = page(browser("window", &PageAction::Open { url: format!("{site}/press") }));
+    let shop = page(browser("window", &PageAction::Open { url: format!("{site}/press") }, 100));
     let press = |name| {
         browser(
             "window",
@@ -304,6 +314,7 @@ fn real_buttons_are_pressed_with_the_mouse() {
                 button: Some(button(&shop, name)),
                 enter: None,
             },
+            100,
         )
     };
     assert_eq!(page(press("Far")).title, "a mouse");
@@ -318,7 +329,7 @@ fn real_buttons_are_pressed_with_the_mouse() {
 fn real_pages_move_smoothly() {
     let site = website();
     let browser = super::connect(None);
-    let act = |action| browser("window", &action);
+    let act = |action| browser("window", &action, 100);
     // The second one is another site for Chromium, so it gets another process.
     for site in [site.clone(), site.replace("127.0.0.1", "localhost")] {
         page(act(PageAction::Open { url: format!("{site}/video") }));
@@ -337,10 +348,11 @@ fn real_pages_move_smoothly() {
 fn real_windows_share_a_chromium_but_no_cookies() {
     let site = website();
     let browser = super::connect(None);
-    let open =
-        |window, path| page(browser(window, &PageAction::Open { url: format!("{site}{path}") }));
-    let close = |window| browser(window, &PageAction::Close).unwrap();
-    let title = |window| page(browser(window, &PageAction::Turn { section: 0 })).title;
+    let open = |window, path| {
+        page(browser(window, &PageAction::Open { url: format!("{site}{path}") }, 100))
+    };
+    let close = |window| browser(window, &PageAction::Close, 100).unwrap();
+    let title = |window| page(browser(window, &PageAction::Turn { section: 0 }, 100)).title;
     open("first", "/cookie?fish=salmon");
     open("second", "/cookie?");
     assert_eq!(open("first", "/cookie?").title, "fish=salmon");
@@ -348,10 +360,10 @@ fn real_windows_share_a_chromium_but_no_cookies() {
 
     // Both can move at the same time.
     let looks = |window| {
-        page(browser(window, &PageAction::Open { url: format!("{site}/video") }));
+        page(browser(window, &PageAction::Open { url: format!("{site}/video") }, 100));
         let start = Instant::now();
         for wait in std::iter::once(false).chain([true; 20]) {
-            let look = browser(window, &PageAction::Look { wait }).unwrap();
+            let look = browser(window, &PageAction::Look { wait }, 100).unwrap();
             assert!(matches!(look, Browsed::Picture(_)), "{look:?}");
         }
         assert!(start.elapsed() < Duration::from_secs(5));
@@ -375,7 +387,7 @@ fn real_windows_share_a_chromium_but_no_cookies() {
 fn real_links_run_no_script_for_others() {
     let site = website();
     let browser = super::connect(None);
-    let act = |action| browser("window", &action);
+    let act = |action| browser("window", &action, 100);
     let shop = || page(act(PageAction::Open { url: format!("{site}/") }));
     let follow = |click| {
         let shop = shop();

@@ -53,15 +53,20 @@ impl Others {
 }
 
 impl Window {
-    pub fn act(&self, engine: &Engine, action: &PageAction) -> Result<Browsed, OsError> {
+    pub fn act(
+        &self,
+        engine: &Engine,
+        action: &PageAction,
+        scale: u16,
+    ) -> Result<Browsed, OsError> {
         let Some(mut place) = lock(&self.tabs).choose(action)? else {
             return Ok(Browsed::Page(Page::default()));
         };
-        let (mut result, next) = self.act_in(&place, engine, action);
+        let (mut result, next) = self.act_in(&place, engine, action, scale);
         // The page wanted a window for this address.
         if let Some(url) = next {
             let new = lock(&self.tabs).beside(&place);
-            result = self.act_in(&new, engine, &PageAction::Open { url }).0;
+            result = self.act_in(&new, engine, &PageAction::Open { url }, scale).0;
             if matches!(result, Ok(Browsed::Page(_))) {
                 lock(&self.tabs).show(&new);
                 place = new;
@@ -90,6 +95,7 @@ impl Window {
         place: &Place,
         engine: &Engine,
         action: &PageAction,
+        scale: u16,
     ) -> (Result<Browsed, OsError>, Option<String>) {
         place.others.waiting.fetch_add(1, Ordering::Relaxed);
         let mut inside = lock(&place.tab);
@@ -98,7 +104,7 @@ impl Window {
             (Some(tab), _) => tab,
             (None, PageAction::Open { .. }) => {
                 let mut space = lock(&self.space);
-                match engine.new_tab(space.upgrade()) {
+                match engine.new_tab(space.upgrade(), scale) {
                     Ok(mut tab) => {
                         *space = Arc::downgrade(&tab.space);
                         tab.others = place.others.clone();
@@ -119,7 +125,7 @@ impl Window {
                 return (Err(OsError::Web(closed)), None);
             }
         };
-        let result = tab.act(action);
+        let result = tab.set_scale(scale).and_then(|()| tab.act(action));
         let next = tab.next_window.take();
         if tab.is_alive() {
             *inside = Some(tab);
