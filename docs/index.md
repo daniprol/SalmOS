@@ -11,7 +11,7 @@ Most desktops are pixels. An agent that wants to help has to take a screenshot, 
 and move the mouse. In SalmOS an app never draws. It returns a tree of widgets, and that tree is the
 whole truth:
 
-- **People** see it drawn in one of [ten themes](themes/gallery.md).
+- **People** see it drawn in one of [eleven themes](themes/gallery.md).
 - **Agents** read it as a few lines of JSON, and press a button by sending the same message as you.
 - **Other computers** receive only what changed in it, and draw it themselves.
 

@@ -30,6 +30,7 @@ impl Theme {
         let plain = |look: &Skin| Skin { shadows: Vec::new(), ..look.clone() };
         match self.family {
             Family::Shadcn => plain(&self.primary.normal).corners([12., 12., 3., 12.]),
+            Family::Upstream => plain(&self.primary.normal).corners([15., 15., 4., 15.]),
             Family::Material => plain(&self.primary.normal).corners([16., 16., 4., 16.]),
             Family::Mac => plain(&self.select).round(11.),
             Family::Breeze | Family::Xfce => plain(&self.select).round(6.),

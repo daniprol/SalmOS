@@ -20,6 +20,8 @@ macro_rules! faces {
 
 faces! {
     Inter = "Inter-Regular", InterMedium = "Inter-Medium", InterSemi = "Inter-SemiBold",
+    Instrument = "InstrumentSans-Regular", InstrumentMedium = "InstrumentSans-Medium",
+    InstrumentSemi = "InstrumentSans-SemiBold", SplineMono = "SplineSansMono",
     Geist = "Geist-Regular", GeistMedium = "Geist-Medium", GeistSemi = "Geist-SemiBold", GeistMono = "GeistMono",
     Roboto = "Roboto-Regular", RobotoMedium = "Roboto-Medium", RobotoMono = "RobotoMono",
     Noto = "NotoSans-Regular", NotoSemi = "NotoSans-SemiBold",

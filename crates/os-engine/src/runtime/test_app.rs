@@ -248,9 +248,14 @@ impl TestDesk {
                 app.source.push(source.into());
                 Ok(Box::new(app))
             },
-            themes: [("shadcn", "Clean"), ("salmon", "Salmon"), ("win95", "95")]
-                .map(|(id, name)| (id.into(), name.into()))
-                .to_vec(),
+            themes: [
+                ("upstream", "River"),
+                ("shadcn", "Clean"),
+                ("salmon", "Salmon"),
+                ("win95", "95"),
+            ]
+            .map(|(id, name)| (id.into(), name.into()))
+            .to_vec(),
             clock: Box::new(move || clock.get()),
             brain,
             ambient: true,

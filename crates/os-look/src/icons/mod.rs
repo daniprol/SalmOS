@@ -12,9 +12,11 @@ use crate::skin::*;
 use crate::theme::{Icons, Theme};
 use shapes::{Ink, Layer, hue, layers};
 
+pub use pebble::{pebble_is_too_large, small_salmon};
 pub use shapes::glyph;
 
 mod inked;
+mod pebble;
 mod shaded;
 mod shapes;
 mod tonal;
@@ -139,6 +141,9 @@ fn paint(c: &mut Canvas, l: &Layer, x: f32, y: f32, k: f32, col: Rgba, fill: Opt
 
 /// A line icon as a picture, for apps that have no picture of their own.
 fn plaque(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32) {
+    if t.icons == Icons::Pebble {
+        return pebble::pebble(c, t, name, name, x, y, size);
+    }
     if size < 28. {
         return tool(c, t, name, x, y, size, t.accent);
     }
@@ -179,6 +184,8 @@ pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32)
         }
         Icons::Contrast if name == "salmon" => mark(c, x, y, size, hex(0xffff00), BLACK),
         Icons::Contrast => sign(c, &icon, t.stroke * size / 20., hex(0xffff00)),
+        Icons::Pebble if name == "salmon" => pebble::salmon_sign(c, x, y, size),
+        Icons::Pebble => pebble::pebble(c, t, name, glyph(name), x, y, size),
         Icons::Tonal => tonal::tonal(c, &icon),
         Icons::Squircle => shaded::squircle(c, &icon),
         Icons::Flat => shaded::flat(c, &icon),

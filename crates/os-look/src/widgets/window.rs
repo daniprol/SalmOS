@@ -132,6 +132,7 @@ impl Ui<'_> {
         let (left, between) = match t.family {
             Family::Win95 => (3., 3.),
             Family::Xp => (8., 5.),
+            Family::Upstream => (15., 9.),
             Family::Manga | Family::Pop | Family::Material | Family::Shadcn => (12., 9.),
             _ => (9., 9.),
         };

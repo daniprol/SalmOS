@@ -79,6 +79,7 @@ pub enum Tabs {
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Icons {
+    Pebble,
     Pixel,
     Gloss,
     Soft,
@@ -105,6 +106,7 @@ pub enum Bar {
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Wall {
+    River,
     Plain,
     Meadow,
     Ridges,
@@ -122,6 +124,7 @@ pub enum Wall {
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Family {
+    Upstream,
     Mac,
     Shadcn,
     Material,
