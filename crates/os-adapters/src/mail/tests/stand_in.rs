@@ -55,7 +55,7 @@ pub fn read_letter(raw: &[u8]) -> ReadLetter {
         text: body,
         hint: hint.or(invite.map(|_| MailHint::Invite { letter: 0 })),
         is_bulk: value("list-unsubscribe").is_some(),
-        unsubscribe_now: None,
+        ..ReadLetter::default()
     }
 }
 
