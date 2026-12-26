@@ -9,7 +9,9 @@ use os_core::ui::FeedRow;
 use os_core::{Interaction, Message, UiNode};
 
 use super::{Controller, Key, Mods, Scene, find, message};
+use crate::ui::context_menu::menu_of;
 use crate::ui::layout::{FeedPart, FeedSpot, Parts};
+use crate::ui::rect::Rect;
 use crate::ui::view_state::WidgetKey;
 
 /// What the desktop has of a feed.
@@ -56,6 +58,20 @@ impl Controller {
             FeedSpot::Row => Interaction::Pick(index),
         };
         vec![send(one)]
+    }
+
+    /// A right click chooses its row alone, unless the row is marked: then its menu is about all marked ones.
+    pub(super) fn choose_in_feed_for_menu(
+        &self,
+        key: &WidgetKey,
+        index: usize,
+        scene: Scene,
+    ) -> Option<Message> {
+        menu_of(scene.desktop, &key.window, &key.widget)?;
+        let feed = feed_of(key.clone(), scene)?;
+        feed.row(index).filter(|row| !row.marked)?;
+        let choose = Interaction::Choose { index: Some(index), selected: vec![index] };
+        Some(message(scene.desktop, key, choose))
     }
 
     /// The keys that a feed uses. `None` for all others, and when the window in front has no feed.
@@ -180,6 +196,18 @@ fn feed_of(key: WidgetKey, scene: Scene) -> Option<Feed> {
         }
         _ => None,
     }
+}
+
+/// Whether the desktop has this row, and not only its place.
+pub fn is_in_feed(key: &WidgetKey, index: usize, scene: Scene) -> bool {
+    feed_of(key.clone(), scene).is_some_and(|feed| feed.row(index).is_some())
+}
+
+/// Where the chosen row shows.
+pub fn place_of_chosen(key: &WidgetKey, part: &FeedPart, scene: Scene) -> Option<Rect> {
+    let chosen = feed_of(key.clone(), scene)?.selected?;
+    let line = part.lines.iter().find(|line| line.index == chosen)?;
+    (line.rect.y >= part.view.y && line.rect.bottom() <= part.view.bottom()).then_some(line.rect)
 }
 
 fn part_of<'s>(key: &WidgetKey, scene: Scene<'s>) -> Option<&'s FeedPart> {

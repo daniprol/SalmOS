@@ -39,7 +39,7 @@ impl Model {
         if has_tools {
             parts.push(dim(self.status()));
         }
-        page(tr("Mail"), 1100, 700, parts)
+        self.with_row_menu(page(tr("Mail"), 1100, 700, parts))
     }
 
     fn view_page(&self, page: &Page) -> UiNode {
