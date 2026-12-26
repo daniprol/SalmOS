@@ -781,7 +781,7 @@
   "Working": "Au travail",
   "Working on {place}": "Au travail sur {place}",
   "Working with {what}": "Travaille avec {what}",
-  "Write an address above, or words to search for, and press Enter.\n\nSalmOS reads the page and shows it with its own widgets, in your theme. The agent reads the same widgets, so you can ask it about the page. The last button of the toolbar shows the page as it really looks. There you can use everything with the mouse and the keyboard, and also log in.": "Écrivez une adresse en haut, ou des mots à rechercher, et appuyez sur Entrée.\n\nSalmOS lit la page et l'affiche avec ses propres widgets, dans votre thème. L'agent lit les mêmes widgets, vous pouvez donc l'interroger sur la page. Le dernier bouton de la barre montre la page telle qu'elle est vraiment. Là, vous pouvez tout utiliser avec la souris et le clavier, et aussi vous connecter.",
+  "Write an address above, or words to search for, and press Enter.\n\nYou can ask the agent about the page that is open. It reads the text of the page, but not what you type there. The last button of the toolbar shows the page with the widgets of SalmOS, in your theme.": "Écrivez une adresse en haut, ou des mots à rechercher, et appuyez sur Entrée.\n\nVous pouvez interroger l'agent sur la page ouverte. Il lit le texte de la page, mais pas ce que vous y écrivez. Le dernier bouton de la barre montre la page avec les widgets de SalmOS, dans votre thème.",
   "Write files in your SalmOS folder": "Écrire des fichiers dans votre dossier SalmOS",
   "Write here": "Écrivez ici",
   "Write it from the workspace and with `/`, such as `notes/ideas.txt`": "Écrivez-le depuis l'espace de travail et avec `/`, comme `notes/ideas.txt`",

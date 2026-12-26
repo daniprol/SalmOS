@@ -7,7 +7,7 @@ use os_core::page::{Look, Page};
 use os_core::{Browsed, OsError, PagePart, tr, tr_with};
 use serde_json::json;
 
-use super::pipe::CallError;
+use super::pipe::{CallError, Event};
 use super::reader;
 use super::tab::{ANSWER, LOAD, Tab, text};
 use super::visit::is_web;
@@ -61,7 +61,10 @@ impl Tab {
     fn read_section(&mut self) -> Result<(Vec<PagePart>, usize), OsError> {
         let display = json!({ "computedStyles": ["display"] });
         let snapshot = self.pipe.call("DOMSnapshot.captureSnapshot", display, ANSWER)?;
-        let tree = self.pipe.call("Accessibility.getFullAXTree", json!({}), ANSWER)?;
+        let mut tree = self.pipe.call("Accessibility.getFullAXTree", json!({}), ANSWER)?;
+        if self.typed_by_hand {
+            reader::empty_fields(&mut tree);
+        }
         let mut sections = reader::sections(tree, snapshot);
         let count = sections.len();
         self.section = self.section.min(count - 1);
@@ -79,7 +82,11 @@ impl Tab {
     /// What is on the screen of the page now. Nothing while one page leaves and the next one comes.
     pub fn look(&mut self) -> Result<Option<Look>, OsError> {
         let shot = json!({ "format": "png", "optimizeForSpeed": true });
-        let shot = match self.pipe.call("Page.captureScreenshot", shot, ANSWER) {
+        // When the page leaves just then, nobody answers.
+        let has_left = |event: &Event| {
+            event.method == "Page.frameNavigated" && event.params["frame"]["parentId"].is_null()
+        };
+        let shot = match self.pipe.call_until("Page.captureScreenshot", shot, ANSWER, has_left) {
             Ok(shot) => shot,
             Err(CallError::Refused(_)) => return Ok(None),
             Err(error) => return Err(error.into()),
@@ -90,6 +97,12 @@ impl Tab {
         let said: Vec<String> =
             self.pipe.dialogs.drain(..).map(|text| reader::clean(&text)).collect();
         Ok(Some(Look { picture, loading: self.loading, said: said.join("\n") }))
+    }
+
+    /// Gives a page that is on its way a moment, because most of them are quick.
+    pub fn wait_a_moment(&mut self) -> Result<(), OsError> {
+        self.catch_up()?;
+        self.wait_while(Instant::now() + GLANCE, |tab| tab.loading)
     }
 
     /// Waits until the page looks different, for example because it goes on after a click. Returns
@@ -128,7 +141,7 @@ impl Tab {
         self.catch_up()?;
         if self.loading {
             // The old page answers nothing until the new one is there.
-            self.wait_while(Instant::now() + GLANCE, |tab| tab.loading)?;
+            self.wait_a_moment()?;
             return Ok(false);
         }
         let still = json!({ "expression": STILL, "awaitPromise": true, "returnByValue": true });

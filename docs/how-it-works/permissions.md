@@ -181,5 +181,6 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 - **Sharing is encrypted only with `quic://`.** Without it, the connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
-  the text that you typed and the text of the web pages that you opened.
+  the text that you typed. What you type on a web page as it really looks is not there, and the text of the
+  page isn't either. The addresses are.
 - **Unix only.** The shell and the workspace use features of Linux and macOS.

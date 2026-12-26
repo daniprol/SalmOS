@@ -51,6 +51,10 @@ pub struct Tab {
     /// The document and the address of this visit. Some sites change only the address when
     /// another page comes.
     pub place: (String, String),
+    /// The person typed on the picture of a page. From then on nobody reads what the fields of a page
+    /// contain, because it can be a password. Not even later, because a page that comes back fills
+    /// its fields again.
+    pub typed_by_hand: bool,
     /// Since when the page is at another place, while the picture shows and nobody read it yet.
     pub left_at: Option<Instant>,
     /// The section that the window shows.
@@ -89,6 +93,7 @@ impl Tab {
             alive: true,
             visit: 0,
             place: Default::default(),
+            typed_by_hand: false,
             left_at: None,
             section: 0,
             tools: Vec::new(),
@@ -168,6 +173,7 @@ impl Tab {
             PageAction::Touch { touches } => {
                 touches.iter().try_for_each(|touch| self.touch(touch))?;
                 self.open_new_window()?;
+                self.wait_a_moment()?;
                 return Ok(picture(self.look()?));
             }
             PageAction::Follow { visit, link } => {

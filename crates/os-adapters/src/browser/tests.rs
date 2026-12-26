@@ -332,3 +332,20 @@ fn a_page_for_a_new_window_opens_in_this_one() {
     assert_eq!(of("Target.closeTarget"), Some(&json!({ "targetId": "New" })));
     assert_eq!(of("Page.navigate"), Some(&json!({ "url": "https://b.org/" })));
 }
+
+#[test]
+fn nobody_waits_for_the_picture_of_a_page_that_has_left() {
+    let (mut tab, _) = tab(|method, params| match method {
+        // The answer is for another call, so this one never gets any.
+        "Page.captureScreenshot" => {
+            let left = json!({ "frame": { "id": "F", "loaderId": "M" } });
+            (vec![event("Page.frameNavigated", left)], json!({ "method": "Page.frameResized" }))
+        }
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    let start = std::time::Instant::now();
+    let click = PageAction::Touch { touches: vec![Touch::Release { x: 1, y: 1 }] };
+    assert_eq!(tab.act(&click).unwrap(), Browsed::Nothing);
+    assert!(start.elapsed() < std::time::Duration::from_secs(5));
+}

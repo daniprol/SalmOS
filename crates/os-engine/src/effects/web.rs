@@ -9,6 +9,8 @@ use crate::runtime::Runtime;
 
 /// The answer to [`os_core::Command::ReadLink`].
 pub(super) const LINK_READ: &str = "link_read";
+/// All of the text of a page.
+pub(super) const PAGE_LOADED: &str = "page_loaded";
 pub(super) const PAGE_PICTURE: &str = "page_picture";
 
 impl Runtime {
@@ -46,7 +48,7 @@ impl Runtime {
 
 fn outcome(browsed: Browsed) -> Outcome {
     let (msg_type, payload) = match browsed {
-        Browsed::Page(page) => ("page_loaded", json!({ "page": page })),
+        Browsed::Page(page) => (PAGE_LOADED, json!({ "page": page })),
         Browsed::Picture(look) => (PAGE_PICTURE, json!(look)),
         Browsed::NoBrowser { problem, install } => {
             ("no_browser", json!({ "problem": problem, "install": install }))

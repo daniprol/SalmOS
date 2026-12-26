@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::stand_in::StandIn;
 use super::{DEFAULT_THEME, Window};
+use crate::apps::BROWSER_ID;
 use crate::history::{Author, History, closed_label};
 use crate::runtime::{RECENT_EVENTS, Runtime};
 
@@ -188,6 +189,12 @@ impl Window {
         let mut state = self.app.snapshot();
         if state.model == json!({}) {
             state.model = self.app.state_json();
+            // A page can be private. The next start only needs its address.
+            if self.app_id == BROWSER_ID
+                && let Some(model) = state.model.as_object_mut()
+            {
+                model.retain(|name, _| name.starts_with("address"));
+            }
         }
         SavedWindow {
             id: self.id.clone(),

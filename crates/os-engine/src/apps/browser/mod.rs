@@ -61,8 +61,8 @@ struct Model {
     opening: bool,
     /// The drafts are on their way to the website.
     sent: bool,
-    /// The person wants to see the page as it really looks.
-    raw: bool,
+    /// The window shows the page with widgets, and not as it really looks.
+    as_widgets: bool,
     /// An agent can't read it, so it is not in the state.
     #[serde(skip)]
     look: Look,
@@ -90,7 +90,7 @@ impl App for Browser {
     /// an agent, so then it gets the parts of the page.
     fn state_json(&self) -> Value {
         let mut state = json!(self.model);
-        if !self.model.raw
+        if self.model.as_widgets
             && let Some(page) = state["page"].as_object_mut()
         {
             page.remove("parts");
@@ -112,7 +112,11 @@ impl App for Browser {
     }
 
     fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
-        self.hooks.apply(lua_code, &self.state_json(), &self.model.view())
+        // An agent changes widgets. The person can't use the picture then, because it could lie.
+        let before = std::mem::replace(&mut self.model.as_widgets, true);
+        let result = self.hooks.apply(lua_code, &self.state_json(), &self.model.view());
+        self.model.as_widgets = before || result.is_ok();
+        result
     }
 
     fn snapshot(&self) -> AppState {
@@ -126,6 +130,7 @@ impl App for Browser {
             let address_is_own = state.model["address_is_own"] == true;
             self.model = Model { address: address.into(), address_is_own, ..Model::default() };
         }
+        self.model.as_widgets |= !state.patches.is_empty();
         self.hooks.restore(&state.patches)
     }
 
@@ -167,6 +172,8 @@ impl Model {
                 if let Some(value) = msg.text("value") {
                     self.address = value.into();
                     self.address_is_own = is_own;
+                    // An agent can't use a picture, and the person sees what it sees.
+                    self.as_widgets |= matches!(msg.actor, Actor::Agent(_));
                 }
                 return self.open();
             }
@@ -174,14 +181,14 @@ impl Model {
             "forward" => return self.browse(PageAction::Forward),
             "reload" => return self.browse(PageAction::Reload),
             "view" => {
-                self.raw = !self.raw;
+                self.as_widgets = !self.as_widgets;
                 self.look = Look::default();
                 let section = self.page.as_ref().map_or(0, |page| page.section);
-                return match (self.raw, &self.page) {
+                return match (self.as_widgets, &self.page) {
                     (_, None) => Vec::new(),
-                    (true, _) => vec![look()],
+                    (false, _) => vec![look()],
                     // The person may have changed the page in the picture.
-                    (false, _) => self.browse(PageAction::Turn { section }),
+                    (true, _) => self.browse(PageAction::Turn { section }),
                 };
             }
             "install" => return self.install(),
@@ -238,7 +245,7 @@ impl Model {
             self.look = Look::default();
         }
         let mut commands = vec![dismiss_error()];
-        commands.extend((self.raw && self.trouble.is_none()).then(look));
+        commands.extend((!self.as_widgets && self.trouble.is_none()).then(look));
         self.page = Some(page);
         commands
     }

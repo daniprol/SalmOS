@@ -15,7 +15,7 @@ mod walk;
 use os_core::PagePart;
 use os_core::page::{PageTool, Picture, Words};
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -55,6 +55,18 @@ struct Property {
 struct NamedProperty {
     name: String,
     value: Property,
+}
+
+/// Takes out what the fields of a page contain, and all other text that somebody can write in.
+pub fn empty_fields(tree: &mut Value) {
+    const NUMBERS: [&str; 4] = ["spinbutton", "Date", "DateTime", "InputTime"];
+    for node in tree["nodes"].as_array_mut().into_iter().flatten() {
+        let properties = node["properties"].as_array().into_iter().flatten();
+        let is_editable = properties.into_iter().any(|it| it["name"] == "editable");
+        if is_editable || node["role"]["value"].as_str().is_some_and(|it| NUMBERS.contains(&it)) {
+            (node["value"], node["childIds"]) = (json!({}), json!([]));
+        }
+    }
 }
 
 /// The parts of a page, in sections. There is always one, which can be empty. Takes the results of
