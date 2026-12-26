@@ -71,8 +71,8 @@ fn windows(desktop: &mut Runtime) -> Vec<(String, UiNode)> {
         if let Some((_, then)) = THEN.iter().find(|(id, _)| *id == app.id) {
             for (msg_type, number) in *then {
                 send(desktop, &app.id, msg_type, json!({ "index": number }));
-                let window = desktop.desktop().windows.into_iter();
-                let window = window.filter(|it| it.id() == Some(&app.id)).next().unwrap();
+                let mut window = desktop.desktop().windows.into_iter();
+                let window = window.find(|it| it.id() == Some(&app.id)).unwrap();
                 all.push((format!("{} {msg_type} {number}", app.id), window));
             }
         }
