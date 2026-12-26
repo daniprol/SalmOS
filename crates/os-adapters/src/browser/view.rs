@@ -9,6 +9,7 @@ use serde_json::json;
 use super::pipe::{CallError, Event};
 use super::reader;
 use super::tab::{ANSWER, LOAD, Tab, text};
+use super::touch::{LARGEST, SMALLEST};
 use super::visit::is_web;
 
 /// How long a page may look the same before nobody waits for a change anymore.
@@ -95,6 +96,16 @@ impl Tab {
         }
     }
 
+    /// A picture of the stream. It has the scale that Chromium started with. When the person chose another
+    /// one since then, this takes a sharp picture instead, which is slower.
+    fn show_frame(&mut self, png: &str) -> Result<Option<Look>, OsError> {
+        let wanted = self.size.0.clamp(SMALLEST, LARGEST) * u32::from(self.scale) / 100;
+        match reader::width(png) {
+            Some(width) if self.scale != 100 && width.abs_diff(wanted) > 2 => self.look(),
+            _ => self.show(png).map(Some),
+        }
+    }
+
     /// Remembers what the person sees from now on.
     fn show(&mut self, png: &str) -> Result<Look, OsError> {
         let picture = reader::picture(png)
@@ -114,7 +125,10 @@ impl Tab {
         self.catch_up()?;
         self.wait_while(Instant::now() + GLANCE, |tab| tab.frame.is_none())?;
         match self.frame.take() {
-            Some(png) => self.show(&png).map(Browsed::Picture),
+            Some(png) => {
+                let look = self.show_frame(&png)?;
+                Ok(look.map_or(Browsed::Nothing, Browsed::Picture))
+            }
             None => Ok(Browsed::Nothing),
         }
     }
@@ -141,7 +155,7 @@ impl Tab {
             }
             let before = self.seen.take();
             let look = match self.frame.take() {
-                Some(png) => Some(self.show(&png)?),
+                Some(png) => self.show_frame(&png)?,
                 None if is_still && !is_sure && !self.loading => {
                     is_sure = true;
                     self.look()?

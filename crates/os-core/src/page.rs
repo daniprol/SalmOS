@@ -14,8 +14,9 @@ pub use crate::picture::Picture;
 use crate::shortcut::Keys;
 
 /// The browser behind the windows: carries out one action in the page of a window, and returns
-/// what the window shows then. It can take seconds, so it is called on a background thread.
-pub type Browser = Arc<dyn Fn(&str, &PageAction) -> Result<Browsed, OsError> + Send + Sync>;
+/// what the window shows then. The last value is the scale of the desktop in percent, so that pictures of
+/// the page are as sharp as the screen. It can take seconds, so it is called on a background thread.
+pub type Browser = Arc<dyn Fn(&str, &PageAction, u16) -> Result<Browsed, OsError> + Send + Sync>;
 
 /// Reads the text at a web address. Slow like the browser, but it runs nothing of what it finds.
 pub type LinkReader = Arc<dyn Fn(&str) -> Result<LinkText, OsError> + Send + Sync>;
@@ -44,7 +45,7 @@ pub enum Browsed {
     Nothing,
 }
 
-/// What a page looks like now, in the size of its window.
+/// What a page looks like now, in the size of its window. At a scale of 200% it has twice the pixels.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Look {
     pub picture: Picture,

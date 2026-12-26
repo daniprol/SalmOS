@@ -124,6 +124,12 @@ pub fn find(program: Option<&Path>) -> Vec<PathBuf> {
     found
 }
 
+/// Chromium streams pictures of its pages in this scale, whatever the scale of a page is. It can't be
+/// changed later.
+pub fn scale(percent: u16) -> String {
+    format!("--force-device-scale-factor={}", f32::from(percent) / 100.0)
+}
+
 #[cfg(unix)]
 fn installed() -> impl Iterator<Item = PathBuf> {
     let apps =

@@ -149,6 +149,12 @@ pub fn tool(tool: &Value) -> PageTool {
     }
 }
 
+/// How wide the picture in the base64 text of a PNG file is. It says so at the start.
+pub fn width(data: &str) -> Option<u32> {
+    let start = BASE64_STANDARD.decode(data.get(..32)?).ok()?;
+    Some(u32::from_be_bytes(*start[16..].first_chunk()?))
+}
+
 /// A picture from the base64 text of a PNG file.
 pub fn picture(data: &str) -> Option<Picture> {
     let bytes = BASE64_STANDARD.decode(data).ok()?;

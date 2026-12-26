@@ -94,8 +94,12 @@ impl Runtime {
     /// desktop works that out from [`Runtime::scale`].
     pub fn set_display(&mut self, display: Display) {
         if self.display != display {
+            let is_new_scale = self.display.scale != display.scale;
             self.display = display;
             self.version += 1;
+            if is_new_scale {
+                self.look_at_pages_again();
+            }
         }
     }
 
