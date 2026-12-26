@@ -21,7 +21,6 @@ fn a_file_goes_to_the_desktop_and_opens_from_there() {
 
     // The icon goes with the file, and comes back with it.
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     assert_eq!(desk.icons().last().unwrap(), "os.open_path:docs");
     desk.os("os.undo", json!({}));
     assert_eq!(desk.icons().last().unwrap(), "os.open_path:ideas.txt");
@@ -56,7 +55,6 @@ fn an_icon_keeps_its_place_while_its_file_is_away() {
     let icons = desk.icons();
     desk.select("files", &[1]);
     desk.menu("files", "delete");
-    desk.answer("os.permit");
     // Another icon moves in between.
     desk.os("os.pin", json!({ "arg": "os.open_path:b.txt", "at": 0 }));
     desk.os("os.undo", json!({}));

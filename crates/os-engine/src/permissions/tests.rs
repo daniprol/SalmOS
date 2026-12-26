@@ -39,10 +39,16 @@ fn send(window_id: Option<&str>, msg_type: &str) -> Command {
 }
 
 #[test]
-fn deleting_always_asks() {
+fn deleting_asks_everybody_but_the_person_in_original_code() {
     let delete = Command::DeletePath { path: "a.txt".into() };
-    for actor in [Actor::Human, Actor::System, Actor::Agent("claude".into())] {
-        assert_eq!(check(&attempt(&actor, &delete)), Verdict::Ask);
+    let human = attempt(&Actor::Human, &delete);
+    assert_eq!(check(&human), Verdict::Allow);
+    assert_eq!(
+        check(&Attempt { code_was_patched: true, is_for_person: false, ..human }),
+        Verdict::Ask
+    );
+    for actor in [Actor::System, agent(), Actor::Agent("w".into()), Actor::Remote("ana".into())] {
+        assert_eq!(check(&attempt(&actor, &delete)), Verdict::Ask, "{actor:?}");
     }
 }
 

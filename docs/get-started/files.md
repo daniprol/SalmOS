@@ -24,7 +24,7 @@ A right click shows what you can do, and most of it has a key too:
 - **A new name keeps the ending.** Write `plans` over `ideas.txt`, and the file is called `plans.txt`.
 - **Several files are one step.** ++ctrl+z++ takes back a whole paste, move or delete. While
   a large copy is being made, undo waits for it.
-- Before something is deleted, SalmOS asks. It is one question, also for many files.
+- **Delete** moves things to the bin at once, without a question. An agent has to ask you first.
 - What you copy in Files is for Files, in all its windows. Other programs on your computer don't get it.
 
 ## The bin

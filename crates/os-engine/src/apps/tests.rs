@@ -302,16 +302,12 @@ fn files_open_in_the_same_notes_window_without_losing_words() {
 }
 
 #[test]
-fn deleting_asks_first_and_undo_brings_the_file_back() {
+fn deleting_is_for_the_bin_and_undo_brings_the_file_back() {
     let mut desk = desk(&[("a.txt", "a"), ("b.txt", "b")]);
     desk.open("files");
     desk.act("files", "pick", Interaction::Pick(1));
     desk.click("files", "delete");
-    desk.answer("os.deny");
-    assert_eq!(desk.model("files")["selected"], json!(["b.txt"]));
-
-    desk.click("files", "delete");
-    desk.answer("os.permit");
+    assert!(desk.os.desktop().questions.is_empty(), "it is in the bin");
     assert_eq!(desk.items("files", "pick"), ["a.txt"]);
     assert_eq!(desk.model("files")["selected"], json!(["a.txt"]), "the next one");
 

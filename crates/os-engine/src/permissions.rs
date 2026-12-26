@@ -173,7 +173,8 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::Browse { action: PageAction::CloseTab { .. }, .. } if !trusted => {
             Verdict::Deny("only the person can close a tab".into())
         }
-        Command::DeletePath { .. } => Verdict::Ask,
+        // It goes to the bin, and undo brings it back. That is enough for the person's own hands.
+        Command::DeletePath { .. } if !trusted => Verdict::Ask,
         // Nothing brings it back, so nobody else can even ask.
         Command::EmptyBin { .. } if !trusted => {
             Verdict::Deny("only the person can empty the bin".into())
