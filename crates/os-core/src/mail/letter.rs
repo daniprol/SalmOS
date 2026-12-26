@@ -32,6 +32,9 @@ pub struct MailRow {
     /// When it comes back to the inbox, or when it is sent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_ms: Option<u64>,
+    /// Why a letter in Drafts or in the outbox was not sent. Mostly empty.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub problem: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<MailHint>,
 }

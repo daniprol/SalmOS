@@ -216,7 +216,7 @@ impl Model {
         // The person has to know what they agree to.
         let names = threads.iter().map(name).collect::<Option<Vec<_>>>();
         let names = names.ok_or("`find` the conversations first: these are not in the list")?;
-        Ok(vec![mail(MailAction::Change { threads, change, names })])
+        Ok(vec![mail(MailAction::Change { threads, change, place: None, names })])
     }
 }
 

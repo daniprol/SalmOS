@@ -187,6 +187,7 @@ pub fn row_of(
     let back_ms = back_ms.and_then(|at| u64::try_from(at).ok()).unwrap_or(0);
     let suggested = suggested_for.filter(|letter| *letter == last.id).map(|_| suggested);
     Ok(Some(MailRow {
+        problem: String::new(),
         thread,
         account,
         people: if is_sent { receivers(shown) } else { writers(&lines) },

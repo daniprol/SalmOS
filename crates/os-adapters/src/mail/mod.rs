@@ -173,7 +173,7 @@ impl Engine {
             });
             accounts.collect::<Result<Vec<_>, OsError>>()
         })?;
-        Ok(MailAnswer::Accounts { accounts })
+        Ok(MailAnswer::Accounts { accounts, not_sent: 0 })
     }
 
     fn add_account(self: &Arc<Self>, account: MailAccount) -> Result<MailAnswer, OsError> {

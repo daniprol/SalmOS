@@ -176,7 +176,10 @@ fn a_wrong_password_needs_the_person_and_is_never_repeated() {
     desk.act(MailAction::RemoveAccount { account: "me".into() });
     assert_eq!(desk.keys.names().unwrap(), Vec::<String>::new());
     assert_eq!(desk.rows(MailPlace::Inbox), []);
-    assert_eq!(desk.act(MailAction::Accounts), MailAnswer::Accounts { accounts: Vec::new() });
+    assert_eq!(
+        desk.act(MailAction::Accounts),
+        MailAnswer::Accounts { accounts: Vec::new(), not_sent: 0 }
+    );
     let bytes = std::fs::read(folder.path().join("mail.db")).unwrap();
     assert!(!bytes.windows(7).any(|part| part == b"Invoice"));
 }

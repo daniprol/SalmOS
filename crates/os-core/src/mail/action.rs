@@ -55,10 +55,11 @@ pub enum MailAction {
     FindPeople { words: String },
 
     /// Changes conversations, here at once and on the server as soon as possible. When an agent wants
-    /// it, `names` says which ones, for the question to the person.
+    /// it, `names` says which ones, for the question to the person. A conversation can have letters in
+    /// several places: those in `place` are meant, if there are some.
     ///
     /// `=>` [`MailAnswer::Changed`]
-    Change { threads: Vec<i64>, change: MailChange, names: Vec<String> },
+    Change { threads: Vec<i64>, change: MailChange, place: Option<MailPlace>, names: Vec<String> },
     /// Takes back a [`MailAction::Change`].
     ///
     /// `=>` [`MailAnswer::Changed`]
@@ -127,6 +128,8 @@ pub enum MailAnswer {
     Done,
     Accounts {
         accounts: Vec<AccountStatus>,
+        /// How many drafts are there because they could not be sent.
+        not_sent: usize,
     },
     /// The servers for an address, as far as anybody knows them.
     Found {

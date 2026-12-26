@@ -159,18 +159,20 @@ impl Office {
                 let is_it = |it: &AccountStatus| it.account.id == account.id;
                 self.accounts.retain(|it| !is_it(it));
                 self.accounts.push(AccountStatus { account, ..self::account("x@y.example") });
-                MailAnswer::Accounts { accounts: self.accounts.clone() }
+                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
             }
             MailAction::ChangeAccount { account } => {
                 let mut accounts = self.accounts.iter_mut().map(|it| &mut it.account);
                 *accounts.find(|it| it.id == account.id).unwrap() = account.clone();
-                MailAnswer::Accounts { accounts: self.accounts.clone() }
+                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
             }
             MailAction::RemoveAccount { account } => {
                 self.accounts.retain(|it| it.account.id != account);
-                MailAnswer::Accounts { accounts: self.accounts.clone() }
+                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
             }
-            MailAction::Accounts => MailAnswer::Accounts { accounts: self.accounts.clone() },
+            MailAction::Accounts => {
+                MailAnswer::Accounts { accounts: self.accounts.clone(), not_sent: 0 }
+            }
             MailAction::List { query, first, count } => self.list(query, first, count),
             MailAction::Open { thread } => {
                 let letters = self.letters.iter().filter(|it| it.thread == thread);

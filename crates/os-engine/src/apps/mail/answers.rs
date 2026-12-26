@@ -64,7 +64,7 @@ impl Model {
 
     fn take(&mut self, action: MailAction, answer: MailAnswer) -> Vec<Command> {
         match (action, answer) {
-            (action, MailAnswer::Accounts { accounts }) => {
+            (action, MailAnswer::Accounts { accounts, .. }) => {
                 let was_empty = self.accounts.is_empty();
                 let is_old = action == MailAction::Accounts && self.accounts_asked.end();
                 (self.accounts, self.is_ready) = (accounts, true);
@@ -197,6 +197,7 @@ impl Model {
             commands.push(mail(MailAction::Change {
                 threads: vec![thread],
                 change,
+                place: None,
                 names: Vec::new(),
             }));
         }

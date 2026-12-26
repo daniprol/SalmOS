@@ -134,7 +134,9 @@ fn an_invitation_opens_and_the_person_answers_it() {
 
 #[test]
 fn each_step_of_the_small_model_does_what_its_label_says() {
-    let change = |change| vec![MailAction::Change { threads: vec![1], change, names: Vec::new() }];
+    let change = |change| {
+        vec![MailAction::Change { threads: vec![1], change, place: None, names: Vec::new() }]
+    };
     for (action, label, expected) in [
         (HintAction::Archive, "Archive", change(MailChange::Archive)),
         (HintAction::Star, "Add a star", change(MailChange::Star(true))),

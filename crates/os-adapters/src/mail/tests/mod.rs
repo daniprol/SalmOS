@@ -121,7 +121,9 @@ impl Desk {
     }
 
     fn state(&self) -> MailState {
-        let MailAnswer::Accounts { accounts } = self.act(MailAction::Accounts) else { panic!() };
+        let MailAnswer::Accounts { accounts, .. } = self.act(MailAction::Accounts) else {
+            panic!()
+        };
         accounts[0].state.clone()
     }
 
@@ -130,12 +132,16 @@ impl Desk {
     }
 
     fn folder(&self, name: &str) -> i64 {
-        let MailAnswer::Accounts { accounts } = self.act(MailAction::Accounts) else { panic!() };
+        let MailAnswer::Accounts { accounts, .. } = self.act(MailAction::Accounts) else {
+            panic!()
+        };
         accounts[0].folders.iter().find(|folder| folder.name == name).unwrap().id
     }
 
     fn unread(&self, name: &str) -> usize {
-        let MailAnswer::Accounts { accounts } = self.act(MailAction::Accounts) else { panic!() };
+        let MailAnswer::Accounts { accounts, .. } = self.act(MailAction::Accounts) else {
+            panic!()
+        };
         accounts[0].folders.iter().find(|folder| folder.name == name).unwrap().unread
     }
 
@@ -165,7 +171,12 @@ impl Desk {
 
     /// Changes one conversation and returns the number to undo it.
     fn change(&self, thread: i64, change: MailChange) -> Option<i64> {
-        match self.act(MailAction::Change { threads: vec![thread], change, names: vec![] }) {
+        match self.act(MailAction::Change {
+            threads: vec![thread],
+            change,
+            place: None,
+            names: vec![],
+        }) {
             MailAnswer::Changed { undo, .. } => undo,
             other => panic!("{other:?}"),
         }

@@ -27,6 +27,9 @@ use crate::error::OsError;
 
 /// The way to the mail engine. All of these can take as long as they need, so they are called on
 /// background threads. No password ever comes out of them, and no error has one in it.
+///
+/// When SalmOS ends and drops the last of them, letters that only wait for the seconds in which the
+/// person can take them back leave at once. That takes some seconds at most.
 #[derive(Clone)]
 pub struct Mail {
     pub act: Arc<dyn Fn(MailAction) -> Result<MailAnswer, OsError> + Send + Sync>,
