@@ -1,8 +1,8 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
 use os_core::{
-    ButtonKind, Command, IconName, Picture, PictureFit, SystemInfo, TextAlign, TextStyle, UiNode,
-    tr, tr_with,
+    ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
+    UiNode, WidgetMenu, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -29,6 +29,14 @@ pub fn page(title: &str, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
         *flush = true;
     }
     page
+}
+
+/// What a right click in the window offers.
+pub fn with_menus(mut window: UiNode, items: Vec<WidgetMenu>) -> UiNode {
+    if let UiNode::Window { menus, .. } = &mut window {
+        *menus = items;
+    }
+    window
 }
 
 pub fn row(children: Vec<UiNode>) -> UiNode {
@@ -69,6 +77,15 @@ pub fn icon_list(
         notes: Vec::new(),
         selected_index,
     }
+}
+
+/// The rows that are selected after a click on a list or table where a person can select several. Agents
+/// and tests may say only which row they click.
+pub fn chosen_rows(msg: &Message) -> Vec<usize> {
+    let rows = msg.payload["selected"]
+        .as_array()
+        .map(|rows| rows.iter().filter_map(|row| usize::try_from(row.as_u64()?).ok()).collect());
+    rows.unwrap_or_else(|| msg.index("index").into_iter().collect())
 }
 
 pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {

@@ -230,3 +230,35 @@ fn a_failed_restore_changes_nothing() {
     assert!(app.restore(&broken).is_err());
     assert_eq!(app.snapshot(), before);
 }
+
+#[test]
+fn a_menu_item_and_selected_rows_reach_the_app() {
+    let code = r#"
+app = { title = "Rows" }
+function init() return { chosen = {}, dropped = 0 } end
+function update(m, msg)
+  if msg.type == "rows" and msg.dropped then m.dropped = msg.index
+  elseif msg.type == "rows" then m.chosen = msg.selected
+  elseif msg.type == "clear" then m.chosen = {} end
+  return m
+end
+function view(m)
+  return Window("Rows", {
+    List { id = "rows", items = { "a", "b", "c" }, selected = m.chosen, drops = { 1 } },
+    menus = { { of = "rows", items = { { id = "clear", label = "Clear" } } } },
+  })
+end"#;
+    let mut app = load("rows", code).unwrap();
+    assert!(app.available_messages().contains(&"clear".to_string()));
+    send(&mut app, "rows", json!({ "index": 2, "selected": [0, 2] }));
+    let rows = |app: &LuaApp| match &app.view().children()[0] {
+        UiNode::List { selected, .. } => selected.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(app.state_json()["chosen"], json!([1, 3]), "Lua counts from 1");
+    assert_eq!(rows(&app), Some(vec![0, 2]));
+    send(&mut app, "rows", json!({ "index": 0, "dropped": "rows" }));
+    assert_eq!(app.state_json()["dropped"], 1);
+    send(&mut app, "clear", json!({}));
+    assert_eq!(rows(&app), Some(Vec::new()));
+}

@@ -16,6 +16,7 @@ const OPENED: &str = "opened_private";
 
 impl Workspace {
     pub fn reach(&self, command: &Command) -> Reach {
+        let place;
         let paths: [&str; 2] = match command {
             Command::RunShell { command, .. } => {
                 return Reach {
@@ -29,8 +30,15 @@ impl Workspace {
             | Command::FindFiles { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
+            | Command::MakeFolder { path }
             | Command::DeletePath { path } => [path, ""],
-            Command::RenamePath { path, new_path } => [path, new_path],
+            Command::RenamePath { path, new_path } | Command::CopyPath { path, new_path } => {
+                [path, new_path]
+            }
+            Command::RestorePath { item } => {
+                place = self.place_of(item);
+                [&place, ""]
+            }
             _ => return Reach::default(),
         };
         let real = paths.map(|path| self.real(path).unwrap_or_default());

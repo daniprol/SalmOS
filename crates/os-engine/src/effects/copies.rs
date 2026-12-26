@@ -168,7 +168,9 @@ impl Look {
 /// The paths that a change is about.
 pub fn paths(change: &ChangeKind) -> Vec<&String> {
     match change {
-        ChangeKind::FileWritten { path, .. } | ChangeKind::FileTrashed { path, .. } => vec![path],
+        ChangeKind::FileWritten { path, .. }
+        | ChangeKind::FileTrashed { path, .. }
+        | ChangeKind::PathMade { path, .. } => vec![path],
         ChangeKind::FileRenamed { path, new_path } => vec![path, new_path],
         ChangeKind::FilesChanged { files, missed, .. } => {
             files.iter().map(|file| &file.path).chain(missed).collect()
@@ -208,7 +210,7 @@ fn free_folder(trash: &Path, name: &str) -> Option<String> {
 }
 
 /// The copy keeps the time, so that a file that comes back has its old one.
-fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(super) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }

@@ -1,6 +1,6 @@
 //! Making widgets, and looking around in a tree of them.
 
-use super::{ButtonKind, IconName, TextAlign, TextStyle, UiNode};
+use super::{ButtonKind, IconName, MenuItem, TextAlign, TextStyle, UiNode};
 impl UiNode {
     /// A window as an app returns it. The OS decides its id and place.
     pub fn window(title: &str, children: Vec<UiNode>) -> Self {
@@ -75,6 +75,15 @@ impl UiNode {
             UiNode::SplitPane { left, right, .. } => vec![left, right],
             _ => Vec::new(),
         }
+    }
+
+    /// The items in the menus of a window.
+    pub fn menu_items(&self) -> impl Iterator<Item = &MenuItem> {
+        let menus = match self {
+            UiNode::Window { menus, .. } => &menus[..],
+            _ => &[],
+        };
+        menus.iter().flat_map(|menu| &menu.items)
     }
 
     /// The widget's id, for the widgets that have one.

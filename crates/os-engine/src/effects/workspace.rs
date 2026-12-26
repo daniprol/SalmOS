@@ -4,8 +4,12 @@
 //! is an error. Deleted files move to a hidden trash folder, so a delete can be undone.
 //!
 //! - [`trash`]: where that folder is.
+//! - [`bin`]: what people see of it.
+//! - [`making`]: new folders and copies.
 //! - [`names`]: what else a path can mean on Windows.
 
+pub mod bin;
+mod making;
 pub mod names;
 mod trash;
 
@@ -22,6 +26,8 @@ use crate::lua::local_times;
 
 /// The name of the trash in paths, also in the history. The folder itself is somewhere else.
 pub(super) const TRASH: &str = ".trash";
+/// Why most things are in there: `.trash/deleted-1-plan.txt`.
+const DELETED: &str = "deleted";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// For Windows, where the words of a model or a habit of a person can differ from this.
@@ -84,6 +90,12 @@ impl Workspace {
         match command {
             Command::DeletePath { path } => self.deletable(path).map(drop),
             Command::RenamePath { path, new_path } => self.renamable(path, new_path).map(drop),
+            Command::MakeFolder { path } => self.new_file(path).map(drop),
+            Command::CopyPath { path, new_path } => self.copyable(path, new_path),
+            Command::RestorePath { item } => self.in_bin(item).map(drop),
+            Command::EmptyBin { items } => {
+                items.iter().try_for_each(|it| self.in_bin(it).map(drop))
+            }
             Command::WriteFile { path, .. } => self.current_text(path).map(drop),
             _ => Ok(()),
         }
@@ -167,7 +179,8 @@ impl Workspace {
 
     /// Moves a file or a folder to the trash.
     pub fn delete(&self, path: &str) -> Result<ChangeKind, OsError> {
-        let trash_path = self.throw_away(path, "deleted")?;
+        let trash_path = self.throw_away(path, DELETED)?;
+        self.remember_place(path, &trash_path);
         Ok(ChangeKind::FileTrashed { path: path.into(), trash_path })
     }
 
@@ -254,6 +267,9 @@ impl Workspace {
                 .canonicalize()
                 .ok()
                 .is_some_and(|real| target.canonicalize().ok() == Some(real));
+        if !is_present(&source) {
+            return Err(making::missing(from));
+        }
         if is_present(&target) && !is_same {
             return Err(OsError::File(tr_with("`{to}` already exists", &[("to", &to)])));
         }
@@ -325,7 +341,7 @@ impl Workspace {
     /// Like [`Workspace::inside`], but the trash is out of reach too.
     fn resolve(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.inside(path)?;
-        let in_trash = || OsError::Denied(tr_with("`{path}` is in the trash", &[("path", &path)]));
+        let in_trash = || OsError::Denied(tr_with("`{path}` is in the bin", &[("path", &path)]));
         if full.starts_with(&self.trash) {
             return Err(in_trash());
         }

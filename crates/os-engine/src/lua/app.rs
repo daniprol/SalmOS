@@ -280,6 +280,9 @@ pub fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
     {
         messages.insert(name.into());
     }
+    for item in node.menu_items().filter(|item| !item.id.is_empty()) {
+        messages.insert(item.id.split(':').next().unwrap_or_default().into());
+    }
     for child in node.children() {
         collect_messages(child, messages);
     }

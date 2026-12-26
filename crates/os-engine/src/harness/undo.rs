@@ -257,9 +257,9 @@ impl Runtime {
             }
             ChangeKind::FilesChanged { .. } => list(&paths),
             ChangeKind::FileRenamed { new_path, .. } => new_path.clone(),
-            ChangeKind::FileWritten { path, .. } | ChangeKind::FileTrashed { path, .. } => {
-                path.clone()
-            }
+            ChangeKind::FileWritten { path, .. }
+            | ChangeKind::FileTrashed { path, .. }
+            | ChangeKind::PathMade { path, .. } => path.clone(),
             ChangeKind::WindowPlaced { .. } => {
                 tr_with("the place of {title}", &[("title", &title)])
             }

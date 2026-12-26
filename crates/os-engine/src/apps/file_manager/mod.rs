@@ -4,8 +4,16 @@
 //! The app never touches a file itself. It asks for a listing, and shows it when `dir_listed`
 //! arrives. The OS sends `files_changed` whenever anybody changes a file, so the table is
 //! always up to date.
+//!
+//! - [`choosing`]: which entries are selected.
+//! - [`changing`]: cut, paste, delete and names.
+//! - [`menu`]: the same by right click.
+//! - [`finding`]: the search.
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, UiNode, to_translate, tr};
+use os_core::{
+    App, AppState, Capability, Command, CopiedFiles, Message, OsError, SystemInfo, UiNode,
+    to_translate, tr, tr_with,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -13,11 +21,15 @@ use super::widgets::{send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
-pub use entry::Entry;
+use changing::{Naming, within};
+pub use entry::{Entry, day_text, size_text};
 use finding::Finding;
 
+mod changing;
+mod choosing;
 mod entry;
 mod finding;
+mod menu;
 mod view;
 
 const ROOT: &str = ".";
@@ -39,15 +51,21 @@ struct Model {
     /// The folders at the side: those at the top of the workspace.
     places: Vec<String>,
     entries: Vec<Entry>,
-    /// The name of the selected entry.
-    selected: Option<String>,
+    /// The names of the selected entries.
+    selected: Vec<String>,
+    /// The one that the person clicked last.
+    cursor: Option<String>,
     /// The start of the selected file, once it was read.
     preview: Option<String>,
-    /// The name being typed for a new file.
-    new_name: Option<String>,
-    /// The entry to select when the listing arrives.
+    /// The name that the person types.
+    naming: Option<Naming>,
+    /// What the person tried and Files can't do.
+    problem: Option<String>,
+    /// The entries to select when the listing arrives.
     #[serde(skip)]
-    to_select: Option<String>,
+    arrived: Vec<String>,
+    /// What can be pasted.
+    copied: CopiedFiles,
     /// While the person searches, this is shown instead of the folder.
     finding: Option<Finding>,
 }
@@ -59,10 +77,13 @@ impl Default for Model {
             wanted: ROOT.into(),
             places: Vec::new(),
             entries: Vec::new(),
-            selected: None,
+            selected: Vec::new(),
+            cursor: None,
             preview: None,
-            new_name: None,
-            to_select: None,
+            naming: None,
+            problem: None,
+            arrived: Vec::new(),
+            copied: CopiedFiles::default(),
             finding: None,
         }
     }
@@ -88,7 +109,13 @@ impl App for FileManager {
             "up",
             "open",
             "delete",
+            "cut",
+            "copy",
+            "paste",
+            "rename",
+            "pin",
             "new_file",
+            "new_folder",
             "name",
             "create",
             "cancel",
@@ -126,7 +153,13 @@ impl App for FileManager {
         self.hooks.restore(&state.patches)
     }
 
-    /// `Desktop` is for opening a file in Notes or the Viewer.
+    fn observe(&mut self, system: &SystemInfo) {
+        if self.model.copied != system.copied_files {
+            self.model.copied = system.copied_files.clone();
+        }
+    }
+
+    /// `Desktop` is for opening a file in Notes or the Viewer, and for what is copied.
     fn capabilities(&self) -> Vec<Capability> {
         vec![Capability::FsRead, Capability::FsWrite, Capability::FsDelete, Capability::Desktop]
     }
@@ -135,6 +168,9 @@ impl App for FileManager {
 impl Model {
     fn update(&mut self, msg: &Message) -> Vec<Command> {
         if let Some(commands) = self.update_search(msg) {
+            return commands;
+        }
+        if let Some(commands) = self.update_files(msg) {
             return commands;
         }
         match msg.msg_type.as_str() {
@@ -148,46 +184,18 @@ impl Model {
             "place" => {
                 let index = msg.index("index").unwrap_or(0);
                 let place = index.checked_sub(1).and_then(|index| self.places.get(index));
-                return self.go(place.map_or(ROOT.into(), String::clone));
-            }
-            "pick" => {
-                let entry = msg.index("index").and_then(|index| self.entries.get(index));
-                let name = entry.map(|entry| entry.name.clone());
-                if name != self.selected {
-                    (self.selected, self.preview) = (name, None);
+                let place = place.map_or(ROOT.into(), String::clone);
+                if msg.text("dropped").is_some() {
+                    return self.move_into(&place);
                 }
-                let is_double_click = msg.payload.get("open").is_some();
-                return if is_double_click { self.open() } else { self.read_selected() };
+                return self.go(place);
             }
+            "pick" => return self.choose(msg),
             "open" => return self.open(),
-            "delete" => {
-                let path = self.selected.as_deref().map(|name| self.path_of(name));
-                return path.map(|path| Command::DeletePath { path }).into_iter().collect();
-            }
             "file_read" => {
-                let selected = self.selected.as_deref().map(|name| self.path_of(name));
+                let selected = self.only_chosen().map(|entry| self.path_of(&entry.name));
                 if selected.as_deref() == msg.text("path") {
                     self.preview = msg.text("content").map(|text| shorten(text, MAX_PREVIEW));
-                }
-            }
-
-            "new_file" => self.new_name = Some(String::new()),
-            "cancel" => self.new_name = None,
-            "name" => {
-                self.new_name = msg.text("value").map(String::from);
-                if msg.payload.get("submit").is_some() {
-                    return self.create();
-                }
-            }
-            "create" => {
-                if let Some(name) = msg.text("value") {
-                    self.new_name = Some(name.into());
-                }
-                return self.create();
-            }
-            "file_written" => {
-                if let Some(name) = self.new_name.take() {
-                    (self.selected, self.preview) = (Some(name.trim().into()), None);
                 }
             }
 
@@ -207,7 +215,8 @@ impl Model {
     }
 
     fn go(&mut self, folder: String) -> Vec<Command> {
-        (self.wanted, self.to_select) = (folder, None);
+        (self.wanted, self.problem) = (folder, None);
+        self.arrived.clear();
         vec![list(&self.wanted)]
     }
 
@@ -218,12 +227,12 @@ impl Model {
             return self.go(path.into());
         }
         let commands = self.go(parent(path).into());
-        self.to_select = path.rsplit('/').next().map(String::from);
+        self.cursor = None;
+        self.arrived.extend(path.rsplit('/').next().map(String::from));
         commands
     }
 
-    /// Keeps the selection as long as the file exists, and reads it again because it may be
-    /// what changed.
+    /// Reads the selected file again, because it may be what changed.
     fn show_listing(&mut self, msg: &Message) -> Vec<Command> {
         let entries = msg.payload.get("entries").cloned().unwrap_or_default();
         let entries: Vec<Entry> = serde_json::from_value(entries).unwrap_or_default();
@@ -235,22 +244,18 @@ impl Model {
         if folder != self.wanted {
             return Vec::new();
         }
-        self.entries = entries;
         if folder != self.folder {
             self.folder = folder.into();
-            (self.selected, self.new_name) = (None, None);
+            (self.selected, self.cursor, self.naming) = (Vec::new(), None, None);
         }
-        if let Some(name) = self.to_select.take() {
-            (self.selected, self.preview) = (Some(name), None);
-        }
-        if self.selected_entry().is_none() {
-            (self.selected, self.preview) = (None, None);
-        }
+        let selected = self.select_in(&entries);
+        self.entries = entries;
+        self.select(selected);
         self.read_selected()
     }
 
     fn read_selected(&self) -> Vec<Command> {
-        match self.selected_entry() {
+        match self.only_chosen() {
             Some(entry) if entry.is_text() => {
                 vec![Command::ReadFile { path: self.path_of(&entry.name) }]
             }
@@ -259,46 +264,20 @@ impl Model {
     }
 
     fn open(&mut self) -> Vec<Command> {
-        let Some(entry) = self.selected_entry() else { return Vec::new() };
+        let Some(entry) = self.only_chosen().cloned() else { return Vec::new() };
         let path = self.path_of(&entry.name);
         if entry.is_dir {
             return self.go(path);
         }
         if !entry.is_text() && !entry.is_viewable() {
+            self.problem = Some(tr_with("No app can open {name}", &[("name", &entry.name)]));
             return Vec::new();
         }
         vec![send("os.open", opens_path(&path, false))]
     }
 
-    fn create(&self) -> Vec<Command> {
-        match self.new_name.as_deref().map(str::trim) {
-            Some(name) if self.problem_with(name).is_none() => {
-                vec![Command::WriteFile { path: self.path_of(name), content: String::new() }]
-            }
-            _ => Vec::new(),
-        }
-    }
-
-    /// Why a new file can't have this name.
-    fn problem_with(&self, name: &str) -> Option<&'static str> {
-        if name.is_empty() {
-            Some(tr("Type a name, such as ideas.txt"))
-        } else if name.contains('/') || name == ROOT || name == ".." {
-            Some(tr("A name can't contain a slash"))
-        } else if self.entries.iter().any(|entry| entry.name == name) {
-            Some(tr("There is a file with this name"))
-        } else {
-            None
-        }
-    }
-
-    fn selected_entry(&self) -> Option<&Entry> {
-        let selected = self.selected.as_deref()?;
-        self.entries.iter().find(|entry| entry.name == selected)
-    }
-
     fn path_of(&self, name: &str) -> String {
-        if self.folder == ROOT { name.into() } else { format!("{}/{name}", self.folder) }
+        within(&self.folder, name)
     }
 }
 

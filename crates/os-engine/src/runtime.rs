@@ -27,8 +27,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Language, LinkReader, Message,
-    OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    Actor, App, Browser, CopiedFiles, EventRecord, EventStore, FitCheck, Gauge, Language,
+    LinkReader, Message, OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf,
+    ToolResult,
 };
 
 use crate::builds::Projects;
@@ -89,6 +90,8 @@ pub struct Runtime {
     pub(crate) computer_language: Language,
     /// What the person copied last, and when. Never stored.
     pub(crate) copied: Option<(u64, String)>,
+    /// The files that the person copied or cut. Never stored.
+    pub(crate) copied_files: CopiedFiles,
     pub(crate) schedule: Schedule,
     pub(crate) marks: Marks,
     /// The private files that the person opened, with the window. Its app may read them again.

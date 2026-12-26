@@ -22,16 +22,12 @@ impl Runtime {
     pub fn desktop(&mut self) -> Desktop {
         self.observe();
         let has_agent = self.has_agent();
-        let icons = self.registry.infos().into_iter().map(|app| UiNode::Icon {
-            id: format!("os.open:{}", app.id),
-            name: app.icon,
-            label: app.title,
-        });
+        let icons = self.icons();
         Desktop {
             theme: self.theme.clone(),
             bar: self.bar_view(),
-            icons: icons.collect(),
-            menus: Vec::new(),
+            menus: self.icon_menus(&icons),
+            icons,
             windows: self
                 .windows
                 .iter()
@@ -92,7 +88,7 @@ impl Runtime {
             changes: self.history.infos(),
             position: self.history.position(),
             settings: self.settings.clone(),
-            copied_files: Default::default(),
+            copied_files: self.copied_files.clone(),
             computer_language: self.computer_language,
             shortcuts: self.shortcuts(),
             usage: self.harness.ledger.report.clone(),
@@ -196,7 +192,8 @@ fn check_secrets(node: &UiNode) -> Result<(), OsError> {
 }
 
 fn collect_os_ids<'a>(node: &'a UiNode, ids: &mut Vec<&'a str>) {
-    ids.extend(node.id().filter(|id| id.starts_with("os.")));
+    let items = node.menu_items().map(|item| &*item.id);
+    ids.extend(node.id().into_iter().chain(items).filter(|id| id.starts_with("os.")));
     node.children().into_iter().for_each(|child| collect_os_ids(child, ids));
 }
 

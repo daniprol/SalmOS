@@ -230,6 +230,13 @@ function view(m)
     w = 620, h = 400, flush = true,
     toolbar(m),
     SplitPane { ratio = 0.3, note_list(m), page(m) },
+    menus = {
+      { of = "pick", items = {
+        { id = "delete", label = tr("Delete note"), icon = "trash", keys = "delete backspace",
+          disabled = m.path == "" },
+      } },
+      { items = { { id = "new", label = tr("New note"), icon = "plus" } } },
+    },
   })
 end
 

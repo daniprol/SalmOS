@@ -41,6 +41,39 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
                 change: Some(change),
             })
         }
+        Command::MakeFolder { path } => workspace.make_folder(path).map(|change| Outcome {
+            msg_type: "folder_made",
+            payload: json!({ "path": path }),
+            files_changed: true,
+            change: Some(change),
+        }),
+        // The desktop does this one in the background, because a folder can be large.
+        Command::CopyPath { path, new_path } => {
+            workspace.copy(path, new_path).map(|(new_path, change)| Outcome {
+                msg_type: "path_copied",
+                payload: json!({ "path": path, "new_path": new_path }),
+                files_changed: true,
+                change: Some(change),
+            })
+        }
+        Command::ListBin => workspace.list_bin().map(|payload| Outcome {
+            msg_type: "bin_listed",
+            payload,
+            ..Outcome::default()
+        }),
+        Command::RestorePath { item } => workspace.restore(item).map(|(path, change)| Outcome {
+            msg_type: "path_restored",
+            payload: json!({ "item": item, "path": path }),
+            files_changed: true,
+            change: Some(change),
+        }),
+        // Undo can't take it back, so it is not in the history.
+        Command::EmptyBin { items } => workspace.empty_bin(items).map(|()| Outcome {
+            msg_type: "bin_emptied",
+            payload: json!({ "items": items }),
+            files_changed: true,
+            change: None,
+        }),
         _ => Err(OsError::Invalid("this command is not about a file".into())),
     }
 }

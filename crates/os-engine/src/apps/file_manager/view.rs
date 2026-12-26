@@ -2,10 +2,10 @@
 
 use os_core::{IconName, TextStyle, UiNode, tr, tr_with};
 
-use super::entry::Entry;
+use super::entry::{Entry, day_text};
 use super::finding::Finding;
 use super::{HOME, Model, ROOT};
-use crate::apps::widgets::{dim, icon_list, input, page, scroll, split, text};
+use crate::apps::widgets::{dim, icon_list, input, page, scroll, split, text, with_menus};
 
 impl Model {
     pub fn view(&self) -> UiNode {
@@ -17,12 +17,8 @@ impl Model {
         };
         let title = self.folder.rsplit('/').next().filter(|name| *name != ROOT);
         let content = split(0.27, self.places(), content);
-        page(
-            title.unwrap_or(tr("Files")),
-            660,
-            400,
-            vec![self.toolbar(), content, dim(self.status())],
-        )
+        let children = vec![self.toolbar(), content, dim(self.status())];
+        with_menus(page(title.unwrap_or(tr("Files")), 660, 400, children), self.menus())
     }
 
     fn toolbar(&self) -> UiNode {
@@ -31,10 +27,9 @@ impl Model {
                 input("find", &finding.words, tr("Name or text")),
                 UiNode::icon_button("search", IconName::Close, tr("Close the search"), true),
             ]
-        } else if let Some(name) = &self.new_name {
-            // Enter creates the file.
+        } else if let Some(naming) = &self.naming {
             vec![
-                input("name", name, tr("Name of the new file")),
+                self.name_input(naming),
                 UiNode::icon_button("cancel", IconName::Close, tr("Cancel"), true),
             ]
         } else {
@@ -44,12 +39,13 @@ impl Model {
                 UiNode::icon_button("up", IconName::Up, tr("Up"), self.folder != ROOT),
                 text(path.join("  /  "), TextStyle::Normal),
                 UiNode::icon_button("search", IconName::Search, tr("Search in this folder"), true),
+                UiNode::icon_button("new_folder", IconName::NewFolder, tr("New folder"), true),
                 UiNode::icon_button("new_file", IconName::Plus, tr("New file"), true),
                 UiNode::icon_button(
                     "delete",
                     IconName::Trash,
                     tr("Delete"),
-                    self.selected.is_some(),
+                    !self.selected.is_empty(),
                 ),
             ]
         };
@@ -65,7 +61,12 @@ impl Model {
             }
         };
         let folders = self.places.iter().map(|place| (IconName::Folder, place.clone()));
-        icon_list("place", [(IconName::Home, tr(HOME).into())].into_iter().chain(folders), selected)
+        let rows = [(IconName::Home, tr(HOME).into())].into_iter().chain(folders);
+        let mut list = icon_list("place", rows, selected);
+        if let UiNode::List { drops, items, .. } = &mut list {
+            *drops = (0..items.len()).collect();
+        }
+        list
     }
 
     /// The line at the bottom.
@@ -73,32 +74,42 @@ impl Model {
         if let Some(finding) = &self.finding {
             return finding.status(&self.folder);
         }
-        if let Some(name) = self.new_name.as_deref().map(str::trim) {
-            return self.problem_with(name).unwrap_or(tr("Enter creates the file")).into();
+        if let Some(naming) = &self.naming {
+            return self.name_status(naming);
+        }
+        if let Some(problem) = &self.problem {
+            return problem.clone();
         }
         let count = match self.entries.len() {
             1 => tr("1 item").into(),
             count => tr_with("{count} items", &[("count", &count)]),
         };
-        match &self.selected {
-            Some(name) => {
-                tr_with("{count}, {name} selected", &[("count", &count), ("name", &name)])
+        match &self.selected[..] {
+            [] => count,
+            [name] => tr_with("{count}, {name} selected", &[("count", &count), ("name", name)]),
+            many => {
+                tr_with("{count}, {many} selected", &[("count", &count), ("many", &many.len())])
             }
-            None => count,
         }
     }
 
     fn table(&self) -> UiNode {
-        let selected = self.selected.as_deref();
-        let row = |entry: &Entry| vec![entry.name.clone(), entry.changed_text(), entry.size_text()];
+        let rows_of = |is_it: &dyn Fn(&Entry) -> bool| {
+            let rows = self.entries.iter().enumerate();
+            rows.filter(|(_, entry)| is_it(entry)).map(|(index, _)| index).collect::<Vec<_>>()
+        };
+        let selected = rows_of(&|entry| self.selected.contains(&entry.name));
+        let cursor = rows_of(&|entry| Some(&entry.name) == self.cursor.as_ref()).first().copied();
+        let row =
+            |entry: &Entry| vec![entry.name.clone(), day_text(&entry.changed), entry.size_text()];
         UiNode::Table {
-            selected: None,
-            drops: Vec::new(),
+            selected_index: cursor.or(selected.first().copied()),
+            selected: Some(selected),
+            drops: rows_of(&|entry| entry.is_dir),
             id: "pick".into(),
             headers: [tr("Name"), tr("Changed"), tr("Size")].map(String::from).to_vec(),
             rows: self.entries.iter().map(row).collect(),
             icons: self.entries.iter().map(Entry::icon).collect(),
-            selected_index: self.entries.iter().position(|e| Some(e.name.as_str()) == selected),
         }
     }
 

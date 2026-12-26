@@ -285,7 +285,7 @@ fn every_command_can_be_built() {
             cmd.rename('a', 'b'), cmd.delete('a'), cmd.shell('ls'), cmd.ask('help'), false,
             cmd.send { msg_type = 'os.open', payload = { app = 'notes' } },
             cmd.schedule { delay_ms = 1.5 * 1000, msg_type = 'tick' },
-            cmd.error('oops'),
+            cmd.error('oops'), cmd.make_folder('a'), cmd.copy('a', 'b'),
         }",
     );
     let path = || "a".to_string();
@@ -311,6 +311,8 @@ fn every_command_can_be_built() {
             },
             Command::Schedule { delay_ms: 1500, msg_type: "tick".into(), payload: Value::Null },
             Command::ReportError { error: "oops".into() },
+            Command::MakeFolder { path: path() },
+            Command::CopyPath { path: path(), new_path: "b".into() },
         ]
     );
 }
@@ -345,4 +347,29 @@ fn apps_may_reuse_the_names_of_lua_functions() {
         function update(m) end
         function view(m) return Window('T', { Column { Text('hi') } }) end";
     load("names", source).unwrap();
+}
+
+#[test]
+fn an_app_can_have_menus_and_let_people_select_several_rows() {
+    let source = "function view(m) return Window('Mail', {
+            List { id = 'mail', items = { 'a', 'b', 'c' }, selected = { 1, 3 }, drops = { 2 } },
+            menus = {
+                { of = 'mail', items = {
+                    { id = 'archive', label = 'Archive', icon = 'archive', keys = 'e' },
+                    { label = '-' },
+                    { id = 'delete', label = 'Delete', disabled = true },
+                } },
+                { items = { { id = 'new', label = 'New' } } },
+            },
+        }) end";
+    let script = Script::build("test.lua", source, &[]).unwrap();
+    let window = script.view(&json!({}), None).unwrap();
+    let UiNode::Window { menus, children, .. } = &window else { panic!("{window:?}") };
+    assert_eq!(menus.iter().map(|menu| menu.of.as_str()).collect::<Vec<_>>(), ["mail", ""]);
+    assert!(menus[0].items[2].disabled && menus[0].items[0].keys == "e");
+    let UiNode::List { selected, drops, .. } = &children[0] else { panic!("{children:?}") };
+    assert_eq!((selected, drops), (&Some(vec![0, 2]), &vec![1]), "Lua counts from 1");
+    assert_eq!(window.menu_items().count(), 4);
+    let none = widget("List { id = 'mail', items = {}, selected = {} }").unwrap();
+    assert!(matches!(none, UiNode::List { selected: Some(rows), .. } if rows.is_empty()));
 }

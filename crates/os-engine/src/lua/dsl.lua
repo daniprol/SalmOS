@@ -31,6 +31,9 @@
 --                                             has path, is_dir, line (a number) and text (the line)
 --     cmd.delete(path)                     -> path_deleted { path }
 --     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
+--     cmd.make_folder(path)                -> folder_made { path }
+--     cmd.copy(path, new_path)             -> path_copied { path, new_path }. When the name is taken,
+--                                             the copy gets another one, such as "plan (2).txt"
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
 --                                             It has no network, unless you write
 --                                             cmd.shell { command = "curl ...", network = true }
@@ -109,6 +112,12 @@ local icons = {
 -- Containers
 define_widget("Window", "window", { "title" }, { title = text }, {
   id = text, x = whole, y = whole, w = size, h = size, modal = flag, children = widgets,
+  menus = list_of(check.record({ items = list_of(check.record({ label = text },
+    { id = text, icon = one_of(icons), keys = text, disabled = flag })) }, { of = text })),
+                -- what a right click offers on the widget with the id `of`, or beside all widgets
+                -- without it. An item sends its `id` like a button, and its `keys`, such as "f2",
+                -- "delete" or "ctrl+d", do the same. The label "-" is a line. A right click on a
+                -- row of a List or Table selects it first, so the items are about what is selected
   flush = flag, -- the content reaches the edges. A `Row` at the top is then a toolbar, a `Text`
                 -- at the bottom a status line, and a `List` at the left of a `SplitPane` a sidebar
 })
@@ -186,11 +195,17 @@ define_widget("Menu", "menu", { "id", "label", "items" },
   { id = text, label = text, items = texts },
   { icons = list_of(one_of(icons)) }) -- the item "-" is a dividing line, and needs an icon too
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
-  { icons = list_of(one_of(icons)), notes = texts, selected_index = position }) -- `notes` are short
--- texts at the right, one for each item, such as how many messages are new
+  { icons = list_of(one_of(icons)), notes = texts, selected_index = position,
+    selected = list_of(position), drops = list_of(position) }) -- `notes` are short texts at the right,
+-- one for each item, such as how many messages are new.
+-- With `selected`, also when it is empty, people can select several rows, and `msg.selected` has all of
+-- them. `msg.index` is the row of the click, and nil for a click beside the rows. They can also drag the
+-- selected rows onto those in `drops` of the same or another List or Table. Then that one sends
+-- `msg.index` and `msg.dropped`, the id of the widget that they come from
 define_widget("Table", "table", { "id", "headers", "rows" },
   { id = text, headers = texts, rows = list_of(texts) },
-  { icons = list_of(one_of(icons)), selected_index = position })
+  { icons = list_of(one_of(icons)), selected_index = position,
+    selected = list_of(position), drops = list_of(position) }) -- like those of a List
 -- Lines with a sign for how far each one is: the steps of an agent, or a plan. `detail` is short
 -- and at the right, such as "12 s". `depth` puts a line below another one. `follow = true` shows the end
 define_widget("Steps", "steps", { "id", "items" },
@@ -217,6 +232,8 @@ define_command("find_files", "find_files", { "words", "path" }, { words = text }
 define_command("delete", "delete_path", { "path" }, { path = text }, {})
 define_command("rename", "rename_path", { "path", "new_path" },
   { path = text, new_path = text }, {})
+define_command("make_folder", "make_folder", { "path" }, { path = text }, {})
+define_command("copy", "copy_path", { "path", "new_path" }, { path = text, new_path = text }, {})
 define_command("shell", "run_shell", { "command", "network" }, { command = text }, { network = flag })
 define_command("ask", "ask_agent", { "prompt", "input" }, { prompt = text }, { input = text })
 define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_type = text },

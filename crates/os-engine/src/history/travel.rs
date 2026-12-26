@@ -145,9 +145,19 @@ impl Runtime {
             ChangeKind::DrawerChanged { app, before, after } => {
                 self.drawer.put(app, if back { before } else { after }.as_deref())
             }
+            ChangeKind::PathMade { path, kept } => {
+                let touched = ChangeKind::PathMade { path: path.clone(), kept: None };
+                self.touch(&touched);
+                self.workspace.unmake(path, kept, back)
+            }
             file_change => {
                 self.touch(file_change);
-                self.workspace.apply(file_change, back)
+                self.workspace.apply(file_change, back)?;
+                if let ChangeKind::FileRenamed { path, new_path } = file_change {
+                    let (from, to) = if back { (new_path, path) } else { (path, new_path) };
+                    self.move_icons(from, to)?;
+                }
+                Ok(())
             }
         }
     }

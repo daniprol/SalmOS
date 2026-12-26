@@ -41,6 +41,11 @@
 //! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
 //! | `os.import_theme` | `source` | Adds a theme that the person has looked at, and uses it. Only [`Actor::Human`] |
+//! | `os.pin` | `arg`: id of an icon, `at?` | Puts an icon on the desktop, or moves it to this place. The id is `os.open:<app>` or `os.open_path:<path>`. The three messages about icons are only for [`Actor::Human`] |
+//! | `os.unpin` | `arg`: id of an icon | Takes an icon away. The app or file stays |
+//! | `os.reset_icons` | | Puts back the apps of SalmOS that were taken away |
+//! | `os.open_path` | `path` or `arg` | Opens a file or folder in the app for it. Only a person, here or remote |
+//! | `os.copy_files` | `paths`, `cut?` | What to paste next in Files. Not for the agent itself |
 //! | `os.remove_theme` | `id` or `arg` | Removes a theme that was added. Only [`Actor::Human`] |
 //! | `os.build` | `goal` or `value`, `name?`, `app?` | An agent makes a whole app in the background, or a new version of a saved one |
 //! | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on. `os.ask` and `os.fix` of a trial window do the same |
@@ -53,6 +58,7 @@
 //! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
+mod icons;
 mod room;
 mod screen;
 mod session;
@@ -209,6 +215,12 @@ impl Runtime {
             "os.remove_app" => self.remove_app(message)?,
             "os.import_theme" => self.import_theme(message)?,
             "os.remove_theme" => self.remove_theme(text(message, "id")?)?,
+            "os.pin" | "os.unpin" | "os.reset_icons" => self.change_icons(message)?,
+            "os.open_path" => {
+                let payload = self.opening(text(message, "path")?)?;
+                self.open(&Message { payload, ..message.clone() }, by)?;
+            }
+            "os.copy_files" => self.copy_files(message)?,
             "os.build" => self.request_build(message)?,
             "os.change_build" => self.change_build(message)?,
             "os.try_build" => self.try_build(message)?,

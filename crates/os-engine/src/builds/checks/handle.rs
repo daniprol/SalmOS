@@ -185,6 +185,7 @@ fn message(app: &Running, id: &str, payload: Value) -> Result<Message, String> {
     let widget = nodes(&app.view).into_iter().filter(can_send).find(|node| node.id() == Some(&id));
     match widget {
         Some(widget) => complete(widget, &mut payload)?,
+        None if app.view.menu_items().any(|item| item.id == id && !item.disabled) => {}
         None if app.listed.iter().any(|listed| listed == name) => {}
         None => return Err(nothing_called(app, &id)),
     }

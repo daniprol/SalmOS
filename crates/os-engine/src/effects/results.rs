@@ -1,7 +1,7 @@
 //! What happens after a command: the window or the agent that waits hears of it, and the history gets
 //! what changed. Also takes in what the background jobs bring back.
 
-use os_core::{Actor, Command, Message, OsError, ToolResult};
+use os_core::{Actor, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
 use super::{NEWS, Outcome, Request, command_name, copies};
@@ -16,6 +16,9 @@ impl Runtime {
         let result = result.and_then(|mut outcome| {
             if let Some(change) = outcome.change.take() {
                 self.mark_changed_files(&request, &change);
+                if let ChangeKind::FileRenamed { path, new_path } = &change {
+                    self.move_icons(path, new_path)?;
+                }
                 self.record_file_change(&request, change)?;
             }
             // No window shows what the agent's commands print, so the person finds it in History.

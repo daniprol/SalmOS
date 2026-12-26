@@ -49,6 +49,11 @@ pub fn actions(view: &UiNode) -> Vec<Action> {
         let all = interactions(node).into_iter();
         found.extend(all.map(|interaction| Action { id: id.into(), interaction }));
     }
+    for item in view.menu_items().filter(|item| !item.disabled && !item.id.is_empty()) {
+        if found.iter().all(|action| action.id != item.id) {
+            found.push(Action { id: item.id.clone(), interaction: Interaction::Click });
+        }
+    }
     found
 }
 

@@ -60,8 +60,8 @@ impl App for Drawer {
 
     fn available_messages(&self) -> Vec<String> {
         let names = [
-            "shelf", "find", "pick", "open", "tags", "export", "remove", "show", "save", "import",
-            "file", "link", "add",
+            "shelf", "find", "pick", "open", "tags", "pin", "export", "remove", "show", "save",
+            "import", "file", "link", "add",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -145,6 +145,12 @@ impl Drawer {
                 }
                 let id = self.selected().map(|item| item.id().to_string());
                 self.model.new_tags = id.map(|id| (id, tags));
+            }
+            "pin" => {
+                let Some(Item::App(app)) = self.selected() else { return Vec::new() };
+                let pin = send("os.pin", json!({ "arg": format!("os.open:{}", app.info.id) }));
+                self.model.news = tr("It is on the desktop now").into();
+                return vec![pin];
             }
             "export" => return self.about_app("os.export_app", json!({})),
             "remove" => return self.about_app("os.remove_app", json!({})),
