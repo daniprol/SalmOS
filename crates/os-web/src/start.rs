@@ -62,6 +62,7 @@ pub fn start(
         services: None,
         fits: Some(fit_check()),
         gauge: None,
+        theme_shelf: None,
     })?;
     runtime.set_area(Rect { x: 0, y: 0, w, h });
     match scene {

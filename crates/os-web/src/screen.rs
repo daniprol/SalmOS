@@ -144,7 +144,7 @@ impl Screen {
     pub fn pointer(&self) -> &'static str {
         let theme = self.themes.find(&self.desktop.theme);
         let (w, h) = self.size;
-        let layout = layout_desktop(&self.desktop, theme, &self.controller.view, w, h);
+        let layout = layout_desktop(&self.desktop, &theme, &self.controller.view, w, h);
         let (x, y) = self.controller.mouse();
         match hit(&layout, x, y) {
             Some(Hit::Input { .. } | Hit::Terminal { .. }) => "text",
@@ -160,7 +160,7 @@ impl Screen {
         let desktop = self.controller.follow(&self.desktop, now_ms);
         let theme = self.themes.find(&desktop.theme);
         let layout =
-            layout_desktop(&desktop, theme, &self.controller.view, self.size.0, self.size.1);
+            layout_desktop(&desktop, &theme, &self.controller.view, self.size.0, self.size.1);
         let messages = self.controller.handle(input, &desktop, &layout, now_ms);
         self.is_stale |= is_typing || self.controller.view != before;
         for message in messages {
@@ -192,7 +192,7 @@ impl Screen {
     /// Takes over what changed in the OS.
     pub fn look(&mut self) {
         let theme = self.themes.find(self.runtime.theme());
-        let area = work_area(theme, self.size.0, self.size.1);
+        let area = work_area(&theme, self.size.0, self.size.1);
         self.runtime.set_area(Rect { x: area.x, y: area.y, w: area.w, h: area.h });
         if self.shown != Some(self.runtime.version()) {
             self.shown = Some(self.runtime.version());
