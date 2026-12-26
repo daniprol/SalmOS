@@ -16,7 +16,10 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `web` | Use web pages. Only the Browser app has it |
 | `desktop` | Control other windows and the desktop |
 
-A live patch can't add to the list. An agent can write a *new* app with any capabilities, but that
+The tools of [services that you connected](../get-started/connections.md) are not a capability. An app lists each
+tool that it uses in `services`, and it works only when you switched it on.
+
+A live patch can't add to these lists. An agent can write a *new* app with any capabilities, but that
 app is agent code, so the second part applies.
 
 ## 2. Does a person have to agree first?
@@ -31,6 +34,8 @@ app is agent code, so the second part applies.
 | Delete a file or folder | Asks | Asks |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
+| Read something at a connected service, such as GitHub | Runs | Asks. The agent itself doesn't, until it read something from elsewhere |
+| Change or send something at a connected service | Asks | Asks |
 | Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
@@ -42,7 +47,7 @@ This table is for the mode Ask, which every conversation begins with. For what a
 choose [another mode](../agents/modes.md) in each conversation. Code that an agent wrote always has these rules.
 
 **Content that is not from you.** SalmOS marks the files and windows that got something from a web page, from a command
-that may use the network, or from a guest. Code of an agent that has such a mark also asks before it makes
+that may use the network, from a connected service, or from a guest. Code of an agent that has such a mark also asks before it makes
 a new file, and an earlier **Allow for this request** no longer counts for it. The marks are names of files, so a copy that you make in another
 program has none.
 

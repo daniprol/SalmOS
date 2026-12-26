@@ -61,6 +61,9 @@ pub struct AgentRequest {
     pub ui_tree: Value,
     /// The message types the window understands.
     pub messages: Vec<String>,
+    /// The tools of outside services that are on, one line for each: `github.get_me() Who you are`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<String>,
     /// The latest requests of the same conversation that are over, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Earlier>,
@@ -80,7 +83,7 @@ pub struct Earlier {
     pub outcome: Outcome,
 }
 
-/// The nine tools.
+/// The ten tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case")]
 pub enum ToolCall {
@@ -119,6 +122,13 @@ pub enum ToolCall {
         msg_type: String,
         #[serde(default)]
         payload: Value,
+    },
+    /// Uses a tool of an outside service, one of [`AgentRequest::services`].
+    UseService {
+        /// The id, such as `github.list_issues`.
+        name: String,
+        #[serde(default)]
+        arguments: Value,
     },
     /// Tells the person how the agent wants to do a long job, and how far it is.
     Plan {

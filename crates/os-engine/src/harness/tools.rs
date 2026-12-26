@@ -1,4 +1,4 @@
-//! The nine tools. Each error says what would have worked, because the next thing that reads it
+//! The ten tools. Each error says what would have worked, because the next thing that reads it
 //! is a model that tries again.
 
 use os_core::agent::FsOp;
@@ -77,6 +77,9 @@ impl Runtime {
                     &window_id,
                     Command::Schedule { delay_ms, msg_type, payload },
                 )
+            }
+            ToolCall::UseService { name, arguments } => {
+                self.start_command(id, window_id, Command::UseService { tool: name, arguments })
             }
             ToolCall::Plan { steps } => {
                 self.change_run(id, |run| run.plan = steps);

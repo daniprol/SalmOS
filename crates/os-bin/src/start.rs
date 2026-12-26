@@ -85,6 +85,7 @@ pub fn start_runtime(
         pictures: std::env::current_exe().ok().map(picture::connect),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
+        services: agent.services,
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;

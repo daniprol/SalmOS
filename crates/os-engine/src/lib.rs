@@ -12,7 +12,8 @@
 //! - [`jobs`]: slow work on background threads.
 //! - [`registry`]: which apps exist and how to start them.
 //! - [`lua`]: apps and live patches written in Lua.
-//! - [`harness`]: the AI agent and its six tools.
+//! - [`harness`]: the AI agent and its tools.
+//! - [`services`]: outside services with an account of the person, such as GitHub.
 //! - [`drawer`]: the saved apps.
 //! - [`search`]: what the Ctrl+K box finds.
 //! - [`apps`]: the built-in Rust apps.
@@ -32,3 +33,4 @@ mod question;
 pub mod registry;
 pub mod runtime;
 pub mod search;
+pub mod services;

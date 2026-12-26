@@ -16,6 +16,7 @@ use os_core::{Capability, ChangeKind, Command, Message, OsError, SavedApp};
 use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
 use crate::runtime::Runtime;
+pub(crate) use shelf::May;
 pub use shelf::Shelf;
 pub(crate) use shelf::slug;
 use shelf::{one_file, read, with_tags};
@@ -37,16 +38,16 @@ impl Runtime {
             )));
         };
         let source = read(&source).1;
-        let (patches, capabilities) = (window.app.snapshot().patches, window.app.capabilities());
-        let code = one_file(source, &patches, &capabilities);
+        let (patches, may) = (window.app.snapshot().patches, May::of(window.app.as_ref()));
+        let code = one_file(source, &patches, &may);
         let earlier = (0..=patches.len())
             .rev()
-            .map(|count| one_file(source, &patches[..count], &capabilities))
+            .map(|count| one_file(source, &patches[..count], &may))
             .find_map(|code| self.drawer.with_code(&code));
         let id = earlier.map_or_else(|| self.free_app_id(&app_id), String::from);
         let tags = self.drawer.text(&id).map(|text| read(text).0).unwrap_or_default();
         let (_, new) = self.check_app(&id, &code)?;
-        if new.iter().any(|capability| !capabilities.contains(capability)) {
+        if !new.is_in(&may) {
             return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
         }
         self.mark_kept(&message.window_id, &id);
@@ -130,7 +131,7 @@ impl Runtime {
     pub(crate) fn is_unsaved(&self, window: &Window) -> bool {
         window.source.as_ref().is_some_and(|source| {
             let patches = window.app.snapshot().patches;
-            let code = one_file(read(source).1, &patches, &window.app.capabilities());
+            let code = one_file(read(source).1, &patches, &May::of(window.app.as_ref()));
             self.drawer.with_code(&code).is_none()
         })
     }
@@ -145,10 +146,10 @@ impl Runtime {
 
     /// Starts the app once, so that only what works gets into the drawer. Returns its title and
     /// what it may do.
-    fn check_app(&self, id: &str, code: &str) -> Result<(String, Vec<Capability>), OsError> {
+    fn check_app(&self, id: &str, code: &str) -> Result<(String, May), OsError> {
         let app = (self.from_source)(id, code)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
-        Ok((app.title().into(), app.capabilities()))
+        Ok((app.title().into(), May::of(app.as_ref())))
     }
 
     fn free_app_id(&self, name: &str) -> String {

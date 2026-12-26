@@ -88,13 +88,17 @@ fn add(known: &mut Vec<Source>, sources: &[Source], whole: Source) -> bool {
 
 /// Adds the sources that are not there yet. Returns whether there were some.
 pub(crate) fn add_all(known: &mut Vec<Source>, sources: Vec<Source>) -> bool {
-    let before = known.len();
-    for source in sources {
-        if !known.iter().any(|it| it.covers(&source)) {
+    let mut is_new = false;
+    for source in sources.into_iter() {
+        if known.iter().any(|it| it.covers(&source)) {
+            continue;
+        }
+        is_new = true;
+        if !known.iter_mut().any(|it| it.join(&source)) {
             known.push(source);
         }
     }
-    known.len() > before
+    is_new
 }
 
 fn united<'a>(marks: impl Iterator<Item = (&'a String, &'a Vec<Source>)>) -> Vec<Source> {

@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::cut_middle;
 use crate::runtime::Runtime;
+use crate::services::arguments_in_words;
 
 /// How much of what went into a step and came out of it is kept, in bytes.
 const MAX_DETAIL: usize = 4_000;
@@ -142,6 +143,10 @@ impl Runtime {
                 None => "Thinking".into(),
             },
             "run_command" => "Writing a command".into(),
+            "use_service" => match about("name").and_then(|id| self.links.words(&id)) {
+                Some((words, _)) => format!("Writing what goes to {words}"),
+                None => "Thinking".into(),
+            },
             "plan" => "Planning".into(),
             "start_agents" => "Writing down what helpers have to do".into(),
             _ => "Thinking".into(),
@@ -171,6 +176,7 @@ fn input_of(call: &ToolCall) -> String {
             let line = |helper: &Helper| format!("{}: {}", helper.name, helper.goal);
             agents.iter().map(line).collect::<Vec<_>>().join("\n")
         }
+        ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
         ToolCall::InspectUi { .. } | ToolCall::Reply { .. } => String::new(),
     }
 }

@@ -1,20 +1,28 @@
 //! What the person agreed to for longer than one answer, so that nobody asks them again and again
 //! about the same thing.
 
-use os_core::{Actor, Command};
+use os_core::{Actor, Command, Source};
 
 use crate::effects::Request;
 use crate::harness::agent;
 use crate::runtime::Runtime;
 
-/// A window may go on overwriting one file.
+/// A window may go on doing one thing.
 #[derive(Debug, PartialEq)]
 pub struct Grant {
     window_id: String,
-    path: String,
+    what: What,
     pub(super) until: Until,
     /// Only this text, and only once: the person saw it in a question about several files.
     text: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+enum What {
+    /// Overwrite the file with this path.
+    File(String),
+    /// Read with this tool of an outside service.
+    Tool(String),
 }
 
 /// When a [`Grant`] ends.
@@ -36,7 +44,18 @@ impl Grant {
 impl Runtime {
     /// What "always" would mean for this request. Most requests are too dangerous for it.
     pub(super) fn lasting_grant(&self, request: &Request) -> Option<Grant> {
-        let Command::WriteFile { path, .. } = &request.command else { return None };
+        let what = match &request.command {
+            Command::WriteFile { path, .. } => What::File(path.clone()),
+            // What changes something at a service asks each time. And an agent chooses what it asks
+            // for as it goes, so nobody could know what they agree to.
+            Command::UseService { tool, .. }
+                if request.actor != agent()
+                    && self.links.find(tool).is_some_and(|(_, tool)| tool.only_reads) =>
+            {
+                What::Tool(tool.clone())
+            }
+            _ => return None,
+        };
         let until = match &request.actor {
             // The person is asked by the window's own code, whether a click or a timer runs it.
             actor if *actor == Actor::Human || is_own_code(actor, &request.window_id) => {
@@ -48,8 +67,7 @@ impl Runtime {
             actor if *actor == agent() => Until::EndOfTask(request.run()?.into()),
             _ => return None,
         };
-        let (window_id, path) = (request.window_id.clone(), path.clone());
-        Some(Grant { window_id, path, until, text: None })
+        Some(Grant { window_id: request.window_id.clone(), what, until, text: None })
     }
 
     /// The same for exactly the text that the person saw.
@@ -75,9 +93,16 @@ impl Runtime {
     }
 
     /// Something from elsewhere came into a window. The person agreed to what its code did without.
-    pub(crate) fn forget_grants_of_window(&mut self, window_id: &str) {
-        let is_its_code = |it: &Grant| matches!(it.until, Until::OtherCode(_));
-        self.grants.retain(|grant| grant.window_id != window_id || !is_its_code(grant));
+    /// But they knew that a tool brings answers, and those may lead to the next question to the same
+    /// service.
+    pub(crate) fn forget_grants_of_window(&mut self, window_id: &str, sources: &[Source]) {
+        let mut grants = std::mem::take(&mut self.grants);
+        grants.retain(|grant| {
+            let is_its_code = matches!(grant.until, Until::OtherCode(_));
+            let goes_on = matches!(&grant.what, What::Tool(id) if self.is_from(id, sources));
+            grant.window_id != window_id || !is_its_code || goes_on
+        });
+        self.grants = grants;
     }
 
     /// A run is over, or has read something new that is not from the person. So is what the person

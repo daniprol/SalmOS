@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use os_core::{
     AgentSettings, App, Brain, Browser, EventStore, Gauge, OsError, PictureReader, Provider,
-    Secrets, Settings,
+    Secrets, Services, Settings,
 };
 
 use super::Runtime;
@@ -20,6 +20,7 @@ use crate::jobs::Jobs;
 use crate::origin::Marks;
 use crate::registry::Registry;
 use crate::search::Search;
+use crate::services::Links;
 
 /// Makes an app from its id and source code.
 pub type AppFromSource = fn(&str, &str) -> Result<Box<dyn App>, OsError>;
@@ -50,6 +51,8 @@ pub struct RuntimeConfig {
     pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
+    /// Reaches the outside services that the person connects.
+    pub services: Option<Services>,
     /// Measures how busy the computer is.
     pub gauge: Option<Gauge>,
 }
@@ -79,6 +82,7 @@ impl Runtime {
             browser: config.browser,
             pictures: config.pictures,
             secrets: config.secrets,
+            links: Links::new(config.services),
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,

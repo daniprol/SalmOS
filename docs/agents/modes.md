@@ -8,7 +8,7 @@ while your other conversations stay careful.
 | :-- | :-- |
 | **Ask** | The usual one. The agent asks before it overwrites, renames or deletes a file, runs a command or sends something |
 | **Auto** | It also overwrites and renames files, and runs commands that only read. It asks about the rest |
-| **YOLO** | It does everything without asking, also commands of any kind |
+| **YOLO** | It does nearly everything without asking, also commands of any kind. [Some things always ask](#when-it-asks-in-every-mode) |
 
 In every mode the agent can look at windows, read your files, create files, and change windows and the
 theme. Undo takes all of that back.
@@ -70,11 +70,11 @@ runs a command that does more than read. The question says what it has read:
 
 If you know that this is fine, **Allow, and trust a.example here** ends these questions for this source and
 this conversation, until you restart SalmOS. It covers all of that website. For what you copied or passed on it
-covers only that text, and for a script such as `python3 fetch.py` its output with any options.
+covers only that text, for a service only the answers so far, and for a script such as `python3 fetch.py` its output with any options.
 
 | Counts | Doesn't count |
 | :-- | :-- |
-| Web pages | What you write |
+| Web pages, and answers of [services](../get-started/connections.md) such as GitHub or Gmail | What you write |
 | What you pass on with `| ?`, and what you copied | The files in your folder |
 | The output of commands that may use the network, such as `curl` or `git pull`, or that SalmOS doesn't know, such as your own scripts | The output of well-known commands such as `ls`, `cargo test` or `git status` |
 | The words of a guest | Windows without such content |
@@ -86,6 +86,9 @@ windows out, and the agent has to look into each of them.
 
 **About private files.** SalmOS recognises names such as `.ssh`, `.env` or `id_rsa`, and asks before an agent
 reads them. While you have such a file open in a window, or used it in Terminal, agents can't see this window.
+
+**Before it changes something at a service**, such as a comment on GitHub or a mail. Undo can't take that back, so
+each one is a question of its own, and no answer covers the next one.
 
 **About what lasts longer.** Scheduled tasks, the app drawer and your settings are your decision in every mode.
 

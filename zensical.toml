@@ -17,6 +17,7 @@ nav = [
     { "Find things" = "get-started/finding.md" },
     { "Keys and mouse" = "get-started/keys.md" },
     { "Connect a model" = "get-started/models.md" },
+    { "Connect GitHub and Google" = "get-started/connections.md" },
   ] },
   { "How it works" = [
     { "Architecture" = "how-it-works/architecture.md" },
@@ -35,7 +36,7 @@ nav = [
   { "Agents" = [
     { "Working with the agent" = "agents/overview.md" },
     { "Ask, Auto and YOLO" = "agents/modes.md" },
-    { "The six tools" = "agents/tools.md" },
+    { "The ten tools" = "agents/tools.md" },
     { "Drive SalmOS from a program" = "agents/programs.md" },
   ] },
   { "Themes" = [

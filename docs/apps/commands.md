@@ -34,6 +34,34 @@ Paths are relative to the workspace.
 - `cmd.send("os.stop")` needs `desktop` too. It ends the shell commands of your window, with everything that they started. They
   get half a second to clean up. Then `shell_done` comes with `stopped == true`, usually with the code 130.
 
+## Services
+
+An app can use the tools of a [service that the person connected](../get-started/connections.md), one by one. It lists
+them in `services`:
+
+```lua
+app = { title = "My issues", services = { "github.search_issues" } }
+
+function update(m, msg)
+  if msg.type == "reload" then
+    return m, { cmd.use_service("github.search_issues", { query = "is:open assignee:@me" }) }
+  elseif msg.type == "service_answered" then
+    m.issues = msg.answer.items
+  end
+  return m
+end
+```
+
+| Command | Needs | Answer | Fields of the answer |
+| :-- | :-- | :-- | :-- |
+| `cmd.use_service(tool, arguments)` | The tool in `services` | `service_answered` | `tool`, `arguments`, `answer` |
+
+- What is in `answer` depends on the tool. All tools with their arguments are in
+  [these files](https://github.com/daniprol/salmos/tree/main/crates/os-engine/src/services/catalog). Ask the agent for the
+  app, and it can look at a real answer first.
+- A tool that changes something asks the person each time.
+- An answer has at most 1 MB. It stays in the history as long as it is in your model, so keep only what you show.
+
 ## Everything else
 
 | Command | Needs | What it does |

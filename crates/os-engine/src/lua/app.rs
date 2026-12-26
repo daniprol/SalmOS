@@ -15,6 +15,8 @@
 //! end
 //! ```
 //!
+//! With `services = { "github.list_issues" }` it can use these tools, see [`crate::services`].
+//!
 //! - `msg` has `type`, `actor` and the fields of the payload: `value`, `checked`, `index`, `arg`.
 //! - `update` may change `m` and return nothing.
 //! - The model is plain data that Rust keeps and hands to each call. Anything the app stores in
@@ -35,6 +37,7 @@ use super::script::Script;
 pub struct LuaApp {
     info: AppInfo,
     capabilities: Vec<Capability>,
+    services: Vec<String>,
     source: String,
     patches: Vec<String>,
     script: Script,
@@ -52,6 +55,8 @@ pub struct Manifest {
     title: Option<String>,
     icon: Option<IconName>,
     capabilities: Vec<Capability>,
+    /// The tools of outside services that it uses, such as `github.list_issues`.
+    services: Vec<String>,
     /// Messages that the app understands but no widget sends.
     pub messages: Vec<String>,
 }
@@ -70,6 +75,7 @@ pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
             icon: manifest.icon.unwrap_or(IconName::File),
         },
         capabilities: manifest.capabilities,
+        services: manifest.services,
         source: source.into(),
         patches: Vec::new(),
         script,
@@ -87,7 +93,13 @@ pub fn manifest(script: &Script) -> Result<Manifest, OsError> {
     if table.is_null() {
         return Err(OsError::Lua("the app needs a table `app = { title = \"...\" }`".into()));
     }
-    serde_json::from_value(table).map_err(|error| OsError::Lua(format!("the `app` table: {error}")))
+    let manifest: Manifest = serde_json::from_value(table)
+        .map_err(|error| OsError::Lua(format!("the `app` table: {error}")))?;
+    let is_letter = |it: char| it.is_ascii_alphanumeric() || "._".contains(it);
+    match manifest.services.iter().find(|name| !name.chars().all(is_letter)) {
+        Some(name) => Err(OsError::Lua(format!("the `app` table: {name:?} is no service"))),
+        None => Ok(manifest),
+    }
 }
 
 /// Adds the fields that only `from` has, each with the value that `value_of` makes of it.
@@ -215,6 +227,10 @@ impl App for LuaApp {
 
     fn capabilities(&self) -> Vec<Capability> {
         self.capabilities.clone()
+    }
+
+    fn services(&self) -> Vec<String> {
+        self.services.clone()
     }
 }
 

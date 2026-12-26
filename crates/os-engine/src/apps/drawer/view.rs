@@ -6,6 +6,7 @@ use super::Drawer;
 use super::choosing::{Item, Shelf};
 use super::importing::{Candidate, Importing};
 use crate::apps::widgets::{button, column, dim, icon_list, input, page, row, scroll, split, text};
+use crate::question::visible;
 
 const NO_APPS: &str = "Ask the agent for an app. When you like it, save it here.";
 
@@ -59,7 +60,9 @@ impl Drawer {
     /// The selected app and what can be done with it.
     fn about(&self, item: &Item) -> UiNode {
         let (icon, line) = match item {
-            Item::App(app) => (app.info.icon, format!("It can {}", abilities(&app.capabilities))),
+            Item::App(app) => {
+                (app.info.icon, format!("It can {}", abilities(&app.capabilities, &app.services)))
+            }
             Item::Window(window) => (window.icon, "Gone when you close it".into()),
         };
         let icon = UiNode::Icon { id: "picture".into(), name: icon, label: String::new() };
@@ -155,28 +158,19 @@ impl Importing {
 impl Candidate {
     fn view(&self) -> UiNode {
         let (title, line) = match &self.about {
-            Ok((title, capabilities)) => {
-                let line = format!("It can {}", abilities(capabilities));
+            Ok((title, may)) => {
+                let line = format!("It can {}", abilities(&may.capabilities, &may.services));
                 (title.as_str(), text(line, TextStyle::Normal))
             }
             Err(problem) => ("This is no app", text(problem.clone(), TextStyle::Error)),
         };
-        let code = scroll("code", vec![text(shown_code(&self.code), TextStyle::Mono)]);
+        let code = scroll("code", vec![text(visible(&self.code), TextStyle::Mono)]);
         column(vec![text(title, TextStyle::Heading), line, code])
     }
 }
 
-/// The code with a mark for each character that nobody could see.
-fn shown_code(code: &str) -> String {
-    let is_hidden = |it: char| {
-        matches!(it, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
-            || matches!(it, '\u{2060}'..='\u{206f}' | '\u{feff}')
-    };
-    code.chars().map(|it| if is_hidden(it) { char::REPLACEMENT_CHARACTER } else { it }).collect()
-}
-
 /// What an app may do, in words.
-fn abilities(capabilities: &[Capability]) -> String {
+fn abilities(capabilities: &[Capability], services: &[String]) -> String {
     let words = capabilities.iter().map(|capability| match capability {
         Capability::FsRead => "read files",
         Capability::FsWrite => "write files",
@@ -186,6 +180,9 @@ fn abilities(capabilities: &[Capability]) -> String {
         Capability::Web => "use the web",
         Capability::Desktop => "control windows",
     });
-    let words: Vec<&str> = words.collect();
+    let mut words: Vec<String> = words.map(String::from).collect();
+    if !services.is_empty() {
+        words.push(format!("use {}", services.join(", ")));
+    }
     if words.is_empty() { "only show things".into() } else { words.join(", ") }
 }

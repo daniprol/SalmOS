@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use os_core::{AppInfo, Capability, IconName, OsError, SavedApp};
+use os_core::{App, AppInfo, Capability, IconName, OsError, SavedApp};
 
 use crate::runtime::AppFromSource;
 
@@ -98,9 +98,10 @@ impl Shelf {
             title: app.as_ref().map_or(id, |app| app.title()).into(),
             icon: app.as_ref().map_or(IconName::Warning, |app| app.icon()),
         };
+        let services = app.as_ref().map(|app| app.services()).unwrap_or_default();
         let capabilities = app.map(|app| app.capabilities()).unwrap_or_default();
         self.apps.retain(|(known, _)| known.info.id != id);
-        self.apps.push((SavedApp { info, tags, capabilities }, text));
+        self.apps.push((SavedApp { info, tags, capabilities, services }, text));
         self.apps.sort_by(|(a, _), (b, _)| a.info.id.cmp(&b.info.id));
     }
 }
@@ -140,19 +141,42 @@ pub fn read(text: &str) -> (String, &str) {
     (tags.join(", "), code)
 }
 
+/// What an app may do, which no patch can change.
+#[derive(Debug, PartialEq)]
+pub struct May {
+    pub capabilities: Vec<Capability>,
+    /// The tools of outside services.
+    pub services: Vec<String>,
+}
+
+impl May {
+    pub fn of(app: &dyn App) -> Self {
+        May { capabilities: app.capabilities(), services: app.services() }
+    }
+
+    /// Whether all of it is in `other` too.
+    pub fn is_in(&self, other: &May) -> bool {
+        self.capabilities.iter().all(|it| other.capabilities.contains(it))
+            && self.services.iter().all(|it| other.services.contains(it))
+    }
+}
+
 /// An app with its patches as one file. Each part has a scope of its own, as when they run one after
-/// the other, so a `local` of the app stays hidden from its patches. The last line
-/// keeps the capabilities as they were: a patch can't add to them, and must not after saving either.
-pub fn one_file(source: &str, patches: &[String], capabilities: &[Capability]) -> String {
+/// the other, so a `local` of the app stays hidden from its patches. The last lines
+/// keep the capabilities and services as they were: a patch can't add to them, and must not after
+/// saving either.
+pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
     if patches.is_empty() {
         return source.into();
     }
     let part = |title: &str, code: &str| format!("do {title}\n{}\nend\n", code.trim_end());
     let changes = (1..).zip(patches);
     let changes = changes.map(|(number, patch)| part(&format!("-- change {number}"), patch));
-    let names = serde_json::to_string(capabilities).unwrap_or_default();
-    let names = names.trim_matches(['[', ']']);
-    let last = format!("app.capabilities = {{ {names} }}\n");
+    let list = |names: String| names.trim_matches(['[', ']']).to_string();
+    let capabilities = list(serde_json::to_string(&may.capabilities).unwrap_or_default());
+    let services = list(serde_json::to_string(&may.services).unwrap_or_default());
+    let last =
+        format!("app.capabilities = {{ {capabilities} }}\napp.services = {{ {services} }}\n");
     [part("-- the first version", source)].into_iter().chain(changes).chain([last]).collect()
 }
 

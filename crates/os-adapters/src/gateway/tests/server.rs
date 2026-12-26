@@ -7,19 +7,21 @@ use std::thread::{self, JoinHandle};
 use super::*;
 
 /// One request as the server saw it. The header names are in lower case.
-pub(super) struct Seen {
+pub(crate) struct Seen {
     pub head: String,
     pub body: Value,
+    /// The body as it came.
+    pub text: String,
 }
 
 /// Gives one of the answers to each request, in order. Joining it returns the requests. The
 /// status can have more headers after a line break.
-pub(super) fn serve(answers: Vec<(&'static str, Value)>) -> (String, JoinHandle<Vec<Seen>>) {
+pub(crate) fn serve(answers: Vec<(&'static str, Value)>) -> (String, JoinHandle<Vec<Seen>>) {
     serve_bytes(answers.iter().map(|(status, answer)| whole(status, answer)).collect())
 }
 
 /// The same with complete HTTP responses. The connection is closed after each one.
-pub(super) fn serve_bytes(answers: Vec<Vec<u8>>) -> (String, JoinHandle<Vec<Seen>>) {
+pub(crate) fn serve_bytes(answers: Vec<Vec<u8>>) -> (String, JoinHandle<Vec<Seen>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let server = thread::spawn(move || {
@@ -28,7 +30,7 @@ pub(super) fn serve_bytes(answers: Vec<Vec<u8>>) -> (String, JoinHandle<Vec<Seen
     (url, server)
 }
 
-pub(super) fn whole(status: &str, answer: &Value) -> Vec<u8> {
+pub(crate) fn whole(status: &str, answer: &Value) -> Vec<u8> {
     let answer = answer.to_string();
     let length = answer.len();
     let head = format!("HTTP/1.1 {status}\r\ncontent-length: {length}\r\nconnection: close");
@@ -66,7 +68,8 @@ fn respond(mut stream: TcpStream, answer: &[u8]) -> Seen {
     let mut body = vec![0; length.map_or(0, |length| length.parse().unwrap())];
     reader.read_exact(&mut body).unwrap();
     stream.write_all(answer).unwrap();
-    Seen { head, body: serde_json::from_slice(&body).unwrap_or_default() }
+    let text = String::from_utf8(body).unwrap();
+    Seen { head, body: serde_json::from_str(&text).unwrap_or_default(), text }
 }
 
 pub(super) fn brain(provider: Provider, base_url: String) -> Gateway {

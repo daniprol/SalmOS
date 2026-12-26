@@ -1,5 +1,6 @@
 //! What a person can set, and where keys go.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,9 @@ pub struct Settings {
     pub budget: Budget,
     /// The keyboard shortcuts that are not the usual ones, by action. See [`crate::shortcut`].
     pub shortcuts: ChangedKeys,
+    /// The tools of outside services that the person switched on or off, by id. The others are on when
+    /// they only read. Nobody can propose a change here, not even with a question.
+    pub tools: BTreeMap<String, bool>,
 }
 
 /// Which language model is the agent.
@@ -139,6 +143,7 @@ impl Default for Settings {
             agent: AgentSettings::default(),
             budget: Budget::default(),
             shortcuts: ChangedKeys::new(),
+            tools: BTreeMap::new(),
         }
     }
 }

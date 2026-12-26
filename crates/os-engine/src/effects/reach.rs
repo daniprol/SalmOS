@@ -63,6 +63,10 @@ impl Runtime {
     /// after a change. The agent could have put the name of a private file into the app before, so for
     /// those it has to be a file that the person opened in this window.
     pub(super) fn is_known(&self, request: &Request) -> bool {
+        // Nobody was there who could have wanted it.
+        if matches!(request.command, Command::UseService { .. }) {
+            return false;
+        }
         let path = private_read(&self.workspace, &request.command);
         path.is_none_or(|path| {
             self.opened_private.contains(&(request.window_id.clone(), path.to_string()))

@@ -5,9 +5,12 @@
 //! 2. `usual` decides who has to ask. That is all there is in the mode Ask.
 //! 3. Private files, hidden files and content from somebody else make more commands ask.
 //! 4. The modes Auto and YOLO let the agent do some of the rest without a question.
+//!
+//! The tools of outside services have their own rules, in `permissions/services.rs`.
 
 pub mod commands;
 pub mod paths;
+mod services;
 mod shell_line;
 
 use os_core::{Actor, Capability, Command, Mode};
@@ -16,6 +19,8 @@ use serde_json::Value;
 use crate::harness::agent;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
+
+pub use services::Access;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
 /// they get an agent's rights.
@@ -41,6 +46,8 @@ pub struct Attempt<'a> {
     /// The person did it, or an original app goes on with what the person did.
     pub is_for_person: bool,
     pub reach: Reach,
+    /// Only for a tool of an outside service.
+    pub access: Access,
 }
 
 /// What is known about the files that a command is about.
@@ -67,6 +74,9 @@ pub enum Verdict {
 /// an agent could have patched `Save` to delete files. Everybody else, including the OS when
 /// it delivers a result, has to ask before anything destructive.
 pub fn check(attempt: &Attempt) -> Verdict {
+    if let Command::UseService { tool, .. } = attempt.command {
+        return services::check(attempt, tool);
+    }
     let usual = usual(attempt);
     match usual {
         Verdict::Deny(_) => usual,
@@ -160,7 +170,7 @@ fn usual(attempt: &Attempt) -> Verdict {
         }
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
-        Command::Send { window_id: target, msg_type, .. }
+        Command::Send { window_id: target, msg_type, payload }
             if code_was_patched || *actor == Actor::System =>
         {
             let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
@@ -168,6 +178,10 @@ fn usual(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.mode" => Verdict::Deny("only the person can change a mode".into()),
+                "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
+                "os.setting" if switches_tools(payload) => {
+                    Verdict::Deny("only the person can switch on a tool of a service".into())
+                }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
@@ -200,9 +214,8 @@ pub fn is_from_person(actor: &Actor) -> bool {
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type" => {
-            *actor == Actor::Human
-        }
+        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type"
+        | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) => *actor == Actor::Human,
@@ -221,6 +234,12 @@ fn changes_drawer(msg_type: &str) -> bool {
         msg_type,
         "os.save_app" | "os.tag_app" | "os.export_app" | "os.import_app" | "os.remove_app"
     )
+}
+
+/// Whether an `os.setting` is about the tools of outside services.
+fn switches_tools(payload: &Value) -> bool {
+    let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
+    key.is_some_and(|key| key.starts_with("tools"))
 }
 
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
@@ -249,7 +268,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         }
         // It has the data of all windows.
         Command::ReadChanges { .. } => Some(Capability::Desktop),
-        Command::ReportError { .. } => None,
+        // `app.services` lists each tool by its name.
+        Command::UseService { .. } | Command::ReportError { .. } => None,
     }
 }
 

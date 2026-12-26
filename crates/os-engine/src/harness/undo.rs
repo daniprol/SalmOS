@@ -8,6 +8,7 @@ use os_core::{
     Actor, Change, ChangeKind, Conversation, OsError, Outcome, Run, RunStep, StepKind, StepState,
 };
 
+use super::steps::USED;
 use crate::compare::has_text;
 use crate::effects::changed_paths;
 use crate::history::revert::{Obstacle, are_all_by, deeds, in_the_way, is_work_of, without};
@@ -98,11 +99,16 @@ impl Runtime {
         let found: Vec<(usize, Change, Option<Obstacle>)> = deeds(changes, runs)
             .map(|deed| (from + deed.index, deed.change.clone(), deed.obstacle))
             .collect();
+        let sent = self.sent_by(runs);
         let can_go_back = found.iter().any(|(_, _, obstacle)| obstacle.is_none());
         if let Some((first, ..)) = found.last().filter(|_| can_go_back)
             && are_all_by(runs, &changes[first - from..])
         {
-            return self.travel(*first);
+            self.travel(*first)?;
+            if !sent.is_empty() {
+                self.show_error("", in_words(&sent));
+            }
+            return Ok(());
         }
 
         let seq = self.last_seq();
@@ -111,7 +117,7 @@ impl Runtime {
             .filter(|(_, change, _)| matches!(change.kind, ChangeKind::WindowOpened { .. }))
             .map(|(_, change, _)| change.window_id.clone())
             .collect();
-        let (mut done, mut stayed, mut missed) = (0, Vec::new(), Missed::new());
+        let (mut done, mut stayed, mut missed) = (0, Vec::new(), sent);
         for (index, change, obstacle) in found {
             // It may have turned out only now that a later one stays.
             let obstacle =
@@ -138,6 +144,19 @@ impl Runtime {
             stayed.push(change);
         }
         self.tell_what_came_back(id, done > 0, &missed)
+    }
+
+    /// What these runs changed or sent at outside services, where nothing comes back.
+    fn sent_by(&self, runs: &[String]) -> Missed {
+        let runs = self.harness.runs.iter().filter(|run| runs.contains(&run.id));
+        let is_sent =
+            |step: &&RunStep| step.kind == StepKind::Send && step.state == StepState::Done;
+        let mut names: Vec<String> = runs
+            .flat_map(|run| run.steps.iter().filter(is_sent))
+            .map(|step| step.label.trim_start_matches(USED).trim().into())
+            .collect();
+        names.dedup();
+        names.into_iter().map(|name| (name, Obstacle::Sent)).collect()
     }
 
     /// Adds a change to the history that takes back an earlier one, which is `ago` places before it.
@@ -248,6 +267,7 @@ fn in_words(missed: &Missed) -> String {
             Obstacle::Changed => ", because somebody changed that later",
             Obstacle::Closed if names.len() > 1 => ", because the windows are closed",
             Obstacle::Closed => ", because the window is closed",
+            Obstacle::Sent => ", because it is not on this computer",
             Obstacle::NoCopy => ", because there is no copy from before",
             Obstacle::Failed(reason) => &format!(": {reason}"),
         };

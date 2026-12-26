@@ -19,6 +19,7 @@ use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::{Schedule, changes_schedule};
 use crate::runtime::shortcuts::KeyChange;
+use crate::services::{Links, arguments_in_words};
 
 pub use self::grants::Grant;
 
@@ -163,13 +164,15 @@ impl Runtime {
     /// What the person has to decide, oldest first.
     pub(crate) fn question_views(&self) -> Vec<UiNode> {
         let shortcuts = self.shortcuts();
+        let is_tool = |it: &Request| matches!(it.command, Command::UseService { .. });
         let view = |question: &Question| {
             let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
+                Some(Until::OtherCode(_)) if is_tool(&question.request) => "Always in this window",
                 Some(Until::OtherCode(_)) => "Always for this file",
                 Some(Until::EndOfTask(_)) => "Allow for this request",
                 None => "",
             };
-            question.view(&self.windows, &self.schedule, &shortcuts, lasting)
+            question.view(&self.windows, &self.schedule, &shortcuts, &self.links, lasting)
         };
         self.questions.iter().map(view).collect()
     }
@@ -213,9 +216,10 @@ impl Question {
         windows: &Windows,
         schedule: &Schedule,
         shortcuts: &Shortcuts,
+        links: &Links,
         lasting: &str,
     ) -> UiNode {
-        let (what, detail) = self.what_and_detail(windows, schedule, shortcuts);
+        let (what, detail) = self.what_and_detail(windows, schedule, shortcuts, links);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
             Some(who) => format!("{who} wants to {what}"),
@@ -277,12 +281,28 @@ impl Question {
         })
     }
 
+    /// The tool of an outside service that it is about, as `GitHub: merge pull request`.
+    fn tool_in_words(&self, links: &Links) -> (String, String) {
+        let Command::UseService { tool: id, arguments } = &self.request.command else {
+            return Default::default();
+        };
+        let arguments = arguments_in_words(arguments);
+        match links.words(id) {
+            Some((what, true)) => (format!("read from {what}"), arguments),
+            Some((what, false)) => {
+                (format!("use {what}"), format!("Undo can't take this back.\n\n{arguments}"))
+            }
+            None => (id.clone(), arguments),
+        }
+    }
+
     /// What would happen, to go after `wants to`, and more about it.
     fn what_and_detail(
         &self,
         windows: &Windows,
         schedule: &Schedule,
         shortcuts: &Shortcuts,
+        links: &Links,
     ) -> (String, String) {
         match &self.request.command {
             Command::DeletePath { path } => {
@@ -311,6 +331,7 @@ impl Question {
             Command::FindFiles { path, .. } => (format!("search in {path}"), PRIVATE.into()),
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
+            Command::UseService { .. } => self.tool_in_words(links),
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
@@ -370,6 +391,17 @@ fn web_question(action: &PageAction) -> (String, String) {
     }
 }
 
+/// The text with a mark for each character that nobody could see, so that nothing can hide in it.
+pub(crate) fn visible(text: &str) -> String {
+    let is_hidden = |it: char| {
+        matches!(it, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}')
+            || matches!(it, '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}')
+            || it.is_control() && !matches!(it, '\n' | '\t')
+    };
+    let text = text.replace("\r\n", "\n");
+    text.chars().map(|it| if is_hidden(it) { char::REPLACEMENT_CHARACTER } else { it }).collect()
+}
+
 /// The title of a window, or its id when it is gone.
 fn title(windows: &Windows, id: &str) -> String {
     windows.get(id).map_or(id, |window| window.app.title()).into()
@@ -416,7 +448,13 @@ mod tests {
                 foreign: Vec::new(),
                 is_reason: true,
             };
-            let view = question.view(&desk.os.windows, &desk.os.schedule, &desk.os.shortcuts(), "");
+            let view = question.view(
+                &desk.os.windows,
+                &desk.os.schedule,
+                &desk.os.shortcuts(),
+                &desk.os.links,
+                "",
+            );
             let UiNode::Permission { action, .. } = view else { panic!("not a question") };
             assert_eq!(action, expected);
         }

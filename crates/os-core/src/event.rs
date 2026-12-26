@@ -183,6 +183,15 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
+    /// Uses a tool of an outside service, such as `github.list_issues`. An app has to name each tool that
+    /// it uses in [`crate::App::services`], and the person has to switch it on.
+    ///
+    /// `=> service_answered { tool, arguments, answer }`
+    UseService {
+        tool: String,
+        #[serde(default)]
+        arguments: Value,
+    },
     /// Sends a message to this window later. Survives a restart.
     Schedule {
         delay_ms: u64,

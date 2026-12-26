@@ -8,6 +8,8 @@ use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
 const MAX_COMMAND: usize = 40;
+/// Before what an agent changed or sent at an outside service.
+pub(super) const USED: &str = "Used";
 
 /// What a tool call is, for the list of steps.
 pub(super) struct Words {
@@ -78,6 +80,11 @@ impl Runtime {
                 let what = format!("a timer for {}", title(window_id));
                 Words::new(StepKind::Use, "Setting", "Set", what)
             }
+            ToolCall::UseService { name, .. } => match self.links.words(name) {
+                Some((what, true)) => Words::new(StepKind::Look, "Reading from", "Read from", what),
+                Some((what, false)) => Words::new(StepKind::Send, "Using", USED, what),
+                None => Words::new(StepKind::Look, "Looking for", "Looked for", name.clone()),
+            },
             ToolCall::Plan { .. } => {
                 Words::new(StepKind::Plan, "Planning", "Made a plan", String::new())
             }

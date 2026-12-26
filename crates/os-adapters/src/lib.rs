@@ -8,16 +8,20 @@
 //! - [`picture`]: photos and PDFs, read by a program of their own.
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
-//! - [`secrets`]: keeps the keys for them.
+//! - [`services`]: outside services with an account of the person, such as GitHub.
+//! - [`secrets`]: keeps the keys for all of them.
+//! - `http`: what every connection to a server shares.
 //! - [`brain_stdio`]: a language model at the other end of a pipe.
 
 pub mod brain_stdio;
 pub mod browser;
 pub mod gateway;
 pub mod gauge;
+mod http;
 pub mod net;
 pub mod picture;
 pub mod secrets;
+pub mod services;
 pub mod store_sqlite;
 pub mod ui;
 pub mod watch;

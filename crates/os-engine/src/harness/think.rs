@@ -69,6 +69,7 @@ impl Runtime {
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,
+            services: self.tools_in_words(),
             earlier: self.earlier_runs(id),
             history,
         };
