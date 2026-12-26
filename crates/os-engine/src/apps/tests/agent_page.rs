@@ -56,7 +56,7 @@ fn desk_with_choice() -> Desk {
     let has_key = keys.clone();
     desk.os.secrets = Some(Secrets {
         names: Vec::new(),
-        place: "a safe".into(),
+        place: Box::new(|| "a safe".into()),
         keep: Arc::new(move |name, key| {
             assert_eq!(name, "cloud");
             *keys.lock().unwrap() = !key.is_empty();

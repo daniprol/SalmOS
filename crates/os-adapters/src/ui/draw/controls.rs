@@ -1,6 +1,6 @@
 //! Buttons, icons and the other small things that a person clicks.
 
-use os_core::{ButtonKind, IconName, UiNode};
+use os_core::{ButtonKind, IconName, UiNode, tr};
 use os_look::canvas::rect;
 use os_look::skin::{BLACK, Fill};
 use os_look::theme::{Family, State};
@@ -63,7 +63,7 @@ impl Painter<'_> {
         let theme = self.ui.t;
         let all = placed.rect;
         self.ui.button(all.into(), "", None, Kind::Ghost, state);
-        let (key_w, key_h) = (theme.key_w("Tab"), theme.key_h());
+        let (key_w, key_h) = (theme.key_w(tr("key|Tab")), theme.key_h());
         let icon = rect((all.x + 10) as f32, all.y as f32, 16.0, all.h as f32);
         self.ui.icon("sparkles", icon, theme.agent);
         let word = rect(
@@ -74,7 +74,7 @@ impl Painter<'_> {
         );
         self.ui.c.label_cut(word, label, theme.control, theme.agent, 0.0);
         let y = all.y as f32 + ((all.h as f32 - key_h) / 2.0).round();
-        self.ui.key(rect(all.right() as f32 - key_w - 8.0, y, key_w, key_h), "Tab");
+        self.ui.key(rect(all.right() as f32 - key_w - 8.0, y, key_w, key_h), tr("key|Tab"));
     }
 
     pub(super) fn checkbox(&mut self, placed: &Placed, label: &str, checked: bool) {
@@ -159,7 +159,7 @@ impl Painter<'_> {
         let (picture, name) = preview_parts(placed.rect);
         let radius = theme.window.radius[2].min(8.0);
         let radii = [radius; 4];
-        if let Some((_, pixels)) = self.previews.get(&(id.to_string(), picture.w)) {
+        if let Some((.., pixels)) = self.previews.get(&(id.to_string(), picture.w)) {
             self.ui.c.clip(picture.into(), radii);
             self.ui.c.stamp(picture.into(), pixels, false);
             self.ui.c.unclip();

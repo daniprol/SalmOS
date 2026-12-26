@@ -17,7 +17,7 @@ use std::thread;
 use std::time::Duration;
 
 use keyring::Entry;
-use os_core::OsError;
+use os_core::{OsError, tr, tr_with};
 use serde::{Deserialize, Serialize};
 
 /// The name of the program in the keyring.
@@ -57,9 +57,9 @@ impl Keys {
     /// Where a new key goes, to go after `The key is kept in`.
     pub fn place(&self) -> String {
         if self.has_keyring {
-            return "the keyring of this computer".into();
+            return tr("the keyring of this computer").into();
         }
-        format!("{}, a file that only your account can read", self.path.display())
+        tr_with("{path}, a file that only your account can read", &[("path", &self.path.display())])
     }
 
     /// The names of all keys. Does not touch the keyring.
@@ -126,7 +126,7 @@ impl Keys {
         match fs::read_to_string(&self.path) {
             // The error of the JSON reader could repeat a part of a key.
             Ok(text) => serde_json::from_str(&text).map_err(|_| {
-                file_error(&self.path, "it is damaged. Delete it and enter the keys again")
+                file_error(&self.path, tr("it is damaged. Delete it and enter the keys again"))
             }),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(Contents::default()),
             Err(error) => Err(file_error(&self.path, error)),
@@ -177,13 +177,13 @@ fn entry(name: &str) -> Result<Entry, OsError> {
 /// Some errors of the keyring carry what it holds, so only their kind is told.
 fn keyring_error(error: keyring::Error) -> OsError {
     let text = match error {
-        keyring::Error::NoStorageAccess(_) => "it is locked. Unlock it and try again".into(),
-        keyring::Error::NoDefaultStore => "it is not there anymore".into(),
-        keyring::Error::NoEntry => "it has no such key. Enter it again in Settings".into(),
+        keyring::Error::NoStorageAccess(_) => tr("it is locked. Unlock it and try again").into(),
+        keyring::Error::NoDefaultStore => tr("it is not there anymore").into(),
+        keyring::Error::NoEntry => tr("it has no such key. Enter it again in Settings").into(),
         keyring::Error::PlatformFailure(error) => error.to_string(),
-        _ => "it does not work".to_string(),
+        _ => tr("it does not work").to_string(),
     };
-    OsError::Store(format!("the keyring of this computer: {text}"))
+    OsError::Store(format!("{}: {text}", tr("the keyring of this computer")))
 }
 
 fn file_error(path: &Path, error: impl ToString) -> OsError {

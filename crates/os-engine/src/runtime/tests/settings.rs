@@ -2,9 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
+use os_core::Language::{English, German};
+use os_core::language::speak;
 use os_core::{
     Actor, CallStatus, EventStore, InMemoryEventStore, OsError, Secrets, Tier, ToolCall, UiNode,
-    Usage,
+    Usage, tr,
 };
 use serde_json::json;
 
@@ -34,6 +36,24 @@ fn a_setting_lasts_and_must_exist_and_fit() {
 }
 
 #[test]
+fn the_language_changes_everything_at_once_and_lasts() {
+    let store = SharedStore::default();
+    let mut desk = TestDesk::with_store(Box::new(store.clone()));
+    desk.person("desktop", "os.setting", json!({ "key": "language", "value": "es" }));
+    assert_eq!((tr("Undo"), desk.os.system_info().computer_language), ("Deshacer", English));
+    drop(desk);
+
+    // Another thread, such as that of the next start, speaks the language of the computer.
+    speak(German);
+    let mut desk = TestDesk::with_store(Box::new(store));
+    assert_eq!((tr("Undo"), desk.os.system_info().computer_language), ("Deshacer", German));
+    desk.person("desktop", "os.setting", json!({ "key": "language", "value": null }));
+    assert_eq!(tr("Undo"), "Rückgängig");
+    let klingon = json!({ "key": "language", "value": "tlh" });
+    assert!(desk.send(Actor::Human, "desktop", "os.setting", klingon).is_err());
+}
+
+#[test]
 fn only_the_person_here_changes_settings_and_enters_keys() {
     let mut desk = TestDesk::new();
     let payload = json!({ "key": "suggestions", "name": "anthropic", "value": false });
@@ -54,7 +74,7 @@ fn with_secrets(desk: &mut TestDesk) -> Kept {
     let safe = kept.clone();
     desk.os.secrets = Some(Secrets {
         names: Vec::new(),
-        place: "a safe".into(),
+        place: Box::new(|| "a safe".into()),
         keep: Arc::new(move |name, key| {
             if key == "wrong" {
                 return Err(OsError::Store("the safe is locked".into()));

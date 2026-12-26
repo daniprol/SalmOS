@@ -2,7 +2,7 @@
 //! `trial`. An app is only ever installed here, after a click of the person on the version that they
 //! saw.
 
-use os_core::{Build, BuildState, DiffKind, DiffLine, Message, OsError};
+use os_core::{Build, BuildState, DiffKind, DiffLine, Message, OsError, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::code::{SAMPLES, TESTS, parts};
@@ -45,18 +45,23 @@ impl Runtime {
         let (build, code) = (self.shown(project), project.code());
         let problem = match &build.state {
             BuildState::Ready if seen == build.version => None,
-            BuildState::Ready => Some(format!(
-                "this is version {} by now, and you saw version {seen}. Look at it again first",
-                build.version
+            BuildState::Ready => Some(tr_with(
+                "this is version {number} by now, and you saw version {seen}. Look at it again first",
+                &[("number", &build.version), ("seen", &seen)],
             )),
-            BuildState::Working => Some("the agent still works on it".into()),
-            BuildState::Stopped { why } => Some(format!("it is not finished: {why}")),
+            BuildState::Working => Some(tr("the agent still works on it").into()),
+            BuildState::Stopped { why } => {
+                Some(tr_with("it is not finished: {why}", &[("why", &why)]))
+            }
             BuildState::Installed { app } => {
-                Some(format!("it is in the drawer already, as `{app}`"))
+                Some(tr_with("it is in the drawer already, as `{app}`", &[("app", &app)]))
             }
         };
         if let Some(problem) = problem {
-            return Err(OsError::Invalid(format!("{} can't be installed. {problem}", build.title)));
+            return Err(OsError::Invalid(tr_with(
+                "{title} can't be installed. {problem}",
+                &[("title", &build.title), ("problem", &problem)],
+            )));
         }
         // After an undo the app gets its old name again, which nobody else can have meanwhile.
         let known = project.build.replaces.clone();
@@ -64,13 +69,14 @@ impl Runtime {
         let app = known.unwrap_or_else(|| self.free_app_id(id));
         let (title, may) = self.check_app(&app, &code)?;
         if (&may.capabilities, &may.services) != (&build.capabilities, &build.services) {
-            return Err(OsError::Invalid(format!(
+            return Err(OsError::Invalid(tr_with(
                 "{title} can't be installed. It wants to be allowed other things than when it was \
-                 checked"
+                 checked",
+                &[("title", &title)],
             )));
         }
         let tags = self.drawer.text(&app).map(|text| read(text).0).unwrap_or_default();
-        let label = format!("Installed {title}");
+        let label = tr_with("Installed {title}", &[("title", &title)]);
         self.put_in_drawer(message, &app, Some(with_tags(&tags, &code)), label)?;
         self.mark_app(&app, &build.foreign);
         // Its data are for one window, and that has to be one of the new version.
@@ -88,7 +94,7 @@ impl Runtime {
         let id = text(message, "build")?;
         if self.builds.get(id)?.build.state == BuildState::Working {
             return Err(OsError::Invalid(
-                "the agent still works on it. Stop the agent first".into(),
+                tr("the agent still works on it. Stop the agent first").into(),
             ));
         }
         if let Some(window_id) = self.trial_of(id) {

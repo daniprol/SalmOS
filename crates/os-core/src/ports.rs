@@ -10,6 +10,7 @@ use crate::agent::{AgentRequest, BouncerDecision, Progress, ToolCall};
 use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
+use crate::language::tr;
 use crate::run::Run;
 use crate::ui::Desktop;
 use crate::usage::{LlmCall, Usage};
@@ -95,7 +96,7 @@ pub trait Brain: Send {
     }
     /// Who answers, such as the name of a model. It stands in the middle of a sentence.
     fn name(&self) -> String {
-        "an agent".into()
+        tr("an agent").into()
     }
 }
 

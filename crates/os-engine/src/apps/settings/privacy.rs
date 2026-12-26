@@ -1,23 +1,23 @@
 //! The page of the settings about what the agent may see without being asked.
 
-use os_core::{SystemInfo, UiNode};
+use os_core::{SystemInfo, UiNode, tr};
 
 use crate::apps::widgets::{dim, spaced};
 
 pub fn view(system: &SystemInfo) -> Vec<UiNode> {
     let suggestions = switch(
         "suggestions",
-        "Look at what I do and offer suggestions",
+        tr("Look at what I do and offer suggestions"),
         system.settings.suggestions,
-        "After you do something in a window, the agent sees its content. Not in Files, \
-         Terminal, History and Settings.",
+        tr("After you do something in a window, the agent sees its content. Not in Files, \
+         Terminal, History and Settings."),
     );
     let clipboard = switch(
         "clipboard",
-        "Watch the clipboard",
+        tr("Watch the clipboard"),
         system.settings.clipboard,
-        "Then the agent sees what you copy, in any program, and can offer to work with it. \
-         SalmOS leaves out what looks like a password, but it can miss one.",
+        tr("Then the agent sees what you copy, in any program, and can offer to work with it. \
+         SalmOS leaves out what looks like a password, but it can miss one."),
     );
     vec![spaced(22, vec![suggestions, clipboard])]
 }

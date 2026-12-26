@@ -7,7 +7,9 @@ mod choosing;
 mod importing;
 mod view;
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode};
+use os_core::{
+    App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode, tr, tr_with,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -49,7 +51,7 @@ impl App for Drawer {
     }
 
     fn title(&self) -> &str {
-        "App drawer"
+        tr("App drawer")
     }
 
     fn state_json(&self) -> Value {
@@ -148,8 +150,9 @@ impl Drawer {
             "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();
-                self.model.news = format!(
-                    "Written to {path}. Send that file, or put it on a website and send the link"
+                self.model.news = tr_with(
+                    "Written to {path}. Send that file, or put it on a website and send the link",
+                    &[("path", &path)],
                 );
             }
             _ => return self.model.import(msg),

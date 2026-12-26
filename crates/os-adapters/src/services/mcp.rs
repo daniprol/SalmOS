@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use os_core::{OsError, Service, ServiceTool};
+use os_core::{OsError, Service, ServiceTool, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::presentable;
@@ -34,13 +34,15 @@ impl Problem {
     pub fn in_words(self, service: &Service) -> OsError {
         let name = &service.name;
         OsError::Web(match self {
-            Problem::KeyRefused => format!(
+            Problem::KeyRefused => tr_with(
                 "{name} doesn't accept the key or the sign-in any more. The person can renew it in \
-                 Settings, on the page Connections"
+                 Settings, on the page Connections",
+                &[("name", &name)],
             ),
-            Problem::NoRight => format!(
+            Problem::NoRight => tr_with(
                 "{name} says that your key or sign-in has no right to do this. The person can change \
-                 that in Settings, on the page Connections"
+                 that in Settings, on the page Connections",
+                &[("name", &name)],
             ),
             Problem::Other(text) => text,
         })
@@ -89,7 +91,10 @@ fn post(
     let unsure = |error: &ureq::Error| {
         let text = no_answer(url, error);
         Problem::Other(match (tool.only_reads, is_unheard(error)) {
-            (false, false) => format!("{text}. Look at {} whether it worked", service.name),
+            (false, false) => tr_with(
+                "{problem}. Look at {service} whether it worked",
+                &[("problem", &text), ("service", &service.name)],
+            ),
             _ => text,
         })
     };
@@ -113,7 +118,10 @@ fn post(
     let message = message.filter(|it| it["result"].is_object() || it["error"].is_object());
     let message = message.ok_or_else(|| {
         let start = text.trim();
-        Problem::Other(format!("{} gave no proper answer (HTTP {status}): {start}", service.name))
+        Problem::Other(tr_with(
+            "{service} gave no proper answer (HTTP {status}): {start}",
+            &[("service", &service.name), ("status", &status), ("start", &start)],
+        ))
     })?;
     read(service, &message)
 }
@@ -180,14 +188,16 @@ fn without(answer: Value, key: &str) -> Value {
 /// What a tool said: data if it has some, and else its texts.
 fn read(service: &Service, message: &Value) -> Result<Value, Problem> {
     if let Some(error) = message.get("error").filter(|error| error.is_object()) {
-        let text = error["message"].as_str().unwrap_or("it gives no reason");
+        let text = error["message"].as_str().unwrap_or(tr("it gives no reason"));
         return Err(Problem::Other(format!("{}: {text}", service.name)));
     }
     let result = &message["result"];
     // Some servers name a kind of result that they made up, which can only mean trouble.
     if !matches!(result["resultType"].as_str(), None | Some("complete")) {
-        let text = "wants to know more before it does this, and SalmOS can't answer it";
-        return Err(Problem::Other(format!("{} {text}", service.name)));
+        return Err(Problem::Other(tr_with(
+            "{service} wants to know more before it does this, and SalmOS can't answer it",
+            &[("service", &service.name)],
+        )));
     }
     let parts = result["content"].as_array().into_iter().flatten();
     let mut parts: Vec<Value> = parts.map(content).collect();

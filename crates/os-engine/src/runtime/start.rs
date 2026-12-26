@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
+use os_core::language::spoken;
 use os_core::{
     AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, OsError,
     PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
@@ -78,6 +79,9 @@ pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
 
 impl Runtime {
     /// Starts the OS and brings back the last session: windows, theme and history.
+    ///
+    /// It speaks the language of this thread, see [`os_core::language::speak`], unless the person chose
+    /// another one in the settings.
     pub fn new(config: RuntimeConfig) -> Result<Runtime, OsError> {
         let history = History::load(config.store.as_ref(), None)?;
         let mut runtime = Runtime {
@@ -101,6 +105,7 @@ impl Runtime {
             agents: config.agents,
             theme: String::new(),
             settings: Settings::default(),
+            computer_language: spoken(),
             copied: None,
             schedule: Schedule::default(),
             marks: Marks::default(),

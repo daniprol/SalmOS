@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use os_core::{Actor, ChangeKind, Command, Message, OsError, ShellMode};
+use os_core::{Actor, ChangeKind, Command, Message, OsError, ShellMode, tr, tr_with};
 use serde_json::json;
 
 use super::confine::Confinement;
@@ -97,8 +97,9 @@ impl Runtime {
             let folder = workspace.root();
             let limits = is_confined.then(|| Confinement::new(folder, network)).transpose();
             let limits = limits.map_err(|error| {
-                OsError::Invalid(format!(
-                    "the command did not run, as nothing could confine it: {error}"
+                OsError::Invalid(tr_with(
+                    "the command did not run, as nothing could confine it: {error}",
+                    &[("error", &error)],
                 ))
             })?;
             let copies = ask_first.then(|| Copies::new(&workspace));
@@ -210,7 +211,8 @@ impl Runtime {
     /// Stops one shell command, whoever started it. An agent that waits for it gets the result.
     pub(crate) fn stop_program(&self, id: &str) -> Result<(), OsError> {
         let program = self.programs.iter().find(|program| program.id.to_string() == id);
-        let program = program.ok_or_else(|| OsError::Invalid("this command has ended".into()))?;
+        let program =
+            program.ok_or_else(|| OsError::Invalid(tr("this command has ended").into()))?;
         program.handle.stop();
         Ok(())
     }

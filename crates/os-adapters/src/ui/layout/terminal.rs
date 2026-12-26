@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use os_core::{ButtonKind, TextStyle, UiNode};
+use os_core::{ButtonKind, TextStyle, UiNode, tr};
 use os_look::Theme;
 
 use super::place::{Inside, Placer};
@@ -83,7 +83,7 @@ impl<'a> Placer<'a, '_> {
         let theme = self.theme;
         let UiNode::Terminal { id, fix, .. } = node else { return };
         let key = WidgetKey::new(inside.window, id);
-        let button = UiNode::button(FIX, "Fix", ButtonKind::Fix);
+        let button = UiNode::button(FIX, tr("Fix"), ButtonKind::Fix);
         let size = natural_size(&button, rect.w, theme);
         let fix_w = fix.then_some(size.w);
         let fills_window = rect.x <= inside.clip.x && rect.right() >= inside.clip.right();

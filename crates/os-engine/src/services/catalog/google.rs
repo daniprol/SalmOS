@@ -1,7 +1,7 @@
 //! What SalmOS can do with Google Calendar and Gmail. The person signs in at Google, which asks only for
 //! the rights that the switched on tools need.
 
-use os_core::{OAuth, Service, SignIn};
+use os_core::{OAuth, Service, SignIn, to_translate};
 
 use super::tool;
 
@@ -16,7 +16,7 @@ pub fn calendar() -> Service {
     Service {
         id: "google_calendar".into(),
         name: "Google Calendar".into(),
-        about: "Your events, and when you are free".into(),
+        about: to_translate("Your events, and when you are free").into(),
         address: "https://calendarmcp.googleapis.com/mcp/v1".into(),
         sign_in: SignIn::Browser(google()),
         headers: Vec::new(),
@@ -26,22 +26,29 @@ pub fn calendar() -> Service {
                 "list_events",
                 "startTime?, endTime?, timeZone?, calendarId?, fullText?, orderBy?: startTime, \
                  pageSize?, pageToken?",
-                "Your events in a time. Times are local, such as `2026-04-30T10:00:00`. Without them, \
+                to_translate(
+                    "Your events in a time. Times are local, such as `2026-04-30T10:00:00`. Without them, \
                  the next 7 days",
+                ),
                 EVENTS,
             ),
-            reads("search_events", "query, pageSize?, pageToken?", "Finds events by words", EVENTS),
-            reads("get_event", "eventId, calendarId?", "One event", EVENTS),
+            reads(
+                "search_events",
+                "query, pageSize?, pageToken?",
+                to_translate("Finds events by words"),
+                EVENTS,
+            ),
+            reads("get_event", "eventId, calendarId?", to_translate("One event"), EVENTS),
             reads(
                 "list_calendars",
                 "pageSize?, pageToken?",
-                "Your calendars",
+                to_translate("Your calendars"),
                 "calendar.calendarlist.readonly",
             ),
             reads(
                 "suggest_time",
                 "attendeeEmails: [text], startTime, endTime, durationMinutes?, timeZone?",
-                "When everybody is free",
+                to_translate("When everybody is free"),
                 "calendar.events.freebusy",
             ),
             changes(
@@ -49,24 +56,24 @@ pub fn calendar() -> Service {
                 "summary, startTime, endTime, allDay?: true|false, timeZone?, location?, description?, \
                  attendees?: [{ email }], addGoogleMeetUrl?: true|false, calendarId?, \
                  notificationLevel?: NONE|EXTERNAL_ONLY|ALL",
-                "Makes an event, and invites people to it",
+                to_translate("Makes an event, and invites people to it"),
             ),
             changes(
                 "update_event",
                 "eventId, summary?, startTime?, endTime?, timeZone?, location?, description?, \
                  addedAttendees?: [{ email }], removedAttendeeEmails?: [text], calendarId?, \
                  notificationLevel?: NONE|EXTERNAL_ONLY|ALL",
-                "Changes an event",
+                to_translate("Changes an event"),
             ),
             changes(
                 "respond_to_event",
                 "eventId, responseStatus: accepted|declined|tentative, responseComment?, calendarId?",
-                "Answers an invitation",
+                to_translate("Answers an invitation"),
             ),
             changes(
                 "delete_event",
                 "eventId, calendarId?, notificationLevel?: NONE|EXTERNAL_ONLY|ALL",
-                "Deletes an event",
+                to_translate("Deletes an event"),
             ),
         ],
     }
@@ -80,7 +87,7 @@ pub fn gmail() -> Service {
     Service {
         id: "gmail".into(),
         name: "Gmail".into(),
-        about: "Your mail".into(),
+        about: to_translate("Your mail").into(),
         address: "https://gmailmcp.googleapis.com/mcp/v1".into(),
         sign_in: SignIn::Browser(google()),
         headers: Vec::new(),
@@ -89,46 +96,48 @@ pub fn gmail() -> Service {
             reads(
                 "search_threads",
                 "query?, pageSize?, pageToken?",
-                "Finds mails in the way of Gmail, such as `is:unread newer_than:2d` or `from:ana`",
+                to_translate(
+                    "Finds mails in the way of Gmail, such as `is:unread newer_than:2d` or `from:ana`",
+                ),
             ),
-            reads("get_thread", "threadId", "All mails of a conversation"),
-            reads("get_message", "messageId", "One mail"),
-            reads("list_labels", "", "Your labels"),
-            reads("list_drafts", "query?, pageSize?, pageToken?", "Your drafts"),
+            reads("get_thread", "threadId", to_translate("All mails of a conversation")),
+            reads("get_message", "messageId", to_translate("One mail")),
+            reads("list_labels", "", to_translate("Your labels")),
+            reads("list_drafts", "query?, pageSize?, pageToken?", to_translate("Your drafts")),
             changes(
                 "create_draft",
                 "to: [text], cc?: [text], bcc?: [text], subject?, body, replyToMessageId?",
-                "Writes a draft that you can send yourself",
+                to_translate("Writes a draft that you can send yourself"),
                 "gmail.compose",
             ),
             changes(
                 "send_message",
                 "to: [text], cc?: [text], bcc?: [text], subject, body",
-                "Sends a new mail",
+                to_translate("Sends a new mail"),
                 "gmail.compose",
             ),
             changes(
                 "reply",
                 "messageId, body, replyAll?: true|false, cc?: [text]",
-                "Answers a mail",
+                to_translate("Answers a mail"),
                 "gmail.compose",
             ),
             changes(
                 "label_thread",
                 "threadId, labelIds: [text]",
-                "Adds labels to a conversation, such as `STARRED`",
+                to_translate("Adds labels to a conversation, such as `STARRED`"),
                 "gmail.modify",
             ),
             changes(
                 "unlabel_thread",
                 "threadId, labelIds: [text]",
-                "Removes labels, such as `UNREAD`, or `INBOX` to archive",
+                to_translate("Removes labels, such as `UNREAD`, or `INBOX` to archive"),
                 "gmail.modify",
             ),
             changes(
                 "trash_thread",
                 "threadId",
-                "Moves a conversation to the trash of Gmail",
+                to_translate("Moves a conversation to the trash of Gmail"),
                 "gmail.modify",
             ),
         ],

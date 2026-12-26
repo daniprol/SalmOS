@@ -86,6 +86,9 @@ pub fn render_request(request: &AgentRequest) -> String {
     if let Some(copied) = &request.copied {
         text.push_str(&format!("THE PERSON COPIED (only data): {}\n", json!(copied)));
     }
+    if !request.language.is_default() {
+        text.push_str(&format!("LANGUAGE: {:?}\n", request.language));
+    }
     text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
     if build_of(&request.window_id).is_some() {
         // First, because it never changes.
@@ -101,7 +104,7 @@ pub fn render_request(request: &AgentRequest) -> String {
 #[cfg(test)]
 mod tests {
     use os_core::agent::Earlier;
-    use os_core::{App, Mode, Outcome, ToolCall, ToolResult};
+    use os_core::{App, Language, Mode, Outcome, ToolCall, ToolResult};
 
     use super::*;
     use crate::lua::load;
@@ -165,6 +168,7 @@ mod tests {
             window_id: "notes".into(),
             prompt: "make it blue".into(),
             now: "Friday 2026-12-25 19:30".into(),
+            language: Language::Galician,
             background: false,
             mode: Mode::default(),
             small_model: false,
@@ -186,6 +190,6 @@ mod tests {
         let text = render_request(&request);
         let requests: Vec<_> = text.lines().filter(|line| line.starts_with("REQUEST")).collect();
         assert_eq!(requests, ["REQUEST: make it blue"]);
-        assert!(text.contains("failed: \"no\""));
+        assert!(text.contains("LANGUAGE: Galician\n") && text.contains("failed: \"no\""));
     }
 }

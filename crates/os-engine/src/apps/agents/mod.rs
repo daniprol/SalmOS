@@ -10,7 +10,7 @@ mod view;
 pub use view::plan;
 
 use os_core::{
-    Actor, App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work,
+    Actor, App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work, tr,
 };
 use serde_json::{Value, json};
 
@@ -53,7 +53,7 @@ impl App for Agents {
     }
 
     fn title(&self) -> &str {
-        "Agents"
+        tr("Agents")
     }
 
     /// Without the steps, which an agent would only read about itself.

@@ -21,7 +21,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::thread;
 use std::time::Duration;
 
-use os_core::{OpenedPicture, OsError, PictureReader};
+use os_core::{OpenedPicture, OsError, PictureReader, tr, tr_with};
 use serde_json::json;
 
 /// The first argument of the program when it is the reader. The second one is the page.
@@ -49,14 +49,16 @@ pub fn connect(program: PathBuf) -> PictureReader {
 
 /// Opens `path` with the reader that `command` starts.
 fn open(mut command: Command, path: &Path, timeout: Duration) -> Result<OpenedPicture, OsError> {
-    let failed = |error: std::io::Error| OsError::File(format!("can't open the picture: {error}"));
+    let failed = |error: std::io::Error| {
+        OsError::File(tr_with("can't open the picture: {error}", &[("error", &error)]))
+    };
     // Anything else, such as a pipe, could wait for ever.
     let details = std::fs::metadata(path).map_err(failed)?;
     if !details.is_file() {
-        return Err(OsError::File("this is not a file".into()));
+        return Err(OsError::File(tr("this is not a file").into()));
     }
     if details.len() > MAX_FILE_BYTES {
-        return Err(OsError::File("the file is larger than 256 MB".into()));
+        return Err(OsError::File(tr("the file is larger than 256 MB").into()));
     }
     let file = File::open(path).map_err(failed)?;
     let mut child = command
@@ -78,7 +80,7 @@ fn open(mut command: Command, path: &Path, timeout: Duration) -> Result<OpenedPi
     let read = stdout.map(|stdout| stdout.take(most).read_to_end(&mut answer));
     drop(done);
     if guard.join().unwrap_or(false) {
-        return Err(OsError::File("it takes too long to open this file".into()));
+        return Err(OsError::File(tr("it takes too long to open this file").into()));
     }
     read.transpose().map_err(failed)?;
     understand(&answer)
@@ -94,7 +96,7 @@ fn end(mut child: Child) {
 /// An answer is a line of JSON, and then three bytes for each pixel. A reader that crashed says
 /// nothing, or stops in the middle.
 fn understand(answer: &[u8]) -> Result<OpenedPicture, OsError> {
-    let broken = || OsError::File("this file is broken".into());
+    let broken = || OsError::File(tr("this file is broken").into());
     let end = answer.iter().position(|byte| *byte == b'\n').ok_or_else(broken)?;
     let header: serde_json::Value = serde_json::from_slice(&answer[..end])?;
     if let Some(problem) = header["error"].as_str() {

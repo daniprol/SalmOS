@@ -1,6 +1,7 @@
 //! What every connection to a server of somebody else shares: the providers of language models and the
 //! outside services.
 
+use os_core::tr_with;
 use std::io::ErrorKind;
 
 use ureq::Agent;
@@ -36,9 +37,13 @@ pub fn no_answer(url: &str, error: &ureq::Error) -> String {
     let uri = url.parse::<Uri>().unwrap_or_default();
     let server = uri.authority().map_or(url, |server| server.as_str());
     match error {
-        ureq::Error::HostNotFound => format!("{server} was not found. Is this computer online?"),
-        error if is_refused(error) => format!("nothing answers at {server}. Is it running?"),
-        error => format!("no answer from {url}: {error}"),
+        ureq::Error::HostNotFound => {
+            tr_with("{server} was not found. Is this computer online?", &[("server", &server)])
+        }
+        error if is_refused(error) => {
+            tr_with("nothing answers at {server}. Is it running?", &[("server", &server)])
+        }
+        error => tr_with("no answer from {url}: {error}", &[("url", &url), ("error", &error)]),
     }
 }
 

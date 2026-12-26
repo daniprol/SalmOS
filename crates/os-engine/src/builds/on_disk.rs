@@ -14,7 +14,7 @@
 use std::fs;
 use std::path::Path;
 
-use os_core::{Build, BuildState};
+use os_core::{Build, BuildState, tr};
 
 use super::code::Files;
 use super::paths::check_path;
@@ -33,7 +33,7 @@ pub fn load(folder: &Path) -> Option<Project> {
     let record = fs::read_to_string(folder.join(RECORD)).ok()?;
     let mut build = Build { id, ..serde_json::from_str(&record).ok()? };
     if build.state == BuildState::Working {
-        build.state = after_work(&build, "a restart interrupted this");
+        build.state = after_work(&build, tr("a restart interrupted this"));
     }
     let mut files = Files::new();
     read_files(&folder.join(CODE), "", &mut files).ok()?;

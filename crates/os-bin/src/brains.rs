@@ -66,10 +66,10 @@ fn from_settings(options: &Options) -> AgentParts {
         eprintln!("keys: {problem}");
         Vec::new()
     });
-    let safe = keys.clone();
+    let (safe, shown) = (keys.clone(), keys.clone());
     let secrets = Secrets {
         names,
-        place: keys.place(),
+        place: Box::new(move || shown.place()),
         keep: Arc::new(move |name, key| safe.keep(name, key)),
     };
     let services = services::connect(keys.clone());

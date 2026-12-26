@@ -6,7 +6,7 @@ mod words;
 
 use std::collections::VecDeque;
 
-use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, UiNode};
+use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, UiNode, tr};
 
 use self::grants::Until;
 use crate::compare;
@@ -157,9 +157,11 @@ impl Runtime {
         let is_tool = |it: &Request| matches!(it.command, Command::UseService { .. });
         let view = |question: &Question| {
             let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
-                Some(Until::OtherCode(_)) if is_tool(&question.request) => "Always in this window",
-                Some(Until::OtherCode(_)) => "Always for this file",
-                Some(Until::EndOfTask(_)) => "Allow for this request",
+                Some(Until::OtherCode(_)) if is_tool(&question.request) => {
+                    tr("Always in this window")
+                }
+                Some(Until::OtherCode(_)) => tr("Always for this file"),
+                Some(Until::EndOfTask(_)) => tr("Allow for this request"),
                 None => "",
             };
             question.view(

@@ -12,7 +12,7 @@ use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand;
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use os_core::{OsError, Service, SignIn};
+use os_core::{OsError, Service, SignIn, tr, tr_with};
 use url::Url;
 
 use super::tokens::{ask, own_client};
@@ -32,12 +32,14 @@ pub fn sign_in(
     open: &dyn Fn(&str) -> Result<(), OsError>,
 ) -> Result<(), OsError> {
     let SignIn::Browser(oauth) = &service.sign_in else {
-        return Err(OsError::Web(format!("{} needs a key", service.name)));
+        return Err(OsError::Web(tr_with("{service} needs a key", &[("service", &service.name)])));
     };
     let own = own_client(keys, service, oauth)?;
     let saved = || Ok::<_, OsError>((keys.read(&oauth.client)?, keys.read(&service.key_name())?));
     let before = saved()?;
-    let failed = |error: std::io::Error| OsError::Web(format!("nobody can sign in here: {error}"));
+    let failed = |error: std::io::Error| {
+        OsError::Web(tr_with("nobody can sign in here: {error}", &[("error", &error)]))
+    };
     let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
     let back = format!("http://{}", listener.local_addr().map_err(failed)?);
     // `state` proves that an answer belongs to this sign-in, and `verifier` that the code is for us.
@@ -71,11 +73,14 @@ pub fn sign_in(
     let answer = ask(service, oauth, &own, &fields)?;
     let refresh = answer["refresh_token"].as_str();
     let refresh = refresh.ok_or_else(|| {
-        OsError::Web(format!("{} gave no lasting access. Sign in again", service.name))
+        OsError::Web(tr_with(
+            "{service} gave no lasting access. Sign in again",
+            &[("service", &service.name)],
+        ))
     })?;
     // Whoever signed out while the page was open wants to stay out.
     if saved()? != before {
-        let text = "your sign-in or your client changed in the meantime. Sign in again";
+        let text = tr("your sign-in or your client changed in the meantime. Sign in again");
         return Err(OsError::Web(format!("{}: {text}", service.name)));
     }
     keys.keep(&service.key_name(), refresh)
@@ -85,7 +90,7 @@ pub fn sign_in(
 fn random() -> Result<String, OsError> {
     let mut bytes = [0; 32];
     rand::fill(&mut bytes)
-        .map_err(|_| OsError::Web("this computer has no random numbers".into()))?;
+        .map_err(|_| OsError::Web(tr("this computer has no random numbers").into()))?;
     Ok(BASE64_URL_SAFE_NO_PAD.encode(bytes))
 }
 
@@ -96,14 +101,19 @@ fn wait_for_code(
     state: &str,
     deadline: Instant,
 ) -> Result<String, OsError> {
-    let failed = |error: std::io::Error| OsError::Web(format!("the sign-in failed: {error}"));
+    let failed = |error: std::io::Error| {
+        OsError::Web(tr_with("the sign-in failed: {error}", &[("error", &error)]))
+    };
     listener.set_nonblocking(true).map_err(failed)?;
     while Instant::now() < deadline {
         match listener.accept() {
             Ok((stream, _)) => match answer(stream, state) {
                 Some(Answer::Code(code)) => return Ok(code),
                 Some(Answer::Refused(why)) => {
-                    return Err(OsError::Web(format!("you were not signed in: {why}")));
+                    return Err(OsError::Web(tr_with(
+                        "you were not signed in: {why}",
+                        &[("why", &why)],
+                    )));
                 }
                 None => {}
             },
@@ -111,7 +121,7 @@ fn wait_for_code(
             Err(error) => return Err(failed(error)),
         }
     }
-    Err(OsError::Web("nobody signed in for five minutes. Try it again".into()))
+    Err(OsError::Web(tr("nobody signed in for five minutes. Try it again").into()))
 }
 
 enum Answer {
@@ -138,12 +148,14 @@ fn answer(mut stream: TcpStream, state: &str) -> Option<Answer> {
         _ => None,
     };
     let (status, text) = match &answer {
-        Some(Answer::Code(_)) => ("200 OK", "SalmOS has your answer. You can close this page."),
-        Some(Answer::Refused(_)) => ("200 OK", "SalmOS got no access. You can close this page."),
-        None => ("404 Not Found", "There is nothing here."),
+        Some(Answer::Code(_)) => ("200 OK", tr("SalmOS has your answer. You can close this page.")),
+        Some(Answer::Refused(_)) => {
+            ("200 OK", tr("SalmOS got no access. You can close this page."))
+        }
+        None => ("404 Not Found", tr("There is nothing here.")),
     };
     let length = text.len();
-    let head = "content-type: text/plain\r\nconnection: close\r\ncontent-length:";
+    let head = "content-type: text/plain; charset=utf-8\r\nconnection: close\r\ncontent-length:";
     // The person may have closed the page already.
     let _ = write!(stream, "HTTP/1.1 {status}\r\n{head} {length}\r\n\r\n{text}");
     answer
@@ -163,7 +175,10 @@ pub fn open_browser(url: &str) -> Result<(), OsError> {
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     let child = command.spawn();
     let mut child = child.map_err(|error| {
-        OsError::Web(format!("the web browser could not be opened with `{program}`: {error}"))
+        OsError::Web(tr_with(
+            "the web browser could not be opened with `{program}`: {error}",
+            &[("program", &program), ("error", &error)],
+        ))
     })?;
     // It can go on as long as the browser is open.
     thread::spawn(move || child.wait());

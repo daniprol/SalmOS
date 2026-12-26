@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::language::{to_translate, tr, tr_with};
 pub use keys::Keys;
 
 /// What the person changed: the keys of an action, separated by spaces. An empty text means that it
@@ -30,7 +31,7 @@ const MAX_REQUEST: usize = 1000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Action {
     pub id: &'static str,
-    /// For people.
+    /// For people, in English.
     pub name: &'static str,
     pub group: Group,
     /// The usual keys. A window manager may take some before SalmOS sees them, such as Alt+Tab, so
@@ -50,10 +51,10 @@ pub enum Group {
 impl Group {
     pub fn name(self) -> &'static str {
         match self {
-            Group::Windows => "Windows",
-            Group::Agent => "Agent",
-            Group::Apps => "Apps",
-            Group::Editing => "Editing",
+            Group::Windows => tr("Windows"),
+            Group::Agent => tr("Agent"),
+            Group::Apps => tr("Apps"),
+            Group::Editing => tr("Editing"),
         }
     }
 }
@@ -65,40 +66,50 @@ const fn action(id: &'static str, name: &'static str, group: Group, keys: &'stat
 pub const ACTIONS: [Action; 20] = {
     use Group::{Agent, Apps, Editing, Windows};
     [
-        action("switch", "Switch windows", Windows, "alt+tab ctrl+tab f6"),
-        action("switch_back", "Switch windows, backwards", Windows, "alt+shift+tab ctrl+shift+tab"),
-        action("left", "Window to the left half", Windows, "alt+left"),
-        action("right", "Window to the right half", Windows, "alt+right"),
-        action("fill", "Fill the desktop, or go back", Windows, "alt+up"),
-        action("minimize", "Minimize the window", Windows, "alt+down"),
-        action("close", "Close the window", Windows, "ctrl+w"),
-        action("show_desktop", "Show the desktop, or go back", Windows, "ctrl+shift+d"),
-        action("full_screen", "Full screen, or go back", Windows, "f11"),
-        action("ask", "Ask the agent, or find something", Agent, "ctrl+k"),
-        action("stop_agent", "Stop the agent", Agent, "ctrl+shift+x"),
-        action("menu", "Open the SalmOS menu", Apps, "f10"),
-        action("open:drawer", "Open App drawer", Apps, "ctrl+shift+a"),
-        action("open:files", "Open Files", Apps, "ctrl+shift+f"),
-        action("open:terminal", "Open Terminal", Apps, "ctrl+shift+t"),
-        action("open:history", "Open History", Apps, "ctrl+shift+h"),
-        action("open:settings", "Open Settings", Apps, "ctrl+,"),
-        action("shortcuts", "Show all shortcuts", Apps, "f1"),
-        action("undo", "Undo the last change, in any app", Editing, "ctrl+z"),
-        action("redo", "Redo", Editing, "ctrl+shift+z ctrl+y"),
+        action("switch", to_translate("Switch windows"), Windows, "alt+tab ctrl+tab f6"),
+        action(
+            "switch_back",
+            to_translate("Switch windows, backwards"),
+            Windows,
+            "alt+shift+tab ctrl+shift+tab",
+        ),
+        action("left", to_translate("Window to the left half"), Windows, "alt+left"),
+        action("right", to_translate("Window to the right half"), Windows, "alt+right"),
+        action("fill", to_translate("Fill the desktop, or go back"), Windows, "alt+up"),
+        action("minimize", to_translate("Minimize the window"), Windows, "alt+down"),
+        action("close", to_translate("Close the window"), Windows, "ctrl+w"),
+        action(
+            "show_desktop",
+            to_translate("Show the desktop, or go back"),
+            Windows,
+            "ctrl+shift+d",
+        ),
+        action("full_screen", to_translate("Full screen, or go back"), Windows, "f11"),
+        action("ask", to_translate("Ask the agent, or find something"), Agent, "ctrl+k"),
+        action("stop_agent", to_translate("Stop the agent"), Agent, "ctrl+shift+x"),
+        action("menu", to_translate("Open the SalmOS menu"), Apps, "f10"),
+        action("open:drawer", to_translate("Open App drawer"), Apps, "ctrl+shift+a"),
+        action("open:files", to_translate("Open Files"), Apps, "ctrl+shift+f"),
+        action("open:terminal", to_translate("Open Terminal"), Apps, "ctrl+shift+t"),
+        action("open:history", to_translate("Open History"), Apps, "ctrl+shift+h"),
+        action("open:settings", to_translate("Open Settings"), Apps, "ctrl+,"),
+        action("shortcuts", to_translate("Show all shortcuts"), Apps, "f1"),
+        action("undo", to_translate("Undo the last change, in any app"), Editing, "ctrl+z"),
+        action("redo", to_translate("Redo"), Editing, "ctrl+shift+z ctrl+y"),
     ]
 };
 
 /// The keys that a text needs. They can't be changed, and nothing else can have them.
 pub const TEXT_KEYS: [(&str, &str); 9] = [
-    ("ctrl+a", "Select everything"),
-    ("ctrl+c", "Copy, or stop a command"),
-    ("ctrl+shift+c", "Copy in the terminal"),
-    ("ctrl+x", "Cut"),
-    ("ctrl+v", "Paste"),
-    ("ctrl+l", "Empty the terminal"),
-    ("ctrl+enter", "Ask the agent, whatever is highlighted"),
-    ("ctrl+left ctrl+right ctrl+home ctrl+end", "Jump over words, or to the ends"),
-    ("ctrl+backspace ctrl+delete", "Delete a word"),
+    ("ctrl+a", to_translate("Select everything")),
+    ("ctrl+c", to_translate("Copy, or stop a command")),
+    ("ctrl+shift+c", to_translate("Copy in the terminal")),
+    ("ctrl+x", to_translate("Cut")),
+    ("ctrl+v", to_translate("Paste")),
+    ("ctrl+l", to_translate("Empty the terminal")),
+    ("ctrl+enter", to_translate("Ask the agent, whatever is highlighted")),
+    ("ctrl+left ctrl+right ctrl+home ctrl+end", to_translate("Jump over words, or to the ends")),
+    ("ctrl+backspace ctrl+delete", to_translate("Delete a word")),
 ];
 
 /// An action and the keys that it has now.
@@ -133,12 +144,14 @@ impl Shortcuts {
                     readable(action.keys).into_iter().filter(|it| !taken.contains(it)).collect()
                 }
             };
-            let (id, name, group) = (action.id.into(), action.name.into(), action.group);
+            let (id, name, group) = (action.id.into(), tr(action.name).into(), action.group);
             Shortcut { action: id, name, group, keys }
         });
         let own = changed.iter().filter(|(id, _)| usual(id).is_none()).filter_map(|(id, keys)| {
             let (name, group) = match (id.strip_prefix(OPEN), id.strip_prefix(ASK)) {
-                (Some(app), _) => (format!("Open {}", app_name(app)?), Group::Apps),
+                (Some(app), _) => {
+                    (tr_with("Open {app}", &[("app", &(app_name(app)?))]), Group::Apps)
+                }
                 (_, Some(request)) => (request.to_string(), Group::Agent),
                 _ => return None,
             };
@@ -192,7 +205,7 @@ pub fn with_keys(
         return Err(OsError::Invalid(format!("there is no action `{action}`")));
     }
     if action.len() > MAX_REQUEST {
-        return Err(OsError::Invalid("this request is too long for a shortcut".into()));
+        return Err(OsError::Invalid(tr("this request is too long for a shortcut").into()));
     }
     let mut new = changed.clone();
     new.remove(action);
@@ -206,7 +219,10 @@ pub fn with_keys(
         }
         if let Some(other) = others.find(&keys).filter(|other| other.action != action) {
             let keys = keys.for_people();
-            return Err(OsError::Invalid(format!("{keys} is taken by \"{}\"", other.name)));
+            return Err(OsError::Invalid(tr_with(
+                "{keys} is taken by \"{action}\"",
+                &[("keys", &keys), ("action", &other.name)],
+            )));
         }
         if !wanted_keys.contains(&keys) {
             wanted_keys.push(keys);

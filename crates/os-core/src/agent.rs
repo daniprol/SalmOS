@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::language::Language;
 use crate::mode::Mode;
 use crate::run::{Outcome, PlanItem};
 
@@ -40,6 +41,9 @@ pub struct AgentRequest {
     /// The person's date and time, such as `Friday 2026-12-25 19:30`.
     #[serde(default)]
     pub now: String,
+    /// What the person reads best. An agent answers in it.
+    #[serde(default, skip_serializing_if = "Language::is_default")]
+    pub language: Language,
     /// Nobody typed this just now: it is a task for this time, and nobody may be there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub background: bool,

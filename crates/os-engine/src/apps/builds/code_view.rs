@@ -1,26 +1,26 @@
 //! How the code of a build looks: the files at the left, and one of them or everything that is new.
 
-use os_core::{Build, ButtonKind, DiffLine, IconName, TextStyle, UiNode};
+use os_core::{Build, ButtonKind, DiffLine, IconName, TextStyle, UiNode, tr, tr_with};
 
 use super::code::{Code, CodeText};
-use super::view::{count, title};
+use super::view::{count_lines, title};
 use crate::apps::widgets::{dim, icon_list, scroll, split, text};
 use crate::question::visible;
 
 pub fn code_tools(build: &Build, code: &Code) -> Vec<UiNode> {
     let mut children = vec![
-        UiNode::icon_button("back", IconName::Back, "Back to the app", true),
-        text(format!("The code of {}", title(build)), TextStyle::Normal),
+        UiNode::icon_button("back", IconName::Back, tr("Back to the app"), true),
+        text(tr_with("The code of {app}", &[("app", &title(build))]), TextStyle::Normal),
     ];
     if code.text.as_ref().is_some_and(|text| text.version != build.version) {
-        children.push(UiNode::button("reload", "Show the new version", ButtonKind::Primary));
+        children.push(UiNode::button("reload", tr("Show the new version"), ButtonKind::Primary));
     }
     children
 }
 
 pub fn code_page(build: &Build, code: &Code) -> UiNode {
-    let Some(text) = &code.text else { return dim("Looking at the code…") };
-    let everything = if build.replaces.is_some() { "What is new" } else { "The whole app" };
+    let Some(text) = &code.text else { return dim(tr("Looking at the code…")) };
+    let everything = if build.replaces.is_some() { tr("What is new") } else { tr("The whole app") };
     let names = text.files.iter().map(|file| (IconName::File, file.name.clone()));
     let rows = [(IconName::Apps, everything.into())].into_iter().chain(names);
     let shown = code.shown();
@@ -47,9 +47,12 @@ fn all_lines(text: &CodeText) -> Vec<DiffLine> {
 pub fn code_status(code: &Code) -> String {
     match (&code.text, code.shown()) {
         (None, _) => String::new(),
-        (Some(text), Some(file)) => {
-            format!("Version {}, {}", text.version, count(file.text.lines().count(), "line"))
+        (Some(text), Some(file)) => tr_with(
+            "Version {number}, {file}",
+            &[("number", &text.version), ("file", &count_lines(file.text.lines().count()))],
+        ),
+        (Some(text), None) => {
+            tr_with("Version {number}, all parts together", &[("number", &text.version)])
         }
-        (Some(text), None) => format!("Version {}, all parts together", text.version),
     }
 }

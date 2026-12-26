@@ -2,7 +2,7 @@
 //! stop them.
 
 use os_core::agent::FsOp;
-use os_core::{Command, Outcome, Run, ToolCall, ToolResult, WorkItem, WorkKind};
+use os_core::{Command, Outcome, Run, ToolCall, ToolResult, WorkItem, WorkKind, tr, tr_with};
 
 use super::conversation::cut_line;
 use super::task::{Task, Wait};
@@ -102,8 +102,11 @@ impl Runtime {
         let run = by.run.as_ref().filter(|_| by.actor == agent())?;
         let request = self.harness.request_of(run)?;
         let is_scheduled = request.scheduled().is_some();
-        let what = if is_scheduled { "your scheduled task" } else { "the request" };
-        Some(format!("because of {what} “{}”", cut_line(request.request.trim(), MAX_WHY)))
+        let what = if is_scheduled { tr("your scheduled task") } else { tr("the request") };
+        Some(tr_with(
+            "because of {what} “{request}”",
+            &[("what", &what), ("request", &cut_line(request.request.trim(), MAX_WHY))],
+        ))
     }
 
     /// Whether the agent has not finished a scheduled task yet.
@@ -116,11 +119,11 @@ impl Runtime {
         let item = |task: &Task| {
             let run = self.harness.run(&task.id);
             let (kind, by) = match task.prompt.scheduled {
-                Some(_) => (WorkKind::Scheduled, "Scheduled"),
+                Some(_) => (WorkKind::Scheduled, tr("Scheduled")),
                 None if run.is_some_and(|run| run.parent.is_some()) => {
-                    (WorkKind::Request, "Another agent")
+                    (WorkKind::Request, tr("Another agent"))
                 }
-                None => (WorkKind::Request, "You"),
+                None => (WorkKind::Request, tr("You")),
             };
             WorkItem {
                 kind,

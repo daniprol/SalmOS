@@ -1,7 +1,9 @@
 //! The mode in the agent box: how much the agent may do without a question in the conversation
 //! that the box is about. A click on it shows the choice, and YOLO needs a warning first.
 
-use os_core::{ButtonKind, Conversation, Desktop, IconName, Mode, TextStyle, UiNode, yolo_warning};
+use os_core::{
+    ButtonKind, Conversation, Desktop, IconName, Mode, TextStyle, UiNode, tr, tr_with, yolo_warning,
+};
 
 use super::agent_box::conversation_id;
 use super::card::Card;
@@ -43,9 +45,9 @@ pub fn is_yolo(desktop: &Desktop) -> bool {
 
 /// The button with the mode.
 pub fn mode_button(mode: Mode, is_choosing: bool) -> UiNode {
-    let mut button = UiNode::button(MODE, mode.name(), ButtonKind::Normal);
+    let mut button = UiNode::button(MODE, tr(mode.name()), ButtonKind::Normal);
     if let UiNode::Button { tip, active, .. } = &mut button {
-        *tip = "How much the agent does without asking".into();
+        *tip = tr("How much the agent does without asking").into();
         *active = is_choosing;
     }
     button
@@ -61,10 +63,10 @@ pub fn mode_rows(now: Mode, desktop: &Desktop, choosing: &Choosing) -> Vec<UiNod
         }
         row
     };
-    let mode_row = |mode: Mode| row(&row_id(mode), mode.name(), icon_of(mode), mode == now);
+    let mode_row = |mode: Mode| row(&row_id(mode), tr(mode.name()), icon_of(mode), mode == now);
     let mut rows: Vec<UiNode> = Mode::ALL.map(mode_row).into();
     if conversation(desktop, &choosing.conversation).is_some_and(|it| it.can_undo_yolo) {
-        let label = "Undo everything since YOLO began";
+        let label = tr("Undo everything since YOLO began");
         rows.push(row(BOX_UNDO_YOLO, label, IconName::Undo, false));
     }
     rows
@@ -94,11 +96,15 @@ pub fn warning(now: Mode, desktop: &Desktop, conversation: &str) -> Card {
     Card {
         sign: IconName::Warning,
         about: conversation.into(),
-        title: "Let the agent do everything without asking?".into(),
+        title: tr("Let the agent do everything without asking?").into(),
         sentences: sentences.into(),
         answers: vec![
-            UiNode::button(BOX_NO_YOLO, &format!("Stay in {}", now.name()), ButtonKind::Primary),
-            UiNode::button(BOX_START_YOLO, "Start YOLO", ButtonKind::Normal),
+            UiNode::button(
+                BOX_NO_YOLO,
+                &tr_with("Stay in {mode}", &[("mode", &tr(now.name()))]),
+                ButtonKind::Primary,
+            ),
+            UiNode::button(BOX_START_YOLO, tr("Start YOLO"), ButtonKind::Normal),
         ],
         detail: String::new(),
         diff: Vec::new(),

@@ -92,14 +92,15 @@ end
 
 function view(m)
   local done = #m.tasks - #open_tasks(m)
-  local summary = #m.tasks == 0 and "Nothing to do" or done .. " of " .. #m.tasks .. " done"
-  return Window("To-do", {
+  local summary = #m.tasks == 0 and tr("Nothing to do")
+    or tr("{done} of {total} done", { done = done, total = #m.tasks })
+  return Window(tr("To-do"), {
     w = 330, h = 390, flush = true,
-    Input { id = "draft", value = m.draft, placeholder = "Add a task" }, -- Enter adds it
+    Input { id = "draft", value = m.draft, placeholder = tr("Add a task") }, -- Enter adds it
     Scroll { id = "tasks", Column { gap = 2, task_rows(m) } },
     Row {
       Text(summary, "dim"),
-      Button { id = "clear_done", label = "Clear done", kind = "plain", disabled = done == 0 },
+      Button { id = "clear_done", label = tr("Clear done"), kind = "plain", disabled = done == 0 },
     },
   })
 end
@@ -112,7 +113,7 @@ function task_rows(m)
       Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done, done_style = true },
       Text(""), -- a text takes all the free space, so the button is at the right
       -- A quiet button shows only while the mouse is on its row.
-      Button { id = "remove:" .. i, icon = "close", tip = "Remove", kind = "quiet" },
+      Button { id = "remove:" .. i, icon = "close", tip = tr("Remove"), kind = "quiet" },
     }
   end
   return rows

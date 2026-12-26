@@ -1,29 +1,31 @@
 use thiserror::Error;
 
+use crate::language::tr_with;
+
 /// Every way an operation in SalmOS can fail.
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum OsError {
-    #[error("Lua error: {0}")]
+    #[error("{}", tr_with("Lua error: {reason}", &[("reason", _0)]))]
     Lua(String),
-    #[error("no window called `{0}`")]
+    #[error("{}", tr_with("no window called `{name}`", &[("name", _0)]))]
     UnknownWindow(String),
-    #[error("no app called `{0}`")]
+    #[error("{}", tr_with("no app called `{name}`", &[("name", _0)]))]
     UnknownApp(String),
-    #[error("not allowed: {0}")]
+    #[error("{}", tr_with("not allowed: {reason}", &[("reason", _0)]))]
     Denied(String),
-    #[error("invalid data: {0}")]
+    #[error("{}", tr_with("invalid data: {reason}", &[("reason", _0)]))]
     Invalid(String),
-    #[error("storage error: {0}")]
+    #[error("{}", tr_with("storage error: {reason}", &[("reason", _0)]))]
     Store(String),
-    #[error("file error: {0}")]
+    #[error("{}", tr_with("file error: {reason}", &[("reason", _0)]))]
     File(String),
-    #[error("network error: {0}")]
+    #[error("{}", tr_with("network error: {reason}", &[("reason", _0)]))]
     Network(String),
     #[error("{0}")]
     Web(String),
-    #[error("brain error: {0}")]
+    #[error("{}", tr_with("brain error: {reason}", &[("reason", _0)]))]
     Brain(String),
-    #[error("screen error: {0}")]
+    #[error("{}", tr_with("screen error: {reason}", &[("reason", _0)]))]
     Screen(String),
 }
 

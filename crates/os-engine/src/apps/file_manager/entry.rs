@@ -1,14 +1,26 @@
 //! A file or folder in the table, and what its name says about it.
 
-use os_core::IconName;
+use os_core::{IconName, to_translate, tr};
 use serde::{Deserialize, Serialize};
 
 use crate::apps::file_kinds::{file_icon, is_text, is_viewable};
 
 /// The OS does not read larger files.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
-const MONTHS: [&str; 12] =
-    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    to_translate("Jan"),
+    to_translate("Feb"),
+    to_translate("Mar"),
+    to_translate("Apr"),
+    to_translate("May"),
+    to_translate("Jun"),
+    to_translate("Jul"),
+    to_translate("Aug"),
+    to_translate("Sep"),
+    to_translate("Oct"),
+    to_translate("Nov"),
+    to_translate("Dec"),
+];
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -39,7 +51,7 @@ impl Entry {
         let [year, month, day, time] = parts[..] else { return String::new() };
         let month = month.parse::<usize>().ok().and_then(|month| MONTHS.get(month.checked_sub(1)?));
         let day = day.trim_start_matches('0');
-        month.map_or(String::new(), |month| format!("{day} {month} {year}, {time}"))
+        month.map_or(String::new(), |month| format!("{day} {} {year}, {time}", tr(month)))
     }
 
     pub fn size_text(&self) -> String {

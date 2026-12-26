@@ -2,7 +2,7 @@
 //! the list of all shortcuts.
 
 use os_core::ui::RECORD_KEYS;
-use os_core::{Keys, UiNode};
+use os_core::{Keys, UiNode, to_translate, tr};
 use os_look::Theme;
 
 use super::size::Size;
@@ -14,7 +14,7 @@ const GAP: i32 = 10;
 /// Around the keys on a button.
 const BUTTON_PAD: i32 = 8;
 /// What the button for new keys says while it waits for them.
-pub const PRESS_THE_KEYS: &str = "Press the keys";
+pub const PRESS_THE_KEYS: &str = to_translate("Press the keys");
 
 /// The combinations that have room, and `+2` when there are two more.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -67,7 +67,7 @@ pub fn keys_on_button(node: &UiNode) -> Option<Vec<Keys>> {
 }
 
 pub fn keys_button_size(keys: &[Keys], label: &str, theme: &Theme) -> Size {
-    let words = [label, PRESS_THE_KEYS].map(|words| px(theme.button_w(words, false)));
+    let words = [label, tr(PRESS_THE_KEYS)].map(|words| px(theme.button_w(words, false)));
     let words = if keys.is_empty() { words[0].max(words[1]) } else { words[1] };
     Size { w: words.max(all_w(keys, theme) + BUTTON_PAD * 2), h: px(theme.control_h) }
 }

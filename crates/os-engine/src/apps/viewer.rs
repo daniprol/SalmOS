@@ -6,7 +6,7 @@
 
 use os_core::{
     Actor, App, AppState, Capability, Command, IconName, Message, OpenedPicture, OsError, Picture,
-    PictureFit, UiNode,
+    PictureFit, UiNode, tr, tr_with,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -69,7 +69,7 @@ impl App for Viewer {
     }
 
     fn title(&self) -> &str {
-        "Viewer"
+        tr("Viewer")
     }
 
     fn state_json(&self) -> Value {
@@ -282,15 +282,18 @@ impl Model {
     fn view(&self) -> UiNode {
         let content = match (&self.file, &self.picture) {
             (None, _) if self.entries.is_empty() => {
-                scroll("empty", vec![dim("There are no pictures or PDFs here")])
+                scroll("empty", vec![dim(tr("There are no pictures or PDFs here"))])
             }
             (None, _) => {
                 let rows = self.entries.iter().map(|entry| (entry.icon(), entry.name.clone()));
                 icon_list("pick", rows, None)
             }
             (Some(_), None) => {
-                let words =
-                    if self.loading.is_some() { "Opening…" } else { "This file can't be shown" };
+                let words = if self.loading.is_some() {
+                    tr("Opening…")
+                } else {
+                    tr("This file can't be shown")
+                };
                 scroll("empty", vec![dim(words)])
             }
             (Some(file), Some(picture)) => {
@@ -302,15 +305,15 @@ impl Model {
                 }
             }
         };
-        let title = self.file.as_deref().unwrap_or("Viewer");
+        let title = self.file.as_deref().unwrap_or(tr("Viewer"));
         page(title, 720, 540, vec![self.toolbar(), content, dim(self.status())])
     }
 
     fn toolbar(&self) -> UiNode {
         let name = |name: &str| text(name, Default::default());
         if self.file.is_none() {
-            let place = if self.folder == ROOT { "Home" } else { &self.folder };
-            let up = UiNode::icon_button("up", IconName::Up, "Up", self.folder != ROOT);
+            let place = if self.folder == ROOT { tr("Home") } else { &self.folder };
+            let up = UiNode::icon_button("up", IconName::Up, tr("Up"), self.folder != ROOT);
             return UiNode::Row { gap: None, children: vec![up, name(place)] };
         }
         let button = UiNode::icon_button;
@@ -318,21 +321,21 @@ impl Model {
         let (back, forward) = if self.pages > 1 {
             let has_next = self.page + 1 < self.pages;
             (
-                button("page_back", IconName::Back, "Previous page", self.page > 0),
-                button("page_forward", IconName::Forward, "Next page", has_next),
+                button("page_back", IconName::Back, tr("Previous page"), self.page > 0),
+                button("page_forward", IconName::Forward, tr("Next page"), has_next),
             )
         } else {
             let (before, after) = (self.neighbor(-1).is_some(), self.neighbor(1).is_some());
             (
-                button("previous", IconName::Back, "Previous file", before),
-                button("next", IconName::Forward, "Next file", after),
+                button("previous", IconName::Back, tr("Previous file"), before),
+                button("next", IconName::Forward, tr("Next file"), after),
             )
         };
-        let mut fit = button("fit", IconName::Fit, "As wide as the window", true);
+        let mut fit = button("fit", IconName::Fit, tr("As wide as the window"), true);
         if let UiNode::Button { active, .. } = &mut fit {
             *active = self.fit == PictureFit::Width;
         }
-        let list = button("list", IconName::Menu, "All files", true);
+        let list = button("list", IconName::Menu, tr("All files"), true);
         UiNode::Row {
             gap: None,
             children: vec![list, back, forward, name(&self.where_it_is()), fit],
@@ -343,10 +346,14 @@ impl Model {
     fn status(&self) -> String {
         if self.file.is_none() {
             let files = self.entries.iter().filter(|entry| !entry.is_dir).count();
-            return if files == 1 { "1 file".into() } else { format!("{files} files") };
+            return if files == 1 {
+                tr("1 file").into()
+            } else {
+                tr_with("{count} files", &[("count", &files)])
+            };
         }
         match self.picture {
-            Some(_) if self.pages > 1 => format!("{} pages", self.pages),
+            Some(_) if self.pages > 1 => tr_with("{count} pages", &[("count", &self.pages)]),
             Some(_) => format!("{} × {}", self.width, self.height),
             None => String::new(),
         }
@@ -356,10 +363,16 @@ impl Model {
     /// has the name already.
     fn where_it_is(&self) -> String {
         if self.pages > 1 {
-            return format!("Page {} of {}", self.page + 1, self.pages);
+            return tr_with(
+                "Page {number} of {count}",
+                &[("number", &(self.page + 1)), ("count", &self.pages)],
+            );
         }
         match self.place().filter(|(_, files)| files.len() > 1) {
-            Some((index, files)) => format!("File {} of {}", index + 1, files.len()),
+            Some((index, files)) => tr_with(
+                "File {number} of {count}",
+                &[("number", &(index + 1)), ("count", &files.len())],
+            ),
             None => String::new(),
         }
     }

@@ -4,7 +4,7 @@
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
 use os_core::ui::Stage;
-use os_core::{ButtonKind, Desktop, IconName, UiNode};
+use os_core::{ButtonKind, Desktop, IconName, UiNode, fill, tr, tr_with};
 use os_core::{Outcome, Run};
 
 use super::at_work::{place_of, work_line};
@@ -156,7 +156,7 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         ..BoxContent::default()
     };
     if covering(desktop).is_some() {
-        content.notice = Some(("Waiting for your answer".into(), None));
+        content.notice = Some((tr("Waiting for your answer").into(), None));
         return content;
     }
     // While the person looks for something, there is only what they look for.
@@ -172,31 +172,34 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     if !agent.connected && view.agent_box.can_search {
         content.answer = None;
         content.rows = found_rows(view, None);
-        content.enter = if view.agent_box.picked.is_some() { "Open" } else { "" };
-        content.hint = "Open an app, a window or a file".into();
+        content.enter = if view.agent_box.picked.is_some() { tr("Open") } else { "" };
+        content.hint = tr("Open an app, a window or a file").into();
         return content;
     }
     if !agent.connected {
-        let setup = UiNode::button(SETUP, "How to connect one", ButtonKind::Normal);
-        content.notice = Some(("No agent is connected.".into(), Some(setup)));
+        let setup = UiNode::button(SETUP, tr("How to connect one"), ButtonKind::Normal);
+        content.notice = Some((tr("No agent is connected.").into(), Some(setup)));
         content.answer = None;
         return content;
     }
 
     if !view.agent_box.found.is_empty() {
         content.answer = None;
-        content.rows = found_rows(view, Some(format!("Ask “{}”", view.agent_box.draft.trim())));
+        content.rows = found_rows(
+            view,
+            Some(tr_with("Ask “{question}”", &[("question", &view.agent_box.draft.trim())])),
+        );
     }
     content.enter = match view.agent_box.picked {
         _ if view.agent_box.draft.trim().is_empty() => "",
-        Some(_) => "Open",
-        None => "Ask",
+        Some(_) => tr("Open"),
+        None => tr("Ask"),
     };
     let window = asked_about(desktop, view);
     let title = window.and_then(title_of);
     content.chips.push(match &title {
         Some(title) => chip(WINDOW, title, icon_of(desktop, window)),
-        None => UiNode::button(WINDOW, "Whole desktop", ButtonKind::Plain),
+        None => UiNode::button(WINDOW, tr("Whole desktop"), ButtonKind::Plain),
     });
     let pointed = view.pointed.as_ref().zip(window);
     let pointed = pointed.filter(|(key, window)| window.id() == Some(&key.window));
@@ -216,8 +219,8 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         }
     }
     content.hint = match title {
-        Some(title) => format!("Ask about {title}, or change it"),
-        None => "Ask anything, or say what to make".into(),
+        Some(title) => tr_with("Ask about {title}, or change it", &[("title", &title)]),
+        None => tr("Ask anything, or say what to make").into(),
     };
     content.suggestion = window.and_then(suggestion_of).map(|label| {
         // Tab accepts it here too.
@@ -244,7 +247,7 @@ fn found_rows(view: &ViewState, ask: Option<String>) -> Vec<UiNode> {
     let asks = it.picked.is_none() && !it.found.is_empty();
     let (ask, kind) = match &ask {
         Some(ask) => (ask.as_str(), ButtonKind::Normal),
-        None => ("No agent is connected", ButtonKind::Plain),
+        None => (tr("No agent is connected"), ButtonKind::Plain),
     };
     found.chain([row(ASK_ROW.into(), ask, kind, IconName::Agent, asks)]).collect()
 }
@@ -260,7 +263,7 @@ pub fn suggestion_of(window: &UiNode) -> Option<&str> {
 /// What the agent wrote so far.
 fn growing_answer(run: &Run) -> Option<Answer> {
     let is_growing = run.outcome == Outcome::Working && !run.reply.is_empty();
-    let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
+    let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
     let text = run.reply.trim_end().into();
     is_growing.then(|| Answer {
         about: None,
@@ -277,26 +280,26 @@ fn answer(run: &Run, desktop: &Desktop, about: &str) -> Option<Answer> {
     let (text, failed) = match &run.outcome {
         Outcome::Waiting | Outcome::Working => return None,
         Outcome::Failed(problem) => (problem.clone(), true),
-        Outcome::Stopped if run.reply.is_empty() => ("Stopped.".into(), false),
+        Outcome::Stopped if run.reply.is_empty() => (tr("Stopped.").into(), false),
         Outcome::Stopped | Outcome::Done => (run.said(), false),
     };
     let mut buttons = Vec::new();
     if build_of(run).is_some() {
-        buttons.push(UiNode::button(SEE_BUILD, "See the app", ButtonKind::Normal));
+        buttons.push(UiNode::button(SEE_BUILD, tr("See the app"), ButtonKind::Normal));
     } else if failed {
-        buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
+        buttons.push(UiNode::button(RETRY, tr("Try again"), ButtonKind::Normal));
     }
     if run.changed.is_some() && run.can_undo {
-        buttons.push(UiNode::button(SHOW_CHANGES, "Show changes", ButtonKind::Normal));
+        buttons.push(UiNode::button(SHOW_CHANGES, tr("Show changes"), ButtonKind::Normal));
     }
     if run.can_undo {
-        buttons.push(UiNode::button(UNDO, "Undo", ButtonKind::Normal));
+        buttons.push(UiNode::button(UNDO, tr("Undo"), ButtonKind::Normal));
     }
     let has_helpers = desktop.agent.runs.iter().any(|it| it.parent.as_ref() == Some(&run.id));
     if has_helpers || run.steps.len() > MANY_STEPS {
-        buttons.push(UiNode::button(STEPS, "Steps", ButtonKind::Normal));
+        buttons.push(UiNode::button(STEPS, tr("Steps"), ButtonKind::Normal));
     }
-    let save = UiNode::button(SAVE, "Save as note", ButtonKind::Normal);
+    let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
     let about = (run.conversation != about)
         .then(|| format!("{}: “{}”", place_of(run, desktop), short(&run.request)));
     let text = text.trim_end().into();
@@ -307,7 +310,7 @@ fn chip(id: &str, label: &str, icon: Option<IconName>) -> UiNode {
     let mut chip = UiNode::button(id, label, ButtonKind::Normal);
     if let UiNode::Button { icon: shown, tip, .. } = &mut chip {
         *shown = icon;
-        *tip = "Leave this out".into();
+        *tip = tr("Leave this out").into();
     }
     chip
 }
@@ -331,14 +334,16 @@ fn icon_of(desktop: &Desktop, window: Option<&UiNode>) -> Option<IconName> {
 /// What a person would call a widget, such as `Save button`.
 fn name_of(widget: &UiNode) -> String {
     let (name, kind) = match widget {
-        UiNode::Button { label, tip, .. } => (if label.is_empty() { tip } else { label }, "button"),
-        UiNode::Input { placeholder, .. } => (placeholder, "text"),
-        UiNode::Checkbox { label, .. } => (label, "checkbox"),
-        UiNode::Menu { label, .. } => (label, "menu"),
-        UiNode::Icon { label, .. } => (label, "icon"),
-        _ => (&String::new(), "part"),
+        UiNode::Button { label, tip, .. } => {
+            (if label.is_empty() { tip } else { label }, tr("{name} button"))
+        }
+        UiNode::Input { placeholder, .. } => (placeholder, tr("{name} text")),
+        UiNode::Checkbox { label, .. } => (label, tr("{name} checkbox")),
+        UiNode::Menu { label, .. } => (label, tr("{name} menu")),
+        UiNode::Icon { label, .. } => (label, tr("{name} icon")),
+        _ => (&String::new(), tr("{name} part")),
     };
     let name = if name.is_empty() { widget.id().unwrap_or(DESKTOP) } else { name };
     let short: String = name.chars().take(MAX_NAME).collect();
-    format!("{short} {kind}")
+    fill(kind, &[("name", &short)])
 }

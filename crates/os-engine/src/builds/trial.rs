@@ -6,7 +6,7 @@
 //! [`Runtime::run_in_trial`], whoever caused it. A widget with an `os.` id would send its message in
 //! the name of the person without a command, so a window that has one is not shown.
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode};
+use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode, tr};
 use serde_json::Value;
 
 use super::Trial;
@@ -167,9 +167,9 @@ pub(crate) fn check_trial_view(
     check_view(view, window_id, capabilities, true)?;
     check_view(view, window_id, &[], true).map_err(|_| {
         OsError::Denied(
-            "it has a widget that controls the desktop, and an app can't do that before it is \
-             installed"
-                .into(),
+            tr("it has a widget that controls the desktop, and an app can't do that before it is \
+             installed")
+            .into(),
         )
     })
 }

@@ -1,7 +1,7 @@
 //! Pausing all agents or one of them. They keep their requests, but start nothing: no model call and no tool. What
 //! runs already comes to its end, and its result waits.
 
-use os_core::OsError;
+use os_core::{OsError, to_translate};
 use serde_json::json;
 
 use crate::runtime::Runtime;
@@ -9,7 +9,7 @@ use crate::runtime::Runtime;
 /// The name of the reason among the store's values. A restart must not wake an agent that somebody
 /// paused, because its scheduled tasks would go on.
 const PAUSED: &str = "agent_paused";
-pub(crate) const BY_PERSON: &str = "The agent is paused";
+pub(crate) const BY_PERSON: &str = to_translate("The agent is paused");
 
 impl Runtime {
     /// Pauses all agents for a reason that the person can read, or lets them go on.

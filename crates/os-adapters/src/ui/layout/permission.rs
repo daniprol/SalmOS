@@ -1,6 +1,6 @@
 //! The one window that an app can't draw: the question that a person must answer.
 
-use os_core::{ButtonKind, IconName, TextStyle, UiNode};
+use os_core::{ButtonKind, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 
 use super::diff::DiffPart;
@@ -67,9 +67,9 @@ pub fn permission<'a>(
         add_text(because, TextStyle::Normal, &mut y);
     }
     let note = if id.is_empty() {
-        "The person at that computer is being asked."
+        tr("The person at that computer is being asked.")
     } else {
-        "Only a person can answer this."
+        tr("Only a person can answer this.")
     };
     add_text(note, TextStyle::Dim, &mut y);
     y = y.max(BAND_H + PAD + PICTURE) + GAP;
@@ -107,8 +107,8 @@ pub fn permission<'a>(
     }
     if !id.is_empty() {
         let mut buttons = vec![
-            UiNode::button(DENY, "Deny", ButtonKind::Primary),
-            UiNode::button(ALLOW, "Allow once", ButtonKind::Normal),
+            UiNode::button(DENY, tr("Deny"), ButtonKind::Primary),
+            UiNode::button(ALLOW, tr("Allow once"), ButtonKind::Normal),
         ];
         if !lasting.is_empty() {
             buttons.push(UiNode::button(ALWAYS, lasting, ButtonKind::Normal));
@@ -122,7 +122,7 @@ pub fn permission<'a>(
     let rect = Rect::new(centered(screen.w, w), centered(screen.h, h).max(4), w, h);
     let frame = WindowPart::new(rect, true, theme);
     let inside = Inside { window: id, clip: frame.content, surface: Surface::Face };
-    let mut window = UiNode::window("Permission needed", Vec::new());
+    let mut window = UiNode::window(tr("Permission needed"), Vec::new());
     if let UiNode::Window { id: window_id, modal, .. } = &mut window {
         (*window_id, *modal) = (id.clone(), true);
     }

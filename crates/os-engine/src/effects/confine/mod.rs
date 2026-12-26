@@ -11,6 +11,8 @@
 //! kernel, so nothing has to be installed. Other systems have nothing here yet, and then the question
 //! and the warning before YOLO say so.
 
+use os_core::tr;
+
 #[cfg(target_os = "linux")]
 mod calls;
 #[cfg(target_os = "linux")]
@@ -39,13 +41,13 @@ pub fn start<T: Send>(
 /// What a command may do, for the person who has to decide about it.
 pub fn in_words(is_confined: bool, network: bool) -> &'static str {
     match (is_confined, network) {
-        (true, false) => "The command is confined to your SalmOS folder and has no network.",
+        (true, false) => tr("The command is confined to your SalmOS folder and has no network."),
         (true, true) => {
-            "The command is confined to your SalmOS folder, but it can use the network."
+            tr("The command is confined to your SalmOS folder, but it can use the network.")
         }
-        (false, _) => {
+        (false, _) => tr(
             "This computer can't confine the command. It can read and change all your files and use \
-             the network."
-        }
+             the network.",
+        ),
     }
 }

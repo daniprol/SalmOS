@@ -10,7 +10,7 @@ local allowed = {
   assert = true, error = true, ipairs = true, next = true, pairs = true, pcall = true,
   rawequal = true, rawget = true, rawlen = true, rawset = true, select = true,
   tonumber = true, tostring = true, type = true, _G = true, _VERSION = true,
-  string = true, table = true, math = true, utf8 = true, os = true,
+  string = true, table = true, math = true, utf8 = true, os = true, tr = true,
 }
 for name in pairs(_G) do
   if not allowed[name] then _G[name] = nil end

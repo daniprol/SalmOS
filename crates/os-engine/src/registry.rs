@@ -1,6 +1,6 @@
 //! Which apps exist and how to start them.
 
-use os_core::{App, AppInfo, OsError};
+use os_core::{App, AppInfo, OsError, translation};
 
 /// Starts a new copy of an app.
 pub type AppFactory = Box<dyn Fn() -> Result<Box<dyn App>, OsError>>;
@@ -47,8 +47,14 @@ impl Registry {
         (entry.ok_or_else(|| OsError::UnknownApp(id.into()))?.factory)()
     }
 
-    /// The apps a person can choose from: all but the hidden ones.
+    /// The apps a person can choose from: all but the hidden ones. Those of SalmOS have a title in the
+    /// language of the person.
     pub fn infos(&self) -> Vec<AppInfo> {
-        self.entries.iter().filter(|entry| !entry.hidden).map(|entry| entry.info.clone()).collect()
+        let info = |entry: &Entry| {
+            let AppInfo { id, title, icon } = entry.info.clone();
+            let title = translation(&title).map_or(title, String::from);
+            AppInfo { id, title, icon }
+        };
+        self.entries.iter().filter(|entry| !entry.hidden).map(info).collect()
     }
 }

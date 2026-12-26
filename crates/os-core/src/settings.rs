@@ -6,6 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::language::Language;
 use crate::shortcut::ChangedKeys;
 use crate::usage::{Period, UsageReport};
 
@@ -18,6 +19,8 @@ use crate::usage::{Period, UsageReport};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// The language of SalmOS. `None` for the one of the computer.
+    pub language: Option<Language>,
     /// Whether the agent may look at what the person does, and offer something.
     pub suggestions: bool,
     /// Whether the agent may see what the person copies, in any program. Passwords are copied too, so
@@ -138,6 +141,7 @@ pub enum Connection {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            language: None,
             suggestions: true,
             clipboard: false,
             agent: AgentSettings::default(),
@@ -157,7 +161,7 @@ pub struct Secrets {
     /// The names of the keys that are there.
     pub names: Vec<String>,
     /// Where they go, in words, to stand after `The key is kept in`.
-    pub place: String,
+    pub place: Box<dyn Fn() -> String>,
     pub keep: KeepSecret,
 }
 

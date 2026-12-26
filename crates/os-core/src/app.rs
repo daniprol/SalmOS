@@ -7,6 +7,7 @@ use crate::activity::{Reading, Work};
 use crate::build::Build;
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
+use crate::language::Language;
 use crate::mode::Source;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
@@ -113,6 +114,9 @@ pub struct SystemInfo {
     /// How many of `changes` are in effect now. The rest were undone.
     pub position: usize,
     pub settings: Settings,
+    /// The language of SalmOS when the settings don't name one.
+    #[serde(default)]
+    pub computer_language: Language,
     /// The keyboard shortcuts that are in use.
     #[serde(default)]
     pub shortcuts: Shortcuts,

@@ -2,7 +2,7 @@
 //! input, and the person can go on with something else. All others cover the desktop, see
 //! `layout::permission`.
 
-use os_core::{ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode, tr, tr_with};
 
 use super::at_work::place_of;
 use super::view_state::DESKTOP;
@@ -91,26 +91,29 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
         let request = short(&request.request);
         // A helper has a name, and the person only knows their own request.
         let mut whose = match run.name.as_str() {
-            "" => format!("For “{request}”"),
-            name => format!("{name}, for “{request}”"),
+            "" => tr_with("For “{request}”", &[("request", &request)]),
+            name => tr_with("{name}, for “{request}”", &[("name", &name), ("request", &request)]),
         };
         if let Some(request) = from_elsewhere.filter(|it| it.conversation != DESKTOP) {
-            whose += &format!(" in {}", place_of(request, desktop));
+            whose += &tr_with(" in {place}", &[("place", &place_of(request, desktop))]);
         }
         sentences.push((whose, TextStyle::Dim));
     }
     let more = waiting(desktop).count() - 1;
     if more > 0 {
-        let wait = if more == 1 { "question waits" } else { "questions wait" };
-        sentences.push((format!("{more} more {wait}"), TextStyle::Dim));
+        let wait = match more {
+            1 => tr("1 more question waits").into(),
+            _ => tr_with("{count} more questions wait", &[("count", &more)]),
+        };
+        sentences.push((wait, TextStyle::Dim));
     }
     let mut answers = Vec::new();
     if id.is_empty() {
-        let note = "The person at that computer is being asked.";
+        let note = tr("The person at that computer is being asked.");
         sentences.push((note.into(), TextStyle::Dim));
     } else {
-        answers.push(UiNode::button(BOX_DENY, "Deny", ButtonKind::Primary));
-        answers.push(UiNode::button(BOX_ALLOW, "Allow once", ButtonKind::Normal));
+        answers.push(UiNode::button(BOX_DENY, tr("Deny"), ButtonKind::Primary));
+        answers.push(UiNode::button(BOX_ALLOW, tr("Allow once"), ButtonKind::Normal));
         if !lasting.is_empty() {
             answers.push(UiNode::button(BOX_ALWAYS, lasting, ButtonKind::Normal));
         }
@@ -118,7 +121,7 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
             answers.push(UiNode::button(BOX_TRUST, trust, ButtonKind::Normal));
         }
     }
-    let stop = UiNode::button(BOX_STOP, "Stop", ButtonKind::Plain);
+    let stop = UiNode::button(BOX_STOP, tr("Stop"), ButtonKind::Plain);
     let stop = (!id.is_empty()).then_some(stop);
     let (title, detail, diff) = (action.clone(), detail.into(), diff.clone());
     let about = from.map_or(about, |run| &run.conversation).to_string();

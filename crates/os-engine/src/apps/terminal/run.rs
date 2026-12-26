@@ -2,7 +2,7 @@
 //! one is printed.
 
 use os_core::ui::{LineStyle, TerminalLine};
-use os_core::{Command, Message, ShellMode, WindowInfo};
+use os_core::{Command, Message, ShellMode, WindowInfo, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::folder::{after_cd, in_folder, prompt};
@@ -48,7 +48,10 @@ impl Session {
         let asks_agent = matches!(stages.back(), Some(Stage::Agent(_)));
         if asks_agent && !is_own {
             // Otherwise the agent could give itself work.
-            self.print("only the person at this computer can ask the agent here", LineStyle::Error);
+            self.print(
+                tr("only the person at this computer can ask the agent here"),
+                LineStyle::Error,
+            );
             self.code = Some(1);
             return commands;
         }
@@ -87,7 +90,7 @@ impl Session {
                     self.next_stage(Some(value.unwrap_or(text)), windows)
                 }
                 Ok(Answer::Window(_)) if !is_last => {
-                    self.print("a window can't go through a pipe", LineStyle::Error);
+                    self.print(tr("a window can't go through a pipe"), LineStyle::Error);
                     self.end(1);
                     Vec::new()
                 }
@@ -103,7 +106,10 @@ impl Session {
                 }
             },
             Stage::Agent(request) if request.is_empty() => {
-                self.print("what do you want to know? Write it after the `?`", LineStyle::Error);
+                self.print(
+                    tr("what do you want to know? Write it after the `?`"),
+                    LineStyle::Error,
+                );
                 self.end(1);
                 Vec::new()
             }
@@ -133,7 +139,13 @@ impl Session {
         if seconds >= LONG_SECONDS {
             let (minutes, seconds) = (seconds / 60, seconds % 60);
             let minutes = if minutes > 0 { format!("{minutes} min ") } else { String::new() };
-            self.print(&format!("took {minutes}{seconds} s"), LineStyle::Dim);
+            self.print(
+                &tr_with(
+                    "took {minutes}{seconds} s",
+                    &[("minutes", &minutes), ("seconds", &seconds)],
+                ),
+                LineStyle::Dim,
+            );
         }
         if was_stopped {
             self.print("stopped", LineStyle::Dim);
@@ -142,7 +154,7 @@ impl Session {
         }
         if matches!(self.work.stages.front(), Some(Stage::Agent(_))) {
             // What went wrong is often all that the question is about.
-            let failure = (code != 0).then(|| format!("(exit code {code})"));
+            let failure = (code != 0).then(|| tr_with("(exit code {code})", &[("code", &code)]));
             let parts = [Some(output), Some(problems.into()), failure].into_iter().flatten();
             let parts: Vec<String> = parts.filter(|part| !part.trim().is_empty()).collect();
             return self.next_stage(Some(parts.join("\n")), windows);
@@ -151,13 +163,13 @@ impl Session {
         if !self.work.stages.is_empty() {
             return self.next_stage(Some(output), windows);
         }
-        let command = self.running.clone().unwrap_or_else(|| "The command".into());
+        let command = self.running.clone().unwrap_or_else(|| tr("The command").into());
         self.end(code);
         if code == 0 {
             return Vec::new();
         }
         // The OS puts the Fix button behind this line, because the error below contains it.
-        let failure = format!("failed with code {code}");
+        let failure = tr_with("failed with code {code}", &[("code", &code)]);
         self.print(&failure, LineStyle::Dim);
         let output = plain_lines(output.trim_end());
         let last = output.len().saturating_sub(ERROR_LINES);
@@ -186,7 +198,7 @@ impl Session {
         let line = self.running.clone().unwrap_or_default();
         self.end(1);
         self.code = None;
-        let error = msg.text("error").unwrap_or("this did not work");
+        let error = msg.text("error").unwrap_or(tr("this did not work"));
         self.print(error, LineStyle::Error);
         // It came at once, so `clear_error` has removed the one from the OS.
         let is_quick = what != Some("run_shell");

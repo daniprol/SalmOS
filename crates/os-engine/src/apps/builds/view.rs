@@ -1,7 +1,9 @@
 //! What the window shows. It changes nothing: which buttons there are follows from the state.
 
 use os_core::ui::{Stage, StepItem};
-use os_core::{Build, BuildState, ButtonKind, IconName, Run, TextStyle, UiNode};
+use os_core::{
+    Build, BuildState, ButtonKind, IconName, Run, TextStyle, UiNode, to_translate, tr, tr_with,
+};
 
 use super::code_view::{code_page, code_status, code_tools};
 use super::{Builds, Question, can_remove, can_try, has_code};
@@ -13,15 +15,19 @@ use crate::apps::widgets::{
 
 /// The title is up to the agent, so it can be of any length.
 const MAX_TITLE: usize = 40;
-const NO_ABILITIES: &str = "It can't touch files, run commands or ask the agent.";
-const STILL_ASKS: &str = "As for every app of the agent, SalmOS still asks you before it overwrites \
-                          or deletes a file, runs a command or uses a service.";
-const HINT: &str = "Nothing installs itself: you try an app, and then you decide";
+const NO_ABILITIES: &str = to_translate("It can't touch files, run commands or ask the agent.");
+const STILL_ASKS: &str = to_translate(
+    "As for every app of the agent, SalmOS still asks you before it overwrites \
+                          or deletes a file, runs a command or uses a service.",
+);
+const HINT: &str = to_translate("Nothing installs itself: you try an app, and then you decide");
 /// Shows the run of a build on the other page.
 pub const ALL_STEPS: &str = "all_steps";
-const HOW_TO_START: &str = "Press Ctrl+K and say what you need, for example “Build me an app for my \
+const HOW_TO_START: &str = to_translate(
+    "Press Ctrl+K and say what you need, for example “Build me an app for my \
                             trips”. The agent makes it in the background. It appears here, and you \
-                            decide whether to install it.";
+                            decide whether to install it.",
+);
 
 impl Builds {
     /// What stands in the toolbar after the names of the pages.
@@ -41,8 +47,11 @@ impl Builds {
     pub fn content(&self, runs: &[Run]) -> Vec<UiNode> {
         match (self.selected(), &self.model.code) {
             (None, _) => vec![
-                scroll("about", vec![text("No apps yet", TextStyle::Heading), said(HOW_TO_START)]),
-                dim(HINT),
+                scroll(
+                    "about",
+                    vec![text(tr("No apps yet"), TextStyle::Heading), said(tr(HOW_TO_START))],
+                ),
+                dim(tr(HINT)),
             ],
             (Some(build), Some(code)) => vec![code_page(build, code), dim(code_status(code))],
             (Some(build), None) => {
@@ -54,31 +63,34 @@ impl Builds {
                         self.about(build, run)
                     }
                 };
-                vec![split(0.32, self.list(build), content), dim(HINT)]
+                vec![split(0.32, self.list(build), content), dim(tr(HINT))]
             }
         }
     }
 
     fn list(&self, selected: &Build) -> UiNode {
         let state = |build: &Build| match build.state {
-            BuildState::Working if self.paused.contains(&build.id) => "Paused",
-            BuildState::Working => "Working",
-            BuildState::Ready => "Ready",
-            BuildState::Stopped { .. } => "Stopped",
-            BuildState::Installed { .. } => "Installed",
+            BuildState::Working if self.paused.contains(&build.id) => tr("Paused"),
+            BuildState::Working => tr("Working"),
+            BuildState::Ready => tr("Ready"),
+            BuildState::Stopped { .. } => tr("Stopped"),
+            BuildState::Installed { .. } => tr("Installed"),
         };
         let rows = self.builds.iter().map(|it| vec![title(it), state(it).into()]).collect();
         let icons = self.builds.iter().map(|build| build.icon).collect();
         let selected = self.builds.iter().position(|build| build.id == selected.id);
-        table("pick", &["App", "State"], rows, icons, selected)
+        table("pick", &[tr("App"), tr("State")], rows, icons, selected)
     }
 
     fn status(&self) -> String {
-        let count = count(self.builds.len(), "app");
+        let count = count(self.builds.len(), to_translate("1 app"), to_translate("{count} apps"));
         if self.ready() == 0 {
             count
         } else {
-            format!("{count}, {} ready to install", self.ready())
+            tr_with(
+                "{count}, {ready} ready to install",
+                &[("count", &count), ("ready", &self.ready())],
+            )
         }
     }
 
@@ -94,7 +106,7 @@ impl Builds {
         if self.can_change(build) {
             let draft = self.model.draft.as_ref().filter(|(id, _)| *id == build.id);
             let words = draft.map_or("", |(_, words)| words);
-            children.push(input("change", words, "Ask for a change, and press Enter"));
+            children.push(input("change", words, tr("Ask for a change, and press Enter")));
         }
         children.push(UiNode::Separator);
         if let Some(run) = run.filter(|_| build.state == BuildState::Working) {
@@ -102,34 +114,41 @@ impl Builds {
         }
         let is_installed = matches!(build.state, BuildState::Installed { .. });
         children.extend(self.old_app(build).filter(|_| !is_installed).map(|old| {
-            said(format!("This is a new version of {old}, which is in the app drawer."))
+            said(tr_with(
+                "This is a new version of {old}, which is in the app drawer.",
+                &[("old", &old)],
+            ))
         }));
         if !build.summary.trim().is_empty() {
-            children.push(part("What the agent says", vec![said(&build.summary)]));
+            children.push(part(tr("What the agent says"), vec![said(&build.summary)]));
         }
-        children.push(part("You asked for", vec![said(&build.goal)]));
-        children.push(part("Checks", checks(build)));
+        children.push(part(tr("You asked for"), vec![said(&build.goal)]));
+        children.push(part(tr("Checks"), checks(build)));
         if is_known(build) {
-            children.push(part("What it may do", vec![said(may_do(build))]));
+            children.push(part(tr("What it may do"), vec![said(may_do(build))]));
         }
         if !build.foreign.is_empty() {
             let names: Vec<String> = build.foreign.iter().map(ToString::to_string).collect();
-            children.push(part("What the agent read elsewhere", vec![said(names.join(", "))]));
+            children.push(part(tr("What the agent read elsewhere"), vec![said(names.join(", "))]));
         }
         if !build.parts.is_empty() {
-            children.push(part("Parts", vec![parts(build)]));
+            children.push(part(tr("Parts"), vec![parts(build)]));
         }
         scroll(&format!("about:{}", build.id), children)
     }
 
     fn state(&self, build: &Build) -> String {
         match &build.state {
-            BuildState::Working if self.paused.contains(&build.id) => "The agent is paused".into(),
-            BuildState::Working => "The agent is working on it".into(),
-            BuildState::Ready => "Ready. Try it, and install it if you like it".into(),
-            BuildState::Stopped { why } => format!("Not finished: {why}"),
-            BuildState::Installed { app } if self.is_saved(app) => "It is in the app drawer".into(),
-            BuildState::Installed { .. } => "It is no longer in the app drawer".into(),
+            BuildState::Working if self.paused.contains(&build.id) => {
+                tr("The agent is paused").into()
+            }
+            BuildState::Working => tr("The agent is working on it").into(),
+            BuildState::Ready => tr("Ready. Try it, and install it if you like it").into(),
+            BuildState::Stopped { why } => tr_with("Not finished: {why}", &[("why", &why)]),
+            BuildState::Installed { app } if self.is_saved(app) => {
+                tr("It is in the app drawer").into()
+            }
+            BuildState::Installed { .. } => tr("It is no longer in the app drawer").into(),
         }
     }
 
@@ -138,38 +157,38 @@ impl Builds {
     fn buttons(&self, build: &Build, has_run: bool) -> UiNode {
         let primary = |id, label| UiNode::button(id, label, ButtonKind::Primary);
         let try_it = can_try(build).then(|| match build.state {
-            BuildState::Ready => primary("try", "Try it"),
+            BuildState::Ready => primary("try", tr("Try it")),
             // Its window gets every new version that starts.
-            BuildState::Working => primary("try", "Watch it grow"),
-            _ => button("try", "Try it", true),
+            BuildState::Working => primary("try", tr("Watch it grow")),
+            _ => button("try", tr("Try it"), true),
         });
         let mut buttons = Vec::new();
         match &build.state {
             BuildState::Working => {
                 buttons.extend(try_it);
-                buttons.push(button("stop", "Stop", build.run.is_some()));
+                buttons.push(button("stop", tr("Stop"), build.run.is_some()));
             }
             BuildState::Ready => {
                 buttons.extend(try_it);
-                buttons.push(button("install", "Install…", true));
+                buttons.push(button("install", tr("Install…"), true));
             }
             BuildState::Stopped { .. } => {
-                let go_on = primary("go_on", "Continue");
+                let go_on = primary("go_on", tr("Continue"));
                 buttons.extend(self.can_change(build).then_some(go_on));
                 buttons.extend(try_it);
             }
             BuildState::Installed { app } => {
-                buttons.extend(self.is_saved(app).then(|| primary("open", "Open")));
+                buttons.extend(self.is_saved(app).then(|| primary("open", tr("Open"))));
             }
         }
         if has_code(build) {
-            buttons.push(button("code", "Look at the code", true));
+            buttons.push(button("code", tr("Look at the code"), true));
         }
         if has_run {
-            buttons.push(button(ALL_STEPS, "Every step", true));
+            buttons.push(button(ALL_STEPS, tr("Every step"), true));
         }
         if can_remove(build) {
-            buttons.push(UiNode::icon_button("remove", IconName::Trash, "Remove", true));
+            buttons.push(UiNode::icon_button("remove", IconName::Trash, tr("Remove"), true));
         }
         row(buttons)
     }
@@ -177,36 +196,43 @@ impl Builds {
     /// The question before an app gets into the drawer, with all that the person should know.
     fn install(&self, build: &Build, version: u64) -> UiNode {
         let place = match self.old_app(build) {
-            Some(old) => format!("It replaces {old} in the app drawer."),
-            None => "It goes into the app drawer, and you can open it from there.".into(),
+            Some(old) => tr_with("It replaces {old} in the app drawer.", &[("old", &old)]),
+            None => tr("It goes into the app drawer, and you can open it from there.").into(),
         };
         let mut children = vec![
-            text(format!("Install {}?", title(build)), TextStyle::Heading),
+            text(tr_with("Install {app}?", &[("app", &title(build))]), TextStyle::Heading),
             said(place),
-            part("What it may do", vec![said(may_do(build)), said(STILL_ASKS)]),
+            part(tr("What it may do"), vec![said(may_do(build)), said(tr(STILL_ASKS))]),
         ];
-        children.push(part("Checks", checks(build)));
+        children.push(part(tr("Checks"), checks(build)));
         children.push(row(vec![
-            UiNode::button("confirm", &format!("Install version {version}"), ButtonKind::Primary),
-            button("code", "Look at the code", true),
-            button("back", "Not now", true),
+            UiNode::button(
+                "confirm",
+                &tr_with("Install version {version}", &[("version", &version)]),
+                ButtonKind::Primary,
+            ),
+            button("code", tr("Look at the code"), true),
+            button("back", tr("Not now"), true),
         ]));
         scroll("question", children)
     }
 
     fn remove(&self, build: &Build) -> UiNode {
         let work =
-            "This deletes the agent's work on it: the code, the tests and the practice files.";
+            tr("This deletes the agent's work on it: the code, the tests and the practice files.");
         let what = match &build.state {
             BuildState::Installed { app } if self.is_saved(app) => {
-                format!("The app stays in the app drawer. {work}")
+                format!("{} {work}", tr("The app stays in the app drawer."))
             }
             _ => work.into(),
         };
         let children = vec![
-            text(format!("Remove {}?", title(build)), TextStyle::Heading),
+            text(tr_with("Remove {app}?", &[("app", &title(build))]), TextStyle::Heading),
             said(what),
-            row(vec![button("confirm", "Remove it", true), button("back", "Keep it", true)]),
+            row(vec![
+                button("confirm", tr("Remove it"), true),
+                button("back", tr("Keep it"), true),
+            ]),
         ];
         scroll("question", children)
     }
@@ -237,9 +263,13 @@ fn part(name: &str, children: Vec<UiNode>) -> UiNode {
     spaced(4, [vec![text(name, TextStyle::Strong)], children].concat())
 }
 
-/// Such as `1 test` or `12 tests`.
-pub fn count(number: usize, name: &str) -> String {
-    format!("{number} {name}{}", if number == 1 { "" } else { "s" })
+/// Such as `1 line` or `12 lines`, from a text for one and a text for all other numbers.
+fn count(number: usize, one: &'static str, many: &'static str) -> String {
+    if number == 1 { tr(one).into() } else { tr_with(many, &[("count", &number)]) }
+}
+
+pub fn count_lines(number: usize) -> String {
+    count(number, to_translate("1 line"), to_translate("{count} lines"))
 }
 
 /// Without a good check, an empty list says nothing about what the app may do.
@@ -250,9 +280,12 @@ fn is_known(build: &Build) -> bool {
 
 fn may_do(build: &Build) -> String {
     if build.capabilities.is_empty() && build.services.is_empty() {
-        return NO_ABILITIES.into();
+        return tr(NO_ABILITIES).into();
     }
-    format!("It can {}.", abilities(&build.capabilities, &build.services))
+    tr_with(
+        "It can {abilities}.",
+        &[("abilities", &abilities(&build.capabilities, &build.services))],
+    )
 }
 
 /// The plan of the agent, and what it does now.
@@ -262,8 +295,8 @@ fn progress(run: &Run) -> UiNode {
     if !plan.is_empty() {
         lines.push(steps("plan", plan));
     }
-    lines.push(dim(run.now().map_or("Thinking", |step| &step.label)));
-    part("How far it is", lines)
+    lines.push(dim(run.now().map_or(tr("Thinking"), |step| &step.label)));
+    part(tr("How far it is"), lines)
 }
 
 fn steps(id: &str, items: Vec<StepItem>) -> UiNode {
@@ -273,12 +306,15 @@ fn steps(id: &str, items: Vec<StepItem>) -> UiNode {
 fn checks(build: &Build) -> Vec<UiNode> {
     let line = |stage, label: String| StepItem { stage, label, ..StepItem::default() };
     let Some(checks) = &build.checks else {
-        let label = "Not checked since the last change".into();
+        let label = tr("Not checked since the last change").into();
         return vec![steps("checks", vec![line(Stage::Waiting, label)])];
     };
     let passed = match checks.passed {
-        0 => line(Stage::Failed, "No test passed".into()),
-        passed => line(Stage::Done, format!("{} passed", count(passed, "test"))),
+        0 => line(Stage::Failed, tr("No test passed").into()),
+        passed => {
+            let (one, many) = (to_translate("1 test passed"), to_translate("{count} tests passed"));
+            line(Stage::Done, count(passed, one, many))
+        }
     };
     let problems = checks.problems.iter().map(|problem| line(Stage::Failed, problem.clone()));
     vec![steps("checks", [passed].into_iter().chain(problems).collect())]
@@ -286,10 +322,10 @@ fn checks(build: &Build) -> Vec<UiNode> {
 
 fn parts(build: &Build) -> UiNode {
     let size = |lines| match lines {
-        0 => "not written yet".into(),
-        lines => count(lines, "line"),
+        0 => tr("not written yet").into(),
+        lines => count_lines(lines),
     };
     let rows = build.parts.iter().map(|part| vec![part.name.clone(), size(part.lines)]);
     let icons = build.parts.iter().map(|_| IconName::File).collect();
-    table("part", &["File", "Size"], rows.collect(), icons, None)
+    table("part", &[tr("File"), tr("Size")], rows.collect(), icons, None)
 }

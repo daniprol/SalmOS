@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use os_core::Outcome;
 use os_core::{
     App, AppState, ButtonKind, Capability, Command, IconName, Message, OsError, Plan, Repeat,
-    ScheduledTask, SystemInfo, TextStyle, UiNode,
+    ScheduledTask, SystemInfo, TextStyle, UiNode, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -51,7 +51,7 @@ impl App for Scheduled {
     }
 
     fn title(&self) -> &str {
-        "Scheduled"
+        tr("Scheduled")
     }
 
     fn state_json(&self) -> Value {
@@ -192,25 +192,30 @@ impl Scheduled {
             (_, None) => welcome(),
         };
         let content = split(0.5, self.list(), scroll("about", form));
-        page("Scheduled", 780, 460, vec![self.toolbar(), content, dim(self.status())])
+        page(tr("Scheduled"), 780, 460, vec![self.toolbar(), content, dim(self.status())])
     }
 
     fn toolbar(&self) -> UiNode {
         let has_task = self.selected().is_some();
         let next = self.tasks.iter().filter(|task| task.next_ms.is_some());
         let next = next.min_by_key(|task| task.next_ms);
-        let words = next.map(|it| format!("Next: {}", self.time(it.next_ms)));
+        let words = next.map(|it| tr_with("Next: {when}", &[("when", &self.time(it.next_ms))]));
         row(vec![
-            UiNode::icon_button("new", IconName::Plus, "New task", true),
-            UiNode::icon_button("run", IconName::Play, "Run it now", has_task && self.has_agent),
-            UiNode::icon_button("delete", IconName::Trash, "Delete", has_task),
+            UiNode::icon_button("new", IconName::Plus, tr("New task"), true),
+            UiNode::icon_button(
+                "run",
+                IconName::Play,
+                tr("Run it now"),
+                has_task && self.has_agent,
+            ),
+            UiNode::icon_button("delete", IconName::Trash, tr("Delete"), has_task),
             note(words.unwrap_or_default()),
         ])
     }
 
     fn list(&self) -> UiNode {
         let line = |task: &ScheduledTask| {
-            let next = if task.on { self.time(task.next_ms) } else { "Off" };
+            let next = if task.on { self.time(task.next_ms) } else { tr("Off") };
             vec![name(&task.plan), draft::how_often(&task.plan), next.into()]
         };
         let icon =
@@ -219,20 +224,20 @@ impl Scheduled {
         let selected = self.tasks.iter().position(|task| Some(task.id) == selected);
         let icons = self.tasks.iter().map(icon).collect();
         let rows = self.tasks.iter().map(line).collect();
-        table("pick", &["Task", "When", "Next"], rows, icons, selected)
+        table("pick", &[tr("Task"), tr("When"), tr("Next")], rows, icons, selected)
     }
 
     fn new_task(&self, draft: &Draft) -> Vec<UiNode> {
-        let mut children = vec![text("New task", TextStyle::Heading)];
+        let mut children = vec![text(tr("New task"), TextStyle::Heading)];
         children.extend(draft.view());
-        let mut add = UiNode::button("add", "Add", ButtonKind::Primary);
+        let mut add = UiNode::button("add", tr("Add"), ButtonKind::Primary);
         if let UiNode::Button { disabled, .. } = &mut add {
             *disabled = !draft.is_complete();
         }
-        let cancel = UiNode::button("cancel", "Cancel", ButtonKind::Normal);
+        let cancel = UiNode::button("cancel", tr("Cancel"), ButtonKind::Normal);
         children.extend([
             row(vec![add, cancel]),
-            dim("What needs your permission waits until you are back."),
+            dim(tr("What needs your permission waits until you are back.")),
         ]);
         children
     }
@@ -242,7 +247,7 @@ impl Scheduled {
         let draft = self.model.draft.as_ref().unwrap_or(&saved);
         let switch = UiNode::Checkbox {
             id: "switch".into(),
-            label: "On".into(),
+            label: tr("On").into(),
             checked: task.on,
             done_style: false,
         };
@@ -251,15 +256,15 @@ impl Scheduled {
         children.extend(draft.view());
         if let Some(last) = &task.last {
             let words = match &last.outcome {
-                Outcome::Waiting | Outcome::Working => "The agent has it now".into(),
-                Outcome::Done if last.reply.is_empty() => "Done".into(),
+                Outcome::Waiting | Outcome::Working => tr("The agent has it now").into(),
+                Outcome::Done if last.reply.is_empty() => tr("Done").into(),
                 Outcome::Done => last.reply.clone(),
-                Outcome::Stopped => "It was stopped".into(),
-                Outcome::Failed(reason) => format!("It failed: {reason}"),
+                Outcome::Stopped => tr("It was stopped").into(),
+                Outcome::Failed(reason) => tr_with("It failed: {reason}", &[("reason", &reason)]),
             };
             children.extend([
                 UiNode::Separator,
-                dim(format!("Last time: {}", self.time(Some(last.at_ms)))),
+                dim(tr_with("Last time: {when}", &[("when", &self.time(Some(last.at_ms)))])),
                 text(words, TextStyle::Normal),
             ]);
         }
@@ -268,17 +273,18 @@ impl Scheduled {
 
     fn status(&self) -> String {
         if self.model.deleting.is_some() {
-            return "Press Delete once more, because this can't be undone".into();
+            return tr("Press Delete once more, because this can't be undone").into();
         }
         if !self.has_agent {
-            return "No agent is connected, so these can't run. Settings says how to connect one"
-                .into();
+            return tr(
+                "No agent is connected, so these can't run. Settings says how to connect one",
+            )
+            .into();
         }
-        let count = match self.tasks.len() {
-            1 => "1 task. It runs".into(),
-            count => format!("{count} tasks. They run"),
-        };
-        format!("{count} while SalmOS is open")
+        match self.tasks.len() {
+            1 => tr("1 task. It runs while SalmOS is open").into(),
+            count => tr_with("{count} tasks. They run while SalmOS is open", &[("count", &count)]),
+        }
     }
 
     fn time(&self, at_ms: Option<u64>) -> &str {
@@ -292,11 +298,11 @@ fn name(plan: &Plan) -> String {
 }
 
 fn welcome() -> Vec<UiNode> {
-    let example = "For example every morning: “Read my notes and write what is due today into \
-                   today.txt”.";
+    let example = tr("For example every morning: “Read my notes and write what is due today into \
+                   today.txt”.");
     vec![
-        text("The agent can work for you later", TextStyle::Heading),
+        text(tr("The agent can work for you later"), TextStyle::Heading),
         text(example, TextStyle::Normal),
-        dim("Press the plus to write the first task."),
+        dim(tr("Press the plus to write the first task.")),
     ]
 }
