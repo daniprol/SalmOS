@@ -1,6 +1,6 @@
 //! The outside services that SalmOS knows, and what it lets anybody do there.
 //!
-//! This list is a decision about safety, and a person made it. A server also says which of its tools
+//! This list is a decision about safety. A server also says which of its tools
 //! only read, but that is only its own claim, so SalmOS never asks it. A tool that is not here can't be
 //! used, also when the server gets a new one or changes the words about an old one.
 //!
