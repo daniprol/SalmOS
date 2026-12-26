@@ -55,6 +55,8 @@ pub struct Task<'a> {
     pub away: bool,
     /// Something happened there that the person has not seen.
     pub news: bool,
+    /// How many new things wait in the window.
+    pub waiting: usize,
 }
 
 impl Theme {
@@ -209,9 +211,16 @@ impl Ui<'_> {
         if task.news {
             self.news(rect(x, y, SMALL_ICON, SMALL_ICON));
         }
+        let mut title_w = r.w - 36.;
+        if task.waiting > 0 && has_title {
+            title_w -= badge_w(t, task.waiting) + 6.;
+            self.badge(r.right() - 8., r.y + r.h / 2. + push, task.waiting);
+        } else if task.waiting > 0 {
+            self.badge(r.right() - 1., r.y + 8., task.waiting);
+        }
         if has_title {
             let font = if task.front && t.family == Family::Win95 { t.strong } else { t.body };
-            let word = rect(r.x + 30., r.y + push, r.w - 36., r.h);
+            let word = rect(r.x + 30., r.y + push, title_w, r.h);
             self.c.label_cut(word, task.title, font, s.ink, 0.);
         }
         if t.family == Family::Breeze {

@@ -59,6 +59,17 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Tag => "tag",
         IconName::Key => "key",
         IconName::Keyboard => "keyboard",
+        IconName::Mail => "mail",
+        IconName::Inbox => "inbox",
+        IconName::Send => "send",
+        IconName::Reply => "reply",
+        IconName::ReplyAll => "reply_all",
+        IconName::Archive => "archive",
+        IconName::Attach => "attach",
+        IconName::Snooze => "snooze",
+        IconName::Users => "users",
+        IconName::Chat => "chat",
+        IconName::Hash => "hash",
     }
 }
 
@@ -119,6 +130,17 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Tag => "tag",
         IconName::Key => "key-round",
         IconName::Keyboard => "keyboard",
+        IconName::Mail => "mail",
+        IconName::Inbox => "inbox",
+        IconName::Send => "send",
+        IconName::Reply => "reply",
+        IconName::ReplyAll => "reply-all",
+        IconName::Archive => "archive",
+        IconName::Attach => "paperclip",
+        IconName::Snooze => "alarm-clock",
+        IconName::Users => "users",
+        IconName::Chat => "messages-square",
+        IconName::Hash => "hash",
     }
 }
 
@@ -145,6 +167,8 @@ pub fn picture(name: IconName) -> &'static str {
         IconName::Pulse => "activity",
         IconName::Calendar => "schedule",
         IconName::Apps => "apps",
+        IconName::Mail => "mail",
+        IconName::Chat => "chat",
         name => sign(name),
     }
 }

@@ -98,6 +98,15 @@ impl App for Browser {
         state
     }
 
+    /// A page can be private. The next start only needs its address.
+    fn keeps(&self) -> Value {
+        let mut model = json!(self.model);
+        if let Some(fields) = model.as_object_mut() {
+            fields.retain(|name, _| name.starts_with("address"));
+        }
+        model
+    }
+
     fn available_messages(&self) -> Vec<String> {
         self.hooks.messages(&MESSAGES, &self.view())
     }

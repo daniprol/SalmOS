@@ -76,6 +76,7 @@ mod tests {
             focused: id == "notes",
             minimized: false,
             unsaved: false,
+            news: 0,
         };
         let windows = [window("notes", "Notes"), window("todo", "To-do")];
         evaluate(code, Some(input), &windows).map_err(|error| error.to_string())

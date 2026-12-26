@@ -222,6 +222,14 @@ pub enum Command {
     ReportError { error: String },
 }
 
+impl Command {
+    /// Whether it has words that must not be stored with the events, such as a letter that an agent
+    /// wrote for the person.
+    pub fn is_private(&self) -> bool {
+        matches!(self, Command::UseService { .. })
+    }
+}
+
 /// The path of the workspace itself.
 fn workspace() -> String {
     ".".into()

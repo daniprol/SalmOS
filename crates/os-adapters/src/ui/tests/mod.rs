@@ -395,3 +395,18 @@ window #notes "notes" 40,30 220x0 focused
 "##;
     assert_eq!(renderer.tree(), expected);
 }
+
+#[test]
+fn a_window_button_shows_how_many_new_things_wait() {
+    let bar = node(json!({ "type": "row", "children": [
+        { "type": "button", "id": "window:mail", "label": "Mail", "icon": "mail" },
+    ] }));
+    let quiet = Desktop { bar: Some(bar), ..Desktop::default() };
+    let news = Desktop { news: [("mail".to_string(), 7)].into(), ..quiet.clone() };
+    for theme in Themes::built_in().all() {
+        let picture =
+            |desktop| Picture::new(desktop, &theme.id, &ViewState::default(), (1280, 720), 1);
+        let (before, after) = (picture(&quiet), picture(&news));
+        assert_ne!(before.sheet.pixels(), after.sheet.pixels(), "{}", theme.id);
+    }
+}

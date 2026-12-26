@@ -54,7 +54,7 @@ pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 9] = [
+pub(crate) const UNLOGGED: [&str; 10] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -64,7 +64,10 @@ pub(crate) const UNLOGGED: [&str; 9] = [
     THEME_READ,
     PAGE_LOADED,
     PAGE_PICTURE,
+    NEWS,
 ];
+/// See [`JobResult::News`].
+const NEWS: &str = "news";
 const THEME_READ: &str = "theme_read";
 const CHANGES_READ: &str = "changes_read";
 /// How many files one search of an app can find.

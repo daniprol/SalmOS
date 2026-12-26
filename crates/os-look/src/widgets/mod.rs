@@ -1,6 +1,7 @@
 //! How each widget looks. A painter gets a box, a theme and a state, and nothing else.
 
 mod agent;
+mod badge;
 mod bar;
 mod buttons;
 mod chart;
@@ -19,6 +20,7 @@ mod tabs;
 mod window;
 
 pub use agent::{STAGE_ICON, Stage, TURNS};
+pub use badge::badge_w;
 pub use bar::{BarBoxes, Task, bar_boxes};
 pub use chart::Chart;
 pub use desk::{DESK_ICON_H, DESK_ICON_W};
