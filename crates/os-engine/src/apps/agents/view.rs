@@ -186,10 +186,10 @@ impl Agents {
         facts.join(" · ")
     }
 
-    /// How long it took, or takes so far. `None` while it waits for its turn.
+    /// How long it took, or takes so far. `None` while it waits for its turn, and for a moment.
     fn time_of(&self, run: &Run) -> Option<String> {
         let end = run.ended_ms.unwrap_or(self.work.now_ms);
-        Some(time(end.saturating_sub(run.started_ms?)))
+        Some(end.saturating_sub(run.started_ms?)).filter(|ms| *ms >= 1000).map(time)
     }
 
     fn step_item(&self, run: &Run, step: &RunStep) -> StepItem {

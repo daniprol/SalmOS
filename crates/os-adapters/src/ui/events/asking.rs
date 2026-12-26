@@ -8,8 +8,8 @@ use super::news::is_worth_reading;
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
     ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN, POINT,
-    RESUME, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP, SUGGESTION, UNDO, WIDGET, WINDOW,
-    WORK_STEPS, asked_about, conversation_id, shown,
+    RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES, STEPS, STOP, SUGGESTION, UNDO, WIDGET,
+    WINDOW, WORK_STEPS, asked_about, build_of, conversation_id, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -196,8 +196,17 @@ impl Controller {
                 let window = &working(desktop, about)?.window_id;
                 return Some(os_message(window, "os.cancel", json!({})));
             }
-            STEPS => return Some(show_steps(answer?)),
+            STEPS => {
+                let show = show_steps(answer?);
+                self.close_box();
+                return Some(show);
+            }
             WORK_STEPS => return Some(show_steps(working(desktop, about)?)),
+            SEE_BUILD => {
+                let build = json!({ "build": build_of(answer?)? });
+                self.close_box();
+                return Some(open_app("agents", "show", build));
+            }
             BOX_STOP => {
                 let run = &asking_run(desktop, about)?.id;
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));

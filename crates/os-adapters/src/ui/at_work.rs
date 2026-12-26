@@ -4,6 +4,7 @@
 use os_core::ui::Stage;
 use os_core::{Desktop, Outcome, Run, StepKind};
 
+use super::agent_box::trial_of;
 use super::card::is_waiting;
 use super::view_state::DESKTOP;
 
@@ -25,7 +26,7 @@ fn at_work(desktop: &Desktop) -> impl Iterator<Item = &Run> {
 pub fn worked_on(desktop: &Desktop) -> Vec<&str> {
     let runs = desktop.agent.runs.iter().filter(|_| desktop.agent.paused.is_none());
     let runs = runs.filter(|run| run.outcome == Outcome::Working && !run.paused);
-    runs.map(|run| run.window_id.as_str()).collect()
+    runs.map(|run| trial_of(run, desktop).unwrap_or(&run.window_id)).collect()
 }
 
 /// What the agent does now, and how much waits. `None` when it has nothing to do.
