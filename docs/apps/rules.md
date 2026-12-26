@@ -68,6 +68,7 @@ capability and no file for that, and nobody is asked. Undo goes for them too.
 - Only what is in the model counts. A `local` outside of the functions is gone with the window.
 - The data are in the folder `memory` of the drawer, one JSON file for each app. They stay when you remove the app, and
   are there again when you undo that.
+- Words from elsewhere, such as a web page, stay [marked](../agents/modes.md) as such in the next window.
 
 Use a [file](commands.md) for what you want to use elsewhere, such as an export.
 
