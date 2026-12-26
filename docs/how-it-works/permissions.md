@@ -31,7 +31,7 @@ app is agent code, so the second part applies.
 | Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, look at a page | Runs | Runs |
-| Open an address or a link to an app, send a form, press a button of a page | Runs | Asks |
+| Open an address or a link to an app, send a form, press a button of a page or a link that only runs a script | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
@@ -177,7 +177,8 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 - **Text can try to fool the agent.** A file or web text can contain instructions. The agent is told
   to ignore them, and models sometimes fail at that. The questions above are what protects you.
   Agents follow links without a question, so a page could learn a little from *which* of its links an
-  agent chooses.
+  agent chooses. They only open the address of the link, and nothing runs that the page does on a click. A few websites
+  do something as soon as an address is opened, such as sign you out.
 - **Reading is hardly ever asked.** An agent can read every text file in the workspace but those whose names look
   private, and what it reads goes to your model's provider. Don't put secrets there.
 - **Sharing is encrypted only with `quic://`.** Without it, the connection is plain `ws://`. See

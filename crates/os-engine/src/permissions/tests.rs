@@ -109,7 +109,9 @@ fn only_the_persons_own_hands_send_something_to_a_website() {
     let link = PageLink { node: 1, url: "https://a.example/".into() };
     let others = [Actor::System, agent(), Actor::Remote("ana".into())];
     let look = PageAction::Look { wait: false };
-    for looks in [PageAction::Back, look, PageAction::Follow { visit: "v".into(), link }] {
+    for looks in
+        [PageAction::Back, look, PageAction::Follow { visit: "v".into(), link, click: false }]
+    {
         for actor in others.iter().chain([&Actor::Human]) {
             let command = browse(looks.clone(), true);
             assert_eq!(check(&attempt(actor, &command)), Verdict::Allow, "{looks:?}");

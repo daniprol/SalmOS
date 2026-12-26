@@ -189,7 +189,7 @@ impl<'a> Walk<'a> {
     fn link(&mut self, node: &Node) {
         let text = short(node.name(), MAX_LINK);
         let url = node.property("url").and_then(Value::as_str).unwrap_or_default();
-        let is_script = url.is_empty() || url.starts_with("javascript:");
+        let is_script = url.is_empty() || url.starts_with("javascript:") || url.ends_with('#');
         // Links of a heading to itself, and links that jump over the menu.
         let is_help = url.contains('#') && (self.in_heading || text.starts_with("Skip to "));
         if text.is_empty() || is_help {

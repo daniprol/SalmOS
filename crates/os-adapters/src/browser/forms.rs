@@ -5,7 +5,7 @@ use os_core::{OsError, tr};
 use serde_json::{Value, json};
 
 use super::pipe::CallError;
-use super::tab::{ANSWER, Tab};
+use super::tab::{ANSWER, Tab, text};
 
 /// A link that wants a new window opens in this one, because there is no other.
 const CLICK: &str = "function () {
@@ -13,6 +13,8 @@ const CLICK: &str = "function () {
   if (link) link.target = '_self';
   this.click();
 }";
+
+const ADDRESS: &str = "function () { return this.closest?.('a[href], area[href]')?.href }";
 
 /// Writes past the frameworks that watch `value`, and tells them with the usual events.
 const WRITE: &str = "function (text) {
@@ -43,6 +45,13 @@ const CHOOSE: &str = "function () {
 impl Tab {
     pub fn click(&mut self, node: u64) -> Result<(), OsError> {
         self.run_on(node, CLICK, json!([])).map(drop)
+    }
+
+    /// Where a link leads. It comes from the page and not from whoever wants to go there, because
+    /// an address that somebody else made could carry something out of this computer.
+    pub fn address_of(&mut self, node: u64) -> Result<String, OsError> {
+        let result = self.run_on(node, ADDRESS, json!([]))?;
+        Ok(text(&result["result"]["value"]))
     }
 
     pub fn fill(&mut self, field: &Filled) -> Result<(), OsError> {

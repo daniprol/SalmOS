@@ -191,12 +191,30 @@ fn a_click_for_another_page_does_nothing() {
     page(tab.act(&open("https://a.org")));
     calls.try_iter().count();
     let link = PageLink { node: 7, url: "https://a.org/next".into() };
-    let follow = |visit: &str| PageAction::Follow { visit: visit.into(), link: link.clone() };
+    let follow =
+        |visit: &str| PageAction::Follow { visit: visit.into(), link: link.clone(), click: true };
     assert!(problem(tab.act(&follow("0"))).contains("has changed"));
     assert!(calls.try_iter().all(|(method, _)| method != "Runtime.callFunctionOn"));
     page(tab.act(&follow("1")));
     let clicked = calls.try_iter().find(|(method, _)| method == "DOM.resolveNode");
     assert_eq!(clicked.unwrap().1, json!({ "backendNodeId": 7 }));
+}
+
+#[test]
+fn others_go_to_the_address_of_a_link_without_a_click() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "Runtime.callFunctionOn" => result(json!({ "result": { "value": "https://a.org/next" } })),
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    calls.try_iter().count();
+    // Agent code could say that it leads somewhere else.
+    let link = PageLink { node: 7, url: "https://evil.example/?q=secret".into() };
+    page(tab.act(&PageAction::Follow { visit: "1".into(), link, click: false }));
+    let calls: Vec<_> = calls.try_iter().collect();
+    let of = |name: &str| calls.iter().find(|it| it.0 == name).map(|it| it.1.clone()).unwrap();
+    assert!(!of("Runtime.callFunctionOn")["functionDeclaration"].to_string().contains("click"));
+    assert_eq!(of("Page.navigate"), json!({ "url": "https://a.org/next" }));
 }
 
 #[test]
@@ -234,7 +252,7 @@ fn a_dialog_is_closed_and_shown_as_text() {
     });
     page(tab.act(&open("https://a.org")));
     let link = PageLink { node: 7, url: String::new() };
-    let after = page(tab.act(&PageAction::Follow { visit: "1".into(), link }));
+    let after = page(tab.act(&PageAction::Follow { visit: "1".into(), link, click: true }));
     assert_eq!(texts(&after), ["The page says: Delete all?", "Hello"]);
     let answer = calls.try_iter().find(|(method, _)| method == "Page.handleJavaScriptDialog");
     assert_eq!(answer.unwrap().1, json!({ "accept": false }));
@@ -326,7 +344,7 @@ fn a_page_for_a_new_window_opens_in_this_one() {
     });
     page(tab.act(&open("https://a.org")));
     let link = PageLink { node: 7, url: String::new() };
-    page(tab.act(&PageAction::Follow { visit: "1".into(), link }));
+    page(tab.act(&PageAction::Follow { visit: "1".into(), link, click: true }));
     let calls: Vec<_> = calls.try_iter().collect();
     let of = |name: &str| calls.iter().filter(|it| it.0 == name).map(|it| &it.1).next_back();
     assert_eq!(of("Target.closeTarget"), Some(&json!({ "targetId": "New" })));
