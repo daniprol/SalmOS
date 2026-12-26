@@ -93,7 +93,7 @@ fn desk_with(brain: MockBrain) -> Desk {
     let seen = actions.clone();
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
-        workspace: home.path().into(),
+        workspace: home.path().join("home"),
         drawer: home.path().join(".drawer"),
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),

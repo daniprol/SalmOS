@@ -191,7 +191,7 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         match choosing {
             Some(it) if it.is_warned => {
                 content.answer = None;
-                content.card = Some(warning(now, about));
+                content.card = Some(warning(now, desktop, about));
             }
             Some(it) => content.rows = mode_rows(now, desktop, it),
             None => {}

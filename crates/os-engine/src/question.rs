@@ -13,7 +13,7 @@ use os_core::{
 use self::grants::Until;
 use crate::compare;
 use crate::desktop::{Windows, text};
-use crate::effects::{Request, command_name};
+use crate::effects::{Request, command_name, confine};
 use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
@@ -172,7 +172,14 @@ impl Runtime {
                 Some(Until::EndOfTask(_)) => "Allow for this request",
                 None => "",
             };
-            question.view(&self.windows, &self.schedule, &shortcuts, &self.links, lasting)
+            question.view(
+                self.confines,
+                &self.windows,
+                &self.schedule,
+                &shortcuts,
+                &self.links,
+                lasting,
+            )
         };
         self.questions.iter().map(view).collect()
     }
@@ -211,8 +218,10 @@ impl Runtime {
 
 impl Question {
     /// The question as it appears on the screen.
+    /// `confines` tells whether this computer can confine commands.
     fn view(
         &self,
+        confines: bool,
         windows: &Windows,
         schedule: &Schedule,
         shortcuts: &Shortcuts,
@@ -233,11 +242,14 @@ impl Question {
             [source] => format!("Allow, and trust {source} here"),
             _ => "Allow, and trust all of these here".into(),
         };
-        let because = match self.foreign.is_empty() {
+        let mut because = match self.foreign.is_empty() {
             true => String::new(),
             false if self.is_reason => format!("It has read {read}, so it asks first."),
             false => format!("It has read {read}."),
         };
+        if let Command::RunShell { network, .. } = &self.request.command {
+            because = format!("{because} {}", confine::in_words(confines, *network)).trim().into();
+        }
         // A yes to everything from there is more than one to this file.
         let lasting = if trust.is_empty() { lasting.into() } else { String::new() };
         UiNode::Permission { id, actor, run, action, because, detail, lasting, trust, diff }
@@ -391,11 +403,18 @@ fn web_question(action: &PageAction) -> (String, String) {
     }
 }
 
-/// The text with a mark for each character that nobody could see, so that nothing can hide in it.
+/// The text with a mark for each character that nobody could see, so that nothing can hide in it. These
+/// are the ones that Unicode calls "default ignorable", and some more that look like nothing.
 pub(crate) fn visible(text: &str) -> String {
     let is_hidden = |it: char| {
-        matches!(it, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}')
-            || matches!(it, '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}')
+        matches!(
+            it,
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+        ) || matches!(it, '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}')
+            || matches!(it, '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}')
+            || matches!(it, '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}')
+            || matches!(it, '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}')
+            || matches!(it, '\u{e0000}'..='\u{e0fff}')
             || it.is_control() && !matches!(it, '\n' | '\t')
     };
     let text = text.replace("\r\n", "\n");
@@ -449,6 +468,7 @@ mod tests {
                 is_reason: true,
             };
             let view = question.view(
+                true,
                 &desk.os.windows,
                 &desk.os.schedule,
                 &desk.os.shortcuts(),

@@ -28,6 +28,8 @@ pub use screen::Screen;
 pub use system::NAME;
 use system::{ENVIRONMENT, Family};
 
+use super::confine::Confinement;
+
 /// The exit code of a command that took too long, as in the `timeout` program.
 const TIMED_OUT: i32 = 124;
 /// The exit code of a command that a person stopped, as in every shell.
@@ -98,8 +100,11 @@ impl Shell {
     }
 }
 
-fn environment() -> impl Iterator<Item = (&'static str, OsString)> {
-    ENVIRONMENT.iter().filter_map(|name| Some((*name, env::var_os(name)?)))
+/// A confined command has some variables of its own.
+fn environment(limits: Option<&Confinement>) -> impl Iterator<Item = (&'static str, OsString)> {
+    let ours = ENVIRONMENT.iter().filter_map(|name| Some((*name, env::var_os(name)?)));
+    let own = limits.into_iter().flat_map(Confinement::environment);
+    ours.chain(own.map(|(name, value)| (name, value.into())))
 }
 
 /// Sends everything from `stream` as events, until it closes or nobody listens anymore.

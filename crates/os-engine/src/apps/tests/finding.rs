@@ -59,7 +59,7 @@ fn the_search_follows_the_files_and_drops_late_answers() {
     desk.open("files");
     desk.click("files", "search");
     desk.finds("milk");
-    std::fs::write(desk.home.path().join("milky way.txt"), "").unwrap();
+    std::fs::write(desk.home.join("milky way.txt"), "").unwrap();
     desk.os.files_changed();
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
     assert_eq!(desk.items("files", "hit").len(), 3);

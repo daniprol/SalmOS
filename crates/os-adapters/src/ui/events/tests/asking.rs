@@ -33,7 +33,7 @@ impl Person {
         self.view().agent_box.open
     }
 
-    fn draft(&mut self) -> String {
+    pub(super) fn draft(&mut self) -> String {
         self.view().agent_box.draft.clone()
     }
 
@@ -296,6 +296,17 @@ fn work_can_be_stopped_with_the_button_or_with_escape() {
     person.clicks(DESKTOP, BOX_INPUT);
     assert_sent(&person.presses(Key::Escape), &["notes os.cancel {}"]);
     person.types("next");
+    assert_sent(&person.presses(Key::Escape), &[]);
+    assert!(!person.box_is_open());
+}
+
+#[test]
+fn escape_does_not_stop_an_agent_that_works_on_something_else() {
+    let mut person = notes_and_files();
+    let other = Run { conversation: "files".into(), window_id: "files".into(), ..Run::default() };
+    person.agent_says(Run { id: "1".into(), outcome: Outcome::Working, ..other });
+    person.opens_the_box();
+    assert!(person.has(STOP), "the button stops it, because the line says what it is");
     assert_sent(&person.presses(Key::Escape), &[]);
     assert!(!person.box_is_open());
 }

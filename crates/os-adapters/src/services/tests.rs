@@ -132,6 +132,27 @@ fn an_answer_can_be_data_texts_a_file_or_a_stream() {
 }
 
 #[test]
+fn an_answer_counts_although_the_server_keeps_the_stream_open() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (over, is_over) = std::sync::mpsc::channel::<()>();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let _ = std::io::Read::read(&mut stream, &mut [0; 4096]);
+        let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n";
+        let events = format!("{head}data: {}\n\n", said("ghp-secret is done"));
+        std::io::Write::write_all(&mut stream, events.as_bytes()).unwrap();
+        // It closes only after the answer was read.
+        let _ = is_over.recv();
+    });
+    let desk = desk(&[("service.github", "ghp-secret")]);
+    let result = (desk.services.call)(&github(&url), &tool("github.get_me", true), &json!({}));
+    assert_eq!(result, Ok(json!("(hidden) is done")), "and nobody gets the key");
+    drop(over);
+    server.join().unwrap();
+}
+
+#[test]
 fn what_goes_wrong_is_said_without_the_key() {
     let failed = |status, answer, only_reads| once(status, answer, only_reads).0.unwrap_err();
     let error = failed("401 Unauthorized", json!("ghp-secret is wrong"), true);
@@ -243,6 +264,19 @@ fn a_sign_in_ends_with_a_lasting_token_among_the_keys() {
     assert!(!page.contains("my-secret"));
     let form = tokens.join().unwrap().remove(0).text;
     assert!(form.contains("code=4%2Fgood") && form.contains("code_verifier="), "{form}");
+}
+
+#[test]
+fn whoever_signs_out_while_the_page_is_open_stays_out() {
+    let answer = json!({ "refresh_token": "new" });
+    let (google, _tokens) = serve(vec![("200 OK", answer)]);
+    let desk = desk_with(&[CLIENT, ("service.gmail", "old")], |_| Ok(()));
+    let go = browser(vec!["/?state=STATE&code=good"], Arc::default());
+    let keys = desk.keys.clone();
+    let open = move |page: &str| keys.keep("service.gmail", "").and_then(|()| go(page));
+    let error = sign_in(&desk.keys, &gmail("", &google), &[], &open).unwrap_err();
+    assert!(error.to_string().contains("changed in the meantime"), "{error}");
+    assert_eq!(desk.keys.read("service.gmail"), Ok(None));
 }
 
 #[test]

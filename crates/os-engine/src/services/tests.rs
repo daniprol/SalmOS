@@ -178,6 +178,19 @@ fn code_of_an_agent_asks_to_read_until_the_person_says_always() {
     assert_eq!((desk.question(), count(&heard)), (None, 2), "what GitHub said changes nothing");
     assert_eq!(desk.model("reader")["answers"], 2);
 
+    // An app often reads on when it has an answer.
+    let next = "local old = update function update(m, msg)
+        if msg.type == 'service_answered' and m.answers == 3 then
+          m.answers = 4
+          return m, { cmd.use_service('github.list_issues', { owner = 'ben' }) }
+        end
+        return old(m, msg) end function init() return { answers = 0 } end";
+    desk.os.patch_app(agent(), "reader", next).unwrap();
+    go(&mut desk);
+    desk.say("os.permit", true);
+    go(&mut desk);
+    assert_eq!((desk.question(), count(&heard)), (None, 5), "the OS runs the last one");
+
     // Something from a page could go to GitHub now.
     desk.os.mark_window("reader", &[Source::Page { site: "a.example".into() }]);
     go(&mut desk);
@@ -187,6 +200,34 @@ fn code_of_an_agent_asks_to_read_until_the_person_says_always() {
         .unwrap();
     go(&mut desk);
     assert!(desk.question().is_some(), "the person has not seen this code at work");
+}
+
+#[test]
+fn all_that_is_sent_can_be_seen_and_who_gets_it_comes_first() {
+    let people =
+        ["ana@a.example", "ben@b.example", "cleo@c.example", "dan@d.example", "eve@e.example"];
+    let body = "Hello\nyou";
+    let words = arguments_in_words(&json!({ "body": body, "to": people }));
+    assert!(
+        words.starts_with("to: [\"ana") && words.ends_with("body:\n    Hello\n    you"),
+        "{words}"
+    );
+    for hidden in
+        ["\u{fe01}", "\u{e0101}", "\u{34f}", "\u{180e}", "\u{3164}", "\u{2800}", "\u{1d173}"]
+    {
+        assert_eq!(visible(&format!("a{hidden}b")), "a\u{fffd}b");
+    }
+}
+
+#[test]
+fn a_sign_in_that_ends_after_a_sign_out_connects_nothing() {
+    let (mut desk, _) = with_one();
+    desk.os.sign_in("google_calendar").unwrap();
+    desk.os.service_key_kept("service.google_calendar", false);
+    desk.wait_for_answers();
+    let is_connected =
+        |info: &ServiceInfo| info.is_connected && info.service.id == "google_calendar";
+    assert!(!desk.os.service_infos().iter().any(is_connected));
 }
 
 #[test]

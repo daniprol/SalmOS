@@ -1,8 +1,11 @@
 //! The agent and the tools of outside services.
 
+use os_core::Actor;
+
 use super::foreign::{mode, page, read, with_page};
 use super::together::{busy_desk, reply, write};
 use super::*;
+use crate::harness::agent;
 use crate::services::tests::{connect, switch};
 
 fn using(name: &str, arguments: Value) -> ToolCall {
@@ -76,6 +79,34 @@ fn what_a_page_said_does_not_go_to_a_service_without_a_question() {
     assert_eq!(heard.lock().unwrap().len(), 1);
     let foreign = desk.run_for("go").foreign;
     assert!(foreign.contains(&page()) && foreign.len() == 2);
+}
+
+#[test]
+fn guests_and_code_of_an_agent_can_not_read_through_the_agent() {
+    const ASKER: &str = "app = { title = 'Asker', capabilities = { 'ask_agent' } }
+        function init() return {} end
+        function update(m, msg)
+          if msg.type == 'go' then return m, { cmd.ask('go') } end
+          return m
+        end
+        function view(m) return Window('Asker', { Button { id = 'go', label = 'Go' } }) end";
+    let guest = Actor::Remote("eve".into());
+    // `one` is an original app, with a message that lets it ask.
+    let ask = json!({ "commands": [{ "cmd": "ask_agent", "prompt": "go" }] });
+    for (window, who, msg_type, expected) in [
+        ("one", Actor::Human, "run", 0),
+        ("one", guest, "run", 1),
+        ("asker", Actor::Human, "go", 1),
+    ] {
+        let (mut desk, _) = busy_desk(vec![("go", vec![vec![issues("ana")], vec![reply("ok")]])]);
+        let heard = connect(&mut desk);
+        desk.open("one");
+        desk.os.open_app_from_source(agent(), "asker", ASKER).unwrap();
+        desk.send(who.clone(), window, msg_type, ask.clone()).unwrap();
+        desk.wait();
+        assert_eq!(questions(&mut desk).len(), expected, "{who} in {window}");
+        assert_eq!(heard.lock().unwrap().len(), 1 - expected);
+    }
 }
 
 #[test]

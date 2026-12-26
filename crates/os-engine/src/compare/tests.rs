@@ -87,7 +87,7 @@ fn too_much_to_read_is_cut_openly() {
 #[test]
 fn a_part_of_the_history_is_compared_from_its_beginning_to_its_end() {
     let folder = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(folder.path()).unwrap();
+    let workspace = Workspace::open(&folder.path().join("home")).unwrap();
     let state = |body: &str, patches: &[&str]| AppState {
         model: json!({ "body": body, "tags": ["x", { "n": 1 }], "open": null }),
         patches: patches.iter().map(|patch| patch.to_string()).collect(),

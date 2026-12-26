@@ -4,6 +4,7 @@
 //!
 //! SalmOS never asks a server what tools it has, because it has a list of its own.
 
+use std::io::{self, BufRead, BufReader};
 use std::time::Duration;
 
 use base64::Engine;
@@ -53,11 +54,11 @@ pub fn call(
     arguments: &Value,
     key: &str,
 ) -> Result<Value, Problem> {
-    let answer = post(service, tool, arguments, key);
-    answer.map_err(|problem| match problem {
-        Problem::Other(text) => Problem::Other(presentable(&text, &[key])),
-        problem => problem,
-    })
+    match post(service, tool, arguments, key) {
+        Ok(answer) => Ok(without(answer, key)),
+        Err(Problem::Other(text)) => Err(Problem::Other(presentable(&text, &[key]))),
+        Err(problem) => Err(problem),
+    }
 }
 
 fn post(
@@ -95,14 +96,20 @@ fn post(
     let mut response = request.send_json(body(tool, arguments)).map_err(|error| unsure(&error))?;
     let status = response.status().as_u16();
     let is_stream = response.body().mime_type().is_some_and(|it| it.contains("event-stream"));
-    let text = response.body_mut().with_config().limit(MAX_BYTES).read_to_string();
     match status {
         401 => return Err(Problem::KeyRefused),
         403 => return Err(Problem::NoRight),
         _ => {}
     }
-    let text = text.map_err(|error| unsure(&error))?;
-    let message = if is_stream { last_message(&text) } else { serde_json::from_str(&text).ok() };
+    let body = response.body_mut().with_config().limit(MAX_BYTES);
+    let (message, text) = if is_stream {
+        let message = read_stream(BufReader::new(body.reader()));
+        (message.map_err(|error| unsure(&error.into()))?, "nothing in its stream".into())
+    } else {
+        let text = body.read_to_string().map_err(|error| unsure(&error))?;
+        (serde_json::from_str(&text).ok(), text)
+    };
+    let message: Option<Value> = message;
     let message = message.filter(|it| it["result"].is_object() || it["error"].is_object());
     let message = message.ok_or_else(|| {
         let start = text.trim();
@@ -140,15 +147,34 @@ fn header_value(value: &Value) -> String {
     if is_plain { text } else { format!("=?base64?{}?=", BASE64_STANDARD.encode(text)) }
 }
 
-/// The answer in a stream of server-sent events. Before it there can be news about the progress.
-fn last_message(text: &str) -> Option<Value> {
-    let text = text.replace("\r\n", "\n");
-    let messages = text.split("\n\n").filter_map(|event| {
-        let data = event.lines().filter_map(|line| line.strip_prefix("data:"));
-        let data: Vec<&str> = data.map(|line| line.strip_prefix(' ').unwrap_or(line)).collect();
-        serde_json::from_str::<Value>(&data.join("\n")).ok()
-    });
-    messages.filter(|message| message["id"] == 1).last()
+/// The answer in a stream of server-sent events. Before it there can be news about the progress, and
+/// after it the server may keep the stream open.
+fn read_stream(stream: impl BufRead) -> io::Result<Option<Value>> {
+    let answer =
+        |data: &str| serde_json::from_str::<Value>(data).ok().filter(|message| message["id"] == 1);
+    let mut data = String::new();
+    for line in stream.lines() {
+        let line = line?;
+        if let Some(part) = line.strip_prefix("data:") {
+            data += part.strip_prefix(' ').unwrap_or(part);
+            data.push('\n');
+        } else if line.is_empty() {
+            if let Some(message) = answer(&data) {
+                return Ok(Some(message));
+            }
+            data.clear();
+        }
+    }
+    Ok(answer(&data))
+}
+
+/// The answer without the key, should a server repeat it.
+fn without(answer: Value, key: &str) -> Value {
+    let text = answer.to_string();
+    if key.is_empty() || !text.contains(key) {
+        return answer;
+    }
+    serde_json::from_str(&text.replace(key, "(hidden)")).unwrap_or_default()
 }
 
 /// What a tool said: data if it has some, and else its texts.

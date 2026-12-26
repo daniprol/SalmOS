@@ -76,7 +76,8 @@ impl Controller {
         }
     }
 
-    /// Escape while the box is open. A question waits then, and the taskbar says so.
+    /// Escape while the box is open. It stops only the work that the box is about, never an agent
+    /// that works on something else. A question waits then, and the taskbar says so.
     pub(super) fn escape_box(&mut self, desktop: &Desktop) -> Option<Message> {
         if self.view.agent_box.is_pointing {
             self.view.agent_box.is_pointing = false;
@@ -84,12 +85,14 @@ impl Controller {
             return None;
         }
         if self.view.agent_box.choosing.take().is_some() {
+            self.focus_on(WidgetKey::box_input());
             return None;
         }
-        let can_stop = self.view.is_asking() && self.card.is_none();
+        let is_untouched = self.view.agent_box.draft.is_empty() && self.card.is_none();
+        let can_stop = is_untouched && self.view.is_asking();
         let about = conversation_id(desktop, &self.view);
-        let working = working(desktop, about).filter(|_| can_stop);
-        if let Some(working) = working.filter(|_| self.view.agent_box.draft.is_empty()) {
+        let working = working(desktop, about).filter(|run| can_stop && run.conversation == about);
+        if let Some(working) = working {
             return Some(os_message(&working.window_id, "os.cancel", json!({})));
         }
         self.close_box();

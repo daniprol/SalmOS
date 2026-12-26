@@ -62,8 +62,11 @@ impl Shelf {
 
     /// The app that has exactly this code.
     pub fn with_code(&self, code: &str) -> Option<&str> {
+        // Files from before there were services don't have this line.
+        let older = code.strip_suffix(NO_SERVICES).unwrap_or(code);
         let mut apps = self.apps.iter();
-        apps.find(|(_, text)| split(text).1 == code).map(|(app, _)| app.info.id.as_str())
+        apps.find(|(_, text)| [code, older].contains(&split(text).1))
+            .map(|(app, _)| app.info.id.as_str())
     }
 
     /// Writes the file of an app, or removes it without a `text`.
@@ -141,6 +144,9 @@ pub fn read(text: &str) -> (String, &str) {
     (tags.join(", "), code)
 }
 
+/// The last line of an app with patches that uses no services.
+const NO_SERVICES: &str = "app.services = {}\n";
+
 /// What an app may do, which no patch can change.
 #[derive(Debug, PartialEq)]
 pub struct May {
@@ -175,8 +181,11 @@ pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
     let list = |names: String| names.trim_matches(['[', ']']).to_string();
     let capabilities = list(serde_json::to_string(&may.capabilities).unwrap_or_default());
     let services = list(serde_json::to_string(&may.services).unwrap_or_default());
-    let last =
-        format!("app.capabilities = {{ {capabilities} }}\napp.services = {{ {services} }}\n");
+    let services = match services.as_str() {
+        "" => NO_SERVICES.to_string(),
+        services => format!("app.services = {{ {services} }}\n"),
+    };
+    let last = format!("app.capabilities = {{ {capabilities} }}\n{services}");
     [part("-- the first version", source)].into_iter().chain(changes).chain([last]).collect()
 }
 
@@ -206,6 +215,18 @@ mod tests {
         assert_eq!(with_tags("", "x"), "x");
         assert_eq!(read("-- tags: a\n-- tags: b\nx"), ("a".into(), "x"), "no tags in the code");
         assert_eq!(read(&with_tags("a\nos.exit()", "x")), ("a, os.exit()".into(), "x"));
+    }
+
+    #[test]
+    fn a_saved_app_from_before_there_were_services_is_still_known() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut shelf =
+            Shelf::open(folder.path().into(), |_, _| Err(OsError::Invalid("no app".into())));
+        let may = May { capabilities: Vec::new(), services: Vec::new() };
+        let now = one_file("app = {}", &["x = 1".into()], &may);
+        assert!(now.ends_with(NO_SERVICES));
+        shelf.put("old", Some(now.strip_suffix(NO_SERVICES).unwrap())).unwrap();
+        assert_eq!(shelf.with_code(&now), Some("old"));
     }
 
     #[test]

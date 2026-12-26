@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+pub(crate) mod confine;
 mod copies;
 #[cfg(test)]
 pub(crate) mod links;
@@ -29,6 +30,7 @@ use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, Step, in_the_past};
 use crate::jobs::JobResult;
+use crate::origin::add_all;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::refusal;
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
@@ -146,8 +148,10 @@ impl Runtime {
             }
             Verdict::Allow => {
                 // Undo needs copies of the files that a command changes, unless the person wrote it.
-                if let Command::RunShell { ask_first, .. } = &mut request.command {
+                if let Command::RunShell { ask_first, network, .. } = &mut request.command {
                     *ask_first |= request.actor != Actor::Human && !reach.only_reads;
+                    // Nobody was asked about it, and reading needs none.
+                    *network &= !reach.only_reads;
                 }
                 self.execute(request);
             }
@@ -319,6 +323,9 @@ impl Runtime {
                 let by_person = !from_timer && request.is_for_person() == Some(true);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
                 let mut foreign = self.foreign_for_agent(request);
+                // The agent may read more than whoever asks it here, so it has to know that these are
+                // not the person's words.
+                add_all(&mut foreign, self.asker(request).into_iter().collect());
                 foreign.extend(input.as_deref().map(Source::input));
                 let prompt = AgentPrompt {
                     window_id,

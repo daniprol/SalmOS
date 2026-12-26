@@ -159,6 +159,24 @@ impl Runtime {
         }
     }
 
+    /// Who gives the agent work through an app, when it is not the person: a guest, or code that
+    /// an agent wrote.
+    pub(crate) fn asker(&self, request: &Request) -> Option<Source> {
+        if request.is_for_person() != Some(false) {
+            return None;
+        }
+        let began = request.step.as_ref().map(|step| &step.actor);
+        Some(match (&request.actor, began) {
+            (Actor::Remote(name), _) | (Actor::System, Some(Actor::Remote(name))) => {
+                Source::Guest { name: name.clone() }
+            }
+            _ => {
+                let id = request.window_id.clone();
+                Source::Window { title: self.title_of(&id), id }
+            }
+        })
+    }
+
     /// A new window has an app from the drawer.
     pub(crate) fn mark_opened(&mut self, app_id: &str, window_id: &str) {
         self.mark_window(window_id, &self.marks.of_app(app_id));

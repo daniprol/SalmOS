@@ -34,7 +34,7 @@ fn change(label: &str) -> Change {
 }
 
 fn step(task_id: &str, step: u32, result: Option<ToolResult>) -> JournalStep {
-    let call = ToolCall::RunCommand { command: "ls".into() };
+    let call = ToolCall::RunCommand { command: "ls".into(), network: false };
     JournalStep { task_id: task_id.into(), step, call, result }
 }
 

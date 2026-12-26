@@ -230,12 +230,7 @@ impl Runtime {
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
                 let target = message.text("target").map(String::from);
-                let foreign = match &message.actor {
-                    Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
-                    // The person saw only the label of the suggestion.
-                    Actor::Agent(_) => vec![Source::suggestion(&prompt)],
-                    Actor::Human | Actor::System => Vec::new(),
-                };
+                let foreign = asker(&message.actor, &prompt);
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
@@ -257,6 +252,7 @@ impl Runtime {
                     input: Some(error),
                     with_copied: !is_guest,
                     by_person: message.actor == Actor::Human,
+                    foreign: asker(&message.actor, FIX_PROMPT),
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -361,6 +357,16 @@ pub(crate) fn text<'a>(message: &'a Message, key: &str) -> Result<&'a str, OsErr
 fn number(message: &Message, key: &str) -> Result<i32, OsError> {
     let number = message.payload.get(key).and_then(Value::as_i64);
     number.and_then(|number| i32::try_from(number).ok()).ok_or_else(|| missing(key))
+}
+
+/// Whose words a request to the agent is, when they are not the person's.
+fn asker(actor: &Actor, prompt: &str) -> Vec<Source> {
+    match actor {
+        Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
+        // The person saw only the label of the suggestion.
+        Actor::Agent(_) => vec![Source::suggestion(prompt)],
+        Actor::Human | Actor::System => Vec::new(),
+    }
 }
 
 fn missing(key: &str) -> OsError {

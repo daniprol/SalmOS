@@ -232,13 +232,16 @@ impl Runtime {
     pub(crate) fn signed_in(&mut self, id: &str, number: u64, result: Result<(), OsError>) {
         self.version += 1;
         let Ok(service) = self.links.service(id).cloned() else { return };
-        let is_new = matches!(service.sign_in, SignIn::Browser(_)) && result.is_ok();
+        let latest = self.links.tries.get(id).map(|(latest, _)| *latest);
+        // Without a latest try the person signed out in the meantime.
+        let is_browser = matches!(service.sign_in, SignIn::Browser(_));
+        let is_new = is_browser && result.is_ok() && latest.is_some();
         if let Some(secrets) = self.secrets.as_mut().filter(|_| is_new) {
             // The adapter keeps what it got under this name.
             secrets.names.retain(|name| *name != service.key_name());
             secrets.names.push(service.key_name());
         }
-        if self.links.tries.get(id).is_none_or(|(latest, _)| *latest != number) {
+        if latest != Some(number) {
             return;
         }
         let connection = match result {
@@ -260,8 +263,15 @@ impl Runtime {
     }
 }
 
-fn is_in_lines(value: &Value) -> bool {
-    value.as_str().is_some_and(|text| text.contains('\n'))
+/// A long list of people is no long text.
+fn has_long_text(value: &Value) -> bool {
+    const LONG: usize = 80;
+    match value {
+        Value::String(text) => text.len() > LONG || text.contains('\n'),
+        Value::Array(items) => items.iter().any(has_long_text),
+        Value::Object(fields) => fields.values().any(has_long_text),
+        _ => false,
+    }
 }
 
 /// In Lua an empty table can also be a list, and nobody has to write arguments when there are none.
@@ -278,7 +288,7 @@ fn fields(arguments: &Value) -> Value {
 pub(crate) fn arguments_in_words(arguments: &Value) -> String {
     let Value::Object(fields) = arguments else { return visible(&arguments.to_string()) };
     let line = |(name, value): (&String, &Value)| match value {
-        Value::String(text) if is_in_lines(value) => {
+        Value::String(text) if text.contains('\n') => {
             let lines: Vec<String> = text.lines().map(|line| format!("    {line}")).collect();
             format!("{name}:\n{}", lines.join("\n"))
         }
@@ -286,7 +296,7 @@ pub(crate) fn arguments_in_words(arguments: &Value) -> String {
         value => format!("{name}: {value}"),
     };
     // The long texts come last, so that nobody has to scroll to see where they go.
-    let is_long = |value: &Value| value.to_string().len() > 80 || is_in_lines(value);
-    let (long, short): (Vec<_>, Vec<_>) = fields.iter().partition(|(_, value)| is_long(value));
+    let (long, short): (Vec<_>, Vec<_>) =
+        fields.iter().partition(|(_, value)| has_long_text(value));
     visible(&short.into_iter().chain(long).map(line).collect::<Vec<_>>().join("\n"))
 }

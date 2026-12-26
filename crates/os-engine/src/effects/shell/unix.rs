@@ -9,7 +9,8 @@ use std::sync::Arc;
 use pty_process::Size;
 use pty_process::blocking::{Command as TerminalCommand, Pty, open};
 
-use super::environment;
+use super::{Confinement, environment};
+use crate::effects::confine;
 
 /// For the agent, which has to write its language.
 pub const NAME: &str = "sh";
@@ -111,17 +112,22 @@ impl Program {
 }
 
 impl Terminal {
-    pub fn start(command: &str, folder: &Path, (cols, rows): (u16, u16)) -> io::Result<Self> {
+    pub fn start(
+        command: &str,
+        folder: &Path,
+        limits: Option<&Confinement>,
+        (cols, rows): (u16, u16),
+    ) -> io::Result<Self> {
         let (pty, program_end) = open().map_err(io::Error::other)?;
         pty.resize(Size::new(rows, cols)).map_err(io::Error::other)?;
-        let child = TerminalCommand::new("sh")
+        let shell = TerminalCommand::new("sh")
             .args(["-c", &format!("{SETUP}{command}")])
             .current_dir(folder)
             .env_clear()
-            .envs(environment())
-            .envs(KIND)
-            .spawn(program_end)
-            .map_err(io::Error::other)?;
+            .envs(environment(limits))
+            .envs(KIND);
+        let spawn = || shell.spawn(program_end).map_err(io::Error::other);
+        let child = confine::start(limits, spawn)?;
         let pty = Arc::new(pty);
         Ok(Terminal {
             family: Family::of(&child)?,

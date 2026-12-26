@@ -3,7 +3,7 @@ use crate::effects::workspace::Workspace;
 
 fn workspace() -> (tempfile::TempDir, Workspace) {
     let folder = tempfile::tempdir().unwrap();
-    let workspace = Workspace::open(folder.path()).unwrap();
+    let workspace = Workspace::open(&folder.path().join("home")).unwrap();
     (folder, workspace)
 }
 
@@ -34,8 +34,8 @@ fn is_program(_: &Metadata) -> bool {
 
 #[test]
 fn everything_that_a_command_did_goes_back_and_forward() {
-    let (folder, workspace) = workspace();
-    let at = |path: &str| folder.path().join(path);
+    let (_folder, workspace) = workspace();
+    let at = |path: &str| workspace.root().join(path);
     fs::create_dir_all(at("photos/old")).unwrap();
     fs::create_dir(at("empty")).unwrap();
     // Not a text, and a program.
@@ -46,7 +46,7 @@ fn everything_that_a_command_did_goes_back_and_forward() {
     fs::write(at("was-file"), "file").unwrap();
     let time = fs::metadata(at("tool.sh")).unwrap().modified().unwrap();
 
-    let copies = Copies::new(folder.path()).unwrap();
+    let copies = Copies::new(&workspace).unwrap();
     fs::remove_dir_all(at("photos")).unwrap();
     fs::remove_dir(at("empty")).unwrap();
     // As long as before, and maybe at the same time.
@@ -77,25 +77,25 @@ fn everything_that_a_command_did_goes_back_and_forward() {
 
 #[test]
 fn a_command_that_changed_nothing_leaves_nothing() {
-    let (folder, _) = workspace();
-    fs::write(folder.path().join("a.txt"), "a").unwrap();
-    assert_eq!(Copies::new(folder.path()).unwrap().finish(), None);
-    assert_eq!(fs::read_dir(folder.path().join(TRASH)).unwrap().count(), 0);
+    let (_folder, workspace) = workspace();
+    fs::write(workspace.root().join("a.txt"), "a").unwrap();
+    assert_eq!(Copies::new(&workspace).unwrap().finish(), None);
+    assert_eq!(fs::read_dir(workspace.trash()).unwrap().count(), 0);
 
     // A crash while a command runs.
-    Copies::new(folder.path()).unwrap();
-    assert_eq!(fs::read_dir(folder.path().join(TRASH)).unwrap().count(), 1);
-    Workspace::open(folder.path()).unwrap();
-    assert_eq!(fs::read_dir(folder.path().join(TRASH)).unwrap().count(), 0);
+    Copies::new(&workspace).unwrap();
+    assert_eq!(fs::read_dir(workspace.trash()).unwrap().count(), 1);
+    Workspace::open(workspace.root()).unwrap();
+    assert_eq!(fs::read_dir(workspace.trash()).unwrap().count(), 0);
 }
 
 #[test]
 fn undo_leaves_newer_work_alone() {
-    let (folder, workspace) = workspace();
-    let at = |path: &str| folder.path().join(path);
+    let (_folder, workspace) = workspace();
+    let at = |path: &str| workspace.root().join(path);
     fs::write(at("a.txt"), "one").unwrap();
     fs::write(at("b.txt"), "one").unwrap();
-    let copies = Copies::new(folder.path()).unwrap();
+    let copies = Copies::new(&workspace).unwrap();
     fs::write(at("a.txt"), "two!").unwrap();
     fs::write(at("b.txt"), "two!").unwrap();
     let change = copies.finish().unwrap();
@@ -107,11 +107,11 @@ fn undo_leaves_newer_work_alone() {
 
 #[test]
 fn a_file_that_undo_wrote_again_is_still_the_same() {
-    let (folder, workspace) = workspace();
-    let text = || fs::read_to_string(folder.path().join("a.txt")).unwrap();
+    let (_folder, workspace) = workspace();
+    let text = || fs::read_to_string(workspace.root().join("a.txt")).unwrap();
     let written = workspace.write("a.txt", "one").unwrap().unwrap();
-    let copies = Copies::new(folder.path()).unwrap();
-    fs::write(folder.path().join("a.txt"), "two!").unwrap();
+    let copies = Copies::new(&workspace).unwrap();
+    fs::write(workspace.root().join("a.txt"), "two!").unwrap();
     let command = copies.finish().unwrap();
     let last = workspace.write("a.txt", "three").unwrap().unwrap();
 
@@ -119,24 +119,24 @@ fn a_file_that_undo_wrote_again_is_still_the_same() {
         for change in [&last, &command, &written] {
             workspace.apply(change, true).unwrap();
         }
-        assert!(!folder.path().join("a.txt").exists());
+        assert!(!workspace.root().join("a.txt").exists());
         for (change, expected) in [(&written, "one"), (&command, "two!"), (&last, "three")] {
             workspace.apply(change, false).unwrap();
             assert_eq!(text(), expected);
         }
     }
     workspace.apply(&last, true).unwrap();
-    fs::write(folder.path().join("a.txt"), "mine").unwrap();
+    fs::write(workspace.root().join("a.txt"), "mine").unwrap();
     assert!(workspace.apply(&command, true).is_err(), "as long, but another text");
 }
 
 #[test]
 fn a_file_without_a_copy_is_named() {
-    let (folder, workspace) = workspace();
-    let at = |path: &str| folder.path().join(path);
+    let (_folder, workspace) = workspace();
+    let at = |path: &str| workspace.root().join(path);
     File::create(at("film.mp4")).unwrap().set_len(MAX_FILE_BYTES + 1).unwrap();
     fs::write(at("a.txt"), "one").unwrap();
-    let copies = Copies::new(folder.path()).unwrap();
+    let copies = Copies::new(&workspace).unwrap();
     fs::remove_file(at("film.mp4")).unwrap();
     fs::remove_file(at("a.txt")).unwrap();
     let change = copies.finish().unwrap();
@@ -148,9 +148,9 @@ fn a_file_without_a_copy_is_named() {
 
 #[test]
 fn what_others_changed_meanwhile_is_not_part_of_the_command() {
-    let (folder, _) = workspace();
-    let at = |path: &str| folder.path().join(path);
-    let copies = Copies::new(folder.path()).unwrap();
+    let (_folder, workspace) = workspace();
+    let at = |path: &str| workspace.root().join(path);
+    let copies = Copies::new(&workspace).unwrap();
     fs::create_dir(at("notes")).unwrap();
     fs::write(at("notes/mine.txt"), "x").unwrap();
     fs::write(at("a.txt"), "x").unwrap();

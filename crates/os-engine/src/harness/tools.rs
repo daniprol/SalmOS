@@ -24,8 +24,8 @@ pub(super) enum Ran {
     Helpers(Vec<String>),
 }
 
-fn shell(command: String) -> Command {
-    Command::RunShell { command, ask_first: false, mode: ShellMode::Quick }
+fn shell(command: String, network: bool) -> Command {
+    Command::RunShell { command, ask_first: false, network, mode: ShellMode::Quick }
 }
 
 impl Runtime {
@@ -68,7 +68,9 @@ impl Runtime {
                 };
                 self.start_command(id, window_id, command)
             }
-            ToolCall::RunCommand { command } => self.start_command(id, window_id, shell(command)),
+            ToolCall::RunCommand { command, network } => {
+                self.start_command(id, window_id, shell(command, network))
+            }
             ToolCall::ScheduleEvent { window_id, delay_ms, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 let Message { msg_type, payload, .. } = message;

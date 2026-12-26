@@ -172,11 +172,11 @@ mod tests {
     #[test]
     fn a_link_does_not_make_a_private_file_harmless() {
         let folder = TempDir::new().unwrap();
-        let workspace = Workspace::open(folder.path()).unwrap();
-        fs::write(folder.path().join(".env"), "KEY=1").unwrap();
-        fs::write(folder.path().join("a.txt"), "a").unwrap();
-        link_file(".env", folder.path().join("b.txt")).unwrap();
-        link_folder(TempDir::new().unwrap().path(), folder.path().join("c")).unwrap();
+        let workspace = Workspace::open(&folder.path().join("home")).unwrap();
+        fs::write(workspace.root().join(".env"), "KEY=1").unwrap();
+        fs::write(workspace.root().join("a.txt"), "a").unwrap();
+        link_file(".env", workspace.root().join("b.txt")).unwrap();
+        link_folder(TempDir::new().unwrap().path(), workspace.root().join("c")).unwrap();
         let read = |path: &str| workspace.reach(&Command::ReadFile { path: path.into() });
         assert_eq!(read("a.txt"), Reach::default());
         assert!(read("b.txt").is_private && read(".env").is_private);
@@ -185,7 +185,7 @@ mod tests {
         }
         let shell = |command: &str| {
             let (command, mode) = (command.into(), ShellMode::Quick);
-            workspace.reach(&Command::RunShell { command, ask_first: false, mode })
+            workspace.reach(&Command::RunShell { command, ask_first: false, network: false, mode })
         };
         assert!(shell("cat a.txt").only_reads && shell("ls").only_reads);
         let full = format!("cat {}/a.txt", workspace.root().display());
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn both_names_of_a_file_count() {
         let folder = TempDir::new().unwrap();
-        let workspace = Workspace::open(folder.path()).unwrap();
+        let workspace = Workspace::open(&folder.path().join("home")).unwrap();
         let (path, new_path) = ("a".into(), ".git/hooks/pre-commit".into());
         assert!(workspace.reach(&Command::RenamePath { path, new_path }).is_hidden);
     }

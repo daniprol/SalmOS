@@ -16,7 +16,7 @@ fn writes() -> &'static str {
 }
 
 fn shell(command: &str, ask_first: bool) -> Command {
-    Command::RunShell { command: command.into(), ask_first, mode: ShellMode::Quick }
+    Command::RunShell { command: command.into(), ask_first, network: false, mode: ShellMode::Quick }
 }
 
 fn write(path: &str) -> Command {

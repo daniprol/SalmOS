@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::effects::SHELL_NAME;
 
-/// The ten tools as `[{ name, description, input_schema }]`. The input together with
+/// The tools as `[{ name, description, input_schema }]`. The input together with
 /// `"tool": name` is an [`os_core::ToolCall`].
 pub fn tool_schemas() -> Value {
     let text = |description: &str| json!({ "type": "string", "description": description });
@@ -54,8 +54,17 @@ pub fn tool_schemas() -> Value {
         tool(
             "run_command",
             "Runs a shell command in the person's folder, for at most 30 seconds, after the \
-             person allowed it. Returns stdout, stderr and the exit code. Use fs_ops for files.",
-            json!({ "command": text(&format!("The command for {SHELL_NAME}")) }),
+             person allowed it. Returns stdout, stderr and the exit code. Use fs_ops for files. \
+             Most computers confine it: it can change only that folder, reads nothing else of \
+             the person, and has an empty home that is gone afterwards. It has no network unless \
+             network is true.",
+            json!({
+                "command": text(&format!("The command for {SHELL_NAME}")),
+                "network": {
+                    "type": "boolean",
+                    "description": "Only when the command can't work without the network",
+                },
+            }),
             &["command"],
         ),
         tool(
@@ -164,7 +173,7 @@ mod tests {
             json!({ "window_id": "notes", "msg_type": "save", "payload": {} }),
             json!({ "window_id": "notes", "lua": "", "new_window": true }),
             json!({ "op": "write", "path": "a.txt", "content": "" }),
-            json!({ "command": "ls" }),
+            json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "name": "github.get_me", "arguments": {} }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),

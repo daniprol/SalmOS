@@ -2,6 +2,7 @@
 /site
 /.cache
 /workspace
+/.workspace-trash
 /.salmos
 .DS_Store
 __pycache__/

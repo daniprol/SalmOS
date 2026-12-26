@@ -35,6 +35,8 @@ pub fn sign_in(
         return Err(OsError::Web(format!("{} needs a key", service.name)));
     };
     let own = own_client(keys, service, oauth)?;
+    let saved = || Ok::<_, OsError>((keys.read(&oauth.client)?, keys.read(&service.key_name())?));
+    let before = saved()?;
     let failed = |error: std::io::Error| OsError::Web(format!("nobody can sign in here: {error}"));
     let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
     let back = format!("http://{}", listener.local_addr().map_err(failed)?);
@@ -71,6 +73,11 @@ pub fn sign_in(
     let refresh = refresh.ok_or_else(|| {
         OsError::Web(format!("{} gave no lasting access. Sign in again", service.name))
     })?;
+    // Whoever signed out while the page was open wants to stay out.
+    if saved()? != before {
+        let text = "your sign-in or your client changed in the meantime. Sign in again";
+        return Err(OsError::Web(format!("{}: {text}", service.name)));
+    }
     keys.keep(&service.key_name(), refresh)
 }
 

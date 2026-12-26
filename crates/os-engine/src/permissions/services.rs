@@ -3,8 +3,8 @@
 //! - A tool works only when the person switched it on, and an app only gets the tools that it lists.
 //! - What changes something there always asks, whoever wants it, because Undo can't take it back. Also
 //!   after the person's own click: an agent or a guest can have written what is in the window.
-//! - What only reads is free for the agent and in original apps. All others ask, and so does whoever has
-//!   something that is not from the person: what is asked for can carry it to somebody else.
+//! - What only reads is free for the person in original apps, and for the agent until it has something
+//!   that is not from the person: what is asked for can carry it to somebody else. All others ask.
 
 use super::{Attempt, Verdict};
 use crate::harness::agent;

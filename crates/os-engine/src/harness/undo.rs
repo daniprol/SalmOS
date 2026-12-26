@@ -2,7 +2,8 @@
 //!
 //! When nothing else happened since then, the desktop goes back in the history, and redo brings all
 //! of it again. Otherwise the history gets new changes that take back the old ones, so that the work
-//! of everybody else stays. `history/revert.rs` knows what would destroy such work.
+//! of everybody else stays. `history/revert.rs` knows what would destroy such work. It is the same
+//! while another agent works, because nobody can change anything in the past.
 
 use os_core::{
     Actor, Change, ChangeKind, Conversation, OsError, Outcome, Run, RunStep, StepKind, StepState,
@@ -100,7 +101,9 @@ impl Runtime {
             .map(|deed| (from + deed.index, deed.change.clone(), deed.obstacle))
             .collect();
         let sent = self.sent_by(runs);
-        let can_go_back = found.iter().any(|(_, _, obstacle)| obstacle.is_none());
+        let others_work = |run: &Run| run.outcome.is_open() && !runs.contains(&run.id);
+        let can_go_back = found.iter().any(|(_, _, obstacle)| obstacle.is_none())
+            && !self.harness.runs.iter().any(others_work);
         if let Some((first, ..)) = found.last().filter(|_| can_go_back)
             && are_all_by(runs, &changes[first - from..])
         {

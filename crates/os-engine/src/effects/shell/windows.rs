@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use win32job::{ExtendedLimitInfo, Job};
 
-use super::environment;
+use super::{Confinement, environment};
 
 /// For the agent, which has to write its language.
 pub const NAME: &str = "Windows PowerShell 5.1, which has no `&&` and no `||`";
@@ -155,13 +155,19 @@ impl Drop for Program {
 }
 
 impl Terminal {
-    pub fn start(command: &str, folder: &Path, (cols, rows): (u16, u16)) -> io::Result<Self> {
+    /// There are never any `limits` on Windows.
+    pub fn start(
+        command: &str,
+        folder: &Path,
+        limits: Option<&Confinement>,
+        (cols, rows): (u16, u16),
+    ) -> io::Result<Self> {
         let pair = native_pty_system().openpty(size(cols, rows)).map_err(io::Error::other)?;
         let mut shell = CommandBuilder::new(power_shell());
         shell.args(["-NoLogo", "-NoProfile", "-Command", &format!("{SETUP}\n{command}\n{END}")]);
         shell.cwd(folder);
         shell.env_clear();
-        environment().for_each(|(name, value)| shell.env(name, value));
+        environment(limits).for_each(|(name, value)| shell.env(name, value));
         let mut child = pair.slave.spawn_command(shell).map_err(io::Error::other)?;
         let (family, output, keyboard) =
             connect(&*child, &*pair.master).inspect_err(|_| drop(child.kill()))?;

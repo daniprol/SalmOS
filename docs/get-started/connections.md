@@ -59,6 +59,8 @@ not on the list can't be used. Some are left out on purpose, such as filters tha
 - **Others write issues, mails and invitations**, and can put orders for the agent in them. So an answer of a service
   counts as [not from you](../agents/modes.md#when-it-asks-in-every-mode): after it, the agent asks before it changes a
   file, sends something, or reads at *another* service. It can go on reading at the same one.
+- **Look at apps from others before you add them.** The drawer shows the tools that an app lists when you add it, but a
+  sly app can change its list later. It still asks you before each use.
 - **Your key** is kept [like the key for your model](models.md#where-your-key-is-kept). No window, no app, no agent and
   no recording gets it.
 - **Remove** and **Sign out** make SalmOS forget the key. To make it useless everywhere, delete it at

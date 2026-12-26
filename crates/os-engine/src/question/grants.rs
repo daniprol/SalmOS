@@ -56,7 +56,12 @@ impl Runtime {
             }
             _ => return None,
         };
-        let until = match &request.actor {
+        // The code can read on after an answer. Then the OS runs it, for whoever began.
+        let actor = match (&request.actor, &request.step) {
+            (Actor::System, Some(step)) if matches!(what, What::Tool(_)) => &step.actor,
+            (actor, _) => actor,
+        };
+        let until = match actor {
             // The person is asked by the window's own code, whether a click or a timer runs it.
             actor if *actor == Actor::Human || is_own_code(actor, &request.window_id) => {
                 let window = self.windows.get(&request.window_id)?;

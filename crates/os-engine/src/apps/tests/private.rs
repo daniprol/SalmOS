@@ -79,7 +79,7 @@ fn the_person_opens_a_private_file_and_sees_what_changes_in_it() {
         .dispatch(Message::new(Actor::Human, "notes", "open_file", json!({ "path": ".env" })))
         .unwrap();
     assert!(!desk.is_asking() && desk.text("notes").contains("KEY=abc"));
-    std::fs::write(desk.home.path().join(".env"), "KEY=other").unwrap();
+    std::fs::write(desk.home.join(".env"), "KEY=other").unwrap();
     desk.os.files_changed();
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
     assert!(!desk.is_asking() && desk.text("notes").contains("KEY=other"));
