@@ -338,7 +338,7 @@ fn a_mode_gives_no_capability() {
 
 #[test]
 fn the_persons_own_hands_are_free() {
-    let reach = Reach { is_private: true, is_hidden: true, only_reads: false };
+    let reach = Reach { is_private: true, is_hidden: true, ..Reach::default() };
     for command in [read(), write(), rename(), shell()] {
         let attempt = Attempt { has_foreign: true, reach, ..attempt(&Actor::Human, &command) };
         assert_eq!(check(&attempt), Verdict::Allow, "{command:?}");
@@ -481,6 +481,12 @@ fn new_folders_and_copies_replace_nothing_so_they_need_no_question() {
             assert!(matches!(check(&Attempt { capabilities: &[], ..usual }), Verdict::Deny(_)));
         }
         let ai = agent();
+        let folder = Reach { is_folder: true, ..Reach::default() };
+        let is_copy = matches!(command, Command::CopyPath { .. });
+        let expected = if is_copy { Verdict::Ask } else { Verdict::Allow };
+        assert_eq!(check(&Attempt { reach: folder, ..attempt(&ai, command) }), expected);
+        let human = Attempt { reach: folder, ..attempt(&Actor::Human, command) };
+        assert_eq!(check(&human), Verdict::Allow);
         // The copy of a private file has another name, and an agent could read that one.
         let private = Reach { is_private: true, ..Reach::default() };
         for mode in [Mode::Ask, Mode::Auto, Mode::Yolo] {
@@ -527,5 +533,8 @@ fn icons_and_copied_files_belong_to_the_person() {
         let patched = Attempt { code_was_patched: true, is_for_person: false, ..human };
         assert_eq!(check(&patched), Verdict::Ask);
     }
-    assert!(!may_send(&agent(), "os.copy_files") && may_send(&Actor::Human, "os.copy_files"));
+    for actor in [Actor::System, agent(), Actor::Agent("w".into()), Actor::Remote("ana".into())] {
+        assert!(!may_send(&actor, "os.copy_files"), "{actor:?}");
+    }
+    assert!(may_send(&Actor::Human, "os.copy_files"));
 }

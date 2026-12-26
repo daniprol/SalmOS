@@ -171,12 +171,13 @@ impl Controller {
             return None;
         }
         let front = find::front_window(scene.desktop)?;
-        let list = match &self.view.focus {
+        // Escape leaves an input. Everything is selected also after a click on a button of the window.
+        let is_meant = |key: &&WidgetKey| {
+            is_none || find::node(scene.desktop, key).and_then(find::selected_rows).is_some()
+        };
+        let list = match self.view.focus.as_ref().filter(is_meant) {
             Some(focus) => focus.clone(),
-            None => {
-                let several = |node: &UiNode| find::selected_rows(node).is_some();
-                WidgetKey::new(front.id()?, find::list_where(front, &several)?)
-            }
+            None => list_of_several(front)?,
         };
         let node = find::node(scene.desktop, &list)?;
         let now = find::selected_rows(node)?;
@@ -241,4 +242,11 @@ fn sorted(rows: &[usize]) -> Vec<usize> {
     rows.sort_unstable();
     rows.dedup();
     rows
+}
+
+/// The first list or table of a window where a person can select several rows. The keyboard is for it when
+/// nothing else has it.
+pub(super) fn list_of_several(window: &UiNode) -> Option<WidgetKey> {
+    let several = |node: &UiNode| find::selected_rows(node).is_some();
+    Some(WidgetKey::new(window.id()?, find::list_where(window, &several)?))
 }

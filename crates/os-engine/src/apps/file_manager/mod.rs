@@ -64,7 +64,8 @@ struct Model {
     /// The entries to select when the listing arrives.
     #[serde(skip)]
     arrived: Vec<String>,
-    /// What can be pasted.
+    /// What can be pasted. Only the person knows it.
+    #[serde(skip)]
     copied: CopiedFiles,
     /// While the person searches, this is shown instead of the folder.
     finding: Option<Finding>,
@@ -199,9 +200,11 @@ impl Model {
                 }
             }
 
-            // Somebody deleted the folder that is open here, so start again at the top.
+            // Somebody deleted the folder that is open here, which is no mistake of the person.
             "effect_failed" if msg.text("cmd") == Some("list_dir") && self.wanted != ROOT => {
-                return self.go(ROOT.into());
+                let mut commands = self.go(parent(&self.wanted).into());
+                commands.push(send("os.dismiss_error", json!({})));
+                return commands;
             }
             _ => {}
         }

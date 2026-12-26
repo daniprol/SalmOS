@@ -87,12 +87,10 @@ impl Runtime {
             if self.icon(id).is_none() {
                 return Err(OsError::Invalid(format!("the desktop can't show `{id}`")));
             }
-            icons.order = self.icon_ids();
-            let old = icons.order.iter().position(|other| other == id);
-            icons.order.retain(|other| other != id);
-            let last = icons.order.len();
-            let at = message.index("at").or(old).unwrap_or(last).min(last);
-            icons.order.insert(at, id.into());
+            icons.order = self.order_with(id, message.index("at"));
+            if icons.order.len() > MAX_ICONS {
+                icons.order.retain(|other| self.icon(other).is_some());
+            }
             if icons.order.len() > MAX_ICONS {
                 return Err(OsError::Invalid(tr("there are too many icons").into()));
             }
@@ -104,6 +102,21 @@ impl Runtime {
         self.keep_icons(icons)
     }
 
+    /// The order with an icon at this place among those that people see. A file that is not there now keeps
+    /// its place, because it can come back.
+    fn order_with(&self, id: &str, at: Option<usize>) -> Vec<String> {
+        let shown = self.icon_ids();
+        let mut order = self.settings.icons.order.clone();
+        order.extend(shown.iter().filter(|it| !self.settings.icons.order.contains(it)).cloned());
+        let old = shown.iter().position(|other| other == id);
+        let others: Vec<&String> = shown.iter().filter(|other| *other != id).collect();
+        order.retain(|other| other != id);
+        let next = at.or(old).and_then(|at| others.get(at));
+        let place = next.and_then(|next| order.iter().position(|other| other == *next));
+        order.insert(place.unwrap_or(order.len()), id.into());
+        order
+    }
+
     fn keep_icons(&mut self, icons: Icons) -> Result<(), OsError> {
         self.settings.icons = icons;
         self.save_settings()
@@ -111,6 +124,10 @@ impl Runtime {
 
     /// A file or folder has another path now, and so has everything in it.
     pub(crate) fn move_icons(&mut self, path: &str, new_path: &str) -> Result<(), OsError> {
+        // In the trash it is gone, but it keeps its place.
+        if new_path.starts_with(".trash/") {
+            return Ok(());
+        }
         let mut icons = self.settings.icons.clone();
         for id in &mut icons.order {
             let rest = id.strip_prefix(FILE).and_then(|it| it.strip_prefix(path));

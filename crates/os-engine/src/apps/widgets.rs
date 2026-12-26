@@ -79,6 +79,23 @@ pub fn icon_list(
     }
 }
 
+/// Keeps the selected rows as long as they are there. When all of them are gone, the next one is selected, so
+/// that the keyboard can go on from there.
+pub fn kept_or_next<'a>(
+    old: impl Iterator<Item = &'a str>,
+    selected: &[String],
+    is_there: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let old: Vec<&str> = old.collect();
+    let is_selected = |name: &&str| selected.iter().any(|it| it == name);
+    let kept = selected.iter().filter(|name| is_there(name));
+    let kept: Vec<String> = kept.cloned().collect();
+    let last = old.iter().rposition(is_selected);
+    let Some(last) = last.filter(|_| kept.is_empty()) else { return kept };
+    let mut near = old[last..].iter().chain(old[..last].iter().rev());
+    near.find(|name| is_there(name)).map(|name| name.to_string()).into_iter().collect()
+}
+
 /// The rows that are selected after a click on a list or table where a person can select several. Agents
 /// and tests may say only which row they click.
 pub fn chosen_rows(msg: &Message) -> Vec<usize> {

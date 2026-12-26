@@ -152,15 +152,41 @@ impl History {
 
     /// Adds a change. Whatever was undone can't be redone after this.
     pub fn push(&mut self, store: &mut dyn EventStore, change: Change) -> Result<(), OsError> {
-        if self.is_in_the_past() {
-            store.truncate_changes(self.position)?;
-            self.changes.truncate(self.position);
-        }
+        self.end_future(store)?;
         self.version += 1;
         store.push_change(&change)?;
         self.changes.push(change);
         self.position += 1;
         if self.changes.len() > MAX_CHANGES { self.forget_oldest(store) } else { Ok(()) }
+    }
+
+    /// What was undone can't be redone after this.
+    pub fn end_future(&mut self, store: &mut dyn EventStore) -> Result<(), OsError> {
+        if self.is_in_the_past() {
+            store.truncate_changes(self.position)?;
+            self.changes.truncate(self.position);
+            self.version += 1;
+        }
+        Ok(())
+    }
+
+    /// Adds a change that took a while to its own step, although others came after that. The undone
+    /// future stays.
+    pub fn insert(&mut self, store: &mut dyn EventStore, change: Change) -> Result<(), OsError> {
+        let step = self.changes[..self.position].iter().rposition(|it| it.seq <= change.seq);
+        let index = step.map_or(0, |index| index + 1);
+        if index == self.changes.len() {
+            return self.push(store, change);
+        }
+        for (at, later) in self.changes.iter_mut().enumerate().skip(index) {
+            if let ChangeKind::Reverted { ago, .. } = &mut later.kind {
+                *ago += usize::from(at.saturating_sub(*ago) < index);
+            }
+        }
+        self.changes.insert(index, change);
+        self.position += 1;
+        self.version += 1;
+        self.save_from(store, index)
     }
 
     /// Forgets a tenth of the history, so that this doesn't happen at every change. A step is

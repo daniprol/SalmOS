@@ -92,6 +92,8 @@ pub struct Runtime {
     pub(crate) copied: Option<(u64, String)>,
     /// The files that the person copied or cut. Never stored.
     pub(crate) copied_files: CopiedFiles,
+    /// How many copies of the person are being made now.
+    pub(crate) copying: usize,
     pub(crate) schedule: Schedule,
     pub(crate) marks: Marks,
     /// The private files that the person opened, with the window. Its app may read them again.

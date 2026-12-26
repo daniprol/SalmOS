@@ -53,6 +53,7 @@ pub(crate) use touch::Hands;
 use web::{LINK_READ, PAGE_LOADED, PAGE_PICTURE};
 pub use workspace::Workspace;
 pub(crate) use workspace::bin::{few_of, names_of};
+pub(crate) use workspace::making::next_name;
 pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
@@ -187,6 +188,13 @@ impl Runtime {
                 })
             }
             Command::CopyPath { .. } => {
+                if request.actor == Actor::Human {
+                    // It is something new, although the history gets it only at the end.
+                    if let Err(error) = self.history.end_future(self.store.as_mut()) {
+                        return self.finish(request, Err(error));
+                    }
+                    self.copying += 1;
+                }
                 let (workspace, command) = (self.workspace.clone(), request.command.clone());
                 return self
                     .run_in_background(request, move || files::carry_out(&workspace, &command));

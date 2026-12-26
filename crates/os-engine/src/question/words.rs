@@ -159,7 +159,10 @@ impl Question {
                     .collect();
                 let what = tr_with("delete {count} items", &[("count", &names.len())]);
                 let where_to = tr("They go to the bin. Undo brings them back.");
-                (what, format!("{}\n{where_to}", few_of(&names)))
+                // Whoever else asks could hide something behind `and 3 more`.
+                let is_own = self.request.acting_as() == Actor::Human;
+                let names = if is_own { few_of(&names) } else { names.join("\n") };
+                (what, format!("{names}\n{where_to}"))
             }
             Command::MakeFolder { path } => (
                 tr_with("make the folder {path}", &[("path", path)]),

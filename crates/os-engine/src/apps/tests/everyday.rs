@@ -1,5 +1,5 @@
 //! What a person does to files all day: select several, cut, copy, paste, drag, rename, delete, and
-//! bring things back from the bin.
+//! what an agent can do of it. `everyday_bin` and `everyday_icons` have the rest.
 
 use super::*;
 use crate::harness::agent;
@@ -7,7 +7,7 @@ use crate::harness::agent;
 impl Desk {
     /// Chooses in the menu of a right click.
     #[track_caller]
-    fn menu(&mut self, window: &str, id: &str) {
+    pub(super) fn menu(&mut self, window: &str, id: &str) {
         assert!(self.offers(window, id), "`{id}` is disabled in `{window}`");
         self.now.set(self.now.get() + 5000);
         let message = Interaction::Click.into_message(Actor::Human, window, id);
@@ -15,42 +15,42 @@ impl Desk {
         assert!(self.os.run_until_idle(Duration::from_secs(20)));
     }
 
-    fn offers(&mut self, window: &str, id: &str) -> bool {
+    pub(super) fn offers(&mut self, window: &str, id: &str) -> bool {
         let window = self.window(window);
         window.menu_items().any(|item| item.id == id && !item.disabled)
     }
 
-    fn select(&mut self, window: &str, rows: &[usize]) {
+    pub(super) fn select(&mut self, window: &str, rows: &[usize]) {
         let choose = Interaction::Choose { index: rows.last().copied(), selected: rows.to_vec() };
         self.act(window, "pick", choose);
     }
 
-    fn selected(&self) -> Value {
+    pub(super) fn selected(&self) -> Value {
         self.model("files")["selected"].clone()
     }
 
-    fn drop_on(&mut self, widget: &str, index: usize) {
+    pub(super) fn drop_on(&mut self, widget: &str, index: usize) {
         self.act("files", widget, Interaction::Drop { index, from: "pick".into() });
     }
 
-    fn status(&mut self, window: &str) -> String {
+    pub(super) fn status(&mut self, window: &str) -> String {
         match self.window(window).children().last() {
             Some(UiNode::Text { content, .. }) => content.clone(),
             other => panic!("no status: {other:?}"),
         }
     }
 
-    fn icons(&mut self) -> Vec<String> {
+    pub(super) fn icons(&mut self) -> Vec<String> {
         let icons = self.os.desktop().icons;
         icons.iter().filter_map(|icon| icon.id().map(String::from)).collect()
     }
 
-    fn questions(&mut self) -> usize {
+    pub(super) fn questions(&mut self) -> usize {
         self.os.desktop().questions.len()
     }
 }
 
-const THREE: [(&str, &str); 4] =
+pub(super) const THREE: [(&str, &str); 4] =
     [("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c"), ("docs/plan.txt", "plan")];
 
 #[test]
@@ -188,99 +188,6 @@ fn several_files_are_deleted_with_one_question() {
 }
 
 #[test]
-fn the_bin_puts_things_back_where_they_were() {
-    let mut desk = desk(&THREE);
-    desk.open("bin");
-    assert_eq!(desk.status("bin"), "The bin is empty");
-    desk.open("files");
-    desk.double_click("docs");
-    desk.select("files", &[0]);
-    desk.menu("files", "delete");
-    desk.answer("os.permit");
-    assert_eq!(desk.items("bin", "pick"), ["plan.txt"]);
-    assert!(desk.text("bin").contains(r#"["plan.txt","docs","#));
-
-    std::fs::remove_dir(desk.home.join("docs")).unwrap();
-    std::fs::write(desk.home.join("docs"), "").unwrap();
-    std::fs::remove_file(desk.home.join("docs")).unwrap();
-    desk.select("bin", &[0]);
-    desk.menu("bin", "restore");
-    assert_eq!(desk.file("docs/plan.txt").unwrap(), "plan", "with its folder");
-    assert_eq!(desk.status("bin"), "The bin is empty");
-    desk.os("os.undo", json!({}));
-    assert_eq!(desk.items("bin", "pick"), ["plan.txt"]);
-    assert_eq!(desk.file("docs/plan.txt"), None);
-}
-
-#[test]
-fn what_is_deleted_for_good_is_gone_and_undo_says_so() {
-    let mut desk = desk(&THREE);
-    desk.open("files");
-    desk.select("files", &[1, 2, 3]);
-    desk.menu("files", "delete");
-    desk.answer("os.permit");
-    desk.open("bin");
-    desk.select("bin", &[0]);
-    desk.menu("bin", "delete");
-    assert_eq!(desk.questions(), 1, "always a question");
-    desk.answer("os.permit");
-    assert_eq!(desk.items("bin", "pick").len(), 2);
-    desk.menu("bin", "empty");
-    desk.answer("os.deny");
-    assert_eq!(desk.items("bin", "pick").len(), 2);
-    desk.menu("bin", "empty");
-    desk.answer("os.permit");
-    assert_eq!(desk.status("bin"), "The bin is empty");
-    let undone = desk.os.dispatch(Message::new(Actor::Human, "desktop", "os.undo", json!({})));
-    let words = format!("{undone:?}{}", desk.text("files"));
-    assert!(words.contains("bin") && !words.contains("os error"), "{words}");
-}
-
-#[test]
-fn a_file_goes_to_the_desktop_and_opens_from_there() {
-    let mut desk = desk(&THREE);
-    desk.open("files");
-    desk.select("files", &[0, 1]);
-    desk.menu("files", "pin");
-    let icons = desk.icons();
-    assert_eq!(icons[icons.len() - 2..], ["os.open_path:docs", "os.open_path:a.txt"]);
-
-    desk.select("files", &[1]);
-    desk.menu("files", "rename");
-    desk.act("files", "name", Interaction::Submit("ideas.txt".into()));
-    assert_eq!(desk.icons().last().unwrap(), "os.open_path:ideas.txt");
-    desk.os("os.open_path", json!({ "arg": "ideas.txt" }));
-    assert_eq!(desk.model("notes")["body"], "a");
-
-    // The icon goes with the file, and comes back with it.
-    desk.menu("files", "delete");
-    desk.answer("os.permit");
-    assert_eq!(desk.icons().last().unwrap(), "os.open_path:docs");
-    desk.os("os.undo", json!({}));
-    assert_eq!(desk.icons().last().unwrap(), "os.open_path:ideas.txt");
-}
-
-#[test]
-fn icons_can_be_moved_removed_and_put_back() {
-    let mut desk = desk(&[]);
-    let all = desk.icons();
-    assert_eq!(all[0], "os.open:files");
-    desk.os("os.pin", json!({ "arg": "os.open:files", "at": 2 }));
-    assert_eq!(desk.icons()[..3], [all[1].clone(), all[2].clone(), all[0].clone()]);
-    desk.os("os.unpin", json!({ "arg": "os.open:files" }));
-    assert_eq!(desk.icons().len(), all.len() - 1);
-    assert!(!desk.icons().contains(&all[0]));
-    desk.os("os.reset_icons", json!({}));
-    assert_eq!(desk.icons().len(), all.len());
-    assert!(desk.icons().contains(&all[0]));
-    for wrong in ["os.open:nothing", "os.open_path:nothing", "os.quit", "", "os.open_path:../x"] {
-        let message = Message::new(Actor::Human, "desktop", "os.pin", json!({ "arg": wrong }));
-        let _ = desk.os.dispatch(message);
-        assert_eq!(desk.icons().len(), all.len(), "{wrong}");
-    }
-}
-
-#[test]
 fn an_agent_can_copy_and_not_empty_the_bin_or_move_icons() {
     let mut desk = desk(&THREE);
     desk.open("files");
@@ -309,4 +216,83 @@ fn what_no_app_opens_says_so() {
     desk.open("files");
     desk.double_click("old.zip");
     assert_eq!(desk.status("files"), "No app can open old.zip");
+}
+
+#[test]
+fn undo_waits_for_a_copy_that_goes_on() {
+    let mut desk = desk(&THREE);
+    desk.open("files");
+    desk.select("files", &[1, 2]);
+    desk.menu("files", "copy");
+    desk.double_click("docs");
+    // What was undone before ends when the copy starts, not when it is done.
+    desk.click("files", "new_folder");
+    desk.act("files", "name", Interaction::Submit("old".into()));
+    desk.os("os.undo", json!({}));
+    let send = |id: &str| Message::new(Actor::Human, "desktop", id, json!({}));
+    let paste = Interaction::Click.into_message(Actor::Human, "files", "paste");
+    desk.os.dispatch(paste).unwrap();
+    for id in ["os.undo", "os.redo"] {
+        let error = desk.os.dispatch(send(id)).unwrap_err();
+        assert!(error.to_string().contains("still being copied"), "{error}");
+    }
+    // Something else happens before it is done.
+    let folder = Message::new(Actor::Human, "files", "new_folder", json!({}));
+    desk.os.dispatch(folder).unwrap();
+    let name = Interaction::Submit("fresh".into()).into_message(Actor::Human, "files", "name");
+    desk.os.dispatch(name).unwrap();
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    assert_eq!(desk.items("files", "pick"), ["fresh", "a.txt", "b.txt", "plan.txt"]);
+
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.items("files", "pick"), ["a.txt", "b.txt", "plan.txt"], "the later one");
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.items("files", "pick"), ["plan.txt"], "both copies at once");
+    desk.os("os.redo", json!({}));
+    desk.os("os.redo", json!({}));
+    assert_eq!(desk.items("files", "pick").len(), 4);
+}
+
+#[test]
+fn a_name_that_a_person_types_stays_when_a_copy_is_done() {
+    let mut desk = desk(&THREE);
+    desk.open("files");
+    desk.select("files", &[1]);
+    desk.menu("files", "copy");
+    assert!(desk.offers("files", "paste"));
+    let paste = Interaction::Click.into_message(Actor::Human, "files", "paste");
+    desk.os.dispatch(paste).unwrap();
+    let folder = Message::new(Actor::Human, "files", "new_folder", json!({}));
+    desk.os.dispatch(folder).unwrap();
+    let name = Interaction::Type("dra".into()).into_message(Actor::Human, "files", "name");
+    desk.os.dispatch(name).unwrap();
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    assert_eq!(desk.model("files")["naming"]["name"], "dra");
+    assert!(desk.file("a (2).txt").is_some());
+}
+
+#[test]
+fn what_is_cut_never_replaces_anything() {
+    let mut desk = desk(&[("a.txt", "one"), ("docs/a.txt", "two"), ("docs/a (2).txt", "three")]);
+    desk.open("files");
+    desk.select("files", &[1]);
+    desk.menu("files", "cut");
+    desk.double_click("docs");
+    desk.menu("files", "paste");
+    assert_eq!(desk.items("files", "pick"), ["a (2).txt", "a (3).txt", "a.txt"]);
+    assert_eq!(desk.file("docs/a (3).txt").unwrap(), "one");
+}
+
+#[test]
+fn when_a_folder_goes_away_files_shows_the_one_around_it() {
+    let mut desk = desk(&[("one/two/a.txt", "a")]);
+    desk.open("files");
+    desk.double_click("one");
+    desk.double_click("two");
+    std::fs::remove_dir_all(desk.home.join("one/two")).unwrap();
+    let changed = Message::new(Actor::System, "files", "files_changed", json!({}));
+    desk.os.dispatch(changed).unwrap();
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+    assert_eq!(desk.model("files")["folder"], "one");
+    assert!(desk.window("files").find("os.dismiss_error").is_none());
 }

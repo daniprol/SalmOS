@@ -28,6 +28,7 @@ app is agent code, so the second part applies.
 | Action | You, in an app with its original code | Everybody else |
 | :-- | :-- | :-- |
 | Read a file, create a new one, copy one, make a folder | Runs | Runs |
+| Copy a folder, because something private can be in it | Runs | Asks |
 | Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, look at a page | Runs | Runs |

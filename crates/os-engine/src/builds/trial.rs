@@ -128,8 +128,12 @@ impl Runtime {
         };
         let has_new_files = result.as_ref().is_ok_and(|outcome| outcome.files_changed);
         // What would tell the history and the other windows ends here.
-        let result =
-            result.map(|outcome| Outcome { change: None, files_changed: false, ..outcome });
+        let result = result.map(|outcome| Outcome {
+            change: None,
+            made_folder: None,
+            files_changed: false,
+            ..outcome
+        });
         let window_id = request.window_id.clone();
         self.finish(request, result);
         if has_new_files {

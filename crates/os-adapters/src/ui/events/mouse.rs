@@ -125,6 +125,8 @@ impl Controller {
             Hit::Icon(key) if key.window.is_empty() && !is_in_dock(&key, scene) => {
                 self.view.focus = Some(key.clone());
                 if is_double {
+                    // From now on the keyboard is for what opens. Delete would remove the icon.
+                    self.view.focus = None;
                     return Some(message(scene.desktop, &key, Interaction::Click));
                 }
                 self.hold(Grab::Icon(key));

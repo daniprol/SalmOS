@@ -10,6 +10,8 @@ mod chat_rules;
 mod connections_page;
 mod drawer;
 mod everyday;
+mod everyday_bin;
+mod everyday_icons;
 mod finding;
 mod notes;
 mod pipes;

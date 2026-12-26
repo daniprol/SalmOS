@@ -5,6 +5,7 @@ use os_core::{ButtonKind, Interaction, Message, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
+use super::selecting::list_of_several;
 use super::{Controller, Key, Scene, find, message, os_message};
 use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::layout::{CARD_DETAIL, Parts, Placed};
@@ -107,6 +108,13 @@ impl Controller {
         let (Some(focus), Some(node)) = (focus, node) else {
             if key == Key::Enter {
                 return self.press_main_button(scene);
+            }
+            let list = find::front_window(scene.desktop).and_then(list_of_several);
+            if let Some(list) = list
+                && let Some(node) = find::node(scene.desktop, &list)
+            {
+                self.view.focus = Some(list.clone());
+                return self.row_key(key, extends, &list, node, scene);
             }
             self.scroll_window(key, scene);
             return None;

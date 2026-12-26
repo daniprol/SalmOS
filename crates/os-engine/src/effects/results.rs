@@ -19,6 +19,9 @@ impl Runtime {
                 if let ChangeKind::FileRenamed { path, new_path } = &change {
                     self.move_icons(path, new_path)?;
                 }
+                if let Some(path) = outcome.made_folder.take() {
+                    self.record_file_change(&request, ChangeKind::PathMade { path, kept: None })?;
+                }
                 self.record_file_change(&request, change)?;
             }
             // No window shows what the agent's commands print, so the person finds it in History.
@@ -48,6 +51,10 @@ impl Runtime {
                     self.set_error(&request.window_id, Some(error.to_string()));
                 }
                 self.report_failure(&request, &error);
+                // Others may be gone all the same.
+                if matches!(request.command, Command::EmptyBin { .. }) {
+                    self.announce_changed_files();
+                }
             }
         }
     }
@@ -94,7 +101,9 @@ impl Runtime {
                     self.mark_changed_files(&request, change);
                 }
                 // The person went back while it ran. A new step would end what they can redo.
-                let is_too_late = self.history.keeps_future();
+                let is_copy = matches!(request.command, Command::CopyPath { .. });
+                let is_too_late = self.history.keeps_future() && !is_copy;
+                self.copying -= usize::from(is_copy && request.actor == Actor::Human);
                 let result = result.map(|mut outcome| {
                     let change = outcome.change.filter(|_| !is_too_late);
                     outcome.change = change.and_then(|it| copies::without(it, &touched));

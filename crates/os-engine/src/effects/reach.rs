@@ -22,6 +22,7 @@ impl Workspace {
                 return Reach {
                     is_private: names_private(command),
                     is_hidden: false,
+                    is_folder: false,
                     only_reads: only_reads(command, cfg!(unix), |path| self.place(path)),
                 };
             }
@@ -47,6 +48,7 @@ impl Workspace {
             is_private: all.clone().any(is_private),
             is_hidden: all.any(is_hidden),
             only_reads: false,
+            is_folder: matches!(command, Command::CopyPath { .. }) && self.folder(paths[0]).is_ok(),
         }
     }
 

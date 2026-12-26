@@ -103,7 +103,7 @@ impl Workspace {
 }
 
 /// `plan.txt` becomes `plan (2).txt`, and that `plan (3).txt`.
-fn next_name(path: &str, is_dir: bool) -> String {
+pub fn next_name(path: &str, is_dir: bool) -> String {
     let (folder, name) = path.rsplit_once('/').map_or(("", path), |(folder, name)| (folder, name));
     let (start, ending) = match name.rfind('.') {
         Some(at) if at > 0 && !is_dir => name.split_at(at),
@@ -129,7 +129,7 @@ fn copy_all(source: &Path, target: &Path) -> io::Result<()> {
         return copies::copy(source, target);
     }
     if !details.is_dir() {
-        return Err(io::Error::other("it is no file and no folder"));
+        return Err(io::Error::other(tr("it is no file and no folder")));
     }
     for entry in fs::read_dir(source)? {
         let entry = entry?;
@@ -151,13 +151,17 @@ fn copy_link(source: &Path, target: &Path) -> io::Result<()> {
 /// Windows lets only some people make links.
 #[cfg(not(unix))]
 fn copy_link(_: &Path, _: &Path) -> io::Result<()> {
-    Err(io::Error::other("it is a link"))
+    Err(io::Error::other(tr("it is a link")))
 }
 
 /// Deletes a file, a link or a folder with everything in it, and follows no link.
 pub(super) fn remove(full: &Path) -> io::Result<()> {
-    if fs::symlink_metadata(full)?.is_dir() {
+    let details = fs::symlink_metadata(full)?;
+    if details.is_dir() {
         fs::remove_dir_all(full)
+    } else if details.is_symlink() {
+        // On Windows a link to a folder is a folder.
+        fs::remove_file(full).or_else(|_| fs::remove_dir(full))
     } else {
         fs::remove_file(full)
     }

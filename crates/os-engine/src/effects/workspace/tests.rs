@@ -197,6 +197,17 @@ fn a_copy_never_leaves_the_workspace_or_goes_into_itself() {
 }
 
 #[test]
+fn a_long_name_is_whole_again_after_the_bin() {
+    let (_folder, workspace) = workspace();
+    let name = format!("{}.txt", "é".repeat(120));
+    fs::write(workspace.root().join(&name), "x").unwrap();
+    workspace.delete(&name).unwrap();
+    let entry = workspace.list_bin().unwrap()["entries"][0].clone();
+    assert_eq!(entry["name"], *name);
+    assert_eq!(workspace.restore(entry["item"].as_str().unwrap()).unwrap().0, name);
+}
+
+#[test]
 fn the_bin_shows_only_what_was_deleted() {
     let (_folder, workspace) = workspace();
     for path in ["a.txt", "docs/a.txt"] {
@@ -222,9 +233,11 @@ fn the_bin_shows_only_what_was_deleted() {
         workspace.read("a.txt").unwrap() + &workspace.read("a (2).txt").unwrap(),
         "newa.txt"
     );
-    for item in ["undone-9-b.txt", "../a.txt", "", ".", "from-deleted-1-a.txt", item] {
-        assert!(workspace.restore(item).is_err(), "{item}");
-        assert!(workspace.empty_bin(&[item.to_string()]).is_err(), "{item}");
+    for wrong in ["undone-9-b.txt", "../a.txt", "", ".", "from-1", "deleted-1-../../a.txt"] {
+        assert!(workspace.restore(wrong).is_err(), "{wrong}");
+        assert!(workspace.empty_bin(&[wrong.to_string()]).is_err(), "{wrong}");
     }
+    assert!(workspace.restore(item).is_err());
+    assert!(workspace.empty_bin(&[item.to_string()]).is_ok(), "it is gone, as wanted");
     assert!(workspace.exists("a.txt"));
 }

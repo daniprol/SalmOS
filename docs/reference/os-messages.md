@@ -30,7 +30,7 @@ Only the person at this computer can change the icons. In a window whose code an
 | `os.unpin` | `arg` | Takes the icon away |
 | `os.reset_icons` | | Brings the icons of all apps of SalmOS back |
 | `os.open_path` | `arg` | Opens a file or folder of the workspace in the app that is for it. Agents use `os.open` |
-| `os.copy_files` | `paths`, `cut?` | Remembers files for **Paste** in Files. An empty list forgets them. Never the agent |
+| `os.copy_files` | `paths`, `cut?` | Remembers files for **Paste** in Files. An empty list forgets them. Only the person |
 
 ## The app drawer
 

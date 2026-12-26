@@ -9,14 +9,14 @@
 //! - [`names`]: what else a path can mean on Windows.
 
 pub mod bin;
-mod making;
+pub(super) mod making;
 pub mod names;
 mod trash;
 
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::{ChangeKind, Command, OsError, fill, to_translate, tr, tr_with};
 use serde_json::{Value, json};
@@ -28,6 +28,8 @@ use crate::lua::local_times;
 pub(super) const TRASH: &str = ".trash";
 /// Why most things are in there: `.trash/deleted-1-plan.txt`.
 const DELETED: &str = "deleted";
+/// In bytes. There has to be room for more in a file name.
+const MAX_TRASH_NAME: usize = 200;
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// For Windows, where the words of a model or a habit of a person can differ from this.
@@ -180,7 +182,6 @@ impl Workspace {
     /// Moves a file or a folder to the trash.
     pub fn delete(&self, path: &str) -> Result<ChangeKind, OsError> {
         let trash_path = self.throw_away(path, DELETED)?;
-        self.remember_place(path, &trash_path);
         Ok(ChangeKind::FileTrashed { path: path.into(), trash_path })
     }
 
@@ -232,8 +233,7 @@ impl Workspace {
     /// Returns the outermost folder that it had to make.
     fn save(&self, path: &str, content: &str) -> Result<Option<String>, OsError> {
         let full = self.resolve(path)?;
-        let folders = Path::new(path).ancestors().skip(1);
-        let made_folder = folders.take_while(|f| !is_present(&self.root.join(f))).last();
+        let made_folder = self.missing_folder(path);
         if let Some(folder) = full.parent() {
             fs::create_dir_all(folder)
                 .map_err(|error| file_error(tr("can't write `{path}`: {error}"), &path, error))?;
@@ -242,7 +242,14 @@ impl Workspace {
         let content = text_file::in_the_style_of(&old, content);
         safe_write::write(&full, &content)
             .map_err(|error| file_error(tr("can't write `{path}`: {error}"), &path, error))?;
-        Ok(made_folder.map(names::with_slashes))
+        Ok(made_folder)
+    }
+
+    /// The outermost folder that has to be made for a file or folder with this path.
+    pub fn missing_folder(&self, path: &str) -> Option<String> {
+        let folders = Path::new(path).ancestors().skip(1);
+        let missing = folders.take_while(|folder| !is_present(&self.root.join(folder))).last();
+        missing.map(names::with_slashes)
     }
 
     /// Removes the folders that were made for the file `path`, unless something else is in them.
@@ -322,16 +329,25 @@ impl Workspace {
     }
 
     /// Moves something to the trash and returns its new path, such as
-    /// `.trash/deleted-1-notes.txt`. Every `reason` has its own numbers, because redoing a
+    /// `.trash/undone-1-notes.txt`. Every `reason` has its own numbers, because redoing a
     /// delete needs the same place again.
+    ///
+    /// What is deleted has the time as its number. The person can empty the bin, and then an undo must not
+    /// find something else in the same place.
     fn throw_away(&self, path: &str, reason: &str) -> Result<String, OsError> {
         let full = self.deletable(path)?;
         let name = full.file_name().unwrap_or_default().to_string_lossy();
-        let mut number = 1;
+        let name = &name[..name.floor_char_boundary(MAX_TRASH_NAME)];
+        let is_for_bin = reason == DELETED;
+        let mut number = if is_for_bin { ms_of(SystemTime::now()) } else { 1 };
         loop {
             let trash_path = format!("{TRASH}/{reason}-{number}-{name}");
-            if !is_present(&self.inside(&trash_path)?) {
+            let is_taken = is_for_bin && self.knows_place(number);
+            if !is_taken && !is_present(&self.inside(&trash_path)?) {
                 self.move_to(path, &trash_path)?;
+                if is_for_bin {
+                    self.remember_place(number, path);
+                }
                 return Ok(trash_path);
             }
             number += 1;
@@ -428,8 +444,11 @@ fn file_error(what: &str, path: &dyn std::fmt::Display, error: io::Error) -> OsE
 
 /// 0 on a disk that does not know.
 fn changed_ms(details: &fs::Metadata) -> u64 {
-    let changed = details.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok());
-    changed.map_or(0, |since| since.as_millis() as u64)
+    details.modified().map_or(0, ms_of)
+}
+
+fn ms_of(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
 }
 
 #[cfg(test)]

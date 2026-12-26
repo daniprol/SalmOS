@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::file_manager::{day_text, size_text};
-use super::widgets::{button, chosen_rows, dim, note, page, row, with_menus};
+use super::widgets::{button, chosen_rows, dim, kept_or_next, note, page, row, with_menus};
 use super::{BIN_ID, file_icon, patches_only};
 use crate::lua::LuaHooks;
 
@@ -94,9 +94,11 @@ impl Model {
             "files_changed" => return vec![Command::ListBin],
             "bin_listed" => {
                 let entries = msg.payload["entries"].clone();
-                self.entries = serde_json::from_value(entries).unwrap_or_default();
-                let entries = &self.entries;
-                self.selected.retain(|item| entries.iter().any(|entry| entry.item == *item));
+                let new: Vec<Deleted> = serde_json::from_value(entries).unwrap_or_default();
+                let old = self.entries.iter().map(|entry| &*entry.item);
+                let is_there = |item: &str| new.iter().any(|entry| entry.item == item);
+                self.selected = kept_or_next(old, &self.selected, is_there);
+                self.entries = new;
             }
             "pick" => {
                 let item = |row: usize| self.entries.get(row).map(|entry| entry.item.clone());

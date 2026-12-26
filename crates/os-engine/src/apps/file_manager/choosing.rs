@@ -3,7 +3,7 @@
 use os_core::{Command, Message};
 
 use super::{Entry, Model};
-use crate::apps::widgets::chosen_rows;
+use crate::apps::widgets::{chosen_rows, kept_or_next};
 
 impl Model {
     /// A click or a key on the rows. `selected` is there when a person can select several.
@@ -54,20 +54,14 @@ impl Model {
         }
     }
 
-    /// Keeps the selection as long as the files exist. When all of them are gone, the next one is
-    /// selected, so that the keyboard can go on from there.
+    /// What to select in a new listing.
     pub fn select_in(&self, new: &[Entry]) -> Vec<String> {
-        let is_there = |name: &&String| new.iter().any(|entry| entry.name == **name);
-        let arrived: Vec<String> = self.arrived.iter().filter(is_there).cloned().collect();
+        let is_there = |name: &str| new.iter().any(|entry| entry.name == name);
+        let names = new.iter().map(|entry| &entry.name);
+        let arrived: Vec<String> = names.filter(|it| self.arrived.contains(it)).cloned().collect();
         if !arrived.is_empty() {
             return arrived;
         }
-        let kept: Vec<String> = self.selected.iter().filter(is_there).cloned().collect();
-        let last = self.entries.iter().rposition(|entry| self.selected.contains(&entry.name));
-        let Some(last) = last.filter(|_| kept.is_empty()) else { return kept };
-        let after = self.entries[last..].iter();
-        let before = self.entries[..last].iter().rev();
-        let next = after.chain(before).map(|entry| &entry.name).find(is_there);
-        next.cloned().into_iter().collect()
+        kept_or_next(self.entries.iter().map(|entry| &*entry.name), &self.selected, is_there)
     }
 }

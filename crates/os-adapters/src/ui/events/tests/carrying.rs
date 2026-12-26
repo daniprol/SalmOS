@@ -100,6 +100,7 @@ fn an_icon_moves_to_another_place() {
     assert!(person.clicks_at(from.0, from.1).is_empty());
     let sent = person.clicks_at(from.0, from.1);
     assert_sent(&sent, &[r#"desktop os.open {"arg":"notes"}"#]);
+    assert_eq!(person.view().focus, None, "Delete is for what opens now, not for the icon");
 }
 
 #[test]

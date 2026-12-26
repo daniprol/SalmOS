@@ -62,6 +62,8 @@ pub struct Reach {
     /// A shell command that does nothing but read ordinary files of the workspace, see
     /// [`commands::only_reads`].
     pub only_reads: bool,
+    /// A folder, for a copy. There can be anything in it, also something private.
+    pub is_folder: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -170,6 +172,7 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can empty the bin".into())
         }
         Command::EmptyBin { .. } => Verdict::Ask,
+        Command::CopyPath { .. } if attempt.reach.is_folder && !trusted => Verdict::Ask,
         // Somebody wanted it to be gone.
         Command::RestorePath { .. } if !trusted => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
@@ -253,8 +256,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {
             *actor == Actor::Human
         }
-        // Agents have commands of their own. What the person pastes is what they copied.
-        "os.copy_files" => *actor != agent(),
+        // What the person pastes is what they copied, and nobody else says what that is.
+        "os.copy_files" => *actor == Actor::Human,
         "os.open_path" => matches!(actor, Actor::Human | Actor::Remote(_)),
         "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo" | "os.travel"
         | "os.pause_agent" | "os.resume_agent" => {

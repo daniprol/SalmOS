@@ -8,6 +8,7 @@ use serde_json::json;
 
 use super::{Model, ROOT};
 use crate::apps::widgets::{input, send};
+use crate::effects::next_name;
 
 /// The person types a name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -64,14 +65,14 @@ impl Model {
                 Some(if is_done { self.finish_name() } else { Vec::new() })
             }
 
-            "file_written" | "folder_made" => {
-                self.naming = None;
-                self.arrives(msg.text("path").unwrap_or_default());
-                None
-            }
-            "path_renamed" | "path_copied" => {
-                self.naming = None;
-                self.arrives(msg.text("new_path").unwrap_or_default());
+            "file_written" | "folder_made" | "path_renamed" | "path_copied" => {
+                let path = msg.text("new_path").or(msg.text("path")).unwrap_or_default();
+                // A long copy can end while the person types a name for something else.
+                let is_named = |it: &Naming| self.path_of(&self.new_name(it)) == path;
+                if self.naming.as_ref().is_some_and(is_named) {
+                    self.naming = None;
+                }
+                self.arrives(path);
                 None
             }
             _ => None,
@@ -93,6 +94,7 @@ impl Model {
             return commands;
         }
         let mut commands = moves(&files.paths, &folder);
+        self.give_free_names(&mut commands);
         // They are not where they were, so nobody can paste them again.
         commands.push(remember(Vec::new(), false));
         commands
@@ -102,6 +104,19 @@ impl Model {
     pub fn move_into(&mut self, folder: &str) -> Vec<Command> {
         self.arrived.clear();
         moves(&self.chosen_paths(), folder)
+    }
+
+    /// What has a name that is taken here gets another one, as a copy does.
+    fn give_free_names(&self, commands: &mut [Command]) {
+        let mut taken: Vec<String> = self.entries.iter().map(|it| self.path_of(&it.name)).collect();
+        for command in commands {
+            let Command::RenamePath { new_path, .. } = command else { continue };
+            while taken.iter().any(|path| is_same_name(path, new_path)) {
+                // A folder can't be told from here, and most have no dot in the name.
+                *new_path = next_name(new_path, false);
+            }
+            taken.push(new_path.clone());
+        }
     }
 
     fn ask_name(&mut self, name: String, what: Named) -> Option<Vec<Command>> {
@@ -151,7 +166,7 @@ impl Model {
             })
         } else if name.contains('/') || name == ROOT || name == ".." {
             Some(tr("A name can't contain a slash"))
-        } else if self.entries.iter().any(|entry| entry.name == name && is_other(name)) {
+        } else if self.entries.iter().any(|it| is_same_name(&it.name, name) && is_other(&it.name)) {
             Some(tr("There is a file with this name"))
         } else {
             None
@@ -186,6 +201,12 @@ impl Model {
             }
         }
     }
+}
+
+/// Whether both are the same file for the computer.
+fn is_same_name(one: &str, other: &str) -> bool {
+    let ignores_case = cfg!(any(windows, target_os = "macos"));
+    one == other || ignores_case && one.to_lowercase() == other.to_lowercase()
 }
 
 /// What is already there stays, and a folder can't go into itself.
