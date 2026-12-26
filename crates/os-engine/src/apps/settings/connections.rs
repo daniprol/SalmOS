@@ -37,6 +37,11 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
     };
     let service = &info.service;
     let names = system.services.iter().map(|info| info.service.name.clone());
+    let state = match info.connection {
+        Connection::Failed(_) => "Connection",
+        _ if info.is_connected => "Connected",
+        _ => "Connect",
+    };
     let mut parts = vec![
         spaced(
             6,
@@ -52,7 +57,7 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
                 )),
             ],
         ),
-        section(if info.is_connected { "Connected" } else { "Connect" }, connection(info, system)),
+        section(state, connection(info, system)),
     ];
     let tools = |only_reads: bool| {
         let tools = service.tools.iter().filter(move |tool| tool.only_reads == only_reads);

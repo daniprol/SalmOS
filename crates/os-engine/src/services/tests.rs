@@ -108,16 +108,14 @@ fn a_change_asks_even_after_the_persons_own_click_and_shows_all_of_it() {
     let body = "Thanks!\nowner: somebody\u{200b}";
     let arguments = json!({ "owner": "ana", "body": body });
     desk.run("one", Command::UseService { tool: WRITE.into(), arguments });
-    let os_core::UiNode::Permission { action, detail, lasting, trust, .. } =
+    let os_core::UiNode::Permission { action, because, detail, lasting, trust, .. } =
         desk.os.desktop().questions.remove(0)
     else {
         panic!("no question")
     };
     assert_eq!(action, "Use GitHub: add issue comment?");
-    assert_eq!(
-        detail,
-        "Undo can't take this back.\n\nowner: ana\nbody:\n    Thanks!\n    owner: somebody\u{fffd}"
-    );
+    assert_eq!(because, "Undo can't take this back.");
+    assert_eq!(detail, "owner: ana\nbody:\n    Thanks!\n    owner: somebody\u{fffd}");
     assert_eq!((lasting.as_str(), trust.as_str(), count(&heard)), ("", "", 0));
     desk.say("os.permit", true);
     assert_eq!(count(&heard), 1);
@@ -169,10 +167,7 @@ fn code_of_an_agent_asks_to_read_until_the_person_says_always() {
     };
     go(&mut desk);
     let question = desk.question().unwrap().2;
-    assert_eq!(
-        question,
-        "Code changed by the agent in Reader wants to read from GitHub: list issues"
-    );
+    assert_eq!(question, "The app Reader wants to read from GitHub: list issues");
     desk.say("os.permit", true);
     go(&mut desk);
     assert_eq!((desk.question(), count(&heard)), (None, 2), "what GitHub said changes nothing");
