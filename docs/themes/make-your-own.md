@@ -90,8 +90,8 @@ more real pixels. A color is `"#0369a1"`, or `"#0369a180"` for one that lets hal
 | `line_h`, `control_h`, `row_h`, `title_h`, `toolbar_h`, `bar_h` | The heights of a line of text, a button, a row, and the bars |
 | `pad`, `gap`, `button_pad`, `field_pad`, `frame` | Space at the edge of a window, between widgets, in buttons and in fields, and the frame of a window |
 | `icon`, `stroke`, `check`, `scroll_w` | The size of small icons and their lines, of a checkbox, and of a scroll bar |
-| `icons` | `line`, `flat`, `soft`, `gloss`, `squircle`, `tonal`, `pixel`, `inked`, `manga`, `contrast` |
-| `wall` | `grid`, `ridges`, `sheets`, `facets`, `waves`, `meadow`, `plain`, `dots`, `speed`, `black` |
+| `icons` | `pebble`, `line`, `flat`, `soft`, `gloss`, `squircle`, `tonal`, `pixel`, `inked`, `manga`, `contrast` |
+| `wall` | `river`, `grid`, `ridges`, `sheets`, `facets`, `waves`, `meadow`, `plain`, `dots`, `speed`, `black` |
 | `bar_style` | `full` or `floating` at the bottom, `top`, or `dock` |
 | `tabs` | `segmented`, `underline` or `sheet` |
 | `caption`, `title_center` | `lights` on the left or `glyphs` on the right, and whether the title is in the middle |

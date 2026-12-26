@@ -93,7 +93,7 @@ impl Ui<'_> {
             (r.y + r.h / 2.).round(),
             if matches!(t.family, Family::Pop | Family::Manga) {
                 10.
-            } else if matches!(t.family, Family::Breeze | Family::Shadcn) {
+            } else if matches!(t.family, Family::Breeze | Family::Shadcn | Family::Upstream) {
                 6.
             } else {
                 4.
@@ -107,7 +107,7 @@ impl Ui<'_> {
         }
         let n = match t.family {
             Family::Win95 | Family::Xp => (11., 21.),
-            Family::Shadcn | Family::Mac => (16., 16.),
+            Family::Shadcn | Family::Mac | Family::Upstream => (16., 16.),
             _ => (18., 18.),
         };
         self.c

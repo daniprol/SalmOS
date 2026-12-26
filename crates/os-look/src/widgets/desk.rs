@@ -12,9 +12,11 @@ impl Theme {
     fn desk_font(&self) -> Font {
         match self.family {
             Family::Win95 | Family::Xp => self.body,
-            Family::Shadcn | Family::Breeze | Family::Xfce | Family::Material => {
-                self.small.size(12.)
-            }
+            Family::Upstream
+            | Family::Shadcn
+            | Family::Breeze
+            | Family::Xfce
+            | Family::Material => self.small.size(12.),
             _ => self.small,
         }
     }
@@ -23,7 +25,7 @@ impl Theme {
     fn desk_chosen(&self) -> Skin {
         match self.family {
             // The color of a chosen row can hardly be seen on the wallpaper there.
-            Family::Shadcn | Family::Pop => skin(self.text, WHITE).round(5.),
+            Family::Upstream | Family::Shadcn | Family::Pop => skin(self.text, WHITE).round(5.),
             _ => self.select.clone().flat(),
         }
     }
@@ -59,6 +61,10 @@ impl Ui<'_> {
         if matches!(t.family, Family::Pop | Family::Manga) {
             let radius = if t.family == Family::Pop { 5. } else { 0. };
             self.c.skin(around, &skin(WHITE, t.text).round(radius).line(1.5, t.text));
+        }
+        if t.family == Family::Upstream {
+            // The lines of the water would go through the letters.
+            self.c.skin(around, &skin(WHITE.a(72), t.text).round(7.));
         }
         if t.desk_shadow.3 > 0 {
             self.c.label_cut(label.shift(0., 1.), name, font, t.desk_shadow, 0.);

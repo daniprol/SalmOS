@@ -45,7 +45,7 @@ nav = [
     { "Drive SalmOS from a program" = "agents/programs.md" },
   ] },
   { "Themes" = [
-    { "The ten themes" = "themes/gallery.md" },
+    { "The eleven themes" = "themes/gallery.md" },
     { "Make your own" = "themes/make-your-own.md" },
   ] },
   { "Share a desktop" = "sharing.md" },

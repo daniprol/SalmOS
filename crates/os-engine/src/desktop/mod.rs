@@ -93,7 +93,7 @@ pub const DESKTOP_ID: &str = "desktop";
 
 const FIX_PROMPT: &str = to_translate("Fix the error of this window");
 
-const DEFAULT_THEME: &str = "shadcn";
+const DEFAULT_THEME: &str = "upstream";
 
 impl Runtime {
     /// Tells the OS which part of the screen is for windows, in logical pixels: all of it but the

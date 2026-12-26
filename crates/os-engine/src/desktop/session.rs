@@ -18,6 +18,9 @@ const CLOSING: &str = "closing";
 #[derive(Default, Serialize, Deserialize)]
 struct Session {
     theme: String,
+    /// The default theme of this version. Older ones didn't say it.
+    #[serde(default = "first_default")]
+    default_theme: String,
     /// How many changes are in effect. `None` before the first session.
     position: Option<usize>,
     /// The latest event, to find the recent ones without reading the whole bus.
@@ -32,11 +35,17 @@ struct Session {
     trials: Vec<String>,
 }
 
+/// The default theme before SalmOS had one of its own.
+fn first_default() -> String {
+    "shadcn".into()
+}
+
 impl Runtime {
     pub(crate) fn save_session(&mut self) -> Result<(), OsError> {
         let windows = self.windows.iter();
         let session = Session {
             theme: self.theme.clone(),
+            default_theme: DEFAULT_THEME.into(),
             position: Some(self.history.position()),
             last_seq: self.last_seq(),
             bar: self.bar.as_ref().map(|bar| bar.snapshot()),
@@ -55,7 +64,8 @@ impl Runtime {
             saved.and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
 
         let theme_exists = self.themes.iter().any(|(id, _)| *id == session.theme);
-        self.theme = if theme_exists { session.theme } else { DEFAULT_THEME.into() };
+        let keeps = theme_exists && !self.is_old_default(&session)?;
+        self.theme = if keeps { session.theme } else { DEFAULT_THEME.into() };
         self.history = History::load(self.store.as_ref(), session.position)?;
         let recent = session.last_seq.saturating_sub(RECENT_EVENTS as u64);
         self.events = self.store.events_since(recent)?.into();
@@ -74,6 +84,16 @@ impl Runtime {
             self.windows.add(window);
         }
         Ok(())
+    }
+
+    /// If the theme is there only because an earlier version started with it. Then the new default
+    /// takes its place, and a theme that somebody chose stays.
+    fn is_old_default(&self, session: &Session) -> Result<bool, OsError> {
+        if session.default_theme == DEFAULT_THEME || session.theme != session.default_theme {
+            return Ok(false);
+        }
+        let events = self.store.events_since(0)?;
+        Ok(!events.iter().any(|event| event.message.msg_type == "os.theme"))
     }
 
     /// Closes a window and remembers it, so that undo can open it again. A trial is just over.
@@ -212,5 +232,46 @@ impl Window {
             error: self.error.clone().filter(|_| !self.app.is_private()),
             state: AppState { model: self.app.keeps(), patches: self.app.snapshot().patches },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use os_core::EventStore;
+    use serde_json::json;
+
+    use super::SESSION;
+    use crate::runtime::test_app::{SharedStore, TestDesk};
+
+    /// The theme after an update from a version that had shadcn as its default, and didn't say so.
+    fn theme_after_update(chosen: Option<&str>) -> String {
+        let mut store = SharedStore::default();
+        let mut desk = TestDesk::with_store(Box::new(store.clone()));
+        if let Some(id) = chosen {
+            desk.person("desktop", "os.theme", json!({ "id": id }));
+        }
+        drop(desk);
+        let mut session = store.value(SESSION).unwrap().unwrap();
+        session["theme"] = json!(chosen.unwrap_or("shadcn"));
+        session.as_object_mut().unwrap().remove("default_theme");
+        store.set_value(SESSION, &session).unwrap();
+        TestDesk::with_store(Box::new(store)).os.theme().to_string()
+    }
+
+    #[test]
+    fn a_new_default_theme_replaces_only_the_old_default() {
+        assert_eq!(theme_after_update(None), "upstream");
+        assert_eq!(theme_after_update(Some("win95")), "win95");
+        assert_eq!(theme_after_update(Some("shadcn")), "shadcn", "somebody chose it");
+    }
+
+    #[test]
+    fn the_old_default_can_be_chosen_afterwards() {
+        let store = SharedStore::default();
+        let mut desk = TestDesk::with_store(Box::new(store.clone()));
+        assert_eq!(desk.os.theme(), "upstream");
+        desk.person("desktop", "os.theme", json!({ "id": "shadcn" }));
+        drop(desk);
+        assert_eq!(TestDesk::with_store(Box::new(store)).os.theme(), "shadcn");
     }
 }

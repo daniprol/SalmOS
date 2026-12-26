@@ -47,7 +47,7 @@ fn a_theme_is_seen_before_it_is_added_and_can_be_removed() {
     desk.click("drawer", "add");
     assert_eq!(desk.os.theme(), "ocean");
     desk.click("settings", "os.remove_theme:ocean");
-    assert_eq!(desk.os.theme(), "shadcn");
+    assert_eq!(desk.os.theme(), "upstream");
     assert!(desk.window("settings").find("theme:ocean").is_none());
     desk.click("settings", "theme:win95");
     assert!(desk.window("settings").find("os.remove_theme:win95").is_none(), "not an added one");

@@ -7,6 +7,11 @@ use crate::skin::*;
 use crate::theme::Wall;
 
 mod comic;
+mod fish;
+mod river;
+
+pub(crate) use fish::{Pose, salmon};
+pub(crate) use river::stone;
 
 /// The same "random" number for the same place, so that a wallpaper never changes.
 fn noise(n: u32) -> f32 {
@@ -35,6 +40,7 @@ pub fn wall(c: &mut Canvas, kind: Wall) {
     let (w, h) = (c.w, c.h);
     let all = rect(0., 0., w, h);
     match kind {
+        Wall::River => river::river(c, w, h),
         Wall::Plain => c.rect(all, hex(0x008080)),
         Wall::Black => c.rect(all, BLACK),
         Wall::Meadow => meadow(c, w, h),

@@ -62,7 +62,7 @@ button of the toolbar shows every event.
 
 ## 5. Change the look
 
-Open **Settings**. It shows a small picture of each of the ten themes. Click on one, and the whole desktop
+Open **Settings**. It shows a small picture of each of the eleven themes. Click on one, and the whole desktop
 changes at once.
 
 The same page has the **Language**: English, Spanish, French, Italian, German, Portuguese or Galician. SalmOS starts in
