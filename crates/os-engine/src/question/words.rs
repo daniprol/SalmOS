@@ -3,7 +3,8 @@
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, Command, PageAction, Shortcuts, Source, UiNode, fill, to_translate, tr, tr_with,
+    Actor, ChatAction, Command, PageAction, Shortcuts, Source, UiNode, fill, to_translate, tr,
+    tr_with,
 };
 
 use super::{Question, capitalized};
@@ -64,10 +65,15 @@ impl Question {
         UiNode::Permission { id, actor, run, action, because, detail, lasting, trust, diff }
     }
 
-    /// Whether it changes or sends something at an outside service.
+    /// Whether it changes or sends something at an outside service, or says something to others.
     fn is_for_good(&self, links: &Links) -> bool {
-        matches!(&self.request.command, Command::UseService { tool, .. }
-            if links.words(tool).is_some_and(|(_, only_reads)| !only_reads))
+        match &self.request.command {
+            Command::UseService { tool, .. } => {
+                links.words(tool).is_some_and(|(_, only_reads)| !only_reads)
+            }
+            Command::Chat { action } => matches!(action, ChatAction::Say { .. }),
+            _ => false,
+        }
     }
 
     /// Only an agent has a conversation to trust something in, and the person has to see all of it.
@@ -185,6 +191,7 @@ impl Question {
                 (tr("read something on the web").into(), address.clone())
             }
             Command::UseService { .. } => self.tool_in_words(links),
+            Command::Chat { action } => chat_question(action),
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
@@ -223,6 +230,26 @@ impl Question {
                 _ => (tr("go to another moment in the history").into(), String::new()),
             },
             other => (command_name(other), String::new()),
+        }
+    }
+}
+
+/// The whole text that others would read, as they would read it.
+fn chat_question(action: &ChatAction) -> (String, String) {
+    match action {
+        ChatAction::Say { network, to, words, .. } => (
+            tr_with("write to {to} on {network}", &[("to", &to), ("network", &network)]),
+            words.clone(),
+        ),
+        ChatAction::Connect { network } => (
+            tr_with("connect to {network}", &[("network", &network.name)]),
+            format!("{}:{}", network.host, network.port),
+        ),
+        ChatAction::Leave { network, .. } => {
+            (tr_with("disconnect from {network}", &[("network", &network)]), String::new())
+        }
+        ChatAction::Do { network, line } => {
+            (tr_with("send a command to {network}", &[("network", &network)]), line.clone())
         }
     }
 }

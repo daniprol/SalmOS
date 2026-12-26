@@ -46,6 +46,8 @@ pub enum Grab {
     Slider(WidgetKey),
     /// Selecting text in the focused input or terminal.
     Text(WidgetKey),
+    /// Selecting what was said in a conversation.
+    ChatLog(WidgetKey),
     /// The picture of a web page.
     Picture(WidgetKey),
     Menu {
@@ -150,6 +152,7 @@ impl Controller {
                 self.press_in_text(key, position, is_double, mods, scene);
             }
             Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
+            Hit::ChatLog { key, at } => self.press_in_chat_log(key, at, is_double, mods, scene),
             Hit::Picture { key, at } => return Some(self.press_on_picture(key, at, is_double)),
             Hit::Slider(key) => {
                 self.view.focus = Some(key.clone());
@@ -203,6 +206,12 @@ impl Controller {
             Some((Grab::Picture(key), _, true)) => {
                 return self.drag_on_picture(&key, scene).into_iter().collect();
             }
+            Some((Grab::ChatLog(key), _, true)) => {
+                let part = super::chat_log::part_of(scene, &key);
+                if let (Some(part), Some(selected)) = (part, &mut self.view.selected) {
+                    selected.to = part.position_at(x, y);
+                }
+            }
             Some((Grab::Text(key), _, true)) => {
                 let placed = find::placed(scene.layout, &key);
                 match placed.map(|placed| &placed.parts) {
@@ -239,6 +248,7 @@ impl Controller {
                 self.let_slider_go(&key, scene)
             }
             Grab::Picture(key) => self.release_picture(&key, scene),
+            Grab::ChatLog(key) if !press.moved => self.click_in_chat_log(&key, scene),
             Grab::Menu { just_opened } => {
                 // A popup can open right under the mouse. That is not a choice yet.
                 if just_opened && !press.moved {
@@ -275,6 +285,7 @@ impl Controller {
         let target = match hit {
             Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
             Some(Hit::Terminal { key, .. }) => Some(Hit::Terminal { key: key.clone(), at: 0 }),
+            Some(Hit::ChatLog { key, .. }) => Some(Hit::ChatLog { key: key.clone(), at: 0 }),
             Some(Hit::Picture { key, .. }) => Some(Hit::Picture { key: key.clone(), at: (0, 0) }),
             other => other.clone(),
         };

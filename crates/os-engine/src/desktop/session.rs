@@ -134,6 +134,7 @@ impl Runtime {
         }
         self.windows.close(id)?;
         self.close_page(id);
+        self.close_chats(id);
         self.stop_programs(id);
         self.refused.remove(id);
         self.questions.retain(|question| {
@@ -148,7 +149,9 @@ impl Runtime {
         let mut window = self.restore_window(saved);
         // Meanwhile a newer window may keep what the app remembers.
         window.memory = window.memory.filter(|app| self.window_with_memory(app).is_none());
+        let id = window.id.clone();
         self.windows.add(window);
+        self.announce_opened_window(&id);
         // The desktop may be smaller than it was then.
         self.windows.set_area(self.windows.area());
         for timer in timers {

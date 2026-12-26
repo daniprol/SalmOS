@@ -75,7 +75,8 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Scroll { .. }
         | UiNode::SplitPane { .. }
         | UiNode::BitmapBox { fit: PictureFit::Page, .. }
-        | UiNode::Terminal { .. } => true,
+        | UiNode::Terminal { .. }
+        | UiNode::ChatLog { .. } => true,
         UiNode::Input { rows, .. } => *rows > 1,
         UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
@@ -224,7 +225,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let inside = group_inside(Rect::new(0, 0, width, ANY_H), label, theme);
             full_width(ANY_H - inside.h + stacked(children, inside.w))
         }
-        UiNode::Scroll { .. } => full_width(SCROLL_H),
+        UiNode::Scroll { .. } | UiNode::ChatLog { .. } => full_width(SCROLL_H),
         UiNode::Icon { label, .. } if label.is_empty() => Size { w: LOGO, h: LOGO },
         UiNode::Icon { label, .. } => {
             let w = widest(theme.body, std::slice::from_ref(label)) + 12;

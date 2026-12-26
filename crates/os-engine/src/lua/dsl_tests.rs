@@ -122,6 +122,20 @@ fn every_widget_can_be_built() {
         json!({ "type": "list", "id": "l", "items": ["a", "b"], "selected_index": 0 }),
     );
     assert_widget(
+        "List { id = 'l', items = { 'a', 'b' }, notes = { '', 3 } }",
+        json!({ "type": "list", "id": "l", "items": ["a", "b"], "notes": ["", "3"] }),
+    );
+    assert_widget(
+        "ChatLog('log', { { who = 'ana', text = 'hi', tone = 2 }, { text = 'today', kind = 'divider' } })",
+        json!({ "type": "chat_log", "id": "log", "lines": [
+            { "who": "ana", "text": "hi", "tone": 2 }, { "text": "today", "kind": "divider" }
+        ] }),
+    );
+    assert_widget(
+        "Input { id = 'say', keys = true }",
+        json!({ "type": "input", "id": "say", "value": "", "keys": true }),
+    );
+    assert_widget(
         "Table { id = 't', headers = { 'n' }, rows = { { 1 }, { 'x' } }, selected_index = 2 }",
         json!({ "type": "table", "id": "t", "headers": ["n"], "rows": [["1"], ["x"]], "selected_index": 1 }),
     );

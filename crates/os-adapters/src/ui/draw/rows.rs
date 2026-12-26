@@ -14,17 +14,14 @@ use crate::ui::layout::{Placed, RowsPart, Surface};
 use crate::ui::rect::Rect;
 
 impl Painter<'_> {
-    pub(super) fn list(
-        &mut self,
-        placed: &Placed,
-        part: &RowsPart,
-        items: &[String],
-        icons: &[IconName],
-        selected: Option<usize>,
-    ) {
+    pub(super) fn list(&mut self, placed: &Placed, part: &RowsPart) {
+        let UiNode::List { items, icons, notes, selected_index, .. } = &*placed.node else {
+            return;
+        };
         self.rows_ground(placed, part, items.len());
-        self.rows(placed, part, icons, selected, |index, _| {
-            items.get(index).map_or("", String::as_str)
+        self.rows(placed, part, icons, *selected_index, |row, column| {
+            let texts = if column == 0 { items } else { notes };
+            texts.get(row).map_or("", String::as_str)
         });
     }
 

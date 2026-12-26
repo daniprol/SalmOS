@@ -28,6 +28,8 @@ impl Action {
             Interaction::Slide(value) => format!("Moving `{id}` to {value}"),
             Interaction::Pick(index) => format!("Choosing item {} of `{id}`", index + 1),
             Interaction::Open(index) => format!("Double-clicking item {} of `{id}`", index + 1),
+            Interaction::Who(name) => format!("Clicking on {name} in `{id}`"),
+            Interaction::Link(address) => format!("Clicking on {address} in `{id}`"),
         }
     }
 }
@@ -192,6 +194,7 @@ fn texts(node: &UiNode) -> Vec<String> {
             let last = [prompt.clone(), value.clone()];
             lines.iter().map(|line| line.text.clone()).chain(last).collect()
         }
+        UiNode::ChatLog { lines, .. } => lines.iter().map(|line| line.text.clone()).collect(),
         _ => Vec::new(),
     };
     texts.retain(|text| !text.is_empty());

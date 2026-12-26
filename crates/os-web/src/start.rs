@@ -23,7 +23,8 @@ const APPS: [(&str, &str); 4] = [
     ("todo.lua", include_str!("../../../apps/todo.lua")),
 ];
 /// They need other programs, a network, or an agent that can do more than repeat itself.
-const LEFT_OUT: [&str; 6] = ["terminal", "browser", "viewer", "schedule", "activity", "usage"];
+const LEFT_OUT: [&str; 7] =
+    ["terminal", "browser", "viewer", "chat", "schedule", "activity", "usage"];
 
 /// The space between a window and the right side of the screen.
 const EDGE: i32 = 24;
@@ -60,6 +61,7 @@ pub fn start(
         pictures: None,
         secrets: None,
         services: None,
+        chat: None,
         fits: Some(fit_check()),
         gauge: None,
         theme_shelf: None,

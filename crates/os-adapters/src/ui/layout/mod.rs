@@ -8,6 +8,7 @@
 //! - [`grid`]: cells of equal size.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
+//! - [`chat_log`]: what people say to each other.
 //! - [`preview`]: the picture and the name of a theme.
 //! - [`tooltip`]: what a button does, next to it.
 //! - [`taskbar`], [`agent_box`], [`talk`], [`card`], [`permission`], [`switcher`],
@@ -17,6 +18,7 @@
 
 mod agent_box;
 mod card;
+pub mod chat_log;
 mod content;
 pub mod diff;
 mod fit;
@@ -50,6 +52,7 @@ use os_core::UiNode;
 
 pub use agent_box::{BoxPart, TalkPart};
 pub use card::CARD_DETAIL;
+pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
 pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
@@ -139,6 +142,7 @@ pub enum Parts {
     Options(Vec<Rect>),
     TextArea(TextArea),
     Terminal(TerminalPart),
+    ChatLog(ChatPart),
     Slider(SliderPart),
     Diff(DiffPart),
     /// The dividing line of a `SplitPane`.
@@ -180,6 +184,7 @@ impl Placed<'_> {
             Parts::Rows(rows) => rows.scroll.as_ref(),
             Parts::TextArea(text) => text.scroll.as_ref(),
             Parts::Terminal(part) => part.scroll.as_ref(),
+            Parts::ChatLog(part) => part.scroll.as_ref(),
             Parts::AgentBox(part) => part.scroll.as_ref(),
             _ => None,
         }

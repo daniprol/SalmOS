@@ -63,7 +63,7 @@ const fn action(id: &'static str, name: &'static str, group: Group, keys: &'stat
     Action { id, name, group, keys }
 }
 
-pub const ACTIONS: [Action; 20] = {
+pub const ACTIONS: [Action; 21] = {
     use Group::{Agent, Apps, Editing, Windows};
     [
         action("switch", to_translate("Switch windows"), Windows, "alt+tab ctrl+tab f6"),
@@ -90,6 +90,7 @@ pub const ACTIONS: [Action; 20] = {
         action("menu", to_translate("Open the SalmOS menu"), Apps, "f10"),
         action("open:drawer", to_translate("Open App drawer"), Apps, "ctrl+shift+a"),
         action("open:files", to_translate("Open Files"), Apps, "ctrl+shift+f"),
+        action("open:chat", to_translate("Open SalmIRC"), Apps, "ctrl+shift+i"),
         action("open:terminal", to_translate("Open Terminal"), Apps, "ctrl+shift+t"),
         action("open:history", to_translate("Open History"), Apps, "ctrl+shift+h"),
         action("open:settings", to_translate("Open Settings"), Apps, "ctrl+,"),

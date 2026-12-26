@@ -5,6 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::chat::ChatAction;
 use crate::page::PageAction;
 use crate::terminal::ShellMode;
 
@@ -211,6 +212,11 @@ pub enum Command {
         #[serde(default)]
         arguments: Value,
     },
+    /// Connects to a chat network, or says something there. Lua has no word for it: only SalmIRC uses it.
+    ///
+    /// `=> chat_said { network, to, kind, lines, by_agent }` for [`ChatAction::Say`], and nothing for the
+    /// others. What happens in a network comes as `news`, see [`crate::ChatNews`].
+    Chat { action: ChatAction },
     /// Sends a message to this window later. Survives a restart.
     Schedule {
         delay_ms: u64,
@@ -224,9 +230,9 @@ pub enum Command {
 
 impl Command {
     /// Whether it has words that must not be stored with the events, such as a letter that an agent
-    /// wrote for the person.
+    /// wrote for the person, or something said in a chat.
     pub fn is_private(&self) -> bool {
-        matches!(self, Command::UseService { .. })
+        matches!(self, Command::UseService { .. } | Command::Chat { .. })
     }
 }
 

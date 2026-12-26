@@ -117,6 +117,9 @@ person, agent, remote viewer, timer
 - **A private app keeps its words to itself.** Messages to an app with `App::is_private` are on the event
   bus without what they said, no model suggests anything about them, and the next start gets only what
   `App::keeps` has. News from outside, such as a new mail, comes as `news` (`JobResult::News`) and is not stored.
+- **The agent is a guest in a chat.** SalmIRC (`apps/chat`) shows an agent only the conversations that the person
+  switched on, and `permissions/chat.rs` asks before each message, in every mode. `effects/chat.rs` marks the words of
+  an agent as such. What strangers write is only ever the text of a widget.
 - **Only the person ends the undone future.** After an undo, timers and agents change nothing that
   would be in the history, until the person goes forward again or does something new.
 - **Nothing keeps the person out.** An app that can't start gets a stand-in that keeps its data, and

@@ -16,7 +16,7 @@ pub enum Change {
 
 impl Theme {
     /// The color of the paper behind texts.
-    fn paper(&self) -> Rgba {
+    pub(super) fn paper(&self) -> Rgba {
         let color = |fill: &Fill| match fill {
             Fill::Solid(color) if color.3 > 200 => Some(*color),
             Fill::Dots { paper, .. } | Fill::Lines { paper, .. } => Some(*paper),

@@ -383,6 +383,7 @@ impl Runtime {
         if wants_files_changed {
             self.enqueue(files_changed(&id), Origin::PartOf(None));
         }
+        self.announce_opened_window(&id);
         id
     }
 }

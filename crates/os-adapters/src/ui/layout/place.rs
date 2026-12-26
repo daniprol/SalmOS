@@ -100,6 +100,7 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.place_scroll(node, children, rect, inside, offset);
             }
             UiNode::Terminal { .. } => self.place_terminal(node, rect, inside),
+            UiNode::ChatLog { .. } => self.place_chat_log(node, rect, inside),
             UiNode::Preview { .. } => {
                 // A cell of a grid can be wider than the picture.
                 let shown_w = w.min(natural_size(node, w, theme).w);

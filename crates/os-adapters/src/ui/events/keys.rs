@@ -51,6 +51,9 @@ impl Controller {
         if let Some(messages) = self.terminal_key(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.conversation_key(key, mods, scene) {
+            return messages;
+        }
         if self.move_in_choice(key, scene) {
             return Vec::new();
         }
