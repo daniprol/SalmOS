@@ -83,6 +83,18 @@ impl Tab {
         Ok((text(&frame["loaderId"]), text(url)))
     }
 
+    /// The whole address of the page, for another browser. Only of a website, because every other
+    /// address could start a program.
+    pub fn address(&mut self) -> Result<String, OsError> {
+        let history = self.pipe.call("Page.getNavigationHistory", json!({}), ANSWER)?;
+        let index = history["currentIndex"].as_u64().unwrap_or(0) as usize;
+        let address = text(&history["entries"][index]["url"]);
+        match is_web(&address) {
+            true => Ok(address),
+            false => Err(OsError::Web(tr("Only http and https addresses can be opened").into())),
+        }
+    }
+
     /// Why there is no page at this address, when Chromium shows its own page about that.
     pub fn problem(&mut self) -> Result<Option<String>, OsError> {
         let frames = self.pipe.call("Page.getFrameTree", json!({}), ANSWER)?;

@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::chromium::{Chromium, NewPage, START};
 use super::pipe::{CallError, Pipe};
 use super::visit::FIRST_BYTE;
+use crate::services::open_browser;
 
 /// How long Chromium may take for something that needs no network.
 pub const ANSWER: Duration = Duration::from_secs(10);
@@ -190,6 +191,10 @@ impl Tab {
             PageAction::UseTool { visit, name, input, .. } => {
                 self.check_visit(visit)?;
                 self.use_tool(name, input)?;
+            }
+            PageAction::OpenOutside => {
+                open_browser(&self.address()?)?;
+                return Ok(Browsed::Nothing);
             }
             PageAction::Close => return Ok(Browsed::Nothing),
         }

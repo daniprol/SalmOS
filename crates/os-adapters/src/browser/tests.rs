@@ -164,6 +164,19 @@ fn an_address_without_a_page_says_why() {
 }
 
 #[test]
+fn only_a_website_opens_in_another_browser() {
+    let (mut tab, _) = tab(site);
+    assert_eq!(tab.address().unwrap(), "https://a.org/");
+    let mut tab = self::tab(|method, params| match method {
+        "Page.getNavigationHistory" => {
+            result(json!({ "currentIndex": 0, "entries": [{ "url": "file:///etc/passwd" }] }))
+        }
+        _ => site(method, params),
+    });
+    assert!(problem(tab.0.act(&PageAction::OpenOutside)).contains("Only http"));
+}
+
+#[test]
 fn an_answer_without_a_page_leaves_the_old_one() {
     let (mut tab, _) = tab(|method, params| match method {
         "Page.navigate" => result(json!({ "errorText": "net::ERR_ABORTED" })),

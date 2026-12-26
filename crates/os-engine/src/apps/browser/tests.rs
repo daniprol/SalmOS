@@ -398,6 +398,17 @@ fn a_computer_without_a_browser_gets_the_command_for_one() {
 }
 
 #[test]
+fn only_the_person_opens_a_page_in_their_own_browser() {
+    let mut desk = desk();
+    desk.act("outside", Interaction::Click);
+    assert_eq!(desk.actions(), [PageAction::OpenOutside]);
+    for actor in [ann(), Actor::Agent("agent".into())] {
+        desk.send(actor, "outside", json!({}));
+        assert_eq!((desk.actions(), desk.question()), (vec![], None));
+    }
+}
+
+#[test]
 fn the_picture_of_a_page_is_not_in_the_history() {
     let mut desk = desk();
     desk.act("view", Interaction::Click);

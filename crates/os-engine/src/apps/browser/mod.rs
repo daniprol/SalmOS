@@ -27,9 +27,9 @@ use address::from_text;
 
 /// The messages that somebody can send. The ones about the page have the number of a thing on it
 /// after a colon, as in `link:12`.
-const MESSAGES: [&str; 18] = [
-    "address", "go", "back", "forward", "reload", "view", "section", "link", "row", "menu",
-    "field", "check", "choice", "press", "apply", "input", "tool", "install",
+const MESSAGES: [&str; 19] = [
+    "address", "go", "back", "forward", "reload", "view", "outside", "section", "link", "row",
+    "menu", "field", "check", "choice", "press", "apply", "input", "tool", "install",
 ];
 
 #[derive(Default)]
@@ -199,6 +199,11 @@ impl Model {
                     // The person may have changed the page in the picture.
                     (true, _) => self.browse(PageAction::Turn { section }),
                 };
+            }
+            // The page here stays as it is.
+            "outside" if self.page.is_some() => {
+                let action = PageAction::OpenOutside;
+                return vec![Command::Browse { action, ask_first: false }];
             }
             "install" => return self.install(),
             "apply" => return self.fill(None, None),

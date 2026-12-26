@@ -102,6 +102,12 @@ impl Model {
                 UiNode::icon_button("forward", IconName::Forward, tr("Forward"), can_go_forward),
                 reload,
                 address,
+                UiNode::icon_button(
+                    "outside",
+                    IconName::Export,
+                    tr("Open in your own browser"),
+                    page.is_some(),
+                ),
                 look,
             ],
         }

@@ -32,6 +32,7 @@ app is agent code, so the second part applies.
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, look at a page | Runs | Runs |
 | Open an address or a link to an app, send a form, press a button of a page or a link that only runs a script | Runs | Asks |
+| Open a page in your own browser, where your logins are | Runs | Never |
 | Delete a file or folder | Asks | Asks |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |

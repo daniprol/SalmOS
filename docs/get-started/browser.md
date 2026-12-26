@@ -22,6 +22,7 @@ half the memory. SalmOS takes the one from Debian before all others, because you
 | Open an address | `a.org` is enough. SalmOS adds `https://`, or `http://` for this computer |
 | Search | Write words instead of an address. They go to DuckDuckGo |
 | Follow a link | Click on it |
+| Open the page in your own browser, with your logins | Press the button to the right of the address. Only you can do this, no agent |
 | See the page as widgets, in your theme | Press the last button of the toolbar |
 
 ## What the page gets, and nobody else

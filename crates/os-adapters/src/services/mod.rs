@@ -16,7 +16,8 @@ use std::sync::Arc;
 use os_core::{OsError, Services};
 
 use crate::secrets::Keys;
-use sign_in::{open_browser, sign_in};
+pub(crate) use sign_in::open_browser;
+use sign_in::sign_in;
 use tokens::Tokens;
 
 /// The longest text of a server that a person has to read.
