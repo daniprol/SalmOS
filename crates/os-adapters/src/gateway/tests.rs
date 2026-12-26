@@ -4,7 +4,7 @@ use super::*;
 
 mod provider_json;
 mod round_trip;
-mod server;
+pub(crate) mod server;
 mod stream;
 mod streaming;
 
@@ -37,6 +37,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         copied: None,
         state: json!({ "text": "hi" }),
         ui_tree: json!({}),
+        services: Vec::new(),
         messages: vec!["type".into()],
         earlier: Vec::new(),
         history,

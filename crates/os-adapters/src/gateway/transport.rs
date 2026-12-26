@@ -6,13 +6,13 @@ use std::thread;
 use std::time::Duration;
 
 use serde_json::Value;
-use ureq::http::{Response, Uri};
-use ureq::tls::{RootCerts, TlsConfig};
+use ureq::http::Response;
 use ureq::{Agent, Body, RequestBuilder};
 
 use super::failure::{Failure, cut_off, error_message, no_answer, presentable};
 use super::stream::{self, Listener};
 use super::{GatewayConfig, Provider};
+use crate::http::client;
 
 const MAX_RETRIES: u32 = 3;
 
@@ -39,18 +39,8 @@ pub(super) struct Transport {
 
 impl Transport {
     pub fn new(config: &GatewayConfig) -> Self {
-        // The certificates of the computer, because a company can have its own.
-        let certificates = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
-        let mut settings = Agent::config_builder()
-            .tls_config(certificates)
-            .http_status_as_error(false)
-            // A redirect could send the key to somebody else.
-            .max_redirects(0);
-        if is_this_computer(&config.base_url) {
-            settings = settings.proxy(None);
-        }
         Transport {
-            http: settings.build().new_agent(),
+            http: client(&config.base_url),
             provider: config.provider,
             base_url: config.base_url.clone(),
             first_pause: FIRST_PAUSE,
@@ -193,25 +183,4 @@ fn read(response: Result<Response<Body>, ureq::Error>, url: &str) -> Result<Valu
         refuses_stream: false,
         retry_after: None,
     })
-}
-
-/// A model on this computer is not reachable through the proxy of the company.
-pub(super) fn is_this_computer(base_url: &str) -> bool {
-    let uri = base_url.parse::<Uri>().unwrap_or_default();
-    matches!(uri.host(), Some("localhost" | "127.0.0.1" | "[::1]"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_models_on_this_computer_skip_the_proxy() {
-        for url in ["http://localhost:11434/v1", "http://127.0.0.1:1234", "http://[::1]:80"] {
-            assert!(is_this_computer(url), "{url}");
-        }
-        for url in ["https://api.anthropic.com", "http://localhost.evil.com", "not a url"] {
-            assert!(!is_this_computer(url), "{url}");
-        }
-    }
 }

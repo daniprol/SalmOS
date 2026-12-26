@@ -9,6 +9,7 @@ use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
+use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
 use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
@@ -44,6 +45,12 @@ pub trait App {
 
     /// The most this app may do. Lua patches can't add to it.
     fn capabilities(&self) -> Vec<Capability> {
+        Vec::new()
+    }
+
+    /// The tools of outside services that it may use, such as `github.list_issues`, one by one. Lua
+    /// patches can't add to them.
+    fn services(&self) -> Vec<String> {
         Vec::new()
     }
 
@@ -113,6 +120,9 @@ pub struct SystemInfo {
     pub agent_setup: Option<AgentSetup>,
     /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
     pub secrets: Vec<String>,
+    /// The outside services that the person can connect.
+    #[serde(default)]
+    pub services: Vec<ServiceInfo>,
     /// What the agent does at a certain time, in the order in which it was made.
     pub schedule: Vec<ScheduledTask>,
     /// What runs now.
@@ -151,6 +161,9 @@ pub struct SavedApp {
     pub info: AppInfo,
     pub tags: Vec<String>,
     pub capabilities: Vec<Capability>,
+    /// The tools of outside services that it may use.
+    #[serde(default)]
+    pub services: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

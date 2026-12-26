@@ -26,6 +26,7 @@ mod pause;
 mod review;
 mod scheduled;
 mod seen;
+mod services;
 mod suggestions;
 mod together;
 mod undo;

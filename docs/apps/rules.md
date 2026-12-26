@@ -17,6 +17,7 @@ app = {
 | `title` | The name on the desktop. The default is the name of the file |
 | `icon` | One of the [icons](widgets.md#content). The default is `file` |
 | `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
+| `services` | The tools of [connected services](commands.md#services) that it uses, such as `github.list_issues` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
 | `remember` | The fields of the model that a [new window starts with](#what-an-app-remembers) |
 

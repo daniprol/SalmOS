@@ -116,6 +116,11 @@ impl App for TestApp {
         self.capabilities.clone()
     }
 
+    fn services(&self) -> Vec<String> {
+        let tools = ["github.list_issues", "github.add_issue_comment", "github.get_me"];
+        if self.id == "one" { tools.map(String::from).to_vec() } else { Vec::new() }
+    }
+
     fn observe(&mut self, system: &SystemInfo) {
         self.system = system.clone();
     }
@@ -158,7 +163,7 @@ pub const ALL: [Capability; 6] = [
 ];
 
 impl TestDesk {
-    /// Has the apps `one` and `two` with all capabilities, `weak` with none, a `dialog`, and a
+    /// Has the apps `one` and `two` with all capabilities, `one` also with three tools of GitHub, `weak` with none, a `dialog`, and a
     /// taskbar.
     pub fn new() -> Self {
         Self::with_store(Box::new(InMemoryEventStore::default()))
@@ -223,6 +228,7 @@ impl TestDesk {
             browser: None,
             pictures: None,
             secrets: None,
+            services: None,
             gauge: None,
             agents: None,
         })

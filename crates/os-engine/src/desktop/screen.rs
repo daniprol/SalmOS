@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::{BAR_ID, Window, was_patched};
 use crate::apps::AGENTS_ID;
 use crate::builds::trial::check_trial_view;
-use crate::permissions::{Attempt, Reach, Verdict, check};
+use crate::permissions::{Access, Attempt, Reach, Verdict, check};
 use crate::runtime::Runtime;
 
 /// One or two lines in a window of the usual size.
@@ -95,6 +95,7 @@ impl Runtime {
             schedule: self.schedule.tasks.clone(),
             work: self.work(),
             runs: self.runs_in_detail(),
+            services: self.service_infos(),
             readings: self.readings.iter().copied().collect(),
         }
     }
@@ -152,6 +153,7 @@ pub(crate) fn check_view(
             has_foreign: false,
             is_for_person: false,
             reach: Reach::default(),
+            access: Access::default(),
         });
         match verdict {
             Verdict::Allow => {}

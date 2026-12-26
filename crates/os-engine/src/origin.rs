@@ -52,7 +52,7 @@ impl Runtime {
             self.save_marks();
         }
         // The person agreed before this was in the window.
-        self.forget_grants_of_window(window_id);
+        self.forget_grants_of_window(window_id, sources);
     }
 
     pub(crate) fn mark_files<'a>(
@@ -109,6 +109,7 @@ impl Runtime {
             Command::ReadChanges { .. } if self.marks != Marks::default() => {
                 vec![Source::Window { id: window_id.clone(), title: self.title_of(window_id) }]
             }
+            // `mark_answer` does it, for an error too.
             _ => return,
         };
         self.mark_window(window_id, &sources);
@@ -151,7 +152,29 @@ impl Runtime {
         }
         let mut sources = self.foreign_of(request);
         sources.retain(|source| !self.harness.trusts(request.run(), source));
-        sources
+        match &request.command {
+            // The gate asks before every change at a service anyway.
+            Command::UseService { tool, .. } if self.is_from(tool, &sources) => Vec::new(),
+            _ => sources,
+        }
+    }
+
+    /// Who gives the agent work through an app, when it is not the person: a guest, or code that
+    /// an agent wrote.
+    pub(crate) fn asker(&self, request: &Request) -> Option<Source> {
+        if request.is_for_person() != Some(false) {
+            return None;
+        }
+        let began = request.step.as_ref().map(|step| &step.actor);
+        Some(match (&request.actor, began) {
+            (Actor::Remote(name), _) | (Actor::System, Some(Actor::Remote(name))) => {
+                Source::Guest { name: name.clone() }
+            }
+            _ => {
+                let id = request.window_id.clone();
+                Source::Window { title: self.title_of(&id), id }
+            }
+        })
     }
 
     /// A new window has an app from the drawer.

@@ -239,6 +239,7 @@ impl Projects {
                 build.title = about.title.clone();
                 build.icon = about.icon;
                 build.capabilities = about.capabilities.clone();
+                build.services = about.services.clone();
             }
         })?;
         if let (Some(project), Some(about)) = (self.find_mut(id), &report.about) {

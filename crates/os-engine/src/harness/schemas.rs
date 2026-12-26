@@ -80,6 +80,20 @@ pub fn tool_schemas() -> Value {
             &["window_id", "delay_ms", "msg_type"],
         ),
         tool(
+            "use_service",
+            "Uses one of the tools under SERVICES, such as those of GitHub or Gmail, with the account \
+             of the person. What changes something there waits until the person allows it.",
+            json!({
+                "name": text("Such as `github.list_issues`"),
+                "arguments": {
+                    "type": "object",
+                    "description": "The arguments that SERVICES names for it. `?` marks those that you \
+                                    can leave out",
+                },
+            }),
+            &["name"],
+        ),
+        tool(
             "plan",
             "Shows the person how you do a long job and how far you are. Each call replaces the plan. \
              Not for small requests.",
@@ -186,6 +200,7 @@ mod tests {
             json!({ "op": "edit", "path": "a.txt", "content": "", "old": "" }),
             json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
+            json!({ "name": "github.get_me", "arguments": {} }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
             json!({ "text": "Done." }),

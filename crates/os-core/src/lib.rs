@@ -17,8 +17,9 @@
 //! 14. [`activity`]: what the computer and the agent are busy with.
 //! 15. [`mode`]: how much the agent may do without a question.
 //! 16. [`run`]: what the agents work on, step by step.
-//! 17. [`build`]: an app that an agent is making.
-//! 18. [`ports`]: the traits that connect the engine to the outside world.
+//! 17. [`service`]: outside services such as GitHub, and their tools.
+//! 18. [`build`]: an app that an agent is making.
+//! 19. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -36,6 +37,7 @@ pub mod picture;
 pub mod ports;
 pub mod run;
 pub mod schedule;
+pub mod service;
 pub mod settings;
 pub mod shortcut;
 pub mod terminal;
@@ -60,6 +62,7 @@ pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
+pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
 pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, KeepSecret, Provider, Secrets, Settings,
 };

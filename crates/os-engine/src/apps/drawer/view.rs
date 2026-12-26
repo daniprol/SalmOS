@@ -5,8 +5,9 @@ use os_core::{ButtonKind, IconName, TextStyle, UiNode};
 use super::Drawer;
 use super::choosing::{Item, Shelf};
 use super::importing::{Candidate, Importing};
-use crate::apps::app_words::{abilities, shown_code};
+use crate::apps::app_words::abilities;
 use crate::apps::widgets::{button, column, dim, icon_list, input, page, row, scroll, split, text};
+use crate::question::visible;
 
 const NO_APPS: &str = "Ask the agent for an app. When you like it, save it here.";
 
@@ -60,7 +61,9 @@ impl Drawer {
     /// The selected app and what can be done with it.
     fn about(&self, item: &Item) -> UiNode {
         let (icon, line) = match item {
-            Item::App(app) => (app.info.icon, format!("It can {}", abilities(&app.capabilities))),
+            Item::App(app) => {
+                (app.info.icon, format!("It can {}", abilities(&app.capabilities, &app.services)))
+            }
             Item::Window(window) => (window.icon, "Gone when you close it".into()),
         };
         let icon = UiNode::Icon { id: "picture".into(), name: icon, label: String::new() };
@@ -156,13 +159,13 @@ impl Importing {
 impl Candidate {
     fn view(&self) -> UiNode {
         let (title, line) = match &self.about {
-            Ok((title, capabilities)) => {
-                let line = format!("It can {}", abilities(capabilities));
+            Ok((title, may)) => {
+                let line = format!("It can {}", abilities(&may.capabilities, &may.services));
                 (title.as_str(), text(line, TextStyle::Normal))
             }
             Err(problem) => ("This is no app", text(problem.clone(), TextStyle::Error)),
         };
-        let code = scroll("code", vec![text(shown_code(&self.code), TextStyle::Mono)]);
+        let code = scroll("code", vec![text(visible(&self.code), TextStyle::Mono)]);
         column(vec![text(title, TextStyle::Heading), line, code])
     }
 }

@@ -1,0 +1,171 @@
+//! Lets the person sign in at a service in their own web browser: OAuth 2 for installed programs, with
+//! PKCE. The service sends the browser back to an address on this computer, where SalmOS listens for a
+//! few minutes: <https://developers.google.com/identity/protocols/oauth2/native-app>.
+
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use aws_lc_rs::digest::{SHA256, digest};
+use aws_lc_rs::rand;
+use base64::Engine;
+use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use os_core::{OsError, Service, SignIn};
+use url::Url;
+
+use super::tokens::{ask, own_client};
+use crate::secrets::Keys;
+
+/// How long the person has to sign in.
+const PATIENCE: Duration = Duration::from_secs(5 * 60);
+const PAUSE: Duration = Duration::from_millis(50);
+/// A web browser sends its request at once.
+const READ_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_LINE: u64 = 8 * 1024;
+
+pub fn sign_in(
+    keys: &Keys,
+    service: &Service,
+    scopes: &[String],
+    open: &dyn Fn(&str) -> Result<(), OsError>,
+) -> Result<(), OsError> {
+    let SignIn::Browser(oauth) = &service.sign_in else {
+        return Err(OsError::Web(format!("{} needs a key", service.name)));
+    };
+    let own = own_client(keys, service, oauth)?;
+    let saved = || Ok::<_, OsError>((keys.read(&oauth.client)?, keys.read(&service.key_name())?));
+    let before = saved()?;
+    let failed = |error: std::io::Error| OsError::Web(format!("nobody can sign in here: {error}"));
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
+    let back = format!("http://{}", listener.local_addr().map_err(failed)?);
+    // `state` proves that an answer belongs to this sign-in, and `verifier` that the code is for us.
+    let (state, verifier) = (random()?, random()?);
+    let challenge = BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes()));
+    let scopes = scopes.join(" ");
+    let page = Url::parse_with_params(
+        &oauth.authorize,
+        [
+            ("client_id", own.id.as_str()),
+            ("redirect_uri", &back),
+            ("response_type", "code"),
+            ("scope", &scopes),
+            ("state", &state),
+            ("code_challenge", &challenge),
+            ("code_challenge_method", "S256"),
+            // Without these there is only a token for an hour.
+            ("access_type", "offline"),
+            ("prompt", "consent"),
+        ],
+    );
+    let page = page.map_err(|error| OsError::Web(format!("{}: {error}", service.name)))?;
+    open(page.as_str())?;
+    let code = wait_for_code(&listener, &state, Instant::now() + PATIENCE)?;
+    let fields = [
+        ("grant_type", "authorization_code"),
+        ("code", code.as_str()),
+        ("code_verifier", &verifier),
+        ("redirect_uri", &back),
+    ];
+    let answer = ask(service, oauth, &own, &fields)?;
+    let refresh = answer["refresh_token"].as_str();
+    let refresh = refresh.ok_or_else(|| {
+        OsError::Web(format!("{} gave no lasting access. Sign in again", service.name))
+    })?;
+    // Whoever signed out while the page was open wants to stay out.
+    if saved()? != before {
+        let text = "your sign-in or your client changed in the meantime. Sign in again";
+        return Err(OsError::Web(format!("{}: {text}", service.name)));
+    }
+    keys.keep(&service.key_name(), refresh)
+}
+
+/// 32 random bytes, in letters that need no quoting anywhere.
+fn random() -> Result<String, OsError> {
+    let mut bytes = [0; 32];
+    rand::fill(&mut bytes)
+        .map_err(|_| OsError::Web("this computer has no random numbers".into()))?;
+    Ok(BASE64_URL_SAFE_NO_PAD.encode(bytes))
+}
+
+/// Answers the web browser until it brings the code. Other programs on this computer can call too, and
+/// browsers ask for a picture of the page, so whoever doesn't know `state` counts for nothing.
+fn wait_for_code(
+    listener: &TcpListener,
+    state: &str,
+    deadline: Instant,
+) -> Result<String, OsError> {
+    let failed = |error: std::io::Error| OsError::Web(format!("the sign-in failed: {error}"));
+    listener.set_nonblocking(true).map_err(failed)?;
+    while Instant::now() < deadline {
+        match listener.accept() {
+            Ok((stream, _)) => match answer(stream, state) {
+                Some(Answer::Code(code)) => return Ok(code),
+                Some(Answer::Refused(why)) => {
+                    return Err(OsError::Web(format!("you were not signed in: {why}")));
+                }
+                None => {}
+            },
+            Err(error) if error.kind() == ErrorKind::WouldBlock => thread::sleep(PAUSE),
+            Err(error) => return Err(failed(error)),
+        }
+    }
+    Err(OsError::Web("nobody signed in for five minutes. Try it again".into()))
+}
+
+enum Answer {
+    Code(String),
+    Refused(String),
+}
+
+/// Reads one request, such as `GET /?state=a&code=b HTTP/1.1`, and says something to the person.
+fn answer(mut stream: TcpStream, state: &str) -> Option<Answer> {
+    stream.set_nonblocking(false).ok()?;
+    stream.set_read_timeout(Some(READ_TIMEOUT)).ok()?;
+    let mut line = String::new();
+    BufReader::new((&stream).take(MAX_LINE)).read_line(&mut line).ok()?;
+    let path = line.strip_prefix("GET ")?.split(' ').next()?;
+    let url = Url::parse("http://127.0.0.1").and_then(|base| base.join(path)).ok()?;
+    let field = |name: &str| {
+        let mut fields = url.query_pairs();
+        fields.find(|(known, _)| known == name).map(|(_, value)| value.into_owned())
+    };
+    let is_ours = field("state").as_deref() == Some(state);
+    let answer = match (field("code"), field("error")) {
+        (Some(code), _) if is_ours => Some(Answer::Code(code)),
+        (None, Some(why)) if is_ours => Some(Answer::Refused(why.chars().take(100).collect())),
+        _ => None,
+    };
+    let (status, text) = match &answer {
+        Some(Answer::Code(_)) => ("200 OK", "SalmOS has your answer. You can close this page."),
+        Some(Answer::Refused(_)) => ("200 OK", "SalmOS got no access. You can close this page."),
+        None => ("404 Not Found", "There is nothing here."),
+    };
+    let length = text.len();
+    let head = "content-type: text/plain\r\nconnection: close\r\ncontent-length:";
+    // The person may have closed the page already.
+    let _ = write!(stream, "HTTP/1.1 {status}\r\n{head} {length}\r\n\r\n{text}");
+    answer
+}
+
+/// Opens a page in the web browser that the person uses.
+pub fn open_browser(url: &str) -> Result<(), OsError> {
+    let (program, before): (_, &[&str]) = if cfg!(target_os = "macos") {
+        ("open", &[])
+    } else if cfg!(windows) {
+        ("rundll32", &["url.dll,FileProtocolHandler"])
+    } else {
+        ("xdg-open", &[])
+    };
+    let mut command = Command::new(program);
+    command.args(before).arg(url);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    let child = command.spawn();
+    let mut child = child.map_err(|error| {
+        OsError::Web(format!("the web browser could not be opened with `{program}`: {error}"))
+    })?;
+    // It can go on as long as the browser is open.
+    thread::spawn(move || child.wait());
+    Ok(())
+}

@@ -56,7 +56,7 @@ Each test gets a new window and the practice data. `app` does what a person can 
 - `app:send(id, payload)` uses a widget that is visible now, with the fields that `update` gets: `{ value = "text" }`, `{ value = "text", submit = true }` for Enter, `{ checked = true }`, `{ value = 40 }` for a slider, `{ index = 1 }` for a list, table, menu, select, radio or tabs. `app:send("remove:2")` presses the button `remove:2`. It also sends what is in `app.messages`.
 - `app.model` is a copy of the model. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off, and `app:reopen()` closes the window and opens a new one, where only the files and what the app remembers are left.
 - `app.error` is the error that the last `send` or `wait` showed. An error fails the test, unless the test reads `app.error`.
-- `app:answer_shell("date", "Friday")` and `app:answer_agent("Rome")` prepare answers for commands that don't really run here.
+- `app:answer_shell("date", "Friday")` and `app:answer_agent("Rome")` prepare answers for commands that don't really run here. `app:answer_service("github.list_issues", { issues = {} })` does the same for a tool of an outside service.
 - `assert(condition, "message")`, `equals(actual, expected)`, and `print(...)`, which you see in the result of `check_app`.
 
 Test what the person asked for, one test for each thing the app can do, and what happens with empty and wrong input, and that saved data is back after `app:reopen()`. When a test fails, find out whether the app or the test is wrong. Never remove a test only because it fails.
@@ -68,5 +68,7 @@ Test what the person asked for, one test for each thing the app can do, and what
 3. Repair the cause of a problem with a small `edit`. Write a file again only when most of it changes.
 4. When everything works, read the goal once more: what is missing, what would annoy somebody who uses this every day? Improve that.
 5. `reply` in two or three sentences for the person: what the app can do, and what it can't. Plain words, no file names.
+
+An app can use a tool of an outside service, such as GitHub, when the goal names the tool and says what is in its answer. List it, as in `services = { "github.list_issues" }`, and return `cmd.use_service("github.list_issues", { owner = "a", repo = "b" })`. The answer comes as the message `service_answered` with `msg.answer`. Without that in the goal, `reply` that you need it.
 
 If the app can't be made here at all, for example because it needs the web, say so with `reply` before you write code, with what would be possible instead.

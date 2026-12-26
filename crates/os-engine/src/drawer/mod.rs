@@ -18,6 +18,7 @@ use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
 use crate::runtime::Runtime;
 pub use memory::Memory;
+pub(crate) use shelf::May;
 pub use shelf::Shelf;
 use shelf::one_file;
 pub(crate) use shelf::{is_safe, read, slug, with_tags};
@@ -40,16 +41,16 @@ impl Runtime {
             )));
         };
         let source = read(&source).1;
-        let (patches, capabilities) = (window.app.snapshot().patches, window.app.capabilities());
-        let code = one_file(source, &patches, &capabilities);
+        let (patches, may) = (window.app.snapshot().patches, May::of(window.app.as_ref()));
+        let code = one_file(source, &patches, &may);
         let earlier = (0..=patches.len())
             .rev()
-            .map(|count| one_file(source, &patches[..count], &capabilities))
+            .map(|count| one_file(source, &patches[..count], &may))
             .find_map(|code| self.drawer.with_code(&code));
         let id = earlier.map_or_else(|| self.free_app_id(&app_id), String::from);
         let tags = self.drawer.text(&id).map(|text| read(text).0).unwrap_or_default();
         let (_, new) = self.check_app(&id, &code)?;
-        if new.iter().any(|capability| !capabilities.contains(capability)) {
+        if !new.is_in(&may) {
             return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
         }
         self.mark_kept(&message.window_id, &id);
@@ -141,7 +142,7 @@ impl Runtime {
     /// The app in the drawer that is exactly the one of the window, with everything that was changed.
     fn saved_as(&self, source: &str, window: &Window) -> Option<&str> {
         let patches = window.app.snapshot().patches;
-        self.drawer.with_code(&one_file(read(source).1, &patches, &window.app.capabilities()))
+        self.drawer.with_code(&one_file(read(source).1, &patches, &May::of(window.app.as_ref())))
     }
 
     /// The id and the title of the app that a message names.
@@ -154,14 +155,10 @@ impl Runtime {
 
     /// Starts the app once, so that only what works gets into the drawer. Returns its title and
     /// what it may do.
-    pub(crate) fn check_app(
-        &self,
-        id: &str,
-        code: &str,
-    ) -> Result<(String, Vec<Capability>), OsError> {
+    pub(crate) fn check_app(&self, id: &str, code: &str) -> Result<(String, May), OsError> {
         let app = (self.from_source)(id, code)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
-        Ok((app.title().into(), app.capabilities()))
+        Ok((app.title().into(), May::of(app.as_ref())))
     }
 
     /// An id that no app has, and that none had whose data are still there. The one of a build is

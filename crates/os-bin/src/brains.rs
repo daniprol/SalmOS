@@ -7,18 +7,21 @@ use std::sync::mpsc::Receiver;
 use os_adapters::brain_stdio::StdioBrain;
 use os_adapters::gateway::{Gateway, GatewayConfig, Provider, ReadKey};
 use os_adapters::secrets::Keys;
-use os_core::{AgentRequest, AgentSettings, Brain, OsError, Secrets};
+use os_adapters::services;
+use os_core::{AgentRequest, AgentSettings, Brain, OsError, Secrets, Services};
 use os_engine::harness::{DemoBrain, RecordingBrain, ReplayBrain, prompt};
 use os_engine::runtime::Agents;
 
 use crate::options::{BrainChoice, Options};
 
-/// What the runtime needs to know about agents. Either `brain` or the other two are empty.
+/// What the runtime needs to know about agents and services. Either `brain` or the others are empty: only
+/// the settings have a place where the person can connect something.
 #[derive(Default)]
 pub struct AgentParts {
     pub brain: Option<Box<dyn Brain>>,
     pub agents: Option<Agents>,
     pub secrets: Option<Secrets>,
+    pub services: Option<Services>,
 }
 
 /// `answers` are the lines from stdin that answer the stdio brain's questions.
@@ -69,6 +72,7 @@ fn from_settings(options: &Options) -> AgentParts {
         place: keys.place(),
         keep: Arc::new(move |name, key| safe.keep(name, key)),
     };
+    let services = services::connect(keys.clone());
     let agents = Agents {
         providers: Provider::ALL.map(describe).to_vec(),
         connect: Box::new(move |settings| {
@@ -76,7 +80,12 @@ fn from_settings(options: &Options) -> AgentParts {
             Some(Box::new(Gateway::new(config)))
         }),
     };
-    AgentParts { brain: None, agents: Some(agents), secrets: Some(secrets) }
+    AgentParts {
+        brain: None,
+        agents: Some(agents),
+        secrets: Some(secrets),
+        services: Some(services),
+    }
 }
 
 /// The variable that other programs use for a key of this provider too.

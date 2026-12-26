@@ -15,7 +15,8 @@
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
 //! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. `shortcuts.<action>` changes the keys of an action, `null` gives it the usual ones, and `shortcuts` with `{}` resets all. Only [`Actor::Human`] |
-//! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
+//! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent or for an outside service, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
+//! | `os.sign_in` | `service` or `arg` | Lets the person sign in at an outside service in their web browser, or tries its key again. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
@@ -275,6 +276,7 @@ impl Runtime {
                     input: Some(error),
                     with_copied: !is_guest,
                     by_person: message.actor == Actor::Human,
+                    foreign: asked_by(&message.actor, FIX_PROMPT),
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -292,6 +294,7 @@ impl Runtime {
                 None => self.undo_run(text(message, "arg")?, &by.actor)?,
             },
             "os.mode" => self.change_mode(message)?,
+            "os.sign_in" => self.sign_in(text(message, "service")?)?,
             "os.pause_agent" | "os.resume_agent" => {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {

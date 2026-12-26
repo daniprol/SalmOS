@@ -1,13 +1,14 @@
 //! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
 //! prepared answers instead of a shell and an agent.
 
-use os_core::{Actor, Capability, Command, Message, Mode, OsError};
+use os_core::{Actor, App, Capability, Command, Message, Mode, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
 use crate::effects::{Outcome, command_name, files_changed};
-use crate::permissions::{Attempt, Reach, Verdict, check};
+use crate::permissions::{Access, Attempt, Reach, Verdict, check};
 use crate::runtime::MAX_TIMERS;
+use crate::services::{ANSWERED, catalog};
 
 impl Running {
     /// `depth` is the number of messages that led to `cause`. Fails only when the view does.
@@ -61,6 +62,7 @@ impl Running {
             has_foreign: false,
             is_for_person: true,
             reach: Reach::default(),
+            access: self.access(command),
         });
         if let Verdict::Deny(reason) = verdict {
             let may_ask = self.capabilities.contains(&Capability::AskAgent);
@@ -122,7 +124,31 @@ impl Running {
                     ..Outcome::default()
                 })
             }
+            Command::UseService { tool, arguments } => {
+                let answer = self.service_answers.get(tool).ok_or_else(|| {
+                    OsError::Invalid(format!(
+                        "no services are here. A test prepares what `{tool}` answers, with \
+                         app:answer_service(tool, answer)"
+                    ))
+                })?;
+                Ok(Outcome {
+                    msg_type: ANSWERED,
+                    payload: json!({ "tool": tool, "arguments": arguments, "answer": answer }),
+                    ..Outcome::default()
+                })
+            }
             _ => self.room.run(&self.id, command, &self.capabilities),
+        }
+    }
+
+    /// Whether the person switched a tool on is not known here.
+    fn access(&self, command: &Command) -> Access {
+        let Command::UseService { tool, .. } = command else { return Access::default() };
+        let is_known = catalog().iter().any(|service| service.tool(tool).is_some());
+        match self.app.services().contains(tool) {
+            _ if !is_known => Access::Unknown,
+            true => Access::Reads,
+            false => Access::NotListed,
         }
     }
 

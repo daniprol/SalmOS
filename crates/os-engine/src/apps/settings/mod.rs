@@ -6,6 +6,7 @@
 mod about;
 mod agent;
 mod appearance;
+mod connections;
 mod privacy;
 mod shortcuts;
 
@@ -21,15 +22,17 @@ use crate::lua::LuaHooks;
 
 /// The page about the agent. The agent box opens it when no agent is connected.
 pub const AGENT: usize = 1;
-pub const SHORTCUTS: usize = 2;
-const PRIVACY: usize = 3;
+const CONNECTIONS: usize = 2;
+pub const SHORTCUTS: usize = 3;
+const PRIVACY: usize = 4;
 /// The pages that the taskbar opens for `Keyboard shortcuts` and `About SalmOS`.
-pub const ABOUT: usize = 4;
+pub const ABOUT: usize = 5;
 
 /// The names of the pages, with their pictures.
-const PAGES: [(IconName, &str); 5] = [
+const PAGES: [(IconName, &str); 6] = [
     (IconName::Palette, "Appearance"),
     (IconName::Agent, "Agent"),
+    (IconName::Globe, "Connections"),
     (IconName::Keyboard, "Shortcuts"),
     (IconName::Lock, "Privacy"),
     (IconName::Info, "About"),
@@ -48,6 +51,8 @@ struct Model {
     tab: usize,
     /// What the person is writing on the page about the agent.
     drafts: agent::Drafts,
+    /// The service that the page about connections shows.
+    service: usize,
     /// What the person is doing on the page about shortcuts.
     keys: shortcuts::Draft,
 }
@@ -78,6 +83,9 @@ impl App for Settings {
             "theme" => {
                 let id = msg.text("arg").or_else(|| msg.text("id"));
                 return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
+            }
+            _ if self.model.tab == CONNECTIONS => {
+                return connections::update(&mut self.model.service, &self.system, &msg);
             }
             _ if self.model.tab == SHORTCUTS => {
                 return shortcuts::update(&mut self.model.keys, &self.system, &msg);
@@ -117,6 +125,7 @@ impl Settings {
         let tab = self.model.tab.min(PAGES.len() - 1);
         let content = match tab {
             AGENT => agent::view(&self.model.drafts, &self.system),
+            CONNECTIONS => connections::view(self.model.service, &self.system),
             SHORTCUTS => shortcuts::view(&self.model.keys, &self.system),
             PRIVACY => privacy::view(&self.system),
             ABOUT => about::view(&self.system),

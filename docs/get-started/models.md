@@ -22,8 +22,9 @@ suggestions. You can choose both.
 | Has none, such as a server or a container | `~/.config/salmos/keys.json`, a file that only your account can read |
 
 The page says which one it is before you enter the key. SalmOS never shows the key again. It is not in the
-windows, the history or a recording, and neither the agent nor the apps can read it. But a shell command that
-you allow can read the file, as it can read all your files.
+windows, the history or a recording, and neither the agent nor the apps can read it. A shell command of
+an agent can't reach the file where SalmOS [confines it](../how-it-works/permissions.md#shell-commands). On other
+computers it can, if you allow the command.
 
 `--keys <FILE>` keeps the keys in a file of your choice, also when there is a keyring.
 

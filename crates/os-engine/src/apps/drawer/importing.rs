@@ -1,12 +1,13 @@
 //! An app from a file: the person chooses the file, sees the code and what it may do, and only then
 //! puts it in the drawer.
 
-use os_core::{Actor, Capability, Command, Message};
+use os_core::{Actor, Command, Message};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Model;
 use crate::apps::widgets::send;
+use crate::drawer::May;
 use crate::lua::load;
 
 const ENDING: &str = ".lua";
@@ -25,7 +26,7 @@ pub struct Candidate {
     pub code: String,
     /// The title of the app and what it may do, or why it is no app.
     #[serde(skip)]
-    pub about: Result<(String, Vec<Capability>), String>,
+    pub about: Result<(String, May), String>,
 }
 
 impl Model {
@@ -79,10 +80,10 @@ impl Model {
 }
 
 /// Starts the app in its sandbox, where it can do nothing but describe itself.
-fn look_at(code: &str) -> Result<(String, Vec<Capability>), String> {
+fn look_at(code: &str) -> Result<(String, May), String> {
     let app = load("app", code).map_err(|error| error.to_string())?;
     let app: &dyn os_core::App = &app;
-    Ok((app.title().into(), app.capabilities()))
+    Ok((app.title().into(), May::of(app)))
 }
 
 fn import_payload(path: &str, code: &str) -> Value {

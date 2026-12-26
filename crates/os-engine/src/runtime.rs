@@ -43,6 +43,7 @@ use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use crate::search::Search;
+use crate::services::Links;
 pub(crate) use bus::RECENT_EVENTS;
 use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
@@ -75,6 +76,7 @@ pub struct Runtime {
     pub(crate) browser: Option<Browser>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
+    pub(crate) links: Links,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 

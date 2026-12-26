@@ -75,6 +75,7 @@ impl Desk {
             pictures: None,
             browser: None,
             secrets: None,
+            services: None,
             gauge: None,
             agents: None,
         })
