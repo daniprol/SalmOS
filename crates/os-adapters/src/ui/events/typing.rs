@@ -126,7 +126,7 @@ impl Controller {
         let by_word = mods.ctrl || mods.alt;
         let selection = edit.selection();
         match key {
-            Key::Enter if field.kind == FieldKind::Editor => edit.insert("\n"),
+            Key::Enter if field.kind == FieldKind::Editor && !mods.ctrl => edit.insert("\n"),
             Key::Enter if field.kind == FieldKind::AgentBox && mods.shift => edit.insert("\n"),
             Key::Enter if field.kind == FieldKind::AgentBox => {
                 let picked = self.view.agent_box.picked.filter(|_| !mods.ctrl);

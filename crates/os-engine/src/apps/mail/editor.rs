@@ -126,12 +126,7 @@ impl Model {
         match msg.msg_type.as_str() {
             "to" | "cc" | "bcc" => return self.use_line(msg),
             "people" => return self.take_person(index),
-            "send" => {
-                // After a doubt it still leaves when the person wanted it to.
-                let doubt = self.writing().and_then(|writing| writing.doubt.as_ref());
-                let at_ms = doubt.map_or(0, |doubt| doubt.at_ms);
-                return self.send(at_ms);
-            }
+            "send" => return self.send_now(),
             "send_later" => return self.send_later(index.unwrap_or(usize::MAX)),
             "throw_away" => return self.throw_away(),
             "find_file" => return self.look_for_files(msg),
@@ -147,11 +142,20 @@ impl Model {
                 let Some(value) = msg.text("value") else { return Vec::new() };
                 let is_body = msg.msg_type == "body";
                 let draft = &mut writing.draft;
-                *(if is_body { &mut draft.body } else { &mut draft.subject }) = value.into();
+                let text = if is_body { &mut draft.body } else { &mut draft.subject };
+                // Ctrl+Enter
+                let sends = is_body && msg.payload["submit"] == true;
+                if sends && text == value {
+                    return self.send_now();
+                }
+                *text = value.into();
                 if !is_guest {
                     writing.is_read(TEXT);
                 }
                 (writing.doubt, writing.finding.people) = (None, Vec::new());
+                if sends {
+                    return self.send_now();
+                }
             }
             "from" => writing.draft.account = account.unwrap_or_default(),
             "with_original" => writing.draft.with_original = msg.payload["checked"] == true,
@@ -180,6 +184,13 @@ impl Model {
             _ => return Vec::new(),
         }
         writing.save()
+    }
+
+    /// After a doubt it still leaves when the person wanted it to.
+    fn send_now(&mut self) -> Vec<Command> {
+        let doubt = self.writing().and_then(|writing| writing.doubt.as_ref());
+        let at_ms = doubt.map_or(0, |doubt| doubt.at_ms);
+        self.send(at_ms)
     }
 }
 

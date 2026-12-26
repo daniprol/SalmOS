@@ -153,6 +153,18 @@ fn what_could_be_forgotten_is_asked_once() {
 }
 
 #[test]
+fn ctrl_enter_sends_and_asks_first_like_the_button() {
+    let mut post = post();
+    post.letter("The plan is attached");
+    for text in ["The plan is attached!", "The plan is attached!"] {
+        assert_eq!(sent(post.asked()), []);
+        post.act("body", Interaction::Submit(text.into()));
+    }
+    let sent = sent(post.asked());
+    assert_eq!(sent[0].0.body, "The plan is attached!");
+}
+
+#[test]
 fn send_anyway_remembers_the_time() {
     let mut post = post();
     post.click("write");

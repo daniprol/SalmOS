@@ -7,7 +7,7 @@ use super::model::{Model, Next, Notice, Offer, Page};
 use super::times::TOMORROW;
 
 /// For the page that explains them.
-pub const KEYS: [(&str, &str); 17] = [
+pub const KEYS: [(&str, &str); 18] = [
     ("J  K", to_translate("The next or the previous conversation")),
     ("Enter  O", to_translate("Open it")),
     ("Space  X", to_translate("Choose several")),
@@ -22,6 +22,7 @@ pub const KEYS: [(&str, &str); 17] = [
     ("R  A", to_translate("Reply, to one or to all")),
     ("F", to_translate("letter|Forward")),
     ("C", to_translate("Write a new letter")),
+    ("Ctrl+Enter", to_translate("Send the letter that you write")),
     ("/", to_translate("Search")),
     ("Q", to_translate("Close the letter")),
     ("?", to_translate("Show these keys")),

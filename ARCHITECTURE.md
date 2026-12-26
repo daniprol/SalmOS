@@ -138,9 +138,12 @@ person, agent, remote viewer, timer
   place with their keys. An answer is never the person's words, so whoever gets one has a mark (`origin.rs`).
 - **A missing letter comes from a font of the computer.** `os-look/src/text/installed.rs` looks for one when no
   built-in font has it, and never before. The script of the letter decides which files are read, not the text.
-- **Mail is here first.** `os-adapters/src/mail/` keeps the letters in `mail.db`, beside the database of the
+- **Mail is here first.** `os-adapters/src/mail/` keeps the letters in `salmos.mail.db`, beside the database of the
   desktop. A list or a change only touches that file. Threads bring it together with the servers, and what
   the person did goes there before anything new comes from there (`mail/sync/`).
+- **Only the person sends mail.** `permissions/mail.rs` refuses it to everybody else, in every mode. An agent has messages
+  of its own (`apps/mail/agent.rs`) and makes drafts, and the window shows every receiver that it wrote. What strangers
+  wrote is parsed in `os-adapters/src/mail/letters/`, drawn without network, and is only ever the text of a widget.
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 
 ## Where to start reading
