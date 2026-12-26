@@ -85,7 +85,7 @@ impl Room {
             }
             Command::RunShell { .. } => "run commands",
             Command::AskAgent { .. } => "ask the agent",
-            Command::Browse { .. } => "use the web",
+            Command::Browse { .. } | Command::ReadLink { .. } => "use the web",
             Command::UseService { .. } => "use outside services",
             Command::OpenPicture { .. } => "open pictures",
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {

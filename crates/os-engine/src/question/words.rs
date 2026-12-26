@@ -154,6 +154,7 @@ impl Question {
             Command::FindFiles { path, .. } => (format!("search in {path}"), PRIVATE.into()),
             Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
             Command::Browse { action, .. } => web_question(action),
+            Command::ReadLink { address } => ("read something on the web".into(), address.clone()),
             Command::UseService { .. } => self.tool_in_words(links),
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.close" => {

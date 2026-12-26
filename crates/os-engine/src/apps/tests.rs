@@ -26,8 +26,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use os_core::{
-    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, Message, OpenedPicture,
-    OsError, Picture, Reading, UiNode,
+    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, LinkText, Message,
+    OpenedPicture, OsError, Picture, Reading, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -92,6 +92,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         brain,
         ambient: false,
         browser: None,
+        link_reader: None,
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
         services: None,

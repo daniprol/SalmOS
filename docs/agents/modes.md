@@ -82,7 +82,7 @@ covers only that text, for a service only the answers so far, and for a script s
 | Web pages, and answers of [services](../get-started/connections.md) such as GitHub or Gmail | What you write |
 | What you pass on with `| ?`, and what you copied | The files in your folder |
 | The output of commands that may use the network, such as `curl` or `git pull`, or that SalmOS doesn't know, such as your own scripts | The output of well-known commands such as `ls`, `cargo test` or `git status` |
-| The words of a guest | Windows without such content |
+| The words of a guest, and an app that you [imported](../apps/drawer.md#get-an-app-from-somebody-else) | Windows without such content |
 
 It stays with the content. A file or a window that got a part of it counts too, with the name of the website where
 it began. So does the answer of an agent that has read it, and a scheduled task that it proposed. A window with

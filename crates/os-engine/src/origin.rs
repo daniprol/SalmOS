@@ -13,7 +13,7 @@ mod marks;
 use os_core::{Actor, Capability, Command, Message, OsError, Source};
 use serde_json::{Value, json};
 
-use crate::apps::{ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID};
+use crate::apps::{ACTIVITY_ID, AGENTS_ID, DRAWER_ID, HISTORY_ID, SCHEDULE_ID};
 use crate::effects::Request;
 use crate::history::Author;
 use crate::permissions::HINT_NAME;
@@ -83,6 +83,13 @@ impl Runtime {
             add_all(&mut sources, site.map(|site| Source::Page { site }).into_iter().collect());
         }
         let window = self.windows.get(window_id);
+        if window.is_some_and(|it| it.app_id == DRAWER_ID) {
+            // The names of shared apps, and the code of one that the person is looking at.
+            for app in self.drawer.apps() {
+                add_all(&mut sources, self.marks.of_app(&app.info.id));
+            }
+            add_all(&mut sources, carried(&app.state_json()["importing"]));
+        }
         if self.marks.reports && window.is_some_and(|it| REPORTS.contains(&it.app_id.as_str())) {
             sources.push(Source::Window { id: window_id.into(), title: app.title().into() });
         }
