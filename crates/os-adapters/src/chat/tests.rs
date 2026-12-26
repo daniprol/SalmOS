@@ -101,7 +101,10 @@ fn a_whole_visit() {
         assert_eq!(hear(&mut socket, "JOIN"), "JOIN #salmos");
         // A ping is answered, and a line can come in two pieces.
         socket.get_mut().write_all(b":s 332 dani #salmos :Wel").unwrap();
-        socket.get_mut().write_all(b"come\r\nPING :12 34\r\n:ana!a@h PRIVMSG #salmos :hi\r\n").unwrap();
+        socket
+            .get_mut()
+            .write_all(b"come\r\nPING :12 34\r\n:ana!a@h PRIVMSG #salmos :hi\r\n")
+            .unwrap();
         assert_eq!(hear(&mut socket, "PONG"), "PONG :12 34");
         hear(&mut socket, "QUIT")
     });

@@ -1,20 +1,44 @@
 //! Windows from edge to edge. The first `Row` is the toolbar, a `Text` at the end says how things
 //! are, and between them are lists and pages without a box around them.
 
-use os_core::{PictureFit, UiNode};
+use std::ops::Range;
+
+use os_core::{PictureFit, TextStyle, UiNode};
+use os_look::Theme;
 
 use super::fit::{fitted, row_sizes};
 use super::place::{Inside, Placer};
 use super::rows::rows_on_page;
-use super::size::{gap_or_default, is_wide, natural_size};
+use super::size::{Size, gap_or_default, is_wide, line_height, natural_size, text_font};
 use super::text_area::TextArea;
 use super::{Parts, Strip, Surface};
+use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use heights::*;
 
 pub use heights::{least_height, natural_heights, page_heights, page_top, text_margin};
 
 mod heights;
+
+/// A name in front of other words, such as `#salmos` and what it is about, needs only its own width. The
+/// words after it get the rest.
+fn give_rest_of_name(children: &[UiNode], sizes: &mut [Size], theme: &Theme) {
+    let [UiNode::Text { content, style: TextStyle::Strong, .. }, words, ..] = children else {
+        return;
+    };
+    if let ([name, after, ..], UiNode::Text { .. }) = (sizes, words) {
+        let needed = text_width(text_font(theme, TextStyle::Strong), content) + BESIDE_TOOLS * 2;
+        let rest = (name.w - needed).max(0);
+        (name.w, after.w) = (name.w - rest, after.w + rest);
+    }
+}
+
+/// The words of a toolbar have one line, and are cut where it ends.
+fn one_line(node: &UiNode, theme: &Theme) -> Option<(i32, Range<usize>)> {
+    let UiNode::Text { content, style, .. } = node else { return None };
+    let h = line_height(theme, *style) + super::size::text_margin(*style).1 * 2;
+    Some((h, 0..content.find('\n').unwrap_or(content.len())))
+}
 
 /// The space between the buttons of a toolbar.
 const TOOL_GAP: i32 = 2;
@@ -77,17 +101,23 @@ impl<'a> Placer<'a, '_> {
         let gap = gap.map_or(TOOL_GAP, i32::from);
         let inside = Inside { surface: Surface::Tools, ..inside };
         // Buttons are close together. Words and fields keep away from them.
-        let sizes = row_sizes(children, room.w, gap, self.theme);
+        let mut sizes = row_sizes(children, room.w, gap, self.theme);
+        give_rest_of_name(children, &mut sizes, self.theme);
         let mut x = room.x;
         for (index, (child, size)) in children.iter().zip(sizes).enumerate() {
             let is_wide = is_wide(child);
             let before = if is_wide && index > 0 { BESIDE_TOOLS } else { 0 };
             let is_last = index + 1 == children.len();
             let is_field = matches!(child, UiNode::Input { .. });
+            let one_line = one_line(child, self.theme);
             let after = if is_wide && !(is_last && is_field) { BESIDE_TOOLS } else { 0 };
-            let (h, w) = (size.h.min(room.h), size.w - before - after);
+            let natural_h = one_line.as_ref().map_or(size.h, |(h, _)| *h);
+            let (h, w) = (natural_h.min(room.h), size.w - before - after);
             let rect = Rect::new(x + before, room.y + centered(room.h, h), w, h);
-            self.place(child, rect, inside);
+            match one_line {
+                Some((_, line)) => self.add(child, rect, inside, Parts::Lines(vec![line])),
+                None => self.place(child, rect, inside),
+            }
             x += size.w + gap;
         }
     }

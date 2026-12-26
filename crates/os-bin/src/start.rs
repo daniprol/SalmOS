@@ -86,6 +86,7 @@ pub fn start_runtime(
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,
+        chat: agent.chat,
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;

@@ -6,8 +6,10 @@
 //! 3. Private files, hidden files and content from somebody else make more commands ask.
 //! 4. The modes Auto and YOLO let the agent do some of the rest without a question.
 //!
-//! The tools of outside services have their own rules, in `permissions/services.rs`.
+//! The tools of outside services and the chat networks have their own rules, in
+//! `permissions/services.rs` and `permissions/chat.rs`.
 
+mod chat;
 pub mod commands;
 pub mod paths;
 mod services;
@@ -76,6 +78,9 @@ pub enum Verdict {
 pub fn check(attempt: &Attempt) -> Verdict {
     if let Command::UseService { tool, .. } = attempt.command {
         return services::check(attempt, tool);
+    }
+    if let Command::Chat { action } = attempt.command {
+        return chat::check(attempt, action);
     }
     let usual = usual(attempt);
     match usual {
@@ -282,6 +287,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
         Command::Browse { .. } | Command::ReadLink { .. } => Some(Capability::Web),
+        Command::Chat { .. } => Some(Capability::Chat),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);
             (elsewhere || msg_type.starts_with("os.")).then_some(Capability::Desktop)

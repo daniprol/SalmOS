@@ -112,6 +112,8 @@ pub enum Capability {
     AskAgent,
     /// Use the web. Only the Browser and the app drawer have it.
     Web,
+    /// Talk with other people in chat networks. Only SalmIRC has it.
+    Chat,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
     Desktop,
 }

@@ -142,8 +142,5 @@ pub(super) fn part_of<'s>(scene: Scene<'s>, key: &WidgetKey) -> Option<&'s Termi
 
 /// Whether Enter takes the line away. While a command runs, the next one waits.
 pub(super) fn takes_line(node: Option<&UiNode>) -> bool {
-    matches!(
-        node,
-        Some(UiNode::Terminal { busy: false, .. } | UiNode::Input { keys: true, .. })
-    )
+    matches!(node, Some(UiNode::Terminal { busy: false, .. } | UiNode::Input { keys: true, .. }))
 }

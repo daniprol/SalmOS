@@ -20,7 +20,9 @@ impl Controller {
         let Some(front) = find::front_window(scene.desktop) else { return Vec::new() };
         let id = front.id().unwrap_or_default();
         let empty = || find::input_where(front, &|value, _| value.is_empty());
-        if let Some(input) = find::terminal(front).or_else(|| find::conversation_line(front)).or_else(empty) {
+        if let Some(input) =
+            find::terminal(front).or_else(|| find::conversation_line(front)).or_else(empty)
+        {
             self.focus_on(WidgetKey::new(id, input));
             return self.insert_text(text, scene).unwrap_or_default();
         }

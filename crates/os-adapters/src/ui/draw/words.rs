@@ -7,7 +7,7 @@ use os_look::canvas::rect;
 use os_look::skin::Rgba;
 
 use super::Painter;
-use crate::ui::layout::{Fragment, Placed, line_height, text_font, text_margin};
+use crate::ui::layout::{Fragment, Placed, Surface, line_height, text_font, text_margin};
 
 impl Painter<'_> {
     pub(super) fn text(
@@ -38,7 +38,11 @@ impl Painter<'_> {
             if y > placed.clip.bottom() as f32 {
                 break;
             }
-            self.ui.c.label(rect(x, y, w, line_h), &content[line.clone()], font, ink, align);
+            let (room, words) = (rect(x, y, w, line_h), &content[line.clone()]);
+            match placed.surface {
+                Surface::Tools => self.ui.c.label_cut(room, words, font, ink, align),
+                _ => drop(self.ui.c.label(room, words, font, ink, align)),
+            }
         }
     }
 

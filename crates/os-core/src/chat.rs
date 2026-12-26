@@ -88,21 +88,40 @@ pub enum ChatNews {
         abilities: Vec<String>,
     },
     /// Lines from the server, in their order. Pings are not among them.
-    Lines { at_ms: u64, lines: Vec<String> },
+    Lines {
+        at_ms: u64,
+        lines: Vec<String>,
+    },
     /// The connection broke. It comes back by itself after so many seconds, or never without them.
-    Lost { reason: String, again_in_s: Option<u64> },
+    Lost {
+        reason: String,
+        again_in_s: Option<u64>,
+    },
 }
 
 /// What the Chat app wants from the networks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum ChatAction {
-    Connect { network: Network },
-    Leave { network: String, words: String },
+    Connect {
+        network: Network,
+    },
+    Leave {
+        network: String,
+        words: String,
+    },
     /// Words that others read, in a channel or in private.
-    Say { network: String, to: String, words: String, kind: SayKind },
+    Say {
+        network: String,
+        to: String,
+        words: String,
+        kind: SayKind,
+    },
     /// Any other line of the protocol, such as `JOIN #salmos`.
-    Do { network: String, line: String },
+    Do {
+        network: String,
+        line: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -211,13 +230,17 @@ mod tests {
 
     #[test]
     fn a_line_is_read_into_its_parts() {
-        let line = "@time=2026-12-26T13:30:00.000Z;note=a\\sb\\: :ana!a@host PRIVMSG  #salmos :hi : all";
+        let line =
+            "@time=2026-12-26T13:30:00.000Z;note=a\\sb\\: :ana!a@host PRIVMSG  #salmos :hi : all";
         let read = IrcLine::parse(line).unwrap();
         assert_eq!((read.nick(), read.command.as_str()), ("ana", "PRIVMSG"));
         assert_eq!(read.params, ["#salmos", "hi : all"]);
         assert_eq!((read.tag("note"), read.tag("none")), (Some("a b;"), None));
         let welcome = IrcLine::parse(":irc.example 001 dani :").unwrap();
-        assert_eq!((welcome.nick(), welcome.params.as_slice()), ("irc.example", &["dani".into(), String::new()][..]));
+        assert_eq!(
+            (welcome.nick(), welcome.params.as_slice()),
+            ("irc.example", &["dani".into(), String::new()][..])
+        );
         assert_eq!((welcome.param(7), welcome.last()), ("", ""));
     }
 

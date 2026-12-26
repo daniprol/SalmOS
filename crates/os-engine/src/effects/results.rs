@@ -123,7 +123,10 @@ impl Runtime {
             JobResult::SignedIn { service, number, result } => {
                 self.signed_in(&service, number, result);
             }
-            JobResult::News { app, payload } => {
+            JobResult::News { app, mut payload } => {
+                if let Some(fields) = payload.as_object_mut() {
+                    fields.entry("at_ms").or_insert_with(|| json!((self.clock)()));
+                }
                 let windows = self.windows.iter().filter(|window| window.app_id == app);
                 let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
                 for id in ids {

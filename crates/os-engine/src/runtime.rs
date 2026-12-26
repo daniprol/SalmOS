@@ -34,7 +34,7 @@ use os_core::{
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::drawer::{Memory, Shelf};
-use crate::effects::{Hands, Program, Request, UNLOGGED, Workspace};
+use crate::effects::{Chats, Hands, Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{Author, History, Step};
 use crate::jobs::{JobResult, Jobs};
@@ -79,6 +79,7 @@ pub struct Runtime {
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,
+    pub(crate) chats: Chats,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 

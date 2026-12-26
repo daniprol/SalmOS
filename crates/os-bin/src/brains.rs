@@ -5,10 +5,11 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use os_adapters::brain_stdio::StdioBrain;
+use os_adapters::chat;
 use os_adapters::gateway::{Gateway, GatewayConfig, Provider, ReadKey};
 use os_adapters::secrets::Keys;
 use os_adapters::services;
-use os_core::{AgentRequest, AgentSettings, Brain, OsError, Secrets, Services};
+use os_core::{AgentRequest, AgentSettings, Brain, ChatConnect, OsError, Secrets, Services};
 use os_engine::harness::{DemoBrain, RecordingBrain, ReplayBrain, prompt};
 use os_engine::runtime::Agents;
 
@@ -22,13 +23,15 @@ pub struct AgentParts {
     pub agents: Option<Agents>,
     pub secrets: Option<Secrets>,
     pub services: Option<Services>,
+    pub chat: Option<ChatConnect>,
 }
 
 /// `answers` are the lines from stdin that answer the stdio brain's questions.
 pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentParts, OsError> {
+    let chat = Some(chat::connect(keys(options)));
     let brain: Box<dyn Brain> = match &options.brain {
         BrainChoice::Settings => return Ok(from_settings(options)),
-        BrainChoice::None => return Ok(AgentParts::default()),
+        BrainChoice::None => return Ok(AgentParts { chat, ..AgentParts::default() }),
         BrainChoice::Demo => Box::new(DemoBrain::default()),
         BrainChoice::Stdio => Box::new(StdioBrain::new(Box::new(std::io::stdout()), answers)),
         BrainChoice::Http => Box::new(Gateway::new(from_environment(variable)?)),
@@ -38,7 +41,7 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
         Some(path) => Box::new(RecordingBrain::new(brain, path)?),
         None => brain,
     };
-    Ok(AgentParts { brain: Some(brain), ..AgentParts::default() })
+    Ok(AgentParts { brain: Some(brain), chat, ..AgentParts::default() })
 }
 
 /// An environment variable that is not empty.
@@ -56,12 +59,16 @@ pub fn keys_file(options: &Options) -> PathBuf {
     options.keys.clone().or_else(usual).unwrap_or_else(|| "./.salmos/keys.json".into())
 }
 
-/// The person chooses the agent on the screen, and enters the key there.
-fn from_settings(options: &Options) -> AgentParts {
-    let keys = Arc::new(match &options.keys {
+fn keys(options: &Options) -> Arc<Keys> {
+    Arc::new(match &options.keys {
         Some(path) => Keys::in_file(path.clone()),
         None => Keys::open(keys_file(options)),
-    });
+    })
+}
+
+/// The person chooses the agent on the screen, and enters the key there.
+fn from_settings(options: &Options) -> AgentParts {
+    let keys = keys(options);
     let names = keys.names().unwrap_or_else(|problem| {
         eprintln!("keys: {problem}");
         Vec::new()
@@ -73,6 +80,7 @@ fn from_settings(options: &Options) -> AgentParts {
         keep: Arc::new(move |name, key| safe.keep(name, key)),
     };
     let services = services::connect(keys.clone());
+    let chat = chat::connect(keys.clone());
     let agents = Agents {
         providers: Provider::ALL.map(describe).to_vec(),
         connect: Box::new(move |settings| {
@@ -85,6 +93,7 @@ fn from_settings(options: &Options) -> AgentParts {
         agents: Some(agents),
         secrets: Some(secrets),
         services: Some(services),
+        chat: Some(chat),
     }
 }
 

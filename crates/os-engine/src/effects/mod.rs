@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+mod chat;
 pub(crate) mod confine;
 mod copies;
 pub(crate) mod files;
@@ -39,6 +40,7 @@ use crate::runtime::Runtime;
 use crate::search::files as search_files;
 use crate::services::ANSWERED;
 
+pub(crate) use chat::{CHAT_SAID, Chats};
 pub(crate) use copies::paths as changed_paths;
 pub use programs::Latest;
 pub(crate) use programs::Program;
@@ -54,7 +56,7 @@ pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 10] = [
+pub(crate) const UNLOGGED: [&str; 11] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -65,6 +67,7 @@ pub(crate) const UNLOGGED: [&str; 10] = [
     PAGE_LOADED,
     PAGE_PICTURE,
     NEWS,
+    CHAT_SAID,
 ];
 /// See [`JobResult::News`].
 const NEWS: &str = "news";
@@ -80,6 +83,7 @@ impl Runtime {
         if request.ticket.is_none() && self.is_trial(&request.window_id) {
             return self.run_in_trial(request, capabilities);
         }
+        chat::sign(&mut request);
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
         let reach = self.workspace.reach(&request.command);
@@ -126,6 +130,7 @@ impl Runtime {
                 .and_then(|()| self.check_schedule(&request.command))
                 .and_then(|()| self.check_shortcuts(&request.command))
                 .and_then(|()| self.check_service(&request.command))
+                .and_then(|()| self.chats.check(&request.command))
             {
                 Ok(()) => self.ask_person(request, foreign, is_reason),
                 Err(error) => self.finish(request, Err(error)),
@@ -209,6 +214,10 @@ impl Runtime {
             | Command::WriteFile { .. }
             | Command::DeletePath { .. }
             | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
+            Command::Chat { action } => {
+                let action = action.clone();
+                self.chat(&request, action)
+            }
             Command::ReadBuild { build } => self.read_build(build),
             Command::ReadTheme { source } => Ok(Outcome {
                 msg_type: THEME_READ,
