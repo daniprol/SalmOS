@@ -13,7 +13,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
 
-use os_core::{BouncerDecision, OsError, ToolCall, Usage};
+use os_core::language::{speak, spoken};
+use os_core::{BouncerDecision, OsError, ToolCall, Usage, tr, tr_with};
 
 use crate::builds::Report;
 use crate::effects::{Latest, Outcome, Request};
@@ -86,7 +87,9 @@ impl Jobs {
     ) {
         let (sender, wake) = (self.sender.clone(), self.wake.clone());
         self.pending += 1;
+        let language = spoken();
         self.begin(Box::new(move || {
+            speak(language);
             let result = catch_unwind(AssertUnwindSafe(work));
             let result = report(result.map_err(|panic| crash_report(panic.as_ref())));
             // Fails only when the runtime is gone, and then nobody needs the result.
@@ -156,7 +159,7 @@ impl Jobs {
 fn crash_report(panic: &(dyn Any + Send)) -> String {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-    format!("it crashed: {}", text.unwrap_or("nobody knows why"))
+    tr_with("it crashed: {reason}", &[("reason", &text.unwrap_or(tr("nobody knows why")))])
 }
 
 #[cfg(test)]

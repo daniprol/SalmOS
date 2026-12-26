@@ -7,29 +7,30 @@ use serde::{Deserialize, Serialize};
 
 use super::TEXT_KEYS;
 use crate::error::OsError;
+use crate::language::{to_translate, tr, tr_with};
 
 const IS_MAC: bool = cfg!(target_os = "macos");
 
 /// The keys with a name, and how people write it. All others are named by the character that they type.
 const NAMED: [(&str, &str); 17] = [
-    ("enter", "Enter"),
-    ("escape", "Esc"),
-    ("tab", "Tab"),
-    ("backspace", "Backspace"),
-    ("delete", "Delete"),
-    ("left", "Left"),
-    ("right", "Right"),
-    ("up", "Up"),
-    ("down", "Down"),
-    ("home", "Home"),
-    ("end", "End"),
-    ("pageup", "Page Up"),
-    ("pagedown", "Page Down"),
-    ("space", "Space"),
+    ("enter", to_translate("key|Enter")),
+    ("escape", to_translate("key|Esc")),
+    ("tab", to_translate("key|Tab")),
+    ("backspace", to_translate("key|Backspace")),
+    ("delete", to_translate("key|Delete")),
+    ("left", to_translate("key|Left")),
+    ("right", to_translate("key|Right")),
+    ("up", to_translate("key|Up")),
+    ("down", to_translate("key|Down")),
+    ("home", to_translate("key|Home")),
+    ("end", to_translate("key|End")),
+    ("pageup", to_translate("key|Page Up")),
+    ("pagedown", to_translate("key|Page Down")),
+    ("space", to_translate("key|Space")),
     // Because a plus stands between the keys.
     ("plus", "+"),
-    ("insert", "Insert"),
-    ("menu", "Menu"),
+    ("insert", to_translate("key|Insert")),
+    ("menu", to_translate("key|Menu")),
 ];
 
 /// One key with the keys that are held meanwhile. `ctrl` is Cmd on a Mac.
@@ -48,12 +49,16 @@ pub struct Keys {
 impl Keys {
     /// As people write them, one text for each key: `Ctrl`, `Shift`, `D`.
     pub fn caps(&self) -> Vec<String> {
-        let (ctrl, alt) = if IS_MAC { ("Cmd", "Option") } else { ("Ctrl", "Alt") };
-        let held =
-            [(self.ctrl, ctrl), (self.alt, alt), (self.shift, "Shift"), (self.meta, "Super")];
+        let (ctrl, alt) = if IS_MAC { ("Cmd", "Option") } else { (tr("key|Ctrl"), "Alt") };
+        let held = [
+            (self.ctrl, ctrl),
+            (self.alt, alt),
+            (self.shift, tr("key|Shift")),
+            (self.meta, "Super"),
+        ];
         let held = held.into_iter().filter(|(is_held, _)| *is_held).map(|(_, name)| name.into());
         let named = NAMED.iter().find(|(name, _)| *name == self.key);
-        let key = named.map_or_else(|| self.key.to_uppercase(), |(_, words)| words.to_string());
+        let key = named.map_or_else(|| self.key.to_uppercase(), |(_, words)| tr(words).to_string());
         held.chain([key]).collect()
     }
 
@@ -78,7 +83,10 @@ impl Keys {
     pub fn problem(&self) -> Option<String> {
         let keys = self.for_people();
         if !(self.ctrl || self.alt || self.meta || self.is_function_key()) {
-            return Some(format!("{keys} is for typing. Hold Ctrl or Alt too, or use an F key"));
+            return Some(tr_with(
+                "{keys} is for typing. Hold Ctrl or Alt too, or use an F key",
+                &[("keys", &keys)],
+            ));
         }
         // Whoever selects a text holds Shift too.
         let unshifted = Keys { shift: false, ..self.clone() };
@@ -89,11 +97,14 @@ impl Keys {
             is_same.then_some(*what)
         };
         if let Some(what) = TEXT_KEYS.iter().find_map(is_text_key) {
-            return Some(format!("{keys} is always for this: {what}"));
+            return Some(tr_with(
+                "{keys} is always for this: {what}",
+                &[("keys", &keys), ("what", &tr(what))],
+            ));
         }
         // Many keyboards have a key that is Ctrl and Alt together, to type characters such as @.
         if self.types_character() && self.alt && (self.ctrl || IS_MAC) {
-            return Some(format!("{keys} types a character on some keyboards"));
+            return Some(tr_with("{keys} types a character on some keyboards", &[("keys", &keys)]));
         }
         None
     }
@@ -114,7 +125,12 @@ impl FromStr for Keys {
     type Err = OsError;
 
     fn from_str(text: &str) -> Result<Self, OsError> {
-        let unknown = || OsError::Invalid(format!("`{text}` is not a key, such as ctrl+shift+d"));
+        let unknown = || {
+            OsError::Invalid(tr_with(
+                "`{text}` is not a key, such as ctrl+shift+d",
+                &[("text", &text)],
+            ))
+        };
         let mut parts: Vec<String> = text.split('+').map(str::to_lowercase).collect();
         let mut keys = Keys { key: parts.pop().unwrap_or_default(), ..Keys::default() };
         for part in parts {

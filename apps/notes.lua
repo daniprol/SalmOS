@@ -188,7 +188,7 @@ function path_to_save(m)
   name = name:gsub("[/\\:*?\"<>|%c]", "-"):gsub("^[%s.]+", ""):gsub("%s+$", "")
   if name == "" then
     if not is_new then return m.path end
-    name = "Untitled"
+    name = tr("Untitled")
   end
   local folder = is_new and "notes/" or m.path:match("^.*/") or ""
   local path, number = folder .. name .. ending, 2
@@ -226,7 +226,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 function view(m)
-  return Window(m.title ~= "" and m.title or "Notes", {
+  return Window(m.title ~= "" and m.title or tr("Notes"), {
     w = 620, h = 400, flush = true,
     toolbar(m),
     SplitPane { ratio = 0.3, note_list(m), page(m) },
@@ -236,12 +236,20 @@ end
 function toolbar(m)
   return Row {
     gap = 2,
-    Button { id = "new", icon = "plus", tip = "New note" },
-    Button { id = "delete", icon = "trash", tip = "Delete note", disabled = m.path == "" },
-    Text { m.status, "dim", align = "right" },
+    Button { id = "new", icon = "plus", tip = tr("New note") },
+    Button { id = "delete", icon = "trash", tip = tr("Delete note"), disabled = m.path == "" },
+    Text { status_text(m), "dim", align = "right" },
     (m.status == NOT_SAVED or m.status == FAILED)
-      and Button { id = "save", label = "Save now" },
+      and Button { id = "save", label = tr("Save now") },
   }
+end
+
+-- The model has the English words, so that patches can compare them.
+function status_text(m)
+  local texts = {
+    [SAVED] = tr("Saved"), [NOT_SAVED] = tr("Not saved yet"), [FAILED] = tr("Could not save"),
+  }
+  return texts[m.status] or m.status
 end
 
 function note_list(m)
@@ -255,7 +263,8 @@ end
 
 function page(m)
   return Column {
-    Input { id = "title", value = m.title, placeholder = "Title", plain = true, style = "heading" },
-    Input { id = "body", value = m.body, placeholder = "Write here", plain = true, rows = 8 },
+    Input { id = "title", value = m.title, placeholder = tr("Title"), plain = true,
+      style = "heading" },
+    Input { id = "body", value = m.body, placeholder = tr("Write here"), plain = true, rows = 8 },
   }
 end

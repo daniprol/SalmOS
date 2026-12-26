@@ -63,6 +63,9 @@ button of the toolbar shows every event.
 Open **Settings**. It shows a small picture of each of the ten themes. Click on one, and the whole desktop
 changes at once.
 
+The same page has the **Language**: English, Spanish, French, Italian, German, Portuguese or Galician. SalmOS starts in
+the language of your computer. Your agent answers in it too. The commands and flags of the terminal stay in English.
+
 ## Close it
 
 Close the window whenever you like. The next start brings back your windows and your history.

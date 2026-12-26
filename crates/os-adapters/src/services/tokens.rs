@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use os_core::{OAuth, OsError, Service, SignIn};
+use os_core::{OAuth, OsError, Service, SignIn, fill, tr, tr_with};
 use serde_json::Value;
 
 use super::presentable;
@@ -46,7 +46,7 @@ impl Tokens {
 
     pub fn key(&self, service: &Service) -> Result<String, OsError> {
         let saved = self.keys.read(&service.key_name())?;
-        let saved = saved.ok_or_else(|| problem(service, "is not connected"))?;
+        let saved = saved.ok_or_else(|| problem(service, tr("{service} is not connected")))?;
         let SignIn::Browser(oauth) = &service.sign_in else { return Ok(saved) };
         // Whoever comes second waits here, and then uses the token that the first one got.
         let mut known = self.lock();
@@ -57,7 +57,8 @@ impl Tokens {
         let client = own_client(&self.keys, service, oauth)?;
         let fields = [("grant_type", "refresh_token"), ("refresh_token", &saved)];
         let answer = ask(service, oauth, &client, &fields)?;
-        let access = access(&answer).ok_or_else(|| problem(service, "gave no access"))?;
+        let access =
+            access(&answer).ok_or_else(|| problem(service, tr("{service} gave no access")))?;
         let (token, lasts) = access;
         let ends = Instant::now() + lasts.saturating_sub(RESERVE);
         let access = Access { refresh: saved, token: token.clone(), ends };
@@ -77,17 +78,21 @@ fn access(answer: &Value) -> Option<(String, Duration)> {
 }
 
 fn problem(service: &Service, what: &str) -> OsError {
-    let place = "The person can connect it in Settings, on the page Connections";
-    OsError::Web(format!("{} {what}. {place}", service.name))
+    let what = fill(what, &[("service", &service.name)]);
+    let place = tr("The person can connect it in Settings, on the page Connections");
+    OsError::Web(format!("{what}. {place}"))
 }
 
 /// The client is there as the file that Google gives, or as its id and its secret with a space between.
 pub fn own_client(keys: &Keys, service: &Service, oauth: &OAuth) -> Result<Client, OsError> {
-    let saved =
-        keys.read(&oauth.client)?.ok_or_else(|| problem(service, "needs your client first"))?;
+    let saved = keys
+        .read(&oauth.client)?
+        .ok_or_else(|| problem(service, tr("{service} needs your client first")))?;
     read_client(&saved).ok_or_else(|| {
-        let text = "can't read your client. Paste the whole JSON file, or the id and the secret";
-        OsError::Web(format!("{} {text}", service.name))
+        OsError::Web(tr_with(
+            "{service} can't read your client. Paste the whole JSON file, or the id and the secret",
+            &[("service", &service.name)],
+        ))
     })
 }
 
@@ -121,12 +126,15 @@ pub fn ask(
         return Ok(answer);
     }
     if answer["error"] == "invalid_grant" {
-        return Err(problem(service, "wants you to sign in again"));
+        return Err(problem(service, tr("{service} wants you to sign in again")));
     }
     let why = answer["error_description"].as_str().or_else(|| answer["error"].as_str());
     let secrets: Vec<&str> = fields.iter().map(|(_, value)| *value).chain([&*own.secret]).collect();
-    let why = presentable(why.unwrap_or("it gives no reason"), &secrets);
-    Err(OsError::Web(format!("{} refused the sign-in: {why}", service.name)))
+    let why = presentable(why.unwrap_or(tr("it gives no reason")), &secrets);
+    Err(OsError::Web(tr_with(
+        "{service} refused the sign-in: {why}",
+        &[("service", &service.name), ("why", &why)],
+    )))
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! The search in the open folder and everything below it, by name and by text.
 
-use os_core::{Actor, Command, Message, UiNode};
+use os_core::{Actor, Command, Message, UiNode, tr, tr_with};
 use serde::{Deserialize, Serialize};
 
 use super::{HOME, Model, ROOT};
@@ -95,16 +95,19 @@ impl Finding {
     }
 
     pub fn status(&self, folder: &str) -> String {
-        let place = folder.rsplit('/').next().filter(|name| *name != ROOT).unwrap_or(HOME);
+        let place = folder.rsplit('/').next().filter(|name| *name != ROOT).unwrap_or(tr(HOME));
         match self.hits.len() {
-            _ if self.words.trim().is_empty() => format!("Searches names and texts in {place}"),
-            _ if self.answered != self.words => "Searching…".into(),
-            0 => format!("Nothing found in {place}"),
-            1 => format!("1 found in {place}. Enter opens it"),
-            count if self.selected.is_none() => {
-                format!("{count} found in {place}. Enter opens the first one")
+            _ if self.words.trim().is_empty() => {
+                tr_with("Searches names and texts in {place}", &[("place", &place)])
             }
-            count => format!("{count} found in {place}"),
+            _ if self.answered != self.words => tr("Searching…").into(),
+            0 => tr_with("Nothing found in {place}", &[("place", &place)]),
+            1 => tr_with("1 found in {place}. Enter opens it", &[("place", &place)]),
+            count if self.selected.is_none() => tr_with(
+                "{count} found in {place}. Enter opens the first one",
+                &[("count", &count), ("place", &place)],
+            ),
+            count => tr_with("{count} found in {place}", &[("count", &count), ("place", &place)]),
         }
     }
 
@@ -113,13 +116,13 @@ impl Finding {
             return dim("");
         }
         let row = |hit: &Hit| {
-            let (folder, name) = hit.path.rsplit_once('/').unwrap_or((HOME, &hit.path));
+            let (folder, name) = hit.path.rsplit_once('/').unwrap_or((tr(HOME), &hit.path));
             vec![name.into(), folder.into(), shorten(&hit.text, MAX_LINE)]
         };
         let name = |hit: &Hit| hit.path.rsplit('/').next().unwrap_or_default().to_string();
         UiNode::Table {
             id: "hit".into(),
-            headers: ["Name", "Folder", "Line"].map(String::from).to_vec(),
+            headers: [tr("Name"), tr("Folder"), tr("Line")].map(String::from).to_vec(),
             rows: self.hits.iter().map(row).collect(),
             icons: self.hits.iter().map(|hit| file_icon(&name(hit), hit.is_dir)).collect(),
             // Enter opens the first one, so it looks chosen.

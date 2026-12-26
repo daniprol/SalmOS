@@ -1,6 +1,6 @@
 //! What the agent box shows above its input: the last answer, or the whole conversation.
 
-use os_core::{IconName, TextStyle, UiNode};
+use os_core::{IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 use os_look::text::shorten;
 use os_look::widgets::Stage;
@@ -56,7 +56,8 @@ pub(super) fn answer_rows(
     let rect = Rect::new(INDENT, top - offset, text_w, content_h);
     rows.widgets.push(Row { node, rect, clip: Some(shown), surface: Surface::Face });
     if !answer.is_growing {
-        let close = UiNode::icon_button(CLOSE_ANSWER, IconName::Close, "Close the answer", true);
+        let close =
+            UiNode::icon_button(CLOSE_ANSWER, IconName::Close, tr("Close the answer"), true);
         let close_y = centered(line_h, TOOL_W);
         rows.put(close, Rect::new(inner - TOOL_W + 4, close_y, TOOL_W, TOOL_W));
     }

@@ -1,7 +1,7 @@
 //! The bar at the edge of the screen: the app `os_bar`, and at its end the Ask button and the clock,
 //! which are the OS's own. Some themes also have a dock, with the apps of the desktop.
 
-use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 use os_look::theme::Bar;
 use os_look::widgets::{bar_boxes, dock_box, dock_item};
@@ -65,7 +65,7 @@ pub fn taskbar<'a>(
         right -= 6;
     }
     let ask = ask_button(desktop, view);
-    let key = if is_wide && label_of(&ask) == "Ask" { ask_key(desktop) } else { String::new() };
+    let key = if is_wide && label_of(&ask) == tr("Ask") { ask_key(desktop) } else { String::new() };
     let ask_w = px(theme.ask_w(label_of(&ask), &key));
     let ask_h = px(theme.ask_h(boxes.inner));
     right -= ask_w;
@@ -212,11 +212,11 @@ pub fn window_of_button(node: &UiNode) -> Option<&str> {
 
 fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
     let label = match &desktop.agent {
-        _ if is_asked(desktop) => "Question",
-        agent if agent.paused.is_some() => "Paused",
-        agent if agent.working().is_some() => "Working",
+        _ if is_asked(desktop) => tr("Question"),
+        agent if agent.paused.is_some() => tr("Paused"),
+        agent if agent.working().is_some() => tr("Working"),
         _ if is_yolo(desktop) => "YOLO",
-        _ => "Ask",
+        _ => tr("Ask"),
     };
     let is_loud = is_asked(desktop) || is_yolo(desktop);
     UiNode::Button {
@@ -226,14 +226,14 @@ fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
         kind: if is_loud { ButtonKind::Fix } else { ButtonKind::Normal },
         disabled: false,
         icon: Some(IconName::Agent),
-        tip: with_keys("Talk with the agent", "ask", desktop),
+        tip: with_keys(tr("Talk with the agent"), "ask", desktop),
         active: view.agent_box.open,
     }
 }
 
 /// Always there in full screen, so that a person finds the way back.
 fn leave_button(desktop: &Desktop) -> UiNode {
-    let tip = with_keys("Leave full screen", "full_screen", desktop);
+    let tip = with_keys(tr("Leave full screen"), "full_screen", desktop);
     UiNode::icon_button(LEAVE_FULL_SCREEN, IconName::Fit, &tip, true)
 }
 

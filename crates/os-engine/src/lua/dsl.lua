@@ -42,6 +42,11 @@
 --     cmd.error(text)                      shows an error with a [Fix] button
 --   Named fields work too: `cmd.write_file { path = "a.txt", content = m.body }`.
 --
+-- LANGUAGES
+--   `tr("Save")` and `tr("{done} of {total} done", { done = 1, total = 3 })` translate the texts of
+--   the apps that come with SalmOS. In an app of your own, write the texts in the language of the
+--   person and without `tr`.
+--
 -- Mistakes are found right away and explained by `check.lua`, which this file receives.
 local check = ...
 

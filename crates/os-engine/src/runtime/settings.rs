@@ -1,6 +1,7 @@
 //! Changes the settings, and passes keys on to where they are kept.
 
-use os_core::{Message, OsError, Settings};
+use os_core::language::speak;
+use os_core::{Message, OsError, Settings, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::Runtime;
@@ -20,7 +21,13 @@ impl Runtime {
         let saved = self.store.value(SETTINGS)?;
         self.settings =
             saved.and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
+        self.speak();
         Ok(())
+    }
+
+    /// From now on, everything is in the language of the settings.
+    fn speak(&self) {
+        speak(self.settings.language.unwrap_or(self.computer_language));
     }
 
     /// `os.setting`: the value is in `value`, or in `checked` when it comes from a checkbox.
@@ -32,6 +39,7 @@ impl Runtime {
             Some(change) => self.change_shortcuts(change)?,
             None => self.settings = with_setting(&self.settings, key, value)?,
         }
+        self.speak();
         if !self.settings.clipboard {
             self.copied = None;
         }
@@ -55,8 +63,8 @@ impl Runtime {
         let key = key.as_ref().and_then(Value::as_str).map(|key| key.trim().to_string());
         let key = key.ok_or_else(|| OsError::Invalid("the message needs `value`".into()))?;
         let secrets = self.secrets.as_ref();
-        let secrets =
-            secrets.ok_or_else(|| OsError::Denied("this SalmOS has no place for keys".into()))?;
+        let secrets = secrets
+            .ok_or_else(|| OsError::Denied(tr("this SalmOS has no place for keys").into()))?;
         let (keep, is_there, same_name) = (secrets.keep.clone(), !key.is_empty(), name.clone());
         self.jobs.spawn(
             move || keep(&same_name, &key),
@@ -77,7 +85,13 @@ impl Runtime {
     ) {
         self.version += 1;
         if let Err(error) = result {
-            return self.show_error("", format!("The key for {name} was not kept. {error}"));
+            return self.show_error(
+                "",
+                tr_with(
+                    "The key for {name} was not kept. {error}",
+                    &[("name", &name), ("error", &error)],
+                ),
+            );
         }
         if let Some(secrets) = &mut self.secrets {
             secrets.names.retain(|known| *known != name);

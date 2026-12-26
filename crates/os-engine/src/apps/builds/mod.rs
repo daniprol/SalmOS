@@ -10,15 +10,16 @@ mod view;
 
 pub use view::ALL_STEPS;
 
-use os_core::{Actor, AppInfo, Build, BuildState, Command, Message, SystemInfo};
+use os_core::{Actor, AppInfo, Build, BuildState, Command, Message, SystemInfo, to_translate, tr};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::widgets::send;
 use code::Code;
 
-const GO_ON: &str = "Go on";
-const CHANGED: &str = "The app has just changed, so nothing was installed. Look at it once more.";
+const GO_ON: &str = to_translate("Go on");
+const CHANGED: &str =
+    to_translate("The app has just changed, so nothing was installed. Look at it once more.");
 /// `build_read` has the code, all others come from the page.
 pub const MESSAGES: [&str; 16] = [
     "pick",
@@ -161,7 +162,7 @@ impl Builds {
                 }
             }
             "go_on" if self.can_change(build) && is_stopped(build) => {
-                return Some(ask_for(&id, GO_ON));
+                return Some(ask_for(&id, tr(GO_ON)));
             }
             "stop" if build.state == BuildState::Working => {
                 return Some(send("os.cancel", json!({ "id": build.run.clone()? })));
@@ -201,7 +202,7 @@ impl Builds {
             Some(Question::Remove { build }) => self.find(build).is_some_and(can_remove),
         };
         if !still_right && let Some(Question::Install { .. }) = self.model.question.take() {
-            self.model.news = CHANGED.into();
+            self.model.news = tr(CHANGED).into();
         }
         let is_gone = |code: &mut Code| self.builds.iter().all(|build| build.id != code.build);
         self.model.code.take_if(is_gone);

@@ -27,8 +27,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, LinkReader, Message, OsError,
-    PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Language, LinkReader, Message,
+    OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
 };
 
 use crate::builds::Projects;
@@ -84,6 +84,8 @@ pub struct Runtime {
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
+    /// What this thread spoke when SalmOS started.
+    pub(crate) computer_language: Language,
     /// What the person copied last, and when. Never stored.
     pub(crate) copied: Option<(u64, String)>,
     pub(crate) schedule: Schedule,

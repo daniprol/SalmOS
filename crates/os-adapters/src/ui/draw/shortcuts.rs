@@ -1,6 +1,6 @@
 //! The window switcher, the list of all shortcuts, and the button that waits for new keys.
 
-use os_core::{Keys, UiNode};
+use os_core::{Keys, UiNode, to_translate, tr};
 use os_look::widgets::Kind;
 
 use super::Painter;
@@ -9,7 +9,7 @@ use crate::ui::layout::key_caps::{KeyCaps, PRESS_THE_KEYS, caps_on_button};
 use crate::ui::layout::{ListRow, Placed, ShortcutList, SwitcherPart};
 use crate::ui::rect::Rect;
 
-const HINT: &str = "You can change them in Settings";
+const HINT: &str = to_translate("You can change them in Settings");
 
 impl Painter<'_> {
     pub(super) fn switcher(&mut self, part: &SwitcherPart) {
@@ -24,8 +24,8 @@ impl Painter<'_> {
         let theme = self.ui.t;
         let ink = theme.agent_box.ink;
         self.ui.switcher(list.ground.into());
-        self.ui.c.label(list.title.into(), "Keyboard shortcuts", theme.heading, ink, 0.0);
-        self.ui.c.label(list.hint.into(), HINT, theme.small, theme.dim, 1.0);
+        self.ui.c.label(list.title.into(), tr("Keyboard shortcuts"), theme.heading, ink, 0.0);
+        self.ui.c.label(list.hint.into(), tr(HINT), theme.small, theme.dim, 1.0);
         for (rect, name) in &list.groups {
             self.ui.c.label(Rect::into(*rect), name, theme.strong, ink, 0.0);
         }
@@ -45,7 +45,7 @@ impl Painter<'_> {
         let is_off = matches!(&*placed.node, UiNode::Button { disabled: true, .. });
         let state = self.state(placed, is_off, false);
         if waits {
-            self.ui.button(rect, PRESS_THE_KEYS, None, Kind::Primary, state);
+            self.ui.button(rect, tr(PRESS_THE_KEYS), None, Kind::Primary, state);
         } else if keys.is_empty() {
             self.ui.button(rect, label, None, Kind::Normal, state);
         } else {

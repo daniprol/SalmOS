@@ -2,7 +2,9 @@
 //! from its start to its result.
 
 use os_core::agent::Helper;
-use os_core::{PlanItem, Progress, RunStep, StepKind, StepState, ToolCall, ToolResult};
+use os_core::{
+    PlanItem, Progress, RunStep, StepKind, StepState, ToolCall, ToolResult, tr, tr_with,
+};
 use serde_json::Value;
 
 use super::cut_middle;
@@ -74,7 +76,7 @@ impl Runtime {
     pub(super) fn show_progress(&mut self, id: &str, progress: Progress) {
         match progress {
             Progress::Thinking(text) => self.change_step(id, |step| {
-                step.label = "Thinking".into();
+                step.label = tr("Thinking").into();
                 step.output.push_str(&text);
                 // The newest thoughts are the interesting ones.
                 if step.output.len() > MAX_DETAIL {
@@ -83,7 +85,7 @@ impl Runtime {
                 }
             }),
             Progress::Saying(text) => {
-                self.change_step(id, |step| step.label = "Answering".into());
+                self.change_step(id, |step| step.label = tr("Answering").into());
                 self.change_run(id, |run| run.reply.push_str(&text));
             }
             Progress::Calling { tool, input } => {
@@ -121,7 +123,7 @@ impl Runtime {
             // The call says it again, once the answer is complete.
             run.reply.clear();
             if !step.output.trim().is_empty() {
-                (step.label, step.state) = ("Thought".into(), StepState::Done);
+                (step.label, step.state) = (tr("Thought").into(), StepState::Done);
                 step.took_ms = Some(now.saturating_sub(step.at_ms));
                 run.steps.push(step);
             }
@@ -133,27 +135,29 @@ impl Runtime {
         let complete = |key| peek(input, key).filter(|(_, is_complete)| *is_complete);
         let about = |key| complete(key).map(|(text, _)| text);
         match tool {
-            "reply" => "Answering".into(),
+            "reply" => tr("Answering").into(),
             "patch_window" => match about("window_id").map(|id| self.title_of(&id)) {
-                Some(title) if !title.is_empty() => format!("Writing a change for {title}"),
-                Some(_) => "Writing an app".into(),
-                None => "Writing code".into(),
+                Some(title) if !title.is_empty() => {
+                    tr_with("Writing a change for {title}", &[("title", &title)])
+                }
+                Some(_) => tr("Writing an app").into(),
+                None => tr("Writing code").into(),
             },
             "fs_ops" => match about("path")
                 .filter(|_| about("op").is_some_and(|op| op == "write" || op == "edit"))
             {
-                Some(path) => format!("Writing the text of {path}"),
-                None => "Thinking".into(),
+                Some(path) => tr_with("Writing the text of {path}", &[("path", &path)]),
+                None => tr("Thinking").into(),
             },
-            "run_command" => "Writing a command".into(),
+            "run_command" => tr("Writing a command").into(),
             "use_service" => match about("name").and_then(|id| self.links.words(&id)) {
-                Some((words, _)) => format!("Writing what goes to {words}"),
-                None => "Thinking".into(),
+                Some((words, _)) => tr_with("Writing what goes to {words}", &[("words", &words)]),
+                None => tr("Thinking").into(),
             },
-            "start_build" => "Describing an app".into(),
-            "plan" => "Planning".into(),
-            "start_agents" => "Writing down what helpers have to do".into(),
-            _ => "Thinking".into(),
+            "start_build" => tr("Describing an app").into(),
+            "plan" => tr("Planning").into(),
+            "start_agents" => tr("Writing down what helpers have to do").into(),
+            _ => tr("Thinking").into(),
         }
     }
 }
@@ -165,12 +169,15 @@ fn input_of(call: &ToolCall) -> String {
             format!("{msg_type} {payload}")
         }
         ToolCall::SendMessage { msg_type, .. } => msg_type.clone(),
-        ToolCall::ScheduleEvent { msg_type, delay_ms, .. } => {
-            format!("{msg_type} in {} seconds", delay_ms / 1000)
-        }
+        ToolCall::ScheduleEvent { msg_type, delay_ms, .. } => tr_with(
+            "{message} in {count} seconds",
+            &[("message", &msg_type), ("count", &(delay_ms / 1000))],
+        ),
         ToolCall::PatchWindow { lua, .. } => lua.clone(),
         ToolCall::FsOps { content, .. } => content.clone(),
-        ToolCall::RunCommand { command, network: true } => format!("{command}\n(with the network)"),
+        ToolCall::RunCommand { command, network: true } => {
+            format!("{command}\n{}", tr("(with the network)"))
+        }
         ToolCall::RunCommand { command, .. } => command.clone(),
         ToolCall::StartBuild { goal, .. } => goal.clone(),
         ToolCall::Plan { steps } => {

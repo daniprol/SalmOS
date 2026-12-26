@@ -7,6 +7,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::language::{to_translate, tr, tr_with};
+
 /// Belongs to one conversation or one of its agents, never to the whole OS. Only the person at this
 /// computer changes it, with `os.mode`. `os-engine/src/permissions.rs` has the rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
@@ -26,8 +28,8 @@ impl Mode {
     /// For people.
     pub fn name(self) -> &'static str {
         match self {
-            Mode::Ask => "Ask",
-            Mode::Auto => "Auto",
+            Mode::Ask => to_translate("Ask"),
+            Mode::Auto => to_translate("Auto"),
             Mode::Yolo => "YOLO",
         }
     }
@@ -35,9 +37,13 @@ impl Mode {
     /// What it means, in one line.
     pub fn about(self) -> &'static str {
         match self {
-            Mode::Ask => "Asks before it changes your files, runs a command or sends something",
-            Mode::Auto => "Edits files and runs commands that only read. Asks about the rest",
-            Mode::Yolo => "Does everything without asking, also commands of any kind",
+            Mode::Ask => {
+                to_translate("Asks before it changes your files, runs a command or sends something")
+            }
+            Mode::Auto => {
+                to_translate("Edits files and runs commands that only read. Asks about the rest")
+            }
+            Mode::Yolo => to_translate("Does everything without asking, also commands of any kind"),
         }
     }
 }
@@ -46,22 +52,34 @@ impl Mode {
 /// `is_confined` tells whether this computer keeps the commands in the workspace.
 pub fn yolo_warning(is_confined: bool) -> [&'static str; 5] {
     let commands = if is_confined {
-        "Commands are confined to your SalmOS folder. They can read, change and delete everything in \
-         it, and use the network."
+        tr(
+            "Commands are confined to your SalmOS folder. They can read, change and delete everything in \
+         it, and use the network.",
+        )
     } else {
-        "This computer can't confine commands to your SalmOS folder. They can read, change and delete \
-         every file that you can, and use the network."
+        tr(
+            "This computer can't confine commands to your SalmOS folder. They can read, change and delete \
+         every file that you can, and use the network.",
+        )
     };
     [
         commands,
-        "Undo brings back files in your SalmOS folder, except very large ones. It can't bring back \
+        tr(
+            "Undo brings back files in your SalmOS folder, except very large ones. It can't bring back \
          files anywhere else, and nothing that was sent or uploaded.",
-        "It still asks after it has read something that is not from you, such as a web page, and \
+        ),
+        tr(
+            "It still asks after it has read something that is not from you, such as a web page, and \
          about private files that it recognises. That helps against mistakes, but it is no wall.",
-        "It also asks before it changes or sends something with a service that you connected, such as \
+        ),
+        tr(
+            "It also asks before it changes or sends something with a service that you connected, such as \
          GitHub.",
-        "It is only for this conversation and the agents that it starts. It ends when you clear the \
+        ),
+        tr(
+            "It is only for this conversation and the agents that it starts. It ends when you clear the \
          conversation, close its window or restart SalmOS.",
+        ),
     ]
 }
 
@@ -166,14 +184,20 @@ impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Source::Page { site } => write!(f, "{}", short(site)),
-            Source::Command { command } => write!(f, "the output of {}", short(command)),
+            Source::Command { command } => {
+                f.write_str(&tr_with("the output of {command}", &[("command", &short(command))]))
+            }
             Source::File { path } => write!(f, "{}", short(path)),
-            Source::Window { title, .. } => write!(f, "the window {}", short(title)),
-            Source::Input { .. } => write!(f, "what you passed on"),
-            Source::Clipboard { .. } => write!(f, "what you copied"),
-            Source::Guest { name } => write!(f, "the words of {}", short(name)),
+            Source::Window { title, .. } => {
+                f.write_str(&tr_with("the window {title}", &[("title", &short(title))]))
+            }
+            Source::Input { .. } => f.write_str(tr("what you passed on")),
+            Source::Clipboard { .. } => f.write_str(tr("what you copied")),
+            Source::Guest { name } => {
+                f.write_str(&tr_with("the words of {name}", &[("name", &short(name))]))
+            }
             Source::Service { name, .. } => write!(f, "{}", short(name)),
-            Source::Suggestion { .. } => write!(f, "a suggestion"),
+            Source::Suggestion { .. } => f.write_str(tr("a suggestion")),
         }
     }
 }

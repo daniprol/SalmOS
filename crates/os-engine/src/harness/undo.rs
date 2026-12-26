@@ -7,9 +7,10 @@
 
 use os_core::{
     Actor, Change, ChangeKind, Conversation, OsError, Outcome, Run, RunStep, StepKind, StepState,
+    tr, tr_with,
 };
 
-use super::steps::USED;
+use super::steps::what_was_used;
 use crate::builds::build_of;
 use crate::compare::has_text;
 use crate::effects::changed_paths;
@@ -162,7 +163,7 @@ impl Runtime {
             |step: &&RunStep| step.kind == StepKind::Send && step.state == StepState::Done;
         let mut names: Vec<String> = runs
             .flat_map(|run| run.steps.iter().filter(is_sent))
-            .map(|step| step.label.trim_start_matches(USED).trim().into())
+            .map(|step| what_was_used(&step.label).into())
             .collect();
         names.dedup();
         names.into_iter().map(|name| (name, Obstacle::Sent)).collect()
@@ -219,10 +220,13 @@ impl Runtime {
             return Err(OsError::Invalid(if missed.is_empty() { nothing() } else { problem }));
         }
         self.announce_changed_files();
-        let what = if missed.is_empty() { "what" } else { "a part of what" };
+        let label = match missed.is_empty() {
+            true => tr("Took back what it changed"),
+            false => tr("Took back a part of what it changed"),
+        };
         let step = RunStep {
             kind: StepKind::Use,
-            label: format!("Took back {what} it changed"),
+            label: label.into(),
             state: StepState::Done,
             at_ms: (self.clock)(),
             took_ms: Some(0),
@@ -248,14 +252,18 @@ impl Runtime {
             title => title,
         };
         match &change.kind {
-            ChangeKind::FilesChanged { .. } if paths.is_empty() => "what a command changed".into(),
+            ChangeKind::FilesChanged { .. } if paths.is_empty() => {
+                tr("what a command changed").into()
+            }
             ChangeKind::FilesChanged { .. } => list(&paths),
             ChangeKind::FileRenamed { new_path, .. } => new_path.clone(),
             ChangeKind::FileWritten { path, .. } | ChangeKind::FileTrashed { path, .. } => {
                 path.clone()
             }
-            ChangeKind::WindowPlaced { .. } => format!("the place of {title}"),
-            ChangeKind::ThemeChanged { .. } => "the theme".into(),
+            ChangeKind::WindowPlaced { .. } => {
+                tr_with("the place of {title}", &[("title", &title)])
+            }
+            ChangeKind::ThemeChanged { .. } => tr("the theme").into(),
             _ => title,
         }
     }
@@ -273,14 +281,17 @@ fn in_words(missed: &Missed) -> String {
     }
     let sentence = |(obstacle, names): &(&Obstacle, Vec<String>)| {
         let reason = match obstacle {
-            Obstacle::Changed => ", because somebody changed that later",
-            Obstacle::Closed if names.len() > 1 => ", because the windows are closed",
-            Obstacle::Closed => ", because the window is closed",
-            Obstacle::Sent => ", because it is not on this computer",
-            Obstacle::NoCopy => ", because there is no copy from before",
+            Obstacle::Changed => tr(", because somebody changed that later"),
+            Obstacle::Closed if names.len() > 1 => tr(", because the windows are closed"),
+            Obstacle::Closed => tr(", because the window is closed"),
+            Obstacle::Sent => tr(", because it is not on this computer"),
+            Obstacle::NoCopy => tr(", because there is no copy from before"),
             Obstacle::Failed(reason) => &format!(": {reason}"),
         };
-        format!("Could not take back {}{reason}.", list(names))
+        tr_with(
+            "Could not take back {names}{reason}.",
+            &[("names", &list(names)), ("reason", &reason)],
+        )
     };
     reasons.iter().map(sentence).collect::<Vec<_>>().join(" ")
 }
@@ -291,7 +302,11 @@ fn list(names: &[String]) -> String {
     match (&names[..shown], names.len() - shown) {
         ([], _) => String::new(),
         ([one], 0) => one.clone(),
-        ([first @ .., last], 0) => format!("{} and {last}", first.join(", ")),
-        (shown, more) => format!("{} and {more} more", shown.join(", ")),
+        ([first @ .., last], 0) => {
+            tr_with("{names} and {last}", &[("names", &first.join(", ")), ("last", &last)])
+        }
+        (shown, more) => {
+            tr_with("{names} and {count} more", &[("names", &shown.join(", ")), ("count", &more)])
+        }
     }
 }

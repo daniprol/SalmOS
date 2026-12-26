@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use os_core::OsError;
+use os_core::{OsError, tr_with};
 use serde_json::Value;
 
 use super::stream::Broken;
@@ -39,13 +39,22 @@ pub(super) fn cut_off(url: &str, broken: Broken, has_begun: bool) -> Failure {
             if !has_begun {
                 return Failure { maybe_billed: true, ..no_answer(url, &error) };
             }
-            (format!("the answer from {url} was cut off: {error}"), false)
+            (
+                tr_with(
+                    "the answer from {url} was cut off: {error}",
+                    &[("url", &url), ("error", &error)],
+                ),
+                false,
+            )
         }
-        Broken::NotJson(error) => (format!("{url} did not answer with JSON: {error}"), false),
+        Broken::NotJson(error) => (
+            tr_with("{url} did not answer with JSON: {error}", &[("url", &url), ("error", &error)]),
+            false,
+        ),
         Broken::Server { text, is_passing } => {
-            (format!("the server stopped the answer: {text}"), is_passing)
+            (tr_with("the server stopped the answer: {text}", &[("text", &text)]), is_passing)
         }
-        Broken::NoEnd => (format!("the answer from {url} ended too early"), true),
+        Broken::NoEnd => (tr_with("the answer from {url} ended too early", &[("url", &url)]), true),
     };
     Failure {
         text,

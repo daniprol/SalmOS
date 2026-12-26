@@ -1,6 +1,8 @@
 //! What the window shows.
 
-use os_core::{ButtonKind, IconName, ServiceInfo, Source, TextStyle, UiNode};
+use os_core::{
+    ButtonKind, IconName, ServiceInfo, Source, TextStyle, UiNode, to_translate, tr, tr_with,
+};
 
 use super::Drawer;
 use super::choosing::{Item, Shelf};
@@ -11,7 +13,7 @@ use crate::apps::widgets::{
 };
 use crate::question::visible;
 
-const NO_APPS: &str = "Ask the agent for an app. When you like it, save it here.";
+const NO_APPS: &str = to_translate("Ask the agent for an app. When you like it, save it here.");
 
 impl Drawer {
     pub fn default_view(&self) -> UiNode {
@@ -24,7 +26,7 @@ impl Drawer {
             None => (self.toolbar(), self.apps(), self.status()),
         };
         // In a smaller window, some themes have no room for the three buttons.
-        page("App drawer", 800, 440, vec![toolbar, content, dim(status)])
+        page(tr("App drawer"), 800, 440, vec![toolbar, content, dim(status)])
     }
 
     fn toolbar(&self) -> UiNode {
@@ -32,10 +34,10 @@ impl Drawer {
             UiNode::icon_button(
                 "import",
                 IconName::Import,
-                "Import an app or a theme from a file or a link",
+                tr("Import an app or a theme from a file or a link"),
                 true,
             ),
-            input("find", &self.model.words, "Find an app"),
+            input("find", &self.model.words, tr("Find an app")),
         ])
     }
 
@@ -43,8 +45,8 @@ impl Drawer {
         let shelves = self.shelves();
         let chosen = shelves.iter().position(|shelf| *shelf == self.shelf());
         let shelves = shelves.into_iter().map(|shelf| match shelf {
-            Shelf::All => (IconName::Apps, "All apps".into()),
-            Shelf::Unsaved => (IconName::Agent, "Not saved".into()),
+            Shelf::All => (IconName::Apps, tr("All apps").into()),
+            Shelf::Unsaved => (IconName::Agent, tr("Not saved").into()),
             Shelf::Tag(tag) => (IconName::Tag, tag),
         });
         let content = match self.selected() {
@@ -62,7 +64,7 @@ impl Drawer {
         };
         UiNode::Table {
             id: "pick".into(),
-            headers: ["Name", "Tags"].map(String::from).to_vec(),
+            headers: [tr("Name"), tr("Tags")].map(String::from).to_vec(),
             rows: shown.iter().map(|it| vec![it.title().into(), it.tags().join(", ")]).collect(),
             icons: shown.iter().map(icon).collect(),
             selected_index: shown.iter().position(|item| item.id() == selected.id()),
@@ -72,10 +74,14 @@ impl Drawer {
     /// The selected app and what can be done with it.
     fn about(&self, item: &Item) -> UiNode {
         let (icon, line) = match item {
-            Item::App(app) => {
-                (app.info.icon, format!("It can {}", abilities(&app.capabilities, &app.services)))
-            }
-            Item::Window(window) => (window.icon, "Gone when you close it".into()),
+            Item::App(app) => (
+                app.info.icon,
+                tr_with(
+                    "It can {abilities}",
+                    &[("abilities", &abilities(&app.capabilities, &app.services))],
+                ),
+            ),
+            Item::Window(window) => (window.icon, tr("Gone when you close it").into()),
         };
         let icon = UiNode::Icon { id: "picture".into(), name: icon, label: String::new() };
         let title = text(item.title(), TextStyle::Heading);
@@ -83,7 +89,10 @@ impl Drawer {
         if let Item::App(app) = item
             && !app.foreign.is_empty()
         {
-            names.push(dim(format!("With content from {}", names_of(&app.foreign))));
+            names.push(dim(tr_with(
+                "With content from {sources}",
+                &[("sources", &names_of(&app.foreign))],
+            )));
         }
         let names = UiNode::Column { gap: Some(2), children: names };
         let mut children = vec![row(vec![icon, names])];
@@ -93,18 +102,18 @@ impl Drawer {
                 let tags = typed.map_or_else(|| app.tags.join(", "), |(_, tags)| tags.clone());
                 children.extend([
                     row(vec![
-                        UiNode::button("open", "Open", ButtonKind::Primary),
-                        button("export", "Export", true),
-                        button("remove", "Remove", true),
+                        UiNode::button("open", tr("Open"), ButtonKind::Primary),
+                        button("export", tr("Export"), true),
+                        button("remove", tr("Remove"), true),
                     ]),
                     UiNode::Separator,
-                    dim("Tags, with commas"),
-                    input("tags", &tags, "time, kitchen"),
+                    dim(tr("Tags, with commas")),
+                    input("tags", &tags, tr("time, kitchen")),
                 ]);
             }
             Item::Window(_) => children.push(row(vec![
-                UiNode::button("save", "Save", ButtonKind::Primary),
-                button("show", "Show", true),
+                UiNode::button("save", tr("Save"), ButtonKind::Primary),
+                button("show", tr("Show"), true),
             ])),
         }
         scroll("about", children)
@@ -112,9 +121,9 @@ impl Drawer {
 
     fn why_empty(&self) -> &'static str {
         match self.shelf() {
-            _ if !self.model.words.trim().is_empty() => "No app has this name",
-            Shelf::Unsaved => "Every open app of the agent is saved",
-            _ => NO_APPS,
+            _ if !self.model.words.trim().is_empty() => tr("No app has this name"),
+            Shelf::Unsaved => tr("Every open app of the agent is saved"),
+            _ => tr(NO_APPS),
         }
     }
 
@@ -123,15 +132,15 @@ impl Drawer {
             return self.model.news.clone();
         }
         if self.model.new_tags.is_some() {
-            return "Enter keeps the tags".into();
+            return tr("Enter keeps the tags").into();
         }
         let count = match self.system.saved_apps.len() {
-            1 => "1 app".into(),
-            count => format!("{count} apps"),
+            1 => tr("1 app").into(),
+            count => tr_with("{count} apps", &[("count", &count)]),
         };
         match self.unsaved().count() {
             0 => count,
-            open => format!("{count}, and {open} not saved"),
+            open => tr_with("{count}, and {open} not saved", &[("count", &count), ("open", &open)]),
         }
     }
 }
@@ -148,15 +157,15 @@ fn names_of(sources: &[Source]) -> String {
 fn import_toolbar(importing: &Importing) -> UiNode {
     let ready = importing.about().is_some();
     let is_theme = matches!(importing.about(), Some(About::Theme(..)));
-    let label = if is_theme { "Add and use" } else { "Add to the drawer" };
+    let label = if is_theme { tr("Add and use") } else { tr("Add to the drawer") };
     let mut add = UiNode::button("add", label, ButtonKind::Primary);
     if let UiNode::Button { disabled, .. } = &mut add {
         *disabled = !ready;
     }
     row(vec![
-        input("link", &importing.link, "Paste a link to an app or a theme and press Enter"),
+        input("link", &importing.link, tr("Paste a link to an app or a theme and press Enter")),
         add,
-        UiNode::icon_button("import", IconName::Close, "Cancel", true),
+        UiNode::icon_button("import", IconName::Close, tr("Cancel"), true),
     ])
 }
 
@@ -172,8 +181,8 @@ impl Importing {
         let list = icon_list("file", rows, chosen);
         let about = match (&self.app, &self.chosen) {
             (Some(app), _) => app.view(&self.foreign, services),
-            (None, Some(Chosen::Link(_))) => dim("Reading the link…"),
-            (None, _) => dim("Paste a link or choose a file, and see what it is"),
+            (None, Some(Chosen::Link(_))) => dim(tr("Reading the link…")),
+            (None, _) => dim(tr("Paste a link or choose a file, and see what it is")),
         };
         split(0.35, list, about)
     }
@@ -181,27 +190,28 @@ impl Importing {
     fn status(&self) -> String {
         match self.about() {
             Some(About::App(..)) => {
-                return "It never gets more than this list. Add it only if you want all of it"
+                return tr("It never gets more than this list. Add it only if you want all of it")
                     .into();
             }
             Some(About::Theme(..)) => {
-                return "You can remove it in Settings, on the page Appearance".into();
+                return tr("You can remove it in Settings, on the page Appearance").into();
             }
             None => {}
         }
         match self.files.as_ref().map(Vec::len) {
-            None => "Looking for apps and themes…".into(),
+            None => tr("Looking for apps and themes…").into(),
             Some(0) => {
-                "There is no app or theme in your SalmOS folder. You can copy one there".into()
+                tr("There is no app or theme in your SalmOS folder. You can copy one there").into()
             }
-            Some(_) => "Nothing is kept before you add it".into(),
+            Some(_) => tr("Nothing is kept before you add it").into(),
         }
     }
 }
 
 impl Candidate {
     fn view(&self, foreign: &[Source], services: &[ServiceInfo]) -> UiNode {
-        let code = section("What is in the file", vec![text(visible(&self.code), TextStyle::Mono)]);
+        let code =
+            section(tr("What is in the file"), vec![text(visible(&self.code), TextStyle::Mono)]);
         let (title, about) = match &self.about {
             Ok(About::Theme(id, name)) => {
                 let preview = UiNode::Preview {
@@ -210,21 +220,23 @@ impl Candidate {
                     label: String::new(),
                     selected: false,
                 };
-                let words = dim("A theme is only colors and sizes. It can do nothing else.");
+                let words = dim(tr("A theme is only colors and sizes. It can do nothing else."));
                 (name.clone(), spaced(10, vec![preview, words]))
             }
             Ok(About::App(title, may)) => {
                 let lines = permissions(&may.capabilities, &may.services, services);
                 let line = |(what, rule)| spaced(2, vec![text(what, TextStyle::Normal), dim(rule)]);
                 let title = shorten(&visible(title).replace('\n', " "), MAX_TITLE);
-                (title, section("This app can", lines.into_iter().map(line).collect()))
+                (title, section(tr("This app can"), lines.into_iter().map(line).collect()))
             }
             Err(problem) => {
-                ("This is no app and no theme".into(), text(visible(problem), TextStyle::Error))
+                (tr("This is no app and no theme").into(), text(visible(problem), TextStyle::Error))
             }
         };
-        let names =
-            vec![text(title, TextStyle::Heading), dim(format!("From {}", names_of(foreign)))];
+        let names = vec![
+            text(title, TextStyle::Heading),
+            dim(tr_with("From {source}", &[("source", &names_of(foreign))])),
+        ];
         column(vec![spaced(2, names), scroll("code", vec![about, UiNode::Separator, code])])
     }
 }

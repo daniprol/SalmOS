@@ -14,7 +14,7 @@ mod run;
 mod session;
 
 use os_core::{
-    App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, WindowInfo,
+    App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, WindowInfo, tr,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -37,7 +37,7 @@ impl App for Terminal {
     }
 
     fn title(&self) -> &str {
-        "Terminal"
+        tr("Terminal")
     }
 
     fn state_json(&self) -> Value {

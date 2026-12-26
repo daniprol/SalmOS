@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use os_core::{OsError, ToolResult};
+use os_core::{OsError, ToolResult, to_translate};
 use serde_json::{Value, json};
 
 use super::conversation::Call;
@@ -69,7 +69,7 @@ impl Provider {
             Provider::Anthropic => "Claude (Anthropic)",
             Provider::OpenAi => "OpenAI",
             Provider::Gemini => "Gemini (Google)",
-            Provider::OwnServer => "Your own server",
+            Provider::OwnServer => to_translate("Your own server"),
         }
     }
 

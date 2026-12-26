@@ -29,6 +29,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         window_id: "notes".into(),
         prompt: "Add a counter".into(),
         now: String::new(),
+        language: Default::default(),
         background: false,
         mode: Mode::default(),
         target: None,

@@ -14,7 +14,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use os_core::{ChangeKind, Command, OsError};
+use os_core::{ChangeKind, Command, OsError, fill, to_translate, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::{safe_write, text_file};
@@ -25,7 +25,8 @@ pub(super) const TRASH: &str = ".trash";
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// For Windows, where the words of a model or a habit of a person can differ from this.
-const HINT: &str = "Write it from the workspace and with `/`, such as `notes/ideas.txt`";
+const HINT: &str =
+    to_translate("Write it from the workspace and with `/`, such as `notes/ideas.txt`");
 
 #[derive(Clone)]
 pub struct Workspace {
@@ -45,9 +46,12 @@ impl Workspace {
     }
 
     fn open_with(folder: &Path, trash: impl Fn(&Path) -> PathBuf) -> Result<Self, OsError> {
-        fs::create_dir_all(folder).map_err(|error| file_error("open", &folder.display(), error))?;
-        let root =
-            folder.canonicalize().map_err(|error| file_error("open", &folder.display(), error))?;
+        fs::create_dir_all(folder).map_err(|error| {
+            file_error(tr("can't open `{path}`: {error}"), &folder.display(), error)
+        })?;
+        let root = folder.canonicalize().map_err(|error| {
+            file_error(tr("can't open `{path}`: {error}"), &folder.display(), error)
+        })?;
         let root = names::plain(root);
         let workspace = Workspace { trash: trash(&root), root };
         workspace.clean_up();
@@ -72,7 +76,7 @@ impl Workspace {
         if self.resolve(path)?.is_dir() {
             return Ok(());
         }
-        Err(OsError::File(format!("there is no folder `{path}`")))
+        Err(OsError::File(tr_with("there is no folder `{path}`", &[("path", &path)])))
     }
 
     /// Finds the mistakes that make a question to the person pointless.
@@ -88,7 +92,7 @@ impl Workspace {
     /// Folders first, then by name.
     pub fn list(&self, path: &str) -> Result<Value, OsError> {
         let folder = self.resolve(path)?;
-        let failed = |error| file_error("list", &path, error);
+        let failed = |error| file_error(tr("can't list `{path}`: {error}"), &path, error);
         let mut entries = Vec::new();
         for entry in fs::read_dir(&folder).map_err(failed)? {
             let entry = entry.map_err(failed)?;
@@ -121,7 +125,8 @@ impl Workspace {
     }
 
     pub fn read(&self, path: &str) -> Result<String, OsError> {
-        self.current_text(path)?.ok_or_else(|| OsError::File(format!("`{path}` does not exist")))
+        self.current_text(path)?
+            .ok_or_else(|| OsError::File(tr_with("`{path}` does not exist", &[("path", &path)])))
     }
 
     /// Writes a file and creates its folders. Returns the change, unless nothing changed.
@@ -132,7 +137,10 @@ impl Workspace {
             return Ok(None);
         }
         if content.len() as u64 > MAX_FILE_BYTES {
-            return Err(OsError::File(format!("`{path}` would be larger than 1 MB")));
+            return Err(OsError::File(tr_with(
+                "`{path}` would be larger than 1 MB",
+                &[("path", &path)],
+            )));
         }
         let made_folder = self.save(path, content)?;
         let after = content.into();
@@ -143,7 +151,7 @@ impl Workspace {
     pub fn new_file(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.resolve(path)?;
         if is_present(&full) {
-            return Err(OsError::File(format!("`{path}` already exists")));
+            return Err(OsError::File(tr_with("`{path}` already exists", &[("path", &path)])));
         }
         Ok(full)
     }
@@ -152,7 +160,7 @@ impl Workspace {
     pub fn existing(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.resolve(path)?;
         if !full.is_file() {
-            return Err(OsError::File(format!("`{path}` is not a file")));
+            return Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)])));
         }
         Ok(full)
     }
@@ -188,7 +196,10 @@ impl Workspace {
                 let (from, to) =
                     if back { (after, before.as_ref()) } else { (before.as_ref(), after) };
                 if self.current_text(path)?.as_ref() != from {
-                    return Err(OsError::File(format!("`{path}` was changed by something else")));
+                    return Err(OsError::File(tr_with(
+                        "`{path}` was changed by something else",
+                        &[("path", &path)],
+                    )));
                 }
                 match to {
                     Some(content) => self.save(path, content).map(drop),
@@ -211,11 +222,13 @@ impl Workspace {
         let folders = Path::new(path).ancestors().skip(1);
         let made_folder = folders.take_while(|f| !is_present(&self.root.join(f))).last();
         if let Some(folder) = full.parent() {
-            fs::create_dir_all(folder).map_err(|error| file_error("write", &path, error))?;
+            fs::create_dir_all(folder)
+                .map_err(|error| file_error(tr("can't write `{path}`: {error}"), &path, error))?;
         }
         let old = fs::read(&full).unwrap_or_default();
         let content = text_file::in_the_style_of(&old, content);
-        safe_write::write(&full, &content).map_err(|error| file_error("write", &path, error))?;
+        safe_write::write(&full, &content)
+            .map_err(|error| file_error(tr("can't write `{path}`: {error}"), &path, error))?;
         Ok(made_folder.map(names::with_slashes))
     }
 
@@ -242,12 +255,14 @@ impl Workspace {
                 .ok()
                 .is_some_and(|real| target.canonicalize().ok() == Some(real));
         if is_present(&target) && !is_same {
-            return Err(OsError::File(format!("`{to}` already exists")));
+            return Err(OsError::File(tr_with("`{to}` already exists", &[("to", &to)])));
         }
         if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder).map_err(|error| file_error("move", &from, error))?;
+            fs::create_dir_all(folder)
+                .map_err(|error| file_error(tr("can't move `{path}`: {error}"), &from, error))?;
         }
-        fs::rename(source, target).map_err(|error| file_error("move", &from, error))
+        fs::rename(source, target)
+            .map_err(|error| file_error(tr("can't move `{path}`: {error}"), &from, error))
     }
 
     /// The text in a file, or `None` when there is no file. Fails for anything that is not a
@@ -263,25 +278,29 @@ impl Workspace {
         if !is_present(&full) {
             return Ok(None);
         }
-        let details = fs::metadata(&full).map_err(|error| file_error("read", &path, error))?;
+        let details = fs::metadata(&full)
+            .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error))?;
         if !details.is_file() {
-            return Err(OsError::File(format!("`{path}` is not a file")));
+            return Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)])));
         }
         if details.len() > MAX_FILE_BYTES {
-            return Err(OsError::File(format!("`{path}` is larger than 1 MB")));
+            return Err(OsError::File(tr_with("`{path}` is larger than 1 MB", &[("path", &path)])));
         }
-        let bytes = fs::read(&full).map_err(|error| file_error("read", &path, error))?;
+        let bytes = fs::read(&full)
+            .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error))?;
         let text = text_file::read(bytes);
-        text.map(Some).ok_or_else(|| OsError::File(format!("`{path}` is not a text file")))
+        text.map(Some).ok_or_else(|| {
+            OsError::File(tr_with("`{path}` is not a text file", &[("path", &path)]))
+        })
     }
 
     fn deletable(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.resolve(path)?;
         if full == self.root {
-            return Err(OsError::File("the workspace itself can't be deleted".into()));
+            return Err(OsError::File(tr("the workspace itself can't be deleted").into()));
         }
         if !is_present(&full) {
-            return Err(OsError::File(format!("`{path}` does not exist")));
+            return Err(OsError::File(tr_with("`{path}` does not exist", &[("path", &path)])));
         }
         Ok(full)
     }
@@ -306,7 +325,7 @@ impl Workspace {
     /// Like [`Workspace::inside`], but the trash is out of reach too.
     fn resolve(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.inside(path)?;
-        let in_trash = || OsError::Denied(format!("`{path}` is in the trash"));
+        let in_trash = || OsError::Denied(tr_with("`{path}` is in the trash", &[("path", &path)]));
         if full.starts_with(&self.trash) {
             return Err(in_trash());
         }
@@ -344,7 +363,11 @@ impl Workspace {
     pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));
         if cfg!(windows) && !names::are_ordinary(path) {
-            return Err(OsError::Denied(format!("`{path}` is not a path that works here. {HINT}")));
+            return Err(OsError::Denied(format!(
+                "{} {}",
+                tr_with("`{path}` is not a path that works here.", &[("path", &path)]),
+                tr(HINT)
+            )));
         }
         let mut inner = PathBuf::new();
         for part in Path::new(path).components() {
@@ -382,8 +405,9 @@ pub(super) fn is_trash(name: &str) -> bool {
     name.eq_ignore_ascii_case(TRASH)
 }
 
-fn file_error(action: &str, path: &dyn std::fmt::Display, error: io::Error) -> OsError {
-    OsError::File(format!("can't {action} `{path}`: {error}"))
+/// `what` is a sentence with a place for the path and one for the error.
+fn file_error(what: &str, path: &dyn std::fmt::Display, error: io::Error) -> OsError {
+    OsError::File(fill(what, &[("path", &path), ("error", &error)]))
 }
 
 /// 0 on a disk that does not know.

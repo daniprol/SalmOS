@@ -60,7 +60,7 @@ mod themes;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{Actor, App, Message, OsError};
+use os_core::{Actor, App, Message, OsError, to_translate, tr};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
@@ -84,7 +84,7 @@ pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
 pub const DESKTOP_ID: &str = "desktop";
 
-const FIX_PROMPT: &str = "Fix the error of this window";
+const FIX_PROMPT: &str = to_translate("Fix the error of this window");
 
 const DEFAULT_THEME: &str = "shadcn";
 
@@ -269,7 +269,7 @@ impl Runtime {
                 let error = self.windows.find_mut(id)?.error.clone();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
                 if is_trial {
-                    self.change_tried_build(id, FIX_PROMPT, Some(error))?;
+                    self.change_tried_build(id, tr(FIX_PROMPT), Some(error))?;
                     self.windows.find_mut(id)?.error = None;
                     return Ok(());
                 }
@@ -277,11 +277,11 @@ impl Runtime {
                 // It can quote the output of a program, so it is not a part of the request.
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
-                    prompt: FIX_PROMPT.to_string(),
+                    prompt: tr(FIX_PROMPT).to_string(),
                     input: Some(error),
                     with_copied: !is_guest,
                     by_person: message.actor == Actor::Human,
-                    foreign: asked_by(&message.actor, FIX_PROMPT),
+                    foreign: asked_by(&message.actor, tr(FIX_PROMPT)),
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -304,7 +304,7 @@ impl Runtime {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {
                     Some(run) => self.pause_run(run, pause)?,
-                    None => self.pause_agent(pause.then_some(BY_PERSON))?,
+                    None => self.pause_agent(pause.then_some(tr(BY_PERSON)))?,
                 }
             }
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,

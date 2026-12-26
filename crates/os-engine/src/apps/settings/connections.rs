@@ -2,7 +2,7 @@
 
 use os_core::{
     ButtonKind, Command, Connection, Message, OAuth, Service, ServiceInfo, ServiceTool, SignIn,
-    SystemInfo, TextStyle, UiNode,
+    SystemInfo, TextStyle, UiNode, tr, tr_with, translation,
 };
 use serde_json::json;
 
@@ -34,14 +34,16 @@ pub fn update(open: &mut usize, system: &SystemInfo, msg: &Message) -> Vec<Comma
 
 pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
     let Some(info) = system.services.get(open).or_else(|| system.services.first()) else {
-        return vec![dim("Start SalmOS without --brain to connect services such as GitHub here.")];
+        return vec![dim(tr(
+            "Start SalmOS without --brain to connect services such as GitHub here.",
+        ))];
     };
     let service = &info.service;
     let names = system.services.iter().map(|info| info.service.name.clone());
     let state = match info.connection {
-        Connection::Failed(_) => "Connection",
-        _ if info.is_connected => "Connected",
-        _ => "Connect",
+        Connection::Failed(_) => tr("Connection"),
+        _ if info.is_connected => tr("Connected"),
+        _ => tr("Connect"),
     };
     let mut parts = vec![
         spaced(
@@ -52,9 +54,9 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
                     options: names.collect(),
                     selected_index: system.services.iter().position(|it| it == info).unwrap_or(0),
                 },
-                dim(format!(
-                    "{}, for the agent and for apps that say that they need it.",
-                    service.about
+                dim(tr_with(
+                    "{about}, for the agent and for apps that say that they need it.",
+                    &[("about", &translation(&service.about).unwrap_or(&service.about))],
                 )),
             ],
         ),
@@ -66,18 +68,18 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
     };
     let reads = spaced(6, tools(true));
     let changes = spaced(6, tools(false));
-    parts.push(section("What it may read", vec![
+    parts.push(section(tr("What it may read"), vec![
         reads,
         dim(
-            "What the agent reads goes to the company of your model. Others can write things there to \
-             trick it, so after reading it asks before it changes a file or sends something.",
+            tr("What the agent reads goes to the company of your model. Others can write things there to \
+             trick it, so after reading it asks before it changes a file or sends something."),
         ),
     ]));
     parts.push(section(
-        "What it may change",
+        tr("What it may change"),
         vec![
             changes,
-            dim("SalmOS asks you each time and shows you all of it. Undo can't take it back."),
+            dim(tr("SalmOS asks you each time and shows you all of it. Undo can't take it back.")),
         ],
     ));
     vec![spaced(22, parts)]
@@ -99,27 +101,37 @@ fn connection(info: &ServiceInfo, system: &SystemInfo) -> Vec<UiNode> {
     match &info.connection {
         Connection::Failed(why) => parts.push(text(why, TextStyle::Error)),
         Connection::Trying => parts.push(dim(match service.sign_in {
-            SignIn::Key { .. } => "Trying your key…",
-            SignIn::Browser(_) => "Waiting for you in your web browser…",
+            SignIn::Key { .. } => tr("Trying your key…"),
+            SignIn::Browser(_) => tr("Waiting for you in your web browser…"),
         })),
-        Connection::Works => parts.push(text("It works.", TextStyle::Normal)),
+        Connection::Works => parts.push(text(tr("It works."), TextStyle::Normal)),
         Connection::Untried => {}
     }
     match &service.sign_in {
         SignIn::Key { page, .. } if info.is_connected => {
             let key = service.key_name();
             parts.push(row(vec![
-                text(format!("Your key is saved in {place}"), TextStyle::Normal),
-                button(&sign_in(service), "Try it", true),
-                disconnect(&key, "Remove"),
+                text(
+                    tr_with("Your key is saved in {place}", &[("place", &place)]),
+                    TextStyle::Normal,
+                ),
+                button(&sign_in(service), tr("Try it"), true),
+                disconnect(&key, tr("Remove")),
             ]));
-            parts.push(secret(&key, "Paste another key to replace it"));
-            parts.push(dim(format!("Make another one at {page}.")));
+            parts.push(secret(&key, tr("Paste another key to replace it")));
+            parts.push(dim(tr_with("Make another one at {page}.", &[("page", &page)])));
         }
         SignIn::Key { page, advice, .. } => {
-            parts.push(secret(&service.key_name(), "Paste the key here and press Enter"));
-            parts.push(dim(format!("Make a key at {page}. {advice}")));
-            parts.push(dim(format!("It is kept in {place}. No app and no agent can read it.")));
+            parts.push(secret(&service.key_name(), tr("Paste the key here and press Enter")));
+            parts.push(dim(format!(
+                "{} {}",
+                tr_with("Make a key at {page}.", &[("page", &page)]),
+                translation(advice).unwrap_or(advice)
+            )));
+            parts.push(dim(tr_with(
+                "It is kept in {place}. No app and no agent can read it.",
+                &[("place", &place)],
+            )));
         }
         SignIn::Browser(oauth) => parts.extend(with_browser(info, oauth, system, place)),
     }
@@ -137,28 +149,28 @@ fn with_browser(
     let has_client = system.secrets.contains(&oauth.client);
     if !has_client {
         return vec![
-            text("First, make a client of your own. You need it only once.", TextStyle::Normal),
-            secret(&oauth.client, "Paste its JSON file here and press Enter"),
-            dim(format!(
-                "Make it at {}, of the kind Desktop app. It is kept in {place}. No app and no agent \
+            text(tr("First, make a client of your own. You need it only once."), TextStyle::Normal),
+            secret(&oauth.client, tr("Paste its JSON file here and press Enter")),
+            dim(tr_with(
+                "Make it at {page}, of the kind Desktop app. It is kept in {place}. No app and no agent \
                  can read it.",
-                oauth.client_page
+                &[("page", &oauth.client_page), ("place", &place)],
             )),
         ];
     }
-    let label = if info.is_connected { "Sign in again" } else { "Sign in" };
+    let label = if info.is_connected { tr("Sign in again") } else { tr("Sign in") };
     let kind = if info.is_connected { ButtonKind::Normal } else { ButtonKind::Primary };
     let mut buttons = vec![UiNode::button(&sign_in(service), label, kind)];
     if info.is_connected {
-        buttons.push(disconnect(&service.key_name(), "Sign out"));
+        buttons.push(disconnect(&service.key_name(), tr("Sign out")));
     }
-    buttons.push(disconnect(&oauth.client, "Remove your client"));
+    buttons.push(disconnect(&oauth.client, tr("Remove your client")));
     vec![
         row(buttons),
-        dim(
+        dim(tr(
             "Your web browser opens. It asks you only for what is switched on below, so sign in again \
              after you switch on more.",
-        ),
+        )),
     ]
 }
 

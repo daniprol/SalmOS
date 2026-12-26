@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use os_core::terminal::Cursor;
 use os_core::ui::{LineStyle, TerminalLine};
-use os_core::{Actor, Command, Message, UiNode, WindowInfo};
+use os_core::{Actor, Command, Message, UiNode, WindowInfo, to_translate, tr};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -15,7 +15,7 @@ use super::pipe::Stage;
 use crate::apps::plain_text::plain_lines;
 use crate::apps::widgets::{page, send};
 
-const WELCOME: &str = "Type a command. Up brings back earlier ones.";
+const WELCOME: &str = to_translate("Type a command. Up brings back earlier ones.");
 const MAX_LINES: usize = 500;
 
 /// The part that survives a new start.
@@ -61,7 +61,7 @@ impl Default for Session {
         Session {
             folder: ROOT.into(),
             line: Line::default(),
-            lines: vec![TerminalLine::new(WELCOME, LineStyle::Dim)],
+            lines: vec![TerminalLine::new(tr(WELCOME), LineStyle::Dim)],
             running: None,
             code: None,
             work: Work::default(),
@@ -166,7 +166,7 @@ impl Session {
         let screen = program.and_then(|program| program.screen.clone());
         let mut lines = screen.unwrap_or_else(|| self.lines.clone());
         if self.work.question.is_some() {
-            lines.push(TerminalLine::new("asking the agent...", LineStyle::Dim));
+            lines.push(TerminalLine::new(tr("asking the agent..."), LineStyle::Dim));
         }
         let terminal = UiNode::Terminal {
             id: "line".into(),
@@ -178,7 +178,7 @@ impl Session {
             cursor: program.and_then(|program| program.cursor),
             fix: false,
         };
-        page("Terminal", 640, 360, vec![terminal])
+        page(tr("Terminal"), 640, 360, vec![terminal])
     }
 }
 

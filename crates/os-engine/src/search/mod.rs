@@ -11,7 +11,7 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use os_core::{Actor, Found, IconName, Message};
+use os_core::{Actor, Found, IconName, Message, tr, tr_with};
 use serde_json::{Value, json};
 
 use crate::apps::{HISTORY_ID, file_icon, opens_path};
@@ -146,7 +146,8 @@ impl Runtime {
 
     fn found_windows(&mut self) -> Vec<Named> {
         let windows = self.windows.iter().map(|window| {
-            let detail = if window.place.minimized { "Hidden window" } else { "Open window" };
+            let detail =
+                if window.place.minimized { tr("Hidden window") } else { tr("Open window") };
             let message = Message::new(Actor::Human, &window.id, "os.focus", json!({}));
             let names = [window.app.title(), &window.app_id].map(String::from);
             (names, self.icon_of(window), detail, message)
@@ -162,12 +163,12 @@ impl Runtime {
         // An app that is open is found as its window.
         let is_open = |id: &str, code| self.windows.latest_of(id, code).is_some();
         let installed = self.registry.infos().into_iter().filter(|app| !is_open(&app.id, None));
-        let installed = installed.map(|app| (app, "App".to_string(), Vec::new()));
+        let installed = installed.map(|app| (app, tr("App").to_string(), Vec::new()));
         let saved = self.drawer.apps();
         let saved = saved.filter(|app| !is_open(&app.info.id, self.drawer.code(&app.info.id)));
         let saved = saved.map(|app| {
             let tags = app.tags.iter().map(|tag| format!(", {tag}")).collect::<String>();
-            (app.info.clone(), format!("Your app{tags}"), app.tags.clone())
+            (app.info.clone(), format!("{}{tags}", tr("Your app")), app.tags.clone())
         });
         let apps = installed.chain(saved).collect::<Vec<_>>().into_iter();
         let apps = apps.filter_map(|(app, detail, tags)| {
@@ -184,9 +185,9 @@ impl Runtime {
                 icon: file_icon(file.name(), file.is_dir),
                 title: file.name().into(),
                 detail: match file.folder() {
-                    _ if file.is_dir => "Folder".into(),
-                    Some(folder) => format!("in {folder}"),
-                    None => "File".into(),
+                    _ if file.is_dir => tr("Folder").into(),
+                    Some(folder) => tr_with("in {folder}", &[("folder", &folder)]),
+                    None => tr("File").into(),
                 },
                 by_name,
                 message: message_to_open(&file.path, file.is_dir),
@@ -210,7 +211,7 @@ impl Runtime {
         Some(Found {
             icon: IconName::Clock,
             title: step.label,
-            detail: format!("History, {}", time.unwrap_or_default()),
+            detail: tr_with("History, {time}", &[("time", &time.unwrap_or_default())]),
             by_name: false,
             message: to_desktop("os.open", payload),
         })

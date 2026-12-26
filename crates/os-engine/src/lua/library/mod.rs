@@ -9,6 +9,7 @@
 //!
 //! - `string_lib`: `find`, `match`, `gmatch` and `rep`, and `gsub` in a file of its own.
 //! - `table_lib`: `insert` and `remove`.
+//! - `translate`: the function `tr`, which Lua doesn't have.
 //! - `pattern`, with `byte_class`: the matcher behind the string functions.
 //! - `arguments`: reads what a function was called with, by Lua's rules.
 
@@ -20,6 +21,7 @@ mod string_lib;
 mod table_lib;
 #[cfg(test)]
 mod tests;
+mod translate;
 
 use std::rc::Rc;
 
@@ -32,5 +34,6 @@ pub use arguments::error_at_call;
 /// Puts the replacements in the place of the originals.
 pub fn install(lua: &Lua, meter: &Rc<Meter>) -> mlua::Result<()> {
     string_lib::install(lua, meter)?;
-    table_lib::install(lua)
+    table_lib::install(lua)?;
+    translate::install(lua)
 }

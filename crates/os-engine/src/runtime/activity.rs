@@ -1,6 +1,6 @@
 //! What the activity monitor shows: how busy the computer is, and what can be stopped.
 
-use os_core::{Command, Work, WorkItem, WorkKind};
+use os_core::{Command, Work, WorkItem, WorkKind, tr};
 
 use super::Runtime;
 use crate::apps::{ACTIVITY_ID, AGENTS_ID};
@@ -54,7 +54,7 @@ impl Runtime {
                 _ => String::new(),
             };
             let title = self.app(window_id).map_or("SalmOS", |app| app.title());
-            let by = if ticket.is_some() { "The agent" } else { title };
+            let by = if ticket.is_some() { tr("The agent") } else { title };
             WorkItem {
                 kind: WorkKind::Command,
                 id: program.id.to_string(),

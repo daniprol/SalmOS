@@ -2,13 +2,13 @@
 //! them, so they say what happened and where. A message of an app is called what the app calls
 //! it, because nobody else knows what it means.
 
-use os_core::{ChangeKind, Message};
+use os_core::{ChangeKind, Message, to_translate, tr, tr_with};
 
 /// How much of a text that somebody entered is shown.
 const MAX_ENTERED: usize = 24;
 
 /// How the label of a change begins that takes back another one.
-pub const TOOK_BACK: &str = "Took back: ";
+pub const TOOK_BACK: &str = to_translate("Took back: ");
 
 /// What `message` did in the app with this title. Who did it is not in here.
 ///
@@ -21,55 +21,69 @@ pub fn app_label(title: &str, message: &Message) -> String {
     }
     let value = message.text("value").map(str::trim);
     let what = match value {
-        Some("") if message.payload.get("submit").is_some() => format!("entered {name}"),
+        Some("") if message.payload.get("submit").is_some() => {
+            tr_with("entered {name}", &[("name", &name)])
+        }
         Some(value) if message.payload.get("submit").is_some() => {
             let line = value.replace('\n', " ");
             let start: String = line.chars().take(MAX_ENTERED).collect();
-            format!("entered {start}{}", if start.len() < line.len() { "…" } else { "" })
+            let more = if start.len() < line.len() { "…" } else { "" };
+            tr_with("entered {name}", &[("name", &(start + more))])
         }
-        Some(_) => format!("typed in {name}"),
-        None if message.payload.get("checked").is_some() => format!("switched {name}"),
-        None if message.payload.get("index").is_some() => format!("chose in {name}"),
+        Some(_) => tr_with("typed in {name}", &[("name", &name)]),
+        None if message.payload.get("checked").is_some() => {
+            tr_with("switched {name}", &[("name", &name)])
+        }
+        None if message.payload.get("index").is_some() => {
+            tr_with("chose in {name}", &[("name", &name)])
+        }
         None => name,
     };
     format!("{title}: {what}")
 }
 
 pub fn patch_label(title: &str) -> String {
-    format!("{title}: new code")
+    format!("{title}: {}", tr("new code"))
 }
 
 pub fn closed_label(title: &str) -> String {
-    format!("Closed {title}")
+    tr_with("Closed {title}", &[("title", &title)])
 }
 
 pub fn took_back_label(label: &str) -> String {
-    format!("{TOOK_BACK}{label}")
+    format!("{}{label}", tr(TOOK_BACK))
 }
 
 /// The label of a file that was written or deleted.
 pub fn file_label(kind: &ChangeKind) -> String {
     match kind {
-        ChangeKind::FileWritten { path, before: None, .. } => format!("Created {path}"),
-        ChangeKind::FileWritten { path, .. } => format!("Saved {path}"),
-        ChangeKind::FileTrashed { path, .. } => format!("Deleted {path}"),
-        ChangeKind::FileRenamed { path, new_path } => format!("Renamed {path} to {new_path}"),
+        ChangeKind::FileWritten { path, before: None, .. } => {
+            tr_with("Created {path}", &[("path", &path)])
+        }
+        ChangeKind::FileWritten { path, .. } => tr_with("Saved {path}", &[("path", &path)]),
+        ChangeKind::FileTrashed { path, .. } => tr_with("Deleted {path}", &[("path", &path)]),
+        ChangeKind::FileRenamed { path, new_path } => {
+            tr_with("Renamed {path} to {new_path}", &[("path", &path), ("new_path", &new_path)])
+        }
         ChangeKind::FilesChanged { files, missed, .. } => {
             let paths: Vec<&String> = files.iter().map(|file| &file.path).chain(missed).collect();
             let what = match paths[..] {
                 [path] => path.clone(),
-                _ => format!("{} files", paths.len()),
+                _ => tr_with("{count} files", &[("count", &paths.len())]),
             };
             if paths.is_empty() {
-                return "A command ran. There are no copies, so undo can't take it back".into();
+                return tr("A command ran. There are no copies, so undo can't take it back").into();
             }
             match missed.len() {
-                0 => format!("A command changed {what}"),
-                _ => format!("A command changed {what}. Undo has no copy of {}", missed.join(", ")),
+                0 => tr_with("A command changed {what}", &[("what", &what)]),
+                _ => tr_with(
+                    "A command changed {what}. Undo has no copy of {missed}",
+                    &[("what", &what), ("missed", &missed.join(", "))],
+                ),
             }
         }
         ChangeKind::Reverted { change, .. } => took_back_label(&file_label(change)),
-        _ => "A change".into(),
+        _ => tr("A change").into(),
     }
 }
 

@@ -12,7 +12,7 @@ mod shelf;
 #[cfg(test)]
 mod tests;
 
-use os_core::{Capability, ChangeKind, Command, Message, OsError, SavedApp, Source};
+use os_core::{Capability, ChangeKind, Command, Message, OsError, SavedApp, Source, tr, tr_with};
 
 use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
@@ -37,8 +37,9 @@ impl Runtime {
         let window = self.windows.find_mut(&message.window_id)?;
         let (title, app_id) = (window.app.title().to_string(), window.app_id.clone());
         let Some(source) = window.source.clone() else {
-            return Err(OsError::Invalid(format!(
-                "{title} is installed already. The drawer is for apps that the agent made"
+            return Err(OsError::Invalid(tr_with(
+                "{title} is installed already. The drawer is for apps that the agent made",
+                &[("title", &title)],
             )));
         };
         let source = read(&source).1;
@@ -52,10 +53,17 @@ impl Runtime {
         let tags = self.drawer.text(&id).map(|text| read(text).0).unwrap_or_default();
         let (_, new) = self.check_app(&id, &code)?;
         if !new.is_in(&may) {
-            return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
+            return Err(OsError::Invalid(
+                tr("a change wants to give the app new capabilities").into(),
+            ));
         }
         self.mark_kept(&message.window_id, &id);
-        self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))?;
+        self.put_in_drawer(
+            message,
+            &id,
+            Some(with_tags(&tags, &code)),
+            tr_with("Saved {title}", &[("title", &title)]),
+        )?;
         self.begin_memory(&message.window_id, &id);
         Ok(())
     }
@@ -68,12 +76,20 @@ impl Runtime {
         // Some editors on Windows begin a file with this letter that nobody sees.
         let (tags, code) = read(source.trim_start_matches('\u{feff}'));
         if let Some(id) = self.drawer.with_shared_code(code) {
-            return Err(OsError::Invalid(format!("the drawer has this app already, as `{id}`")));
+            return Err(OsError::Invalid(tr_with(
+                "the drawer has this app already, as `{id}`",
+                &[("id", &id)],
+            )));
         }
         let id = self.free_app_id(name);
         let (title, may) = self.check_app(&id, code)?;
         let text = with_tags(&tags, &may.pin(code));
-        self.put_in_drawer(message, &id, Some(text), format!("Imported {title}"))?;
+        self.put_in_drawer(
+            message,
+            &id,
+            Some(text),
+            tr_with("Imported {title}", &[("title", &title)]),
+        )?;
         let mut sources = carried(&message.payload);
         if sources.is_empty() {
             sources.push(Source::File { path: format!("{name}.lua") });
@@ -98,13 +114,13 @@ impl Runtime {
         if new.as_deref() == self.drawer.text(&id) {
             return Ok(());
         }
-        self.put_in_drawer(message, &id, new, format!("Tagged {title}"))
+        self.put_in_drawer(message, &id, new, tr_with("Tagged {title}", &[("title", &title)]))
     }
 
     /// `os.remove_app`: takes an app out of the drawer. Its open windows stay.
     pub(crate) fn remove_app(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, title) = self.saved_app(message)?;
-        self.put_in_drawer(message, &id, None, format!("Removed {title}"))
+        self.put_in_drawer(message, &id, None, tr_with("Removed {title}", &[("title", &title)]))
     }
 
     /// `os.export_app`: writes the file of an app to the workspace, as if the window had done it. What it
