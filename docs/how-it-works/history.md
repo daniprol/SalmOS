@@ -74,7 +74,7 @@ website can't be taken back, and nothing tells you about that.
 ## Files that a command changed
 
 When you allow a command that you did not write yourself, SalmOS first copies the files of the workspace
-to `.trash`. Afterwards it keeps the copies of the files that the command changed or deleted. All of them
+to a [hidden folder next to it](permissions.md#files). Afterwards it keeps the copies of the files that the command changed or deleted. All of them
 are one step in the history, such as *A command changed 3 files*. This works for every kind of file, also for photos.
 
 It has limits:

@@ -23,7 +23,12 @@ fn delete(path: &str) -> Command {
 }
 
 fn shell(command: &str) -> Command {
-    Command::RunShell { command: command.into(), ask_first: false, mode: ShellMode::Quick }
+    Command::RunShell {
+        command: command.into(),
+        ask_first: false,
+        network: false,
+        mode: ShellMode::Quick,
+    }
 }
 
 fn write(path: &str, content: &str) -> Command {

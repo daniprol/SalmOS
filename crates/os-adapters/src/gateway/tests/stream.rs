@@ -225,7 +225,10 @@ fn the_chat_format_collects_calls_by_index_and_takes_the_last_numbers() {
     assert_eq!((tokens.model.as_str(), tokens.input, tokens.output), ("m", 9, 3));
     let answer = Provider::OwnServer.read_answer(&answer).unwrap();
     let calls: Vec<_> = answer.calls.iter().map(|call| call.to_tool_call().unwrap()).collect();
-    assert_eq!(calls, [inspect("a"), ToolCall::RunCommand { command: "ls".into() }]);
+    assert_eq!(
+        calls,
+        [inspect("a"), ToolCall::RunCommand { command: "ls".into(), network: false }]
+    );
     assert_eq!(answer.text, "Schön");
     assert_eq!(told[..3], [thinking("Hm"), saying("Schön"), calling("inspect_ui", "")]);
     assert_eq!(told[6], calling("inspect_ui", "\"a\"}"));

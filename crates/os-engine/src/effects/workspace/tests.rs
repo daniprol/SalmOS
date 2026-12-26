@@ -99,8 +99,9 @@ fn files_that_are_not_text_are_left_alone() {
 fn a_path_that_means_something_else_on_windows_is_refused() {
     let (folder, workspace) = workspace();
     fs::write(folder.path().join("secret.txt"), "secret").unwrap();
-    workspace.write("old.txt", "text").unwrap();
-    workspace.delete("old.txt").unwrap();
+    // Where the trash is when nothing can move out of the workspace. Windows calls it `TRASH~1` too.
+    fs::create_dir(workspace.root().join(".trash")).unwrap();
+    fs::write(workspace.root().join(".trash/deleted-1-old.txt"), "text").unwrap();
     let full = folder.path().join("secret.txt").display().to_string();
     for path in [
         &*full,
@@ -127,4 +128,31 @@ fn paths_always_have_slashes() {
     assert_eq!(made_folder.as_deref(), Some("a"));
     assert_eq!(workspace.real("a/b/new/d.txt").as_deref(), Some("a/b/new/d.txt"));
     assert!(!workspace.root().to_string_lossy().starts_with(r"\\?\"));
+}
+
+#[test]
+fn the_trash_of_an_older_salmos_moves_out_of_the_workspace() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("home");
+    fs::create_dir_all(root.join(".trash")).unwrap();
+    fs::write(root.join(".trash/deleted-1-a.txt"), "old").unwrap();
+    let workspace = Workspace::open(&root).unwrap();
+    assert!(!root.join(".trash").exists());
+    let (path, trash_path) = ("a.txt".into(), ".trash/deleted-1-a.txt".into());
+    workspace.apply(&ChangeKind::FileTrashed { path, trash_path }, true).unwrap();
+    assert_eq!(workspace.read("a.txt").unwrap(), "old");
+}
+
+/// A command could make one before the next start.
+#[test]
+fn a_link_is_never_the_trash() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("home");
+    fs::create_dir_all(&root).unwrap();
+    fs::create_dir(folder.path().join("other")).unwrap();
+    link_folder(folder.path().join("other"), root.join(".trash")).unwrap();
+    let workspace = Workspace::open(&root).unwrap();
+    workspace.write("a.txt", "a").unwrap();
+    assert!(workspace.delete("a.txt").is_err());
+    assert_eq!(fs::read_dir(folder.path().join("other")).unwrap().count(), 0);
 }

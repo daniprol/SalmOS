@@ -161,7 +161,8 @@ fn input_of(call: &ToolCall) -> String {
         }
         ToolCall::PatchWindow { lua, .. } => lua.clone(),
         ToolCall::FsOps { content, .. } => content.clone(),
-        ToolCall::RunCommand { command } => command.clone(),
+        ToolCall::RunCommand { command, network: true } => format!("{command}\n(with the network)"),
+        ToolCall::RunCommand { command, .. } => command.clone(),
         ToolCall::Plan { steps } => {
             let sign = |step: &PlanItem| if step.done { "✓" } else { "○" };
             let line = |step: &PlanItem| format!("{} {}", sign(step), step.text);

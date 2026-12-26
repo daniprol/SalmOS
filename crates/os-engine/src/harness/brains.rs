@@ -264,7 +264,7 @@ mod tests {
     fn a_trace_repeats_both_tiers_and_the_errors() {
         let folder = tempfile::tempdir().unwrap();
         let (first, second) = (folder.path().join("1.jsonl"), folder.path().join("2.jsonl"));
-        let call = ToolCall::RunCommand { command: "ls".into() };
+        let call = ToolCall::RunCommand { command: "ls".into(), network: false };
         let decision = BouncerDecision::WakeLlm { prompt: "tidy up".into() };
         let message = Message::new(Actor::Human, "notes", "save", json!({}));
         let event = EventRecord { seq: 1, at_ms: 1, message };

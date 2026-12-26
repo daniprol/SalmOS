@@ -292,7 +292,7 @@ fn a_command_without_copies_is_named() {
     let calls = vec![patch("pad", WORD_COUNT), writes("new\n", "b.txt")];
     let (mut desk, _) = busy_desk(vec![("run", vec![calls, vec![reply("Done.")]])]);
     // There is no place for copies.
-    desk.write(".trash", "");
+    without_a_trash(&desk);
     let run = desk.done("pad", "run");
     desk.answer_run(&run, "os.permit", json!({}));
     desk.person("one", "add", json!({}));

@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use os_core::{ChangeKind, FileSwap, FileVersion};
 
-use super::workspace::{TRASH, is_trash};
+use super::workspace::{TRASH, Workspace, is_trash};
 
 /// With more files than this in the workspace, nothing is copied.
 const MAX_FILES: usize = 100_000;
@@ -36,22 +36,27 @@ struct Look {
 /// The workspace as it was before a command.
 pub struct Copies {
     root: PathBuf,
+    trash: PathBuf,
     before: Look,
     began: SystemTime,
-    /// Where the copies are, relative to the workspace.
-    folder: String,
+    /// Where the copies are.
+    folder: PathBuf,
     copied: BTreeSet<String>,
 }
 
 impl Copies {
-    /// `None` when there are too many files, or no place for copies.
-    pub fn new(root: &Path) -> Option<Copies> {
+    /// `None` when there are too many files, or no place for copies that the command can't reach.
+    pub fn new(workspace: &Workspace) -> Option<Copies> {
+        let (root, trash) = (workspace.root(), workspace.trash());
+        if trash.starts_with(root) {
+            return None;
+        }
         let mut before = Look::default();
         before.add_folder(root, "")?;
         let began = SystemTime::now();
-        let folder = free_folder(root, RUNNING)?;
-        let mut copies =
-            Copies { root: root.into(), before, began, folder, copied: BTreeSet::new() };
+        let folder = trash.join(free_folder(trash, RUNNING)?);
+        let (trash, copied) = (trash.into(), BTreeSet::new());
+        let mut copies = Copies { root: root.into(), trash, before, began, folder, copied };
         let mut by_size: Vec<_> =
             copies.before.files.iter().map(|(path, details)| (details.len(), path)).collect();
         by_size.sort();
@@ -62,7 +67,7 @@ impl Copies {
                 break;
             }
             // A file that can't be copied is told to the person if it changes.
-            if copy(&root.join(path), &root.join(&copies.folder).join(path)).is_ok() {
+            if copy(&root.join(path), &copies.folder.join(path)).is_ok() {
                 copies.copied.insert(path.clone());
             }
         }
@@ -73,7 +78,7 @@ impl Copies {
     pub fn finish(self) -> Option<ChangeKind> {
         let change = self.changes();
         // It only has copies of files that are still the same.
-        let _ = fs::remove_dir_all(self.root.join(&self.folder));
+        let _ = fs::remove_dir_all(&self.folder);
         change
     }
 
@@ -89,26 +94,25 @@ impl Copies {
         if changed.is_empty() {
             return None;
         }
-        let Some(kept) = free_folder(&self.root, "command") else { return Some(no_copies()) };
+        let Some(kept) = free_folder(&self.trash, "command") else { return Some(no_copies()) };
         let (mut files, mut missed) = (Vec::new(), Vec::new());
         for path in changed {
-            let old = format!("{kept}/before/{path}");
-            let is_kept = self.copied.contains(path)
-                && move_file(&self.root.join(&self.folder).join(path), &self.root.join(&old));
+            let old = self.trash.join(&kept).join("before").join(path);
+            let is_kept = self.copied.contains(path) && move_file(&self.folder.join(path), &old);
             if before.files.contains_key(path) && !is_kept {
                 missed.push(path.clone());
                 continue;
             }
-            let before = is_kept.then(|| fs::metadata(self.root.join(&old)).ok()).flatten();
-            let version = |details: &Metadata, is_at: &str, kept: String| FileVersion {
+            let before = is_kept.then(|| fs::metadata(&old).ok()).flatten();
+            let version = |details: &Metadata, is_at: &Path, side: &str| FileVersion {
                 size: details.len(),
                 modified: modified(details),
-                content: number_of(&self.root.join(is_at)),
-                kept,
+                content: number_of(is_at),
+                kept: format!("{TRASH}/{kept}/{side}/{path}"),
             };
-            let before = before.map(|details| version(&details, &old, old.clone()));
+            let before = before.map(|details| version(&details, &old, "before"));
             let after = now.files.get(path);
-            let after = after.map(|details| version(details, path, format!("{kept}/after/{path}")));
+            let after = after.map(|details| version(details, &self.root.join(path), "after"));
             files.push(FileSwap { path: path.clone(), before, after });
         }
         let made_folders = now.folders.difference(&before.folders).cloned().collect();
@@ -124,7 +128,7 @@ impl Copies {
             return true;
         }
         let recently = old.modified().is_ok_and(|at| at + SAME_MOMENT > self.began);
-        let copy = self.root.join(&self.folder).join(path);
+        let copy = self.folder.join(path);
         recently
             && self.copied.contains(path)
             && fs::read(copy).ok() != fs::read(self.root.join(path)).ok()
@@ -191,16 +195,16 @@ pub fn without(change: ChangeKind, touched: &[String]) -> Option<ChangeKind> {
     has_files.then_some(ChangeKind::FilesChanged { files, missed, made_folders, gone_folders })
 }
 
-/// Makes a new folder in the trash, such as `.trash/command-1`.
-fn free_folder(root: &Path, name: &str) -> Option<String> {
-    fs::create_dir_all(root.join(TRASH)).ok()?;
-    (1..).map(|number| format!("{TRASH}/{name}-{number}")).find_map(
-        |folder| match fs::create_dir(root.join(&folder)) {
+/// Makes a new folder in the trash, such as `command-1`.
+fn free_folder(trash: &Path, name: &str) -> Option<String> {
+    fs::create_dir_all(trash).ok()?;
+    (1..).map(|number| format!("{name}-{number}")).find_map(|folder| {
+        match fs::create_dir(trash.join(&folder)) {
             Ok(()) => Some(Some(folder)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
             Err(_) => Some(None),
-        },
-    )?
+        }
+    })?
 }
 
 /// The copy keeps the time, so that a file that comes back has its old one.

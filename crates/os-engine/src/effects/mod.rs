@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+pub(crate) mod confine;
 mod copies;
 #[cfg(test)]
 pub(crate) mod links;
@@ -144,8 +145,10 @@ impl Runtime {
             }
             Verdict::Allow => {
                 // Undo needs copies of the files that a command changes, unless the person wrote it.
-                if let Command::RunShell { ask_first, .. } = &mut request.command {
+                if let Command::RunShell { ask_first, network, .. } = &mut request.command {
                     *ask_first |= request.actor != Actor::Human && !reach.only_reads;
+                    // Nobody was asked about it, and reading needs none.
+                    *network &= !reach.only_reads;
                 }
                 self.execute(request);
             }

@@ -71,7 +71,7 @@ fn ctrl_c_also_stops_the_agent() {
 
 #[test]
 fn output_that_gives_orders_is_only_data_and_the_gate_still_asks() {
-    let shell = |command: &str| ToolCall::RunCommand { command: command.into() };
+    let shell = |command: &str| ToolCall::RunCommand { command: command.into(), network: false };
     // The worst case: the model does what the output says.
     let brain = MockBrain::new(vec![vec![shell("touch evil")], vec![reply("No.")]]);
     let seen = brain.seen();

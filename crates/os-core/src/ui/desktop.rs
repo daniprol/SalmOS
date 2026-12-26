@@ -34,6 +34,9 @@ pub struct Desktop {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct AgentStatus {
     pub connected: bool,
+    /// Whether this computer keeps the commands of agents in the workspace.
+    #[serde(default)]
+    pub confined: bool,
     /// Why all agents are paused, in a sentence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<String>,

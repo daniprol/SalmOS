@@ -77,7 +77,9 @@ impl Session {
                 let mode =
                     if is_last { ShellMode::Terminal { cols, rows } } else { ShellMode::Piped };
                 let (command, ask_first) = (in_folder(&command, &self.folder), !self.work.is_own);
-                vec![Command::RunShell { command, ask_first, mode }]
+                // Nobody can say in a line whether it needs the network. The question for a line of
+                // somebody else says that it can use it.
+                vec![Command::RunShell { command, ask_first, network: true, mode }]
             }
             Stage::Lua(code) => match evaluate(&code, input.as_deref(), windows) {
                 Ok(Answer::Text { text, value }) => {

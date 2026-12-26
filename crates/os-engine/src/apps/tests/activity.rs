@@ -33,7 +33,7 @@ fn it_measures_only_while_somebody_looks() {
 
 #[test]
 fn a_command_and_the_agent_can_be_stopped() {
-    let answers = vec![vec![ToolCall::RunCommand { command: "echo hi".into() }]];
+    let answers = vec![vec![ToolCall::RunCommand { command: "echo hi".into(), network: false }]];
     let mut desk = desk_with(&[], Some(Box::new(MockBrain::new(answers))));
     desk.open("terminal");
     desk.act("terminal", "line", Interaction::Submit("sleep 20".into()));

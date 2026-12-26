@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 use os_core::{Actor, ChangeKind, Command, Message, OsError, ShellMode};
 use serde_json::json;
 
+use super::confine::Confinement;
 use super::copies::{self, Copies};
 use super::shell::{Handle, Screen, Shell, Typed};
 use super::{Outcome, Request};
@@ -65,10 +66,11 @@ impl Program {
 impl Runtime {
     /// Starts a command that was allowed, on a thread of its own.
     pub(super) fn run_shell(&mut self, request: Request) {
-        let Command::RunShell { command, ask_first, mode } = request.command.clone() else {
+        let Command::RunShell { command, ask_first, network, mode } = request.command.clone()
+        else {
             return;
         };
-        let folder = self.workspace.root().to_path_buf();
+        let workspace = self.workspace.clone();
         let shell = Shell::new();
         let (id, since_ms) = (self.next_id(), (self.clock)());
         let (copy, handle) = (request.clone(), shell.handle());
@@ -79,10 +81,23 @@ impl Runtime {
         let limit = if has_limit { TIME_LIMIT } else { NO_LIMIT };
         let (report, latest) = (self.jobs.reporter(), Latest::default());
         let shown = Box::new(request.clone());
+        // The person's own commands do what the person can do. After a yes to somebody else's,
+        // `ask_first` is still set.
+        let is_own = !ask_first && request.is_for_person() == Some(true);
+        let is_confined = self.confines && !is_own;
         self.run_in_background(request, move || {
-            let copies = ask_first.then(|| Copies::new(&folder));
+            let folder = workspace.root();
+            let limits = is_confined.then(|| Confinement::new(folder, network)).transpose();
+            let limits = limits.map_err(|error| {
+                OsError::Invalid(format!(
+                    "the command did not run, as nothing could confine it: {error}"
+                ))
+            })?;
+            let copies = ask_first.then(|| Copies::new(&workspace));
             let done = match mode {
-                ShellMode::Quick | ShellMode::Piped => shell.run(&command, &folder, limit),
+                ShellMode::Quick | ShellMode::Piped => {
+                    shell.run(&command, folder, limits.as_ref(), limit)
+                }
                 ShellMode::Terminal { cols, rows } => {
                     let show = |screen| {
                         if latest.put(screen) {
@@ -90,7 +105,14 @@ impl Runtime {
                             report(JobResult::Output { request, latest });
                         }
                     };
-                    shell.run_in_terminal(&command, &folder, (cols, rows), limit, show)
+                    shell.run_in_terminal(
+                        &command,
+                        folder,
+                        limits.as_ref(),
+                        (cols, rows),
+                        limit,
+                        show,
+                    )
                 }
             };
             done.map(|payload| Outcome {

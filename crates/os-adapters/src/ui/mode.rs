@@ -1,7 +1,7 @@
 //! The mode in the agent box: how much the agent may do without a question in the conversation
 //! that the box is about. A click on it shows the choice, and YOLO needs a warning first.
 
-use os_core::{ButtonKind, Conversation, Desktop, IconName, Mode, TextStyle, UiNode, YOLO_WARNING};
+use os_core::{ButtonKind, Conversation, Desktop, IconName, Mode, TextStyle, UiNode, yolo_warning};
 
 use super::agent_box::conversation_id;
 use super::card::Card;
@@ -88,8 +88,9 @@ fn icon_of(mode: Mode) -> IconName {
 }
 
 /// What the person reads before YOLO begins.
-pub fn warning(now: Mode, conversation: &str) -> Card {
-    let sentences = YOLO_WARNING.map(|sentence| (sentence.to_string(), TextStyle::Normal));
+pub fn warning(now: Mode, desktop: &Desktop, conversation: &str) -> Card {
+    let sentences = yolo_warning(desktop.agent.confined)
+        .map(|sentence| (sentence.to_string(), TextStyle::Normal));
     Card {
         sign: IconName::Warning,
         about: conversation.into(),
