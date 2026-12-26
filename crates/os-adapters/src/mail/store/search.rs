@@ -88,13 +88,13 @@ pub fn read(text: &str) -> Search {
         };
         let filter = word.split_once(':').filter(|(_, value)| !value.is_empty());
         let filter = filter.map(|(name, value)| (name.to_lowercase(), value));
-        if let Some((name, value)) = &filter {
-            if let Some((sql, values)) = condition(name, value) {
-                let sql = if is_not { format!("NOT ({sql})") } else { sql };
-                search.conditions.push((sql, values));
-                search.names_folder |= name == "in" && !is_not;
-                continue;
-            }
+        if let Some((name, value)) = &filter
+            && let Some((sql, values)) = condition(name, value)
+        {
+            let sql = if is_not { format!("NOT ({sql})") } else { sql };
+            search.conditions.push((sql, values));
+            search.names_folder |= name == "in" && !is_not;
+            continue;
         }
         let column = filter.as_ref().and_then(|(name, value)| Some((column(name)?, *value)));
         let wanted = match column {

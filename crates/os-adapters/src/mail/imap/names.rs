@@ -154,32 +154,6 @@ pub fn read_name(name: &str) -> String {
     read + rest
 }
 
-/// `É` becomes `&AMk-`.
-pub fn write_name(name: &str) -> String {
-    let mut written = String::new();
-    let mut waiting: Vec<u8> = Vec::new();
-    let end = |waiting: &mut Vec<u8>, written: &mut String| {
-        if !waiting.is_empty() {
-            *written += &format!("&{}-", LETTERS.encode(&waiting));
-            waiting.clear();
-        }
-    };
-    for letter in name.chars() {
-        if matches!(letter, ' '..='~') {
-            end(&mut waiting, &mut written);
-            written.push(letter);
-            if letter == '&' {
-                written.push('-');
-            }
-        } else {
-            let mut units = [0; 2];
-            waiting.extend(letter.encode_utf16(&mut units).iter().flat_map(|it| it.to_be_bytes()));
-        }
-    }
-    end(&mut waiting, &mut written);
-    written
-}
-
 /// What the server says about a folder in its attributes (RFC 6154).
 pub fn role_of_flags(flags: &[String]) -> Option<FolderRole> {
     let has = |flag: &str| flags.iter().any(|known| known.eq_ignore_ascii_case(flag));
@@ -209,14 +183,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn names_come_and_go_in_every_script() {
+    fn names_are_read_in_every_script() {
         for (name, written) in [
             ("Entwürfe", "Entw&APw-rfe"),
             ("Black & White", "Black &- White"),
             ("台北/日本語", "&U,BTFw-/&ZeVnLIqe-"),
             ("😀", "&2D3eAA-"),
         ] {
-            assert_eq!(write_name(name), written);
             assert_eq!(read_name(written), name);
         }
         for broken in ["a&b", "&!!!-x", "&A-", "&2D0-"] {

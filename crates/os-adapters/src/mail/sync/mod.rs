@@ -48,6 +48,8 @@ struct Visit {
     imap: Imap,
     /// How many letters the server has, while they come here for the first time.
     total: usize,
+    /// It is looking at the inbox right now.
+    is_in_inbox: bool,
 }
 
 /// Connects an account in the background. An older connection of it ends.
@@ -79,14 +81,15 @@ fn work(engine: &Arc<Engine>, office: &Arc<Office>) {
             continue;
         }
         let is_refused = matches!(trouble, Trouble::Refused(_));
-        let problem = trouble.clone().in_words();
+        let problem = trouble.in_words();
         for fetch in office.take_fetches() {
             // Whoever asked may not wait anymore.
             let _ = fetch.answer.send(Err(OsError::Web(problem.clone())));
         }
-        let state = match trouble {
-            Trouble::Refused(problem) => MailState::Refused { problem },
-            _ => MailState::Offline { problem },
+        let state = if is_refused {
+            MailState::Refused { problem: problem.clone() }
+        } else {
+            MailState::Offline { problem: problem.clone() }
         };
         set_state(engine, office, state);
         // Too many tries with a wrong password lock an account.
@@ -95,10 +98,15 @@ fn work(engine: &Arc<Engine>, office: &Arc<Office>) {
         let until = Instant::now() + Duration::from_secs(wait);
         loop {
             let wishes = office.wait(until.saturating_duration_since(Instant::now()));
-            // Changes wait for the connection, but somebody who looks at the screen does not.
-            let is_wanted = wishes.all || !wishes.fetch.is_empty();
+            // Changes wait for the connection, but somebody who looks at the screen does not. A
+            // refused password is not tried again only because of a letter.
+            let is_wanted = wishes.all || !is_refused && !wishes.fetch.is_empty();
             for fetch in wishes.fetch {
-                office.wish(|wishes| wishes.fetch.push(fetch));
+                if is_refused {
+                    let _ = fetch.answer.send(Err(OsError::Web(problem.clone())));
+                } else {
+                    office.wish(|wishes| wishes.fetch.push(fetch));
+                }
             }
             if is_wanted || office.is_stopped() || Instant::now() >= until {
                 break;
@@ -131,7 +139,7 @@ fn visit(
     })?;
     *was_connected = true;
     let (engine, office) = (engine.clone(), office.clone());
-    let mut visit = Visit { engine, office, account, own, imap, total: 0 };
+    let mut visit = Visit { engine, office, account, own, imap, total: 0, is_in_inbox: false };
     if visit.engine.store.write(|db| drafts::hurry(db, &visit.account.id))? {
         visit.engine.ring_outbox();
     }
@@ -174,7 +182,8 @@ impl Visit {
         }
     }
 
-    /// What can't wait for the rest of the work: changes of the person, and letters that they opened.
+    /// What can't wait for the rest of the work: changes of the person, letters that they opened, and new
+    /// ones.
     fn do_urgent(&mut self) -> Result<(), Trouble> {
         if self.office.is_stopped() {
             return Err(Trouble::Stopped);
@@ -182,7 +191,12 @@ impl Visit {
         for fetch in self.office.take_fetches() {
             self.fetch(fetch)?;
         }
-        self.do_tasks()
+        self.do_tasks()?;
+        // The first look at all folders can take an hour, and new letters don't wait for that.
+        if !self.is_in_inbox && self.office.take_inbox() {
+            self.sync_inbox()?;
+        }
+        Ok(())
     }
 
     fn sync_all(&mut self, is_wanted: bool) -> Result<(), Trouble> {
@@ -210,7 +224,12 @@ impl Visit {
             accounts::with_role(db, &self.account.id, FolderRole::Inbox)
         };
         match self.engine.store.read(find)? {
-            Some(inbox) => self.sync(&inbox),
+            Some(inbox) => {
+                self.is_in_inbox = true;
+                let result = self.sync(&inbox);
+                self.is_in_inbox = false;
+                result
+            }
             None => Ok(()),
         }
     }

@@ -12,7 +12,7 @@ use crate::mail::imap::{Fetched, flag};
 use crate::mail::office::Fetch;
 use crate::mail::store::accounts::{self, Folder};
 use crate::mail::store::letters::{self, Arrived};
-use crate::mail::store::{changes, row, rows, run, shelves, tasks};
+use crate::mail::store::{marks, row, rows, run, shelves, tasks};
 use crate::mail::tools::read_letter;
 use crate::mail::trouble::Trouble;
 
@@ -67,7 +67,7 @@ impl Visit {
                         news.push(added.thread);
                     }
                     // Something new in it is a reason to come back before its time.
-                    changes::set_snooze(db, added.thread, None, None)?;
+                    marks::set_snooze(db, added.thread, None, None)?;
                 }
             }
             shelves::refresh_all(db, &threads)?;
@@ -127,7 +127,7 @@ impl Visit {
                 if tasks::is_waiting(db, letter)? {
                     continue;
                 }
-                changes::set_flags_of_server(db, letter, folder, *uid, *flags)?;
+                marks::set_flags_of_server(db, letter, folder, *uid, *flags)?;
                 threads.insert(thread);
             }
             shelves::refresh_all(db, &threads)

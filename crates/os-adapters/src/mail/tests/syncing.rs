@@ -34,7 +34,7 @@ fn the_first_look_brings_all_letters_as_conversations_and_is_no_news() {
     assert_eq!((letters[0].unread, letters[1].unread), (false, true));
     let told = desk.told.lock().unwrap();
     assert!(!told.iter().any(|news| matches!(news, MailNews::New { .. })), "{told:?}");
-    assert!(told.iter().any(|news| *news == MailNews::Changed));
+    assert!(told.contains(&MailNews::Changed));
     // Letters are read without telling it to the server.
     assert!(!desk.imap.with(|state| state.has("BODY[]") || state.has("UID STORE")));
 }

@@ -88,6 +88,11 @@ impl Office {
         std::mem::take(&mut self.lock().fetch)
     }
 
+    /// Whether something changed in the inbox. The next one who asks hears no.
+    pub fn take_inbox(&self) -> bool {
+        std::mem::take(&mut self.lock().inbox)
+    }
+
     pub fn is_stopped(&self) -> bool {
         self.stopper.is_stopped()
     }

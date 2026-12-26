@@ -6,6 +6,7 @@
 //! - [`shelves`]: which list shows a conversation, prepared, so that long lists are fast.
 //! - [`lists`]: the rows of a list, and [`search`] what the person searches for.
 //! - [`changes`]: what the person does with conversations, and [`undo`] takes it back.
+//! - [`marks`]: flags and folders of a single letter.
 //! - [`tasks`]: what the server has to do yet because of that.
 //! - [`drafts`]: letters that the person writes, and the outbox.
 //! - [`people`]: whom the person writes to.
@@ -15,6 +16,7 @@ pub mod changes;
 pub mod drafts;
 pub mod letters;
 pub mod lists;
+pub mod marks;
 pub mod people;
 pub mod raws;
 mod schema;

@@ -17,7 +17,7 @@ use super::smtp::{Failure, send};
 use super::store::drafts::{self, Parcel};
 use super::store::letters::{Arrived, add, note_people, set_reply};
 use super::store::tasks::{self, Kind, Task};
-use super::store::{accounts, changes, lists, row, shelves, undo};
+use super::store::{accounts, lists, marks, row, shelves, undo};
 use super::tools::read_letter;
 use super::trouble::Trouble;
 use super::{advice, imap, saves_sent};
@@ -78,7 +78,7 @@ impl Engine {
         if !self.store.read(is_due)? {
             return Ok(());
         }
-        let back = self.store.write(|db| changes::wake(db, now_ms))?;
+        let back = self.store.write(|db| marks::wake(db, now_ms))?;
         let rows = self.store.read(|db| {
             let rows =
                 back.iter().map(|thread| lists::row_of(db, *thread, MailPlace::Inbox, now_ms));

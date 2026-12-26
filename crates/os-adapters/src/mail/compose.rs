@@ -5,7 +5,7 @@ use os_core::mail::{Draft, MailAccount, MailAnswer, Reply};
 use os_core::{MailFile, OsError, tr};
 
 use super::engine::Engine;
-use super::store::{accounts, changes, drafts, letters};
+use super::store::{accounts, drafts, letters, marks};
 use super::tools::{
     answer_invite, read_letter, read_people, start_answer, start_forward, write_letter,
 };
@@ -156,10 +156,10 @@ impl Engine {
     pub fn mark_original(&self, draft: &Draft) -> Result<(), OsError> {
         self.store.write(|db| {
             if let Some(letter) = draft.answers {
-                changes::mark_answered(db, letter, "\\Answered")?;
+                marks::mark_answered(db, letter, "\\Answered")?;
             }
             if let Some(letter) = draft.forwards {
-                changes::mark_answered(db, letter, "$Forwarded")?;
+                marks::mark_answered(db, letter, "$Forwarded")?;
             }
             Ok(())
         })

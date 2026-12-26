@@ -4,8 +4,9 @@ use os_core::mail::FolderRole;
 use os_core::{OsError, tr};
 use rusqlite::{Connection, params};
 
-use super::{Item, Spot, Work};
+use super::{Item, Work};
 use crate::mail::store::accounts::{self, Folder};
+use crate::mail::store::marks::Spot;
 use crate::mail::store::shelves::bit;
 use crate::mail::store::tasks::{self, Kind, Task};
 use crate::mail::store::{rows, run, word};
@@ -37,7 +38,7 @@ impl Work<'_> {
     }
 
     /// Back from wherever the conversation is. Letters that the person wrote stay in their folder.
-    pub(super) fn to_inbox(&mut self, items: &[Item]) -> Result<(), OsError> {
+    pub(super) fn put_in_inbox(&mut self, items: &[Item]) -> Result<(), OsError> {
         let inbox = self.folder(FolderRole::Inbox)?;
         let is_in = |bits: i64| {
             let has = |spot: &Spot| spot.bit & bits != 0;
@@ -74,7 +75,7 @@ impl Work<'_> {
         Ok(())
     }
 
-    pub(super) fn to_spam(&mut self, items: &[Item]) -> Result<(), OsError> {
+    pub(super) fn put_in_spam(&mut self, items: &[Item]) -> Result<(), OsError> {
         let spam = self.folder(FolderRole::Spam)?;
         // Spam likes to pretend that the person wrote it. What they really wrote is not in the inbox.
         let is_real = |item: &&Item| {
@@ -97,16 +98,16 @@ impl Work<'_> {
         tasks::add(self.db, &self.account, Some(self.change), &task).map(|_| ())
     }
 
-    pub(super) fn to_folder(&mut self, items: &[Item], folder: i64) -> Result<(), OsError> {
+    pub(super) fn put_in_folder(&mut self, items: &[Item], folder: i64) -> Result<(), OsError> {
         let own = accounts::folders(self.db, &self.account)?;
         let folder = own.into_iter().find(|known| known.id == folder).ok_or_else(|| {
             OsError::Invalid(tr("this folder is not in the account of the letter").into())
         })?;
         if folder.role == Some(FolderRole::Spam) {
-            return self.to_spam(items);
+            return self.put_in_spam(items);
         }
         if folder.role == Some(FolderRole::Inbox) {
-            return self.to_inbox(items);
+            return self.put_in_inbox(items);
         }
         let kinds = [
             bit::INBOX,

@@ -7,7 +7,8 @@ use os_core::mail::FolderRole;
 use os_core::{OsError, tr};
 use rusqlite::{Connection, params};
 
-use super::changes::{Spot, Step, add_place, flag_name, remove_place, set_flag, set_snooze};
+use super::changes::Step;
+use super::marks::{Spot, add_place, flag_name, remove_place, set_flag, set_snooze, spots};
 use super::shelves::bit;
 use super::tasks::{self, Kind, Task};
 use super::{accounts, integer, letters, row, run, shelves};
@@ -64,8 +65,7 @@ fn take_back(db: &Connection, account: &str, step: &Step, now_ms: u64) -> Result
                 if tasks::take_back(db, *task)? {
                     continue;
                 }
-                let place =
-                    super::changes::spots(db, *letter)?.first().map(|it| (it.folder, it.uid));
+                let place = spots(db, *letter)?.first().map(|it| (it.folder, it.uid));
                 if let Some((folder, uid)) = known.or(place) {
                     let kind = if *set { Kind::Unmark } else { Kind::Mark };
                     let flags = flag_name(*flag).into();

@@ -222,7 +222,7 @@ pub fn for_domain(domain: &str) -> Option<&'static Provider> {
         }),
         None => domain == *known,
     };
-    PROVIDERS.iter().find(|provider| provider.domains.iter().any(|known| is_for(&known)))
+    PROVIDERS.iter().find(|provider| provider.domains.iter().any(is_for))
 }
 
 /// The provider that has this server, also for an address with a domain of its own.

@@ -9,6 +9,8 @@ use std::time::Duration;
 
 use os_core::mail::{MailAccount, MailAnswer, MailSecurity, MailServer, MailSignIn};
 use os_core::{OsError, tr};
+use ureq::http::header::LOCATION;
+use url::Url;
 
 use crate::http::client;
 use autoconfig::Config;
@@ -16,6 +18,7 @@ use providers::{Login, Provider, for_domain, for_server};
 
 const PATIENCE: Duration = Duration::from_secs(8);
 const MOST_BYTES: u64 = 200 * 1024;
+const MOST_REDIRECTS: usize = 3;
 /// What a new account keeps with the text: about the last year.
 const DAYS: u32 = 365;
 
@@ -124,9 +127,21 @@ fn id_for(address: &str, known: &[MailAccount]) -> String {
     std::iter::once(id.clone()).chain(others).find(is_free).unwrap_or(id)
 }
 
+/// Many domains only point to the file of their provider.
 fn fetch(url: &str) -> Option<String> {
-    let request = client(url).get(url).config().timeout_global(Some(PATIENCE)).build();
-    let mut answer = request.call().ok().filter(|answer| answer.status().is_success())?;
+    let mut url = Url::parse(url).ok()?;
+    let mut answer = None;
+    for _ in 0..=MOST_REDIRECTS {
+        let request = client(url.as_str()).get(url.as_str());
+        let given = request.config().timeout_global(Some(PATIENCE)).build().call().ok()?;
+        if !given.status().is_redirection() {
+            answer = Some(given).filter(|answer| answer.status().is_success());
+            break;
+        }
+        let next = given.headers().get(LOCATION)?.to_str().ok()?;
+        url = url.join(next).ok().filter(|next| next.scheme() == "https")?;
+    }
+    let mut answer = answer?;
     let mut text = String::new();
     answer.body_mut().as_reader().take(MOST_BYTES).read_to_string(&mut text).ok()?;
     Some(text)

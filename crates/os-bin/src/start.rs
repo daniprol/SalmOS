@@ -7,11 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
-use os_adapters::{browser, gauge, link, picture};
-use os_core::{Actor, Message, OsError, Rect, tr, tr_with};
+use os_adapters::{browser, gauge, link, mail, picture};
+use os_core::{Actor, Mail, Message, OsError, Rect, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -86,7 +87,7 @@ pub fn start_runtime(
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,
-        mail: None,
+        mail: agent.keys.and_then(|keys| open_mail(options, keys)),
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;
@@ -95,6 +96,14 @@ pub fn start_runtime(
         runtime.dispatch(desktop_message("os.theme", json!({ "id": theme })))?;
     }
     Ok(runtime)
+}
+
+/// The mail is in a file beside the other data. Without it, everything else works.
+fn open_mail(options: &Options, keys: Arc<Keys>) -> Option<Mail> {
+    let database = options.data.with_file_name("mail.db");
+    mail::connect(&database, keys, options.browser.clone(), Arc::new(now_ms))
+        .inspect_err(|error| eprintln!("mail: {error}"))
+        .ok()
 }
 
 /// Sets `changed` and calls `wake` whenever another program changes a file in the workspace.
