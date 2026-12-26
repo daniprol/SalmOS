@@ -166,9 +166,10 @@ impl Runtime {
         }
     }
 
-    /// The person installs an app that an agent built.
-    pub(crate) fn mark_installed(&mut self, app_id: &str, sources: &[Source]) {
-        if self.marks.set_app(app_id, sources) {
+    /// The person installs an app that an agent built, or an app remembers something that is from
+    /// elsewhere.
+    pub(crate) fn mark_app(&mut self, app_id: &str, sources: &[Source]) {
+        if self.marks.add_app(app_id, sources) {
             self.save_marks();
         }
     }

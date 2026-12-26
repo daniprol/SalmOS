@@ -19,7 +19,8 @@ pub(crate) struct Marks {
     files: BTreeMap<String, Vec<Source>>,
     /// By the id of the window. No other window ever gets the same one.
     windows: BTreeMap<String, Vec<Source>>,
-    /// By the id of an app in the drawer.
+    /// By the id of an app in the drawer: what is in its code, or in what it remembers. A mark never
+    /// goes away, because what an app remembers stays when it gets another code or is removed.
     apps: BTreeMap<String, Vec<Source>>,
     /// An agent has read something foreign, so the apps that show what the agents did have it too.
     #[serde(default)]
@@ -69,15 +70,15 @@ impl Marks {
 
     /// The person keeps the app of a window.
     pub fn keep_app(&mut self, window_id: &str, app_id: &str) -> bool {
-        self.set_app(app_id, &self.of_window(window_id))
+        self.add_app(app_id, &self.of_window(window_id))
     }
 
-    pub fn set_app(&mut self, app_id: &str, sources: &[Source]) -> bool {
+    pub fn add_app(&mut self, app_id: &str, sources: &[Source]) -> bool {
         if sources.is_empty() {
             return false;
         }
-        self.apps.insert(app_id.into(), sources.to_vec());
-        true
+        let whole = Source::Window { id: app_id.into(), title: app_id.into() };
+        add(self.apps.entry(app_id.into()).or_default(), sources, whole)
     }
 }
 

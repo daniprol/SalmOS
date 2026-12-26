@@ -113,13 +113,18 @@ impl Runtime {
         }
     }
 
-    /// The same for one window, which may be about to close.
+    /// The same for one window, which may be about to close. The next window gets the marks of this
+    /// one from the app, see [`crate::origin`], because it gets the same words.
     pub(crate) fn save_memory(&mut self, window_id: &str) -> Result<(), OsError> {
         let window = self.windows.get(window_id);
         let Some((app, window)) = window.and_then(|it| Some((it.memory.as_ref()?, it))) else {
             return Ok(());
         };
-        self.memory.write(app, remembered(window.app.as_ref()))
+        let (app, fields) = (app.clone(), remembered(window.app.as_ref()));
+        if !fields.is_empty() {
+            self.mark_app(&app, &self.foreign_in(window_id));
+        }
+        self.memory.write(&app, fields)
     }
 
     /// The window that keeps the memory of an app. There is only one, because a second one would not

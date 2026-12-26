@@ -15,6 +15,7 @@ use super::room::Room;
 use crate::desktop::{check_view, text};
 use crate::drawer::memory::recall;
 use crate::effects::{Outcome, Request, files_changed};
+use crate::origin::add_all;
 use crate::runtime::{Origin, Runtime};
 
 impl Runtime {
@@ -36,7 +37,13 @@ impl Runtime {
         // No installed app has a window with such a name.
         let window_id = self.open_window(&format!("trial-{id}"), app, Some(code));
         self.windows.find_mut(&window_id)?.trial = Some(Trial { build: id.into(), room });
-        let sources = self.builds.get(id)?.build.foreign.clone();
+        let build = &self.builds.get(id)?.build;
+        let mut sources = build.foreign.clone();
+        // It can have a copy of what the installed app remembers.
+        add_all(
+            &mut sources,
+            build.replaces.iter().flat_map(|app| self.marks.of_app(app)).collect(),
+        );
         self.mark_window(&window_id, &sources);
         // The next start has to know which timers belong to a trial, also after a crash.
         self.save_session()

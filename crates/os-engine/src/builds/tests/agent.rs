@@ -188,12 +188,13 @@ fn an_agent_that_talks_with_the_person_hands_the_work_on_with_copies_of_files() 
     desk.write("plan.txt", "one plan");
     desk.person("desktop", "os.ask", json!({ "prompt": "make me a counter" }));
     desk.wait_for_agent();
-    let requests = requests(&seen);
-    assert!(!heard(&requests[1], 0).0, "a file that isn't there starts nothing");
-    let (ok, started) = heard(&requests[2], 1);
+    // The two agents work at the same time.
+    let (of_build, talk): (Vec<_>, Vec<_>) =
+        requests(&seen).into_iter().partition(|it| it.window_id == "build:counter");
+    assert!(!heard(&talk[1], 0).0, "a file that isn't there starts nothing");
+    let (ok, started) = heard(&talk[2], 1);
     assert!(ok && started.contains(r#""build":"counter""#), "{started}");
-    let of_build = requests.iter().find(|it| it.window_id == "build:counter").unwrap();
-    assert_eq!(of_build.state["files"], json!({ "samples/plan.txt": "one plan" }));
+    assert_eq!(of_build[0].state["files"], json!({ "samples/plan.txt": "one plan" }));
     assert_eq!(desk.os.system_info().builds.len(), 1);
 }
 

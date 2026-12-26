@@ -226,9 +226,13 @@ fn a_trial_of_a_new_version_has_a_copy_of_what_the_app_remembers() {
 
     desk.open("diary");
     assert_eq!(desk.model("diary")["text"], "", "practice data stay in the trial");
+    // Only since the build has ended.
+    let page = os_core::Source::Page { site: "a.example".into() };
+    desk.os.mark_window("diary", std::slice::from_ref(&page));
     desk.person("diary", "text", json!({ "value": "from the person" }));
     desk.try_it(&id);
     let trial = desk.os.trial_of(&id).unwrap();
+    assert_eq!(desk.os.foreign_in(&trial), [page]);
     assert_eq!(desk.model(&trial)["text"], "from the person");
     desk.person(&trial, "text", json!({ "value": "only a try" }));
     desk.person("diary", "os.close", json!({}));

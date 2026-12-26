@@ -95,7 +95,7 @@ impl Runtime {
         let id = crate::desktop::text(message, "build")?;
         let prompt = message.text("prompt").map(str::trim).filter(|prompt| !prompt.is_empty());
         let prompt = prompt.ok_or_else(|| OsError::Invalid("the message needs `prompt`".into()))?;
-        self.go_on_with_build(id, prompt, None)
+        self.go_on_with_build(id, prompt, None, Vec::new())
     }
 
     /// `os.ask` where the answer is a change of a build: in a window in which the person tries an app,
@@ -108,7 +108,7 @@ impl Runtime {
         let id = &message.window_id;
         let is_person = message.actor == Actor::Human;
         match build_of(id) {
-            Some(build) if is_person => self.go_on_with_build(build, prompt, None)?,
+            Some(build) if is_person => self.go_on_with_build(build, prompt, None, Vec::new())?,
             Some(_) => {
                 let problem = "only the person at this computer can change a build";
                 return Err(OsError::Denied(problem.into()));
@@ -132,7 +132,9 @@ impl Runtime {
         let id = trial.ok_or_else(|| OsError::Invalid("this window is no trial".into()))?;
         let files = &self.builds.get(&id)?.files;
         let error = error.map(|error| in_parts(files, &id, &error));
-        self.go_on_with_build(&id, prompt, error)
+        // The error can have words of the data in the window.
+        let seen = if error.is_some() { self.foreign_in(window_id) } else { Vec::new() };
+        self.go_on_with_build(&id, prompt, error, seen)
     }
 
     fn go_on_with_build(
@@ -140,6 +142,7 @@ impl Runtime {
         id: &str,
         prompt: &str,
         input: Option<String>,
+        seen: Vec<Source>,
     ) -> Result<(), OsError> {
         if self.builds.get(id)?.build.state == BuildState::Working {
             return Err(OsError::Invalid("the agent still works on it. Stop it first".into()));
@@ -149,7 +152,8 @@ impl Runtime {
         }
         self.set_build_state(id, BuildState::Working)?;
         self.builds.set_refused(id, false);
-        let foreign = self.builds.get(id)?.build.foreign.clone();
+        let mut foreign = self.builds.get(id)?.build.foreign.clone();
+        add_all(&mut foreign, seen);
         self.ask_builder(id, prompt, input, foreign)
     }
 
