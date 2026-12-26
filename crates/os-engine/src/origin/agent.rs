@@ -4,6 +4,7 @@ use os_core::agent::FsOp;
 use os_core::{Source, ToolCall, ToolResult};
 use serde_json::json;
 
+use super::site_of;
 use crate::permissions::commands::installs;
 use crate::runtime::Runtime;
 
@@ -16,6 +17,10 @@ impl Runtime {
             // The answer has the new state of the window, or its error.
             ToolCall::SendMessage { window_id, msg_type, .. } if !msg_type.starts_with("os.") => {
                 self.foreign_in(window_id)
+            }
+            ToolCall::ReadPage { .. } => {
+                let site = result.output["url"].as_str().and_then(site_of);
+                site.map(|site| Source::Page { site }).into_iter().collect()
             }
             ToolCall::PatchWindow { window_id, .. } if !result.ok => self.foreign_in(window_id),
             ToolCall::FsOps { op: FsOp::Read | FsOp::List, path, .. } if result.ok => {

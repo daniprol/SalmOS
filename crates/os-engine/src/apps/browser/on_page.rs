@@ -19,6 +19,9 @@ impl Model {
                 Some(self.browse(PageAction::Turn { section }))
             }
             "link" => {
+                if let Some(link) = page.row_link(number).cloned() {
+                    return Some(self.follow(link));
+                }
                 let words = page.link(number)?.clone();
                 self.click(words)
             }

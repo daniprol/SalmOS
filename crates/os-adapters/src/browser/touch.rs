@@ -38,18 +38,11 @@ impl Tab {
     pub fn touch(&mut self, touch: &Touch) -> Result<(), OsError> {
         self.typed_by_hand |= matches!(touch, Touch::Text(_) | Touch::Key(_));
         match touch {
-            Touch::Press { x, y, clicks } => {
-                self.mouse("mouseMoved", (*x, *y), json!({}))?;
-                let button = json!({ "button": "left", "clickCount": clicks });
-                self.mouse("mousePressed", (*x, *y), button)
-            }
+            Touch::Press { x, y, clicks } => self.mouse_down((*x, *y), *clicks),
             Touch::Drag { x, y } => {
                 self.mouse("mouseMoved", (*x, *y), json!({ "button": "left", "buttons": 1 }))
             }
-            Touch::Release { x, y } => {
-                let button = json!({ "button": "left", "clickCount": 1 });
-                self.mouse("mouseReleased", (*x, *y), button)
-            }
+            Touch::Release { x, y } => self.mouse_up((*x, *y)),
             Touch::Wheel { x, y, dy } => {
                 self.mouse("mouseWheel", (*x, *y), json!({ "deltaX": 0, "deltaY": dy }))
             }
@@ -68,6 +61,15 @@ impl Tab {
             "mobile": false,
         });
         self.send_event("Emulation.setDeviceMetricsOverride", size)
+    }
+
+    pub fn mouse_down(&mut self, place: (i32, i32), clicks: u8) -> Result<(), OsError> {
+        self.mouse("mouseMoved", place, json!({}))?;
+        self.mouse("mousePressed", place, json!({ "button": "left", "clickCount": clicks }))
+    }
+
+    pub fn mouse_up(&mut self, place: (i32, i32)) -> Result<(), OsError> {
+        self.mouse("mouseReleased", place, json!({ "button": "left", "clickCount": 1 }))
     }
 
     fn mouse(&mut self, kind: &str, (x, y): (i32, i32), more: Value) -> Result<(), OsError> {

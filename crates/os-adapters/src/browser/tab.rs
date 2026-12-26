@@ -1,21 +1,20 @@
 //! One page in Chromium, and what can be done with it.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use os_core::page::{Look, PageTool, Picture};
-use os_core::{Browsed, OsError, PageAction, tr, tr_with};
+use os_core::{Browsed, OsError, Page, PageAction};
 use serde_json::{Value, json};
 
-use super::launch::Process;
+use super::chromium::{START, Space};
 use super::pipe::{CallError, Pipe};
 use super::visit::FIRST_BYTE;
+use super::window::Others;
+use crate::services::open_browser;
 
 /// How long Chromium may take for something that needs no network.
 pub const ANSWER: Duration = Duration::from_secs(10);
-/// How long it may take to start. The first time after Windows has started needs almost 10 seconds.
-const START: Duration = Duration::from_secs(40);
 /// How long it may take to send a page.
 pub const LOAD: Duration = Duration::from_secs(12);
 
@@ -32,19 +31,27 @@ document.adoptedStyleSheets.push(sheet);";
 pub struct Tab {
     pub pipe: Pipe,
     /// After the pipe, because Chromium ends when that is closed.
-    process: Option<Process>,
+    pub space: Arc<Space>,
+    /// The name of Chromium for the page.
+    target: String,
     pub main_frame: String,
     /// A page is on its way.
     pub loading: bool,
     /// The page still fetches things.
     pub busy: bool,
     pub downloads: bool,
-    /// The address for a new window, which the page wanted to open.
+    /// The address for a new window, which the page just wanted to open.
     pub new_window: Option<String>,
+    /// The same, when the window of Chromium is closed again. The person gets a new tab for it.
+    pub next_window: Option<String>,
+    /// Chromium sends a picture whenever the page changes. This is the last one that nobody has seen
+    /// yet, as the base64 text of a PNG file.
+    pub frame: Option<String>,
+    /// We asked it to do that.
+    pub is_streaming: bool,
     /// The last picture, and whether a page was on its way, to notice when that is different.
     pub seen: Option<(Picture, bool)>,
-    /// How many others wait until this tab is free. Then nobody waits for a page to change.
-    pub waiting: Arc<AtomicUsize>,
+    pub others: Arc<Others>,
     pub alive: bool,
     /// Counts the pages, so that a click for an earlier one does nothing.
     pub visit: u64,
@@ -63,33 +70,23 @@ pub struct Tab {
 }
 
 impl Tab {
-    pub fn new((process, pipe): (Process, Pipe)) -> Result<Self, OsError> {
-        let mut tab = Tab::connected(pipe);
-        tab.process = Some(process);
-        tab.prepare().map_err(|error| match (error, &tab.process) {
-            (CallError::Closed, Some(process)) => {
-                let reason = process.last_words();
-                OsError::Web(tr_with("The browser did not start: {reason}", &[("reason", &reason)]))
-            }
-            (CallError::TimedOut, _) => {
-                OsError::Web(tr("The browser takes too long to start").into())
-            }
-            (error, _) => error.into(),
-        })?;
-        Ok(tab)
-    }
-
-    pub fn connected(pipe: Pipe) -> Self {
-        Tab {
+    /// Opens an empty page and turns on what we need to know about it.
+    pub fn new(space: Arc<Space>) -> Result<Self, OsError> {
+        let (pipe, target) = space.new_page()?;
+        let mut tab = Tab {
             pipe,
-            process: None,
+            space,
+            target,
             main_frame: String::new(),
             loading: false,
             busy: false,
             downloads: false,
             new_window: None,
+            next_window: None,
+            frame: None,
+            is_streaming: false,
             seen: None,
-            waiting: Arc::default(),
+            others: Arc::default(),
             alive: true,
             visit: 0,
             place: Default::default(),
@@ -97,21 +94,20 @@ impl Tab {
             left_at: None,
             section: 0,
             tools: Vec::new(),
-        }
+        };
+        tab.prepare()?;
+        Ok(tab)
     }
 
-    /// Attaches to the first page and turns on what we need to know about it.
-    pub fn prepare(&mut self) -> Result<(), CallError> {
-        let no_downloads = json!({ "behavior": "deny", "eventsEnabled": true });
-        self.pipe.call("Browser.setDownloadBehavior", no_downloads, START)?;
-        let targets = self.pipe.call("Target.getTargets", json!({}), START)?;
-        let targets = targets["targetInfos"].as_array().cloned().unwrap_or_default();
-        let page = targets.into_iter().find(|target| target["type"] == "page").unwrap_or_default();
-        let attach = json!({ "targetId": page["targetId"], "flatten": true });
-        let attached = self.pipe.call("Target.attachToTarget", attach, START)?;
-        self.pipe.session = attached["sessionId"].as_str().map(String::from);
+    fn prepare(&mut self) -> Result<(), CallError> {
+        let no_downloads = json!({
+            "behavior": "deny", "eventsEnabled": true, "browserContextId": self.space.id,
+        });
         let lists = json!({ "source": LISTS, "worldName": "salmos" });
         for (method, params) in [
+            ("Browser.setDownloadBehavior", no_downloads),
+            // Every page thinks that it is the one in front, also when two of them move.
+            ("Emulation.setFocusEmulationEnabled", json!({ "enabled": true })),
             ("Page.enable", json!({})),
             ("Page.setLifecycleEventsEnabled", json!({ "enabled": true })),
             ("Accessibility.enable", json!({})),
@@ -172,9 +168,8 @@ impl Tab {
             PageAction::Look { wait: true } => return self.watch(),
             PageAction::Touch { touches } => {
                 touches.iter().try_for_each(|touch| self.touch(touch))?;
-                self.open_new_window()?;
-                self.wait_a_moment()?;
-                return Ok(picture(self.look()?));
+                self.close_new_window()?;
+                return self.see_what_happens();
             }
             PageAction::Follow { visit, link, click } => {
                 self.check_visit(visit)?;
@@ -189,7 +184,7 @@ impl Tab {
                 self.check_visit(visit)?;
                 fields.iter().try_for_each(|field| self.fill(field))?;
                 if let Some(button) = button {
-                    self.click(button.node)?;
+                    self.press(button)?;
                 }
                 if let Some(field) = enter {
                     self.press_enter(*field)?;
@@ -198,6 +193,15 @@ impl Tab {
             PageAction::UseTool { visit, name, input, .. } => {
                 self.check_visit(visit)?;
                 self.use_tool(name, input)?;
+            }
+            // A new tab, or one whose first page did not come.
+            action if action.is_about_tabs() && self.visit == 0 => {
+                return Ok(Browsed::Page(Page::default()));
+            }
+            PageAction::NewTab | PageAction::SelectTab { .. } | PageAction::CloseTab { .. } => {}
+            PageAction::OpenOutside => {
+                open_browser(&self.address()?)?;
+                return Ok(Browsed::Nothing);
             }
             PageAction::Close => return Ok(Browsed::Nothing),
         }
@@ -217,6 +221,12 @@ impl Tab {
             }
             self.take(event)?;
         }
+    }
+}
+
+impl Drop for Tab {
+    fn drop(&mut self) {
+        self.space.close_page(&self.target);
     }
 }
 

@@ -111,6 +111,6 @@ pub fn picture_data(bytes: &[u8]) -> Option<String> {
 /// Draws a page, `width` pixels wide, with the browser of this computer, which has no network for that.
 pub fn draw(program: Option<&Path>, page: &OriginalPage, width: u32) -> Result<Picture, OsError> {
     let size = (width.clamp(200, 2000), TALLEST);
-    let drawn = browser::draw(program, &page.html, size, None)?;
+    let drawn = browser::draw(program, &page.html, size)?;
     drawn.ok_or_else(|| OsError::Web(tr("The browser needs Chromium or Chrome").into()))
 }

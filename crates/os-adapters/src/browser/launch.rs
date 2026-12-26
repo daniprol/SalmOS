@@ -18,7 +18,10 @@ use super::bridge::{ENVIRONMENT, command, installed};
 use super::pipe::Pipe;
 
 /// Programs with the same engine, in the order in which they are tried.
-const NAMES: [&str; 8] = [
+/// The first one is made for programs like this one and needs half the memory. The last one is the
+/// same from Google, but nothing keeps it up to date.
+const NAMES: [&str; 10] = [
+    "chromium-headless-shell",
     "chromium",
     "chromium-browser",
     "google-chrome",
@@ -27,6 +30,7 @@ const NAMES: [&str; 8] = [
     "brave-browser",
     "microsoft-edge",
     "microsoft-edge-stable",
+    "chrome-headless-shell",
 ];
 /// Where the systems and the browsers themselves put these programs.
 #[cfg(unix)]
@@ -149,7 +153,7 @@ pub fn start(program: &Path, more: &[&str]) -> Result<(Process, Pipe), OsError> 
         .args(FLAGS)
         .args(more)
         .arg(format!("--user-data-dir={}", profile.path().join("profile").display()))
-        .arg("about:blank")
+        .arg("--no-startup-window")
         .env_clear()
         .envs(ENVIRONMENT.iter().filter_map(|name| Some((name, env::var_os(name)?))))
         .stdin(Stdio::piped())

@@ -4,10 +4,13 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Picture, Touch, Words};
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::json;
+
+mod tabs;
 
 const SHOP: &str = r#"<!doctype html><title>Shop</title>
 <nav aria-label="Main"><a href="/">Home</a><a href="/thanks">Thanks</a></nav>
@@ -50,6 +53,22 @@ const say = () => document.title = [
 for (const kind of ['input', 'scroll', 'resize']) addEventListener(kind, say);
 </script>"#;
 
+/// It never stops moving.
+const VIDEO: &str = r#"<!doctype html><title>Video</title><script>
+let color = 0;
+const next = () => {
+  document.documentElement.style.background = `rgb(${color = (color + 9) % 256}, 0, 0)`;
+  requestAnimationFrame(next);
+};
+next();
+</script>"#;
+
+/// Stores a cookie, and has all of them as its title.
+const COOKIE: &str = "<!doctype html><title></title><script>
+document.cookie = location.search.slice(1);
+document.title = document.cookie;
+</script>";
+
 /// Starts the website and returns its address.
 fn website() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -66,6 +85,9 @@ fn website() -> String {
                 let (kind, body) = match path {
                     "/" => ("text/html", SHOP.to_string()),
                     "/play" => ("text/html", PLAY.into()),
+                    path if path.starts_with("/cookie") => ("text/html", COOKIE.into()),
+                    "/press" => ("text/html", PRESS.into()),
+                    "/video" => ("text/html", VIDEO.into()),
                     "/fish.zip" => ("application/zip", "PK".into()),
                     path => ("text/html", format!("<title>Thanks</title><p>{path}</p>")),
                 };
@@ -239,13 +261,113 @@ fn real_pages_can_be_used_by_hand() {
 
     // Nothing changes anymore, and nobody waits for ever.
     while act(PageAction::Look { wait: true }).unwrap() != Browsed::Nothing {}
-    click(20, 90);
+    let button = vec![Touch::Press { x: 20, y: 90, clicks: 1 }, Touch::Release { x: 20, y: 90 }];
+    let mut seen = act(PageAction::Touch { touches: button }).unwrap();
     let new = loop {
-        if let Browsed::Page(page) = act(PageAction::Look { wait: true }).unwrap() {
-            break page;
+        match seen {
+            Browsed::Page(page) => break page,
+            _ => seen = act(PageAction::Look { wait: true }).unwrap(),
         }
     };
-    assert_eq!((text(&new).as_str(), new.can_go_back), ("/thanks", true));
+    assert_eq!((text(&new).as_str(), new.can_go_back, new.tab), ("/thanks", false, 1));
+}
+
+/// Its buttons say in the title how they were pressed.
+const PRESS: &str = r#"<!doctype html><title>Press</title><body style="height: 5000px"><script>
+const add = (name, press) => {
+  const button = document.body.appendChild(document.createElement('button'));
+  button.textContent = name;
+  button.onclick = event => press(event, button);
+  return button;
+};
+const say = event => { document.title = event.isTrusted ? 'a mouse' : 'a script' };
+add('Far', say).style = 'position: absolute; top: 4000px';
+add('Under', say).style = 'position: absolute; top: 100px; left: 100px';
+add('Over', say).style = 'position: absolute; top: 50px; left: 50px; width: 300px; height: 300px';
+const pay = add('Pay 10', say);
+add('Raise', () => { pay.textContent = 'Pay 1000' });
+</script>"#;
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_buttons_are_pressed_with_the_mouse() {
+    let site = website();
+    let browser = super::connect(None);
+    let shop = page(browser("window", &PageAction::Open { url: format!("{site}/press") }));
+    let press = |name| {
+        browser(
+            "window",
+            &PageAction::Fill {
+                visit: shop.visit.clone(),
+                site: "here".into(),
+                fields: Vec::new(),
+                button: Some(button(&shop, name)),
+                enter: None,
+            },
+        )
+    };
+    assert_eq!(page(press("Far")).title, "a mouse");
+    assert_eq!(page(press("Under")).title, "a script", "the other button gets no click");
+    assert_eq!(page(press("Pay 10")).title, "a mouse");
+    page(press("Raise"));
+    assert!(press("Pay 10").unwrap_err().to_string().contains("has changed"));
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_pages_move_smoothly() {
+    let site = website();
+    let browser = super::connect(None);
+    let act = |action| browser("window", &action);
+    // The second one is another site for Chromium, so it gets another process.
+    for site in [site.clone(), site.replace("127.0.0.1", "localhost")] {
+        page(act(PageAction::Open { url: format!("{site}/video") }));
+        let start = Instant::now();
+        for wait in std::iter::once(false).chain([true; 40]) {
+            let look = act(PageAction::Look { wait }).unwrap();
+            assert!(matches!(look, Browsed::Picture(_)), "{look:?}");
+        }
+        eprintln!("{:.0} pictures per second", 41.0 / start.elapsed().as_secs_f32());
+        assert!(start.elapsed() < Duration::from_secs(5), "one at a time takes twice as long");
+    }
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_windows_share_a_chromium_but_no_cookies() {
+    let site = website();
+    let browser = super::connect(None);
+    let open =
+        |window, path| page(browser(window, &PageAction::Open { url: format!("{site}{path}") }));
+    let close = |window| browser(window, &PageAction::Close).unwrap();
+    let title = |window| page(browser(window, &PageAction::Turn { section: 0 })).title;
+    open("first", "/cookie?fish=salmon");
+    open("second", "/cookie?");
+    assert_eq!(open("first", "/cookie?").title, "fish=salmon");
+    assert_eq!(title("second"), "");
+
+    // Both can move at the same time.
+    let looks = |window| {
+        page(browser(window, &PageAction::Open { url: format!("{site}/video") }));
+        let start = Instant::now();
+        for wait in std::iter::once(false).chain([true; 20]) {
+            let look = browser(window, &PageAction::Look { wait }).unwrap();
+            assert!(matches!(look, Browsed::Picture(_)), "{look:?}");
+        }
+        assert!(start.elapsed() < Duration::from_secs(5));
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| looks("first"));
+        looks("second");
+    });
+
+    // The end of a window is not the end of the others, and forgets its cookies.
+    close("first");
+    assert_eq!(title("second"), "Video");
+    assert_eq!(open("first", "/cookie?").title, "");
+    close("first");
+    close("second");
+    assert_eq!(open("first", "/cookie?").title, "", "a new Chromium");
 }
 
 #[test]

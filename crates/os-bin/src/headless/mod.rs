@@ -172,7 +172,8 @@ impl Headless {
     }
 
     /// Works until nothing is left to do, and keeps the remote people up to date meanwhile. A program
-    /// in a terminal may go on for ever, so it only has to be quiet for a while, and not even that.
+    /// in a terminal may go on for ever, so it only has to be quiet for a while, and not even that. The
+    /// same goes for a web page that moves.
     fn settle_for(&mut self, quiet: Duration) -> Result<(), OsError> {
         let started = Instant::now();
         let mut last_news = (self.runtime.version(), started);
@@ -184,10 +185,10 @@ impl Headless {
             if self.runtime.version() != last_news.0 {
                 last_news = (self.runtime.version(), Instant::now());
             }
-            let is_quiet = last_news.1.elapsed() >= quiet
-                && !self.runtime.has_starting_terminal(PATIENCE)
-                || started.elapsed() >= PATIENCE;
+            let is_quiet =
+                last_news.1.elapsed() >= quiet && !self.runtime.has_starting_terminal(PATIENCE);
             is_idle |= is_quiet && self.runtime.runs_only_terminals();
+            is_idle |= started.elapsed() >= PATIENCE && self.runtime.runs_only_endless();
             start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
             if let Some(film) = &mut self.film {
                 film.look(&mut self.runtime, &mut self.renderer)?;

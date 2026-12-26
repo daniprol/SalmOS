@@ -29,7 +29,7 @@ impl Tab {
     pub fn settle(&mut self) -> Result<(), OsError> {
         let deadline = Instant::now() + LOAD;
         loop {
-            self.open_new_window()?;
+            self.close_new_window()?;
             self.wait_while(deadline, |tab| tab.loading)?;
             let rest = deadline.min(Instant::now() + REST);
             self.wait_while(rest, |tab| tab.busy)?;
@@ -93,6 +93,12 @@ impl Tab {
             "Page.windowOpen" if params["userGesture"] == true => {
                 self.new_window =
                     params["url"].as_str().filter(|url| is_web(url)).map(String::from);
+            }
+            // The next picture only comes when this one is taken, so nothing piles up while nobody looks.
+            "Page.screencastFrame" => {
+                self.pipe
+                    .tell("Page.screencastFrameAck", json!({ "sessionId": params["sessionId"] }))?;
+                self.frame = params["data"].as_str().map(String::from);
             }
             "Browser.downloadWillBegin" => (self.downloads, self.loading) = (true, false),
             "WebMCP.toolsAdded" => {

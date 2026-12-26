@@ -154,6 +154,12 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::Browse { action: PageAction::Touch { .. }, .. } => {
             Verdict::Deny("only a person can use the picture of a page".into())
         }
+        Command::Browse { action: PageAction::OpenOutside, .. } if !trusted => {
+            Verdict::Deny("only the person can open a page in their own browser".into())
+        }
+        Command::Browse { action: PageAction::CloseTab { .. }, .. } if !trusted => {
+            Verdict::Deny("only the person can close a tab".into())
+        }
         Command::DeletePath { .. } => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
         // An address or a form can carry anything out of this computer. An agent may have read the

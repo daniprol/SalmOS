@@ -145,10 +145,15 @@ pub fn tab_parts(tabs: Rect, labels: &[String], theme: &Theme) -> (Vec<Rect>, Re
     (boxes.into_iter().map(Rect::from).collect(), page.into())
 }
 
-/// The width of a page when the tabs have `width`, and the height that is not for the page.
-pub fn tab_page_space(width: i32, theme: &Theme) -> (i32, i32) {
-    let (_, page) = tab_parts(Rect::new(0, 0, width, ANY_H), &["A".into()], theme);
-    (page.w, ANY_H - page.h)
+/// The width of a page when the tabs have `width`, and the height that is not for the page. Tabs
+/// without a page are only a strip.
+pub fn tab_page_space(children: &[UiNode], width: i32, theme: &Theme) -> (i32, i32) {
+    let (tabs, page) = tab_parts(Rect::new(0, 0, width, ANY_H), &["A".into()], theme);
+    match tabs.first() {
+        // Below them is as much space as above.
+        Some(tab) if children.is_empty() => (page.w, tab.bottom() + tab.y),
+        _ => (page.w, ANY_H - page.h),
+    }
 }
 
 fn widest(font: Font, texts: &[String]) -> i32 {
@@ -219,7 +224,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             Size { w: longest.max().unwrap_or(0).max(64), h: control_h }
         }
         UiNode::Tabs { children, .. } => {
-            let (page_w, around) = tab_page_space(width, theme);
+            let (page_w, around) = tab_page_space(children, width, theme);
             full_width(around + stacked(children, page_w))
         }
         UiNode::Group { label, children } => {

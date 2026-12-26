@@ -36,6 +36,9 @@ pub struct Settings {
     /// The tools of outside services that the person switched on or off, by id. The others are on when
     /// they only read. Nobody can propose a change here, not even with a question.
     pub tools: BTreeMap<String, bool>,
+    /// The addresses of web pages that the person keeps, in the order in which they came. Without the
+    /// titles, because websites write those and agents read this.
+    pub bookmarks: Vec<String>,
 }
 
 /// Which language model is the agent.
@@ -152,6 +155,7 @@ impl Default for Settings {
             budget: Budget::default(),
             shortcuts: ChangedKeys::new(),
             tools: BTreeMap::new(),
+            bookmarks: Vec::new(),
         }
     }
 }

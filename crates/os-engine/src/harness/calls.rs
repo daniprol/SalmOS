@@ -5,8 +5,10 @@ use serde_json::json;
 
 use super::agent;
 use super::inspect::shorten_output;
+use super::pages::address_only;
 use super::task::Wait;
 use super::tools::Ran;
+use crate::apps::BROWSER_ID;
 use crate::builds::build_of;
 use crate::question::refusal;
 use crate::runtime::Runtime;
@@ -59,6 +61,9 @@ impl Runtime {
     /// The brain still gets a result for each call.
     pub(super) fn finish_step(&mut self, step: JournalStep, mut result: ToolResult) {
         let (id, call) = (step.task_id.clone(), step.call.clone());
+        if matches!(call, ToolCall::ReadPage { .. }) {
+            self.keep_page(&id, &mut result);
+        }
         let run = self.harness.run(&id);
         // Its files are not the person's, whatever their names are.
         let is_of_build = run.is_some_and(|run| build_of(&run.window_id).is_some());
@@ -88,6 +93,9 @@ impl Runtime {
             result.output = json!(tr(REASON_NOT_KEPT));
         } else if !failed && self.reads_private_app(&call) {
             result.output = json!(NOT_KEPT);
+        }
+        if !failed && matches!(call, ToolCall::ReadPage { .. }) {
+            result.output = address_only(&result.output);
         }
         if result.output != SKIPPED {
             self.show_result(&id, &call, &result);
@@ -132,18 +140,26 @@ impl Runtime {
     /// Whether a call failed with words that must not be stored.
     pub(super) fn has_private_reason(&self, call: &ToolCall, result: &ToolResult) -> bool {
         let is_fine = result.output == SKIPPED || result.output == refusal().to_string();
-        let is_private = self.reads_private_app(call) || self.call_without_words(call) != *call;
+        let is_private = window_of(call).is_some_and(|id| self.is_private_window(id))
+            || self.call_without_words(call) != *call;
         !result.ok && !is_fine && is_private
     }
 
+    /// Whether the call shows the agent something that no history keeps: an app such as Mail, or a web
+    /// page.
     fn reads_private_app(&self, call: &ToolCall) -> bool {
-        let window_id = match call {
-            ToolCall::InspectUi { window_id } => window_id.as_deref(),
-            ToolCall::SendMessage { window_id, .. } | ToolCall::ScheduleEvent { window_id, .. } => {
-                Some(window_id.as_str())
-            }
-            _ => None,
-        };
-        window_id.is_some_and(|id| self.is_private_window(id))
+        let is_browser = |id| self.app(id).is_some_and(|app| app.id() == BROWSER_ID);
+        window_of(call).is_some_and(|id| self.is_private_window(id) || is_browser(id))
+    }
+}
+
+/// The window that a call is about.
+fn window_of(call: &ToolCall) -> Option<&str> {
+    match call {
+        ToolCall::InspectUi { window_id } => window_id.as_deref(),
+        ToolCall::SendMessage { window_id, .. } | ToolCall::ScheduleEvent { window_id, .. } => {
+            Some(window_id.as_str())
+        }
+        _ => None,
     }
 }

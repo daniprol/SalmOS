@@ -24,7 +24,7 @@ irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex
 ```
 
 Then open SalmOS from your menu. To try it with a small demo agent, which needs no key, start it with
-`salmos --brain demo`. To [update it](docs/get-started/install.md#update-it), run the same command again.
+`salmos --brain demo`. `salmos update` [updates it](docs/get-started/install.md#update-it).
 [Removing it](docs/get-started/install.md#remove-it) keeps your files. You can also [build it yourself](docs/get-started/install.md#build-it-yourself).
 
 Write a few words in Notes, wait for the dotted button and press <kbd>Tab</kbd>. Then press

@@ -1,5 +1,6 @@
 //! The Browser app in the real runtime, with a website that only exists in the test.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,10 +17,14 @@ use crate::lua::load;
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
 
+mod tabs;
+
 struct Desk {
     os: Runtime,
     /// What the website was asked for.
     actions: Arc<Mutex<Vec<PageAction>>>,
+    /// Whether the page never stops moving.
+    moves: Arc<AtomicBool>,
     _home: tempfile::TempDir,
 }
 
@@ -70,6 +75,11 @@ fn shop() -> Page {
     }
 }
 
+/// The second one is new.
+fn tabs() -> Vec<String> {
+    vec!["Shop".into(), String::new()]
+}
+
 /// Every address leads to the shop, except `https://down.example`.
 fn answer(action: &PageAction) -> Result<Browsed, OsError> {
     Ok(match action {
@@ -94,6 +104,8 @@ fn answer(action: &PageAction) -> Result<Browsed, OsError> {
         }),
         PageAction::Follow { .. } => Browsed::Page(Page { visit: "second".into(), ..shop() }),
         PageAction::Close => Browsed::Nothing,
+        PageAction::NewTab => Browsed::Page(Page { tabs: tabs(), tab: 1, ..Page::default() }),
+        PageAction::SelectTab { .. } => Browsed::Page(Page { tabs: tabs(), ..shop() }),
         _ => Browsed::Page(shop()),
     })
 }
@@ -103,7 +115,8 @@ fn desk_with(brain: MockBrain) -> Desk {
     let mut registry = Registry::new();
     add_built_in(&mut registry);
     let actions: Arc<Mutex<Vec<PageAction>>> = Arc::default();
-    let seen = actions.clone();
+    let moves: Arc<AtomicBool> = Arc::default();
+    let (seen, is_moving) = (actions.clone(), moves.clone());
     let os = Runtime::new(RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().join("home"),
@@ -127,11 +140,16 @@ fn desk_with(brain: MockBrain) -> Desk {
         theme_shelf: None,
         browser: Some(Arc::new(move |_, action| {
             seen.lock().unwrap().push(action.clone());
-            answer(action)
+            match action {
+                PageAction::Look { wait: true } if is_moving.load(Ordering::Relaxed) => {
+                    answer(&PageAction::Look { wait: false })
+                }
+                _ => answer(action),
+            }
         })),
     })
     .unwrap();
-    let mut desk = Desk { os, actions, _home: home };
+    let mut desk = Desk { os, actions, moves, _home: home };
     desk.send(Actor::Human, "os.open", json!({ "app": "browser" }));
     desk
 }
@@ -390,6 +408,17 @@ fn a_computer_without_a_browser_gets_the_command_for_one() {
 }
 
 #[test]
+fn only_the_person_opens_a_page_in_their_own_browser() {
+    let mut desk = desk();
+    desk.act("outside", Interaction::Click);
+    assert_eq!(desk.actions(), [PageAction::OpenOutside]);
+    for actor in [ann(), Actor::Agent("agent".into())] {
+        desk.send(actor, "outside", json!({}));
+        assert_eq!((desk.actions(), desk.question()), (vec![], None));
+    }
+}
+
+#[test]
 fn the_picture_of_a_page_is_not_in_the_history() {
     let mut desk = desk();
     desk.act("view", Interaction::Click);
@@ -401,7 +430,7 @@ fn the_picture_of_a_page_is_not_in_the_history() {
     };
     assert!(is_shown(&mut desk));
     assert!(!desk.model().to_string().contains("pixels"));
-    assert!(desk.model()["page"]["parts"].is_array(), "an agent can't read a picture");
+    assert!(desk.model()["page"]["text"].is_array(), "an agent can't read a picture");
     assert!(desk.os.events().all(|event| event.message.msg_type != "page_picture"));
 
     desk.act("reload", Interaction::Click);
@@ -446,6 +475,31 @@ fn the_page_gets_the_hands_of_the_person_and_nothing_remembers_them() {
     desk.os.patch_app(Actor::Agent("agent".into()), BROWSER_ID, patch).unwrap();
     let _ = desk.touch(Actor::Human, &password);
     assert_eq!(desk.actions(), [], "the picture could be a lie");
+}
+
+#[test]
+fn a_page_moves_while_somebody_can_see_it() {
+    let mut desk = desk();
+    let ask = |desk: &mut Desk, msg_type: &str, window: &str| {
+        let message = Message::new(Actor::Human, window, msg_type, json!({ "arg": "view" }));
+        desk.os.dispatch(message).unwrap();
+    };
+    let is_moving = |desk: &mut Desk| {
+        desk.actions();
+        let seen = desk.actions.clone();
+        desk.os.run_until(Duration::from_secs(20), |_| seen.lock().unwrap().len() > 9)
+    };
+    desk.moves.store(true, Ordering::Relaxed);
+    ask(&mut desk, "view", BROWSER_ID);
+    assert!(is_moving(&mut desk));
+    assert!(desk.os.runs_only_endless(), "nobody has to wait for it");
+
+    ask(&mut desk, "os.minimize", BROWSER_ID);
+    assert!(!is_moving(&mut desk));
+    ask(&mut desk, "os.focus", BROWSER_ID);
+    assert!(is_moving(&mut desk));
+    ask(&mut desk, "view", BROWSER_ID);
+    assert!(!is_moving(&mut desk), "the widgets stand still");
 }
 
 #[test]
@@ -519,6 +573,37 @@ fn the_agent_waits_for_the_page_and_the_small_model_never_sees_it() {
     assert!(ok);
     assert_eq!(seen.requests[1].state["page"]["visit"], "second", "the new page is there already");
     assert!(seen.events.is_empty(), "tier 2 looks at no web page");
+}
+
+#[test]
+fn an_agent_reads_the_page_as_markdown() {
+    let mut desk = desk();
+    desk.act("field:3", Interaction::Type("Bea [x](press:7)".into()));
+    let text = [
+        "Main: [Home](link:1)",
+        "Read [more](link:2)",
+        "[Name](field:3) = \"Bea [x](press:7)\"",
+        "[Gift](check:4) = false",
+        "[Size](choice:5): 0 Small (selected), 1 Large",
+        "[Buy now](press:7)",
+        "| Fish | Price |\n| -- | -- |\n| [Salmon](link:30) | 9 |",
+        "[Buy it](link:8)",
+        "Function [search](tool:0): Finds a fish Input: text (What to find), most ()",
+        "Part 1 of 2. [Next](section:2)",
+    ];
+    assert_eq!(desk.model()["page"]["text"], json!(text));
+    let app = desk.os.app(BROWSER_ID).unwrap();
+    assert!(app.view_for_agent().find("link:2").is_none(), "once is enough");
+    assert!(app.view_for_agent().find("back").is_some());
+
+    // All the names in it are messages.
+    for message in ["section:2", "link:30", "press:7"] {
+        desk.actions();
+        let click = Interaction::Click.into_message(Actor::Human, BROWSER_ID, message);
+        desk.os.dispatch(click).unwrap();
+        assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+        assert_eq!(desk.actions().len(), 1, "{message}");
+    }
 }
 
 #[test]

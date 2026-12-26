@@ -105,6 +105,12 @@ pub struct Page {
     pub sections: usize,
     pub can_go_back: bool,
     pub can_go_forward: bool,
+    /// The names of all tabs of the window. One that is new has none yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tabs: Vec<String>,
+    /// The position of the tab with this page. It is empty when it has no address.
+    #[serde(default)]
+    pub tab: usize,
     pub parts: Vec<PagePart>,
     /// What the site offers to agents (WebMCP).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -120,6 +126,15 @@ impl Page {
             _ => &[],
         });
         words.into_iter().find(|it| it.link.as_ref().is_some_and(|link| link.node == node))
+    }
+
+    /// The link of a row of a table with this node.
+    pub fn row_link(&self, node: u64) -> Option<&PageLink> {
+        let rows = self.parts.iter().flat_map(|part| match part {
+            PagePart::Table { rows, .. } => &rows[..],
+            _ => &[],
+        });
+        rows.filter_map(|row| row.link.as_ref()).find(|link| link.node == node)
     }
 
     /// The name of the field, checkbox or choice with this node. The node of a choice can be the
@@ -306,6 +321,18 @@ pub enum PageAction {
         name: String,
         input: Value,
     },
+    /// Adds an empty tab to the window and shows it.
+    NewTab,
+    /// Shows another tab. The one before goes on.
+    SelectTab {
+        index: usize,
+    },
+    CloseTab {
+        index: usize,
+    },
+    /// Opens the address of the page in the browser that the person uses outside of SalmOS. Their logins
+    /// are there, so nobody else may do this.
+    OpenOutside,
     /// Does what the person did on the picture, in this order, and takes a new one. Only the OS
     /// sends this.
     Touch {
@@ -316,6 +343,14 @@ pub enum PageAction {
 }
 
 impl PageAction {
+    /// True when it only changes which tabs there are, or which one the window shows.
+    pub fn is_about_tabs(&self) -> bool {
+        matches!(
+            self,
+            PageAction::NewTab | PageAction::SelectTab { .. } | PageAction::CloseTab { .. }
+        )
+    }
+
     /// True when it only goes where the page itself leads. Everything else sends something that
     /// whoever does it has chosen: a text in an address, a form, a click on `Buy`.
     pub fn only_looks(&self) -> bool {
@@ -326,10 +361,14 @@ impl PageAction {
             | PageAction::Turn { .. }
             | PageAction::Look { .. }
             | PageAction::Follow { .. }
+            | PageAction::NewTab
+            | PageAction::SelectTab { .. }
             | PageAction::Close => true,
             PageAction::Open { .. }
             | PageAction::Fill { .. }
             | PageAction::UseTool { .. }
+            | PageAction::CloseTab { .. }
+            | PageAction::OpenOutside
             | PageAction::Touch { .. } => false,
         }
     }
