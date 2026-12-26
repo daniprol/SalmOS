@@ -8,6 +8,7 @@ use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Touch};
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::{Value, json};
 
+use super::chromium::Chromium;
 use super::pipe::Pipe;
 use super::tab::Tab;
 
@@ -32,14 +33,16 @@ fn tab(
             }
             answer["id"] = call["id"].clone();
             messages.push(answer);
-            for message in messages {
+            for mut message in messages {
+                if message["method"] != "Target.detachedFromTarget" {
+                    message["sessionId"] = call["sessionId"].clone();
+                }
                 answers.write_all(format!("{message}\0").as_bytes()).unwrap();
             }
             let _ = sender.send((method, call["params"].clone()));
         }
     });
-    let mut tab = Tab::connected(Pipe::new(output, input));
-    tab.prepare().unwrap();
+    let tab = Tab::new(Chromium::connected(Pipe::new(output, input))).unwrap();
     (tab, seen)
 }
 
@@ -56,9 +59,8 @@ fn site(method: &str, _params: &Value) -> Reply {
     let is_here =
         |name: &str| event("Page.lifecycleEvent", json!({ "frameId": "F", "name": name }));
     match method {
-        "Target.getTargets" => {
-            result(json!({ "targetInfos": [{ "type": "page", "targetId": "T" }] }))
-        }
+        "Target.createBrowserContext" => result(json!({ "browserContextId": "Ours" })),
+        "Target.createTarget" => result(json!({ "targetId": "T" })),
         "Target.attachToTarget" => result(json!({ "sessionId": "S" })),
         "Page.getFrameTree" => {
             result(json!({ "frameTree": { "frame": { "id": "F", "loaderId": "L" } } }))
@@ -179,7 +181,7 @@ fn a_file_is_not_downloaded() {
         _ => site(method, params),
     });
     assert!(problem(tab.act(&open("https://a.org/a.zip"))).contains("download"));
-    let denied = json!({ "behavior": "deny", "eventsEnabled": true });
+    let denied = json!({ "behavior": "deny", "eventsEnabled": true, "browserContextId": "Ours" });
     assert!(
         calls.try_iter().any(|it| it == ("Browser.setDownloadBehavior".into(), denied.clone()))
     );
@@ -337,8 +339,9 @@ fn a_page_for_a_new_window_opens_in_this_one() {
             (vec![event("Page.windowOpen", new)], json!({ "result": {} }))
         }
         "Target.getTargets" => result(json!({ "targetInfos": [
-            { "type": "page", "targetId": "T", "attached": true },
-            { "type": "page", "targetId": "New", "attached": false },
+            { "type": "page", "targetId": "T", "attached": true, "browserContextId": "Ours" },
+            { "type": "page", "targetId": "New", "attached": false, "browserContextId": "Ours" },
+            { "type": "page", "targetId": "Other", "attached": false, "browserContextId": "B" },
         ] })),
         _ => site(method, params),
     });
@@ -366,6 +369,20 @@ fn nobody_waits_for_the_picture_of_a_page_that_has_left() {
     let click = PageAction::Touch { touches: vec![Touch::Release { x: 1, y: 1 }] };
     assert_eq!(tab.act(&click).unwrap(), Browsed::Nothing);
     assert!(start.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn nobody_waits_for_a_page_that_is_gone() {
+    let (mut tab, _) = tab(|method, params| match method {
+        "Accessibility.getFullAXTree" => {
+            let gone = event("Target.detachedFromTarget", json!({ "sessionId": "S" }));
+            (vec![gone], json!({ "result": {} }))
+        }
+        _ => site(method, params),
+    });
+    let start = std::time::Instant::now();
+    assert!(problem(tab.act(&open("https://a.org"))).contains("has stopped"));
+    assert!(!tab.is_alive() && start.elapsed() < std::time::Duration::from_secs(5));
 }
 
 /// One red pixel, and a blue one.

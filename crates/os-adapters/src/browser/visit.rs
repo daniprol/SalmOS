@@ -46,7 +46,8 @@ impl Tab {
         let Some(url) = self.new_window.take() else { return Ok(()) };
         let targets = self.pipe.call("Target.getTargets", json!({}), ANSWER)?;
         let targets = targets["targetInfos"].as_array().into_iter().flatten();
-        for target in targets.filter(|it| it["type"] == "page" && it["attached"] == false) {
+        let ours = targets.filter(|it| it["browserContextId"] == self.space.as_str());
+        for target in ours.filter(|it| it["type"] == "page" && it["attached"] == false) {
             let close = json!({ "targetId": target["targetId"] });
             // It may have closed itself already.
             let _ = self.pipe.call("Target.closeTarget", close, ANSWER);

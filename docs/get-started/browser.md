@@ -11,6 +11,10 @@ It needs Chromium, Chrome, Brave or Edge on your computer. SalmOS finds it by it
 with `--browser /path/to/chrome`. When there is none, the window says so, and **Install it** writes the command
 for your system into the Terminal. Read it, press ++enter++, and go back to **Try again** when it has finished.
 
+All windows share one Chromium. It starts with the first page and ends with the last window. A small one that
+only works without windows, `chromium-headless-shell` from Debian or `chrome-headless-shell` from Google, needs
+half the memory. SalmOS takes the one from Debian before all others, because your system keeps it up to date.
+
 ## Around a page
 
 | To do this | Do that |
@@ -74,7 +78,7 @@ a search. They are at the end of the page, with a button for each. This needs a 
 
 ## What it can't do
 
-- **Remember a login.** Each window starts without cookies, and forgets everything when you close it.
+- **Remember a login.** Each window has cookies of its own, starts without any, and forgets everything when you close it.
 - **Download or upload** files.
 - **Show pictures, videos and maps** as widgets. There pictures appear as their description.
 - **Go everywhere.** Some websites turn away a Chromium without a window, or ask whether you are human.
