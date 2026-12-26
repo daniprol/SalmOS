@@ -5,17 +5,15 @@ use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use os_core::page::{Look, PageTool, Picture};
-use os_core::{Browsed, OsError, PageAction, tr, tr_with};
+use os_core::{Browsed, OsError, PageAction};
 use serde_json::{Value, json};
 
-use super::launch::Process;
+use super::chromium::{Chromium, NewPage, START};
 use super::pipe::{CallError, Pipe};
 use super::visit::FIRST_BYTE;
 
 /// How long Chromium may take for something that needs no network.
 pub const ANSWER: Duration = Duration::from_secs(10);
-/// How long it may take to start. The first time after Windows has started needs almost 10 seconds.
-const START: Duration = Duration::from_secs(40);
 /// How long it may take to send a page.
 pub const LOAD: Duration = Duration::from_secs(12);
 
@@ -32,7 +30,9 @@ document.adoptedStyleSheets.push(sheet);";
 pub struct Tab {
     pub pipe: Pipe,
     /// After the pipe, because Chromium ends when that is closed.
-    process: Option<Process>,
+    pub chromium: Arc<Chromium>,
+    /// The name of Chromium for all that belongs to this window.
+    pub space: String,
     pub main_frame: String,
     /// A page is on its way.
     pub loading: bool,
@@ -68,26 +68,13 @@ pub struct Tab {
 }
 
 impl Tab {
-    pub fn new((process, pipe): (Process, Pipe)) -> Result<Self, OsError> {
-        let mut tab = Tab::connected(pipe);
-        tab.process = Some(process);
-        tab.prepare().map_err(|error| match (error, &tab.process) {
-            (CallError::Closed, Some(process)) => {
-                let reason = process.last_words();
-                OsError::Web(tr_with("The browser did not start: {reason}", &[("reason", &reason)]))
-            }
-            (CallError::TimedOut, _) => {
-                OsError::Web(tr("The browser takes too long to start").into())
-            }
-            (error, _) => error.into(),
-        })?;
-        Ok(tab)
-    }
-
-    pub fn connected(pipe: Pipe) -> Self {
-        Tab {
+    /// Opens an empty page and turns on what we need to know about it.
+    pub fn new(chromium: Arc<Chromium>) -> Result<Self, OsError> {
+        let NewPage { pipe, space } = chromium.new_page()?;
+        let mut tab = Tab {
             pipe,
-            process: None,
+            chromium,
+            space,
             main_frame: String::new(),
             loading: false,
             busy: false,
@@ -104,21 +91,20 @@ impl Tab {
             left_at: None,
             section: 0,
             tools: Vec::new(),
-        }
+        };
+        tab.prepare()?;
+        Ok(tab)
     }
 
-    /// Attaches to the first page and turns on what we need to know about it.
-    pub fn prepare(&mut self) -> Result<(), CallError> {
-        let no_downloads = json!({ "behavior": "deny", "eventsEnabled": true });
-        self.pipe.call("Browser.setDownloadBehavior", no_downloads, START)?;
-        let targets = self.pipe.call("Target.getTargets", json!({}), START)?;
-        let targets = targets["targetInfos"].as_array().cloned().unwrap_or_default();
-        let page = targets.into_iter().find(|target| target["type"] == "page").unwrap_or_default();
-        let attach = json!({ "targetId": page["targetId"], "flatten": true });
-        let attached = self.pipe.call("Target.attachToTarget", attach, START)?;
-        self.pipe.session = attached["sessionId"].as_str().map(String::from);
+    fn prepare(&mut self) -> Result<(), CallError> {
+        let no_downloads = json!({
+            "behavior": "deny", "eventsEnabled": true, "browserContextId": self.space,
+        });
         let lists = json!({ "source": LISTS, "worldName": "salmos" });
         for (method, params) in [
+            ("Browser.setDownloadBehavior", no_downloads),
+            // Every page thinks that it is the one in front, also when two of them move.
+            ("Emulation.setFocusEmulationEnabled", json!({ "enabled": true })),
             ("Page.enable", json!({})),
             ("Page.setLifecycleEventsEnabled", json!({ "enabled": true })),
             ("Accessibility.enable", json!({})),
@@ -223,6 +209,12 @@ impl Tab {
             }
             self.take(event)?;
         }
+    }
+}
+
+impl Drop for Tab {
+    fn drop(&mut self) {
+        self.chromium.close(&self.space);
     }
 }
 

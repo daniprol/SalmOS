@@ -61,6 +61,12 @@ const next = () => {
 next();
 </script>"#;
 
+/// Stores a cookie, and has all of them as its title.
+const COOKIE: &str = "<!doctype html><title></title><script>
+document.cookie = location.search.slice(1);
+document.title = document.cookie;
+</script>";
+
 /// Starts the website and returns its address.
 fn website() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -77,6 +83,7 @@ fn website() -> String {
                 let (kind, body) = match path {
                     "/" => ("text/html", SHOP.to_string()),
                     "/play" => ("text/html", PLAY.into()),
+                    path if path.starts_with("/cookie") => ("text/html", COOKIE.into()),
                     "/video" => ("text/html", VIDEO.into()),
                     "/fish.zip" => ("application/zip", "PK".into()),
                     path => ("text/html", format!("<title>Thanks</title><p>{path}</p>")),
@@ -277,6 +284,44 @@ fn real_pages_move_smoothly() {
         eprintln!("{:.0} pictures per second", 41.0 / start.elapsed().as_secs_f32());
         assert!(start.elapsed() < Duration::from_secs(5), "one at a time takes twice as long");
     }
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_windows_share_a_chromium_but_no_cookies() {
+    let site = website();
+    let browser = super::connect(None);
+    let open =
+        |window, path| page(browser(window, &PageAction::Open { url: format!("{site}{path}") }));
+    let close = |window| browser(window, &PageAction::Close).unwrap();
+    let title = |window| page(browser(window, &PageAction::Turn { section: 0 })).title;
+    open("first", "/cookie?fish=salmon");
+    open("second", "/cookie?");
+    assert_eq!(open("first", "/cookie?").title, "fish=salmon");
+    assert_eq!(title("second"), "");
+
+    // Both can move at the same time.
+    let looks = |window| {
+        page(browser(window, &PageAction::Open { url: format!("{site}/video") }));
+        let start = Instant::now();
+        for wait in std::iter::once(false).chain([true; 20]) {
+            let look = browser(window, &PageAction::Look { wait }).unwrap();
+            assert!(matches!(look, Browsed::Picture(_)), "{look:?}");
+        }
+        assert!(start.elapsed() < Duration::from_secs(5));
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| looks("first"));
+        looks("second");
+    });
+
+    // The end of a window is not the end of the others, and forgets its cookies.
+    close("first");
+    assert_eq!(title("second"), "Video");
+    assert_eq!(open("first", "/cookie?").title, "");
+    close("first");
+    close("second");
+    assert_eq!(open("first", "/cookie?").title, "", "a new Chromium");
 }
 
 #[test]
