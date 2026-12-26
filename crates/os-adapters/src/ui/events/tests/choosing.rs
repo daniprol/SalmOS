@@ -41,6 +41,24 @@ fn the_choice_is_about_the_conversation_with_the_window() {
 }
 
 #[test]
+fn the_arrows_go_through_the_modes() {
+    let mut person = person_with_modes();
+    person.agent_says(run("1", "", Outcome::Done));
+    person.clicks(DESKTOP, MODE);
+    person.presses(Key::Down);
+    let sent = person.presses(Key::Enter);
+    assert_sent(&sent, &[r#"desktop os.mode {"id":"notes","mode":"auto"}"#]);
+    person.types("next");
+    assert_eq!(person.draft(), "next");
+
+    person.clicks(DESKTOP, MODE);
+    person.presses(Key::Up);
+    assert!(!person.has(BOX_START_YOLO));
+    assert_sent(&person.presses(Key::Enter), &[]);
+    assert!(person.has(BOX_START_YOLO), "from the first one up is the last one");
+}
+
+#[test]
 fn yolo_begins_only_after_the_whole_warning() {
     let mut person = person_with_modes();
     person.clicks(DESKTOP, MODE);
