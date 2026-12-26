@@ -96,6 +96,9 @@ pub struct SystemInfo {
     pub agent: Option<String>,
     /// `(id, name)` of every theme that can be chosen.
     pub themes: Vec<(String, String)>,
+    /// The ids of those that the person added, and can remove.
+    #[serde(default)]
+    pub added_themes: Vec<String>,
     pub apps: Vec<AppInfo>,
     /// The apps in the drawer.
     pub saved_apps: Vec<SavedApp>,

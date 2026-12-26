@@ -16,6 +16,7 @@ mod scheduled;
 mod shortcuts_page;
 mod system_apps;
 mod terminal;
+mod themes;
 mod usage;
 mod viewer;
 
@@ -93,6 +94,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         ambient: false,
         browser: None,
         link_reader: None,
+        theme_shelf: None,
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
         services: None,

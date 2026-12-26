@@ -44,7 +44,7 @@ impl HeadlessRenderer {
     pub fn input(&mut self, input: Input) -> Vec<Message> {
         self.pass(BETWEEN_INPUTS);
         let desktop = self.controller.follow(&self.desktop, self.now_ms);
-        let theme = self.themes.find(&desktop.theme);
+        let theme = &*self.themes.find(&desktop.theme);
         let view = self.controller.view.clone();
         let layout = layout_desktop(&desktop, theme, &view, self.width, self.height);
         self.controller.handle(input, &desktop, &layout, self.now_ms)
@@ -53,7 +53,7 @@ impl HeadlessRenderer {
     /// The middle of a widget on the screen. The agent box and the Ask button are in the window
     /// `desktop`.
     pub fn place_of(&self, window: &str, widget: &str) -> Option<(i32, i32)> {
-        let theme = self.themes.find(&self.desktop.theme);
+        let theme = &*self.themes.find(&self.desktop.theme);
         let view = &self.controller.view;
         let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
         let shown = layout.find(window, widget)?;
@@ -73,7 +73,7 @@ impl HeadlessRenderer {
 
     /// The screen drawn with characters.
     pub fn ascii(&self) -> String {
-        let theme = self.themes.find(&self.desktop.theme);
+        let theme = &*self.themes.find(&self.desktop.theme);
         ascii(&layout_desktop(&self.desktop, theme, &self.controller.view, self.width, self.height))
     }
 

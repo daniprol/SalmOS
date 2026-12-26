@@ -4,7 +4,7 @@ use os_core::{ButtonKind, IconName, ServiceInfo, Source, TextStyle, UiNode};
 
 use super::Drawer;
 use super::choosing::{Item, Shelf};
-use super::importing::{Candidate, Chosen, Importing};
+use super::importing::{About, Candidate, Chosen, Importing};
 use crate::apps::app_words::{abilities, permissions};
 use crate::apps::widgets::{
     button, column, dim, icon_list, input, page, row, scroll, section, shorten, spaced, split, text,
@@ -32,7 +32,7 @@ impl Drawer {
             UiNode::icon_button(
                 "import",
                 IconName::Import,
-                "Import an app from a file or a link",
+                "Import an app or a theme from a file or a link",
                 true,
             ),
             input("find", &self.model.words, "Find an app"),
@@ -146,13 +146,15 @@ fn names_of(sources: &[Source]) -> String {
 }
 
 fn import_toolbar(importing: &Importing) -> UiNode {
-    let ready = importing.app.as_ref().is_some_and(|app| app.about.is_ok());
-    let mut add = UiNode::button("add", "Add to the drawer", ButtonKind::Primary);
+    let ready = importing.about().is_some();
+    let is_theme = matches!(importing.about(), Some(About::Theme(..)));
+    let label = if is_theme { "Add and use" } else { "Add to the drawer" };
+    let mut add = UiNode::button("add", label, ButtonKind::Primary);
     if let UiNode::Button { disabled, .. } = &mut add {
         *disabled = !ready;
     }
     row(vec![
-        input("link", &importing.link, "Paste a link to an app and press Enter"),
+        input("link", &importing.link, "Paste a link to an app or a theme and press Enter"),
         add,
         UiNode::icon_button("import", IconName::Close, "Cancel", true),
     ])
@@ -171,18 +173,27 @@ impl Importing {
         let about = match (&self.app, &self.chosen) {
             (Some(app), _) => app.view(&self.foreign, services),
             (None, Some(Chosen::Link(_))) => dim("Reading the link…"),
-            (None, _) => dim("Paste a link or choose a file, and see what the app may do"),
+            (None, _) => dim("Paste a link or choose a file, and see what it is"),
         };
         split(0.35, list, about)
     }
 
     fn status(&self) -> String {
-        if self.app.as_ref().is_some_and(|app| app.about.is_ok()) {
-            return "It never gets more than this list. Add it only if you want all of it".into();
+        match self.about() {
+            Some(About::App(..)) => {
+                return "It never gets more than this list. Add it only if you want all of it"
+                    .into();
+            }
+            Some(About::Theme(..)) => {
+                return "You can remove it in Settings, on the page Appearance".into();
+            }
+            None => {}
         }
         match self.files.as_ref().map(Vec::len) {
-            None => "Looking for Lua files…".into(),
-            Some(0) => "There is no Lua file in your SalmOS folder. You can copy one there".into(),
+            None => "Looking for apps and themes…".into(),
+            Some(0) => {
+                "There is no app or theme in your SalmOS folder. You can copy one there".into()
+            }
             Some(_) => "Nothing is kept before you add it".into(),
         }
     }
@@ -190,15 +201,27 @@ impl Importing {
 
 impl Candidate {
     fn view(&self, foreign: &[Source], services: &[ServiceInfo]) -> UiNode {
-        let code = section("Its code", vec![text(visible(&self.code), TextStyle::Mono)]);
+        let code = section("What is in the file", vec![text(visible(&self.code), TextStyle::Mono)]);
         let (title, about) = match &self.about {
-            Ok((title, may)) => {
+            Ok(About::Theme(id, name)) => {
+                let preview = UiNode::Preview {
+                    id: "preview".into(),
+                    theme: id.clone(),
+                    label: String::new(),
+                    selected: false,
+                };
+                let words = dim("A theme is only colors and sizes. It can do nothing else.");
+                (name.clone(), spaced(10, vec![preview, words]))
+            }
+            Ok(About::App(title, may)) => {
                 let lines = permissions(&may.capabilities, &may.services, services);
                 let line = |(what, rule)| spaced(2, vec![text(what, TextStyle::Normal), dim(rule)]);
                 let title = shorten(&visible(title).replace('\n', " "), MAX_TITLE);
                 (title, section("This app can", lines.into_iter().map(line).collect()))
             }
-            Err(problem) => ("This is no app".into(), text(visible(problem), TextStyle::Error)),
+            Err(problem) => {
+                ("This is no app and no theme".into(), text(visible(problem), TextStyle::Error))
+            }
         };
         let names =
             vec![text(title, TextStyle::Heading), dim(format!("From {}", names_of(foreign)))];

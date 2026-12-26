@@ -11,7 +11,7 @@ const W: i32 = 640;
 const H: i32 = 480;
 
 fn page_of_themes() -> Desktop {
-    let preview = |theme: &os_look::Theme| {
+    let preview = |theme: &std::sync::Arc<os_look::Theme>| {
         json!({ "type": "preview", "id": format!("theme:{}", theme.id), "theme": theme.id,
                 "label": theme.name, "selected": theme.id == "win95" })
     };
@@ -27,7 +27,7 @@ fn a_preview_has_the_look_of_its_own_theme() {
     let (themes, desktop, view) = (Themes::built_in(), page_of_themes(), ViewState::default());
     for (host, scale) in [("shadcn", 2), ("high_contrast", 1)] {
         let picture = Picture::new(&desktop, host, &view, (W, H), scale);
-        let layout = layout_desktop(&desktop, themes.find(host), &view, W, H);
+        let layout = layout_desktop(&desktop, &themes.find(host), &view, W, H);
         let shown = |id: &str| {
             let preview = layout.find("settings", &format!("theme:{id}")).unwrap().rect;
             preview_parts(preview).0
@@ -44,7 +44,7 @@ fn a_preview_has_the_look_of_its_own_theme() {
 #[test]
 fn all_of_a_preview_can_be_clicked_and_the_rest_of_its_cell_not() {
     let (themes, desktop) = (Themes::built_in(), page_of_themes());
-    let layout = layout_desktop(&desktop, themes.find("shadcn"), &ViewState::default(), W, H);
+    let layout = layout_desktop(&desktop, &themes.find("shadcn"), &ViewState::default(), W, H);
     let preview = layout.find("settings", "theme:material").unwrap();
     let click = Hit::Button(key("settings", "theme:material"));
     assert_eq!(hit_center(&layout, preview).as_ref(), Some(&click));
@@ -60,7 +60,7 @@ fn a_theme_that_only_the_host_has_is_an_empty_box() {
     let desktop = desktop_with(vec![window("w", [0, 0, 200, 180], preview)]);
     let view = ViewState::default();
     let picture = Picture::new(&desktop, "win95", &view, (W, H), 1);
-    let layout = layout_desktop(&desktop, Themes::built_in().find("win95"), &view, W, H);
+    let layout = layout_desktop(&desktop, &Themes::built_in().find("win95"), &view, W, H);
     let (shown, _) = preview_parts(layout.find("w", "p").unwrap().rect);
     let inside = shown.inset(2);
     assert_eq!(picture.count(inside, 0xc0c0c0), (inside.w * inside.h) as usize);
@@ -81,7 +81,7 @@ fn tip_of(widget: &str, at: [i32; 2], theme: &str) -> Option<(Rect, Rect)> {
     let window = if ["trash", "plain"].contains(&widget) { "w" } else { "" };
     let view = ViewState { tip: Some(key(window, widget)), ..ViewState::default() };
     let themes = Themes::built_in();
-    let layout = layout_desktop(&desktop, themes.find(theme), &view, W, H);
+    let layout = layout_desktop(&desktop, &themes.find(theme), &view, W, H);
     let button = layout.find(window, widget).unwrap().rect;
     layout.tooltip.map(|tooltip| (button, tooltip.rect))
 }
@@ -89,7 +89,7 @@ fn tip_of(widget: &str, at: [i32; 2], theme: &str) -> Option<(Rect, Rect)> {
 #[test]
 fn a_tip_is_below_its_button_or_above_where_there_is_no_room() {
     let screen = Rect::new(0, 0, W, H);
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let (button, tip) = tip_of("trash", [150, 40], &theme.id).unwrap();
         assert_eq!(tip.y, button.bottom() + 6);
         let (button, tip) = tip_of("undo", [150, 40], &theme.id).unwrap();

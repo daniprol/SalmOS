@@ -43,12 +43,15 @@ use super::rect::Rect;
 use super::themes::Themes;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 
+/// The pictures of themes, by id and width. Another theme can get the id of a removed one, so each has its
+/// theme with it.
+type Previews = HashMap<(String, i32), (Arc<Theme>, Arc<Pixmap>)>;
+
 /// Paper as large as the screen, and the pictures on it that stay the same.
 pub struct Sheet {
     pub canvas: Canvas,
     wall: Option<(Wall, Arc<Pixmap>)>,
-    /// By theme and width.
-    previews: HashMap<(String, i32), Arc<Pixmap>>,
+    previews: Previews,
     photos: Vec<Photo>,
 }
 
@@ -108,15 +111,17 @@ impl Sheet {
             let (picture, _) = super::layout::preview::preview_parts(placed.rect);
             let key = (theme.clone(), picture.w);
             let scale = self.canvas.scale;
-            let draw = || preview(other, picture.w as f32, picture.h as f32, scale);
-            self.previews.entry(key).or_insert_with(draw);
+            if self.previews.get(&key).is_none_or(|(known, _)| !Arc::ptr_eq(known, &other)) {
+                let drawn = preview(&other, picture.w as f32, picture.h as f32, scale);
+                self.previews.insert(key, (other, drawn));
+            }
         }
     }
 }
 
 /// Draws a desktop from scratch, over everything that is on the sheet.
 pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut Sheet) {
-    let theme = themes.find(&desktop.theme);
+    let theme = &*themes.find(&desktop.theme);
     let (width, height) = sheet.size();
     let layout = layout_desktop(desktop, theme, view, width, height);
     sheet.add_previews(&layout, themes);
@@ -134,7 +139,7 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
 struct Painter<'a> {
     ui: Ui<'a>,
     view: &'a ViewState,
-    previews: &'a HashMap<(String, i32), Arc<Pixmap>>,
+    previews: &'a Previews,
     photos: &'a [Photo],
 }
 

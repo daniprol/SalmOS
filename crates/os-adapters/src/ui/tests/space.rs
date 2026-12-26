@@ -66,7 +66,7 @@ fn columns_in_a_row_start_at_the_top() {
 fn the_clock_is_in_the_middle_of_the_height_of_the_bar() {
     let desktop = desktop_with(vec![]);
     let view = ViewState { clock: "20:27".into(), ..ViewState::default() };
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let layout = layout_desktop(&desktop, theme, &view, 1280, 720);
         let clock = layout.bar.iter().find(|it| matches!(it.parts, Parts::Clock)).unwrap();
         let ask = layout.bar.iter().find(|it| it.node.id() == Some(ASK)).unwrap();
@@ -82,7 +82,7 @@ fn a_table_on_a_scrolling_page_shows_all_of_its_rows() {
     let table = json!({ "type": "table", "id": "t", "headers": ["A"], "rows": rows });
     let page = json!([{ "type": "scroll", "id": "page", "children": [table] }]);
     let desktop = desktop_with(vec![window("w", [0, 0, 300, 300], page)]);
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let layout = layout_desktop(&desktop, theme, &ViewState::default(), W, H);
         let Parts::Rows(part) = &layout.find("w", "t").unwrap().parts else {
             panic!("not a table")

@@ -197,6 +197,11 @@ pub enum Command {
     ///
     /// `=> link_read { address, site, content }`
     ReadLink { address: String },
+    /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
+    ///
+    /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or
+    /// `=> theme_read { source, problem }`
+    ReadTheme { source: String },
     /// Uses a tool of an outside service, such as `github.list_issues`. An app has to name each tool that
     /// it uses in [`crate::App::services`], and the person has to switch it on.
     ///

@@ -207,7 +207,7 @@ fn with_lengths(mut theme: Theme, id: String, length: f32) -> Theme {
 #[test]
 fn nothing_an_app_sends_makes_the_ui_panic() {
     let mut desktop = nasty_desktop();
-    let mut themes = Themes::built_in();
+    let themes = Themes::built_in();
     for (index, base) in ["win95", "shadcn"].into_iter().enumerate() {
         themes.add(with_lengths(theme(base), format!("zeros{index}"), 0.0));
         themes.add(with_lengths(theme(base), format!("huge{index}"), 255.0));

@@ -22,7 +22,7 @@ fn desktop() -> Desktop {
 #[test]
 fn everything_keeps_its_place_on_a_sharper_screen() {
     let gray = |color: u32| color.to_be_bytes()[1..].iter().map(|c| i64::from(*c)).sum::<i64>() / 3;
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let single = picture(&desktop(), &theme.id, 1);
         let double = picture(&desktop(), &theme.id, 2);
         let average = |x: i32, y: i32| {

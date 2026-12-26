@@ -80,6 +80,7 @@ impl Runtime {
             theme: self.theme.clone(),
             agent: self.brain_name(),
             themes: self.themes.clone(),
+            added_themes: self.added_themes(),
             apps: self.registry.infos(),
             saved_apps: self.saved_apps(),
             builds: self.shown_builds(),

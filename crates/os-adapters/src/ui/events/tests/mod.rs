@@ -95,7 +95,7 @@ impl Person {
     fn see<T>(&mut self, look: impl FnOnce(&mut Controller, &Desktop, &ScreenLayout) -> T) -> T {
         let desktop = self.controller.follow(&self.desktop, self.now_ms);
         let themes = Themes::built_in();
-        let theme = themes.find("win95");
+        let theme = &*themes.find("win95");
         let layout = layout_desktop(&desktop, theme, &self.controller.view, 640, 440);
         look(&mut self.controller, &desktop, &layout)
     }

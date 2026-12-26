@@ -94,7 +94,8 @@ impl Room {
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::ReadChanges { .. }
-            | Command::ReadBuild { .. } => "control the desktop",
+            | Command::ReadBuild { .. }
+            | Command::ReadTheme { .. } => "control the desktop",
             _ => return files::carry_out(&self.workspace, command),
         };
         Err(OsError::Denied(format!("an app can't {what} before it is installed")))

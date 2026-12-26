@@ -181,6 +181,11 @@ impl Question {
                     let id = payload["app"].as_str().unwrap_or_default();
                     (format!("{what} the app {id} in the drawer"), String::new())
                 }
+                "os.import_theme" => {
+                    let source = payload["source"].as_str().unwrap_or_default();
+                    ("add a theme and use it".into(), source.into())
+                }
+                "os.remove_theme" => ("remove a theme".into(), String::new()),
                 "os.redo" => ("redo what was undone".into(), String::new()),
                 _ => ("go to another moment in the history".into(), String::new()),
             },

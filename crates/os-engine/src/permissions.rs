@@ -236,11 +236,18 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     }
 }
 
-/// What is in the drawer is the person's choice, because it stays there and is easy to open.
+/// What is in the drawer is the person's choice, because it stays there and is easy to open. The same
+/// goes for the themes, which change how a question looks.
 fn changes_drawer(msg_type: &str) -> bool {
     matches!(
         msg_type,
-        "os.save_app" | "os.tag_app" | "os.export_app" | "os.import_app" | "os.remove_app"
+        "os.save_app"
+            | "os.tag_app"
+            | "os.export_app"
+            | "os.import_app"
+            | "os.remove_app"
+            | "os.import_theme"
+            | "os.remove_theme"
     )
 }
 
@@ -280,7 +287,9 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
         // It has the data of all windows.
-        Command::ReadChanges { .. } | Command::ReadBuild { .. } => Some(Capability::Desktop),
+        Command::ReadChanges { .. } | Command::ReadBuild { .. } | Command::ReadTheme { .. } => {
+            Some(Capability::Desktop)
+        }
         // `app.services` lists each tool by its name.
         Command::UseService { .. } | Command::ReportError { .. } => None,
     }

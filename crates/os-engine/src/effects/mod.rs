@@ -52,8 +52,9 @@ pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
-pub(crate) const UNLOGGED: [&str; 6] =
-    [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ, ANSWERED, LINK_READ];
+pub(crate) const UNLOGGED: [&str; 7] =
+    [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ, ANSWERED, LINK_READ, THEME_READ];
+const THEME_READ: &str = "theme_read";
 const CHANGES_READ: &str = "changes_read";
 /// How many files one search of an app can find.
 const MAX_FOUND_FILES: usize = 200;
@@ -195,6 +196,11 @@ impl Runtime {
             | Command::DeletePath { .. }
             | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
             Command::ReadBuild { build } => self.read_build(build),
+            Command::ReadTheme { source } => Ok(Outcome {
+                msg_type: THEME_READ,
+                payload: self.read_theme(source),
+                ..Outcome::default()
+            }),
         };
         self.finish(request, result);
     }

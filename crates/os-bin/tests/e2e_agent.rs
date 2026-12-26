@@ -75,6 +75,7 @@ impl Desk {
             pictures: None,
             browser: None,
             link_reader: None,
+            theme_shelf: None,
             secrets: None,
             services: None,
             gauge: None,

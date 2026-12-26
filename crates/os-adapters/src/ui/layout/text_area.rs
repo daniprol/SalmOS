@@ -215,7 +215,7 @@ mod tests {
 
     /// A theme with a pixel font, and one with an outline font.
     fn two_themes() -> [Theme; 2] {
-        ["win95", "shadcn"].map(|id| Themes::built_in().find(id).clone())
+        ["win95", "shadcn"].map(|id| (*Themes::built_in().find(id)).clone())
     }
 
     fn caret(position: usize) -> Option<Caret> {

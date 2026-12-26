@@ -178,7 +178,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         };
         let before = self.controller.view.clone();
         let desktop = self.controller.follow(&self.desktop, now_ms);
-        let theme = self.themes.find(&desktop.theme);
+        let theme = &*self.themes.find(&desktop.theme);
         let layout = layout_desktop(&desktop, theme, &self.controller.view, w, h);
         let messages = self.clipboard.around(&input.clone(), &mut self.controller, |controller| {
             controller.handle(input, &desktop, &layout, now_ms)

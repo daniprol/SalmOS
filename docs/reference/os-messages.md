@@ -34,6 +34,13 @@ Only the person at this computer can send these. In a window whose code an agent
 
 `os.open` opens the apps of the drawer too.
 
+The same goes for the themes that the person [adds](../themes/make-your-own.md#share-a-theme):
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.import_theme` | `source` | Adds a theme from its JSON, and uses it |
+| `os.remove_theme` | `id` | Removes a theme that was added |
+
 ## Builds
 
 A build is an app that the agent makes in the background. Nothing installs itself, so only the person
