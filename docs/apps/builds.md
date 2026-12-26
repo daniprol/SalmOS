@@ -15,6 +15,10 @@ left are all builds, the latest change first. At the right is the chosen one: wh
 whether its tests passed, and what the app may do. While the agent works, you also see its plan, and **Every step**
 shows what exactly it does.
 
+When the agent is done, the agent box says so. **See the app** opens the page with the build:
+
+![The agent box says that the Trip planner is done, with the buttons See the app and Steps](../images/ready.png){ width="420" }
+
 | State | What it means | What you can do |
 | :-- | :-- | :-- |
 | Working | The agent works on it | Press **Watch it grow**, or stop the agent |
@@ -62,7 +66,7 @@ Only you can try, change, install and remove a build. The agent and your guests 
 ## Ask for a change
 
 Write what should be different into **Ask for a change** and press ++enter++. While you try the app, ++ctrl+k++
-does the same, and so does **Fix** below an error. The agent goes on with the same
+does the same and shows the conversation about the app, and **Fix** below an error asks for a repair. The agent goes on with the same
 files and tests. This also works for an app that you installed. The version in the drawer stays as it is, until
 the new one is ready and you install it. It then replaces the old one, and an open window of the old one closes if the
 app [remembers](rules.md#what-an-app-remembers) something. Undo brings both back.

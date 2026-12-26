@@ -26,6 +26,8 @@ pub const STOP: &str = "box.stop";
 /// Shows every step in the app Agents: of the answer, or of the work that goes on.
 pub const STEPS: &str = "box.steps";
 pub const WORK_STEPS: &str = "box.work_steps";
+/// Shows an app that the agent made in the background. The person decides there what happens with it.
+pub const SEE_BUILD: &str = "box.build";
 pub const RESUME: &str = "box.resume";
 pub const SETUP: &str = "box.setup";
 /// What the next request is about. A click drops it, or takes the window back.
@@ -102,9 +104,25 @@ pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiN
     desktop.windows.iter().find(|window| window.id() == Some(front))
 }
 
-/// The id of the conversation that the next request belongs to.
+/// The id of the conversation that the next request belongs to. In the window in which the person
+/// tries an app, it is that of the agent who makes the app.
 pub fn conversation_id<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
-    asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP)
+    let window = asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP);
+    let mut runs = desktop.agent.runs.iter();
+    let build = runs.find(|run| trial_of(run, desktop) == Some(window));
+    build.map_or(window, |run| &run.conversation)
+}
+
+/// The id of the app that a request is about, when the agent makes it in the background.
+pub fn build_of(run: &Run) -> Option<&str> {
+    run.conversation.strip_prefix("build:")
+}
+
+/// The window in which the person tries the app that a request is about.
+pub fn trial_of<'d>(run: &Run, desktop: &'d Desktop) -> Option<&'d str> {
+    let build = build_of(run)?;
+    let mut trials = desktop.trials.iter().map(String::as_str);
+    trials.find(|window| window.strip_prefix("trial-") == Some(build))
 }
 
 /// The requests about the same thing as the next one, oldest first.
@@ -263,7 +281,9 @@ fn answer(run: &Run, desktop: &Desktop, about: &str) -> Option<Answer> {
         Outcome::Stopped | Outcome::Done => (run.said(), false),
     };
     let mut buttons = Vec::new();
-    if failed {
+    if build_of(run).is_some() {
+        buttons.push(UiNode::button(SEE_BUILD, "See the app", ButtonKind::Normal));
+    } else if failed {
         buttons.push(UiNode::button(RETRY, "Try again", ButtonKind::Normal));
     }
     if run.changed.is_some() && run.can_undo {

@@ -5,7 +5,7 @@ use os_core::{Desktop, Outcome, Run, UiNode};
 use os_look::widgets::TURNS;
 
 use super::{Controller, find};
-use crate::ui::agent_box::{conversation, conversation_id};
+use crate::ui::agent_box::{build_of, conversation, conversation_id};
 use crate::ui::view_state::Unread;
 
 /// An answer without words goes away by itself.
@@ -80,9 +80,11 @@ impl Controller {
     fn is_busy_with_another(&self, run: &Run, desktop: &Desktop) -> bool {
         let it = &self.view.agent_box;
         let waits = || conversation(desktop, &self.view).any(|run| run.outcome.is_open());
+        // No window has a sign for an app that is ready. The answer stays in its conversation.
+        let has_answer = it.answer.is_some() && build_of(run).is_none();
         it.open
             && run.conversation != conversation_id(desktop, &self.view)
-            && (it.is_grown || it.answer.is_some() || !it.draft.trim().is_empty() || waits())
+            && (it.is_grown || has_answer || !it.draft.trim().is_empty() || waits())
     }
 
     fn show_answer(&mut self, run: &Run, desktop: &Desktop, now_ms: u64) {

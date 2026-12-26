@@ -4,7 +4,7 @@ use os_core::{Outcome, Run, RunStep, StepKind, StepState};
 
 use super::asking::run;
 use super::*;
-use crate::ui::agent_box::{CLOSE_ANSWER, GROW, STOP, WORK_STEPS};
+use crate::ui::agent_box::{CLOSE_ANSWER, GROW, RETRY, SEE_BUILD, STOP, WORK_STEPS};
 use crate::ui::card::BOX_DENY;
 use crate::ui::view_state::DESKTOP;
 
@@ -73,6 +73,46 @@ fn an_answer_that_is_about_no_window_comes_when_the_box_is_free() {
     assert!(person.finds("Done.").is_none());
     person.presses(Key::Escape);
     assert!(person.finds("Done.").is_some());
+}
+
+#[test]
+fn an_app_that_is_ready_has_a_button_that_shows_it() {
+    let mut person = notes_and_files();
+    let build = |outcome| Run {
+        conversation: "build:trips".into(),
+        window_title: "Trips".into(),
+        ..run("1", "It is ready.", outcome)
+    };
+    person.agent_says(run("0", "I started.", Outcome::Done));
+    person.agent_says(build(Outcome::Working));
+    person.agent_says(build(Outcome::Failed("No connection".into())));
+    assert!(person.finds("Trips: “request 1”").is_some());
+    assert!(!person.has(RETRY), "the build has its own way to go on");
+    let show = r#"{"msg_type":"show","payload":{"build":"trips"}}"#;
+    let open = format!(r#"desktop os.open {{"app":"agents","message":{show},"reuse":true}}"#);
+    assert_sent(&person.clicks(DESKTOP, SEE_BUILD), &[&open]);
+    assert!(!person.box_is_open(), "it would cover what it shows");
+}
+
+#[test]
+fn the_box_of_a_window_that_tries_an_app_has_the_conversation_about_the_app() {
+    let mut person = notes_and_files();
+    person.desktop.windows.push(node(json!({
+        "type": "window", "id": "trial-trips", "title": "Trips", "children": []
+    })));
+    person.desktop.trials = vec!["trial-trips".into()];
+    person.goes_to("trial-trips");
+    let build = |outcome| Run {
+        conversation: "build:trips".into(),
+        window_id: "build:trips".into(),
+        ..run("1", "Now with a map.", outcome)
+    };
+    person.agent_says(build(Outcome::Working));
+    assert_eq!(person.see(|_, _, layout| layout.worked_on.join(" ")), "trial-trips");
+    person.opens_the_box();
+    person.agent_says(build(Outcome::Done));
+    person.clicks(DESKTOP, GROW);
+    assert!(person.finds("request 1").is_some() && person.finds("Now with a map.").is_some());
 }
 
 #[test]
