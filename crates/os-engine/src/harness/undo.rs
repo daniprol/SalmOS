@@ -121,6 +121,7 @@ impl Runtime {
             return Ok(());
         }
 
+        self.check_moment(actor)?;
         let seq = self.last_seq();
         let own_windows: Vec<String> = found
             .iter()

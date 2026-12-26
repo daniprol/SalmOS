@@ -113,7 +113,7 @@ impl Runtime {
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
             Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
-                self.finish(request, Err(in_the_past()));
+                self.refuse_in_the_past(request);
             }
             Verdict::Allow => {
                 // Undo needs copies of the files that a command changes, unless the person wrote it.
@@ -156,6 +156,18 @@ impl Runtime {
         let is_by_itself = request.step.as_ref().is_none_or(|step| step.from_timer);
         self.history.keeps_future()
             && (changes_file && is_by_itself || (changes_file || is_command) && is_refused)
+    }
+
+    /// Tells whoever wanted it why it doesn't happen now.
+    pub(crate) fn refuse_in_the_past(&mut self, request: Request) {
+        let reason = self.check_moment(&request.acting_as()).err().unwrap_or_else(in_the_past);
+        self.finish(request, Err(reason));
+    }
+
+    /// Whether a guest wants something that would end the undone future. They could go back in the
+    /// history while the person reads the question about it.
+    pub(crate) fn is_guest_in_the_past(&self, request: &Request) -> bool {
+        matches!(request.actor, Actor::Remote(_)) && self.would_end_future(request)
     }
 
     /// Runs a request that is allowed.

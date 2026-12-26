@@ -235,10 +235,21 @@ impl Runtime {
         self.record(seq, &by, &request.window_id, label, kind)
     }
 
-    /// Refuses a change by an agent that would end the undone future.
+    /// Refuses a change by an agent or a guest that would end the undone future. A guest may end it
+    /// when all of it is their own, so that they can take back a word and write another one.
     pub(crate) fn check_moment(&self, actor: &Actor) -> Result<(), OsError> {
-        let is_agent = matches!(actor, Actor::Agent(_)) && !is_from_person(actor);
-        if is_agent && self.history.keeps_future() { Err(in_the_past()) } else { Ok(()) }
+        if !self.history.keeps_future() {
+            return Ok(());
+        }
+        match actor {
+            Actor::Remote(_) if !self.history.is_future_of(actor) => Err(OsError::Denied(
+                tr("nobody could redo what was undone after that. Redo it first, or wait until the \
+                    person who shares this desktop goes on")
+                .into(),
+            )),
+            Actor::Agent(_) if !is_from_person(actor) => Err(in_the_past()),
+            _ => Ok(()),
+        }
     }
 }
 

@@ -102,6 +102,9 @@ there, and Notes says *Could not save* and keeps your text.
 Agents can't use undo and redo. They could undo your work and then change something, and then nobody
 could redo it.
 
+A [guest](../sharing.md) can use both. But when the undone steps are not all their own, a guest can't change
+anything until somebody redoes them, or you do something new.
+
 ## After a restart
 
 Windows, models, patches and the history are saved after every message, in one SQLite file. The next

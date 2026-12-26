@@ -1398,6 +1398,7 @@
   "no way to {host}: {error}": "{host} ist nicht erreichbar: {error}",
   "no window called `{name}`": "Es gibt kein Fenster namens `{name}`",
   "nobody can sign in here: {error}": "Hier kann sich niemand anmelden: {error}",
+  "nobody could redo what was undone after that. Redo it first, or wait until the person who shares this desktop goes on": "danach könnte niemand mehr wiederholen, was zurückgenommen wurde. Wiederhole es zuerst, oder warte, bis die Person weitermacht, die diesen Desktop teilt",
   "nobody gets this letter yet. Enter an address": "diese Mail bekommt noch niemand. Gib eine Adresse ein",
   "nobody knows why": "niemand weiß, warum",
   "nobody signed in for five minutes. Try it again": "Fünf Minuten lang hat sich niemand angemeldet. Versuch es noch mal",
