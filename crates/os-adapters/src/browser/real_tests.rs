@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::thread;
 
-use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Words};
+use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Picture, Touch, Words};
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::json;
 
@@ -29,6 +29,21 @@ const SHOP: &str = r#"<!doctype html><title>Shop</title>
   execute: async ({ fish }) => ({ content: [{ type: 'text', text: fish + ' costs 9' }] }),
 });</script>"#;
 
+/// It writes down what happens to it.
+const PLAY: &str = r#"<!doctype html><title>Play</title>
+<style>body { margin: 0; height: 3000px } body > * { position: absolute; left: 10px }</style>
+<p style="top: 0" id="log">start</p>
+<input style="top: 60px" type="password">
+<select style="top: 100px"><option>Small</option><option>Large</option></select>
+<button style="top: 200px" onclick="window.open('/thanks')">New window</button>
+<script>
+const log = document.querySelector('#log');
+const say = () => document.title = [
+  document.querySelector('input').value, document.querySelector('select').value, scrollY, innerWidth,
+].join(' ');
+for (const kind of ['input', 'scroll', 'resize']) addEventListener(kind, say);
+</script>"#;
+
 /// Starts the website and returns its address.
 fn website() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -44,6 +59,7 @@ fn website() -> String {
                 let path = request.split(' ').nth(1).unwrap_or_default();
                 let (kind, body) = match path {
                     "/" => ("text/html", SHOP.to_string()),
+                    "/play" => ("text/html", PLAY.into()),
                     "/fish.zip" => ("application/zip", "PK".into()),
                     path => ("text/html", format!("<title>Thanks</title><p>{path}</p>")),
                 };
@@ -149,9 +165,6 @@ fn real_pages_can_be_read_and_used() {
     assert_eq!((text(&news).as_str(), news.url), ("News", format!("{site}/news")));
     assert_ne!(news.visit, asked.visit);
 
-    let Ok(Browsed::Picture(picture)) = act(PageAction::Look) else { panic!("no picture") };
-    assert_eq!(picture.pixels.len(), (picture.w * picture.h) as usize);
-
     // Only a new Chromium lets sites have tools.
     let shop = open();
     if let Some(tool) = shop.tools.first() {
@@ -162,4 +175,53 @@ fn real_pages_can_be_read_and_used() {
     } else {
         eprintln!("this Chromium has no WebMCP");
     }
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_pages_can_be_used_by_hand() {
+    let site = website();
+    let browser = super::connect(None);
+    let act = |action| browser("window", &action);
+    page(act(PageAction::Open { url: format!("{site}/play") }));
+    let touch = |touches: Vec<Touch>| match act(PageAction::Touch { touches }) {
+        Ok(Browsed::Picture(look)) => look.picture,
+        // The next page is on its way.
+        Ok(Browsed::Nothing) => Picture::default(),
+        other => panic!("{other:?}"),
+    };
+    let click = |x, y| {
+        touch(vec![Touch::Press { x, y, clicks: 1 }, Touch::Release { x, y }]);
+    };
+    let title = || page(act(PageAction::Turn { section: 0 })).title;
+
+    let picture = touch(vec![Touch::Size { w: 500, h: 300 }]);
+    assert_eq!((picture.w, picture.h, picture.pixels.len()), (500, 300, 150_000));
+    click(20, 70);
+    let keys = |keys: &str| Touch::Key(keys.parse().unwrap());
+    touch(vec![
+        Touch::Text("x".into()),
+        keys("ctrl+a"),
+        Touch::Text("s".into()),
+        Touch::Text("é".into()),
+        Touch::Text("cret".into()),
+        keys("backspace"),
+    ]);
+    assert_eq!(title(), "sécre Small 0 500");
+    // The list of a `select` is a part of the page, so the picture shows it.
+    click(20, 110);
+    click(40, 160);
+    assert_eq!(title(), "sécre Large 0 500");
+    touch(vec![Touch::Wheel { x: 100, y: 100, dy: 120 }]);
+    assert_eq!(title(), "sécre Large 120 500");
+
+    // Nothing changes anymore, and nobody waits for ever.
+    while act(PageAction::Look { wait: true }).unwrap() != Browsed::Nothing {}
+    click(20, 90);
+    let new = loop {
+        if let Browsed::Page(page) = act(PageAction::Look { wait: true }).unwrap() {
+            break page;
+        }
+    };
+    assert_eq!((text(&new).as_str(), new.can_go_back), ("/thanks", true));
 }

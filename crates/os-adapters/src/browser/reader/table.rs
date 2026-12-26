@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::walk::Walk;
 use super::{Node, clean, short};
-use crate::browser::tab::is_web;
+use crate::browser::visit::is_web;
 
 /// Longer texts would be cut in a column.
 const MAX_CELL: usize = 60;

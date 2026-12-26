@@ -9,6 +9,7 @@ use crate::runtime::Runtime;
 
 /// The answer to [`os_core::Command::ReadLink`].
 pub(super) const LINK_READ: &str = "link_read";
+pub(super) const PAGE_PICTURE: &str = "page_picture";
 
 impl Runtime {
     pub(super) fn browse(&mut self, request: Request, action: PageAction) {
@@ -34,6 +35,7 @@ impl Runtime {
 
     /// A window with a page was closed. Without this, the page would go on, with its music.
     pub(crate) fn close_page(&mut self, window_id: &str) {
+        self.hands.remove(window_id);
         if let Some(browser) = &self.browser {
             // There is no window that could show a problem.
             let _ = browser(window_id, &PageAction::Close);
@@ -44,7 +46,10 @@ impl Runtime {
 fn outcome(browsed: Browsed) -> Outcome {
     let (msg_type, payload) = match browsed {
         Browsed::Page(page) => ("page_loaded", json!({ "page": page })),
-        Browsed::Picture(picture) => ("page_picture", json!({ "picture": picture })),
+        Browsed::Picture(look) => (PAGE_PICTURE, json!(look)),
+        Browsed::NoBrowser { problem, install } => {
+            ("no_browser", json!({ "problem": problem, "install": install }))
+        }
         Browsed::Nothing => ("", json!({})),
     };
     Outcome { msg_type, payload, ..Outcome::default() }

@@ -13,7 +13,7 @@ pub mod paths;
 mod services;
 mod shell_line;
 
-use os_core::{Actor, Capability, Command, Mode};
+use os_core::{Actor, Capability, Command, Mode, PageAction};
 use serde_json::Value;
 
 use crate::harness::agent;
@@ -145,6 +145,9 @@ fn usual(attempt: &Attempt) -> Verdict {
         {
             Verdict::Deny(format!("only a person can send `{msg_type}`"))
         }
+        Command::Browse { action: PageAction::Touch { .. }, .. } => {
+            Verdict::Deny("only a person can use the picture of a page".into())
+        }
         Command::DeletePath { .. } => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
         // An address or a form can carry anything out of this computer. An agent may have read the
@@ -215,13 +218,13 @@ pub fn is_from_person(actor: &Actor) -> bool {
 }
 
 /// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions, changes settings and modes, makes scheduled tasks, enters keys and types into a
-/// running program. Agents and apps can't move through the history: undoing a person's work and then
+/// questions, changes settings and modes, makes scheduled tasks, enters keys, types into a running
+/// program and uses the picture of a page. Agents and apps can't move through the history: undoing a person's work and then
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type"
-        | "os.sign_in" => *actor == Actor::Human,
+        | "os.touch" | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) || changes_builds(msg_type) => *actor == Actor::Human,
@@ -265,7 +268,7 @@ fn changes_builds(msg_type: &str) -> bool {
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
 /// that does.
 pub fn is_personal(msg_type: &str) -> bool {
-    matches!(msg_type, "os.permit" | "os.deny" | "os.type" | "os.accept_ghost")
+    matches!(msg_type, "os.permit" | "os.deny" | "os.type" | "os.touch" | "os.accept_ghost")
 }
 
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {

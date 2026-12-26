@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::layout::Layout;
 use super::{Node, clean, short, table};
-use crate::browser::tab::is_web;
+use crate::browser::visit::is_web;
 
 /// Endless pages end here.
 const MAX_PARTS: usize = 3_000;
@@ -198,8 +198,9 @@ impl<'a> Walk<'a> {
         if !is_web(url) && !is_script {
             return self.write(&text);
         }
+        // On the page they look like two things, because of a frame or a gap.
         if self.words.last().is_some_and(|last| last.link.is_some()) {
-            self.write(" ");
+            self.write(" · ");
         }
         self.write_marker();
         let url = if is_script { String::new() } else { clean(url) };

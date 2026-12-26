@@ -1,26 +1,33 @@
 //! One page in Chromium, and what can be done with it.
 
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
-use os_core::page::PageTool;
+use os_core::page::{Look, PageTool, Picture};
 use os_core::{Browsed, OsError, PageAction};
 use serde_json::{Value, json};
 
 use super::launch::Process;
 use super::pipe::{CallError, Pipe};
+use super::visit::FIRST_BYTE;
 
 /// How long Chromium may take for something that needs no network.
 pub const ANSWER: Duration = Duration::from_secs(10);
 /// How long it may take to start. The first time after Windows has started needs almost 10 seconds.
 const START: Duration = Duration::from_secs(40);
-/// How long a website may take to start answering, and then to send the page.
-const FIRST_BYTE: Duration = Duration::from_secs(20);
+/// How long it may take to send a page.
 pub const LOAD: Duration = Duration::from_secs(12);
 
-/// The size of the invisible window. It is as narrow as the window in SalmOS, so that pages
-/// arrange themselves for it, and a picture of the page can be read.
-pub const WIDTH: u32 = 440;
-pub const HEIGHT: u32 = 640;
+/// The size of the invisible window, until SalmOS shows a picture of it and says how large that is.
+const SIZE: (u32, u32) = (760, 440);
+
+/// Chromium opens the list of a `select` in a window of its own, which is on no picture. With this
+/// style it is a part of the page.
+const LISTS: &str = "const sheet = new CSSStyleSheet();
+sheet.replaceSync('select:not([multiple], [size]), ::picker(select) \
+  { appearance: base-select !important }');
+document.adoptedStyleSheets.push(sheet);";
 
 pub struct Tab {
     pub pipe: Pipe,
@@ -32,12 +39,20 @@ pub struct Tab {
     /// The page still fetches things.
     pub busy: bool,
     pub downloads: bool,
+    /// The address for a new window, which the page wanted to open.
+    pub new_window: Option<String>,
+    /// The last picture, and whether a page was on its way, to notice when that is different.
+    pub seen: Option<(Picture, bool)>,
+    /// How many others wait until this tab is free. Then nobody waits for a page to change.
+    pub waiting: Arc<AtomicUsize>,
     pub alive: bool,
     /// Counts the pages, so that a click for an earlier one does nothing.
     pub visit: u64,
     /// The document and the address of this visit. Some sites change only the address when
     /// another page comes.
     pub place: (String, String),
+    /// Since when the page is at another place, while the picture shows and nobody read it yet.
+    pub left_at: Option<Instant>,
     /// The section that the window shows.
     pub section: usize,
     pub tools: Vec<PageTool>,
@@ -66,9 +81,13 @@ impl Tab {
             loading: false,
             busy: false,
             downloads: false,
+            new_window: None,
+            seen: None,
+            waiting: Arc::default(),
             alive: true,
             visit: 0,
             place: Default::default(),
+            left_at: None,
             section: 0,
             tools: Vec::new(),
         }
@@ -84,21 +103,34 @@ impl Tab {
         let attach = json!({ "targetId": page["targetId"], "flatten": true });
         let attached = self.pipe.call("Target.attachToTarget", attach, START)?;
         self.pipe.session = attached["sessionId"].as_str().map(String::from);
-        let size = json!({
-            "width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": false,
-        });
+        let lists = json!({ "source": LISTS, "worldName": "salmos" });
         for (method, params) in [
             ("Page.enable", json!({})),
             ("Page.setLifecycleEventsEnabled", json!({ "enabled": true })),
             ("Accessibility.enable", json!({})),
-            ("Emulation.setDeviceMetricsOverride", size),
+            ("Page.addScriptToEvaluateOnNewDocument", lists),
         ] {
             self.pipe.call(method, params, START)?;
         }
+        self.resize(SIZE.0, SIZE.1).map_err(|_| CallError::Closed)?;
+        self.say_who_it_is()?;
         // An older Chromium has no tools of websites. Everything else works.
         let _ = self.pipe.call("WebMCP.enable", json!({}), START);
         let frames = self.pipe.call("Page.getFrameTree", json!({}), START)?;
         self.main_frame = text(&frames["frameTree"]["frame"]["id"]);
+        Ok(())
+    }
+
+    /// A Chromium without a window calls itself headless, and many websites take that for a robot.
+    /// Here a person looks at the page, in SalmOS.
+    fn say_who_it_is(&mut self) -> Result<(), CallError> {
+        let version = self.pipe.call("Browser.getVersion", json!({}), START)?;
+        if let Some(name) = version["userAgent"].as_str() {
+            let name = name.replace("HeadlessChrome/", "Chrome/");
+            let name = format!("{name} SalmOS/{}", env!("CARGO_PKG_VERSION"));
+            let name = json!({ "userAgent": name });
+            self.pipe.call("Emulation.setUserAgentOverride", name, START)?;
+        }
         Ok(())
     }
 
@@ -129,7 +161,13 @@ impl Tab {
                 self.pipe.call("Page.reload", json!({}), FIRST_BYTE)?;
             }
             PageAction::Turn { section } => self.section = *section,
-            PageAction::Look => return self.look().map(Browsed::Picture),
+            PageAction::Look { wait: false } => return Ok(picture(self.look()?)),
+            PageAction::Look { wait: true } => return self.watch(),
+            PageAction::Touch { touches } => {
+                touches.iter().try_for_each(|touch| self.touch(touch))?;
+                self.open_new_window()?;
+                return Ok(picture(self.look()?));
+            }
             PageAction::Follow { visit, link } => {
                 self.check_visit(visit)?;
                 self.click(link.node)?;
@@ -154,59 +192,6 @@ impl Tab {
         self.read().map(Browsed::Page)
     }
 
-    fn open(&mut self, url: &str) -> Result<(), OsError> {
-        if !is_web(url) {
-            return Err(OsError::Web("Only http and https addresses can be opened".into()));
-        }
-        self.loading = true;
-        match self.pipe.call("Page.navigate", json!({ "url": url }), FIRST_BYTE) {
-            Ok(result) if result["isDownload"] == true => Err(no_downloads()),
-            Ok(result) => match result["errorText"].as_str() {
-                Some(code) => Err(not_loaded(code)),
-                None => {
-                    // Without a new visit it was only another place on the same page.
-                    self.loading &= result["loaderId"].is_string();
-                    Ok(())
-                }
-            },
-            Err(CallError::TimedOut) => {
-                self.pipe.call("Page.stopLoading", json!({}), ANSWER)?;
-                Err(not_loaded("net::ERR_TIMED_OUT"))
-            }
-            Err(error) => Err(error.into()),
-        }
-    }
-
-    /// Goes so many pages back or forward.
-    fn travel(&mut self, steps: i64) -> Result<(), OsError> {
-        let history = self.pipe.call("Page.getNavigationHistory", json!({}), ANSWER)?;
-        let index = history["currentIndex"].as_i64().unwrap_or(0) + steps;
-        let entry = usize::try_from(index).ok().map(|index| &history["entries"][index]["id"]);
-        let Some(id) = entry.and_then(Value::as_i64) else {
-            return Err(OsError::Web("There is no other page in this direction".into()));
-        };
-        self.pipe.call("Page.navigateToHistoryEntry", json!({ "entryId": id }), ANSWER)?;
-        Ok(())
-    }
-
-    /// A click for another page than the one in the window does nothing.
-    fn check_visit(&mut self, visit: &str) -> Result<(), OsError> {
-        if self.visit.to_string() == visit && self.current_place()?.0 == self.place.0 {
-            return Ok(());
-        }
-        Err(OsError::Web("The page has changed since you saw it. Reload it".into()))
-    }
-
-    /// The document that is there now, and its address without the part after `#`.
-    pub fn current_place(&mut self) -> Result<(String, String), OsError> {
-        let frames = self.pipe.call("Page.getFrameTree", json!({}), ANSWER)?;
-        let frame = &frames["frameTree"]["frame"];
-        if frame["unreachableUrl"].is_string() {
-            return Err(not_loaded("net::ERR_FAILED"));
-        }
-        Ok((text(&frame["loaderId"]), text(&frame["url"])))
-    }
-
     fn use_tool(&mut self, name: &str, input: &Value) -> Result<(), OsError> {
         let call = json!({ "toolName": name, "frameId": self.main_frame, "input": input });
         let id = self.pipe.call("WebMCP.invokeTool", call, ANSWER)?["invocationId"].take();
@@ -222,16 +207,12 @@ impl Tab {
     }
 }
 
-pub fn is_web(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://")
+fn picture(look: Option<Look>) -> Browsed {
+    look.map_or(Browsed::Nothing, Browsed::Picture)
 }
 
 pub fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().into()
-}
-
-pub fn no_downloads() -> OsError {
-    OsError::Web("This is a file to download. SalmOS only opens pages".into())
 }
 
 /// What a tool of a website returned, as text. The usual format has a list of texts.
@@ -246,25 +227,4 @@ fn tool_answer(params: &Value) -> String {
     } else {
         output.as_str().map_or_else(|| output.to_string(), String::from)
     }
-}
-
-/// The codes of Chromium in words, such as `net::ERR_NAME_NOT_RESOLVED`.
-fn not_loaded(code: &str) -> OsError {
-    let code = code.trim_start_matches("net::");
-    let reason = match code {
-        "ERR_NAME_NOT_RESOLVED" => "There is no website with this address",
-        "ERR_INTERNET_DISCONNECTED" => "There is no connection to the internet",
-        "ERR_CONNECTION_REFUSED" | "ERR_CONNECTION_RESET" | "ERR_CONNECTION_CLOSED" => {
-            "The website does not accept the connection"
-        }
-        "ERR_TIMED_OUT" | "ERR_CONNECTION_TIMED_OUT" => "The website does not answer",
-        "ERR_TUNNEL_CONNECTION_FAILED" | "ERR_PROXY_CONNECTION_FAILED" => {
-            "The proxy of this network does not let this website through"
-        }
-        code if code.starts_with("ERR_CERT") || code.starts_with("ERR_SSL") => {
-            "The connection to this website is not safe"
-        }
-        _ => "The page could not be loaded",
-    };
-    OsError::Web(format!("{reason} ({code})"))
 }

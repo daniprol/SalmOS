@@ -126,8 +126,8 @@ define_widget("Diff", "diff", {}, { lines = check.list }, {}) -- what a text was
 define_widget("Separator", "separator", {}, {}, {})
 define_widget("BitmapBox", "bitmap_box", { "w", "h", "pixels" },
   { w = size, h = size, pixels = check.pixels }, -- a list of numbers such as 0xff8800
-  { fit = one_of { "none", "page", "width" } }) -- "page" shows all of it in the space that there
--- is, "width" makes it as wide as the space, for a `Scroll`
+  { fit = one_of { "none", "page", "width" }, id = text }) -- "page" shows all of it in the space that
+-- there is, "width" makes it as wide as the space, for a `Scroll`. Only the OS sets `id`
 
 define_widget("Preview", "preview", { "id", "theme", "label" }, { id = text, theme = text },
   { label = text, selected = flag }) -- a small picture of a theme
@@ -150,7 +150,8 @@ define_widget("Button", "button", { "id", "label" }, { id = text },
   end) -- only an icon makes a toolbar button. Say what it does in `tip`
 define_widget("Input", "input", { "id", "value" }, { id = text },
   { value = text, placeholder = text, rows = position,
-    plain = flag, style = one_of { "normal", "heading" } }) -- `plain` has no box
+    plain = flag, style = one_of { "normal", "heading" }, select_all = flag }) -- `plain` has no box,
+-- and with `select_all` a click selects the whole text, such as an address
 define_widget("Terminal", "terminal", { "id" }, { id = text },
   { lines = check.list, prompt = text, value = text, busy = flag,
     program = flag, cursor = fields, fix = flag }) -- fills a `flush` window. A line is

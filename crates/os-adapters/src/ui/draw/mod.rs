@@ -34,6 +34,7 @@ use os_look::theme::{State, Wall};
 use os_look::widgets::preview;
 use os_look::{Canvas, Theme, Ui};
 use photo::Photo;
+pub use photo::picture_place;
 use vello_cpu::Pixmap;
 
 use super::layout::{

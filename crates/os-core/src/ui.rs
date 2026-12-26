@@ -155,6 +155,10 @@ pub enum UiNode {
         pixels: Vec<u32>,
         #[serde(default)]
         fit: PictureFit,
+        /// With an id, it is the picture of a web page, and the page gets the mouse and the keys of
+        /// the person as `os.touch`. Only the OS sets it.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        id: String,
     },
 
     /// A small desktop in another theme. A click chooses it.
@@ -209,9 +213,13 @@ pub enum UiNode {
         style: TextStyle,
         /// For a key: shows stars, and sends the text only when Enter is pressed. Only the OS can
         /// receive it, with the id `os.secret:<name>`. See [`crate::Secrets`]. Lua has no word for
-        /// it.
-        #[serde(default)]
+        /// it, so it is not in the tree that a patch gets.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         secret: bool,
+        /// The first click selects all of the text, because it is usually replaced and not changed,
+        /// such as an address.
+        #[serde(default)]
+        select_all: bool,
     },
     /// A command line with its output above it. It fills its window.
     ///

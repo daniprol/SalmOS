@@ -1,6 +1,6 @@
 //! The wheel, scroll bars, and scrolling to what the keyboard is on.
 
-use os_core::UiNode;
+use os_core::{Message, UiNode};
 
 use super::mouse::Grab;
 use super::terminal::part_of;
@@ -38,13 +38,17 @@ impl Controller {
         }
     }
 
-    pub(super) fn wheel(&mut self, dy: i32, scene: Scene) {
+    pub(super) fn wheel(&mut self, dy: i32, scene: Scene) -> Option<Message> {
         if self.view.open.is_some() {
-            return;
+            return None;
+        }
+        if let Some(message) = self.wheel_on_picture(dy, scene) {
+            return Some(message);
         }
         if let Some((key, area)) = scroll_at(scene.layout, self.mouse.0, self.mouse.1) {
             self.scroll_to(key, area.offset + dy, scene);
         }
+        None
     }
 
     /// Scrolls as far as there is something to see. A `Scroll` or a terminal at its end stays there when its

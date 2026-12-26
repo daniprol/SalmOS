@@ -122,7 +122,7 @@ fn text_and_links_become_headings_and_paragraphs() {
             paragraph(vec![plain("• One")]),
             paragraph(vec![
                 linked(8, "Press", ""),
-                plain(" "),
+                plain(" · "),
                 linked(9, "Next", "https://a.org/2")
             ]),
         ]

@@ -86,6 +86,9 @@ impl Controller {
         let input = empty.or_else(editor).or_else(|| find::input_where(window, &|_, _| true));
         self.view.focus = input.map(|input| WidgetKey::new(id, input));
         self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
+        if self.view.focus.as_ref().is_some_and(|key| find::selects_all(desktop, key)) {
+            self.offer_all();
+        }
     }
 
     fn forget_what_is_gone(&mut self, desktop: &Desktop, now_ms: u64) {

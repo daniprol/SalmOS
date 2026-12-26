@@ -185,7 +185,7 @@ The picture is as wide as its space, and half as high. The arrow keys move from 
 | :-- | :-- | :-- |
 | `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled`. `icon`: a name, as in `Icon`. `tip` | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
-| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
+| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters. `select_all`: the first click selects all of it, such as an address | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
 | `Terminal(id)` | `lines`, `prompt`, `value`, `busy`. See [below](#a-terminal) | `msg.value` with each change, and `msg.submit == true` with ++enter++. For other keys only `msg.key` |
 | `Checkbox(id, label)` | `checked`. `done_style`: when checked, the label is dim and struck through | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |

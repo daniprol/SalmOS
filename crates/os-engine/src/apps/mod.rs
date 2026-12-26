@@ -51,7 +51,7 @@ use usage::Usage;
 use viewer::Viewer;
 
 const FILES_ID: &str = "files";
-const BROWSER_ID: &str = "browser";
+pub(crate) const BROWSER_ID: &str = "browser";
 pub const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";

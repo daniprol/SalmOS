@@ -91,6 +91,12 @@ impl Controller {
         Cow::Owned(mine)
     }
 
+    /// Selects all of the text with the focus, so that the next letter replaces it.
+    pub(super) fn offer_all(&mut self) {
+        self.view.caret = Caret { anchor: 0, ..caret_at_end() };
+        self.offers_all = true;
+    }
+
     /// Where typing goes now. `None` when something else than a text has the focus.
     pub(super) fn focused_field(&self, desktop: &Desktop) -> Option<Field> {
         let key = self.view.focus.clone()?;
@@ -137,6 +143,9 @@ impl Controller {
                 let submit = Interaction::Submit(field.text.clone());
                 let mut submit = message(scene.desktop, &field.key, submit);
                 self.add_size(&mut submit, &field.key, scene);
+                if find::selects_all(scene.desktop, &field.key) {
+                    self.offer_all();
+                }
                 if !field.text.is_empty() && takes_line(find::node(scene.desktop, &field.key)) {
                     // The next letter starts a new line, also before the host has taken this one.
                     self.get_ahead(field, String::new(), scene.now_ms);

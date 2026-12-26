@@ -61,7 +61,16 @@ fn whole_size(placed: &Placed) -> Option<(u32, u32)> {
 
 /// The pixels of a picture, its place, and how many pixels of the screen to prepare for it.
 fn to_draw<'a>(placed: &'a Placed, scale: f32) -> Option<(&'a [u32], Rect, (u32, u32))> {
-    let UiNode::BitmapBox { w, h, pixels, fit } = &*placed.node else { return None };
+    let UiNode::BitmapBox { w, h, pixels, .. } = &*placed.node else { return None };
+    let place = picture_place(placed)?;
+    // The canvas enlarges by itself.
+    let side = |shown: i32, whole: u32| (shown as f32 * scale).min(whole as f32).max(1.0) as u32;
+    Some((pixels, place, (side(place.w, *w), side(place.h, *h))))
+}
+
+/// Where a picture is that is as large as its space allows.
+pub fn picture_place(placed: &Placed) -> Option<Rect> {
+    let UiNode::BitmapBox { w, h, fit, .. } = &*placed.node else { return None };
     let count = w.saturating_mul(*h);
     let is_ground = matches!(placed.parts, Parts::Around);
     if is_ground || *fit == PictureFit::None || count == 0 || count > MAX_PIXELS {
@@ -73,12 +82,7 @@ fn to_draw<'a>(placed: &'a Placed, scale: f32) -> Option<(&'a [u32], Rect, (u32,
     let (shown_w, shown_h) = ((w * zoom).round() as i32, (h * zoom).round() as i32);
     let y = frame.y + centered(frame.h, shown_h).max(0);
     let place = Rect::new(frame.x + centered(frame.w, shown_w), y, shown_w, shown_h);
-    if place.w == 0 || place.h == 0 {
-        return None;
-    }
-    // The canvas enlarges by itself.
-    let side = |shown: i32, whole: f32| (shown as f32 * scale).min(whole).max(1.0) as u32;
-    Some((pixels, place, (side(place.w, w), side(place.h, h))))
+    (place.w > 0 && place.h > 0).then_some(place)
 }
 
 /// Missing pixels are empty and extra ones are ignored.

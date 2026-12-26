@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::error::OsError;
 pub use crate::picture::Picture;
+use crate::shortcut::Keys;
 
 /// The browser behind the windows: carries out one action in the page of a window, and returns
 /// what the window shows then. It can take seconds, so it is called on a background thread.
@@ -31,9 +32,61 @@ pub struct LinkText {
 #[serde(rename_all = "snake_case")]
 pub enum Browsed {
     Page(Page),
-    Picture(Picture),
+    Picture(Look),
+    /// There is no program on this computer that can load pages, or none that works.
+    NoBrowser {
+        /// Why the one that is there did not start. Empty when there is none.
+        problem: String,
+        /// The command that installs one here. Empty when nobody knows it.
+        install: String,
+    },
     /// The window was closed.
     Nothing,
+}
+
+/// What a page looks like now, in the size of its window.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Look {
+    pub picture: Picture,
+    /// Another page is on its way.
+    pub loading: bool,
+    /// The words of a dialog that the page wanted to show.
+    pub said: String,
+}
+
+/// What the person does with their own hands on the picture of a page. Places are pixels of the
+/// picture. The words can be a password, so nothing may remember them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Touch {
+    /// The mouse button goes down. `clicks` is 2 for the second one of a double click.
+    Press {
+        x: i32,
+        y: i32,
+        clicks: u8,
+    },
+    /// The mouse moves while its button is down.
+    Drag {
+        x: i32,
+        y: i32,
+    },
+    Release {
+        x: i32,
+        y: i32,
+    },
+    /// Positive is down.
+    Wheel {
+        x: i32,
+        y: i32,
+        dy: i32,
+    },
+    Text(String),
+    Key(Keys),
+    /// The picture has this much space now.
+    Size {
+        w: u32,
+        h: u32,
+    },
 }
 
 /// A section of a page. Long pages have more than one.
@@ -41,6 +94,9 @@ pub enum Browsed {
 pub struct Page {
     pub url: String,
     pub title: String,
+    /// Why there is no page at this address, in words. Empty when there is one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub problem: String,
     /// The browser's own name for this visit. It changes whenever another page loads, so that a
     /// click that was meant for this page never lands on another one.
     pub visit: String,
@@ -216,8 +272,12 @@ pub enum PageAction {
     Turn {
         section: usize,
     },
-    /// Takes a picture of the page.
-    Look,
+    /// Takes a picture of the page. With `wait` it first waits until the page is still, and gives up
+    /// when there is something else to do. When another page has come, it returns that one.
+    Look {
+        #[serde(default)]
+        wait: bool,
+    },
     /// Clicks on a link of the page.
     Follow {
         visit: String,
@@ -241,6 +301,11 @@ pub enum PageAction {
         name: String,
         input: Value,
     },
+    /// Does what the person did on the picture, in this order, and takes a new one. Only the OS
+    /// sends this.
+    Touch {
+        touches: Vec<Touch>,
+    },
     /// The window was closed, so its page can go. Only the OS sends this.
     Close,
 }
@@ -254,10 +319,13 @@ impl PageAction {
             | PageAction::Forward
             | PageAction::Reload
             | PageAction::Turn { .. }
-            | PageAction::Look
+            | PageAction::Look { .. }
             | PageAction::Follow { .. }
             | PageAction::Close => true,
-            PageAction::Open { .. } | PageAction::Fill { .. } | PageAction::UseTool { .. } => false,
+            PageAction::Open { .. }
+            | PageAction::Fill { .. }
+            | PageAction::UseTool { .. }
+            | PageAction::Touch { .. } => false,
         }
     }
 }

@@ -77,7 +77,13 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
 
 pub fn bitmap(picture: Picture, fit: PictureFit) -> UiNode {
     let Picture { w, h, pixels } = picture;
-    UiNode::BitmapBox { w, h, pixels, fit }
+    UiNode::BitmapBox { w, h, pixels, fit, id: String::new() }
+}
+
+/// The picture of a web page. The page gets the mouse and the keys.
+pub fn page_picture(id: &str, picture: Picture) -> UiNode {
+    let Picture { w, h, pixels } = picture;
+    UiNode::BitmapBox { w, h, pixels, fit: PictureFit::Page, id: id.into() }
 }
 
 /// Quiet words at the right end of a row, such as in a toolbar.

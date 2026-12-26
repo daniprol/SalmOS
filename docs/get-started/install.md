@@ -31,7 +31,8 @@ read before you run it:
 [install.sh](https://github.com/daniprol/salmos/blob/main/install.sh),
 [install.ps1](https://github.com/daniprol/salmos/blob/main/install.ps1).
 
-The [Browser app](browser.md) also needs Chromium, Chrome, Brave or Edge. Windows has Edge.
+The [Browser app](browser.md) also needs Chromium, Chrome, Brave or Edge. Windows has Edge. Elsewhere the app
+helps you to install one.
 
 ## Where things are
 

@@ -34,7 +34,7 @@ use os_core::{
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::drawer::{Memory, Shelf};
-use crate::effects::{Program, Request, UNLOGGED, Workspace};
+use crate::effects::{Hands, Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{Author, History, Step};
 use crate::jobs::Jobs;
@@ -119,6 +119,7 @@ pub struct Runtime {
     pub(crate) confines: bool,
     /// The shell commands that run now.
     pub(crate) programs: Vec<Program>,
+    pub(crate) hands: Hands,
     /// How busy the computer was, oldest first.
     pub(crate) readings: VecDeque<Reading>,
     next_reading_ms: u64,
@@ -249,7 +250,7 @@ impl Runtime {
 
     /// True when an agent wrote the app or a part of it. Then a click doesn't prove that the
     /// person agrees with what the code does.
-    fn runs_agent_code(&self, window_id: &str) -> bool {
+    pub(crate) fn runs_agent_code(&self, window_id: &str) -> bool {
         match self.windows.get(window_id) {
             Some(window) => window.runs_agent_code(),
             None => self.app(window_id).is_some_and(was_patched),
@@ -265,6 +266,7 @@ impl Runtime {
     fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
         match message.msg_type.as_str() {
             "os.type" => return self.type_in_program(&message),
+            "os.touch" => return self.touch_page(&message),
             settings::SECRET => return self.keep_secret(message),
             _ => {}
         }

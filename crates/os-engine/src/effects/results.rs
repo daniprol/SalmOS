@@ -97,6 +97,8 @@ impl Runtime {
                     outcome.change = change.and_then(|it| copies::without(it, &touched));
                     outcome
                 });
+                let has_news = result.as_ref().is_ok_and(|outcome| !outcome.msg_type.is_empty());
+                self.hand_is_free(&request, has_news);
                 self.finish(*request, result);
             }
             JobResult::Output { request, latest } => self.show_output(&request, &latest),

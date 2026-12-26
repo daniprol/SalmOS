@@ -27,6 +27,21 @@ const NAMES: [&str; 8] = [
     "microsoft-edge",
     "microsoft-edge-stable",
 ];
+/// Where the systems and the browsers themselves put these programs.
+#[cfg(unix)]
+const FOLDERS: [&str; 6] = [
+    "/usr/local/bin",
+    "/usr/bin",
+    "/opt/google/chrome",
+    "/opt/brave.com/brave",
+    "/opt/microsoft/msedge",
+    "/snap/bin",
+];
+#[cfg(windows)]
+const FOLDERS: [&str; 0] = [];
+#[cfg(unix)]
+const FLATPAKS: [&str; 4] =
+    ["org.chromium.Chromium", "com.google.Chrome", "com.brave.Browser", "com.microsoft.Edge"];
 #[cfg(unix)]
 const MAC_APPS: [&str; 4] = ["Chromium", "Google Chrome", "Brave Browser", "Microsoft Edge"];
 
@@ -42,6 +57,8 @@ const ENVIRONMENT: &[&str] = &[
     "USER",
     "TMPDIR",
     "XDG_RUNTIME_DIR",
+    // Ubuntu's Chromium is a snap, which asks the system for a place to run.
+    "DBUS_SESSION_BUS_ADDRESS",
     "http_proxy",
     "https_proxy",
     "no_proxy",
@@ -50,7 +67,7 @@ const ENVIRONMENT: &[&str] = &[
     "NO_PROXY",
 ];
 
-const FLAGS: [&str; 11] = [
+const FLAGS: [&str; 12] = [
     "--headless",
     "--remote-debugging-pipe",
     "--no-first-run",
@@ -60,6 +77,7 @@ const FLAGS: [&str; 11] = [
     "--disable-background-networking",
     "--disable-component-update",
     "--disable-back-forward-cache",
+    "--disable-smooth-scrolling",
     "--mute-audio",
     "--enable-features=WebMCP",
 ];
@@ -76,24 +94,36 @@ pub struct Process {
     profile: TempDir,
 }
 
-pub fn find(program: Option<&Path>) -> Result<PathBuf, OsError> {
+/// The programs that may work, best first. A `program` that the person chose is the only one.
+pub fn find(program: Option<&Path>) -> Vec<PathBuf> {
     if let Some(program) = program {
-        return Ok(program.into());
+        return vec![program.into()];
     }
-    let folders: Vec<PathBuf> =
+    let mut folders: Vec<PathBuf> =
         env::var_os("PATH").iter().flat_map(|path| env::split_paths(path)).collect();
-    let on_path = NAMES.iter().flat_map(|name| folders.iter().map(move |it| it.join(name)));
-    on_path.chain(installed()).find(|path| path.is_file()).ok_or_else(|| {
-        OsError::Web(
-            "The browser needs Chromium or Chrome. Install one, or say where it is with --browser"
-                .into(),
-        )
-    })
+    // A program that was started from a menu can have a short `PATH`.
+    folders.extend(FOLDERS.map(PathBuf::from));
+    let named = NAMES.iter().flat_map(|name| folders.iter().map(move |it| it.join(name)));
+    let mut found: Vec<PathBuf> = Vec::new();
+    for path in named.chain(installed()).filter(|path| path.is_file()) {
+        // The same program can have many names.
+        let is_known = |it: &PathBuf| fs::canonicalize(it).ok() == fs::canonicalize(&path).ok();
+        if !found.iter().any(is_known) || path.starts_with("/snap") {
+            found.push(path);
+        }
+    }
+    found
 }
 
 #[cfg(unix)]
 fn installed() -> impl Iterator<Item = PathBuf> {
-    MAC_APPS.iter().map(|app| format!("/Applications/{app}.app/Contents/MacOS/{app}").into())
+    let apps =
+        MAC_APPS.iter().map(|app| format!("/Applications/{app}.app/Contents/MacOS/{app}").into());
+    let home = env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share/flatpak"));
+    let flatpak = [Some("/var/lib/flatpak".into()), home].into_iter().flatten();
+    let flatpaks = flatpak
+        .flat_map(|it: PathBuf| FLATPAKS.iter().map(move |app| it.join("exports/bin").join(app)));
+    apps.chain(flatpaks)
 }
 
 /// The start of a command for `program`. The caller adds the flags.

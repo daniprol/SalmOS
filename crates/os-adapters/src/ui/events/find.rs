@@ -55,6 +55,11 @@ pub fn placed<'l, 'd>(layout: &'l ScreenLayout<'d>, key: &WidgetKey) -> Option<&
     })
 }
 
+/// Whether the text in this input is usually replaced and not changed.
+pub fn selects_all(desktop: &Desktop, key: &WidgetKey) -> bool {
+    matches!(node(desktop, key), Some(UiNode::Input { select_all: true, .. }))
+}
+
 /// The value of an input or a terminal inside `node`, for writing.
 pub fn input_value<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut String> {
     match node {
@@ -95,7 +100,8 @@ pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
         Hit::Checkbox { key, .. }
         | Hit::Item { key, .. }
         | Hit::Input { key, .. }
-        | Hit::Terminal { key, .. } => Some(key),
+        | Hit::Terminal { key, .. }
+        | Hit::Picture { key, .. } => Some(key),
         _ => None,
     }
 }

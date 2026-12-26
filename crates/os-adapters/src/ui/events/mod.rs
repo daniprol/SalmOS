@@ -25,6 +25,7 @@
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
 //! - [`terminal`]: what only a terminal does.
 //! - [`program`]: keys for a program that runs in a terminal.
+//! - [`touching`]: the mouse and the keys on the picture of a web page.
 //! - [`asking`]: the agent box.
 //! - [`answering`]: the questions in the agent box.
 //! - [`choosing`]: the mode of the conversation.
@@ -57,6 +58,7 @@ mod terminal;
 mod tests;
 mod text;
 mod tips;
+mod touching;
 mod typing;
 mod windows;
 
@@ -130,6 +132,9 @@ pub struct Controller {
     typed: Option<Typed>,
     /// The input for a key that has the focus, and what was typed there.
     secret: Option<(WidgetKey, String)>,
+    /// All of the text with the focus is selected, and the person didn't do that. So the next click
+    /// there is like the first one.
+    offers_all: bool,
     /// The button that the mouse is on, if it has a tip.
     rest: Option<Rest>,
     /// The windows that this person minimized, and when. They will come back, so their scroll
@@ -158,6 +163,8 @@ pub struct Controller {
     known_questions: Vec<String>,
     /// The size of a terminal that its program knows.
     told_size: Option<(WidgetKey, (u16, u16))>,
+    /// The same for the picture of a page, in pixels.
+    told_page_size: Option<(WidgetKey, (i32, i32))>,
 }
 
 /// What the person sees while they do something.
@@ -201,15 +208,13 @@ impl Controller {
                 self.view.near.clear();
                 Vec::new()
             }
-            Input::Wheel { dy } => {
-                self.wheel(dy, scene);
-                Vec::new()
-            }
+            Input::Wheel { dy } => self.wheel(dy, scene).into_iter().collect(),
             Input::Key { key, mods } => self.key(key, mods, scene),
             Input::Mods(mods) => self.hold_keys(mods),
             Input::Text(text) => self.text(&text, scene),
         };
         messages.extend(self.tell_size(scene));
+        messages.extend(self.tell_page_size(scene));
         messages
     }
 
