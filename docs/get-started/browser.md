@@ -76,6 +76,11 @@ shows everything that would be sent. A link that only runs a script of the page 
 the page gives the button another name before you answer, such as a higher price, nobody presses it.
 [Permissions and safety](../how-it-works/permissions.md) has the details.
 
+For a question such as "What does the museum cost on Sundays?" an agent doesn't need a window. It reads pages in the
+background, one after the other, and your tabs stay as they are. Such a page has none of your cookies and closes when
+the agent is done. You are asked before it opens an address. Afterwards, the steps of the agent say which addresses it
+read, without the text. [Helpers](../agents/overview.md#helpers) can read several pages at the same time.
+
 A page can contain text that tries to give the agent orders. SalmOS shows it as text and nothing else,
 and removes letters that people can't see. The agent is told not to follow such text, but only the
 question protects you if it does.

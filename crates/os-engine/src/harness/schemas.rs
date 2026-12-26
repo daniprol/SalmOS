@@ -94,6 +94,19 @@ pub fn tool_schemas() -> Value {
             &["name"],
         ),
         tool(
+            "read_page",
+            "Reads a web page in the background, as Markdown, without a window. Give one of the three. \
+             A new address waits until the person allows it, the links of a page don't.",
+            json!({
+                "url": text("An address, or words to search for"),
+                "link": { "type": "integer", "description": "12 for a link that looks like \
+                          `[More](link:12)` on the page that you read last" },
+                "part": { "type": "integer", "minimum": 1,
+                          "description": "Another part of the page that you read last" },
+            }),
+            &[],
+        ),
+        tool(
             "plan",
             "Shows the person how you do a long job and how far you are. Each call replaces the plan. \
              Not for small requests.",
@@ -201,6 +214,7 @@ mod tests {
             json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "name": "github.get_me", "arguments": {} }),
+            json!({ "url": "a.example", "link": 12, "part": 2 }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
             json!({ "text": "Done." }),

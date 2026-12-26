@@ -140,6 +140,18 @@ pub enum ToolCall {
         #[serde(default)]
         arguments: Value,
     },
+    /// Reads a web page in the background, by one of these three.
+    ReadPage {
+        /// An address, or words to search for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+        /// The number of a link on the page that it read last.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<u64>,
+        /// Another part of that page, from 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<usize>,
+    },
     /// Tells the person how the agent wants to do a long job, and how far it is.
     Plan { steps: Vec<PlanItem> },
     /// Lets helpers work at the same time, each on a part of the job. The result has their replies.

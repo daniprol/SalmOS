@@ -22,6 +22,7 @@ mod helpers;
 mod lasting;
 mod live;
 mod modes;
+mod pages;
 mod pause;
 mod review;
 mod scheduled;

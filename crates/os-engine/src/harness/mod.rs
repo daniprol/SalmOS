@@ -34,6 +34,7 @@ mod helpers;
 mod inspect;
 mod memory;
 mod modes;
+pub(crate) mod pages;
 mod pause;
 mod progress;
 pub mod prompt;
@@ -67,12 +68,13 @@ use task::Task;
 pub const AGENT_NAME: &str = "salmos";
 
 /// The most the agent may do. `AskAgent` is missing, because it would be asking itself.
-const AGENT_CAPABILITIES: [Capability; 5] = [
+const AGENT_CAPABILITIES: [Capability; 6] = [
     Capability::FsRead,
     Capability::FsWrite,
     Capability::FsDelete,
     Capability::Shell,
     Capability::Desktop,
+    Capability::Web,
 ];
 
 /// A request to the agent.
