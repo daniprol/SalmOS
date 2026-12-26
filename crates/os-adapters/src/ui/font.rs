@@ -42,9 +42,10 @@ fn wrap_paragraph(font: Font, text: &str, width: f32, mut add: impl FnMut(Range<
         }
         while !fits(line.start, word_end) {
             let ends = text[line.start..word_end].char_indices().skip(1).map(|(at, _)| at);
+            let cuts = ends.map(|at| line.start + at);
             // At least one letter, so that wrapping always moves on.
-            let mut cuts = ends.map(|at| line.start + at);
-            let Some(least) = cuts.next() else { break };
+            let least = letters.letter_end(line.start).filter(|end| *end < word_end);
+            let Some(least) = least else { break };
             let cut = cuts.take_while(|cut| fits(line.start, *cut)).last().unwrap_or(least);
             add(line.start..cut);
             line.start = cut;
@@ -88,6 +89,7 @@ mod tests {
     fn long_words_are_cut() {
         assert_eq!(wrapped("go abcdefgh", 3), ["go", "abc", "def", "gh"]);
         assert_eq!(wrapped("añé", 0), ["a", "ñ", "é"]);
+        assert_eq!(wrapped("👩\u{200d}💻👋🏽", 0), ["👩\u{200d}💻", "👋🏽"]);
     }
 
     #[test]

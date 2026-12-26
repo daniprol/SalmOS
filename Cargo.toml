@@ -34,6 +34,7 @@ seccompiler = "0.5"
 
 # os-look, and os-adapters for its pictures
 harfrust = "0.16"
+unicode-bidi = "0.3"
 vello_cpu = "0.5"
 
 # os-adapters
