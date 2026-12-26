@@ -11,6 +11,8 @@ use super::pipe::{CallError, Pipe};
 
 /// How long Chromium may take for something that needs no network.
 pub const ANSWER: Duration = Duration::from_secs(10);
+/// How long it may take to start. The first time after Windows has started needs almost 10 seconds.
+const START: Duration = Duration::from_secs(40);
 /// How long a website may take to start answering, and then to send the page.
 const FIRST_BYTE: Duration = Duration::from_secs(20);
 pub const LOAD: Duration = Duration::from_secs(12);
@@ -50,6 +52,7 @@ impl Tab {
                 let reason = process.last_words();
                 OsError::Web(format!("The browser did not start: {reason}"))
             }
+            (CallError::TimedOut, _) => OsError::Web("The browser takes too long to start".into()),
             (error, _) => error.into(),
         })?;
         Ok(tab)
@@ -74,12 +77,12 @@ impl Tab {
     /// Attaches to the first page and turns on what we need to know about it.
     pub fn prepare(&mut self) -> Result<(), CallError> {
         let no_downloads = json!({ "behavior": "deny", "eventsEnabled": true });
-        self.pipe.call("Browser.setDownloadBehavior", no_downloads, ANSWER)?;
-        let targets = self.pipe.call("Target.getTargets", json!({}), ANSWER)?;
+        self.pipe.call("Browser.setDownloadBehavior", no_downloads, START)?;
+        let targets = self.pipe.call("Target.getTargets", json!({}), START)?;
         let targets = targets["targetInfos"].as_array().cloned().unwrap_or_default();
         let page = targets.into_iter().find(|target| target["type"] == "page").unwrap_or_default();
         let attach = json!({ "targetId": page["targetId"], "flatten": true });
-        let attached = self.pipe.call("Target.attachToTarget", attach, ANSWER)?;
+        let attached = self.pipe.call("Target.attachToTarget", attach, START)?;
         self.pipe.session = attached["sessionId"].as_str().map(String::from);
         let size = json!({
             "width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": false,
@@ -90,11 +93,11 @@ impl Tab {
             ("Accessibility.enable", json!({})),
             ("Emulation.setDeviceMetricsOverride", size),
         ] {
-            self.pipe.call(method, params, ANSWER)?;
+            self.pipe.call(method, params, START)?;
         }
         // An older Chromium has no tools of websites. Everything else works.
-        let _ = self.pipe.call("WebMCP.enable", json!({}), ANSWER);
-        let frames = self.pipe.call("Page.getFrameTree", json!({}), ANSWER)?;
+        let _ = self.pipe.call("WebMCP.enable", json!({}), START);
+        let frames = self.pipe.call("Page.getFrameTree", json!({}), START)?;
         self.main_frame = text(&frames["frameTree"]["frame"]["id"]);
         Ok(())
     }
