@@ -1,7 +1,7 @@
 //! Web pages, and shared apps behind a link. What reads them is an adapter, and slow, so it works on a
 //! background thread.
 
-use os_core::{Browsed, LinkText, OsError, PageAction, tr};
+use os_core::{Actor, Browsed, LinkText, OsError, PageAction, tr};
 use serde_json::json;
 
 use super::{Outcome, Request};
@@ -14,11 +14,16 @@ pub(super) const PAGE_LOADED: &str = "page_loaded";
 pub(super) const PAGE_PICTURE: &str = "page_picture";
 
 impl Runtime {
-    pub(super) fn browse(&mut self, request: Request, action: PageAction) {
+    pub(super) fn browse(&mut self, request: Request, mut action: PageAction) {
         let Some(browser) = self.browser.clone() else {
             let error = OsError::Web(tr("this SalmOS has no browser").into());
             return self.finish(request, Err(error));
         };
+        // A page can make a click on any link do something, such as buy. Nobody is asked about links,
+        // so everybody but the person only gets to the address.
+        if let PageAction::Follow { click, .. } = &mut action {
+            *click = request.acting_as() == Actor::Human;
+        }
         let window_id = request.window_id.clone();
         self.run_in_background(request, move || browser(&window_id, &action).map(outcome));
     }

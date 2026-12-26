@@ -176,9 +176,14 @@ impl Tab {
                 self.wait_a_moment()?;
                 return Ok(picture(self.look()?));
             }
-            PageAction::Follow { visit, link } => {
+            PageAction::Follow { visit, link, click } => {
                 self.check_visit(visit)?;
-                self.click(link.node)?;
+                if *click {
+                    self.click(link.node)?;
+                } else {
+                    let address = self.address_of(link.node)?;
+                    self.open(&address)?;
+                }
             }
             PageAction::Fill { visit, fields, button, enter, .. } => {
                 self.check_visit(visit)?;

@@ -1,6 +1,6 @@
 //! What somebody does with the widgets of a page: follows links, fills in forms, uses tools.
 
-use os_core::page::{FieldValue, Filled, PageLink, PageOption};
+use os_core::page::{FieldValue, Filled, PageLink, PageOption, Words};
 use os_core::{Actor, Command, Message, PageAction, PagePart};
 use serde_json::{Map, Value, json};
 
@@ -19,8 +19,8 @@ impl Model {
                 Some(self.browse(PageAction::Turn { section }))
             }
             "link" => {
-                let link = page.link(number)?.clone();
-                Some(self.follow(link))
+                let words = page.link(number)?.clone();
+                self.click(words)
             }
             // One click chooses a row, and two open it.
             "row" => {
@@ -31,8 +31,8 @@ impl Model {
             }
             "menu" => {
                 let PagePart::Menu { links, .. } = page.parts.get(position)? else { return None };
-                let link = links.get(msg.index("index")?)?.link.clone()?;
-                Some(self.follow(link))
+                let words = links.get(msg.index("index")?)?.clone();
+                self.click(words)
             }
             "field" => {
                 let value = FieldValue::Text(msg.text("value")?.into());
@@ -73,9 +73,18 @@ impl Model {
         self.drafts_are_own = msg.actor == Actor::Human && (is_first || self.drafts_are_own);
     }
 
+    /// A link that only runs a script can do what a button does, so it has the rules of one.
+    fn click(&mut self, words: Words) -> Option<Vec<Command>> {
+        let link = words.link?;
+        if link.url.is_empty() {
+            return Some(self.fill(Some(PageOption { node: link.node, label: words.text }), None));
+        }
+        Some(self.follow(link))
+    }
+
     fn follow(&mut self, link: PageLink) -> Vec<Command> {
         let visit = self.visit();
-        self.browse(PageAction::Follow { visit, link })
+        self.browse(PageAction::Follow { visit, link, click: false })
     }
 
     /// Sends the drafts to the page. Then presses a button, or Enter in a field.

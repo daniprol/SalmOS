@@ -112,14 +112,14 @@ pub struct Page {
 }
 
 impl Page {
-    /// The link with this node, wherever on the page it is.
-    pub fn link(&self, node: u64) -> Option<&PageLink> {
+    /// The words of the link with this node, wherever on the page it is.
+    pub fn link(&self, node: u64) -> Option<&Words> {
         let words = self.parts.iter().flat_map(|part| match part {
             PagePart::Heading { words } | PagePart::Paragraph { words } => &words[..],
             PagePart::Menu { links, .. } => links,
             _ => &[],
         });
-        words.filter_map(|it| it.link.as_ref()).find(|link| link.node == node)
+        words.into_iter().find(|it| it.link.as_ref().is_some_and(|link| link.node == node))
     }
 
     /// The name of the field, checkbox or choice with this node. The node of a choice can be the
@@ -231,6 +231,7 @@ pub struct Words {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PageLink {
     pub node: u64,
+    /// Empty when it only runs a script. Then it is a button that looks like a link.
     pub url: String,
 }
 
@@ -278,10 +279,14 @@ pub enum PageAction {
         #[serde(default)]
         wait: bool,
     },
-    /// Clicks on a link of the page.
+    /// Goes where a link of the page leads.
     Follow {
         visit: String,
         link: PageLink,
+        /// With a click, which also runs what the page wants to do then. Only the OS sets this, for
+        /// the person's own hands. For everybody else it only opens the address of the link.
+        #[serde(default)]
+        click: bool,
     },
     /// Fills in the fields. Then presses the button, or Enter in the field `enter`.
     Fill {
