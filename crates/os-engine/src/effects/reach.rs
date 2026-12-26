@@ -1,7 +1,7 @@
 //! Which files a command is about, for the rules in [`crate::permissions`]. This looks at the disk,
 //! because a link can give a private file a harmless name.
 
-use os_core::{Change, Command, MailAction, OsError};
+use os_core::{Change, ChatAction, Command, MailAction, OsError};
 use serde_json::json;
 
 use super::workspace::Workspace;
@@ -66,6 +66,9 @@ impl Runtime {
     pub(super) fn is_known(&self, request: &Request) -> bool {
         // Nobody was there who could have wanted it.
         if matches!(request.command, Command::UseService { .. }) {
+            return false;
+        }
+        if matches!(&request.command, Command::Chat { action: ChatAction::Say { .. } }) {
             return false;
         }
         let path = private_read(&self.workspace, &request.command);

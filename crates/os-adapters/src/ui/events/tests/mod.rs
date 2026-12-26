@@ -2,6 +2,7 @@
 
 mod answering;
 mod asking;
+mod chat_log;
 mod choosing;
 mod feed;
 mod finding;

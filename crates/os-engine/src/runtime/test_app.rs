@@ -260,6 +260,7 @@ impl TestDesk {
             secrets: None,
             services: None,
             mail: None,
+            chat: None,
             gauge: None,
             agents: None,
         })
@@ -326,6 +327,13 @@ impl TestDesk {
 /// A store that outlives the runtime, like a database file.
 #[derive(Clone, Default)]
 pub struct SharedStore(Rc<RefCell<InMemoryEventStore>>);
+
+impl SharedStore {
+    /// Everything that is in it, as text.
+    pub fn stored(&self) -> String {
+        format!("{:?}", self.0.borrow())
+    }
+}
 
 impl EventStore for SharedStore {
     fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError> {

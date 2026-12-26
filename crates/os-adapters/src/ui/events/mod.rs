@@ -26,6 +26,7 @@
 //! - [`sliding`]: the mouse and the keys on a slider.
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
 //! - [`terminal`]: what only a terminal does.
+//! - [`chat_log`]: what only a conversation does.
 //! - [`program`]: keys for a program that runs in a terminal.
 //! - [`touching`]: the mouse and the keys on the picture of a web page.
 //! - [`asking`]: the agent box.
@@ -37,6 +38,7 @@
 
 mod answering;
 mod asking;
+mod chat_log;
 mod choosing;
 mod feed;
 mod find;

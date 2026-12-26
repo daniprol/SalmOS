@@ -65,6 +65,11 @@ pub enum Hit {
         key: WidgetKey,
         at: usize,
     },
+    /// A conversation, and the place in its text that is closest to the mouse.
+    ChatLog {
+        key: WidgetKey,
+        at: usize,
+    },
     /// The picture of a web page, and the pixel of it that is under the mouse.
     Picture {
         key: WidgetKey,
@@ -156,7 +161,8 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
             | Hit::Item { key, .. }
             | Hit::FeedRow { key, .. }
             | Hit::Input { key, .. }
-            | Hit::Terminal { key, .. },
+            | Hit::Terminal { key, .. }
+            | Hit::ChatLog { key, .. },
         ) => Some(key.clone()),
         Some(Hit::Answer(answer)) => {
             layout.permission.first().map(|frame| WidgetKey::new(frame.window, *answer))
@@ -313,6 +319,9 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         (_, Parts::Terminal(part)) => {
             Some(Hit::Terminal { key: key(placed), at: part.position_at(x, y) })
+        }
+        (_, Parts::ChatLog(part)) => {
+            Some(Hit::ChatLog { key: key(placed), at: part.position_at(x, y) })
         }
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
             part.rows.iter().find(|(_, row)| row.contains(x, y)).map(|(index, _)| item(*index))

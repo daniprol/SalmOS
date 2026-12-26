@@ -166,8 +166,9 @@ define_widget("Button", "button", { "id", "label" }, { id = text },
   end) -- only an icon makes a toolbar button. Say what it does in `tip`
 define_widget("Input", "input", { "id", "value" }, { id = text },
   { value = text, placeholder = text, rows = position,
-    plain = flag, style = one_of { "normal", "heading" }, select_all = flag }) -- `plain` has no box,
--- and with `select_all` a click selects the whole text, such as an address
+    plain = flag, style = one_of { "normal", "heading" }, select_all = flag, keys = flag })
+-- `plain` has no box, and with `select_all` a click selects the whole text, such as an address. With
+-- `keys`, for the line below a ChatLog, `msg.key` is "up", "down" or "tab"
 define_widget("Terminal", "terminal", { "id" }, { id = text },
   { lines = check.list, prompt = text, value = text, busy = flag,
     program = flag, cursor = fields, fix = flag }) -- fills a `flush` window. A line is
@@ -185,7 +186,8 @@ define_widget("Menu", "menu", { "id", "label", "items" },
   { id = text, label = text, items = texts },
   { icons = list_of(one_of(icons)) }) -- the item "-" is a dividing line, and needs an icon too
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
-  { icons = list_of(one_of(icons)), selected_index = position })
+  { icons = list_of(one_of(icons)), notes = texts, selected_index = position }) -- `notes` are short
+-- texts at the right, one for each item, such as how many messages are new
 define_widget("Table", "table", { "id", "headers", "rows" },
   { id = text, headers = texts, rows = list_of(texts) },
   { icons = list_of(one_of(icons)), selected_index = position })
@@ -197,6 +199,14 @@ define_widget("Steps", "steps", { "id", "items" },
       "failed" } },
     { detail = text, depth = size })) },
   { selected_index = position, follow = flag })
+-- What people say to each other, the newest at the end. `tone` is a number that picks the color of the
+-- name, and `calls` marks a line that is for the person. The kinds are for what somebody does, for a
+-- program, for who came and went, for what is wrong, and for a date between the lines. A click on a
+-- name sends `msg.who`
+define_widget("ChatLog", "chat_log", { "id", "lines" },
+  { id = text, lines = list_of(check.record({ text = text },
+    { time = text, who = text, tone = size, own = flag, calls = flag,
+      kind = one_of { "said", "did", "notice", "news", "problem", "divider" } })) }, {})
 
 -- A long list with a few words about each entry, such as a mailbox. `rows` are those around what shows,
 -- and `first` is the position of the first of them. When it needs others it sends `first` and `count`

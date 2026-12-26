@@ -49,7 +49,7 @@ pub fn icon_list(
     selected_index: Option<usize>,
 ) -> UiNode {
     let (icons, items) = rows.into_iter().unzip();
-    UiNode::List { id: id.into(), items, icons, selected_index }
+    UiNode::List { id: id.into(), items, icons, notes: Vec::new(), selected_index }
 }
 
 pub fn scroll(id: &str, children: Vec<UiNode>) -> UiNode {

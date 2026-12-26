@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, Mail, OsError,
-    PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
+    AgentSettings, App, Brain, Browser, ChatConnect, EventStore, FitCheck, Gauge, LinkReader, Mail,
+    OsError, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -15,7 +15,7 @@ use super::schedule::Schedule;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
 use crate::drawer::{Memory, Shelf};
-use crate::effects::{Hands, Workspace, confine};
+use crate::effects::{Chats, Hands, Workspace, confine};
 use crate::harness::Harness;
 use crate::history::History;
 use crate::jobs::Jobs;
@@ -63,6 +63,8 @@ pub struct RuntimeConfig {
     pub services: Option<Services>,
     /// Keeps the person's mail.
     pub mail: Option<Mail>,
+    /// Connects to chat networks.
+    pub chat: Option<ChatConnect>,
     /// Finds what doesn't fit into the window of an app.
     pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
@@ -101,6 +103,7 @@ impl Runtime {
             secrets: config.secrets,
             links: Links::new(config.services),
             mail: config.mail,
+            chats: Chats::new(config.chat),
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,
@@ -149,6 +152,7 @@ impl Runtime {
         runtime.load_runs()?;
         runtime.announce_changed_files();
         runtime.start_mail();
+        runtime.announce_opened();
         // Whatever an app does wrong here, the person must get their desktop back.
         runtime.settle_and_show_errors();
         Ok(runtime)

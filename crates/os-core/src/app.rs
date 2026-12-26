@@ -114,6 +114,8 @@ pub enum Capability {
     Web,
     /// Read and change the person's mail. Only the Mail app has it.
     Mail,
+    /// Talk with other people in chat networks. Only SalmIRC has it.
+    Chat,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
     Desktop,
 }

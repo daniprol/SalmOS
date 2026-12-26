@@ -5,6 +5,7 @@
 //! - [`store_sqlite`]: the event bus and history on disk.
 //! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
+//! - [`chat`]: connections to IRC networks.
 //! - [`link`]: apps that somebody shares as a link.
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
@@ -19,6 +20,8 @@
 pub mod brain_stdio;
 #[cfg(not(target_family = "wasm"))]
 pub mod browser;
+#[cfg(not(target_family = "wasm"))]
+pub mod chat;
 #[cfg(not(target_family = "wasm"))]
 pub mod gateway;
 #[cfg(not(target_family = "wasm"))]

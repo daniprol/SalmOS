@@ -118,7 +118,7 @@ impl Controller {
         self.view.selected = Some(Selected { key, from, to });
     }
 
-    /// The terminal of the front window takes the keyboard whenever nothing else has it: when its
+    /// The terminal of the front window, or the line below its conversation, takes the keyboard whenever nothing else has it: when its
     /// window comes to the front, and after the agent box or a menu.
     pub(super) fn follow_terminal(&mut self, desktop: &Desktop) {
         let is_busy = self.question.is_some() || self.view.agent_box.open;
@@ -126,8 +126,9 @@ impl Controller {
             return;
         }
         let Some(front) = find::front_window(desktop) else { return };
-        if let (Some(window), Some(terminal)) = (front.id(), find::terminal(front)) {
-            self.focus_on(WidgetKey::new(window, terminal));
+        let line = find::terminal(front).or_else(|| find::conversation_line(front));
+        if let (Some(window), Some(line)) = (front.id(), line) {
+            self.focus_on(WidgetKey::new(window, line));
         }
     }
 }
@@ -141,5 +142,5 @@ pub(super) fn part_of<'s>(scene: Scene<'s>, key: &WidgetKey) -> Option<&'s Termi
 
 /// Whether Enter takes the line away. While a command runs, the next one waits.
 pub(super) fn takes_line(node: Option<&UiNode>) -> bool {
-    matches!(node, Some(UiNode::Terminal { busy: false, .. }))
+    matches!(node, Some(UiNode::Terminal { busy: false, .. } | UiNode::Input { keys: true, .. }))
 }

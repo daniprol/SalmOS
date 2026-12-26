@@ -122,7 +122,7 @@ impl Runtime {
         };
         let (app, fields) = (app.clone(), remembered(window.app.as_ref()));
         if !fields.is_empty() {
-            self.mark_app(&app, &self.foreign_in(window_id));
+            self.mark_app(&app, &self.foreign_to_keep(window_id));
         }
         self.memory.write(&app, fields)
     }

@@ -12,6 +12,7 @@ mod agents;
 mod app_words;
 mod browser;
 mod builds;
+mod chat;
 mod drawer;
 mod file_kinds;
 mod file_manager;
@@ -38,6 +39,7 @@ use crate::registry::Registry;
 use activity::Activity;
 use agents::Agents;
 use browser::Browser;
+use chat::Chat;
 use drawer::Drawer;
 pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
@@ -53,6 +55,7 @@ use viewer::Viewer;
 const FILES_ID: &str = "files";
 pub(crate) const BROWSER_ID: &str = "browser";
 pub(crate) const MAIL_ID: &str = "mail";
+pub(crate) const CHAT_ID: &str = "chat";
 pub const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";
@@ -67,7 +70,7 @@ pub(crate) const SETTINGS_ID: &str = "settings";
 /// Whether a second window of an original app would only show the same again, because the app is about
 /// the whole OS. Then the first one comes to the front.
 pub(crate) fn needs_one_window(app_id: &str) -> bool {
-    [DRAWER_ID, AGENTS_ID, SCHEDULE_ID, ACTIVITY_ID, HISTORY_ID, USAGE_ID, SETTINGS_ID]
+    [CHAT_ID, DRAWER_ID, AGENTS_ID, SCHEDULE_ID, ACTIVITY_ID, HISTORY_ID, USAGE_ID, SETTINGS_ID]
         .contains(&app_id)
 }
 
@@ -82,6 +85,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, BROWSER_ID, to_translate("Browser"), IconName::Globe, || {
         Box::new(Browser::default())
     });
+    add(registry, CHAT_ID, "SalmIRC", IconName::Chat, || Box::new(Chat::default()));
     add(registry, TERMINAL_ID, to_translate("Terminal"), IconName::Terminal, || {
         Box::new(Terminal::default())
     });

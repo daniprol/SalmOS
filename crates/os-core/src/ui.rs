@@ -4,9 +4,11 @@
 //! - [`style`]: the small choices inside of a widget, such as its icon.
 //! - [`node`]: making widgets, and looking around in a tree.
 //! - [`steps`]: what an agent does, line by line.
+//! - [`chat_log`]: what people say to each other.
 //! - [`desktop`]: the whole screen.
 //! - [`interaction`]: what a person does to a widget.
 
+mod chat_log;
 mod desktop;
 mod interaction;
 mod node;
@@ -17,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
 use crate::terminal::Cursor;
+pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop};
 pub use interaction::{Interaction, RECORD_KEYS};
 pub use steps::{Stage, StepItem};
@@ -221,6 +224,10 @@ pub enum UiNode {
         /// such as an address.
         #[serde(default)]
         select_all: bool,
+        /// For a line that belongs to a conversation: it has the keyboard when nothing else has it,
+        /// and Tab, Up and Down go to the app as [`Interaction::Key`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keys: bool,
     },
     /// A command line with its output above it. It fills its window.
     ///
@@ -296,6 +303,10 @@ pub enum UiNode {
         /// One per item, or none at all.
         #[serde(default)]
         icons: Vec<IconName>,
+        /// A short text at the right end of each row, such as a number of unread messages. One per
+        /// item, or none at all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        notes: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
     },
@@ -336,6 +347,12 @@ pub enum UiNode {
         total: usize,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
+    },
+    /// A conversation. It shows the end until somebody scrolls up. A click on a name sends
+    /// `{ "who": "ana" }`, and one on an address `{ "link": "https://a.example" }`.
+    ChatLog {
+        id: String,
+        lines: Vec<ChatLine>,
     },
 
     // Only the OS may create this one. See `contains_os_only`.

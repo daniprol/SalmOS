@@ -54,6 +54,8 @@ impl Ui<'_> {
     fn plain(&self, state: State) -> Skin {
         let ground = match state {
             State::Normal | State::Off => Skin::default(),
+            // Some themes have a strong color below what is switched on, and a link is not readable there.
+            State::On => return self.t.tool.get(state).clone(),
             _ if self.is(Family::Win95) => Skin::default(),
             _ => self.t.tool.get(state).clone(),
         };

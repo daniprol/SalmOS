@@ -272,9 +272,11 @@ mod tests {
                 style: TextStyle::Normal,
                 secret: false,
                 select_all: false,
+                keys: false,
             };
             let items = (0..40).map(|n| format!("Note number {n}")).collect();
             let list = UiNode::List {
+                notes: Vec::new(),
                 id: "open".into(),
                 items,
                 icons: Vec::new(),

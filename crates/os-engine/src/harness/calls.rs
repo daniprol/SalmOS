@@ -1,6 +1,7 @@
 //! Carries out the tool calls of an answer, one after the other, and remembers their results.
 
 use os_core::{JournalStep, ToolCall, ToolResult};
+use serde_json::json;
 
 use super::inspect::shorten_output;
 use super::task::Wait;
@@ -10,6 +11,8 @@ use crate::runtime::Runtime;
 
 /// The result of the calls after one that failed.
 pub(super) const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
+/// Stored instead of what an agent saw in an app such as Mail.
+const NOT_KEPT: &str = "what this app shows is private, so it is not kept here";
 
 impl Runtime {
     /// Runs one tool call. It is in the journal before it runs, so that a crash can't hide it.
@@ -73,6 +76,10 @@ impl Runtime {
             task.waiting_for = Wait::Nothing;
             true
         });
+        // The agent has read it now, and no history does.
+        if !failed && self.reads_private_app(&call) {
+            result.output = json!(NOT_KEPT);
+        }
         if result.output != SKIPPED {
             self.show_result(&id, &call, &result);
         }
@@ -97,5 +104,14 @@ impl Runtime {
             }
             _ => {}
         }
+    }
+
+    fn reads_private_app(&self, call: &ToolCall) -> bool {
+        let window_id = match call {
+            ToolCall::InspectUi { window_id } => window_id.as_deref(),
+            ToolCall::SendMessage { window_id, .. } => Some(window_id.as_str()),
+            _ => None,
+        };
+        window_id.and_then(|id| self.app(id)).is_some_and(|app| app.is_private())
     }
 }

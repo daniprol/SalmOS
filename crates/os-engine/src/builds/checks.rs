@@ -132,6 +132,7 @@ fn forbidden_capability(capability: &Capability) -> Option<String> {
         Capability::Desktop => ("desktop", "control the desktop or other windows"),
         Capability::Web => ("web", "use the web"),
         Capability::Mail => ("mail", "use the person's mail"),
+        Capability::Chat => ("chat", "use chat networks"),
         _ => return None,
     };
     Some(format!(

@@ -88,6 +88,7 @@ pub fn start_runtime(
         secrets: agent.secrets,
         services: agent.services,
         mail: agent.keys.and_then(|keys| open_mail(options, keys)),
+        chat: agent.chat,
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;
@@ -100,7 +101,7 @@ pub fn start_runtime(
 
 /// The mail is in a file beside the other data. Without it, everything else works.
 fn open_mail(options: &Options, keys: Arc<Keys>) -> Option<Mail> {
-    let database = options.data.with_file_name("mail.db");
+    let database = options.data.with_extension("mail.db");
     mail::connect(&database, keys, options.browser.clone(), Arc::new(now_ms))
         .inspect_err(|error| eprintln!("mail: {error}"))
         .ok()

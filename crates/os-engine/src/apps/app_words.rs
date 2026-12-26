@@ -12,6 +12,7 @@ pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
         Capability::AskAgent => tr("ask the agent"),
         Capability::Web => tr("use the web"),
         Capability::Mail => tr("read and change your mail"),
+        Capability::Chat => tr("chat with other people"),
         Capability::Desktop => tr("control windows"),
     });
     let mut words: Vec<String> = words.map(String::from).collect();
@@ -45,6 +46,9 @@ pub fn permissions(
         }
         Capability::Web => (tr("Use the web"), tr("You are asked first")),
         Capability::Mail => (tr("Read and change your mail"), tr("Only the app Mail can")),
+        Capability::Chat => {
+            (tr("Chat with other people"), tr("This is refused, because only SalmIRC can do it"))
+        }
         Capability::Desktop => (
             tr("Open windows, move them and send them messages"),
             tr("You are asked before it closes one or changes a task"),

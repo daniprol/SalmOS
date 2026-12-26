@@ -20,13 +20,15 @@
 //! 17. [`service`]: outside services such as GitHub, and their tools.
 //! 18. [`build`]: an app that an agent is making.
 //! 19. [`language`]: the words in the language of the person.
-//! 20. [`mail`]: letters, accounts, and what can be done with them.
+//! 20. [`chat`]: chat with other people over IRC.
+//! 21. [`mail`]: letters, accounts, and what can be done with them.
 //! 21. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
 pub mod app;
 pub mod build;
+pub mod chat;
 pub mod diff;
 pub mod error;
 pub mod event;
@@ -52,6 +54,10 @@ pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
+pub use chat::{
+    ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
+    SayKind,
+};
 pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};

@@ -198,3 +198,39 @@ fn a_text_at_the_right_ends_at_the_right() {
     assert_eq!(ink(20), 0);
     assert!(ink(200 - 18 - 20) > 10);
 }
+
+#[test]
+fn a_long_text_in_a_toolbar_stays_in_one_line() {
+    let long = "all about salmon and other fish ".repeat(10);
+    let tools = json!({ "type": "row", "children": [
+        { "type": "text", "content": "#salmos", "style": "strong" },
+        { "type": "text", "content": long, "style": "dim" },
+        { "type": "button", "id": "menu", "label": "", "icon": "menu" }
+    ] });
+    let list = json!({ "type": "list", "id": "pick", "items": ["a"] });
+    let desktop = desktop_with(vec![page([0, 0, 386, 206], json!([tools, list]))]);
+    for name in ["win95", "shadcn"] {
+        let layout = layout_desktop(&desktop, &theme(name), &ViewState::default(), W, H);
+        let rect = |id: &str| layout.find("w", id).unwrap().rect;
+        assert!(rect("menu").right() <= 386, "{name}");
+        assert!(rect("pick").y - rect("menu").bottom() < 16, "{name}: one line high");
+    }
+}
+
+#[test]
+fn an_error_among_other_things_has_room_for_its_box() {
+    let below = json!({ "type": "column", "children": [
+        { "type": "text", "content": "Type a name first", "style": "error" },
+        { "type": "button", "id": "ok", "label": "OK" }
+    ] });
+    let list = json!({ "type": "list", "id": "pick", "items": ["a"] });
+    let desktop = desktop_with(vec![page([0, 0, 386, 206], json!([list, below]))]);
+    for name in ["win95", "shadcn"] {
+        let theme = theme(name);
+        let layout = layout_desktop(&desktop, &theme, &ViewState::default(), W, H);
+        let is_error = |it: &Placed| matches!(&*it.node, UiNode::Text { .. });
+        let error = layout.all().find(|it| is_error(it)).unwrap().rect;
+        assert!(error.h as f32 >= theme.body.size + 14.0, "{name}: {error:?}");
+        assert!(error.bottom() <= layout.find("w", "ok").unwrap().rect.y, "{name}");
+    }
+}

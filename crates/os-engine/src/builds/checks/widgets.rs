@@ -35,6 +35,8 @@ impl Action {
             }
             Interaction::Need(first, _) => format!("Scrolling to item {} of `{id}`", first + 1),
             Interaction::Letter(key) => format!("The key {key} in `{id}`"),
+            Interaction::Who(name) => format!("Clicking on {name} in `{id}`"),
+            Interaction::Link(address) => format!("Clicking on {address} in `{id}`"),
         }
     }
 }
@@ -230,6 +232,7 @@ fn texts(node: &UiNode) -> Vec<String> {
             let last = [prompt.clone(), value.clone()];
             lines.iter().map(|line| line.text.clone()).chain(last).collect()
         }
+        UiNode::ChatLog { lines, .. } => lines.iter().map(|line| line.text.clone()).collect(),
         _ => Vec::new(),
     };
     texts.retain(|text| !text.is_empty());

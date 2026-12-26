@@ -5,6 +5,8 @@ mod activity;
 mod agent_page;
 mod agents;
 mod builds;
+mod chat;
+mod chat_rules;
 mod connections_page;
 mod drawer;
 mod finding;
@@ -62,6 +64,11 @@ fn desk(files: &[(&str, &str)]) -> Desk {
 }
 
 fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
+    desk_from(files, |config| config.brain = brain)
+}
+
+/// The same with something else in it, such as a store.
+fn desk_from(files: &[(&str, &str)], change: impl FnOnce(&mut RuntimeConfig)) -> Desk {
     let folder = tempfile::tempdir().unwrap();
     let home = folder.path().join("home");
     for (path, content) in files {
@@ -80,7 +87,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
     let now = Rc::new(Cell::new(1_000_000));
     let clock = now.clone();
     let themes = [("salmon", "Salmon"), ("studio", "Studio"), ("win95", "Windows 95")];
-    let os = Runtime::new(RuntimeConfig {
+    let mut config = RuntimeConfig {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.clone(),
         drawer: folder.path().join("drawer"),
@@ -90,7 +97,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
         clock: Box::new(move || clock.get()),
-        brain,
+        brain: None,
         ambient: false,
         browser: None,
         link_reader: None,
@@ -99,10 +106,12 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         secrets: None,
         services: None,
         mail: None,
+        chat: None,
         gauge: Some(Box::new(|| Some(BUSY))),
         agents: None,
-    })
-    .unwrap();
+    };
+    change(&mut config);
+    let os = Runtime::new(config).unwrap();
     Desk { os, now, home, folder }
 }
 

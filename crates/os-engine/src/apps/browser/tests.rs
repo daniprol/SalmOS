@@ -119,6 +119,7 @@ fn desk_with(brain: MockBrain) -> Desk {
         secrets: None,
         services: None,
         mail: None,
+        chat: None,
         gauge: None,
         agents: None,
         link_reader: None,

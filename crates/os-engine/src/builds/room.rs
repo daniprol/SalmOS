@@ -88,6 +88,7 @@ impl Room {
             Command::Browse { .. } | Command::ReadLink { .. } => tr("use the web"),
             Command::UseService { .. } => tr("use outside services"),
             Command::Mail { .. } => tr("use your mail"),
+            Command::Chat { .. } => tr("chat with other people"),
             Command::OpenPicture { .. } => tr("open pictures"),
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
                 tr("send messages to other windows")

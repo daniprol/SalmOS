@@ -7,7 +7,7 @@ use std::fmt::Write;
 
 pub use feed::with_visible_rows;
 use feed::write_feed;
-use os_core::ui::StepItem;
+use os_core::ui::{ChatLine, StepItem};
 use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, TextStyle, UiNode};
 
 use super::icons::icon_name;
@@ -41,8 +41,12 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
     // Writing to a String can't fail.
     let _ = writeln!(out, "{indent}{line}");
     match node {
-        UiNode::List { items, selected_index, .. } => {
-            write_rows(out, &indent, *selected_index, items.iter().map(|item| one_line(item)));
+        UiNode::List { items, notes, selected_index, .. } => {
+            let rows = items.iter().enumerate().map(|(index, item)| match notes.get(index) {
+                Some(note) if !note.is_empty() => one_line(&format!("{item} ({note})")),
+                _ => one_line(item),
+            });
+            write_rows(out, &indent, *selected_index, rows);
         }
         UiNode::Steps { items, selected_index, .. } => {
             write_rows(out, &indent, *selected_index, items.iter().map(step));
@@ -54,6 +58,13 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
             let _ = writeln!(out, "{indent}    {}", one_line(&headers.join(" | ")));
             let rows = rows.iter().map(|row| one_line(&row.join(" | ")));
             write_rows(out, &indent, *selected_index, rows);
+        }
+        UiNode::ChatLog { lines, .. } => {
+            let earlier = lines.len().saturating_sub(MAX_ROWS);
+            for ChatLine { time, who, text, .. } in &lines[earlier..] {
+                let line = format!("{time} {who}: {text}");
+                let _ = writeln!(out, "{indent}  | {}", one_line(line.trim_start_matches(": ")));
+            }
         }
         UiNode::Terminal { lines, .. } => {
             // The last ones matter most.
@@ -206,6 +217,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::Feed { id, first, rows, total, .. } => {
             format!("feed #{id} {} rows", feed_total(*first, rows, *total))
         }
+        UiNode::ChatLog { id, lines } => format!("chat_log #{id} {} lines", lines.len()),
         UiNode::Grid { .. } => return None,
         UiNode::Preview { id, theme, selected, .. } => {
             format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })

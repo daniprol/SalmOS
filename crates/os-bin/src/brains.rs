@@ -5,17 +5,18 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use os_adapters::brain_stdio::StdioBrain;
+use os_adapters::chat;
 use os_adapters::gateway::{Gateway, GatewayConfig, Provider, ReadKey};
 use os_adapters::secrets::Keys;
 use os_adapters::services;
-use os_core::{AgentRequest, AgentSettings, Brain, OsError, Secrets, Services};
+use os_core::{AgentRequest, AgentSettings, Brain, ChatConnect, OsError, Secrets, Services};
 use os_engine::harness::{DemoBrain, RecordingBrain, ReplayBrain, prompt};
 use os_engine::runtime::Agents;
 
 use crate::options::{BrainChoice, Options};
 
-/// What the runtime needs to know about agents and services. Either `brain` or the others are empty: only
-/// the settings have a place where the person can connect something.
+/// What the runtime needs to know about agents and services. Either `brain` or `agents` and `services` are
+/// empty: only the settings have a place where the person can connect these.
 #[derive(Default)]
 pub struct AgentParts {
     pub brain: Option<Box<dyn Brain>>,
@@ -24,13 +25,21 @@ pub struct AgentParts {
     pub services: Option<Services>,
     /// For the passwords of the mail.
     pub keys: Option<Arc<Keys>>,
+    pub chat: Option<ChatConnect>,
 }
 
 /// `answers` are the lines from stdin that answer the stdio brain's questions.
 pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentParts, OsError> {
+    let keys = keys(options);
+    let safe = AgentParts {
+        chat: Some(chat::connect(keys.clone())),
+        secrets: Some(secrets(&keys)),
+        keys: Some(keys.clone()),
+        ..AgentParts::default()
+    };
     let brain: Box<dyn Brain> = match &options.brain {
-        BrainChoice::Settings => return Ok(from_settings(options)),
-        BrainChoice::None => return Ok(AgentParts::default()),
+        BrainChoice::Settings => return Ok(from_settings(keys, safe)),
+        BrainChoice::None => return Ok(safe),
         BrainChoice::Demo => Box::new(DemoBrain::default()),
         BrainChoice::Stdio => Box::new(StdioBrain::new(Box::new(std::io::stdout()), answers)),
         BrainChoice::Http => Box::new(Gateway::new(from_environment(variable)?)),
@@ -40,7 +49,7 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
         Some(path) => Box::new(RecordingBrain::new(brain, path)?),
         None => brain,
     };
-    Ok(AgentParts { brain: Some(brain), ..AgentParts::default() })
+    Ok(AgentParts { brain: Some(brain), ..safe })
 }
 
 /// An environment variable that is not empty.
@@ -58,24 +67,30 @@ pub fn keys_file(options: &Options) -> PathBuf {
     options.keys.clone().or_else(usual).unwrap_or_else(|| "./.salmos/keys.json".into())
 }
 
-/// The person chooses the agent on the screen, and enters the key there.
-fn from_settings(options: &Options) -> AgentParts {
-    let keys = Arc::new(match &options.keys {
+fn keys(options: &Options) -> Arc<Keys> {
+    Arc::new(match &options.keys {
         Some(path) => Keys::in_file(path.clone()),
         None => Keys::open(keys_file(options)),
-    });
+    })
+}
+
+/// Where the person's keys and passwords go.
+fn secrets(keys: &Arc<Keys>) -> Secrets {
     let names = keys.names().unwrap_or_else(|problem| {
         eprintln!("keys: {problem}");
         Vec::new()
     });
     let (safe, shown) = (keys.clone(), keys.clone());
-    let secrets = Secrets {
+    Secrets {
         names,
         place: Box::new(move || shown.place()),
         keep: Arc::new(move |name, key| safe.keep(name, key)),
-    };
+    }
+}
+
+/// The person chooses the agent on the screen, and enters the key there.
+fn from_settings(keys: Arc<Keys>, safe: AgentParts) -> AgentParts {
     let services = services::connect(keys.clone());
-    let for_mail = keys.clone();
     let agents = Agents {
         providers: Provider::ALL.map(describe).to_vec(),
         connect: Box::new(move |settings| {
@@ -83,13 +98,7 @@ fn from_settings(options: &Options) -> AgentParts {
             Some(Box::new(Gateway::new(config)))
         }),
     };
-    AgentParts {
-        brain: None,
-        agents: Some(agents),
-        secrets: Some(secrets),
-        services: Some(services),
-        keys: Some(for_mail),
-    }
+    AgentParts { agents: Some(agents), services: Some(services), ..safe }
 }
 
 /// The variable that other programs use for a key of this provider too.

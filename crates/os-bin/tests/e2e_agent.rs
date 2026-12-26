@@ -79,6 +79,7 @@ impl Desk {
             secrets: None,
             services: None,
             mail: None,
+            chat: None,
             gauge: None,
             agents: None,
         })

@@ -166,9 +166,8 @@ fn fault_of_size(placed: &Placed, theme: &Theme) -> Option<Fault> {
         }
         (UiNode::Feed { .. }, _) => thin(w < THIN_FEED),
         (UiNode::List { .. } | UiNode::Table { .. } | UiNode::Scroll { .. }, _)
-        | (UiNode::Slider { .. } | UiNode::Chart { .. } | UiNode::Terminal { .. }, _) => {
-            thin(w < THIN)
-        }
+        | (UiNode::Slider { .. } | UiNode::Chart { .. } | UiNode::Terminal { .. }, _)
+        | (UiNode::ChatLog { .. }, _) => thin(w < THIN),
         _ => None,
     }
 }
@@ -221,6 +220,7 @@ fn name(node: &UiNode) -> String {
         UiNode::Select { .. } => ("select", id),
         UiNode::Radio { .. } => ("radio", id),
         UiNode::List { .. } => ("list", id),
+        UiNode::ChatLog { .. } => ("conversation", id),
         UiNode::Table { .. } => ("table", id),
         UiNode::Feed { .. } => ("feed", id),
         UiNode::Scroll { .. } => ("scroll", id),

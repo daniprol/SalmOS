@@ -76,6 +76,17 @@ impl Runtime {
 
     /// What somebody who looks at a window reads that is foreign.
     pub(crate) fn foreign_in(&self, window_id: &str) -> Vec<Source> {
+        let mut sources = self.foreign_to_keep(window_id);
+        let app = self.app(window_id).filter(|it| it.capabilities().contains(&Capability::Chat));
+        if let Some(app) = app {
+            // What an agent can see there is only what strangers say, and there is more all the time.
+            sources.push(Source::service(app.title(), &app.state_json().to_string()));
+        }
+        sources
+    }
+
+    /// The same without what is only in the window for a moment.
+    pub(crate) fn foreign_to_keep(&self, window_id: &str) -> Vec<Source> {
         let Some(app) = self.app(window_id) else { return Vec::new() };
         let mut sources = self.marks.of_window(window_id);
         if app.capabilities().contains(&Capability::Web) {
