@@ -117,8 +117,7 @@ fn spam_and_trash_are_apart_and_deleting_is_for_ever() {
     assert_eq!(desk.change(thread, MailChange::Delete), None);
     assert_eq!(desk.rows(MailPlace::Trash), []);
     desk.imap.until(|state| state.folder("INBOX").letters.len() == 1);
-    desk.imap.until(|state| state.has("UID EXPUNGE"));
-    assert!(desk.imap.with(|state| state.folder("Trash").letters.is_empty()));
+    desk.imap.until(|state| state.has("UID EXPUNGE") && state.folder("Trash").letters.is_empty());
 }
 
 #[test]
