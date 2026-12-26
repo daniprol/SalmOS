@@ -29,7 +29,7 @@ impl Tab {
     pub fn settle(&mut self) -> Result<(), OsError> {
         let deadline = Instant::now() + LOAD;
         loop {
-            self.open_new_window()?;
+            self.close_new_window()?;
             self.wait_while(deadline, |tab| tab.loading)?;
             let rest = deadline.min(Instant::now() + REST);
             self.wait_while(rest, |tab| tab.busy)?;

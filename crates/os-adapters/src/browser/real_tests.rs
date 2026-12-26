@@ -10,6 +10,8 @@ use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Picture, Tou
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::json;
 
+mod tabs;
+
 const SHOP: &str = r#"<!doctype html><title>Shop</title>
 <nav aria-label="Main"><a href="/">Home</a><a href="/thanks">Thanks</a></nav>
 <h1>Fish <a href="/thanks" target="_blank">today</a></h1>
@@ -259,13 +261,15 @@ fn real_pages_can_be_used_by_hand() {
 
     // Nothing changes anymore, and nobody waits for ever.
     while act(PageAction::Look { wait: true }).unwrap() != Browsed::Nothing {}
-    click(20, 90);
+    let button = vec![Touch::Press { x: 20, y: 90, clicks: 1 }, Touch::Release { x: 20, y: 90 }];
+    let mut seen = act(PageAction::Touch { touches: button }).unwrap();
     let new = loop {
-        if let Browsed::Page(page) = act(PageAction::Look { wait: true }).unwrap() {
-            break page;
+        match seen {
+            Browsed::Page(page) => break page,
+            _ => seen = act(PageAction::Look { wait: true }).unwrap(),
         }
     };
-    assert_eq!((text(&new).as_str(), new.can_go_back), ("/thanks", true));
+    assert_eq!((text(&new).as_str(), new.can_go_back, new.tab), ("/thanks", false, 1));
 }
 
 /// Its buttons say in the title how they were pressed.

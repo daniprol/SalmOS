@@ -1,11 +1,12 @@
-//! The one Chromium that all windows share. Each window gets a page in a space of its own, so they
-//! share no cookies and no logins.
+//! The one Chromium that all windows share. Each window gets a space of its own for its pages, so
+//! windows share no cookies and no logins.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use os_core::{OsError, tr, tr_with};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::launch::Process;
 use super::pipe::{CallError, Pipe};
@@ -21,13 +22,6 @@ pub struct Chromium {
     pipe: Mutex<Pipe>,
     /// After the pipe, because Chromium ends when that is closed. A test has no process.
     _process: Option<Process>,
-}
-
-/// An empty page of its own for a window.
-pub struct NewPage {
-    pub pipe: Pipe,
-    /// The space with the cookies of this page, and with the windows that it opens.
-    pub space: String,
 }
 
 impl Chromium {
@@ -48,21 +42,60 @@ impl Chromium {
         Arc::new(Chromium { pipe: Mutex::new(pipe), _process: None })
     }
 
-    pub fn new_page(&self) -> Result<NewPage, CallError> {
-        let mut pipe = self.pipe.lock().unwrap_or_else(PoisonError::into_inner);
-        let space = pipe.call("Target.createBrowserContext", json!({}), START)?;
-        let space = text(&space["browserContextId"]);
-        let page = json!({ "url": "about:blank", "browserContextId": space });
-        let page = pipe.call("Target.createTarget", page, START)?;
-        let attach = json!({ "targetId": page["targetId"], "flatten": true });
-        let attached = pipe.call("Target.attachToTarget", attach, START)?;
-        Ok(NewPage { pipe: pipe.of_page(text(&attached["sessionId"])), space })
+    /// Calls a method that is not about one page.
+    fn call(&self, method: &str, params: Value) -> Result<Value, CallError> {
+        self.pipe.lock().unwrap_or_else(PoisonError::into_inner).call(method, params, START)
     }
 
-    /// Closes a page and forgets all that it stored.
-    pub fn close(&self, space: &str) {
-        let mut pipe = self.pipe.lock().unwrap_or_else(PoisonError::into_inner);
-        // When Chromium has ended, the page is gone anyway.
-        let _ = pipe.tell("Target.disposeBrowserContext", json!({ "browserContextId": space }));
+    /// The same when nobody needs the result. When Chromium has ended, nobody needs anything.
+    fn tell(&self, method: &str, params: Value) {
+        let _ = self.pipe.lock().unwrap_or_else(PoisonError::into_inner).tell(method, params);
+    }
+}
+
+/// The cookies of one window, and the pages that use them. When the last page is gone, Chromium
+/// forgets all that they stored.
+pub struct Space {
+    pub chromium: Arc<Chromium>,
+    /// The name of Chromium for it.
+    pub id: String,
+    visits: AtomicU64,
+}
+
+impl Space {
+    pub fn new(chromium: Arc<Chromium>) -> Result<Arc<Self>, OsError> {
+        let space = chromium.call("Target.createBrowserContext", json!({}))?;
+        Ok(Arc::new(Space {
+            chromium,
+            id: text(&space["browserContextId"]),
+            visits: AtomicU64::new(0),
+        }))
+    }
+
+    /// Opens an empty page. Returns the pipe for it, and its name.
+    pub fn new_page(&self) -> Result<(Pipe, String), CallError> {
+        let page = json!({ "url": "about:blank", "browserContextId": self.id });
+        let page = text(&self.chromium.call("Target.createTarget", page)?["targetId"]);
+        let attach = json!({ "targetId": page, "flatten": true });
+        let attached = self.chromium.call("Target.attachToTarget", attach)?;
+        let pipe = self.chromium.pipe.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok((pipe.of_page(text(&attached["sessionId"])), page))
+    }
+
+    /// The number of the next visit of a page. No two tabs have the same, so a click that was meant
+    /// for one of them does nothing in another.
+    pub fn next_visit(&self) -> u64 {
+        self.visits.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    pub fn close_page(&self, page: &str) {
+        self.chromium.tell("Target.closeTarget", json!({ "targetId": page }));
+    }
+}
+
+impl Drop for Space {
+    fn drop(&mut self) {
+        let space = json!({ "browserContextId": self.id });
+        self.chromium.tell("Target.disposeBrowserContext", space);
     }
 }

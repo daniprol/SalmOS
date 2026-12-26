@@ -1,16 +1,16 @@
 //! One page in Chromium, and what can be done with it.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use os_core::page::{Look, PageTool, Picture};
-use os_core::{Browsed, OsError, PageAction};
+use os_core::{Browsed, OsError, Page, PageAction};
 use serde_json::{Value, json};
 
-use super::chromium::{Chromium, NewPage, START};
+use super::chromium::{START, Space};
 use super::pipe::{CallError, Pipe};
 use super::visit::FIRST_BYTE;
+use super::window::Others;
 use crate::services::open_browser;
 
 /// How long Chromium may take for something that needs no network.
@@ -31,17 +31,19 @@ document.adoptedStyleSheets.push(sheet);";
 pub struct Tab {
     pub pipe: Pipe,
     /// After the pipe, because Chromium ends when that is closed.
-    pub chromium: Arc<Chromium>,
-    /// The name of Chromium for all that belongs to this window.
-    pub space: String,
+    pub space: Arc<Space>,
+    /// The name of Chromium for the page.
+    target: String,
     pub main_frame: String,
     /// A page is on its way.
     pub loading: bool,
     /// The page still fetches things.
     pub busy: bool,
     pub downloads: bool,
-    /// The address for a new window, which the page wanted to open.
+    /// The address for a new window, which the page just wanted to open.
     pub new_window: Option<String>,
+    /// The same, when the window of Chromium is closed again. The person gets a new tab for it.
+    pub next_window: Option<String>,
     /// Chromium sends a picture whenever the page changes. This is the last one that nobody has seen
     /// yet, as the base64 text of a PNG file.
     pub frame: Option<String>,
@@ -49,8 +51,7 @@ pub struct Tab {
     pub is_streaming: bool,
     /// The last picture, and whether a page was on its way, to notice when that is different.
     pub seen: Option<(Picture, bool)>,
-    /// How many others wait until this tab is free. Then nobody waits for a page to change.
-    pub waiting: Arc<AtomicUsize>,
+    pub others: Arc<Others>,
     pub alive: bool,
     /// Counts the pages, so that a click for an earlier one does nothing.
     pub visit: u64,
@@ -70,21 +71,22 @@ pub struct Tab {
 
 impl Tab {
     /// Opens an empty page and turns on what we need to know about it.
-    pub fn new(chromium: Arc<Chromium>) -> Result<Self, OsError> {
-        let NewPage { pipe, space } = chromium.new_page()?;
+    pub fn new(space: Arc<Space>) -> Result<Self, OsError> {
+        let (pipe, target) = space.new_page()?;
         let mut tab = Tab {
             pipe,
-            chromium,
             space,
+            target,
             main_frame: String::new(),
             loading: false,
             busy: false,
             downloads: false,
             new_window: None,
+            next_window: None,
             frame: None,
             is_streaming: false,
             seen: None,
-            waiting: Arc::default(),
+            others: Arc::default(),
             alive: true,
             visit: 0,
             place: Default::default(),
@@ -99,7 +101,7 @@ impl Tab {
 
     fn prepare(&mut self) -> Result<(), CallError> {
         let no_downloads = json!({
-            "behavior": "deny", "eventsEnabled": true, "browserContextId": self.space,
+            "behavior": "deny", "eventsEnabled": true, "browserContextId": self.space.id,
         });
         let lists = json!({ "source": LISTS, "worldName": "salmos" });
         for (method, params) in [
@@ -166,7 +168,7 @@ impl Tab {
             PageAction::Look { wait: true } => return self.watch(),
             PageAction::Touch { touches } => {
                 touches.iter().try_for_each(|touch| self.touch(touch))?;
-                self.open_new_window()?;
+                self.close_new_window()?;
                 return self.see_what_happens();
             }
             PageAction::Follow { visit, link, click } => {
@@ -192,6 +194,11 @@ impl Tab {
                 self.check_visit(visit)?;
                 self.use_tool(name, input)?;
             }
+            // A new tab, or one whose first page did not come.
+            action if action.is_about_tabs() && self.visit == 0 => {
+                return Ok(Browsed::Page(Page::default()));
+            }
+            PageAction::NewTab | PageAction::SelectTab { .. } | PageAction::CloseTab { .. } => {}
             PageAction::OpenOutside => {
                 open_browser(&self.address()?)?;
                 return Ok(Browsed::Nothing);
@@ -219,7 +226,7 @@ impl Tab {
 
 impl Drop for Tab {
     fn drop(&mut self) {
-        self.chromium.close(&self.space);
+        self.space.close_page(&self.target);
     }
 }
 

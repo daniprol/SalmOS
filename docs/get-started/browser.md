@@ -22,7 +22,9 @@ half the memory. SalmOS takes the one from Debian before all others, because you
 | Open an address | `a.org` is enough. SalmOS adds `https://`, or `http://` for this computer |
 | Search | Write words instead of an address. They go to DuckDuckGo |
 | Follow a link | Click on it |
-| Open the page in your own browser, with your logins | Press the button to the right of the address. Only you can do this, no agent |
+| Open another page beside this one | Press **+**. The tabs are below the toolbar, and the button at their end closes the one that you see. A window has up to eight |
+| Keep a page as a bookmark | Press the star. A new tab lists all bookmarks. Press the star again to remove it |
+| Open the page in your own browser, with your logins | Press the button with the arrow to the right of the address. Only you can do this, no agent |
 | See the page as widgets, in your theme | Press the last button of the toolbar |
 
 ## What the page gets, and nobody else
@@ -34,6 +36,8 @@ half the memory. SalmOS takes the one from Debian before all others, because you
   somewhere else on the page.
 - The text of the page is not in the [history](../how-it-works/history.md). An agent gets it when you ask
   something in this window, and then it goes to the provider of your model.
+- Bookmarks are in your settings as addresses, without the names of the pages. An agent can read them, but only
+  you can change them.
 - Only you can use the page like this, at this computer. Agents and guests use the widgets.
 
 A video has no sound. A page that never stops moving stands still after about ten minutes, until you use it
@@ -65,7 +69,8 @@ type in a widget, and a password has no place there. Write them in the page as i
 
 ## With an agent
 
-The agent can follow links, go back and read. But it asks you before it opens an address, presses a
+The agent can follow links, go back, open tabs and read. Only you can close a tab. The agent sees how many tabs there
+are, but not the names of the pages in them. But it asks you before it opens an address, presses a
 button or sends a form, because an address or a form can carry your data to a website. The question
 shows everything that would be sent. A link that only runs a script of the page counts as a button. When
 the page gives the button another name before you answer, such as a higher price, nobody presses it.
@@ -80,7 +85,7 @@ a search. They are at the end of the page, with a button for each. This needs a 
 
 ## What it can't do
 
-- **Remember a login.** Each window has cookies of its own, starts without any, and forgets everything when you close it.
+- **Remember a login.** The tabs of a window share their cookies. Each window has its own, starts without any, and forgets everything when you close it.
 - **Download or upload** files.
 - **Show pictures, videos and maps** as widgets. There pictures appear as their description.
 - **Go everywhere.** Some websites turn away a Chromium without a window, or ask whether you are human.
