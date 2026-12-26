@@ -1,0 +1,28 @@
+From: Claire Petit <claire@atelier.example>
+Content-Type: multipart/alternative; boundary="Apple-Mail=_1234"
+Mime-Version: 1.0 (Mac OS X Mail 16.0 \(3826.200.121\))
+Subject: =?utf-8?Q?Re=3A_D=C3=AEner_samedi?=
+Date: Fri, 25 Dec 2026 18:00:00 +0100
+References: <a1@atelier.example>
+In-Reply-To: <a1@atelier.example>
+Message-Id: <0D1E2F@atelier.example>
+To: Luc Martin <luc@maison.example>
+X-Mailer: Apple Mail (2.3826.200.121)
+
+--Apple-Mail=_1234
+Content-Transfer-Encoding: 8bit
+Content-Type: text/plain; charset=utf-8
+
+Avec plaisir ! On apporte le dessert.
+
+> Le 24 déc. 2026 à 12:30, Luc Martin <luc@maison.example> a écrit :
+>
+> Vous venez dîner samedi ?
+
+--Apple-Mail=_1234
+Content-Transfer-Encoding: 8bit
+Content-Type: text/html; charset=utf-8
+
+<html><head><meta http-equiv="content-type" content="text/html; charset=utf-8"></head><body style="overflow-wrap: break-word; -webkit-nbsp-mode: space; line-break: after-white-space;">Avec plaisir ! On apporte le dessert.<br id="lineBreakAtBeginningOfMessage"><div><br><blockquote type="cite"><div>Le 24 déc. 2026 à 12:30, Luc Martin &lt;luc@maison.example&gt; a écrit :</div><br class="Apple-interchange-newline"><div><div>Vous venez dîner samedi ?</div></div></blockquote></div><br></body></html>
+
+--Apple-Mail=_1234--

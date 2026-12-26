@@ -92,9 +92,10 @@ pub fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -
             let inside = lines * line_height(theme, *style) + text_edge(*style).1 * 2;
             above_text(theme, *style) + inside + px(theme.gap / 2.0)
         }
-        UiNode::Scroll { .. } | UiNode::Terminal { .. } | UiNode::ChatLog { .. } => {
-            natural_size(node, width, theme).h
-        }
+        UiNode::Scroll { .. }
+        | UiNode::Terminal { .. }
+        | UiNode::ChatLog { .. }
+        | UiNode::Feed { .. } => natural_size(node, width, theme).h,
         _ => natural_size(node, text_w, theme).h + px(theme.gap),
     }
 }

@@ -103,6 +103,8 @@ impl DesktopWindow {
     ) -> Result<(), OsError> {
         let mut screen = Screen::new(self.options, themes, self.clipboard, step);
         self.event_loop.run_app(&mut screen).map_err(screen_error)?;
+        // What ends after this can take some seconds, such as sending the last letter.
+        screen.close();
         screen.result
     }
 }

@@ -5,6 +5,7 @@
 //! adapter does the work, see [`os_core::Services`]. An answer is never the person's own words, because
 //! others write issues, mails and invitations. So whoever gets one is marked, see [`crate::origin`].
 
+mod arguments;
 mod catalog;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -15,14 +16,15 @@ use os_core::{
     Command, Connection, OsError, Service, ServiceInfo, ServiceTool, Services, SignIn, Source,
     tr_with,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::effects::{Outcome, Request};
 use crate::jobs::JobResult;
 use crate::permissions::Access;
-use crate::question::visible;
 use crate::runtime::Runtime;
 
+pub(crate) use arguments::arguments_in_words;
+use arguments::fields;
 pub use catalog::catalog;
 
 /// The message with an answer.
@@ -147,6 +149,10 @@ impl Runtime {
 
     /// Somebody gets an answer of a service, which can also be an error in its words.
     pub(crate) fn mark_answer(&mut self, request: &Request, result: &Result<Outcome, OsError>) {
+        if let (Command::Mail { .. }, Ok(outcome)) = (&request.command, result) {
+            let kept = outcome.payload["answer"]["path"].as_str();
+            self.mark_files(kept, &[Source::service("Mail", &outcome.payload.to_string())]);
+        }
         let Command::UseService { tool, .. } = &request.command else { return };
         let Some((service, _)) = self.links.find(tool) else { return };
         let text = match result {
@@ -262,42 +268,4 @@ impl Runtime {
             self.show_error("", error.to_string());
         }
     }
-}
-
-/// A long list of people is no long text.
-fn has_long_text(value: &Value) -> bool {
-    const LONG: usize = 80;
-    match value {
-        Value::String(text) => text.len() > LONG || text.contains('\n'),
-        Value::Array(items) => items.iter().any(has_long_text),
-        Value::Object(fields) => fields.values().any(has_long_text),
-        _ => false,
-    }
-}
-
-/// In Lua an empty table can also be a list, and nobody has to write arguments when there are none.
-fn fields(arguments: &Value) -> Value {
-    match arguments {
-        Value::Null => json!({}),
-        Value::Array(items) if items.is_empty() => json!({}),
-        arguments => arguments.clone(),
-    }
-}
-
-/// The arguments of a tool for the person who decides: each with all of its text, and the lines of a text
-/// a little to the right, so that no text can look like another argument.
-pub(crate) fn arguments_in_words(arguments: &Value) -> String {
-    let Value::Object(fields) = arguments else { return visible(&arguments.to_string()) };
-    let line = |(name, value): (&String, &Value)| match value {
-        Value::String(text) if text.contains('\n') => {
-            let lines: Vec<String> = text.lines().map(|line| format!("    {line}")).collect();
-            format!("{name}:\n{}", lines.join("\n"))
-        }
-        Value::String(text) => format!("{name}: {text}"),
-        value => format!("{name}: {value}"),
-    };
-    // The long texts come last, so that nobody has to scroll to see where they go.
-    let (long, short): (Vec<_>, Vec<_>) =
-        fields.iter().partition(|(_, value)| has_long_text(value));
-    visible(&short.into_iter().chain(long).map(line).collect::<Vec<_>>().join("\n"))
 }

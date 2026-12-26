@@ -93,6 +93,10 @@ impl Runtime {
             let site = app.state_json()["page"]["url"].as_str().and_then(site_of);
             add_all(&mut sources, site.map(|site| Source::Page { site }).into_iter().collect());
         }
+        if app.capabilities().contains(&Capability::Mail) {
+            // Trust in what is there now is no trust in the next letter.
+            sources.push(Source::service("Mail", &app.state_json().to_string()));
+        }
         let window = self.windows.get(window_id);
         if window.is_some_and(|it| it.app_id == DRAWER_ID) {
             // The names of shared apps, and the code of one that the person is looking at.

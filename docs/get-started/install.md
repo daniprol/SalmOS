@@ -150,6 +150,7 @@ Start it from the folder of the repository, because it looks for these folders n
 | `apps/` | The Lua apps |
 | `themes/` | Your own themes, if you make some |
 | `.salmos/salmos.db` | Open windows, history and all events |
+| `.salmos/salmos.mail.db` | The copy of your [mail](mail.md), if you connected a mailbox |
 
 Each of them can be somewhere else: see the [command line](../reference/command-line.md).
 

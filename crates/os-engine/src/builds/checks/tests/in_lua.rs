@@ -74,6 +74,36 @@ fn a_test_uses_widgets_as_a_person_does() {
 }
 
 #[test]
+fn a_test_uses_a_feed_as_a_person_does() {
+    let code = "function init() return {} end
+        function update(m, msg) m.last = msg end
+        function view()
+          return Window('Small', { Feed { id = 'letters:inbox', first = 11, total = 50, rows = {
+            { title = 'Anna', hint = 'Archive' }, { title = 'Bo' } } } })
+        end";
+    let problem_of = |test: &str| {
+        let files = small("", code, &format!("test('it', function(app)\n{test}\nend)"));
+        checked(&files).problems.join("\n")
+    };
+    let works = "assert(app:shows('Archive'))
+        app:send('letters:inbox', { index = 12 }) equals(app.model.last.index, 12)
+        app:send('letters:inbox', { index = 50, open = true }) equals(app.model.last.open, true)
+        app:send('letters:inbox', { index = 12, mark = true }) equals(app.model.last.mark, true)
+        app:send('letters:inbox', { index = 11, accept = true }) equals(app.model.last.accept, true)
+        app:send('letters:inbox', { key = 'e' }) equals(app.model.last.key, 'e')
+        app:send('letters:inbox', { first = 1, count = 10 }) equals(app.model.last.first, 1)
+        equals(app.model.last.arg, 'inbox')";
+    assert_eq!(problem_of(works), "");
+    for (payload, expected) in [
+        ("{ index = 51 }", "`letters:inbox` has 50 entries"),
+        ("{ index = 12, accept = true }", "nobody can accept a hint in `letters:inbox`"),
+    ] {
+        let problem = problem_of(&format!("app:send('letters:inbox', {payload})"));
+        assert_starts(&problem, &format!("test \"it\": tests.lua:2: {expected}"));
+    }
+}
+
+#[test]
 fn answers_are_prepared() {
     assert_eq!(
         failure(

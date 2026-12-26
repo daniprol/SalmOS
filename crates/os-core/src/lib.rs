@@ -21,6 +21,7 @@
 //! 18. [`build`]: an app that an agent is making.
 //! 19. [`language`]: the words in the language of the person.
 //! 20. [`chat`]: chat with other people over IRC.
+//! 21. [`mail`]: letters, accounts, and what can be done with them.
 //! 21. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
@@ -34,6 +35,7 @@ pub mod event;
 pub mod found;
 pub mod history;
 pub mod language;
+pub mod mail;
 pub mod memory_store;
 pub mod mode;
 pub mod page;
@@ -64,6 +66,7 @@ pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
 };
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
+pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
 pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
@@ -78,7 +81,7 @@ pub use settings::{
 pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use ui::{
-    AgentStatus, ButtonKind, ChartKind, Desktop, IconName, Interaction, PictureFit, TextAlign,
-    TextStyle, UiNode,
+    AgentStatus, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction, PictureFit,
+    TextAlign, TextStyle, UiNode,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

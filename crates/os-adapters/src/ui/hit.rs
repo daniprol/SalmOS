@@ -6,7 +6,9 @@ use os_look::widgets::Act;
 
 use super::agent_box::ANSWER;
 use super::draw::picture_place;
-use super::layout::{ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
+use super::layout::{
+    ALLOW, ALWAYS, DENY, FeedSpot, Parts, Placed, ScreenLayout, ScrollArea, WindowPart,
+};
 use super::rect::Rect;
 use super::view_state::{DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
 
@@ -45,6 +47,12 @@ pub enum Hit {
     Item {
         key: WidgetKey,
         index: usize,
+    },
+    /// A row of a feed.
+    FeedRow {
+        key: WidgetKey,
+        index: usize,
+        spot: FeedSpot,
     },
     Slider(WidgetKey),
     /// An input, and the caret position closest to the mouse.
@@ -151,6 +159,7 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(
             Hit::Checkbox { key, .. }
             | Hit::Item { key, .. }
+            | Hit::FeedRow { key, .. }
             | Hit::Input { key, .. }
             | Hit::Terminal { key, .. }
             | Hit::ChatLog { key, .. },
@@ -161,7 +170,13 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         _ => None,
     };
     view.hovered_item = match hit {
-        Some(Hit::Item { index, .. } | Hit::PopupItem { index, .. }) => Some(*index),
+        Some(
+            Hit::Item { index, .. } | Hit::PopupItem { index, .. } | Hit::FeedRow { index, .. },
+        ) => Some(*index),
+        _ => None,
+    };
+    view.hovered_spot = match hit {
+        Some(Hit::FeedRow { spot, .. }) => Some(*spot),
         _ => None,
     };
     view.hovered_title = match hit {
@@ -310,6 +325,9 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
             part.rows.iter().find(|(_, row)| row.contains(x, y)).map(|(index, _)| item(*index))
+        }
+        (_, Parts::Feed(part)) => {
+            part.at(x, y).map(|(index, spot)| Hit::FeedRow { key: key(placed), index, spot })
         }
         (_, Parts::Options(options)) => {
             options.iter().position(|option| option.contains(x, y)).map(item)

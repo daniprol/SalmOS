@@ -5,9 +5,11 @@
 //!
 //! - [`trash`]: where that folder is.
 //! - [`names`]: what else a path can mean on Windows.
+//! - [`whole_files`]: files that are not text.
 
 pub mod names;
 mod trash;
+mod whole_files;
 
 use std::fs;
 use std::io;

@@ -61,6 +61,7 @@ pub fn start(
         pictures: None,
         secrets: None,
         services: None,
+        mail: None,
         chat: None,
         fits: Some(fit_check()),
         gauge: None,

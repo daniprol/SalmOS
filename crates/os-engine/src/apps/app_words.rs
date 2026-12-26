@@ -11,6 +11,7 @@ pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
         Capability::Shell => tr("run commands"),
         Capability::AskAgent => tr("ask the agent"),
         Capability::Web => tr("use the web"),
+        Capability::Mail => tr("read and change your mail"),
         Capability::Chat => tr("chat with other people"),
         Capability::Desktop => tr("control windows"),
     });
@@ -44,6 +45,7 @@ pub fn permissions(
             (tr("Ask the agent for something"), tr("The agent is told that it is not from you"))
         }
         Capability::Web => (tr("Use the web"), tr("You are asked first")),
+        Capability::Mail => (tr("Read and change your mail"), tr("Only the app Mail can")),
         Capability::Chat => {
             (tr("Chat with other people"), tr("This is refused, because only SalmIRC can do it"))
         }

@@ -6,6 +6,7 @@
 //! - [`flush`]: the same for windows from edge to edge.
 //! - [`window`], [`content`]: the title bar and the content of a window.
 //! - [`grid`]: cells of equal size.
+//! - [`feed`]: the rows of a long list, such as a mailbox.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
 //! - [`chat_log`]: what people say to each other.
@@ -21,6 +22,7 @@ mod card;
 pub mod chat_log;
 mod content;
 pub mod diff;
+pub mod feed;
 mod fit;
 pub mod flow;
 mod flush;
@@ -54,6 +56,7 @@ pub use agent_box::{BoxPart, TalkPart};
 pub use card::CARD_DETAIL;
 pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
+pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
@@ -138,6 +141,7 @@ pub enum Parts {
     Scroll(ScrollArea),
     /// `List` and `Table`.
     Rows(RowsPart),
+    Feed(FeedPart),
     /// One box per tab or radio option.
     Options(Vec<Rect>),
     TextArea(TextArea),
@@ -182,6 +186,7 @@ impl Placed<'_> {
             Parts::Window(part) => part.scroll.as_ref(),
             Parts::Scroll(area) => Some(area),
             Parts::Rows(rows) => rows.scroll.as_ref(),
+            Parts::Feed(feed) => feed.scroll.as_ref(),
             Parts::TextArea(text) => text.scroll.as_ref(),
             Parts::Terminal(part) => part.scroll.as_ref(),
             Parts::ChatLog(part) => part.scroll.as_ref(),

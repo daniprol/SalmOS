@@ -12,6 +12,7 @@ use crate::ui::*;
 
 mod chat_log;
 mod diff;
+mod feed;
 mod fits;
 mod flush;
 mod found;

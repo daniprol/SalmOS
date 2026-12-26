@@ -21,6 +21,8 @@
 //! - [`tips`]: the label of a button that the mouse rests on.
 //! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
+//! - [`feed`]: the mouse and the keys on a feed, such as a mailbox.
+//! - [`staying`]: a feed that changes while the person reads it.
 //! - [`sliding`]: the mouse and the keys on a slider.
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
 //! - [`terminal`]: what only a terminal does.
@@ -38,6 +40,7 @@ mod answering;
 mod asking;
 mod chat_log;
 mod choosing;
+mod feed;
 mod find;
 mod finding;
 mod focus;
@@ -53,6 +56,7 @@ mod scrolling;
 mod secret;
 mod shortcuts;
 mod sliding;
+mod staying;
 mod stray;
 mod switching;
 mod terminal;
@@ -78,6 +82,7 @@ pub use key::{Key, Mods, press};
 use mouse::{Click, Press};
 use news::Conversation;
 use sliding::Slid;
+use staying::{SeenFeed, SeenInput};
 use tips::Rest;
 use typing::Typed;
 
@@ -169,6 +174,9 @@ pub struct Controller {
     told_size: Option<(WidgetKey, (u16, u16))>,
     /// The same for the picture of a page, in pixels.
     told_page_size: Option<(WidgetKey, (i32, i32))>,
+    seen_feeds: HashMap<WidgetKey, SeenFeed>,
+    /// The front window and its inputs, when it has a feed.
+    seen_inputs: Option<(String, Vec<SeenInput>)>,
 }
 
 /// What the person sees while they do something.
@@ -177,6 +185,13 @@ struct Scene<'s> {
     desktop: &'s Desktop,
     layout: &'s ScreenLayout<'s>,
     now_ms: u64,
+}
+
+impl<'s> Scene<'s> {
+    /// The id of the front window.
+    fn front(self) -> Option<&'s str> {
+        self.desktop.focused.as_deref()
+    }
 }
 
 impl Controller {
@@ -191,6 +206,7 @@ impl Controller {
     ) -> Vec<Message> {
         let scene = Scene { desktop, layout, now_ms };
         self.remember_scroll(scene);
+        self.remember_feeds(scene);
         if !matches!(
             input,
             Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. } | Input::News
@@ -223,6 +239,7 @@ impl Controller {
         };
         messages.extend(self.tell_size(scene));
         messages.extend(self.tell_page_size(scene));
+        messages.extend(self.ask_for_rows(scene));
         messages
     }
 

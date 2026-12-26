@@ -14,6 +14,7 @@
 //! - [`reader`]: turns the accessibility tree into the parts of a page.
 //! - [`forms`]: fills in fields and clicks.
 //! - [`touch`]: the mouse and the keys on the picture of a page.
+//! - [`draw`]: a picture of a page that is already here, such as a letter.
 //!
 //! All windows share one Chromium, which starts with the first page and ends with the last one. Its
 //! profile is deleted then. Each window has cookies of its own, so windows share no logins, and
@@ -22,6 +23,7 @@
 #[cfg(windows)]
 mod bridge;
 mod chromium;
+mod draw;
 mod forms;
 mod install;
 mod launch;
@@ -47,6 +49,7 @@ use os_core::{Browsed, Browser, OsError, PageAction};
 #[cfg(windows)]
 pub use bridge::{BRIDGE, run as run_bridge};
 use chromium::{Chromium, Space};
+pub(crate) use draw::draw;
 use tab::Tab;
 use window::Window;
 
@@ -91,7 +94,7 @@ impl Engine {
         // one.
         let mut problem = None;
         for program in launch::find(self.program.as_deref()) {
-            match launch::start(&program).and_then(Chromium::new).and_then(tab_in) {
+            match launch::start(&program, &[]).and_then(Chromium::new).and_then(tab_in) {
                 Ok(tab) => {
                     *running = Arc::downgrade(&tab.space.chromium);
                     return Ok(tab);

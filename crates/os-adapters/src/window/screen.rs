@@ -83,6 +83,11 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         }
     }
 
+    /// Takes the window off the screen.
+    pub fn close(&mut self) {
+        self.shown = None;
+    }
+
     fn open(&self, event_loop: &ActiveEventLoop) -> Result<Shown, OsError> {
         let monitor =
             event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next());

@@ -10,6 +10,22 @@ mod chat_rules;
 mod connections_page;
 mod drawer;
 mod finding;
+mod mail;
+mod mail_agents;
+mod mail_guests;
+mod mail_hints;
+mod mail_letters;
+mod mail_limits;
+mod mail_office;
+mod mail_order;
+mod mail_port;
+mod mail_post;
+mod mail_privacy;
+mod mail_problems;
+mod mail_reading;
+mod mail_saving;
+mod mail_setup;
+mod mail_writing;
 mod notes;
 mod pipes;
 mod private;
@@ -105,6 +121,7 @@ fn desk_from(files: &[(&str, &str)], change: impl FnOnce(&mut RuntimeConfig)) ->
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
         services: None,
+        mail: None,
         chat: None,
         gauge: Some(Box::new(|| Some(BUSY))),
         agents: None,

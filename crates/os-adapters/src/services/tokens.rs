@@ -72,7 +72,8 @@ impl Tokens {
     }
 }
 
-fn access(answer: &Value) -> Option<(String, Duration)> {
+/// The token in an answer, and how long it lasts.
+pub fn access(answer: &Value) -> Option<(String, Duration)> {
     let seconds = answer["expires_in"].as_u64().unwrap_or(0);
     Some((answer["access_token"].as_str()?.into(), Duration::from_secs(seconds)))
 }
@@ -106,18 +107,46 @@ fn read_client(text: &str) -> Option<Client> {
     words.next().is_none().then_some(client)
 }
 
-/// Asks the service for tokens. The fields have secrets in them, so no error repeats one.
+/// Asks the service for tokens.
 pub fn ask(
     service: &Service,
     oauth: &OAuth,
     own: &Client,
     fields: &[(&str, &str)],
 ) -> Result<Value, OsError> {
+    ask_for_token(&oauth.token, own, fields).map_err(|refusal| match refusal {
+        Refusal::NoAnswer(why) => OsError::Web(why),
+        Refusal::Ended => problem(service, tr("{service} wants you to sign in again")),
+        Refusal::Other(why) => OsError::Web(tr_with(
+            "{service} refused the sign-in: {why}",
+            &[("service", &service.name), ("why", &why)],
+        )),
+    })
+}
+
+/// Why there is no token.
+pub enum Refusal {
+    NoAnswer(String),
+    /// The sign-in is not good anymore.
+    Ended,
+    Other(String),
+}
+
+/// Sends a form to the address for tokens. The fields have secrets in them, so no error repeats one. A
+/// client for programs that everybody can read, as with Microsoft, has no secret.
+pub fn ask_for_token(
+    address: &str,
+    own: &Client,
+    fields: &[(&str, &str)],
+) -> Result<Value, Refusal> {
     let mut form = fields.to_vec();
-    form.extend([("client_id", own.id.as_str()), ("client_secret", &own.secret)]);
-    let request = client(&oauth.token).post(&oauth.token);
+    form.push(("client_id", &own.id));
+    if !own.secret.is_empty() {
+        form.push(("client_secret", &own.secret));
+    }
+    let request = client(address).post(address);
     let request = request.config().timeout_global(Some(TIMEOUT)).build();
-    let failed = |error: &ureq::Error| OsError::Web(no_answer(&oauth.token, error));
+    let failed = |error: &ureq::Error| Refusal::NoAnswer(no_answer(address, error));
     let mut response = request.send_form(form).map_err(|error| failed(&error))?;
     let status = response.status();
     let text = response.body_mut().read_to_string().map_err(|error| failed(&error))?;
@@ -126,15 +155,11 @@ pub fn ask(
         return Ok(answer);
     }
     if answer["error"] == "invalid_grant" {
-        return Err(problem(service, tr("{service} wants you to sign in again")));
+        return Err(Refusal::Ended);
     }
     let why = answer["error_description"].as_str().or_else(|| answer["error"].as_str());
     let secrets: Vec<&str> = fields.iter().map(|(_, value)| *value).chain([&*own.secret]).collect();
-    let why = presentable(why.unwrap_or(tr("it gives no reason")), &secrets);
-    Err(OsError::Web(tr_with(
-        "{service} refused the sign-in: {why}",
-        &[("service", &service.name), ("why", &why)],
-    )))
+    Err(Refusal::Other(presentable(why.unwrap_or(tr("it gives no reason")), &secrets)))
 }
 
 #[cfg(test)]

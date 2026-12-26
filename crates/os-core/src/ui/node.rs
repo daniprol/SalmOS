@@ -96,6 +96,7 @@ impl UiNode {
             | UiNode::List { id, .. }
             | UiNode::Table { id, .. }
             | UiNode::Steps { id, .. }
+            | UiNode::Feed { id, .. }
             | UiNode::ChatLog { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
             UiNode::BitmapBox { id, .. } if !id.is_empty() => Some(id),

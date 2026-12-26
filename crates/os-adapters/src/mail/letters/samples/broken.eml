@@ -1,0 +1,25 @@
+From: Roto <roto@averiado.example
+To: undisclosed recipients: ;
+Subject: =?utf-8?B?SG9sYSA=?= =?utf-8?Q?=C3=B1?= =?x-unknown?Q?=E1?=
+Date: 31 Feb 2026 25:61
+Content-Type: multipart/mixed; boundary="nunca"
+
+Preámbulo que nadie ve.
+--nunca
+Content-Type: text/html; charset=no-such-charset
+Content-Transfer-Encoding: quoted-printable
+
+<p>Hola =C3=B1u=, <b>esto <i>no</b> cierra</i>
+<table><tr><td>Uno<td>Dos<tr><td>Tres
+--nunca
+Content-Type: image/png; name=
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgo*****AAAA=
+--nunca
+Content-Type: multipart/alternative; boundary="nunca"
+
+--nunca
+Content-Type: text/plain
+
+Fin

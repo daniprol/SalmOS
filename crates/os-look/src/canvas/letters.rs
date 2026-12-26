@@ -4,7 +4,7 @@ use vello_cpu::kurbo::Affine;
 
 use super::{Canvas, Rect, paint};
 use crate::skin::Rgba;
-use crate::text::{self, Font};
+use crate::text::{self, Font, Glyph, Source};
 
 impl Canvas {
     pub fn measure(&mut self, s: &str, f: Font) -> f32 {
@@ -23,20 +23,33 @@ impl Canvas {
         } else {
             (x * k, (y * k).round())
         };
-        if f.face.is_pixel() {
-            self.ctx.set_aliasing_threshold(Some(110))
-        }
         self.ctx.set_paint(paint(c));
         self.ctx.set_transform(Affine::IDENTITY);
-        for part in run.glyphs.chunk_by(|a, b| a.face == b.face) {
-            let face = part[0].face;
-            let data = text::data(face);
-            let glyphs = part.iter().map(|g| vello_cpu::Glyph { id: g.id, x: px + g.x * k, y: py });
+        for part in run.glyphs.chunk_by(|a, b| a.source == b.source) {
+            let source = part[0].source;
+            let Some(font) = text::loaded(source) else { continue };
+            if f.face.is_pixel() {
+                // The strokes of Chinese and Arabic letters are too thin to have hard edges.
+                let is_sharp = matches!(source, Source::BuiltIn(_));
+                self.ctx.set_aliasing_threshold(is_sharp.then_some(110));
+            }
+            let place = |g: &Glyph| (px + g.x * k, py - g.up * k);
+            if font.has_colours {
+                for glyph in part {
+                    self.sticker(source, &font.data, glyph.id, f.size * k, c, place(glyph));
+                }
+                self.ctx.set_paint(paint(c));
+                continue;
+            }
+            let glyphs = part.iter().map(|g| {
+                let (x, y) = place(g);
+                vello_cpu::Glyph { id: g.id, x, y }
+            });
             let _ = self
                 .ctx
-                .glyph_run(&mut self.res, &data)
+                .glyph_run(&mut self.res, &font.data)
                 .font_size(f.size * k)
-                .hint(!face.is_pixel())
+                .hint(!is_pixel(source))
                 .fill_glyphs(glyphs);
         }
         self.ctx.set_aliasing_threshold(None);
@@ -63,4 +76,8 @@ impl Canvas {
             self.label(r, &text::shorten(s, f, r.w), f, c, 0.);
         }
     }
+}
+
+fn is_pixel(source: Source) -> bool {
+    matches!(source, Source::BuiltIn(face) if face.is_pixel())
 }

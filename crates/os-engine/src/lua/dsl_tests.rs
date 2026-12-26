@@ -139,6 +139,18 @@ fn every_widget_can_be_built() {
         "Table { id = 't', headers = { 'n' }, rows = { { 1 }, { 'x' } }, selected_index = 2 }",
         json!({ "type": "table", "id": "t", "headers": ["n"], "rows": [["1"], ["x"]], "selected_index": 1 }),
     );
+    assert_widget(
+        "Feed { id = 'f', first = 101, total = 5000, selected_index = 102, rows = {
+            { title = 'Anna', line = 'Lunch?', icons = { 'attach' }, strong = true, hint = 'Yes' },
+            { title = 'Bo', marked = true } } }",
+        json!({ "type": "feed", "id": "f", "first": 100, "total": 5000, "selected_index": 101, "rows": [
+            { "title": "Anna", "line": "Lunch?", "icons": ["attach"], "strong": true, "hint": "Yes" },
+            { "title": "Bo", "marked": true }] }),
+    );
+    assert_widget(
+        "Feed('f', { { title = 'Anna' } })",
+        json!({ "type": "feed", "id": "f", "first": 0, "total": 1, "rows": [{ "title": "Anna" }] }),
+    );
 }
 
 #[test]
@@ -223,6 +235,8 @@ fn mistakes_are_explained() {
             "Steps { id = 's', items = { { label = 'a' } } }",
             "Steps \"s\" is wrong: `items` has a wrong item 1: it needs the field `stage`",
         ),
+        ("Feed { id = 'f' }", "Feed \"f\" needs the field `rows`"),
+        ("Feed('f', { { line = 'a' } })", "needs the field `title`"),
         ("Row { 'hi' }", "Row is wrong: its children must be widgets, not the text \"hi\""),
         ("Row { Separator }", "not a function (are the brackets missing?)"),
         ("Row { { label = 'x' } }", "not a table with the field `label`"),

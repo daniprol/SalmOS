@@ -43,6 +43,14 @@ pub fn terminal(node: &UiNode) -> Option<&str> {
     }
 }
 
+/// The first feed in a window.
+pub fn feed(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Feed { id, .. } => Some(id),
+        _ => node.children().into_iter().find_map(feed),
+    }
+}
+
 /// The first conversation in a window.
 pub fn chat_log(node: &UiNode) -> Option<&str> {
     match node {
@@ -115,6 +123,7 @@ pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
         Hit::Button(key) | Hit::Icon(key) | Hit::Opener(key) | Hit::Slider(key) => Some(key),
         Hit::Checkbox { key, .. }
         | Hit::Item { key, .. }
+        | Hit::FeedRow { key, .. }
         | Hit::Input { key, .. }
         | Hit::Terminal { key, .. }
         | Hit::ChatLog { key, .. }

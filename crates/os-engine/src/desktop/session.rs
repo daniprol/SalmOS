@@ -95,6 +95,10 @@ impl Runtime {
             return self.remove_window(id);
         }
         let window = self.windows.find_mut(id)?;
+        if window.app.is_saving() && window.closes_for.is_none() {
+            window.closes_for = Some(by.clone());
+            return Ok(());
+        }
         let (label, saved) = (closed_label(window.app.title()), window.save());
         // Closing History after a look at the past must not end the undone future.
         let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
@@ -127,6 +131,15 @@ impl Runtime {
         Ok(!is_asking)
     }
 
+    /// Closes a window that waited until its app had saved everything.
+    pub(crate) fn close_when_saved(&mut self, id: &str) -> Result<(), OsError> {
+        let window = self.windows.get(id).filter(|window| !window.app.is_saving());
+        match window.and_then(|window| window.closes_for.clone()) {
+            Some(by) => self.close(id, &by),
+            None => Ok(()),
+        }
+    }
+
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
         if let Err(error) = self.save_memory(id) {
@@ -141,6 +154,7 @@ impl Runtime {
             question.request.ticket.is_some() || question.request.window_id != id
         });
         self.forget_window(id);
+        self.forget_timer_words(id);
         self.store.remove_timers_of(id)
     }
 
@@ -155,7 +169,7 @@ impl Runtime {
         // The desktop may be smaller than it was then.
         self.windows.set_area(self.windows.area());
         for timer in timers {
-            self.store.add_timer(timer.due_ms, &timer.message)?;
+            self.add_timer(timer.due_ms, &timer.message)?;
         }
         Ok(())
     }
@@ -179,6 +193,7 @@ impl Runtime {
             hint: None,
             hint_ends_ms: 0,
             is_closing: false,
+            closes_for: None,
             history_seen: 0,
             memory: saved.memory,
         }

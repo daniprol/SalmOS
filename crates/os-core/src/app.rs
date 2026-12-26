@@ -79,6 +79,12 @@ pub trait App {
         model
     }
 
+    /// Whether something that the person wrote is still on its way to the disk. A window that closes
+    /// waits for it, unless the person closes it a second time.
+    fn is_saving(&self) -> bool {
+        false
+    }
+
     /// The window as an agent sees it: without what is only for the person.
     fn view_for_agent(&self) -> UiNode {
         self.view()
@@ -112,6 +118,8 @@ pub enum Capability {
     AskAgent,
     /// Use the web. Only the Browser and the app drawer have it.
     Web,
+    /// Read and change the person's mail. Only the Mail app has it.
+    Mail,
     /// Talk with other people in chat networks. Only SalmIRC has it.
     Chat,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.

@@ -18,7 +18,7 @@ os-bin ──► os-engine ──► os-core
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
-| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, Chromium, pictures | `os-core`, `os-look` |
+| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, mail, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 | `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
@@ -117,6 +117,8 @@ person, agent, remote viewer, timer
 - **A private app keeps its words to itself.** Messages to an app with `App::is_private` are on the event
   bus without what they said, no model suggests anything about them, and the next start gets only what
   `App::keeps` has. News from outside, such as a new mail, comes as `news` (`JobResult::News`) and is not stored.
+  `runtime/private.rs` leaves out the words of an agent on every way to such an app, and its timers forget them with
+  a restart. A window with `App::is_saving` closes when its last words are on the disk, or with a second click.
 - **The agent is a guest in a chat.** SalmIRC (`apps/chat`) shows an agent only the conversations that the person
   switched on, and `permissions/chat.rs` asks before each message, in every mode. `effects/chat.rs` marks the words of
   an agent as such. What strangers write is only ever the text of a widget.
@@ -134,6 +136,14 @@ person, agent, remote viewer, timer
   `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
   Their rules are in `permissions/services.rs`. `os-adapters/src/services/` makes the calls and is the only
   place with their keys. An answer is never the person's words, so whoever gets one has a mark (`origin.rs`).
+- **A missing letter comes from a font of the computer.** `os-look/src/text/installed.rs` looks for one when no
+  built-in font has it, and never before. The script of the letter decides which files are read, not the text.
+- **Mail is here first.** `os-adapters/src/mail/` keeps the letters in `salmos.mail.db`, beside the database of the
+  desktop. A list or a change only touches that file. Threads bring it together with the servers, and what
+  the person did goes there before anything new comes from there (`mail/sync/`).
+- **Only the person sends mail.** `permissions/mail.rs` refuses it to everybody else, in every mode. An agent has messages
+  of its own (`apps/mail/agent.rs`) and makes drafts, and the window shows every receiver that it wrote. What strangers
+  wrote is parsed in `os-adapters/src/mail/letters/`, drawn without network, and is only ever the text of a widget.
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 
 ## Where to start reading

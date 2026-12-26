@@ -7,8 +7,8 @@
 use std::any::Any;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, OnceLock};
 #[cfg(not(target_family = "wasm"))]
 use std::thread;
 use std::time::Duration;
@@ -39,6 +39,8 @@ pub enum JobResult {
     },
     /// What the small model says about an event in a window.
     Decision { window_id: String, decision: BouncerDecision, usage: Vec<Usage> },
+    /// What a call to a model for a window has used.
+    Costs { window_id: String, usage: Vec<Usage> },
     /// What the checks say about version `version` of a build.
     BuildChecked { build: String, version: u64, report: Report, ticket: Option<u64> },
     /// Whether the agent of this number can be reached.
@@ -65,7 +67,8 @@ pub struct Jobs {
     sender: Sender<JobResult>,
     receiver: Receiver<JobResult>,
     pending: usize,
-    wake: Option<Wake>,
+    /// Set later than some reporters are made, and they need it too.
+    wake: Arc<OnceLock<Wake>>,
     /// The jobs that no thread does, oldest first. Only in a web page.
     waiting: VecDeque<Job>,
 }
@@ -73,13 +76,14 @@ pub struct Jobs {
 impl Default for Jobs {
     fn default() -> Self {
         let (sender, receiver) = channel();
-        Jobs { sender, receiver, pending: 0, wake: None, waiting: VecDeque::new() }
+        Jobs { sender, receiver, pending: 0, wake: Arc::default(), waiting: VecDeque::new() }
     }
 }
 
 impl Jobs {
+    /// Only the first one counts.
     pub fn set_wake(&mut self, wake: Wake) {
-        self.wake = Some(wake);
+        let _ = self.wake.set(wake);
     }
 
     /// Does `work` on a thread of its own. `report` makes the result for the runtime, also when
@@ -98,7 +102,7 @@ impl Jobs {
             let result = report(result.map_err(|panic| crash_report(panic.as_ref())));
             // Fails only when the runtime is gone, and then nobody needs the result.
             let _ = sender.send(result);
-            if let Some(wake) = wake {
+            if let Some(wake) = wake.get() {
                 wake();
             }
         }));
@@ -125,11 +129,11 @@ impl Jobs {
     }
 
     /// For a job that has something to show before it ends.
-    pub fn reporter(&self) -> impl Fn(JobResult) + Send + 'static {
+    pub fn reporter(&self) -> impl Fn(JobResult) + Send + Sync + 'static {
         let (sender, wake) = (self.sender.clone(), self.wake.clone());
         move |result| {
             let _ = sender.send(result);
-            if let Some(wake) = &wake {
+            if let Some(wake) = wake.get() {
                 wake();
             }
         }
@@ -148,7 +152,7 @@ impl Jobs {
 
     fn count(&mut self, result: JobResult) -> JobResult {
         let is_ahead = matches!(result, JobResult::Output { .. } | JobResult::Progress { .. });
-        if !is_ahead && !matches!(result, JobResult::News { .. }) {
+        if !is_ahead && !matches!(result, JobResult::News { .. } | JobResult::Costs { .. }) {
             self.pending -= 1;
         }
         result

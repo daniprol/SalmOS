@@ -23,6 +23,8 @@ pub struct AgentParts {
     pub agents: Option<Agents>,
     pub secrets: Option<Secrets>,
     pub services: Option<Services>,
+    /// For the passwords of the mail.
+    pub keys: Option<Arc<Keys>>,
     pub chat: Option<ChatConnect>,
 }
 
@@ -32,6 +34,7 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
     let safe = AgentParts {
         chat: Some(chat::connect(keys.clone())),
         secrets: Some(secrets(&keys)),
+        keys: Some(keys.clone()),
         ..AgentParts::default()
     };
     let brain: Box<dyn Brain> = match &options.brain {

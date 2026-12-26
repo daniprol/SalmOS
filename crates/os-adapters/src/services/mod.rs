@@ -2,14 +2,14 @@
 //! decided in `os-engine`. This only does what it is told, once.
 //!
 //! - `mcp`: one call of a tool, in the Model Context Protocol.
-//! - `sign_in`: OAuth, for services where the person signs in with their web browser.
+//! - `sign_in`: OAuth, for services where the person signs in with their web browser. The mail uses it too.
 //! - `tokens`: finds the key for a call. No key ever leaves this folder but to its own service.
 
 mod mcp;
-mod sign_in;
+pub(crate) mod sign_in;
 #[cfg(test)]
 mod tests;
-mod tokens;
+pub(crate) mod tokens;
 
 use std::sync::Arc;
 
