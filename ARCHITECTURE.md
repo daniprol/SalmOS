@@ -134,6 +134,8 @@ person, agent, remote viewer, timer
   `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
   Their rules are in `permissions/services.rs`. `os-adapters/src/services/` makes the calls and is the only
   place with their keys. An answer is never the person's words, so whoever gets one has a mark (`origin.rs`).
+- **A missing letter comes from a font of the computer.** `os-look/src/text/installed.rs` looks for one when no
+  built-in font has it, and never before. The script of the letter decides which files are read, not the text.
 - **Mail is here first.** `os-adapters/src/mail/` keeps the letters in `mail.db`, beside the database of the
   desktop. A list or a change only touches that file. Threads bring it together with the servers, and what
   the person did goes there before anything new comes from there (`mail/sync/`).

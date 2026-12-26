@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Red, green, blue, and how solid it is. In a file it is written like `#e4e4e7` or `#e4e4e780`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(into = "String", try_from = "String")]
 pub struct Rgba(pub u8, pub u8, pub u8, pub u8);
 
