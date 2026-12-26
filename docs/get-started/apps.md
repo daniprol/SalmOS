@@ -63,8 +63,13 @@ Tasks are not part of the history, so undo doesn't bring back one that you delet
 
 ## Activity
 
-**Activity** shows how busy the computer is, and everything that runs: what the agent does, what waits for
-it, and shell commands. It measures only while its window is open.
+**Activity** shows how busy the computer is, how much of that is SalmOS itself, and everything that runs: what
+the agent does, what waits for it, and shell commands. It measures only while its window is open.
+
+*Used by SalmOS* has a line for SalmOS alone. The browser, and commands with other programs that SalmOS started, have
+lines of their own while they run. The bottom of the window has the sum. The processor is counted as part of all
+cores together. The parts of the browser share memory, which counts once on Linux and Windows. macOS doesn't tell how
+much that is, so the number for the browser is too high there.
 
 - **Pause** makes the agent wait. It keeps its requests and starts nothing new: no call to the model, no
   command, no scheduled task. What runs already comes to its end. The agent box and the button in the taskbar

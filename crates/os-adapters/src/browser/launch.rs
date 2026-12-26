@@ -99,6 +99,10 @@ pub struct Process {
     profile: TempDir,
 }
 
+/// The start of the name of each profile's folder. It is in the command of Chromium, which tells it
+/// apart from other programs.
+pub const PROFILE: &str = "salmos-browser-";
+
 /// The programs that may work, best first. A `program` that the person chose is the only one.
 pub fn find(program: Option<&Path>) -> Vec<PathBuf> {
     if let Some(program) = program {
@@ -146,7 +150,7 @@ pub fn start(program: &Path, more: &[&str]) -> Result<(Process, Pipe), OsError> 
             [("program", &program.display()), ("reason", &error)];
         OsError::Web(tr_with("can't start {program}: {reason}", &values))
     };
-    let profile = tempfile::Builder::new().prefix("salmos-browser-").tempdir().map_err(failed)?;
+    let profile = tempfile::Builder::new().prefix(PROFILE).tempdir().map_err(failed)?;
     let log = File::create(profile.path().join("log")).map_err(failed)?;
     let mut child = command(program)
         .map_err(failed)?
