@@ -135,3 +135,27 @@ jobs:
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/rolling" -f sha="$GITHUB_SHA" -F force=true
             gh release edit rolling --title "$title" --notes "$notes"
           fi
+
+  # The commands of the README, word for word. They must also work when nothing new was published.
+  public:
+    if: ${{ !cancelled() && needs.publish.result != 'failure' }}
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            shell: sh
+            install: curl -fsSL https://raw.githubusercontent.com/daniprol/salmos/main/install.sh | sh
+            salmos: ~/.local/bin/salmos
+          - runner: windows-latest
+            shell: powershell
+            install: irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex
+            salmos: '& "$env:LOCALAPPDATA\Programs\SalmOS\salmos.exe"'
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - run: ${{ matrix.install }}
+      - run: ${{ matrix.salmos }} --headless --run "open notes" --run "assert Notes"
