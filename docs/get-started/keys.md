@@ -126,6 +126,7 @@ Type as soon as the window is in front. You don't have to click anywhere.
 | ++ctrl+shift+c++ | Copy what is selected |
 | ++ctrl+v++ | Paste. Several lines stay on the line until you press ++enter++, so nothing runs before you saw it |
 | ++ctrl+l++, or the command `clear` | Empty the window |
+| The command `exit` | Close the window |
 | ++page-up++, ++page-down++, or the wheel | Read what is above. Typing goes back to the end |
 
 While a program runs, all of these go to the program, and more, such as ++ctrl+d++, ++ctrl+z++ and ++tab++. Only
