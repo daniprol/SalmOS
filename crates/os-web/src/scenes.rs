@@ -24,8 +24,8 @@ pub struct Scene {
     pub note: Option<&'static str>,
     /// Other apps, behind it.
     pub behind: &'static [&'static str],
-    /// The place and size of the app in front: x, y, w, h.
-    pub place: (i32, i32, i32, i32),
+    /// The app in front is this far from the top, and this wide and high.
+    pub place: (i32, i32, i32),
     /// The request is about the whole desktop, and not about the app in front.
     pub about_desktop: bool,
     pub request: &'static str,
@@ -41,7 +41,7 @@ pub const SCENES: [Scene; 6] = [
         app: "notes",
         note: Some("Lisbon trip"),
         behind: &[],
-        place: (390, 32, 500, 404),
+        place: (32, 500, 404),
         about_desktop: false,
         request: "This is what each of us paid on the trip. Under the note, show who owes whom, and keep \
                   it right while I type.",
@@ -54,7 +54,7 @@ pub const SCENES: [Scene; 6] = [
         app: "notes",
         note: Some("Pancakes"),
         behind: &[],
-        place: (390, 24, 500, 560),
+        place: (24, 500, 560),
         about_desktop: false,
         request: "Let me choose how many people are coming, and show me the amounts for that many.",
         answer: include_str!("../answers/recipe.json"),
@@ -66,7 +66,7 @@ pub const SCENES: [Scene; 6] = [
         app: "todo",
         note: None,
         behind: &[],
-        place: (430, 32, 420, 400),
+        place: (32, 420, 400),
         about_desktop: false,
         request: "This is my shopping list with prices, and I have 25 euros. As I tick things off, show \
                   me how much money is left.",
@@ -79,7 +79,7 @@ pub const SCENES: [Scene; 6] = [
         app: "notes",
         note: Some("Italian words"),
         behind: &[],
-        place: (390, 40, 500, 440),
+        place: (40, 500, 440),
         about_desktop: false,
         request: "Quiz me on these words: show one Italian word at a time, I type the English, and you \
                   keep my score.",
@@ -92,7 +92,7 @@ pub const SCENES: [Scene; 6] = [
         app: "notes",
         note: Some("Running"),
         behind: &[],
-        place: (390, 24, 500, 560),
+        place: (24, 500, 560),
         about_desktop: false,
         request: "Draw my runs as a bar chart with one bar for each day, and mark the longest one.",
         answer: include_str!("../answers/runs.json"),
@@ -104,7 +104,7 @@ pub const SCENES: [Scene; 6] = [
         app: "notes",
         note: Some("Biology"),
         behind: &["calculator", "todo"],
-        place: (320, 60, 640, 440),
+        place: (60, 640, 440),
         about_desktop: true,
         request: "Set up my desk for studying: my notes on the left, and right next to them a 25 minute \
                   timer that I can start. Put the rest away, and make it all look like Windows XP.",

@@ -16,7 +16,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 
 fn screen(folder: &Path) -> Screen {
     let mut screen = Screen::new(folder.join("desktops")).unwrap();
-    screen.resize((1280, 720), 1);
+    screen.resize((1280, 720), 1).unwrap();
     screen
 }
 

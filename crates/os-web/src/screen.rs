@@ -44,7 +44,7 @@ pub struct Screen {
 impl Screen {
     pub fn new(folder: PathBuf) -> Result<Self, OsError> {
         let themes = Themes::built_in();
-        let runtime = start(&folder.join("0"), &themes, None)?;
+        let runtime = start(&folder.join("0"), &themes, None, LEAST)?;
         Ok(Screen {
             folder,
             number: 0,
@@ -69,7 +69,8 @@ impl Screen {
         // Whatever is left there only takes up memory.
         let _ = fs::remove_dir_all(self.folder.join(self.number.to_string()));
         self.number += 1;
-        self.runtime = start(&self.folder.join(self.number.to_string()), &self.themes, scene)?;
+        let folder = self.folder.join(self.number.to_string());
+        self.runtime = start(&folder, &self.themes, scene, self.size)?;
         let clock = std::mem::take(&mut self.controller.view.clock);
         self.controller = Controller::default();
         self.controller.view.clock = clock;
@@ -80,11 +81,16 @@ impl Screen {
     }
 
     /// The desktop has this many logical pixels now, with `scale` real ones for each.
-    pub fn resize(&mut self, (w, h): (i32, i32), scale: u32) {
+    pub fn resize(&mut self, (w, h): (i32, i32), scale: u32) -> Result<(), OsError> {
         self.size = (w.max(LEAST.0), h.max(LEAST.1));
         self.sheet = Sheet::new(self.size.0, self.size.1, scale.clamp(1, 3));
         self.is_stale = true;
+        // The first size comes before the visitor saw anything, and the welcome note goes to its middle.
+        if self.shown.is_none() {
+            return self.restart(None, 0);
+        }
         self.look();
+        Ok(())
     }
 
     /// The visitor does something. Whoever can't wait for the typist gets the rest of the request at once.

@@ -135,10 +135,7 @@ impl Page {
 
     fn handle(&mut self, event: Event, now_ms: u64) -> Result<(), OsError> {
         let input = match event {
-            Event::Size { w, h, scale } => {
-                self.screen.resize((w, h), scale);
-                return Ok(());
-            }
+            Event::Size { w, h, scale } => return self.screen.resize((w, h), scale),
             Event::Scene { id } => {
                 let scene = id.as_deref().and_then(scenes::find);
                 return self.screen.restart(scene, now_ms);

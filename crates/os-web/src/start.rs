@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::ui::{Themes, fit_check};
-use os_core::{Actor, InMemoryEventStore, Message, OsError};
+use os_core::{Actor, InMemoryEventStore, Message, OsError, Rect};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::registry::Registry;
 use os_engine::runtime::{Runtime, RuntimeConfig};
@@ -25,8 +25,17 @@ const APPS: [(&str, &str); 4] = [
 /// They need other programs, a network, or an agent that can do more than repeat itself.
 const LEFT_OUT: [&str; 6] = ["terminal", "browser", "viewer", "schedule", "activity", "usage"];
 
-/// Starts a new OS in `folder`, with the windows of an example or with the welcome note.
-pub fn start(folder: &Path, themes: &Themes, scene: Option<&Scene>) -> Result<Runtime, OsError> {
+/// The space between a window and the right side of the screen.
+const EDGE: i32 = 24;
+
+/// Starts a new OS in `folder`, with the windows of an example or with the welcome note, on a screen of
+/// this size.
+pub fn start(
+    folder: &Path,
+    themes: &Themes,
+    scene: Option<&Scene>,
+    (w, h): (i32, i32),
+) -> Result<Runtime, OsError> {
     let (workspace, apps) = (folder.join("workspace"), folder.join("apps"));
     for (path, text) in FILES {
         write(&workspace.join(path), text)?;
@@ -53,9 +62,10 @@ pub fn start(folder: &Path, themes: &Themes, scene: Option<&Scene>) -> Result<Ru
         fits: Some(fit_check()),
         gauge: None,
     })?;
+    runtime.set_area(Rect { x: 0, y: 0, w, h });
     match scene {
-        Some(scene) => set_up(&mut runtime, scene)?,
-        None => open_note(&mut runtime, "Welcome", (320, 60, 640, 440))?,
+        Some(scene) => set_up(&mut runtime, scene, w)?,
+        None => open_note(&mut runtime, "Welcome", ((w - 640) / 2, 60, 640, 440))?,
     }
     Ok(runtime)
 }
@@ -78,16 +88,19 @@ fn registry(folder: &Path) -> Registry {
     registry
 }
 
-fn set_up(runtime: &mut Runtime, scene: &Scene) -> Result<(), OsError> {
+fn set_up(runtime: &mut Runtime, scene: &Scene, screen_width: i32) -> Result<(), OsError> {
+    // On the right, because the agent box is in the middle and would cover what the agent changes.
+    let (y, w, h) = scene.place;
+    let place = (screen_width - w - EDGE, y, w, h);
     send(runtime, DESKTOP_ID, "os.theme", json!({ "id": scene.theme }))?;
     for app in scene.behind {
         send(runtime, DESKTOP_ID, "os.open", json!({ "app": app }))?;
     }
     if let Some(note) = scene.note {
-        return open_note(runtime, note, scene.place);
+        return open_note(runtime, note, place);
     }
     send(runtime, DESKTOP_ID, "os.open", json!({ "app": scene.app }))?;
-    put(runtime, scene.app, scene.place)
+    put(runtime, scene.app, place)
 }
 
 fn open_note(
