@@ -277,7 +277,7 @@ say_goodbye() {
         tell "Update it" "$salmon$command update$plain"
     fi
     tell "Your files" "$(short "$HOME/SalmOS")"
-    has_browser || tell "Browser app" "needs a program that you don't have. Open it, and it helps you"
+    has_browser || tell "Browser app" "needs Chromium, Chrome, Brave or Edge. You have none yet"
     if [ -z "$missing" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && ask "Open SalmOS now?"; then
         nohup "$program/salmos" </dev/null >/dev/null 2>&1 &
     fi
