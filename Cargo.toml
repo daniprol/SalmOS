@@ -23,6 +23,8 @@ mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
 ignore = "0.4"
 nucleo-matcher = "0.3"
 pty-process = "0.5"
+portable-pty = "0.9"
+win32job = "2.1"
 vt100 = "0.18"
 similar = "3"
 # Only on Linux: they confine the commands of agents.
@@ -58,6 +60,7 @@ arboard = { version = "3.7", default-features = false, features = ["wayland-data
 
 # os-bin
 clap = { version = "4", features = ["derive"] }
+getrandom = "0.4"
 
 # os-adapters, and tests everywhere
 tempfile = "3"

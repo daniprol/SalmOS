@@ -1,18 +1,16 @@
 //! A command without a terminal: its output is collected, and it gets no input.
 
-use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use os_core::OsError;
 use serde_json::{Value, json};
 
-use super::{
-    Confinement, Event, GRACE, Shell, environment, exit_code, forward, outcome_code, signal_group,
-    start,
-};
+use super::system::{self, Family, exit_code};
+use super::{Confinement, Event, GRACE, Shell, environment, forward, outcome_code};
+use crate::effects::confine;
 
 /// More output than this per stream is cut out of its middle, because the end of a long output often
 /// says what went wrong.
@@ -20,7 +18,7 @@ const MAX_OUTPUT_BYTES: usize = 256 * 1024;
 const CUT: &str = "\n... (cut) ...\n";
 
 impl Shell {
-    /// Runs `command` with `sh` in `folder` and returns the payload of `shell_done`.
+    /// Runs `command` with the shell in `folder` and returns the payload of `shell_done`.
     ///
     /// The command ends when everything that it started has ended. After `timeout`, all of it is
     /// stopped and the code is 124. When a person stops it, the code is 130.
@@ -31,19 +29,25 @@ impl Shell {
         limits: Option<&Confinement>,
         timeout: Duration,
     ) -> Result<Value, OsError> {
-        let mut shell = Command::new("sh");
+        let failed = |error| OsError::Invalid(format!("can't start a shell: {error}"));
+        let mut shell = system::shell(command);
         shell
-            .args(["-c", command])
             .current_dir(folder)
             .env_clear()
             .envs(environment(limits))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0);
-        let mut child = start(limits, || shell.spawn())
-            .map_err(|error| OsError::Invalid(format!("can't start a shell: {error}")))?;
-        let group = self.started(child.id());
+            .stderr(Stdio::piped());
+        let mut child = confine::start(limits, || shell.spawn()).map_err(failed)?;
+        let family = match Family::of(&child) {
+            Ok(family) => self.started(family),
+            Err(error) => {
+                // Nobody could stop it later.
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(failed(error));
+            }
+        };
         let mut deadline = Instant::now() + timeout;
 
         // What has to end: the shell, and the two streams, which can stay open for longer.
@@ -57,7 +61,7 @@ impl Shell {
             open += 1;
         }
         let sender = self.sender;
-        thread::spawn(move || sender.send(Event::Exited(child.wait().ok())));
+        thread::spawn(move || sender.send(Event::Exited(child.wait().ok().map(exit_code))));
 
         let (mut stdout, mut stderr, mut code) = (Output::default(), Output::default(), 1);
         let (mut stopped, mut timed_out) = (false, false);
@@ -67,13 +71,13 @@ impl Shell {
                 Ok(Event::Stderr(bytes)) => stderr.add(bytes),
                 Ok(Event::Closed) => open -= 1,
                 Ok(Event::Exited(status)) => {
-                    code = status.map_or(code, exit_code);
+                    code = status.unwrap_or(code);
                     open -= 1;
                 }
                 Ok(Event::Stop) => {
                     let grace = if stopped { Duration::ZERO } else { GRACE };
                     deadline = deadline.min(Instant::now() + grace);
-                    signal_group(group, "INT");
+                    family.interrupt();
                     stopped = true;
                 }
                 // Nothing reads them.
@@ -84,7 +88,9 @@ impl Shell {
             timed_out |= Instant::now() >= deadline && open > 0;
         }
         if stopped || timed_out {
-            signal_group(group, "KILL");
+            family.kill();
+        } else {
+            family.let_go();
         }
         let mut stderr = stderr.text();
         if timed_out && !stopped {
@@ -122,7 +128,11 @@ impl Output {
     }
 
     fn text(&self) -> String {
-        let text = |bytes| String::from_utf8_lossy(bytes).into_owned();
+        let text = |bytes| {
+            let text = String::from_utf8_lossy(bytes).into_owned();
+            // So that apps and agents get the same everywhere.
+            if cfg!(windows) { text.replace("\r\n", "\n") } else { text }
+        };
         if !self.is_cut {
             return text(&self.bytes);
         }
@@ -131,7 +141,7 @@ impl Output {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::env;
     use std::io::Read;

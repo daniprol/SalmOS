@@ -103,7 +103,7 @@ fn a_yes_counts_only_for_the_file_that_the_person_saw() {
 
 #[test]
 fn a_command_between_two_files_is_not_part_of_the_question() {
-    let calls = vec![write("a.txt", "x"), shell("echo hi > b.txt"), write("b.txt", "new")];
+    let calls = vec![write("a.txt", "x"), writes("hi\n", "b.txt"), write("b.txt", "new")];
     let mut desk = desk_with_files(vec![calls]);
     assert_eq!(review(&mut desk).0, "The agent wants to overwrite a.txt");
     answer(&mut desk, json!({}));
@@ -139,8 +139,12 @@ fn what_a_request_changed_can_be_looked_at_and_undone() {
 
 #[test]
 fn undo_brings_back_the_files_that_a_command_of_the_agent_changed() {
-    let command = "sed -i s/two/TWO/ a.txt && rm b.txt && echo hi > c.txt";
-    let mut desk = desk_with_files(vec![vec![shell(command)], vec![]]);
+    let command = [
+        test_shell::writes("one\nTWO\n", "a.txt"),
+        "rm b.txt".into(),
+        test_shell::writes("hi\n", "c.txt"),
+    ];
+    let mut desk = desk_with_files(vec![vec![shell(&command.join("; "))], vec![]]);
     answer(&mut desk, json!({}));
     assert_eq!((desk.read("a.txt").unwrap(), desk.read("b.txt")), ("one\nTWO\n".into(), None));
     let change = desk.os.system_info().changes.pop().unwrap();
@@ -169,7 +173,7 @@ fn a_command_that_the_person_wrote_is_not_in_the_history() {
     let (mut desk, _) = desk(Vec::new());
     desk.open("one");
     let before = desk.os.system_info().changes.len();
-    let command = "echo hi > a.txt".into();
+    let command = test_shell::writes("hi\n", "a.txt");
     let mode = os_core::ShellMode::Quick;
     desk.run("one", Command::RunShell { command, ask_first: false, network: false, mode });
     desk.wait();
@@ -180,8 +184,12 @@ fn a_command_that_the_person_wrote_is_not_in_the_history() {
 
 #[test]
 fn a_command_that_ends_in_the_past_keeps_what_can_be_redone() {
-    let command = "until [ -e go ]; do sleep 0.01; done; echo hi > c.txt";
-    let mut desk = desk_with_files(vec![vec![write("n.txt", "x"), shell(command)], vec![]]);
+    let wait = by_system(
+        "until [ -e go ]; do sleep 0.01; done",
+        "while (-not (Test-Path go)) { Start-Sleep -m 10 }",
+    );
+    let command = format!("{wait}; {}", test_shell::writes("hi\n", "c.txt"));
+    let mut desk = desk_with_files(vec![vec![write("n.txt", "x"), shell(&command)], vec![]]);
     let (id, ..) = desk.question().unwrap();
     desk.person("desktop", "os.permit", json!({ "arg": id }));
     let changes = desk.os.system_info().changes.len();
@@ -195,7 +203,7 @@ fn a_command_that_ends_in_the_past_keeps_what_can_be_redone() {
 
 #[test]
 fn a_command_without_copies_says_so_in_the_history() {
-    let mut desk = desk_with_files(vec![vec![shell("echo new > b.txt")], vec![]]);
+    let mut desk = desk_with_files(vec![vec![writes("new\n", "b.txt")], vec![]]);
     // There is no place for copies.
     desk.write(".trash", "");
     answer(&mut desk, json!({}));

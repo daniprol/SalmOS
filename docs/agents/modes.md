@@ -40,7 +40,7 @@ other programs. Neither is `python`, because it can do anything.
 ## What YOLO means
 
 !!! danger "What the agent can reach without asking"
-    **On Linux 6.2 or newer** its commands are [confined to your SalmOS folder](../how-it-works/permissions.md#shell-commands).
+    **On Linux 5.19 or newer** its commands are [confined to your SalmOS folder](../how-it-works/permissions.md#shell-commands).
     It can read, change and delete everything in there, and use the network.
 
     **Everywhere else** SalmOS can't confine them. The agent can read, change and delete every file that you

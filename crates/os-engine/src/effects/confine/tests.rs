@@ -3,10 +3,11 @@
 use std::fs;
 use std::net::TcpListener;
 use std::os::unix::fs::symlink;
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixDatagram, UnixListener};
 use std::path::Path;
 use std::time::Duration;
 
+use landlock::ABI;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -37,8 +38,18 @@ impl Place {
     }
 
     fn run(&self, command: &str, network: bool) -> Value {
+        self.run_with(command, network, |_| {})
+    }
+
+    /// The same with the rules of Linux 5.19 only.
+    fn run_on_an_old_linux(&self, command: &str) -> Value {
+        self.run_with(command, true, |limits| limits.newest = ABI::V2)
+    }
+
+    fn run_with(&self, command: &str, network: bool, change: fn(&mut Confinement)) -> Value {
         let work = self.all.path().join("work");
-        let limits = Confinement::new(&work, network).unwrap();
+        let mut limits = Confinement::new(&work, network).unwrap();
+        change(&mut limits);
         Shell::new().run(command, &work, Some(&limits), LIMIT).unwrap()
     }
 
@@ -90,10 +101,31 @@ fn nothing_outside_can_be_read_or_changed() {
         // A new shell and a program in the background have the same limits.
         format!("setsid sh -c 'cat {outside}/key'"),
     ] {
-        let result = place.run(&command, true);
-        assert!(is_denied(&result), "{command}: {result}");
-        assert_eq!(place.key(), "secret", "{command}");
+        for result in [place.run(&command, true), place.run_on_an_old_linux(&command)] {
+            assert!(is_denied(&result), "{command}: {result}");
+            assert_eq!(place.key(), "secret", "{command}");
+        }
     }
+}
+
+/// Without a wish to write to it. An old Landlock takes that for reading, or for nothing at all.
+#[test]
+fn nothing_outside_can_be_emptied() {
+    let Some(place) = Place::new() else { return };
+    let perl = |code: &str| format!("perl -MFcntl -e '{code} or die \"$!\\n\"'");
+    for command in [
+        perl("truncate(\"../outside/key\", 0)"),
+        perl("sysopen(F, \"../outside/key\", O_RDONLY | O_TRUNC)"),
+        perl("sysopen(F, \"../outside/key\", O_ACCMODE | O_TRUNC)"),
+    ] {
+        for result in [place.run(&command, true), place.run_on_an_old_linux(&command)] {
+            assert!(is_denied(&result), "{command}: {result}");
+            assert_eq!(place.key(), "secret", "{command}");
+        }
+    }
+    let usual = "echo long > new && echo x > new && mkdir b && mv new b/ && cat b/new";
+    let result = place.run_on_an_old_linux(usual);
+    assert_eq!(result["stdout"], "x\n", "{result}");
 }
 
 #[test]
@@ -154,6 +186,28 @@ fn other_programs_can_not_be_asked_for_help() {
     let work = place.all.path().join("work");
     let free = Shell::new().run(connect, &work, None, LIMIT).unwrap();
     assert_eq!(free["stdout"], "connected", "the test itself works: {free}");
+}
+
+/// One of two connected sockets can write to a third one, such as the log of the system.
+#[test]
+fn nothing_can_be_sent_to_other_programs() {
+    let Some(place) = Place::new() else { return };
+    let work = place.all.path().join("work");
+    let _server = UnixDatagram::bind(work.join("socket")).unwrap();
+    let send = |kind: &str| {
+        format!(
+            "perl -MSocket -e 'socketpair(A, B, PF_UNIX, {kind}, 0) or die \"$!\\n\"; \
+             send(A, \"x\", 0, sockaddr_un(\"socket\")) or die \"$!\\n\"; print \"sent\"'"
+        )
+    };
+    for kind in ["SOCK_DGRAM", "SOCK_RAW", "SOCK_DGRAM | SOCK_CLOEXEC"] {
+        let result = place.run(&send(kind), true);
+        assert!(is_denied(&result) && result["stdout"] == "", "{kind}: {result}");
+        let free = Shell::new().run(&send(kind), &work, None, LIMIT).unwrap();
+        assert_eq!(free["stdout"], "sent", "the test itself works: {free}");
+    }
+    let pair = "perl -MSocket -e 'socketpair(A, B, PF_UNIX, SOCK_STREAM, 0) or die; print \"ok\"'";
+    assert_eq!(place.run(pair, false)["stdout"], "ok", "programs that talk to their own parts");
 }
 
 #[test]

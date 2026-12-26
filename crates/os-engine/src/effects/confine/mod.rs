@@ -6,10 +6,13 @@
 //! - read the programs and settings of the system, and tools in the person's home from a short list,
 //! - use the network only when it was asked for and allowed.
 //!
-//! On Linux this is Landlock for files and seccomp for the network, see `linux.rs`. Both are in the
+//! On Linux this is Landlock for files and seccomp for the network, see `linux.rs`
+//! and `calls.rs`. Both are in the
 //! kernel, so nothing has to be installed. Other systems have nothing here yet, and then the question
 //! and the warning before YOLO say so.
 
+#[cfg(target_os = "linux")]
+mod calls;
 #[cfg(target_os = "linux")]
 mod places;
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -18,7 +21,20 @@ mod system;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 
+use std::io;
+
 pub use system::{Confinement, is_possible};
+
+/// Starts a program with these limits, or without any.
+pub fn start<T: Send>(
+    limits: Option<&Confinement>,
+    start: impl FnOnce() -> io::Result<T> + Send,
+) -> io::Result<T> {
+    match limits {
+        Some(limits) => limits.start(start),
+        None => start(),
+    }
+}
 
 /// What a command may do, for the person who has to decide about it.
 pub fn in_words(is_confined: bool, network: bool) -> &'static str {

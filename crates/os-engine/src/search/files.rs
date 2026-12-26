@@ -139,6 +139,7 @@ pub fn by_name<'f>(files: &'f [FileName], words: &mut Words) -> Vec<(&'f FileNam
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::effects::links::{link_file, link_folder};
 
     fn workspace(files: &[(&str, &str)]) -> tempfile::TempDir {
         let folder = tempfile::tempdir().unwrap();
@@ -198,14 +199,12 @@ mod tests {
         assert_eq!(paths(&find(folder.path(), ".", "notes/al", 9)), ["notes/almond milk.txt"]);
     }
 
-    #[cfg(unix)]
     #[test]
     fn links_out_of_the_workspace_are_not_followed() {
         let secret = workspace(&[("key.txt", "milk")]);
         let folder = workspace(&[("a.txt", "")]);
-        std::os::unix::fs::symlink(secret.path(), folder.path().join("out")).unwrap();
-        std::os::unix::fs::symlink(secret.path().join("key.txt"), folder.path().join("key"))
-            .unwrap();
+        link_folder(secret.path(), folder.path().join("out")).unwrap();
+        link_file(secret.path().join("key.txt"), folder.path().join("key")).unwrap();
         assert!(find(folder.path(), ".", "milk", 9).is_empty());
         assert!(find(folder.path(), ".", "key", 9).is_empty());
     }

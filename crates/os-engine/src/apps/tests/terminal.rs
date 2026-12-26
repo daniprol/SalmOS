@@ -80,14 +80,14 @@ fn it_looks_like_a_terminal() {
 fn a_failure_is_told_once_and_goes_away_with_the_next_command() {
     let mut desk = terminal(&[]);
     desk.press("clear");
-    desk.run("echo oops >&2; exit 3");
-    let failed = ["~ $ echo oops >&2; exit 3", "| oops", "- failed with code 3"];
-    assert_eq!(desk.lines(), failed);
+    let command = by_system("echo oops >&2; exit 3", "[Console]::Error.WriteLine('oops'); exit 3");
+    desk.run(command);
+    assert_eq!(desk.lines(), [&format!("~ $ {command}"), "| oops", "- failed with code 3"]);
     let error = desk.error().unwrap();
-    assert_eq!(error, "`echo oops >&2; exit 3` failed with code 3\noops", "for the agent");
+    assert_eq!(error, format!("`{command}` failed with code 3\noops"), "for the agent");
     assert_eq!(desk.model("terminal")["code"], 3);
 
-    desk.enter("true");
+    desk.enter("exit 0");
     assert_eq!(desk.error(), None);
     assert!(desk.os.run_until_idle(LONG));
     assert_eq!(desk.model("terminal")["code"], 0);
@@ -104,13 +104,13 @@ fn a_problem_that_the_app_does_not_know_about_gets_a_line() {
 #[test]
 fn a_running_command_has_no_prompt_and_the_next_one_waits_on_the_line() {
     let mut desk = terminal(&[]);
-    desk.enter("true");
+    desk.enter("exit 0");
     assert!(desk.line().1);
     desk.enter("echo two");
     assert_eq!(desk.line(), ("~ $ echo two".into(), true));
     assert!(desk.os.run_until_idle(LONG));
     desk.run("echo two");
-    assert_eq!(desk.lines()[1..], ["~ $ true", "~ $ echo two", "| two"]);
+    assert_eq!(desk.lines()[1..], ["~ $ exit 0", "~ $ echo two", "| two"]);
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn up_brings_back_earlier_commands_and_clear_empties_the_screen() {
     assert_eq!(desk.line().0, "~ $ echo two");
     desk.press("clear");
     assert_eq!((desk.lines().len(), desk.line().0), (0, "~ $ echo two".into()));
-    desk.run("false");
+    desk.run("exit 1");
     desk.run("clear");
     assert_eq!((desk.lines().len(), desk.error()), (0, None));
 }
@@ -185,8 +185,9 @@ fn several_lines_run_as_one_command() {
 fn cd_stays_inside_the_workspace() {
     let mut desk = terminal(&[("it's here/a.txt", "a")]);
     desk.run("cd \"it's here\"");
-    desk.run("ls");
-    assert_eq!(desk.lines()[2..], ["~/it's here $ ls", "| a.txt"]);
+    let list = by_system("ls", "(ls).Name");
+    desk.run(list);
+    assert_eq!(desk.lines()[2..], [&format!("~/it's here $ {list}"), "| a.txt"]);
     for refused in ["cd ../..", "cd /etc", "cd missing"] {
         desk.run(refused);
         assert_eq!(desk.model("terminal")["folder"], "it's here");

@@ -42,8 +42,9 @@ impl TestDesk {
 #[test]
 fn every_agent_has_the_mode_of_its_own_conversation() {
     let steps = |path: &str| {
-        let list = ToolCall::RunCommand { command: "ls".into(), network: false };
-        vec![vec![list, write(path, "new"), shell(&format!("touch {path}.x"))]]
+        // On Windows nobody knows yet which commands only read, so there Auto asks about all of them.
+        let list = if cfg!(windows) && path == "b" { read(path) } else { shell("ls") };
+        vec![vec![list, write(path, "new"), writes("", &format!("{path}.x"))]]
     };
     let (mut desk, _) =
         busy_desk(vec![("ask", steps("a")), ("auto", steps("b")), ("yolo", steps("c"))]);
@@ -67,7 +68,7 @@ fn every_agent_has_the_mode_of_its_own_conversation() {
 
 #[test]
 fn another_mode_counts_at_once() {
-    let steps = vec![vec![shell("touch x"), write("a", "1")], vec![write("a", "2")]];
+    let steps = vec![vec![writes("", "x"), write("a", "1")], vec![write("a", "2")]];
     let (mut desk, seen) = busy_desk(vec![("go", steps)]);
     desk.write("a", "0");
     desk.set_mode("pad", "auto");
@@ -253,7 +254,7 @@ fn everything_since_yolo_began_can_be_taken_back() {
     let (mut desk, _) = busy_desk(vec![
         ("before", vec![vec![write("a", "0"), reply("Done.")]]),
         ("first", vec![vec![write("a", "1"), reply("Done.")]]),
-        ("second", vec![vec![shell("echo 2 > a"), reply("Done.")]]),
+        ("second", vec![vec![writes("2", "a"), reply("Done.")]]),
     ]);
     let can_undo = |desk: &TestDesk| desk.os.agent_status().conversations[0].can_undo_yolo;
     desk.ask("desktop", "before");

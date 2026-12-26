@@ -144,7 +144,7 @@ else of the system. One call may use 64 MB of memory and run for at most one sec
 ## The limits, honestly
 
 !!! warning "Not every computer can confine a command"
-    On macOS, Windows and a Linux before 6.2, a shell command that you allow can read and change every file that
+    On macOS, Windows and a Linux before 5.19, a shell command that you allow can read and change every file that
     you can, and use the network. The question says so: *This computer can't confine the command*. Read the
     command before you press **Allow once**. Undo only
     [brings back files in the workspace](history.md#files-that-a-command-changed).

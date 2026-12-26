@@ -158,12 +158,12 @@ fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a s
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::os::unix::fs::symlink;
 
     use os_core::ShellMode;
     use tempfile::TempDir;
 
     use super::*;
+    use crate::effects::links::{link_file, link_folder};
 
     #[test]
     fn a_link_does_not_make_a_private_file_harmless() {
@@ -171,11 +171,14 @@ mod tests {
         let workspace = Workspace::open(folder.path()).unwrap();
         fs::write(folder.path().join(".env"), "KEY=1").unwrap();
         fs::write(folder.path().join("a.txt"), "a").unwrap();
-        symlink(".env", folder.path().join("b.txt")).unwrap();
-        symlink("/etc", folder.path().join("c")).unwrap();
+        link_file(".env", folder.path().join("b.txt")).unwrap();
+        link_folder(TempDir::new().unwrap().path(), folder.path().join("c")).unwrap();
         let read = |path: &str| workspace.reach(&Command::ReadFile { path: path.into() });
         assert_eq!(read("a.txt"), Reach::default());
         assert!(read("b.txt").is_private && read(".env").is_private);
+        if cfg!(windows) {
+            return;
+        }
         let shell = |command: &str| {
             let (command, mode) = (command.into(), ShellMode::Quick);
             workspace.reach(&Command::RunShell { command, ask_first: false, network: false, mode })

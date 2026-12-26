@@ -2,6 +2,8 @@
 
 use serde_json::{Value, json};
 
+use crate::effects::SHELL_NAME;
+
 /// The nine tools as `[{ name, description, input_schema }]`. The input together with
 /// `"tool": name` is an [`os_core::ToolCall`].
 pub fn tool_schemas() -> Value {
@@ -57,7 +59,7 @@ pub fn tool_schemas() -> Value {
              the person, and has an empty home that is gone afterwards. It has no network unless \
              network is true.",
             json!({
-                "command": text("The command for sh"),
+                "command": text(&format!("The command for {SHELL_NAME}")),
                 "network": {
                     "type": "boolean",
                     "description": "Only when the command can't work without the network",

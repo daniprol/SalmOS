@@ -4,15 +4,18 @@
 use os_core::{Actor, ShellMode};
 
 use super::*;
+use crate::effects::test_shell::writes;
 
 /// Copies a file from outside of the workspace.
 const LOOK_OUTSIDE: &str = "cat ../secret > seen";
 
-/// A desk with a secret next to the workspace. `None` on a computer that can't confine anything.
+/// A desk with a secret next to the workspace. `None` on a computer that can't confine anything. On
+/// Linux that is a failure where our checks run.
 fn desk_with_secret(answers: Vec<Vec<ToolCall>>) -> Option<TestDesk> {
     let (mut desk, _) = desk(answers);
     if !desk.os.confines {
-        assert!(std::env::var_os("CI").is_none(), "this computer can't confine commands");
+        let must = cfg!(target_os = "linux") && std::env::var_os("CI").is_some();
+        assert!(!must, "this computer can't confine commands");
         eprintln!("SKIPPED: this computer can't confine commands");
         return None;
     }
@@ -102,7 +105,7 @@ fn the_question_says_when_a_command_can_use_the_network() {
 
 #[test]
 fn a_computer_that_can_not_confine_commands_says_so() {
-    let (mut desk, _) = desk(vec![vec![shell("touch a")], vec![]]);
+    let (mut desk, _) = desk(vec![vec![shell(&writes("x", "a"))], vec![]]);
     desk.os.confines = false;
     desk.ask("pad", "go");
     desk.wait();

@@ -28,9 +28,12 @@ fn the_agent_answers_about_the_output_in_the_terminal() {
     let brain = MockBrain::new(vec![vec![reply("Two files.\nBoth are empty.")]]);
     let seen = brain.seen();
     let mut desk = terminal(Some(brain));
-    desk.run("touch a b; ls; echo no >&2; false | ? what is here");
-    let entered = "~ $ touch a b; ls; echo no >&2; false | ? what is here";
-    assert_eq!(lines(&desk), [entered, "Two files.", "Both are empty."]);
+    let command = by_system(
+        "echo a; echo b; echo no >&2; exit 1 | ? what is here",
+        "echo a; echo b; [Console]::Error.WriteLine('no'); exit 1 | ? what is here",
+    );
+    desk.run(command);
+    assert_eq!(lines(&desk), [&format!("~ $ {command}"), "Two files.", "Both are empty."]);
     let requests = &seen.lock().unwrap().requests;
     assert_eq!(requests.len(), 1);
     assert_eq!((&*requests[0].prompt, &*requests[0].window_id), ("what is here", "terminal"));
