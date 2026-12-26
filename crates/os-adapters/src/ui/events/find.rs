@@ -43,6 +43,22 @@ pub fn terminal(node: &UiNode) -> Option<&str> {
     }
 }
 
+/// The first conversation in a window.
+pub fn chat_log(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::ChatLog { id, .. } => Some(id),
+        _ => node.children().into_iter().find_map(chat_log),
+    }
+}
+
+/// The line below the conversation of a window.
+pub fn conversation_line(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Input { id, keys: true, .. } => Some(id),
+        _ => node.children().into_iter().find_map(conversation_line),
+    }
+}
+
 /// The box of a widget, of a whole window for [`WINDOW_BODY`], or of the agent box for [`ANSWER`].
 pub fn placed<'l, 'd>(layout: &'l ScreenLayout<'d>, key: &WidgetKey) -> Option<&'l Placed<'d>> {
     layout.all().find(|placed| {
@@ -101,6 +117,7 @@ pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
         | Hit::Item { key, .. }
         | Hit::Input { key, .. }
         | Hit::Terminal { key, .. }
+        | Hit::ChatLog { key, .. }
         | Hit::Picture { key, .. } => Some(key),
         _ => None,
     }

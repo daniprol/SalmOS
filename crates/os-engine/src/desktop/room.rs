@@ -35,6 +35,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Steps { .. }
         | UiNode::Scroll { .. }
         | UiNode::Terminal { .. }
+        | UiNode::ChatLog { .. }
         | UiNode::BitmapBox { fit: PictureFit::Page, .. }
         | UiNode::SplitPane { .. } => true,
         UiNode::Input { rows, .. } => *rows > 1,

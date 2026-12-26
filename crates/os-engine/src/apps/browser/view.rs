@@ -207,6 +207,7 @@ impl Model {
                     style: TextStyle::Normal,
                     secret: false,
                     select_all: false,
+                    keys: false,
                 };
                 labeled(label, field)
             }

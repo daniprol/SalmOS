@@ -18,7 +18,8 @@ pub enum Interaction {
     Type(String),
     /// Enter was pressed in a single-line input or a terminal.
     Submit(String),
-    /// A key in a terminal: `up`, `down`, `clear` (Ctrl+L) or `stop` (Ctrl+C).
+    /// A key in a terminal: `up`, `down`, `clear` (Ctrl+L) or `stop` (Ctrl+C). In an input with
+    /// `keys`: `up`, `down` or `tab`.
     Key(&'static str),
     /// The keys that were pressed for a button with [`RECORD_KEYS`], such as `ctrl+shift+d`. Empty
     /// when the person wants none.
@@ -30,6 +31,10 @@ pub enum Interaction {
     Pick(usize),
     /// An entry of a list or table was double-clicked.
     Open(usize),
+    /// A name in a conversation was clicked.
+    Who(String),
+    /// An address in a conversation was clicked.
+    Link(String),
 }
 
 impl Interaction {
@@ -48,6 +53,8 @@ impl Interaction {
             Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),
             Interaction::Open(index) => json!({ "index": index, "open": true }),
+            Interaction::Who(name) => json!({ "who": name }),
+            Interaction::Link(address) => json!({ "link": address }),
         };
         let msg_type = match widget_id.split_once(':') {
             Some((name, arg)) => {

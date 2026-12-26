@@ -311,9 +311,11 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.clip = placed.clip;
             draw_scroll(grid, area.scroll.as_ref());
         }
-        (UiNode::List { items, selected_index, .. }, Parts::Rows(part)) => {
+        (UiNode::List { items, notes, selected_index, .. }, Parts::Rows(part)) => {
             grid.sides(rect);
-            draw_rows(grid, placed, part, *selected_index, |row, _| items.get(row));
+            draw_rows(grid, placed, part, *selected_index, |row, column| {
+                if column == 0 { items.get(row) } else { notes.get(row) }
+            });
         }
         (UiNode::Steps { items, selected_index, .. }, Parts::Rows(part)) => {
             grid.sides(rect);
@@ -336,6 +338,17 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::Terminal { .. }, Parts::Terminal(part)) => {
             for (row, row_y) in part.shown_rows() {
                 grid.text(part.x, row_y + part.line_h / 2, &part.text[row.range.clone()]);
+            }
+            draw_scroll(grid, part.scroll.as_ref());
+        }
+        (UiNode::ChatLog { lines, .. }, Parts::ChatLog(part)) => {
+            for row in part.shown_rows() {
+                let row_y = row.y + part.line_h / 2;
+                if let Some(line) = lines.get(row.line).filter(|_| !row.head.is_empty()) {
+                    grid.text(part.time_x, row_y, &line.time);
+                    grid.text(part.names_x, row_y, &line.who);
+                }
+                grid.text(part.words_x, row_y, &part.text[row.words.clone()]);
             }
             draw_scroll(grid, part.scroll.as_ref());
         }

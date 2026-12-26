@@ -177,7 +177,7 @@ impl<'a> Placer<'a, '_> {
                 let offset = self.scroll_start(inside.window, id, *follow);
                 self.place_scroll(node, children, rect, on_page, offset);
             }
-            UiNode::Terminal { .. } => self.place(node, rect, inside),
+            UiNode::Terminal { .. } | UiNode::ChatLog { .. } => self.place(node, rect, inside),
             // The page has margins of its own.
             UiNode::BitmapBox { fit: PictureFit::Page, id, .. } if !id.is_empty() => {
                 self.place(node, rect, on_page);

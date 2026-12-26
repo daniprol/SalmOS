@@ -56,6 +56,7 @@ impl UiNode {
             style: TextStyle::Normal,
             secret: false,
             select_all: false,
+            keys: false,
         }
     }
 
@@ -95,6 +96,7 @@ impl UiNode {
             | UiNode::List { id, .. }
             | UiNode::Table { id, .. }
             | UiNode::Steps { id, .. }
+            | UiNode::ChatLog { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
             UiNode::BitmapBox { id, .. } if !id.is_empty() => Some(id),
             _ => None,

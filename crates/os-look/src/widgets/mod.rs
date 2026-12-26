@@ -4,6 +4,7 @@ mod agent;
 mod bar;
 mod buttons;
 mod chart;
+mod chat;
 mod desk;
 mod diff;
 mod dock;

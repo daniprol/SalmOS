@@ -20,6 +20,7 @@ impl Controller {
         let shows_all = |placed: &&Placed| match &placed.parts {
             Parts::Scroll(area) => area.max == 0,
             Parts::Terminal(part) => part.scroll.is_none(),
+            Parts::ChatLog(part) => part.scroll.is_none(),
             _ => false,
         };
         for placed in scene.layout.all().filter(shows_all) {
@@ -126,7 +127,7 @@ impl Controller {
 
 /// Whether it stays at its end when its content grows.
 fn follows_end(placed: &Placed) -> bool {
-    matches!(placed.parts, Parts::Scroll(_) | Parts::Terminal(_))
+    matches!(placed.parts, Parts::Scroll(_) | Parts::Terminal(_) | Parts::ChatLog(_))
         || matches!(*placed.node, UiNode::Steps { follow: true, .. })
 }
 

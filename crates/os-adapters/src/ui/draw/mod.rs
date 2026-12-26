@@ -3,13 +3,14 @@
 //!
 //! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
 //! - [`words`]: texts and links.
-//! - [`controls`], [`inputs`], [`rows`], [`terminal`]: what a person uses.
+//! - [`controls`], [`inputs`], [`rows`], [`terminal`], [`chat_log`]: what a person uses.
 //! - [`bar`], [`agent_box`]: what only the OS shows.
 //! - [`shortcuts`]: the window switcher, and the keys of the shortcuts.
 //! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
 
 mod agent_box;
 mod bar;
+mod chat_log;
 mod containers;
 mod controls;
 mod diff;
@@ -295,14 +296,17 @@ impl Painter<'_> {
             (UiNode::Input { placeholder, plain, .. }, Parts::TextArea(area)) => {
                 self.input(placed, area, placeholder, *plain);
             }
-            (UiNode::List { items, icons, selected_index, .. }, Parts::Rows(part)) => {
-                self.list(placed, part, items, icons, *selected_index);
+            (UiNode::List { .. }, Parts::Rows(part)) => {
+                self.list(placed, part);
             }
             (UiNode::Table { .. }, Parts::Rows(part)) => self.table(placed, part),
             (UiNode::Steps { items, selected_index, .. }, Parts::Rows(part)) => {
                 self.steps(placed, part, items, *selected_index);
             }
             (UiNode::Terminal { .. }, Parts::Terminal(part)) => self.terminal(placed, part),
+            (UiNode::ChatLog { lines, .. }, Parts::ChatLog(part)) => {
+                self.chat_log(placed, part, lines);
+            }
             _ => {}
         }
     }

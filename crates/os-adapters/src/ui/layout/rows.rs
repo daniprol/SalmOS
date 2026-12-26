@@ -147,12 +147,25 @@ fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart 
     let UiNode::Table { headers, rows: cells, icons, .. } = node else {
         let has_icons = matches!(node, UiNode::List { icons, .. } if !icons.is_empty());
         let picture_w = if has_icons { PICTURE_W } else { 0 };
-        let columns = vec![(view.x + picture_w, view.w - picture_w)];
-        return RowsPart { view, header, columns, last_is_right: false, rows, scroll };
+        let notes_w = notes_width(node, theme).min(view.w / 2);
+        let mut columns = vec![(view.x + picture_w, view.w - picture_w - notes_w)];
+        if notes_w > 0 {
+            columns.push((view.right() - notes_w, notes_w));
+        }
+        return RowsPart { view, header, columns, last_is_right: notes_w > 0, rows, scroll };
     };
     let columns = columns(headers, cells, !icons.is_empty(), view, theme);
     let last_is_right = columns.len() > 1 && has_numbers(cells, columns.len() - 1);
     RowsPart { view, header, columns, last_is_right, rows, scroll }
+}
+
+/// The width of the notes at the right end of the rows of a list. 0 when there are none.
+fn notes_width(node: &UiNode, theme: &Theme) -> i32 {
+    let UiNode::List { notes, .. } = node else { return 0 };
+    match notes.iter().map(|note| text_width(theme.body, note)).max() {
+        None | Some(0) => 0,
+        Some(widest) => widest + CELL_MARGIN * 2,
+    }
 }
 
 /// True when every cell of a column that is not empty is a number, also with its unit: `4 KB`.
