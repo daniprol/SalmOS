@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser};
+use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::folders::Folders;
 
@@ -16,6 +16,7 @@ Examples:
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
   salmos --headless --run 'open notes' --run tree
+  salmos update                             Get the newest version
 
 Without quic:// sharing is not encrypted. Then use it only in a network that you trust, or through
 an SSH tunnel.
@@ -43,7 +44,11 @@ guest can use every app, but `permit` and `deny` don't work, and shell commands 
 /// SalmOS: a desktop where every window is live data, for people and AI agents.
 #[derive(Debug, Parser)]
 #[command(name = "salmos", version, after_help = EXAMPLES, next_line_help = true)]
+#[command(args_conflicts_with_subcommands = true, disable_help_subcommand = true)]
 pub struct Options {
+    #[command(subcommand)]
+    pub job: Option<Job>,
+
     /// Run without a window, with commands from stdin. The command `help` lists them
     #[arg(long)]
     pub headless: bool,
@@ -132,6 +137,18 @@ pub struct Options {
     pub themes: PathBuf,
 }
 
+/// What the program can do besides showing a desktop.
+#[derive(Debug, Clone, PartialEq, Subcommand)]
+pub enum Job {
+    /// Get the newest version of SalmOS, or the one that you name. Your files stay
+    #[command(visible_alias = "upgrade")]
+    Update {
+        /// Such as 0.2.0. It can also be an older one
+        #[arg(value_name = "VERSION", default_value = "latest")]
+        version: String,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum BrainChoice {
     Settings,
@@ -218,6 +235,18 @@ mod tests {
             let problem = problem(&flags).unwrap_or_default();
             assert!(problem.contains(reason), "{flags:?}: {problem}");
         }
+    }
+
+    #[test]
+    fn an_update_has_two_names_and_takes_no_other_flags() {
+        for (line, wanted) in
+            [("update", "latest"), ("upgrade", "latest"), ("update 0.2.0", "0.2.0")]
+        {
+            let words = ["salmos"].into_iter().chain(line.split(' '));
+            let version = wanted.to_string();
+            assert_eq!(Options::parse_from(words).job, Some(Job::Update { version }));
+        }
+        assert!(problem(&["--headless", "update"]).is_some());
     }
 
     #[test]

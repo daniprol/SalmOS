@@ -10,6 +10,7 @@
 //! - `viewer`: somebody else's desktop in a window, `--connect`.
 //! - `people`: who else is here, in the taskbar of both.
 //! - [`headless`]: the desktop as text, driven by commands.
+//! - [`update`]: `salmos update`.
 
 mod brains;
 mod folders;
@@ -23,6 +24,7 @@ mod options;
 mod people;
 mod sharing;
 mod start;
+mod update;
 #[cfg(feature = "gui")]
 mod viewer;
 
@@ -35,7 +37,7 @@ use os_core::OsError;
 #[cfg(feature = "gui")]
 use os_core::{Language, language};
 
-use options::Options;
+use options::{Job, Options};
 
 fn main() -> ExitCode {
     if let Some(page) = picture_page() {
@@ -50,7 +52,11 @@ fn main() -> ExitCode {
         return done.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
     }
     let options = Options::from_command_line();
-    let result = if options.headless { headless::run(&options) } else { open_window(&options) };
+    let result = match &options.job {
+        Some(Job::Update { version }) => update::run(version),
+        None if options.headless => headless::run(&options),
+        None => open_window(&options),
+    };
     result.unwrap_or_else(|error| {
         eprintln!("salmos: {error}");
         ExitCode::FAILURE
