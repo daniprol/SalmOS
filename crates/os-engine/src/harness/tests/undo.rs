@@ -119,6 +119,22 @@ fn what_the_other_agent_did_in_between_stays() {
 }
 
 #[test]
+fn an_agent_that_works_goes_on_when_the_latest_change_of_another_one_is_taken_back() {
+    let first = vec![vec![shell("true")], vec![write("a.txt", "1")], vec![reply("Done.")]];
+    let second = vec![vec![write("b.txt", "2")], vec![reply("Done.")]];
+    let (mut desk, _) = busy_desk(vec![("first", first), ("second", second)]);
+    desk.ask("pad", "first");
+    desk.wait();
+    desk.done("one", "second");
+    let (first, second) = (desk.run_for("first").id, desk.run_for("second").id);
+    desk.undo_run(&second);
+    assert_eq!(desk.read("b.txt"), None);
+
+    desk.answer_run(&first, "os.permit", json!({}));
+    assert_eq!((desk.read("a.txt").as_deref(), desk.read("b.txt")), (Some("1"), None));
+}
+
+#[test]
 fn the_changes_of_a_run_can_be_read_after_it_was_taken_back() {
     let mut desk = interleaved();
     let run = desk.run_for("first");
