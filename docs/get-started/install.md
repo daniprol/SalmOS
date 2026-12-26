@@ -24,8 +24,10 @@ your computer has now.
 
 Then open SalmOS from your menu, or type `salmos` in a terminal.
 
-The script installs it only for you and needs no admin rights. It checks the download against its published
-checksum, and it is short enough to read before you run it:
+The script installs it only for you and needs no admin rights. It shows each step, and asks before
+it does more, such as adding a missing library on Linux or an icon to your desktop on Windows.
+<kbd>Enter</kbd> means yes. It checks the download against its published checksum, and it is short enough to
+read before you run it:
 [install.sh](https://github.com/daniprol/salmos/blob/main/install.sh),
 [install.ps1](https://github.com/daniprol/salmos/blob/main/install.ps1).
 
@@ -44,8 +46,49 @@ All but the program can be somewhere else: see the [command line](../reference/c
 
 ## Update it
 
-Run the same command again. Your files and open windows stay. A new build comes out now and then, not after
-every change of the code. For the newest state, [build it yourself](#build-it-yourself).
+```bash
+salmos update
+```
+
+This gets the newest version. For another one, name it: `salmos update 0.2.0`. The
+[list of versions](https://github.com/daniprol/salmos/releases) says which there are. Your files and open
+windows stay. `salmos upgrade` does the same.
+
+The first public build, from 26 December 2026, doesn't know this command yet. Run the install command again
+instead.
+
+An older version can't read the open windows and the history of a newer one if their file has changed in
+between. It says so and leaves the file alone. To go back all the same, move `salmos.db` away.
+
+On Windows, close SalmOS before you update it.
+
+## Options of the installer
+
+=== "Linux"
+
+    Write them after ` -s -- `:
+
+    ```bash
+    curl -fsSL https://raw.githubusercontent.com/daniprol/salmos/main/install.sh | sh -s -- --no-questions
+    ```
+
+    | Option | |
+    | :-- | :-- |
+    | `--version 0.2.0` | Install this version, and not the newest one |
+    | `--no-questions` | Ask nothing, and do nothing that would need a yes. A script without a terminal gets this by itself |
+    | `--uninstall` | Remove SalmOS |
+
+=== "Windows"
+
+    ```powershell
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1))) -NoQuestions
+    ```
+
+    | Option | |
+    | :-- | :-- |
+    | `-Version 0.2.0` | Install this version, and not the newest one |
+    | `-NoQuestions` | Ask nothing, and do nothing that would need a yes. A script without a terminal gets this by itself |
+    | `-Uninstall` | Remove SalmOS |
 
 ## Remove it
 

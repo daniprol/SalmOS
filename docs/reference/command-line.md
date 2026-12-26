@@ -3,6 +3,11 @@
 `cargo run --` starts the program from the repository, and `salmos` is the same program once it is
 installed. `salmos --help` prints this list, with the folders that your program uses.
 
+## Update
+
+`salmos update` gets the newest version, and `salmos update 0.2.0` the one that you name. Only
+[an installed SalmOS](../get-started/install.md#update-it) can do it. `salmos upgrade` is the same.
+
 ## The desktop
 
 | Flag | Default | |
