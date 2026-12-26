@@ -35,8 +35,6 @@ pub fn write(path: &Path, content: &str) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::{PermissionsExt, symlink};
-
     use super::*;
 
     #[test]
@@ -50,8 +48,11 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "years of work");
     }
 
+    #[cfg(unix)]
     #[test]
     fn permissions_and_links_stay() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
         let folder = tempfile::tempdir().unwrap();
         let (path, link) = (folder.path().join("run.sh"), folder.path().join("link"));
         fs::write(&path, "old").unwrap();

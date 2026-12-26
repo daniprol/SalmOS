@@ -6,11 +6,16 @@
 //! app does next because of a result gets no person's rights.
 
 mod copies;
+#[cfg(test)]
+pub(crate) mod links;
 mod picture;
 mod programs;
 mod reach;
 mod safe_write;
 mod shell;
+#[cfg(test)]
+pub(crate) mod test_shell;
+mod text_file;
 mod web;
 mod workspace;
 
@@ -34,6 +39,7 @@ pub(crate) use copies::paths as changed_paths;
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
+pub use shell::NAME as SHELL_NAME;
 pub use workspace::Workspace;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it

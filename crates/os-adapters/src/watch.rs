@@ -104,6 +104,7 @@ mod tests {
     #[test]
     fn a_new_file_is_noticed_and_links_are_not_followed() {
         let (folder, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        #[cfg(unix)]
         std::os::unix::fs::symlink(elsewhere.path(), folder.path().join("link")).unwrap();
         let (sender, told) = channel();
         let path = folder.path().to_path_buf();

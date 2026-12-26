@@ -1,0 +1,2 @@
+# Git for Windows would otherwise change the ends of the lines, also in the Lua code that is part of the program.
+* text=auto eol=lf

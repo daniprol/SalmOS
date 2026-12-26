@@ -2,6 +2,7 @@
 //! would tell a screen reader about a page becomes an [`os_core::Page`].
 //!
 //! - [`launch`]: finds and starts Chromium.
+//! - `bridge`: how it gets its pipes on Windows.
 //! - [`pipe`]: talks to it with the Chrome DevTools Protocol.
 //! - [`tab`]: carries out one action.
 //! - [`settle`]: waits until the page has loaded and is still.
@@ -12,6 +13,8 @@
 //! Every window has a Chromium of its own, with an empty profile that is deleted at the end. So
 //! windows share no logins, and a page that crashes takes nothing else with it.
 
+#[cfg(windows)]
+mod bridge;
 mod forms;
 mod launch;
 mod pipe;
@@ -30,6 +33,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use os_core::{Browsed, Browser, OsError, PageAction};
 
+#[cfg(windows)]
+pub use bridge::{BRIDGE, run as run_bridge};
 use tab::Tab;
 
 /// The tab of one window. It is empty until the first page and after a crash.

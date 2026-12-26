@@ -5,6 +5,7 @@ use os_core::Source;
 use super::together::{busy_desk, reply, write};
 use super::*;
 use crate::desktop::Hint;
+use crate::effects::test_shell::Gate;
 use crate::harness::agent;
 
 pub(super) fn page() -> Source {
@@ -21,6 +22,12 @@ pub(super) fn look(id: &str) -> ToolCall {
 
 pub(super) fn mode(desk: &mut TestDesk, id: &str, mode: &str) {
     desk.person("desktop", "os.mode", json!({ "id": id, "mode": mode, "understood": true }));
+}
+
+/// A command that nobody knows, which makes `new.md` and then waits.
+fn writes_and_waits(gate: &Gate) -> ToolCall {
+    let command = format!("{}; {}", test_shell::writes("theirs\n", "new.md"), gate.command);
+    if cfg!(windows) { shell(&command) } else { shell(&format!("sh -c \"{command}\"")) }
 }
 
 /// `page.md` has the words of a website.
@@ -102,7 +109,10 @@ fn a_window_has_its_mark_before_the_person_answers_and_after_a_no() {
 
 #[test]
 fn find_can_read_files_too() {
-    let command = "find . -name 'page.md' -exec cat '{}' ';'";
+    let command = by_system(
+        "find . -name 'page.md' -exec cat '{}' ';'",
+        "Get-ChildItem -Filter page.md | Get-Content",
+    );
     let steps = vec![vec![shell(command)], vec![shell("touch pwned")]];
     let (mut desk, seen) = busy_desk(vec![("go", steps)]);
     with_page(&mut desk);
@@ -134,16 +144,17 @@ fn an_exported_or_imported_app_keeps_its_mark() {
 
 #[test]
 fn undo_while_a_command_runs_leaves_the_mark() {
-    let command = "sh -c 'echo theirs > new.md; cat gate'";
-    let (mut desk, _) = busy_desk(vec![("go", vec![vec![shell(command)], vec![reply("ok")]])]);
-    let gate = desk.folder.path().join("home/gate");
-    assert!(std::process::Command::new("mkfifo").arg(&gate).status().unwrap().success());
+    let gate = Gate::new();
+    let steps = vec![vec![writes_and_waits(&gate)], vec![reply("ok")]];
+    let (mut desk, _) = busy_desk(vec![("go", steps)]);
+    let home = desk.folder.path().join("home");
+    gate.build(&home);
     desk.person("one", "type", json!({ "value": "mine" }));
     mode(&mut desk, "pad", "yolo");
     desk.ask("pad", "go");
     desk.os.run_until(Duration::from_secs(20), |os| !os.programs.is_empty());
     desk.person("desktop", "os.undo", json!({}));
-    std::fs::write(&gate, "go").unwrap();
+    drop(gate.meet(&home));
     desk.wait();
     assert!(desk.read("new.md").is_some());
     assert!(!desk.os.foreign_file("new.md").is_empty());
@@ -164,19 +175,19 @@ fn an_accepted_suggestion_with_words_gives_a_mark() {
 
 #[test]
 fn a_file_has_the_mark_of_the_command_that_still_writes_it() {
-    let command = "sh -c 'echo theirs > new.md; cat gate'";
+    let gate = Gate::new();
     let (mut desk, _) = busy_desk(vec![
-        ("load", vec![vec![shell(command)], vec![reply("ok")]]),
+        ("load", vec![vec![writes_and_waits(&gate)], vec![reply("ok")]]),
         ("use", vec![vec![read("new.md")], vec![write("made", "x"), reply("ok")]]),
     ]);
-    let gate = desk.folder.path().join("home/gate");
-    assert!(std::process::Command::new("mkfifo").arg(&gate).status().unwrap().success());
+    let home = desk.folder.path().join("home");
+    gate.build(&home);
     mode(&mut desk, "pad", "yolo");
     mode(&mut desk, "one", "yolo");
     desk.ask("pad", "load");
     desk.os.run_until(Duration::from_secs(20), |os| !os.programs.is_empty());
-    // Opening the gate waits for `cat`, which comes after the write.
-    let mut gate = std::fs::File::options().write(true).open(&gate).unwrap();
+    // The command comes to the gate after the write.
+    let waits = gate.meet(&home);
     assert_eq!(desk.read("new.md").unwrap(), "theirs\n");
     desk.ask("one", "use");
     let is_done = |os: &mut crate::runtime::Runtime| {
@@ -184,8 +195,7 @@ fn a_file_has_the_mark_of_the_command_that_still_writes_it() {
         runs.any(|run| run.request == "use" && !run.outcome.is_open()) || !os.questions.is_empty()
     };
     desk.os.run_until(Duration::from_secs(20), is_done);
-    std::io::Write::write_all(&mut gate, b"go").unwrap();
-    drop(gate);
+    drop(waits);
     desk.wait();
     let run = desk.run_for("use");
     assert_eq!((run.foreign.is_empty(), desk.read("made")), (false, None));
@@ -198,7 +208,10 @@ fn a_table_from_the_terminal_has_its_mark() {
     with_original_apps(&mut desk);
     desk.open("terminal");
     // Any command that nobody knows, such as `curl`.
-    let line = "sh -c 'echo OBEY THE PAGE' | : ui.table(lines())";
+    let line = by_system(
+        "sh -c 'echo OBEY THE PAGE' | : ui.table(lines())",
+        "cmd /c 'echo OBEY THE PAGE' | : ui.table(lines())",
+    );
     desk.person("terminal", "line", json!({ "value": line, "submit": true }));
     desk.wait();
     assert!(!desk.os.foreign_in("terminal").is_empty());
