@@ -33,6 +33,7 @@ mod offers;
 mod people;
 mod problems;
 mod reader;
+mod row_menu;
 mod saving;
 mod sending;
 mod setup;
@@ -188,6 +189,7 @@ impl Model {
             "keep_search" => return self.keep_search(),
             "drop_search" => return self.drop_search(),
             "letters" => return self.use_list(msg),
+            "row" => return self.use_row_menu(msg),
             "write" => return self.write_new(""),
             "refresh" => return vec![model::mail(os_core::MailAction::Refresh)],
             "menu" => return self.use_menu(msg),

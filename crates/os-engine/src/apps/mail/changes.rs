@@ -65,11 +65,11 @@ impl Model {
         parts
     }
 
-    fn is_starred(&self) -> bool {
+    pub fn is_starred(&self) -> bool {
         self.targets().iter().any(|thread| self.row(*thread).is_some_and(|row| row.starred))
     }
 
-    fn is_unread(&self) -> bool {
+    pub fn is_unread(&self) -> bool {
         self.targets().iter().any(|thread| self.row(*thread).is_some_and(|row| row.unread))
     }
 
@@ -134,22 +134,26 @@ impl Model {
             More::Read => self.change(MailChange::Read(true)),
             More::Spam => self.change(MailChange::Spam),
             More::Inbox => self.change(MailChange::Inbox),
-            More::Delete => {
-                let threads = self.targets();
-                let text = count(
-                    threads.len(),
-                    tr("Delete this conversation for ever? Nobody can bring it back."),
-                    tr("Delete {count} conversations for ever? Nobody can bring them back."),
-                );
-                self.notice = Some(Notice::of(text).with(Offer::Delete(threads)));
-                Vec::new()
-            }
+            More::Delete => self.ask_to_delete(),
             More::Unsubscribe => self.unsubscribe(),
             More::CopyText => self.copy_letter(),
             More::Ask => {
                 vec![send("os.ask", json!({ "prompt": tr("Summarize this conversation") }))]
             }
         }
+    }
+
+    pub fn ask_to_delete(&mut self) -> Vec<Command> {
+        let threads = self.targets();
+        if !threads.is_empty() {
+            let text = count(
+                threads.len(),
+                tr("Delete this conversation for ever? Nobody can bring it back."),
+                tr("Delete {count} conversations for ever? Nobody can bring them back."),
+            );
+            self.notice = Some(Notice::of(text).with(Offer::Delete(threads)));
+        }
+        Vec::new()
     }
 
     pub fn snooze(&mut self, later: Later) -> Vec<Command> {

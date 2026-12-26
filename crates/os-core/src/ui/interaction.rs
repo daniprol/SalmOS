@@ -32,7 +32,8 @@ pub enum Interaction {
     /// An entry of a list or table was double-clicked. In a feed also Enter.
     Open(usize),
     /// Other rows of a list or table with `selected` are chosen now. `index` is the one that was
-    /// clicked, and `None` after a click beside the rows.
+    /// clicked, and `None` after a click beside the rows. In a feed: a right click on a row that is not
+    /// marked, for its menu.
     Choose {
         index: Option<usize>,
         selected: Vec<usize>,

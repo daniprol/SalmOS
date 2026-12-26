@@ -23,20 +23,24 @@ impl Model {
             };
             return spaced(8, vec![text(empty, os_core::TextStyle::Dim)]);
         }
-        let place = match self.query.place {
-            MailPlace::Folder(folder) => folder.to_string(),
-            place => format!("{place:?}").to_lowercase(),
-        };
-        let account = self.query.account.as_deref().unwrap_or_default();
         let at = self.list.rows.iter().position(|row| Some(row.thread) == self.chosen);
         UiNode::Feed {
-            // Each place remembers how far it is scrolled.
-            id: format!("letters:{place}{}{account}", if account.is_empty() { "" } else { "." }),
+            id: self.list_id(),
             rows: self.list.rows.iter().map(|row| self.view_row(row)).collect(),
             first: self.list.first,
             total: self.list.total,
             selected_index: at.map(|at| at + self.list.first),
         }
+    }
+
+    /// Each place remembers how far it is scrolled.
+    pub fn list_id(&self) -> String {
+        let place = match self.query.place {
+            MailPlace::Folder(folder) => folder.to_string(),
+            place => format!("{place:?}").to_lowercase(),
+        };
+        let account = self.query.account.as_deref().unwrap_or_default();
+        format!("letters:{place}{}{account}", if account.is_empty() { "" } else { "." })
     }
 
     fn view_row(&self, row: &MailRow) -> FeedRow {
@@ -118,6 +122,11 @@ impl Model {
                 self.marked.insert(thread);
             }
             return Vec::new();
+        }
+        // A right click
+        if msg.payload["selected"].is_array() {
+            self.marked.clear();
+            return self.choose(thread);
         }
         if msg.payload["accept"] == true {
             return hint.map_or(Vec::new(), |hint| self.accept(thread, hint));

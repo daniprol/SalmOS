@@ -4,6 +4,7 @@
 use os_core::{Interaction, Message, UiNode};
 use serde_json::json;
 
+use super::feed::{is_in_feed, place_of_chosen};
 use super::mouse::bring_to_front;
 use super::{Controller, Key, Mods, Scene, find, os_message};
 use crate::ui::context_menu::{About, ContextMenu, Does, entries, is_text, menu_of};
@@ -51,6 +52,10 @@ impl Controller {
                 menu_of(scene.desktop, &key.window, &key.widget)?;
                 self.view.focus = Some(key.clone());
                 self.choose_row_for_menu(key, *index, scene)
+            }
+            Hit::FeedRow { key, index, .. } => {
+                self.view.focus = Some(key.clone());
+                self.choose_in_feed_for_menu(key, *index, scene)
             }
             Hit::BesideRows(key) => {
                 self.view.focus = Some(key.clone());
@@ -121,6 +126,9 @@ impl Controller {
                 Some(About::Widget(key.clone()))
             }
             Hit::BesideRows(key) => Some(About::Place(key.clone())),
+            Hit::FeedRow { key, index, .. } if !is_in_feed(key, *index, scene) => {
+                Some(About::Place(key.clone()))
+            }
             hit => {
                 let key = find::key_of(hit).filter(|key| key.window != DESKTOP)?;
                 Some(about_widget(key, scene))
@@ -293,6 +301,10 @@ fn place_of(about: &About, scene: Scene) -> Option<(i32, i32)> {
             let row = part.rows.iter().find(|(index, _)| Some(*index) == row);
             let row = row.map(|(_, row)| (row.x + INSIDE, row.bottom()));
             row.filter(|(_, y)| *y <= part.view.bottom())
+        }
+        Parts::Feed(part) => {
+            let row = place_of_chosen(key, part, scene)?;
+            Some((row.x + INSIDE, row.bottom()))
         }
         Parts::TextArea(area) => area.caret.map(|caret| (caret.x, caret.bottom())),
         Parts::Terminal(part) => part.caret.map(|caret| (caret.x, caret.bottom())),

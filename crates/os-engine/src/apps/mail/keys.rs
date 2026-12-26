@@ -99,6 +99,11 @@ impl Model {
             None => 0,
         };
         let Some(thread) = rows.get(next).map(|row| row.thread) else { return Vec::new() };
+        self.choose(thread)
+    }
+
+    /// Chooses a row. Beside an open letter it opens too, so that the buttons are about what shows.
+    pub fn choose(&mut self, thread: i64) -> Vec<Command> {
         self.chosen = Some(thread);
         if self.open.is_some() && !self.has_drafts() {
             return self.open_thread(thread, false);
