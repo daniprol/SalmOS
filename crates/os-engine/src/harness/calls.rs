@@ -18,10 +18,12 @@ impl Runtime {
     /// Runs one tool call. It is in the journal before it runs, so that a crash can't hide it.
     pub(super) fn run_next_call(&mut self, id: &str) {
         let Some((window_id, step)) = self.next_step(id) else { return };
-        if let Err(error) = self.store.put_step(&step) {
+        let kept = self.without_words(&step.call);
+        if let Err(error) = self.store.put_step(&JournalStep { call: kept.clone(), ..step.clone() })
+        {
             return self.end_task(id, Some(error.to_string()));
         }
-        self.show_call(id, &step.call);
+        self.show_call(id, &kept);
         let is_current = self.check_seen(id, &step.call);
         match is_current.and_then(|()| self.run_tool(id, &window_id, &step.call)) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
@@ -83,7 +85,8 @@ impl Runtime {
         if result.output != SKIPPED {
             self.show_result(&id, &call, &result);
         }
-        let stored = self.store.put_step(&JournalStep { result: Some(result), ..step });
+        let kept = self.without_words(&call);
+        let stored = self.store.put_step(&JournalStep { call: kept, result: Some(result), ..step });
         if !is_open {
             return;
         }
@@ -104,6 +107,18 @@ impl Runtime {
             }
             _ => {}
         }
+    }
+
+    /// A call as the journal and the history keep it: without what the agent writes in an app such as
+    /// Mail.
+    fn without_words(&self, call: &ToolCall) -> ToolCall {
+        let mut kept = call.clone();
+        if self.reads_private_app(call)
+            && let ToolCall::SendMessage { payload, .. } = &mut kept
+        {
+            *payload = json!({});
+        }
+        kept
     }
 
     fn reads_private_app(&self, call: &ToolCall) -> bool {

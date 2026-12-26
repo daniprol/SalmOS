@@ -1,31 +1,31 @@
 //! Connecting an account: the address first, then the password, and the servers only when nobody knows
 //! them.
 
-use os_core::mail::{MailAccount, MailSecurity, MailServer, MailSignIn, mail_key};
-use os_core::{ButtonKind, Command, MailAction, Message, TextStyle, UiNode, tr, tr_with};
+use os_core::mail::{MailAccount, MailSecurity, MailSignIn, mail_key};
+use os_core::{Command, MailAction, Message, tr};
 use serde_json::json;
 
 use super::changes::browse;
 use super::model::{Model, Page, mail};
-use crate::apps::widgets::{button, column, dim, input, row, scroll, section, send, spaced, text};
+use crate::apps::widgets::send;
 
-const SECURITIES: [MailSecurity; 3] =
+pub const SECURITIES: [MailSecurity; 3] =
     [MailSecurity::Tls, MailSecurity::StartTls, MailSecurity::None];
 /// Where people make an id for a program of their own at Microsoft.
-const MICROSOFT_PAGE: &str = "https://entra.microsoft.com";
+pub const MICROSOFT_PAGE: &str = "https://entra.microsoft.com";
 
 /// What the person fills in.
 #[derive(Default)]
 pub struct Form {
     /// The account is there already and gets another password or other servers.
-    is_old: bool,
-    account: MailAccount,
-    ports: [String; 2],
-    provider: String,
-    key_page: String,
+    pub is_old: bool,
+    pub account: MailAccount,
+    pub ports: [String; 2],
+    pub provider: String,
+    pub key_page: String,
     /// The servers of this address were found, or guessed.
-    is_found: bool,
-    shows_servers: bool,
+    pub is_found: bool,
+    pub shows_servers: bool,
     /// What the engine does now, in words.
     pub busy: String,
     pub problem: String,
@@ -71,127 +71,7 @@ impl Model {
         self.leave_for(Page::Setup(Box::new(Form { account, ..Form::default() })))
     }
 
-    pub fn view_setup(&self, form: &Form) -> UiNode {
-        let title = match form.is_old {
-            true => tr_with("Sign in to {address}", &[("address", &form.account.address)]),
-            false => tr("Connect your mail").into(),
-        };
-        let mut parts = vec![text(title, TextStyle::Heading)];
-        if !form.is_old {
-            parts.push(dim(tr(
-                "Your letters stay where they are. SalmOS keeps a copy on this computer, so that reading \
-                 and searching are fast and work without a network.",
-            )));
-            parts.push(section(
-                tr("Your name"),
-                vec![input(
-                    "account_name",
-                    &form.account.name,
-                    tr("As others see it, such as Ana Lopez"),
-                )],
-            ));
-            parts.push(section(
-                tr("Your address"),
-                vec![input("address", &form.account.address, "ana@example.org")],
-            ));
-        }
-        if form.is_found {
-            parts.extend(self.view_sign_in(form));
-            if form.shows_servers {
-                parts.push(view_servers(form));
-            }
-        }
-        let is_busy = !form.busy.is_empty();
-        let mut buttons = vec![UiNode::Button {
-            id: "connect".into(),
-            label: if form.is_found { tr("Connect") } else { tr("Next") }.into(),
-            kind: ButtonKind::Primary,
-            disabled: is_busy,
-            icon: None,
-            tip: String::new(),
-            active: false,
-        }];
-        if !self.accounts.is_empty() {
-            buttons.push(button("cancel", tr("Cancel"), true));
-        }
-        if form.is_found && !form.shows_servers {
-            buttons.push(UiNode::button("servers", tr("Change the servers"), ButtonKind::Plain));
-        }
-        // These stay on the screen while the rest scrolls.
-        let mut below = Vec::new();
-        if !form.problem.is_empty() {
-            below.push(text(form.problem.clone(), TextStyle::Error));
-        }
-        if is_busy {
-            below.push(dim(form.busy.clone()));
-        }
-        below.push(row(buttons));
-        spaced(8, vec![scroll("setup", vec![spaced(16, parts)]), column(below)])
-    }
-
-    fn view_sign_in(&self, form: &Form) -> Vec<UiNode> {
-        if form.account.sign_in == MailSignIn::Microsoft {
-            return vec![section(
-                "Microsoft",
-                vec![
-                    dim(tr(
-                        "Microsoft lets no program in with a password. You sign in on its page, in your own \
-                     web browser.",
-                    )),
-                    dim(tr_with(
-                        "SalmOS is not registered there, so it needs an id of your own, which is free. Make it at \
-                     {page}: App registrations, New registration, accounts in any directory and personal \
-                     accounts, platform Mobile and desktop, address http://localhost.",
-                        &[("page", &MICROSOFT_PAGE)],
-                    )),
-                    row(vec![button("page", tr("Open the page"), true)]),
-                    input("client", &form.account.client, tr("The application (client) ID")),
-                ],
-            )];
-        }
-        let mut parts = Vec::new();
-        if !form.key_page.is_empty() {
-            let name = match form.provider.as_str() {
-                "" => &form.account.incoming.host,
-                name => name,
-            };
-            parts.push(dim(tr_with(
-                "{name} wants a password that is only for SalmOS, and not your usual one. You make it at \
-                 {page} and can take it back there at any time.",
-                &[("name", &name), ("page", &form.key_page)],
-            )));
-            parts.push(row(vec![button("page", tr("Open the page"), true)]));
-        }
-        let is_kept = self.has_password(form);
-        let example = match is_kept {
-            true => tr("Type another password to replace it, and press Enter"),
-            false => tr("Type your password and press Enter"),
-        };
-        let key = mail_key(&form.account.id);
-        let mut field = input(&format!("os.secret:{key}"), "", example);
-        if let UiNode::Input { secret, .. } = &mut field {
-            *secret = true;
-        }
-        parts.push(field);
-        let place = match self.keys_go_to.as_str() {
-            "" => tr("a safe place"),
-            place => place,
-        };
-        parts.push(dim(match is_kept {
-            true => tr_with("Your password is saved in {place}", &[("place", &place)]),
-            false => tr_with(
-                "It is kept in {place}. No app and no agent can read it.",
-                &[("place", &place)],
-            ),
-        }));
-        let title = match form.provider.as_str() {
-            "" => tr("Password").to_string(),
-            name => tr_with("Password for {name}", &[("name", &name)]),
-        };
-        vec![section(&title, parts)]
-    }
-
-    fn has_password(&self, form: &Form) -> bool {
+    pub fn has_password(&self, form: &Form) -> bool {
         self.secrets.contains(&mail_key(&form.account.id))
     }
 
@@ -293,60 +173,5 @@ impl Model {
             true => vec![send("os.secret", json!({ "name": key, "value": "" }))],
             false => Vec::new(),
         }
-    }
-}
-
-fn view_servers(form: &Form) -> UiNode {
-    let server = |name: &str, title: &str, server: &MailServer, port: &str, example: &str| {
-        section(
-            title,
-            vec![row(vec![
-                input(&format!("{name}_host"), &server.host, example),
-                input(&format!("{name}_port"), port, tr("Port")),
-                UiNode::Select {
-                    id: format!("{name}_security"),
-                    options: SECURITIES.map(|it| security_in_words(it).to_string()).to_vec(),
-                    selected_index: SECURITIES
-                        .iter()
-                        .position(|it| *it == server.security)
-                        .unwrap_or(0),
-                },
-            ])],
-        )
-    };
-    let [incoming, outgoing] = &form.ports;
-    let mut parts = vec![
-        server(
-            "incoming",
-            tr("Server for getting mail (IMAP)"),
-            &form.account.incoming,
-            incoming,
-            "imap.example.org",
-        ),
-        server(
-            "outgoing",
-            tr("Server for sending mail (SMTP)"),
-            &form.account.outgoing,
-            outgoing,
-            "smtp.example.org",
-        ),
-        section(
-            tr("Name for signing in"),
-            vec![input("login", &form.account.login, tr("Usually your address"))],
-        ),
-    ];
-    if form.account.incoming.security == MailSecurity::None
-        || form.account.outgoing.security == MailSecurity::None
-    {
-        parts.push(dim(tr("Without encryption it works only with a server on this computer.")));
-    }
-    spaced(12, parts)
-}
-
-fn security_in_words(security: MailSecurity) -> &'static str {
-    match security {
-        MailSecurity::Tls => tr("Encrypted (TLS)"),
-        MailSecurity::StartTls => tr("Encrypted (STARTTLS)"),
-        MailSecurity::None => tr("Not encrypted"),
     }
 }

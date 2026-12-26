@@ -7,10 +7,10 @@
 //!
 //! - `model`, `times`: what the window knows.
 //! - `answers`: what comes from the engine.
-//! - `folders`, `list`, `changes`, `keys`: finding conversations, and putting them in order.
+//! - `folders`, `list`, `changes`, `offers`, `keys`: finding conversations, and putting them in order.
 //! - `reader`, `letter`, `invite`, `links`: reading.
 //! - `writing`, `sending`, `people`, `editor`: writing.
-//! - `setup`, `accounts`: connecting accounts.
+//! - `setup`, `setup_page`, `accounts`: connecting accounts.
 //! - `agent`: what the agent sees and can do.
 
 mod accounts;
@@ -25,10 +25,12 @@ mod letter;
 mod links;
 mod list;
 mod model;
+mod offers;
 mod people;
 mod reader;
 mod sending;
 mod setup;
+mod setup_page;
 mod times;
 mod view;
 mod writing;

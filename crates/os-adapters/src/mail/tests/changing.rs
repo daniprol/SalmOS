@@ -99,8 +99,11 @@ fn spam_and_trash_are_apart_and_deleting_is_for_ever() {
     let folder = tempfile::tempdir().unwrap();
     let desk = desk(folder.path(), a_letter);
     let thread = desk.thread(MailPlace::Inbox, "Lunch");
-    let text =
-        desk.problem(MailAction::Change { threads: vec![thread], change: MailChange::Delete, names: vec![] });
+    let text = desk.problem(MailAction::Change {
+        threads: vec![thread],
+        change: MailChange::Delete,
+        names: vec![],
+    });
     assert!(text.contains("trash"), "{text}");
     desk.change(thread, MailChange::Spam);
     desk.imap.until(|state| state.folder("Junk").subjects() == ["Lunch"]);

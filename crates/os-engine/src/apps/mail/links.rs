@@ -60,11 +60,10 @@ impl Model {
 fn other_site(text: &str, url: &str) -> Option<(String, String)> {
     let text = text.trim().to_lowercase();
     // Words with a dot at the end are no address, and neither is a whole sentence.
-    let is_address =
-        !text.contains(char::is_whitespace) && text.contains('.') && !text.contains('@');
+    let is_address = !text.contains(|it: char| it.is_whitespace() || it == '@');
     let said = Some(site_of(&text)).filter(|said| {
         let end = said.rsplit('.').next().unwrap_or_default();
-        is_address && end.len() >= 2 && end.chars().all(char::is_alphabetic)
+        is_address && said.contains('.') && end.len() >= 2 && end.chars().all(char::is_alphabetic)
     })?;
     let real = site_of(&url.to_lowercase()).to_string();
     let is_part = |one: &str, whole: &str| one == whole || one.ends_with(&format!(".{whole}"));

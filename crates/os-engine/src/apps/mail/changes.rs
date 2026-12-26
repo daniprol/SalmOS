@@ -7,7 +7,6 @@ use serde_json::json;
 use super::model::{Model, Notice, Offer, TimeFor, mail};
 use super::times::Later;
 use crate::apps::BROWSER_ID;
-use crate::apps::file_kinds::opens_path;
 use crate::apps::widgets::send;
 
 /// What the menu `…` for conversations can do.
@@ -226,29 +225,6 @@ impl Model {
         });
     }
 
-    /// The button of the line at the bottom.
-    pub fn take_offer(&mut self) -> Vec<Command> {
-        let Some(offer) = self.notice.take().and_then(|notice| notice.offer) else {
-            return Vec::new();
-        };
-        match offer {
-            Offer::Undo(change) => vec![mail(MailAction::Undo { change })],
-            Offer::Unsend(draft) => vec![mail(MailAction::Unsend { draft })],
-            Offer::Go(url) => vec![browse(&url)],
-            Offer::ShowFile(path) => vec![send("os.open", opens_path(&path, false))],
-            Offer::OldDraft(draft) => self.bring_back(*draft),
-            Offer::Drop(drafts) => {
-                self.marked.clear();
-                self.chosen = None;
-                drafts.into_iter().map(|draft| mail(MailAction::DropDraft { draft })).collect()
-            }
-            Offer::Delete(threads) => {
-                self.marked = threads.into_iter().collect();
-                self.change(MailChange::Delete)
-            }
-        }
-    }
-
     /// The person typed when something should happen.
     pub fn type_time(&mut self, msg: &Message) -> Vec<Command> {
         if let Some(value) = msg.text("value") {
@@ -266,24 +242,6 @@ impl Model {
                 self.send(at_ms)
             }
             None => Vec::new(),
-        }
-    }
-}
-
-impl Offer {
-    /// Whether it only brings back what was there before, so that a key can do it.
-    pub fn goes_back(&self) -> bool {
-        matches!(self, Offer::Undo(_) | Offer::Unsend(_) | Offer::OldDraft(_))
-    }
-
-    pub fn in_words(&self) -> &'static str {
-        match self {
-            Offer::Undo(_) | Offer::OldDraft(_) => tr("Undo"),
-            Offer::Unsend(_) => tr("Take it back"),
-            Offer::Go(_) => tr("Open it anyway"),
-            Offer::ShowFile(_) => tr("Open"),
-            Offer::Drop(_) => tr("Throw away"),
-            Offer::Delete(_) => tr("Delete for ever"),
         }
     }
 }
