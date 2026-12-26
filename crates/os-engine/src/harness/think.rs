@@ -132,7 +132,12 @@ impl Runtime {
         match answer {
             Err(error) => self.end_task(id, Some(error.to_string())),
             Ok(calls) if calls.is_empty() => {
-                let failure = failure_of(&task.history);
+                let mut failure = failure_of(&task.history);
+                let run = self.harness.run(id);
+                if failure.is_some() && run.is_some_and(|it| build_of(&it.conversation).is_some()) {
+                    // The person sees what is wrong with the app. The other words are for the agent.
+                    failure = Some("the agent ended before the app was ready".into());
+                }
                 self.end_thinking(id);
                 self.end_task(id, failure);
             }

@@ -132,6 +132,11 @@ fn an_agent_can_say_only_once_that_unchecked_code_is_done() {
     assert!(!ok && why.contains("not checked since its last change"), "{why}");
     assert_eq!(desk.why_stopped("counter"), "the agent ended before all checks passed");
     assert!(desk.install("counter").is_err());
+
+    // It hears no, and has nothing more to say.
+    let (mut desk, _) = self::desk(vec![vec![write("main.lua", COUNTER)], vec![reply("Done")]]);
+    desk.order("count things");
+    assert_eq!(desk.why_stopped("counter"), "the agent ended before the app was ready");
 }
 
 #[test]

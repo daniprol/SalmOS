@@ -35,7 +35,8 @@ app is agent code, so the second part applies.
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
 You can't know what a button does after somebody rewrote it, so your click is not a yes. The question
-then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*.
+then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*. An app that
+is not one of the original ones asks with its own name: *The app Trips wants to overwrite trips.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
 
 This table is for the mode Ask, which every conversation begins with. For what an agent does itself, you can
