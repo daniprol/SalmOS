@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::walk::Walk;
 use super::{Node, clean, short};
 
-const MAX_LABEL: usize = 80;
+pub const MAX_LABEL: usize = 80;
 /// A menu with more items would not fit on the screen.
 const MAX_MENU: usize = 20;
 const MAX_OPTIONS: usize = 200;

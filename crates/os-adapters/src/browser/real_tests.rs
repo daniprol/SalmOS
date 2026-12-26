@@ -84,6 +84,7 @@ fn website() -> String {
                     "/" => ("text/html", SHOP.to_string()),
                     "/play" => ("text/html", PLAY.into()),
                     path if path.starts_with("/cookie") => ("text/html", COOKIE.into()),
+                    "/press" => ("text/html", PRESS.into()),
                     "/video" => ("text/html", VIDEO.into()),
                     "/fish.zip" => ("application/zip", "PK".into()),
                     path => ("text/html", format!("<title>Thanks</title><p>{path}</p>")),
@@ -265,6 +266,47 @@ fn real_pages_can_be_used_by_hand() {
         }
     };
     assert_eq!((text(&new).as_str(), new.can_go_back), ("/thanks", true));
+}
+
+/// Its buttons say in the title how they were pressed.
+const PRESS: &str = r#"<!doctype html><title>Press</title><body style="height: 5000px"><script>
+const add = (name, press) => {
+  const button = document.body.appendChild(document.createElement('button'));
+  button.textContent = name;
+  button.onclick = event => press(event, button);
+  return button;
+};
+const say = event => { document.title = event.isTrusted ? 'a mouse' : 'a script' };
+add('Far', say).style = 'position: absolute; top: 4000px';
+add('Under', say).style = 'position: absolute; top: 100px; left: 100px';
+add('Over', say).style = 'position: absolute; top: 50px; left: 50px; width: 300px; height: 300px';
+const pay = add('Pay 10', say);
+add('Raise', () => { pay.textContent = 'Pay 1000' });
+</script>"#;
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_buttons_are_pressed_with_the_mouse() {
+    let site = website();
+    let browser = super::connect(None);
+    let shop = page(browser("window", &PageAction::Open { url: format!("{site}/press") }));
+    let press = |name| {
+        browser(
+            "window",
+            &PageAction::Fill {
+                visit: shop.visit.clone(),
+                site: "here".into(),
+                fields: Vec::new(),
+                button: Some(button(&shop, name)),
+                enter: None,
+            },
+        )
+    };
+    assert_eq!(page(press("Far")).title, "a mouse");
+    assert_eq!(page(press("Under")).title, "a script", "the other button gets no click");
+    assert_eq!(page(press("Pay 10")).title, "a mouse");
+    page(press("Raise"));
+    assert!(press("Pay 10").unwrap_err().to_string().contains("has changed"));
 }
 
 #[test]

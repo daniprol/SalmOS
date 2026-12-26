@@ -87,6 +87,9 @@ fn site(method: &str, _params: &Value) -> Reply {
             { "id": 2, "url": "https://a.org/", "title": "A" },
             { "id": 3, "url": "https://a.org/next", "title": "Next" },
         ] })),
+        "Accessibility.getPartialAXTree" => {
+            result(json!({ "nodes": [{ "name": { "value": "Send" } }] }))
+        }
         "DOM.resolveNode" => result(json!({ "object": { "objectId": "O" } })),
         _ => result(json!({})),
     }
@@ -161,6 +164,19 @@ fn an_address_without_a_page_says_why() {
     let page = answer("ERR_NEW");
     assert!(page.problem.contains("(ERR_NEW)") && page.parts.is_empty());
     assert!(page.can_go_forward, "the way to other pages stays");
+}
+
+#[test]
+fn only_a_website_opens_in_another_browser() {
+    let (mut tab, _) = tab(site);
+    assert_eq!(tab.address().unwrap(), "https://a.org/");
+    let mut tab = self::tab(|method, params| match method {
+        "Page.getNavigationHistory" => {
+            result(json!({ "currentIndex": 0, "entries": [{ "url": "file:///etc/passwd" }] }))
+        }
+        _ => site(method, params),
+    });
+    assert!(problem(tab.0.act(&PageAction::OpenOutside)).contains("Only http"));
 }
 
 #[test]

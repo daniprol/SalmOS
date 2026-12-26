@@ -38,14 +38,7 @@ const LINES: u16 = 4;
 
 impl Model {
     pub fn view(&self) -> UiNode {
-        let page = self.page.as_ref();
-        let title = page.map(|page| page.title.trim()).filter(|title| !title.is_empty());
-        let title = match title {
-            Some(title) => shorten(title, 60),
-            None => tr("Browser").into(),
-        };
-        let mut children = vec![self.toolbar(page)];
-        children.push(match (page, &self.trouble) {
+        let content = match (&self.page, &self.trouble) {
             (_, Some(trouble)) => scroll("trouble", self.trouble_view(trouble)),
             (None, _) if self.loading => scroll("page", Vec::new()),
             (None, _) => {
@@ -53,7 +46,20 @@ impl Model {
             }
             (Some(_), _) if !self.as_widgets => page_picture("picture", self.look.picture.clone()),
             (Some(page), _) => scroll(&place(page, "page"), self.page_view(page)),
-        });
+        };
+        self.window(Some(content))
+    }
+
+    /// The window around what it shows.
+    pub fn window(&self, content: Option<UiNode>) -> UiNode {
+        let page = self.page.as_ref();
+        let title = page.map(|page| page.title.trim()).filter(|title| !title.is_empty());
+        let title = match title {
+            Some(title) => shorten(title, 60),
+            None => tr("Browser").into(),
+        };
+        let mut children = vec![self.toolbar(page)];
+        children.extend(content);
         // Not below a picture, because the page would have to arrange itself again for the smaller space.
         if self.loading && self.as_widgets {
             children.push(dim(tr("Loading…")));
@@ -102,6 +108,12 @@ impl Model {
                 UiNode::icon_button("forward", IconName::Forward, tr("Forward"), can_go_forward),
                 reload,
                 address,
+                UiNode::icon_button(
+                    "outside",
+                    IconName::Export,
+                    tr("Open in your own browser"),
+                    page.is_some(),
+                ),
                 look,
             ],
         }

@@ -1,10 +1,11 @@
 //! Clicks and typing. The page gets the same events as from a person with a screen reader.
 
-use os_core::page::{FieldValue, Filled};
+use os_core::page::{FieldValue, Filled, PageOption};
 use os_core::{OsError, tr};
 use serde_json::{Value, json};
 
 use super::pipe::CallError;
+use super::reader;
 use super::tab::{ANSWER, Tab, text};
 
 /// A link that wants a new window opens in this one, because there is no other.
@@ -15,6 +16,12 @@ const CLICK: &str = "function () {
 }";
 
 const ADDRESS: &str = "function () { return this.closest?.('a[href], area[href]')?.href }";
+
+/// Whether a click there would arrive, or something else is in front.
+const IS_THERE: &str = "function (x, y) {
+  const top = document.elementFromPoint(x, y);
+  return Boolean(top) && this.contains(top);
+}";
 
 /// Writes past the frameworks that watch `value`, and tells them with the usual events.
 const WRITE: &str = "function (text) {
@@ -45,6 +52,49 @@ const CHOOSE: &str = "function () {
 impl Tab {
     pub fn click(&mut self, node: u64) -> Result<(), OsError> {
         self.run_on(node, CLICK, json!([])).map(drop)
+    }
+
+    /// Presses a button with the mouse, like a person. When something covers the button, or it has no
+    /// place, it gets a click all the same, because somebody chose it by its name.
+    pub fn press(&mut self, button: &PageOption) -> Result<(), OsError> {
+        self.check_name(button)?;
+        match self.place_of(button.node)? {
+            Some(place) => {
+                self.mouse_down(place, 1)?;
+                self.mouse_up(place)
+            }
+            None => self.click(button.node),
+        }
+    }
+
+    /// Between the question to the person and this moment, the page can have given the button another
+    /// meaning, such as another price.
+    fn check_name(&mut self, button: &PageOption) -> Result<(), OsError> {
+        let node = json!({ "backendNodeId": button.node, "fetchRelatives": false });
+        let tree = self.pipe.call("Accessibility.getPartialAXTree", node, ANSWER);
+        let name = tree.map_err(gone)?["nodes"][0]["name"]["value"].take();
+        if reader::is_name(&button.label, name.as_str().unwrap_or_default()) {
+            return Ok(());
+        }
+        Err(OsError::Web(tr("The page has changed since you saw it. Reload it").into()))
+    }
+
+    /// The middle of an element on the screen, unless a click would not arrive there.
+    fn place_of(&mut self, node: u64) -> Result<Option<(i32, i32)>, OsError> {
+        let element = json!({ "backendNodeId": node });
+        let shown = self.pipe.call("DOM.scrollIntoViewIfNeeded", element.clone(), ANSWER);
+        let quads = shown.and_then(|_| self.pipe.call("DOM.getContentQuads", element, ANSWER));
+        let quads = match quads {
+            Ok(quads) => quads,
+            Err(CallError::Refused(_)) => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let corners: Vec<f64> =
+            quads["quads"][0].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        let &[left, top, _, _, right, bottom, ..] = &corners[..] else { return Ok(None) };
+        let (x, y) = (((left + right) / 2.0) as i32, ((top + bottom) / 2.0) as i32);
+        let is_there = self.run_on(node, IS_THERE, json!([{ "value": x }, { "value": y }]))?;
+        Ok((is_there["result"]["value"] == true).then_some((x, y)))
     }
 
     /// Where a link leads. It comes from the page and not from whoever wants to go there, because

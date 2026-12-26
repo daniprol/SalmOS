@@ -129,6 +129,11 @@ fn short(text: &str, max: usize) -> String {
     }
 }
 
+/// Whether a button or link that is called `label` in the parts of a page has this name now.
+pub fn is_name(label: &str, name: &str) -> bool {
+    [controls::MAX_LABEL, walk::MAX_LINK].iter().any(|max| short(name, *max) == label)
+}
+
 /// A tool of the website, from its `WebMCP.Tool`.
 pub fn tool(tool: &Value) -> PageTool {
     let text = |value: &Value| short(value.as_str().unwrap_or_default(), MAX_DESCRIPTION);
