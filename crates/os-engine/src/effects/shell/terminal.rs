@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::screen::Emulator;
 use super::system::Terminal;
-use super::{Event, GRACE, Screen, Shell, forward, outcome_code};
+use super::{Confinement, Event, GRACE, Screen, Shell, forward, outcome_code};
 
 /// How often the screen is shown while a program writes.
 const FRAME: Duration = Duration::from_millis(50);
@@ -34,12 +34,13 @@ impl Shell {
         self,
         command: &str,
         folder: &Path,
+        limits: Option<&Confinement>,
         (cols, rows): (u16, u16),
         limit: Duration,
         show: impl Fn(Screen),
     ) -> Result<Value, OsError> {
         let failed = |error| OsError::Invalid(format!("can't start a terminal: {error}"));
-        let terminal = Terminal::start(command, folder, (cols, rows)).map_err(failed)?;
+        let terminal = Terminal::start(command, folder, limits, (cols, rows)).map_err(failed)?;
         let family = self.started(terminal.family);
         let (started, mut size) = (Instant::now(), (cols, rows));
 

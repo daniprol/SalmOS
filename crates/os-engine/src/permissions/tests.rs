@@ -47,16 +47,24 @@ fn deleting_always_asks() {
 
 #[test]
 fn the_shell_is_free_only_for_a_person_in_original_code() {
-    let shell =
-        Command::RunShell { command: "ls".into(), ask_first: false, mode: ShellMode::Quick };
+    let shell = Command::RunShell {
+        command: "ls".into(),
+        ask_first: false,
+        network: false,
+        mode: ShellMode::Quick,
+    };
     let human = attempt(&Actor::Human, &shell);
     assert_eq!(check(&human), Verdict::Allow);
     assert_eq!(
         check(&Attempt { code_was_patched: true, is_for_person: false, ..human }),
         Verdict::Ask
     );
-    let foreign =
-        Command::RunShell { command: "ls".into(), ask_first: true, mode: ShellMode::Quick };
+    let foreign = Command::RunShell {
+        command: "ls".into(),
+        ask_first: true,
+        network: false,
+        mode: ShellMode::Quick,
+    };
     assert_eq!(check(&attempt(&Actor::Human, &foreign)), Verdict::Ask);
     for actor in [Actor::System, Actor::Agent("claude".into()), Actor::Remote("dani".into())] {
         assert_eq!(check(&attempt(&actor, &shell)), Verdict::Ask);
@@ -358,7 +366,12 @@ fn delete() -> Command {
 }
 
 fn shell() -> Command {
-    Command::RunShell { command: "make".into(), ask_first: false, mode: ShellMode::Quick }
+    Command::RunShell {
+        command: "make".into(),
+        ask_first: false,
+        network: false,
+        mode: ShellMode::Quick,
+    }
 }
 
 #[test]

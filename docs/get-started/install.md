@@ -29,6 +29,7 @@ Start it from the folder of the repository, because it looks for these folders n
 | Path | What it is |
 | :-- | :-- |
 | `workspace/` | Your files. The only folder that apps can touch |
+| `.workspace-trash/` | Deleted files, for undo. It is always next to the workspace |
 | `apps/` | The Lua apps |
 | `themes/` | Your own themes, if you make some |
 | `.salmos/salmos.db` | Open windows, history and all events |

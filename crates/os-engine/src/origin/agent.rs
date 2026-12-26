@@ -21,7 +21,7 @@ impl Runtime {
             ToolCall::FsOps { op: FsOp::Read | FsOp::List, path, .. } if result.ok => {
                 self.foreign_file(path)
             }
-            ToolCall::RunCommand { command } if result.ok => {
+            ToolCall::RunCommand { command, .. } if result.ok => {
                 let output = &mut result.output;
                 if output["code"] == 0 && installs(command) {
                     (output["stdout"], output["stderr"]) = (json!("installed"), json!(""));

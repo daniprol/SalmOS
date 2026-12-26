@@ -15,7 +15,7 @@ use crate::effects::test_shell::{Sleeper, wait_for_the_end};
 const LONG: Duration = Duration::from_secs(60);
 
 fn run(command: &str, folder: &Path) -> Value {
-    Shell::new().run(command, folder, LONG).unwrap()
+    Shell::new().run(command, folder, None, LONG).unwrap()
 }
 
 /// Runs a command in a terminal of 60 columns and 10 rows. When a line of the screen ends with
@@ -43,7 +43,7 @@ fn run_in_terminal(command: &str, wanted: &'static str, answer: Value) -> Value 
         assert!(has_answered, "it never showed {wanted}");
     });
     let show = move |screen| drop(sender.send(screen));
-    let result = shell.run_in_terminal(command, folder.path(), (60, 10), LONG, show).unwrap();
+    let result = shell.run_in_terminal(command, folder.path(), None, (60, 10), LONG, show).unwrap();
     person.join().unwrap();
     result
 }
@@ -111,7 +111,7 @@ fn a_slow_command_ends_with_everything_it_started() {
     let folder = tempfile::tempdir().unwrap();
     let sleeper = Sleeper::new(folder.path());
     let limit = Duration::from_secs(10);
-    let result = Shell::new().run(&sleeper.command, folder.path(), limit).unwrap();
+    let result = Shell::new().run(&sleeper.command, folder.path(), None, limit).unwrap();
     assert_eq!((&result["stdout"], &result["code"]), (&json!("ready\n"), &json!(124)));
     wait_for_the_end(sleeper.connect());
 }
@@ -127,7 +127,7 @@ fn a_stopped_command_ends_with_everything_it_started() {
         stopper.stop();
         wait_for_the_end(connection);
     });
-    let result = shell.run(&command, folder.path(), LONG).unwrap();
+    let result = shell.run(&command, folder.path(), None, LONG).unwrap();
     person.join().unwrap();
     assert_eq!((&result["code"], &result["stopped"]), (&json!(130), &json!(true)));
 }

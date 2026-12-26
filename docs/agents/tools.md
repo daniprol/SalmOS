@@ -9,7 +9,7 @@ The large model does everything with these nine tools. Each call goes through th
 | `send_message` | `window_id`, `msg_type`, `payload?` | Uses an app like a person, or controls the desktop with an [`os.` message](../reference/os-messages.md) |
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
 | `fs_ops` | `op`, `path`, `content?` | `op` is `list`, `read`, `write` or `delete`, in the workspace |
-| `run_command` | `command` | Runs a shell command, after you allowed it |
+| `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `plan` | `steps`: a list of `text` and `done` | Shows you how the agent does a long job and how far it is. Each call replaces the plan |
 | `start_agents` | `agents`: a list of `name`, `goal` and `window_id?` | Starts [helpers](overview.md#helpers) that work at the same time, and waits for all of them |
 | `reply` | `text` | Says something to the person in the agent box, and ends the request |

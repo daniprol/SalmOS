@@ -82,7 +82,10 @@ fn gemini_gets_its_signatures_back() {
 fn history_becomes_pairs_of_calls_and_results() {
     let history = vec![
         (inspect("notes"), ToolResult::ok(json!({ "text": "hi" }))),
-        (ToolCall::RunCommand { command: "ls".into() }, ToolResult::error("not allowed")),
+        (
+            ToolCall::RunCommand { command: "ls".into(), network: false },
+            ToolResult::error("not allowed"),
+        ),
     ];
     let request = request(history);
 

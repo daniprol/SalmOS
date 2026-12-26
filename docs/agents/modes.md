@@ -41,11 +41,14 @@ On Windows, Auto asks about every command: the list is for `sh`, and there is no
 
 ## What YOLO means
 
-!!! danger "YOLO is not kept in a folder"
-    SalmOS has no sandbox for shell commands. In YOLO the agent can read, change and delete every file
-    that you can, and use the network, without asking.
+!!! danger "What the agent can reach without asking"
+    **On Linux 5.19 or newer** its commands are [confined to your SalmOS folder](../how-it-works/permissions.md#shell-commands).
+    It can read, change and delete everything in there, and use the network.
 
-Before it begins, SalmOS tells you that and waits for your yes.
+    **Everywhere else** SalmOS can't confine them. The agent can read, change and delete every file that you
+    can, and use the network.
+
+Before it begins, SalmOS tells you which of the two counts for your computer, and waits for your yes.
 
 ![The warning before YOLO in the agent box, with the buttons Start YOLO and Stay in Ask](../images/yolo.png){ width="420" }
 
@@ -94,7 +97,7 @@ reads them. While you have such a file open in a window, or used it in Terminal,
 ## The limits, honestly
 
 - **The list of private files is a help against mistakes, not a wall.** A command in YOLO can name a file in a way that
-  SalmOS doesn't recognise.
+  SalmOS doesn't recognise. Outside of your SalmOS folder a confined command can't read any of them.
 - **A file that you put into your folder counts as yours**, also when you downloaded it. The same goes for
   what you got with `git clone` in your own terminal. Turn on YOLO only where you know the files.
 - **A program that the agent wrote can bring something from the network** and look like your own tests. SalmOS knows

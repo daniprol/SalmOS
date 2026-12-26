@@ -1,0 +1,25 @@
+//! For systems where SalmOS can't confine a command.
+
+use std::io;
+use std::path::Path;
+
+pub fn is_possible() -> bool {
+    false
+}
+
+/// There is never one.
+pub enum Confinement {}
+
+impl Confinement {
+    pub fn new(_: &Path, _: bool) -> io::Result<Self> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    pub fn environment(&self) -> [(&'static str, &Path); 2] {
+        match *self {}
+    }
+
+    pub fn start<T>(&self, _: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+        match *self {}
+    }
+}

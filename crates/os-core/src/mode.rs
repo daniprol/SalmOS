@@ -42,16 +42,25 @@ impl Mode {
 }
 
 /// What the person must read before YOLO begins. Every place that offers it shows these sentences.
-pub const YOLO_WARNING: [&str; 4] = [
-    "Commands are not kept in your SalmOS folder. They can read, change and delete every file that \
-     you can, and use the network.",
-    "Undo brings back files in your SalmOS folder, except very large ones. It can't bring back files \
-     anywhere else, and nothing that was sent or uploaded.",
-    "It still asks after it has read something that is not from you, such as a web page, and about \
-     private files that it recognises. That helps against mistakes, but it is no wall.",
-    "It is only for this conversation and the agents that it starts. It ends when you clear the \
-     conversation, close its window or restart SalmOS.",
-];
+/// `is_confined` tells whether this computer keeps the commands in the workspace.
+pub fn yolo_warning(is_confined: bool) -> [&'static str; 4] {
+    let commands = if is_confined {
+        "Commands are confined to your SalmOS folder. They can read, change and delete everything in \
+         it, and use the network."
+    } else {
+        "This computer can't confine commands to your SalmOS folder. They can read, change and delete \
+         every file that you can, and use the network."
+    };
+    [
+        commands,
+        "Undo brings back files in your SalmOS folder, except very large ones. It can't bring back \
+         files anywhere else, and nothing that was sent or uploaded.",
+        "It still asks after it has read something that is not from you, such as a web page, and \
+         about private files that it recognises. That helps against mistakes, but it is no wall.",
+        "It is only for this conversation and the agents that it starts. It ends when you clear the \
+         conversation, close its window or restart SalmOS.",
+    ]
+}
 
 /// Content that did not come from the person at this computer, so it may try to give orders. An
 /// agent that has read some asks before it changes files or sends something, in every mode.

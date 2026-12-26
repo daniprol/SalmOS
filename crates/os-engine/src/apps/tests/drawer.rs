@@ -75,7 +75,7 @@ fn a_file_is_shown_before_it_becomes_an_app() {
         assert!(desk.text("drawer").contains("glasses"), "{name}");
     }
     // What counts is what the person saw, not what is in the file now.
-    std::fs::write(desk.home.path().join("shared/water.lua"), "app = {}").unwrap();
+    std::fs::write(desk.home.join("shared/water.lua"), "app = {}").unwrap();
     desk.click("drawer", "add");
     assert_eq!(desk.items("drawer", "pick"), ["Water"]);
     desk.act("drawer", "pick", Interaction::Open(0));
