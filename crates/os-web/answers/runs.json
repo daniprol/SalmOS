@@ -1,0 +1,12 @@
+[
+  {
+    "lua": "local old = view\nfunction view(m, default)\n  local window = old(m, default)\n  local pane = window.children[2]\n  local rows, best = {}, 0\n  for day, km in (m.body or '').gmatch and (m.body or ''):gmatch('(%a+)%s+([%d%.]+)%s*km') or function() end do\n    local n = tonumber(km) or 0\n    table.insert(rows, { day = day, km = n })\n    if n > best then best = n end\n  end\n  if pane and pane.right and pane.right.children and #rows > 0 then\n    window.h = math.max(window.h or 0, 560)\n    local chart = { Text('Distance per day', 'heading') }\n    local marked = false\n    for _, r in ipairs(rows) do\n      local longest = (not marked) and best > 0 and r.km == best\n      if longest then marked = true end\n      local bar = string.rep('▇', math.floor(r.km * 3 + 0.5))\n      local line = string.format('%-4s %s %.1f km%s', r.day, bar, r.km, longest and '  ★ longest' or '')\n      table.insert(chart, Text(line, longest and 'strong' or 'mono'))\n    end\n    table.insert(pane.right.children, Column(chart))\n  end\n  return window\nend\n",
+    "new_window": false,
+    "tool": "patch_window",
+    "window_id": "notes"
+  },
+  {
+    "text": "Added a bar chart of your runs under the notes text. Saturday, 8.4 km, is marked as the longest.",
+    "tool": "reply"
+  }
+]

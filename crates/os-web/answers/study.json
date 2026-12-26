@@ -1,0 +1,50 @@
+[
+  {
+    "lua": "app = { title = 'Timer', icon = 'clock', capabilities = {}, messages = { 'tick' } }\n\nfunction init() return { left = 1500, running = false } end\n\nfunction update(m, msg)\n  if msg.type == 'start' then\n    m.running = not m.running\n    if m.running then return m, { cmd.schedule(1000, 'tick') } end\n    return m, {}\n  elseif msg.type == 'tick' then\n    if m.running and m.left > 0 then\n      m.left = m.left - 1\n      if m.left == 0 then m.running = false return m, {} end\n      return m, { cmd.schedule(1000, 'tick') }\n    end\n    return m, {}\n  elseif msg.type == 'reset' then\n    m.left = 1500\n    m.running = false\n    return m, {}\n  end\n  return m, {}\nend\n\nfunction view(m, default)\n  return Window('Timer', {\n    w = 280,\n    Text('Study session', 'heading'),\n    Text(string.format('%02d:%02d', m.left // 60, m.left % 60), 'heading'),\n    Progress(1500 - m.left, 1500),\n    Row {\n      Button { id = 'start', label = m.running and 'Pause' or 'Start', kind = 'primary' },\n      Button { id = 'reset', label = 'Reset' },\n    },\n  })\nend",
+    "new_window": true,
+    "tool": "patch_window",
+    "window_id": "timer"
+  },
+  {
+    "msg_type": "os.move",
+    "payload": {
+      "x": 16,
+      "y": 16
+    },
+    "tool": "send_message",
+    "window_id": "notes"
+  },
+  {
+    "msg_type": "os.move",
+    "payload": {
+      "x": 660,
+      "y": 16
+    },
+    "tool": "send_message",
+    "window_id": "timer"
+  },
+  {
+    "msg_type": "os.minimize",
+    "payload": {},
+    "tool": "send_message",
+    "window_id": "calculator"
+  },
+  {
+    "msg_type": "os.minimize",
+    "payload": {},
+    "tool": "send_message",
+    "window_id": "todo"
+  },
+  {
+    "msg_type": "os.theme",
+    "payload": {
+      "id": "winxp"
+    },
+    "tool": "send_message",
+    "window_id": "desktop"
+  },
+  {
+    "text": "Your study desk is set: Notes on the left, a 25 minute timer with Start, Pause and Reset on the right, Calculator and To-do put away, and the Windows XP theme on.",
+    "tool": "reply"
+  }
+]

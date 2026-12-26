@@ -20,7 +20,7 @@ pub const CARD_DIFF: &str = "box.diff";
 const PAD: i32 = 12;
 const SENTENCE_GAP: i32 = 6;
 /// What is longer scrolls, so that the answers and the input are always there.
-const MAX_DETAIL_LINES: i32 = 5;
+const MAX_DETAIL_LINES: i32 = 9;
 const MAX_DIFF_H: i32 = 170;
 
 pub(super) fn card_rows(rows: &mut Rows, card: &Card, inner: i32, theme: &Theme) {

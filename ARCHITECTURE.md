@@ -4,13 +4,15 @@ SalmOS is a desktop where every window is live data. An app is a model, an `upda
 that returns a tree of widgets. People see the tree drawn in a theme. AI agents read the same tree
 and send the same messages.
 
-## Five crates, one direction
+## Six crates, one direction
 
 ```text
 os-bin ──► os-engine ──► os-core
    └─────► os-adapters ──► os-core
                   └──────► os-look
 ```
+
+`os-web` has the same arrows as `os-bin`.
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
@@ -19,6 +21,7 @@ os-bin ──► os-engine ──► os-core
 | `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
+| `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
 
 `os-engine` and `os-adapters` never depend on each other. The five traits are `App`, `Renderer`,
 `EventStore`, `Transport` and `Brain`. Everything else is plain structs and functions.
@@ -55,6 +58,10 @@ person, agent, remote viewer, timer
 - **A saved app stays an agent's code.** What the person keeps in the app drawer, or imports from
   somebody else, opens with the same sandbox and the same questions (`drawer/mod.rs`). Only
   `Actor::Human` can change what is in the drawer, and its files are outside of the workspace.
+- **A shared app never gets more than the person saw.** The line `-- may:` at the top of its file is a limit, which
+  `lua/pin.rs` keeps on every start. The drawer writes it before the person sees the app. A link is only the address
+  of a file (`os-adapters/src/link.rs`), and the app has the mark of where it is from for ever.
+- **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.
 - **An app in a trial stays in its room.** The person can try a build before they install it. All commands
   of that window go to `builds/room.rs`, at the top of `Runtime::submit`, and find practice files there
   instead of the person's. A widget with an `os.` id is not shown in it. Nothing of a trial is in the
@@ -115,6 +122,10 @@ person, agent, remote viewer, timer
 - **No LLM call in the loop.** The brain runs on a background thread. Only the gateway
   (`os-adapters/src/gateway.rs`) speaks to providers and reads keys. The person chooses it in Settings,
   and `harness/connection.rs` puts it in the place of the old brain without a restart.
+- **SalmOS decides what a service may do.** The tools of GitHub and Google are a fixed list in
+  `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
+  Their rules are in `permissions/services.rs`. `os-adapters/src/services/` makes the calls and is the only
+  place with their keys. An answer is never the person's words, so whoever gets one has a mark (`origin.rs`).
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 
 ## Where to start reading
@@ -126,7 +137,9 @@ person, agent, remote viewer, timer
 4. `apps/todo.lua` is a complete app, and `crates/os-engine/src/lua/dsl.lua` the language it uses.
 5. `crates/os-engine/src/harness/task.rs` is how an agent works on a request.
 6. `crates/os-adapters/src/ui/mod.rs` is the way from the widget tree to pixels.
-7. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
+7. `crates/os-web/src/lib.rs` is the demo in a web page. It has no threads, so the jobs of `jobs.rs` run
+   between two frames there, and its files are only in memory. Of `os-adapters` it has nothing but `ui`.
+8. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
    `crates/os-engine/src/apps/browser` shows it.
 
 ## Checks

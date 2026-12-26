@@ -76,7 +76,7 @@ fn a_question_with_changes_shows_them_and_keeps_its_answers() {
             *diff = lines;
         }
         let desktop = Desktop { questions: vec![question], ..Desktop::default() };
-        for theme in Themes::built_in().all() {
+        for theme in &Themes::built_in().all() {
             let layout = layout_desktop(&desktop, theme, &ViewState::default(), 1280, 720);
             let area = layout.find("q", "diff").unwrap().scroll_area().unwrap();
             assert_eq!(area.max > 0, scrolls, "{}", theme.id);

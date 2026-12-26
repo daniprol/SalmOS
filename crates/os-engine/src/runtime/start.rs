@@ -4,8 +4,8 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use os_core::{
-    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, OsError, PictureReader,
-    Provider, Secrets, Settings,
+    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, OsError,
+    PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -21,6 +21,7 @@ use crate::jobs::Jobs;
 use crate::origin::Marks;
 use crate::registry::Registry;
 use crate::search::Search;
+use crate::services::Links;
 
 /// Makes an app from its id and source code.
 pub type AppFromSource = fn(&str, &str) -> Result<Box<dyn App>, OsError>;
@@ -39,6 +40,8 @@ pub struct RuntimeConfig {
     pub builds: PathBuf,
     /// `(id, name)` of every theme.
     pub themes: Vec<(String, String)>,
+    /// Keeps the themes that the person adds.
+    pub theme_shelf: Option<ThemeShelf>,
     /// Milliseconds since 1970.
     pub clock: Box<dyn Fn() -> u64>,
     /// The AI. Without one, the agent box only says that it is missing.
@@ -49,10 +52,14 @@ pub struct RuntimeConfig {
     pub ambient: bool,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
+    /// Reads an app that somebody shares as a link.
+    pub link_reader: Option<LinkReader>,
     /// Opens photos and PDFs.
     pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
+    /// Reaches the outside services that the person connects.
+    pub services: Option<Services>,
     /// Finds what doesn't fit into the window of an app.
     pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
@@ -80,10 +87,13 @@ impl Runtime {
             registry: config.registry,
             from_source: config.from_source,
             themes: config.themes,
+            theme_shelf: config.theme_shelf,
             clock: config.clock,
             browser: config.browser,
+            link_reader: config.link_reader,
             pictures: config.pictures,
             secrets: config.secrets,
+            links: Links::new(config.services),
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,

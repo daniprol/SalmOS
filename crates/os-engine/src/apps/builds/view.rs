@@ -15,7 +15,7 @@ use crate::apps::widgets::{
 const MAX_TITLE: usize = 40;
 const NO_ABILITIES: &str = "It can't touch files, run commands or ask the agent.";
 const STILL_ASKS: &str = "As for every app of the agent, SalmOS still asks you before it overwrites \
-                          or deletes a file or runs a command.";
+                          or deletes a file, runs a command or uses a service.";
 const HINT: &str = "Nothing installs itself: you try an app, and then you decide";
 /// Shows the run of a build on the other page.
 pub const ALL_STEPS: &str = "all_steps";
@@ -245,14 +245,14 @@ pub fn count(number: usize, name: &str) -> String {
 /// Without a good check, an empty list says nothing about what the app may do.
 fn is_known(build: &Build) -> bool {
     let is_fine = build.checks.as_ref().is_some_and(|checks| checks.problems.is_empty());
-    is_fine || !build.capabilities.is_empty()
+    is_fine || !build.capabilities.is_empty() || !build.services.is_empty()
 }
 
 fn may_do(build: &Build) -> String {
-    match build.capabilities.as_slice() {
-        [] => NO_ABILITIES.into(),
-        capabilities => format!("It can {}.", abilities(capabilities)),
+    if build.capabilities.is_empty() && build.services.is_empty() {
+        return NO_ABILITIES.into();
     }
+    format!("It can {}.", abilities(&build.capabilities, &build.services))
 }
 
 /// The plan of the agent, and what it does now.

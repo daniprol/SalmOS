@@ -1,5 +1,5 @@
 //! The app drawer: the apps that an agent made and that the person kept. They can be opened, get
-//! tags, be written to a file for somebody else, and come from such a file.
+//! tags, be written to a file for somebody else, and come from such a file or from a link to one.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
@@ -15,7 +15,7 @@ use super::widgets::{send, send_to};
 use super::{DRAWER_ID, patches_only};
 use crate::lua::LuaHooks;
 use choosing::{Item, Shelf};
-use importing::Importing;
+use importing::{Importing, is_answer};
 
 #[derive(Default)]
 pub struct Drawer {
@@ -59,7 +59,7 @@ impl App for Drawer {
     fn available_messages(&self) -> Vec<String> {
         let names = [
             "shelf", "find", "pick", "open", "tags", "export", "remove", "show", "save", "import",
-            "file", "add",
+            "file", "link", "add",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -85,9 +85,9 @@ impl App for Drawer {
         self.hooks.restore(&state.patches)
     }
 
-    /// `FsRead` is for the files that can be imported.
+    /// `FsRead` and `Web` are for the apps that can be imported.
     fn capabilities(&self) -> Vec<Capability> {
-        vec![Capability::Desktop, Capability::FsRead]
+        vec![Capability::Desktop, Capability::FsRead, Capability::Web]
     }
 
     fn observe(&mut self, system: &SystemInfo) {
@@ -108,7 +108,7 @@ impl App for Drawer {
 impl Drawer {
     fn change(&mut self, msg: &Message) -> Vec<Command> {
         let index = msg.index("index");
-        let is_answer = matches!(msg.msg_type.as_str(), "files_found" | "file_read");
+        let is_answer = is_answer(&msg.msg_type);
         if !is_answer {
             self.model.news.clear();
         }
@@ -148,7 +148,9 @@ impl Drawer {
             "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();
-                self.model.news = format!("Written to {path}. Give that file to anybody");
+                self.model.news = format!(
+                    "Written to {path}. Send that file, or put it on a website and send the link"
+                );
             }
             _ => return self.model.import(msg),
         }

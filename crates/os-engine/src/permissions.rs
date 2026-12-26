@@ -5,9 +5,12 @@
 //! 2. `usual` decides who has to ask. That is all there is in the mode Ask.
 //! 3. Private files, hidden files and content from somebody else make more commands ask.
 //! 4. The modes Auto and YOLO let the agent do some of the rest without a question.
+//!
+//! The tools of outside services have their own rules, in `permissions/services.rs`.
 
 pub mod commands;
 pub mod paths;
+mod services;
 mod shell_line;
 
 use os_core::{Actor, Capability, Command, Mode};
@@ -16,6 +19,8 @@ use serde_json::Value;
 use crate::harness::agent;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
+
+pub use services::Access;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
 /// they get an agent's rights.
@@ -41,6 +46,8 @@ pub struct Attempt<'a> {
     /// The person did it, or an original app goes on with what the person did.
     pub is_for_person: bool,
     pub reach: Reach,
+    /// Only for a tool of an outside service.
+    pub access: Access,
 }
 
 /// What is known about the files that a command is about.
@@ -67,6 +74,9 @@ pub enum Verdict {
 /// an agent could have patched `Save` to delete files. Everybody else, including the OS when
 /// it delivers a result, has to ask before anything destructive.
 pub fn check(attempt: &Attempt) -> Verdict {
+    if let Command::UseService { tool, .. } = attempt.command {
+        return services::check(attempt, tool);
+    }
     let usual = usual(attempt);
     match usual {
         Verdict::Deny(_) => usual,
@@ -87,6 +97,7 @@ fn must_ask(attempt: &Attempt) -> bool {
     let does_more = match attempt.command {
         Command::RunShell { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
+        Command::ReadLink { .. } => true,
         _ => changes_file,
     };
     reach.is_private
@@ -143,6 +154,7 @@ fn usual(attempt: &Attempt) -> Verdict {
         {
             Verdict::Ask
         }
+        Command::ReadLink { .. } if !trusted => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
@@ -160,7 +172,7 @@ fn usual(attempt: &Attempt) -> Verdict {
         }
         // In original code, `may_send` decides about whoever clicked. But here an agent wrote the
         // code, or the app does it by itself.
-        Command::Send { window_id: target, msg_type, .. }
+        Command::Send { window_id: target, msg_type, payload }
             if code_was_patched || *actor == Actor::System =>
         {
             let elsewhere = target.as_deref().is_some_and(|id| id != window_id);
@@ -168,6 +180,10 @@ fn usual(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.mode" => Verdict::Deny("only the person can change a mode".into()),
+                "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
+                "os.setting" if switches_tools(payload) => {
+                    Verdict::Deny("only the person can switch on a tool of a service".into())
+                }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) => Verdict::Ask,
@@ -204,9 +220,8 @@ pub fn is_from_person(actor: &Actor) -> bool {
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type" => {
-            *actor == Actor::Human
-        }
+        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type"
+        | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) || changes_builds(msg_type) => *actor == Actor::Human,
@@ -221,12 +236,25 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     }
 }
 
-/// What is in the drawer is the person's choice, because it stays there and is easy to open.
+/// What is in the drawer is the person's choice, because it stays there and is easy to open. The same
+/// goes for the themes, which change how a question looks.
 fn changes_drawer(msg_type: &str) -> bool {
     matches!(
         msg_type,
-        "os.save_app" | "os.tag_app" | "os.export_app" | "os.import_app" | "os.remove_app"
+        "os.save_app"
+            | "os.tag_app"
+            | "os.export_app"
+            | "os.import_app"
+            | "os.remove_app"
+            | "os.import_theme"
+            | "os.remove_theme"
     )
+}
+
+/// Whether an `os.setting` is about the tools of outside services.
+fn switches_tools(payload: &Value) -> bool {
+    let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
+    key.is_some_and(|key| key.starts_with("tools"))
 }
 
 /// An agent makes an app, but whether to try, change, install or remove it is up to the person.
@@ -250,7 +278,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::DeletePath { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
-        Command::Browse { .. } => Some(Capability::Web),
+        Command::Browse { .. } | Command::ReadLink { .. } => Some(Capability::Web),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);
             (elsewhere || msg_type.starts_with("os.")).then_some(Capability::Desktop)
@@ -259,8 +287,11 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
         // It has the data of all windows.
-        Command::ReadChanges { .. } | Command::ReadBuild { .. } => Some(Capability::Desktop),
-        Command::ReportError { .. } => None,
+        Command::ReadChanges { .. } | Command::ReadBuild { .. } | Command::ReadTheme { .. } => {
+            Some(Capability::Desktop)
+        }
+        // `app.services` lists each tool by its name.
+        Command::UseService { .. } | Command::ReportError { .. } => None,
     }
 }
 

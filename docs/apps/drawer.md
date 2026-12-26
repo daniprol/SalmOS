@@ -29,17 +29,47 @@ them. They appear at the left, and a click on one shows only those apps. ++ctrl+
 
 ## Share an app
 
-**Export** writes the app to `apps/` in your workspace, as one Lua file. Send that file to anybody.
+**Export** writes the app to `apps/` in your workspace, as one Lua file that anybody can read. Send that file, or
+put it on the web and send the link. There is no store and no SalmOS server: any place with an `https` link to a
+plain file works, such as a repository or a gist on GitHub, or your own website.
 
-To import one, copy the file into your workspace and press the import button in the toolbar. SalmOS shows the files that it
-finds there. Choose one, and you see its name, what it may do and its code. Nothing is kept until you press
-**Add to the drawer**.
+The first lines of the file say what is not in the code itself:
+
+```lua
+-- tags: health, home
+-- may: fs_read, github.list_issues
+app = { title = "Water", ...
+```
+
+`-- may:` lists the [capabilities](rules.md#the-app-table) and the tools of services that the app can use. It is a
+limit: whatever the code says, the app gets nothing that is not in this line. An app that needs nothing has `-- may:
+nothing`.
+
+## Get an app from somebody else
+
+Press the import button in the toolbar. Then
+
+- paste a link and press ++enter++. The link to the page of a file on GitHub, or to a gist with one file, works too, or
+- choose a file. SalmOS shows the Lua files in your workspace, so copy it there first.
+
+![An app from a link: where it is from, what it can do, and its code below](../images/import.png)
+
+You see where the app is from, each thing that it can do, when SalmOS asks you about it, and its code. Nothing is kept
+until you press **Add to the drawer**. After that, the app never gets more than you saw. The author can change the
+file later, but your app stays as it is. To get a new version, import it again.
+
+The app stays somebody else's work:
+
+- SalmOS asks before it writes or deletes a file, runs a command or uses a service. It can read the files of the
+  workspace without a question, if that is in its list.
+- The drawer shows where it is from.
+- Its texts are [not from you](../agents/modes.md). An agent that looks at the app asks more, in every mode.
 
 !!! warning "Look before you add"
     To show you the name and the abilities, SalmOS runs the first lines of the code, in the sandbox: it
-    reaches no file, no network and no other window. After that, the app has the same limits as one that
-    the agent made. SalmOS asks before it overwrites or deletes a file or runs a command. It can read the
-    files of the workspace without a question, if *read files* is in its list.
+    reaches no file, no network and no other window.
+
+A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in on the same page.
 
 ## Where the files are
 

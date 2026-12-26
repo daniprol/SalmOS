@@ -15,6 +15,10 @@
 //! end
 //! ```
 //!
+//! A first line such as `-- may: fs_read` limits what it can do, see [`super::pin`].
+//!
+//! With `services = { "github.list_issues" }` it can use these tools, see [`crate::services`].
+//!
 //! - `msg` has `type`, `actor` and the fields of the payload: `value`, `checked`, `index`, `arg`.
 //! - `update` may change `m` and return nothing.
 //! - The model is plain data that Rust keeps and hands to each call. Anything the app stores in
@@ -30,12 +34,14 @@ use os_core::{
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::pin::limit;
 use super::sandbox::Sandbox;
 use super::script::Script;
 
 pub struct LuaApp {
     info: AppInfo,
     capabilities: Vec<Capability>,
+    services: Vec<String>,
     source: String,
     patches: Vec<String>,
     script: Script,
@@ -53,6 +59,8 @@ pub struct Manifest {
     title: Option<String>,
     icon: Option<IconName>,
     capabilities: Vec<Capability>,
+    /// The tools of outside services that it uses, such as `github.list_issues`.
+    services: Vec<String>,
     /// Messages that the app understands but no widget sends.
     pub messages: Vec<String>,
     /// Fields of the model that a new window starts with as the last one left them.
@@ -68,7 +76,8 @@ pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
 pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode), OsError> {
     let script = Script::build(&file_name(id), source, &[])?;
     script.required("update")?;
-    let manifest = manifest(&script)?;
+    let mut manifest = manifest(&script)?;
+    limit(source, &mut manifest.capabilities, &mut manifest.services);
     let model = script.init()?;
     let view = script.view(&model, None)?;
     let app = LuaApp {
@@ -78,6 +87,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
             icon: manifest.icon.unwrap_or(IconName::File),
         },
         capabilities: manifest.capabilities,
+        services: manifest.services,
         source: source.into(),
         patches: Vec::new(),
         script,
@@ -96,7 +106,13 @@ pub fn manifest(script: &Script) -> Result<Manifest, OsError> {
     if table.is_null() {
         return Err(OsError::Lua("the app needs a table `app = { title = \"...\" }`".into()));
     }
-    serde_json::from_value(table).map_err(|error| OsError::Lua(format!("the `app` table: {error}")))
+    let manifest: Manifest = serde_json::from_value(table)
+        .map_err(|error| OsError::Lua(format!("the `app` table: {error}")))?;
+    let is_letter = |it: char| it.is_ascii_alphanumeric() || "._".contains(it);
+    match manifest.services.iter().find(|name| !name.chars().all(is_letter)) {
+        Some(name) => Err(OsError::Lua(format!("the `app` table: {name:?} is no service"))),
+        None => Ok(manifest),
+    }
 }
 
 /// Adds the fields that only `from` has, each with the value that `value_of` makes of it.
@@ -238,6 +254,10 @@ impl App for LuaApp {
 
     fn capabilities(&self) -> Vec<Capability> {
         self.capabilities.clone()
+    }
+
+    fn services(&self) -> Vec<String> {
+        self.services.clone()
     }
 
     /// The list `app.remember`.

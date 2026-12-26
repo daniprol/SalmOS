@@ -28,11 +28,18 @@ Only the person at this computer can send these. In a window whose code an agent
 | :-- | :-- | :-- |
 | `os.save_app` | | Keeps the app of the window in the [app drawer](../apps/drawer.md), with all its patches |
 | `os.tag_app` | `app`, `tags` | `tags` is a text with commas, such as `time, kitchen` |
-| `os.export_app` | `app` | Writes the app to `apps/<app>.lua` in the workspace |
-| `os.import_app` | `name`, `source` | Keeps an app from its Lua code |
+| `os.export_app` | `app` | Writes the app to `apps/<app>.lua` in the workspace, with what it may do at the top |
+| `os.import_app` | `name`, `source`, `foreign?` | Keeps an app from its Lua code. It never gets more abilities than it has at this moment. `foreign` is a list that says where the code is from, such as `[{ "from": "page", "site": "a.example" }]` |
 | `os.remove_app` | `app` | Takes the app out of the drawer |
 
 `os.open` opens the apps of the drawer too.
+
+The same goes for the themes that the person [adds](../themes/make-your-own.md#share-a-theme):
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.import_theme` | `source` | Adds a theme from its JSON, and uses it |
+| `os.remove_theme` | `id` | Removes a theme that was added |
 
 ## Builds
 
@@ -96,8 +103,9 @@ timer can't send them.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.permit`, `os.deny` | `arg`: the id of the question, `always?`, `trust?` | Answers the permission question. `always` and `trust` are for its other buttons, such as **Allow for this request** and **Allow, and trust a.example here**. Only the person at this computer |
-| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
-| `os.secret` | `name`, `value` | Keeps a key for a service of the agent, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
+| `os.sign_in` | `service` | Opens the page of a [service](../get-started/connections.md) in your web browser, or tries its key again. Only the person at this computer |
+| `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
 No app can send `os.permit`, `os.deny`, `os.type` or `os.accept_ghost`, or show a button that does. Code from an

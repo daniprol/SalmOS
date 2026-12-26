@@ -20,7 +20,8 @@ pub mod hit;
 pub mod icons;
 pub mod layout;
 pub mod rect;
-pub mod themes;
+pub mod shared_themes;
+mod themes;
 pub mod view_state;
 
 mod ascii;
@@ -38,5 +39,6 @@ pub use headless::HeadlessRenderer;
 pub use hit::{Hit, hit, hover, scroll_at, widget_at};
 pub use layout::{ScreenLayout, layout_desktop, work_area};
 pub use rect::Rect;
+pub use shared_themes::theme_shelf;
 pub use themes::Themes;
 pub use view_state::{ViewState, WidgetKey};

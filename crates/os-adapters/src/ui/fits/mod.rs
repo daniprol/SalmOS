@@ -34,7 +34,8 @@ const LEAST_WINDOW: (i32, i32) = (200, 120);
 /// window are its size, when they are more than 0.
 pub fn fit_check() -> FitCheck {
     let known = Themes::built_in();
-    let themes: Vec<Theme> = THEMES.iter().filter_map(|id| known.get(id).cloned()).collect();
+    let themes: Vec<Theme> =
+        THEMES.iter().filter_map(|id| known.get(id).map(|theme| (*theme).clone())).collect();
     Arc::new(move |view| check(view, &themes))
 }
 

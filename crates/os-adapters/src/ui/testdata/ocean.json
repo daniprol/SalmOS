@@ -1,0 +1,21 @@
+{
+  "id": "ocean",
+  "name": "Ocean",
+  "like": "shadcn",
+
+  "accent": "#0369a1",
+  "link": "#0369a1",
+  "text": "#0b2f42",
+  "desk_text": "#ffffff",
+  "wall": "waves",
+  "side": { "solid": "#e3f2f9" },
+
+  "select": { "fill": { "solid": "#0369a1" }, "ink": "#ffffff" },
+  "primary": {
+    "normal": { "fill": { "solid": "#0369a1" }, "radius": [16, 16, 16, 16] },
+    "hover": { "fill": { "solid": "#075985" }, "radius": [16, 16, 16, 16] }
+  },
+  "check_box": { "on": { "fill": { "solid": "#0369a1" } } },
+  "ask": { "normal": { "fill": { "solid": "#0369a1" }, "radius": [16, 16, 16, 16] } },
+  "bar": { "fill": { "solid": "#e3f2f9" } }
+}

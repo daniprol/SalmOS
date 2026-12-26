@@ -62,8 +62,8 @@ impl Runtime {
         let known = project.build.replaces.clone();
         let known = known.filter(|app| self.drawer.text(app).is_some() || self.drawer.is_free(app));
         let app = known.unwrap_or_else(|| self.free_app_id(id));
-        let (title, capabilities) = self.check_app(&app, &code)?;
-        if capabilities != build.capabilities {
+        let (title, may) = self.check_app(&app, &code)?;
+        if (&may.capabilities, &may.services) != (&build.capabilities, &build.services) {
             return Err(OsError::Invalid(format!(
                 "{title} can't be installed. It wants to be allowed other things than when it was \
                  checked"

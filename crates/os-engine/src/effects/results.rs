@@ -1,0 +1,139 @@
+//! What happens after a command: the window or the agent that waits hears of it, and the history gets
+//! what changed. Also takes in what the background jobs bring back.
+
+use os_core::{Actor, Command, Message, OsError, ToolResult};
+use serde_json::{Value, json};
+
+use super::{Outcome, Request, command_name, copies};
+use crate::harness::brief;
+use crate::jobs::JobResult;
+use crate::runtime::{Origin, Runtime};
+
+impl Runtime {
+    /// Reports the result of a request to whoever waits for it, and records what it changed.
+    pub(crate) fn finish(&mut self, request: Request, result: Result<Outcome, OsError>) {
+        self.version += 1;
+        let result = result.and_then(|mut outcome| {
+            if let Some(change) = outcome.change.take() {
+                self.mark_changed_files(&request, &change);
+                self.record_file_change(&request, change)?;
+            }
+            // No window shows what the agent's commands print, so the person finds it in History.
+            if request.ticket.is_some() && matches!(request.command, Command::RunShell { .. }) {
+                let output = brief(&outcome.payload);
+                self.log(Message::new(Actor::System, &request.window_id, "os.result", output))?;
+            }
+            Ok(outcome)
+        });
+        match result {
+            Ok(outcome) => {
+                self.mark_reader(&request, &outcome.payload);
+                self.remember_private(&request);
+                match request.ticket {
+                    Some(ticket) => {
+                        self.results.push_back((ticket, ToolResult::ok(outcome.payload)));
+                    }
+                    None if outcome.msg_type.is_empty() => {}
+                    None => self.reply(&request, outcome.msg_type, outcome.payload),
+                }
+                if outcome.files_changed {
+                    self.announce_changed_files();
+                }
+            }
+            Err(error) => {
+                if request.ticket.is_none() {
+                    self.set_error(&request.window_id, Some(error.to_string()));
+                }
+                self.report_failure(&request, &error);
+            }
+        }
+    }
+
+    /// Tells the app or the agent that its command did not happen.
+    pub(crate) fn report_failure(&mut self, request: &Request, error: &OsError) {
+        match request.ticket {
+            Some(ticket) => self.results.push_back((ticket, ToolResult::error(error))),
+            None => {
+                self.tell_agent(request, error);
+                let cmd = command_name(&request.command);
+                let payload = json!({ "cmd": cmd, "error": error.to_string() });
+                self.reply(request, "effect_failed", payload);
+            }
+        }
+    }
+
+    /// Tells every window that shows files to look again. Those windows understand
+    /// `files_changed`, and answer it with a new `ListDir`. A trial has other files.
+    pub(crate) fn announce_changed_files(&mut self) {
+        self.forget_files();
+        let windows = self.windows.iter().filter(|window| window.trial.is_none());
+        let windows = windows.filter(|window| window.wants_files_changed());
+        let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
+        for id in ids {
+            if !self.will_refresh(&id) {
+                self.enqueue(files_changed(&id), Origin::PartOf(None));
+            }
+        }
+    }
+
+    /// Takes in what a background job brought back.
+    pub(crate) fn finish_job(&mut self, job: JobResult) {
+        match job {
+            JobResult::Command { request, result } => {
+                let mut running = self.running.iter();
+                if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
+                    self.running.swap_remove(index);
+                }
+                self.mark_answer(&request, &result);
+                let touched = self.program_ended(&request);
+                // Before some of it is left out of the history: the files are there all the same.
+                if let Ok(Outcome { change: Some(change), .. }) = &result {
+                    self.mark_changed_files(&request, change);
+                }
+                // The person went back while it ran. A new step would end what they can redo.
+                let is_too_late = self.history.keeps_future();
+                let result = result.map(|mut outcome| {
+                    let change = outcome.change.filter(|_| !is_too_late);
+                    outcome.change = change.and_then(|it| copies::without(it, &touched));
+                    outcome
+                });
+                self.finish(*request, result);
+            }
+            JobResult::Output { request, latest } => self.show_output(&request, &latest),
+            JobResult::Answer { task_id, window_id, answer, usage } => {
+                self.note_costs(&window_id, Some(&task_id), usage);
+                self.take_answer(&task_id, answer);
+            }
+            JobResult::Progress { task_id, news } => self.take_progress(&task_id, &news),
+            JobResult::Decision { window_id, decision, usage } => {
+                self.note_costs(&window_id, None, usage);
+                self.take_decision(&window_id, decision);
+            }
+            JobResult::BuildChecked { build, version, report, ticket } => {
+                let result = ticket.map(|ticket| (ticket, ToolResult::ok(report.for_agent())));
+                self.results.extend(result);
+                self.take_report(&build, version, report);
+            }
+            JobResult::Checked { agent, result } => self.note_connection(agent, result),
+            JobResult::Secret { name, is_there, result } => {
+                self.secret_kept(name, is_there, result);
+            }
+            JobResult::SignedIn { service, number, result } => {
+                self.signed_in(&service, number, result);
+            }
+            JobResult::Files(files) => self.take_files(files),
+            JobResult::Lines { number, lines } => self.take_lines(number, lines),
+        }
+    }
+
+    fn reply(&mut self, request: &Request, msg_type: &str, payload: Value) {
+        if self.app(&request.window_id).is_some() {
+            let message = Message::new(Actor::System, &request.window_id, msg_type, payload);
+            self.enqueue(message, Origin::PartOf(request.step.clone()));
+        }
+    }
+}
+
+pub(crate) fn files_changed(window_id: &str) -> Message {
+    Message::new(Actor::System, window_id, "files_changed", json!({}))
+}

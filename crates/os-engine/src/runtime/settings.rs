@@ -83,6 +83,7 @@ impl Runtime {
             secrets.names.retain(|known| *known != name);
             secrets.names.extend(is_there.then(|| name.clone()));
         }
+        self.service_key_kept(&name, is_there);
         if self.settings.agent.provider == name {
             self.try_agent();
         }

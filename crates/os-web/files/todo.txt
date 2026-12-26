@@ -1,0 +1,6 @@
+[ ] bread 2.40
+[ ] cheese 6.90
+[ ] tomatoes 3.20
+[ ] coffee 7.50
+[ ] olive oil 9.80
+[ ] chocolate 2.60

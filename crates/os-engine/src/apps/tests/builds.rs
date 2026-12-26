@@ -25,6 +25,7 @@ fn trips(state: BuildState) -> Build {
         parts: vec![part("days.lua", 0), part("main.lua", 120)],
         checks: Some(Checks { passed: 12, problems: Vec::new() }),
         capabilities: vec![Capability::FsRead, Capability::FsWrite],
+        services: vec!["github.list_issues".into()],
         summary: "Plans each day".into(),
         replaces: None,
         version: 7,
@@ -48,7 +49,13 @@ fn window(builds: Vec<Build>) -> Window {
     add_built_in(&mut registry);
     let info =
         AppInfo { id: "trip-planner".into(), title: "My trips".into(), icon: IconName::Globe };
-    let saved = SavedApp { info, tags: Vec::new(), capabilities: Vec::new() };
+    let saved = SavedApp {
+        info,
+        tags: Vec::new(),
+        capabilities: Vec::new(),
+        services: Vec::new(),
+        foreign: Vec::new(),
+    };
     let system = SystemInfo {
         agent: Some("mock".into()),
         saved_apps: vec![saved],
@@ -184,6 +191,13 @@ fn installing_shows_what_it_means_and_names_the_version() {
 
     window.become_now(|builds| {
         builds[0].capabilities.clear();
+        builds[0].services = vec!["gmail.get_thread".into()];
+    });
+    window.click("install");
+    window.assert_shows(&["It can use gmail.get_thread."]);
+    window.click("back");
+    window.become_now(|builds| {
+        builds[0].services.clear();
         builds[0].replaces = Some("trip-planner".into());
     });
     window.assert_shows(&["a new version of My trips"]);

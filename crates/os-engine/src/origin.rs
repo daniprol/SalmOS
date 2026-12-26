@@ -13,7 +13,7 @@ mod marks;
 use os_core::{Actor, Capability, Command, Message, OsError, Source};
 use serde_json::{Value, json};
 
-use crate::apps::{ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID};
+use crate::apps::{ACTIVITY_ID, AGENTS_ID, DRAWER_ID, HISTORY_ID, SCHEDULE_ID};
 use crate::effects::Request;
 use crate::history::Author;
 use crate::permissions::HINT_NAME;
@@ -52,7 +52,7 @@ impl Runtime {
             self.save_marks();
         }
         // The person agreed before this was in the window.
-        self.forget_grants_of_window(window_id);
+        self.forget_grants_of_window(window_id, sources);
     }
 
     pub(crate) fn mark_files<'a>(
@@ -83,6 +83,13 @@ impl Runtime {
             add_all(&mut sources, site.map(|site| Source::Page { site }).into_iter().collect());
         }
         let window = self.windows.get(window_id);
+        if window.is_some_and(|it| it.app_id == DRAWER_ID) {
+            // The names of shared apps, and the code of one that the person is looking at.
+            for app in self.drawer.apps() {
+                add_all(&mut sources, self.marks.of_app(&app.info.id));
+            }
+            add_all(&mut sources, carried(&app.state_json()["importing"]));
+        }
         if self.marks.reports && window.is_some_and(|it| REPORTS.contains(&it.app_id.as_str())) {
             sources.push(Source::Window { id: window_id.into(), title: app.title().into() });
         }
@@ -109,6 +116,7 @@ impl Runtime {
             Command::ReadChanges { .. } if self.marks != Marks::default() => {
                 vec![Source::Window { id: window_id.clone(), title: self.title_of(window_id) }]
             }
+            // `mark_answer` does it, for an error too.
             _ => return,
         };
         self.mark_window(window_id, &sources);
@@ -151,7 +159,29 @@ impl Runtime {
         }
         let mut sources = self.foreign_of(request);
         sources.retain(|source| !self.harness.trusts(request.run(), source));
-        sources
+        match &request.command {
+            // The gate asks before every change at a service anyway.
+            Command::UseService { tool, .. } if self.is_from(tool, &sources) => Vec::new(),
+            _ => sources,
+        }
+    }
+
+    /// Who gives the agent work through an app, when it is not the person: a guest, or code that
+    /// an agent wrote.
+    pub(crate) fn asker(&self, request: &Request) -> Option<Source> {
+        if request.is_for_person() != Some(false) {
+            return None;
+        }
+        let began = request.step.as_ref().map(|step| &step.actor);
+        Some(match (&request.actor, began) {
+            (Actor::Remote(name), _) | (Actor::System, Some(Actor::Remote(name))) => {
+                Source::Guest { name: name.clone() }
+            }
+            _ => {
+                let id = request.window_id.clone();
+                Source::Window { title: self.title_of(&id), id }
+            }
+        })
     }
 
     /// A new window has an app from the drawer.

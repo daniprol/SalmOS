@@ -42,7 +42,7 @@ fn desktop_with(windows: Vec<UiNode>) -> Desktop {
 }
 
 pub fn theme(id: &str) -> Theme {
-    Themes::built_in().find(id).clone()
+    (*Themes::built_in().find(id)).clone()
 }
 
 /// A picture of a desktop in a theme.
@@ -235,7 +235,7 @@ fn question(detail: &str) -> UiNode {
 fn the_permission_question_blocks_everything_but_its_answers() {
     let mut desktop = desktop_with(vec![window("w", [0, 0, W, H], json!([]))]);
     desktop.questions = vec![question("a.txt")];
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let view = ViewState { open: Some(key("w", "none")), ..ViewState::default() };
         let layout = layout_desktop(&desktop, theme, &view, W, H);
         let answer = |id: &str| hit_center(&layout, layout.find("q", id).unwrap());
@@ -277,7 +277,7 @@ fn a_long_permission_detail_can_be_read_to_the_end() {
 fn the_question_dims_the_desktop_and_has_a_hazard_band() {
     let view = ViewState::default();
     let desktop = Desktop { questions: vec![question("a.txt")], ..Desktop::default() };
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let picture = Picture::new(&desktop, &theme.id, &view, (W, H), 1);
         let before = Picture::new(&Desktop::default(), &theme.id, &view, (W, H), 1);
         // High Contrast is black already.
@@ -299,7 +299,7 @@ fn an_empty_checkbox_is_visible_inside_a_scroll() {
         { "type": "checkbox", "id": "c", "label": "Done", "checked": false }
     ] }]);
     let desktop = desktop_with(vec![window("w", [0, 0, 200, 100], children)]);
-    for theme in Themes::built_in().all() {
+    for theme in &Themes::built_in().all() {
         let view = ViewState::default();
         let picture = Picture::new(&desktop, &theme.id, &view, (W, H), 1);
         let rect = layout_desktop(&desktop, theme, &view, W, H).find("w", "c").unwrap().rect;

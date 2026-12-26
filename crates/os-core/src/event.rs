@@ -192,6 +192,25 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
+    /// Reads a text from a web address, such as an app that somebody shares. Lua has no word for it: only
+    /// the app drawer uses it.
+    ///
+    /// `=> link_read { address, site, content }`
+    ReadLink { address: String },
+    /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
+    ///
+    /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or
+    /// `=> theme_read { source, problem }`
+    ReadTheme { source: String },
+    /// Uses a tool of an outside service, such as `github.list_issues`. An app has to name each tool that
+    /// it uses in [`crate::App::services`], and the person has to switch it on.
+    ///
+    /// `=> service_answered { tool, arguments, answer }`
+    UseService {
+        tool: String,
+        #[serde(default)]
+        arguments: Value,
+    },
     /// Sends a message to this window later. Survives a restart.
     Schedule {
         delay_ms: u64,

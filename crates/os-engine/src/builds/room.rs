@@ -1,5 +1,5 @@
 //! What an app may do while it is tested or tried: work with files in a folder of its own. It can't
-//! reach the person's files, run programs, ask the agent or control the desktop.
+//! reach the person's files and outside services, run programs, ask the agent or control the desktop.
 
 use std::path::Path;
 
@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::code::{Files, samples};
 use crate::effects::{Outcome, Workspace, files};
-use crate::permissions::{Attempt, Reach, Verdict, check};
+use crate::permissions::{Access, Attempt, Reach, Verdict, check};
 use crate::search;
 
 /// The most that one search finds, as on the desktop.
@@ -67,6 +67,7 @@ impl Room {
             has_foreign: false,
             is_for_person: true,
             reach: Reach::default(),
+            access: Access::Reads,
         });
         if let Verdict::Deny(reason) = verdict {
             return Err(OsError::Denied(reason));
@@ -84,7 +85,8 @@ impl Room {
             }
             Command::RunShell { .. } => "run commands",
             Command::AskAgent { .. } => "ask the agent",
-            Command::Browse { .. } => "use the web",
+            Command::Browse { .. } | Command::ReadLink { .. } => "use the web",
+            Command::UseService { .. } => "use outside services",
             Command::OpenPicture { .. } => "open pictures",
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
                 "send messages to other windows"
@@ -92,7 +94,8 @@ impl Room {
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::ReadChanges { .. }
-            | Command::ReadBuild { .. } => "control the desktop",
+            | Command::ReadBuild { .. }
+            | Command::ReadTheme { .. } => "control the desktop",
             _ => return files::carry_out(&self.workspace, command),
         };
         Err(OsError::Denied(format!("an app can't {what} before it is installed")))

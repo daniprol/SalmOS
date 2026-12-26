@@ -105,6 +105,9 @@ impl Runtime {
                     Command::Schedule { delay_ms, msg_type, payload },
                 )
             }
+            ToolCall::UseService { name, arguments } => {
+                self.start_command(id, window_id, Command::UseService { tool: name, arguments })
+            }
             ToolCall::StartBuild { .. } => {
                 let started = self.start_build_tool(id, call);
                 started.map(Ran::Now).map_err(|error| error.to_string())

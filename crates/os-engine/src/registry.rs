@@ -32,6 +32,11 @@ impl Registry {
         }
     }
 
+    /// Takes an app away, where the computer has nothing that it could work with.
+    pub fn remove(&mut self, id: &str) {
+        self.entries.retain(|entry| entry.info.id != id);
+    }
+
     pub fn has(&self, id: &str) -> bool {
         self.entries.iter().any(|entry| entry.info.id == id)
     }

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::harness::agent;
+use crate::services::tests::connect_with;
 
 const WATER: &str = "app = { title = 'Water', icon = 'todo', capabilities = { 'fs_read' } }
 function update(m) end
@@ -25,7 +26,8 @@ fn an_app_is_saved_tagged_found_and_exported() {
     desk.act("drawer", "tags", Interaction::Submit("health, home".into()));
     assert_eq!(desk.items("drawer", "shelf"), ["All apps", "Not saved", "health", "home"]);
     desk.click("drawer", "export");
-    assert_eq!(desk.file("apps/water.lua").unwrap(), format!("-- tags: health, home\n{WATER}"));
+    let file = desk.file("apps/water.lua").unwrap();
+    assert_eq!(file, format!("-- tags: health, home\n-- may: fs_read\n{WATER}"));
     assert!(desk.text("drawer").contains("Written to apps/water.lua"));
 
     desk.os.dispatch(Message::new(Actor::Human, "water", "os.close", json!({}))).unwrap();
@@ -61,7 +63,10 @@ fn a_file_is_shown_before_it_becomes_an_app() {
 
     desk.act("drawer", "file", Interaction::Pick(1));
     let shown = desk.text("drawer");
-    assert!(shown.contains("It can read files") && shown.contains("glasses"), "{shown}");
+    assert!(
+        shown.contains("Read the files in your SalmOS folder") && shown.contains("glasses"),
+        "{shown}"
+    );
     assert!(add(&mut desk));
     // Another app can't change what the person is looking at.
     let other = WATER.replace("glasses", "something else");
@@ -105,4 +110,80 @@ fn the_side_and_the_words_choose_what_shows() {
     assert!(desk.text("drawer").contains("No app has this name"));
     desk.act("drawer", "find", Interaction::Type("HEAL".into()));
     assert_eq!(desk.items("drawer", "pick").len(), 1);
+}
+
+/// A desk where each link leads to an app with these abilities, on the site `real.example`.
+fn desk_with_link(app: &'static str) -> Desk {
+    let mut desk = desk(&[]);
+    connect_with(&mut desk.os, &[]);
+    desk.os.link_reader = Some(Arc::new(move |link| match link {
+        "a.example/water.lua" => Ok(LinkText { site: "real.example".into(), text: app.into() }),
+        _ => Err(OsError::Web("no such file".into())),
+    }));
+    desk.open("drawer");
+    desk.click("drawer", "import");
+    settle(&mut desk);
+    desk
+}
+
+#[test]
+fn a_link_shows_what_the_app_may_do_before_it_is_added() {
+    let mut desk = desk_with_link(
+        "app = { title = 'Water', capabilities = { 'shell' }, services = { 'github.get_me', 'x.y' } }
+        function update(m) end
+        function view(m) return Window('Water', { Text('glasses') }) end",
+    );
+    desk.act("drawer", "link", Interaction::Submit("a.example/other.lua".into()));
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("no such file"));
+
+    desk.act("drawer", "link", Interaction::Submit(" a.example/water.lua ".into()));
+    assert!(desk.text("drawer").contains("Reading the link"));
+    settle(&mut desk);
+    let shown = desk.text("drawer");
+    for part in [
+        "From real.example",
+        "Run commands on this computer",
+        "GitHub: ",
+        "Only after you connect GitHub",
+        "Use x.y",
+        "SalmOS doesn't know this",
+        "-- may: shell, github.get_me, x.y",
+        "glasses",
+    ] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    assert!(!shown.contains("no such file"), "the old error is gone");
+    // An agent that looks at the drawer reads the words of a stranger, before and after.
+    assert_eq!(desk.os.foreign_in("drawer").len(), 1);
+    desk.click("drawer", "add");
+    assert_eq!(desk.items("drawer", "pick"), ["Water"]);
+    assert!(desk.text("drawer").contains("With content from real.example"));
+    assert_eq!(desk.os.foreign_in("drawer").len(), 1);
+
+    // The person's own apps stay their own, although the drawer has the other one too.
+    let mine = WATER.replace("Water", "Mine");
+    let id = desk.os.open_app_from_source(agent(), "mine", &mine).unwrap();
+    desk.os.dispatch(Message::new(Actor::Human, &id, "os.save_app", json!({}))).unwrap();
+    for (index, marks) in [(0, 0), (1, 1)] {
+        desk.act("drawer", "pick", Interaction::Pick(index));
+        desk.click("drawer", "export");
+        let path = ["apps/mine.lua", "apps/water.lua"][index];
+        assert_eq!(desk.os.foreign_file(path).len(), marks, "{path}");
+    }
+}
+
+#[test]
+fn only_the_person_opens_a_link_and_only_the_os_answers() {
+    let mut desk = desk_with_link(WATER);
+    let submit = json!({ "value": "a.example/water.lua", "submit": true });
+    let lie = json!({ "address": "a.example/water.lua", "site": "x", "content": WATER });
+    for actor in [agent(), Actor::Remote("ana".into())] {
+        for (name, payload) in [("link", &submit), ("link_read", &lie)] {
+            let message = Message::new(actor.clone(), "drawer", name, payload.clone());
+            let _ = desk.os.dispatch(message);
+            settle(&mut desk);
+            assert!(!desk.text("drawer").contains("glasses"), "{actor} {name}");
+        }
+    }
 }

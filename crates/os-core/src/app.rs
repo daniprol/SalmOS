@@ -7,8 +7,10 @@ use crate::activity::{Reading, Work};
 use crate::build::Build;
 use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
+use crate::mode::Source;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
+use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
 use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
@@ -47,6 +49,12 @@ pub trait App {
         Vec::new()
     }
 
+    /// The tools of outside services that it may use, such as `github.list_issues`, one by one. Lua
+    /// patches can't add to them.
+    fn services(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The top-level fields of the model that the OS keeps for the next window of the app.
     fn remembers(&self) -> Vec<String> {
         Vec::new()
@@ -73,7 +81,7 @@ pub enum Capability {
     FsDelete,
     Shell,
     AskAgent,
-    /// Use the web. Only the Browser app has it.
+    /// Use the web. Only the Browser and the app drawer have it.
     Web,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
     Desktop,
@@ -88,6 +96,9 @@ pub struct SystemInfo {
     pub agent: Option<String>,
     /// `(id, name)` of every theme that can be chosen.
     pub themes: Vec<(String, String)>,
+    /// The ids of those that the person added, and can remove.
+    #[serde(default)]
+    pub added_themes: Vec<String>,
     pub apps: Vec<AppInfo>,
     /// The apps in the drawer.
     pub saved_apps: Vec<SavedApp>,
@@ -113,6 +124,9 @@ pub struct SystemInfo {
     pub agent_setup: Option<AgentSetup>,
     /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
     pub secrets: Vec<String>,
+    /// The outside services that the person can connect.
+    #[serde(default)]
+    pub services: Vec<ServiceInfo>,
     /// What the agent does at a certain time, in the order in which it was made.
     pub schedule: Vec<ScheduledTask>,
     /// What runs now.
@@ -151,6 +165,13 @@ pub struct SavedApp {
     pub info: AppInfo,
     pub tags: Vec<String>,
     pub capabilities: Vec<Capability>,
+    /// The tools of outside services that it may use.
+    #[serde(default)]
+    pub services: Vec<String>,
+    /// Where it has something from that is not from the person or their agent, such as the website
+    /// that it was imported from.
+    #[serde(default)]
+    pub foreign: Vec<Source>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

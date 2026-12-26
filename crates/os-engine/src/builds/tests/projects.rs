@@ -13,7 +13,7 @@ fn a_change_of_the_code_is_a_new_version_that_nobody_checked() {
     let mut desk = TestDesk::new();
     let id = desk.finished_build();
     let before = desk.build(&id);
-    assert_eq!(parts(&before), [("views.lua", 2), ("ways.lua", 20), ("main.lua", 17)]);
+    assert_eq!(parts(&before), [("views.lua", 2), ("ways.lua", 21), ("main.lua", 18)]);
     assert_eq!(before.checks.as_ref().unwrap().passed, 2);
     let redraw = desk.os.version();
     desk.now.set(desk.now.get() + 5);
@@ -30,7 +30,7 @@ fn a_change_of_the_code_is_a_new_version_that_nobody_checked() {
     desk.os.write_build_file(&id, "views.lua", VIEWS).unwrap();
     assert_eq!(desk.build(&id).version, after.version);
     desk.os.delete_build_file(&id, "views.lua").unwrap();
-    assert_eq!(parts(&desk.build(&id)), [("ways.lua", 20), ("main.lua", 17)]);
+    assert_eq!(parts(&desk.build(&id)), [("ways.lua", 21), ("main.lua", 18)]);
     let error = desk.os.delete_build_file(&id, "views.lua").unwrap_err();
     assert!(error.to_string().contains("only main.lua, samples/plan.txt"), "{error}");
 }

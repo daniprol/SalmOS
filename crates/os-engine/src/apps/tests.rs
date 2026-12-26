@@ -5,6 +5,7 @@ mod activity;
 mod agent_page;
 mod agents;
 mod builds;
+mod connections_page;
 mod drawer;
 mod finding;
 mod notes;
@@ -15,6 +16,7 @@ mod scheduled;
 mod shortcuts_page;
 mod system_apps;
 mod terminal;
+mod themes;
 mod usage;
 mod viewer;
 
@@ -25,8 +27,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use os_core::{
-    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, Message, OpenedPicture,
-    OsError, Picture, Reading, UiNode,
+    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, LinkText, Message,
+    OpenedPicture, OsError, Picture, Reading, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -91,8 +93,11 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         brain,
         ambient: false,
         browser: None,
+        link_reader: None,
+        theme_shelf: None,
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
+        services: None,
         gauge: Some(Box::new(|| Some(BUSY))),
         agents: None,
     })
@@ -363,7 +368,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 4);
+    assert_eq!(desk.model("settings")["tab"], 5);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);

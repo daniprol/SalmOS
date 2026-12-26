@@ -6,6 +6,7 @@ use os_core::{Build, BuildState, IconName, OsError};
 use super::checks::{Report, check_app};
 use super::code::{Files, split};
 use crate::jobs::JobResult;
+use crate::lua::pin::unpin;
 use crate::runtime::Runtime;
 
 impl Runtime {
@@ -26,6 +27,7 @@ impl Runtime {
             parts: Vec::new(),
             checks: None,
             capabilities: Vec::new(),
+            services: Vec::new(),
             summary: String::new(),
             replaces: None,
             version: 1,
@@ -45,7 +47,7 @@ impl Runtime {
                 build.title = saved.info.title.clone();
             }
             build.foreign = self.marks.of_app(app);
-            files = split(self.drawer.code(app).unwrap_or_default());
+            files = split(unpin(self.drawer.code(app).unwrap_or_default()));
         }
         self.builds.add(build, files)
     }

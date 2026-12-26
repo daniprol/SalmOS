@@ -254,6 +254,7 @@ mod tests {
             copied: None,
             state: json!({}),
             ui_tree: json!({}),
+            services: Vec::new(),
             messages: vec![],
             earlier: vec![],
             history: vec![],

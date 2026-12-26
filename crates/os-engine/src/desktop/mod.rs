@@ -15,7 +15,8 @@
 //! | `os.resize` | `w`, `h` | |
 //! | `os.theme` | `id` or `arg` | |
 //! | `os.setting` | `key` or `arg`, `value` or `checked` | Changes one of [`os_core::Settings`]. `shortcuts.<action>` changes the keys of an action, `null` gives it the usual ones, and `shortcuts` with `{}` resets all. Only [`Actor::Human`] |
-//! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent's services, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
+//! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent or for an outside service, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
+//! | `os.sign_in` | `service` or `arg` | Lets the person sign in at an outside service in their web browser, or tries its key again. Only [`Actor::Human`] |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
@@ -38,6 +39,8 @@
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
+//! | `os.import_theme` | `source` | Adds a theme that the person has looked at, and uses it. Only [`Actor::Human`] |
+//! | `os.remove_theme` | `id` or `arg` | Removes a theme that was added. Only [`Actor::Human`] |
 //! | `os.build` | `goal` or `value`, `name?`, `app?` | An agent makes a whole app in the background, or a new version of a saved one |
 //! | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on. `os.ask` and `os.fix` of a trial window do the same |
 //! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
@@ -53,6 +56,7 @@ mod room;
 mod screen;
 mod session;
 mod stand_in;
+mod themes;
 mod windows;
 
 pub use os_core::Rect;
@@ -202,6 +206,8 @@ impl Runtime {
             "os.tag_app" => self.tag_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,
+            "os.import_theme" => self.import_theme(message)?,
+            "os.remove_theme" => self.remove_theme(text(message, "id")?)?,
             "os.build" => self.request_build(message)?,
             "os.change_build" => self.change_build(message)?,
             "os.try_build" => self.try_build(message)?,
@@ -275,6 +281,7 @@ impl Runtime {
                     input: Some(error),
                     with_copied: !is_guest,
                     by_person: message.actor == Actor::Human,
+                    foreign: asked_by(&message.actor, FIX_PROMPT),
                     ..AgentPrompt::default()
                 };
                 self.ask_agent(prompt, false)?;
@@ -292,6 +299,7 @@ impl Runtime {
                 None => self.undo_run(text(message, "arg")?, &by.actor)?,
             },
             "os.mode" => self.change_mode(message)?,
+            "os.sign_in" => self.sign_in(text(message, "service")?)?,
             "os.pause_agent" | "os.resume_agent" => {
                 let pause = message.msg_type == "os.pause_agent";
                 match message.text("id").or_else(|| message.text("arg")) {

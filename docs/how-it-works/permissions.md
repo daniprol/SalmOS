@@ -13,10 +13,13 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `fs_delete` | Move files and folders to the trash |
 | `shell` | Run shell commands |
 | `ask_agent` | Ask the agent for help |
-| `web` | Use web pages. Only the Browser app has it |
+| `web` | Use web pages. Only Browser has it, and the app drawer for links to apps |
 | `desktop` | Control other windows and the desktop |
 
-A live patch can't add to the list. An agent can write a *new* app with any capabilities, but that
+The tools of [services that you connected](../get-started/connections.md) are not a capability. An app lists each
+tool that it uses in `services`, and it works only when you switched it on.
+
+A live patch can't add to these lists. An agent can write a *new* app with any capabilities, but that
 app is agent code, so the second part applies.
 
 ## 2. Does a person have to agree first?
@@ -27,10 +30,12 @@ app is agent code, so the second part applies.
 | Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, look at a page | Runs | Runs |
-| Open an address, send a form, press a button of a page | Runs | Asks |
+| Open an address or a link to an app, send a form, press a button of a page | Runs | Asks |
 | Delete a file or folder | Asks | Asks |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
+| Read something at a connected service, such as GitHub | Runs | Asks. The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
+| Change or send something at a connected service | Asks | Asks |
 | Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
@@ -43,7 +48,7 @@ This table is for the mode Ask, which every conversation begins with. For what a
 choose [another mode](../agents/modes.md) in each conversation. Code that an agent wrote always has these rules.
 
 **Content that is not from you.** SalmOS marks the files and windows that got something from a web page, from a command
-that may use the network, or from a guest. Code of an agent that has such a mark also asks before it makes
+that may use the network, from a connected service, or from a guest. Code of an agent that has such a mark also asks before it makes
 a new file, and an earlier **Allow for this request** no longer counts for it. The marks are names of files, so a copy that you make in another
 program has none.
 
@@ -88,7 +93,8 @@ buttons. So no app can wear you down.
 An app that you [import](../apps/drawer.md#share-an-app) is Lua code that a stranger may have written.
 SalmOS treats it like an app of the agent, from the first time you open it and for ever: the same sandbox,
 and the same questions as for "everybody else". Before it is in your drawer, you see its code and what it
-may do. An agent can't put anything in your drawer, change what is there, or import an app.
+may do, and it never gets more than that. For an agent, the texts in such an app are
+[not from you](../agents/modes.md). An agent can't put anything in your drawer, change what is there, or import an app.
 
 ## Closing windows
 

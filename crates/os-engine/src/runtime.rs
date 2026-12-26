@@ -27,8 +27,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Message, OsError, PictureReader,
-    Reading, Secrets, Settings, ToolResult,
+    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, LinkReader, Message, OsError,
+    PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
 };
 
 use crate::builds::Projects;
@@ -43,6 +43,7 @@ use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use crate::search::Search;
+use crate::services::Links;
 pub(crate) use bus::RECENT_EVENTS;
 use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
@@ -73,8 +74,11 @@ pub struct Runtime {
     pub(crate) themes: Vec<(String, String)>,
     pub(crate) clock: Box<dyn Fn() -> u64>,
     pub(crate) browser: Option<Browser>,
+    pub(crate) theme_shelf: Option<ThemeShelf>,
+    pub(crate) link_reader: Option<LinkReader>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
+    pub(crate) links: Links,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 

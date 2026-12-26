@@ -1,0 +1,75 @@
+//! The commands that only hand something to another part of the OS: messages, timers, requests for the
+//! agent, and errors.
+
+use os_core::{Command, Message, OsError, Source};
+
+use super::{Outcome, Request};
+use crate::harness::{AgentPrompt, cut_middle};
+use crate::origin::add_all;
+use crate::permissions::is_from_person;
+use crate::runtime::{MAX_TIMERS, Origin, Runtime};
+
+/// How much of the output of a command the agent gets, in bytes.
+const MAX_INPUT: usize = 20_000;
+
+impl Runtime {
+    pub(crate) fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
+        let window_id = &request.window_id;
+        match request.command.clone() {
+            Command::Send { window_id: target, msg_type, mut payload } => {
+                let target = target.unwrap_or_else(|| window_id.clone());
+                self.check_target(&target, &msg_type)?;
+                self.mark_target(request, &target, &msg_type, &mut payload);
+                let message = Message::new(request.acting_as(), target, msg_type, payload);
+                let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                let action = Origin::Action(request.run().map(String::from));
+                self.enqueue(message, if from_timer { Origin::Timer } else { action });
+            }
+            Command::Schedule { delay_ms, msg_type, mut payload } => {
+                self.check_target(window_id, &msg_type)?;
+                if self.store.timers_of(window_id)?.len() >= MAX_TIMERS {
+                    let text = format!("`{window_id}` waits for {MAX_TIMERS} timers already");
+                    return Err(OsError::Invalid(text));
+                }
+                let due_ms = (self.clock)().saturating_add(delay_ms);
+                self.mark_target(request, window_id, &msg_type, &mut payload);
+                let message =
+                    Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
+                self.store.add_timer(due_ms, &message)?;
+            }
+            Command::AskAgent { prompt, input } => {
+                let window_id = window_id.clone();
+                // An app that goes on by itself, after a timer or a result, waits for no one.
+                let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                let background = from_timer || !is_from_person(&request.actor);
+                let by_person = !from_timer && request.is_for_person() == Some(true);
+                let input = input.map(|input| cut_middle(&input, MAX_INPUT));
+                let mut foreign = self.foreign_for_agent(request);
+                // The agent may read more than whoever asks it here, so it has to know that these are
+                // not the person's words.
+                add_all(&mut foreign, self.asker(request).into_iter().collect());
+                foreign.extend(input.as_deref().map(Source::input));
+                let prompt = AgentPrompt {
+                    window_id,
+                    prompt,
+                    input,
+                    background,
+                    by_person,
+                    foreign,
+                    ..AgentPrompt::default()
+                };
+                self.ask_agent(prompt, true)?;
+            }
+            Command::ReportError { error } => self.set_error(window_id, Some(error)),
+            _ => {}
+        }
+        Ok(Outcome::default())
+    }
+
+    fn check_target(&self, window_id: &str, msg_type: &str) -> Result<(), OsError> {
+        if msg_type.starts_with("os.") || self.app(window_id).is_some() {
+            return Ok(());
+        }
+        Err(OsError::UnknownWindow(window_id.into()))
+    }
+}

@@ -16,7 +16,9 @@ nav = [
     { "More built-in apps" = "get-started/apps.md" },
     { "Find things" = "get-started/finding.md" },
     { "Keys and mouse" = "get-started/keys.md" },
+    { "The demo in a web page" = "get-started/demo.md" },
     { "Connect a model" = "get-started/models.md" },
+    { "Connect GitHub and Google" = "get-started/connections.md" },
   ] },
   { "How it works" = [
     { "Architecture" = "how-it-works/architecture.md" },

@@ -47,6 +47,8 @@ pub struct Running {
     /// What shell commands print, by the command, and what the agent answers.
     pub shell_answers: BTreeMap<String, Value>,
     pub agent_answers: VecDeque<String>,
+    /// What the tools of outside services answer, by their ids.
+    pub service_answers: BTreeMap<String, Value>,
     pub troubles: Vec<Trouble>,
     pub view: UiNode,
     /// All views since the caller took them.
@@ -74,6 +76,7 @@ impl Running {
         self.ends = ends;
         self.shell_answers.clear();
         self.agent_answers.clear();
+        self.service_answers.clear();
         self.views.clear();
         self.open(remembered(practice)?)
     }

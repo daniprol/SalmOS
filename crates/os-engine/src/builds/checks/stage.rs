@@ -58,6 +58,7 @@ impl Stage<'_> {
             queue: VecDeque::new(),
             shell_answers: BTreeMap::new(),
             agent_answers: VecDeque::new(),
+            service_answers: BTreeMap::new(),
             troubles: Vec::new(),
             view,
             views: Vec::new(),
