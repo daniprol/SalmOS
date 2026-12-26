@@ -38,9 +38,14 @@
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
+//! | `os.build` | `goal` or `value`, `name?`, `app?` | An agent makes a whole app in the background, or a new version of a saved one |
+//! | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on. `os.ask` and `os.fix` of a trial window do the same |
+//! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
+//! | `os.install_build` | `build`, `version` | Puts this version of a finished build in the drawer |
+//! | `os.remove_build` | `build` | Deletes a build. Undo doesn't bring it back |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
-//! have a widget with an `os.` id. `os.ask`, `os.fix` and `os.cancel` are not for agents. The four
+//! have a widget with an `os.` id. `os.ask`, `os.build`, `os.fix` and `os.cancel` are not for agents. The four
 //! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
@@ -51,21 +56,22 @@ mod stand_in;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{Actor, App, Message, OsError, Source};
+use os_core::{Actor, App, Message, OsError};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
+use crate::drawer::memory::recall;
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
-use crate::origin::carried;
+use crate::origin::{asked_by, carried};
 use crate::permissions::{HINT_NAME, may_send};
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
 pub use windows::Hint;
-pub(crate) use windows::{Window, Windows, is_reserved, was_patched};
+pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};
 
 /// How long a suggestion stays.
 const HINT_MS: u64 = 20_000;
@@ -196,6 +202,11 @@ impl Runtime {
             "os.tag_app" => self.tag_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,
+            "os.build" => self.request_build(message)?,
+            "os.change_build" => self.change_build(message)?,
+            "os.try_build" => self.try_build(message)?,
+            "os.install_build" => self.install_build(message)?,
+            "os.remove_build" => self.remove_build(message)?,
             "os.setting" => self.change_setting(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
@@ -228,13 +239,11 @@ impl Runtime {
                 let prompt = message.text("prompt").or_else(|| message.text("value"));
                 let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
                 let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
+                if self.ask_about_build(message, &prompt)? {
+                    return Ok(());
+                }
                 let target = message.text("target").map(String::from);
-                let foreign = match &message.actor {
-                    Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
-                    // The person saw only the label of the suggestion.
-                    Actor::Agent(_) => vec![Source::suggestion(&prompt)],
-                    Actor::Human | Actor::System => Vec::new(),
-                };
+                let foreign = asked_by(&message.actor, &prompt);
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
@@ -247,8 +256,18 @@ impl Runtime {
                 self.ask_agent(prompt, false)?;
             }
             "os.fix" => {
-                let error = self.windows.find_mut(id)?.error.take();
+                let is_trial = self.is_trial(id);
+                if is_trial && message.actor != Actor::Human {
+                    self.refuse_trial(id)?;
+                }
+                let error = self.windows.find_mut(id)?.error.clone();
                 let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
+                if is_trial {
+                    self.change_tried_build(id, FIX_PROMPT, Some(error))?;
+                    self.windows.find_mut(id)?.error = None;
+                    return Ok(());
+                }
+                self.windows.find_mut(id)?.error = None;
                 // It can quote the output of a program, so it is not a part of the request.
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
@@ -304,18 +323,26 @@ impl Runtime {
         let may_reuse =
             message.payload["reuse"] == true || source.is_none() && needs_one_window(app_id);
         let latest = self.windows.latest_of(app_id, source.as_deref());
-        let window_id = match latest.filter(|_| may_reuse) {
+        let open = self.window_with_memory(app_id).or(latest.filter(|_| may_reuse));
+        let window_id = match open {
             Some(id) => {
                 self.windows.focus(&id)?;
                 id
             }
             None => {
-                let app = match &source {
+                let mut app = match &source {
                     Some(source) => (self.from_source)(app_id, source)?,
                     None => self.registry.open(app_id)?,
                 };
+                let memory = (!app.remembers().is_empty()).then(|| app_id.to_string());
+                if memory.is_some()
+                    && let Some(data) = self.memory.read(app_id)?
+                {
+                    recall(app.as_mut(), &data)?;
+                }
                 let is_saved = source.is_some();
                 let id = self.open_window(app_id, app, source);
+                self.windows.find_mut(&id)?.memory = memory;
                 if is_saved {
                     self.mark_opened(app_id, &id);
                 }

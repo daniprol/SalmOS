@@ -7,6 +7,7 @@
 //!
 //! The files are outside of the workspace, where no app and no agent can reach them.
 
+pub(crate) mod memory;
 mod shelf;
 #[cfg(test)]
 mod tests;
@@ -16,19 +17,21 @@ use os_core::{Capability, ChangeKind, Command, Message, OsError, SavedApp};
 use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
 use crate::runtime::Runtime;
+pub use memory::Memory;
 pub use shelf::Shelf;
-pub(crate) use shelf::slug;
-use shelf::{one_file, read, with_tags};
+use shelf::one_file;
+pub(crate) use shelf::{is_safe, read, slug, with_tags};
 
 /// Where exported apps go in the workspace.
 const EXPORTS: &str = "apps";
 /// How many letters the id of an app has, at most.
-const MAX_ID: usize = 40;
+pub(crate) const MAX_ID: usize = 40;
 
 impl Runtime {
     /// `os.save_app`: keeps the app of a window as it is now, with everything that was changed in it.
     /// An app that came from the drawer is replaced there.
     pub(crate) fn save_app(&mut self, message: &Message) -> Result<(), OsError> {
+        self.refuse_trial(&message.window_id)?;
         let window = self.windows.find_mut(&message.window_id)?;
         let (title, app_id) = (window.app.title().to_string(), window.app_id.clone());
         let Some(source) = window.source.clone() else {
@@ -50,7 +53,9 @@ impl Runtime {
             return Err(OsError::Invalid("a change wants to give the app new capabilities".into()));
         }
         self.mark_kept(&message.window_id, &id);
-        self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))
+        self.put_in_drawer(message, &id, Some(with_tags(&tags, &code)), format!("Saved {title}"))?;
+        self.begin_memory(&message.window_id, &id);
+        Ok(())
     }
 
     /// `os.import_app`: keeps an app that the person has looked at. The message carries the code
@@ -126,13 +131,17 @@ impl Runtime {
         installed.chain(self.drawer.apps().map(|app| app.info.id.clone())).collect()
     }
 
-    /// Whether the window has an app of an agent that the drawer doesn't have like this.
+    /// Whether the window has an app of an agent that the drawer doesn't have like this. The app of a
+    /// trial is kept as a build.
     pub(crate) fn is_unsaved(&self, window: &Window) -> bool {
-        window.source.as_ref().is_some_and(|source| {
-            let patches = window.app.snapshot().patches;
-            let code = one_file(read(source).1, &patches, &window.app.capabilities());
-            self.drawer.with_code(&code).is_none()
-        })
+        let source = window.source.as_ref().filter(|_| window.trial.is_none());
+        source.is_some_and(|source| self.saved_as(source, window).is_none())
+    }
+
+    /// The app in the drawer that is exactly the one of the window, with everything that was changed.
+    fn saved_as(&self, source: &str, window: &Window) -> Option<&str> {
+        let patches = window.app.snapshot().patches;
+        self.drawer.with_code(&one_file(read(source).1, &patches, &window.app.capabilities()))
     }
 
     /// The id and the title of the app that a message names.
@@ -145,21 +154,35 @@ impl Runtime {
 
     /// Starts the app once, so that only what works gets into the drawer. Returns its title and
     /// what it may do.
-    fn check_app(&self, id: &str, code: &str) -> Result<(String, Vec<Capability>), OsError> {
+    pub(crate) fn check_app(
+        &self,
+        id: &str,
+        code: &str,
+    ) -> Result<(String, Vec<Capability>), OsError> {
         let app = (self.from_source)(id, code)?;
         check_view(&app.view(), id, &app.capabilities(), true)?;
         Ok((app.title().into(), app.capabilities()))
     }
 
-    fn free_app_id(&self, name: &str) -> String {
+    /// An id that no app has, and that none had whose data are still there. The one of a build is
+    /// not free either while the build is there: undo takes its app out of the drawer, and then the
+    /// person can install it again.
+    pub(crate) fn free_app_id(&self, name: &str) -> String {
         let id = slug(name, MAX_ID);
-        let is_free =
-            |id: &String| !is_reserved(id) && !self.registry.has(id) && self.drawer.is_free(id);
+        let is_built =
+            |id: &String| self.builds.iter().any(|it| it.build.replaces.as_ref() == Some(id));
+        let is_free = |id: &String| {
+            !is_reserved(id)
+                && !self.registry.has(id)
+                && self.drawer.is_free(id)
+                && !self.memory.has(id)
+                && !is_built(id)
+        };
         let numbered = (2..).map(|number| format!("{id}-{number}"));
         std::iter::once(id.clone()).chain(numbered).find(is_free).unwrap_or(id)
     }
 
-    fn put_in_drawer(
+    pub(crate) fn put_in_drawer(
         &mut self,
         message: &Message,
         id: &str,

@@ -4,7 +4,7 @@
 //! 1. [`ui`]: what a window can contain (the widget tree).
 //! 2. [`event`]: what can happen (messages) and what an app can ask for (commands).
 //! 3. [`app`]: what an app is.
-//! 4. [`agent`]: what an AI agent sees and the nine tools it has.
+//! 4. [`agent`]: what an AI agent sees and the tools it has.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
@@ -17,11 +17,13 @@
 //! 14. [`activity`]: what the computer and the agent are busy with.
 //! 15. [`mode`]: how much the agent may do without a question.
 //! 16. [`run`]: what the agents work on, step by step.
-//! 17. [`ports`]: the traits that connect the engine to the outside world.
+//! 17. [`build`]: an app that an agent is making.
+//! 18. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
 pub mod app;
+pub mod build;
 pub mod diff;
 pub mod error;
 pub mod event;
@@ -43,6 +45,7 @@ pub mod usage;
 pub use activity::{Gauge, Reading, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{App, AppInfo, AppState, Capability, ChangeInfo, SavedApp, SystemInfo, WindowInfo};
+pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use diff::{DiffKind, DiffLine};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};

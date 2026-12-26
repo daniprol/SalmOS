@@ -4,15 +4,16 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use os_core::{
-    AgentSettings, App, Brain, Browser, EventStore, Gauge, OsError, PictureReader, Provider,
-    Secrets, Settings,
+    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, OsError, PictureReader,
+    Provider, Secrets, Settings,
 };
 
 use super::Runtime;
 use super::bus::KEPT_EVENTS;
 use super::schedule::Schedule;
+use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
-use crate::drawer::Shelf;
+use crate::drawer::{Memory, Shelf};
 use crate::effects::{Workspace, confine};
 use crate::harness::Harness;
 use crate::history::History;
@@ -34,6 +35,8 @@ pub struct RuntimeConfig {
     pub from_source: AppFromSource,
     /// The folder with the apps in the drawer. It must be outside of the workspace.
     pub drawer: PathBuf,
+    /// The folder with the apps that agents are making. It must be outside of the workspace too.
+    pub builds: PathBuf,
     /// `(id, name)` of every theme.
     pub themes: Vec<(String, String)>,
     /// Milliseconds since 1970.
@@ -50,6 +53,8 @@ pub struct RuntimeConfig {
     pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
+    /// Finds what doesn't fit into the window of an app.
+    pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
     pub gauge: Option<Gauge>,
 }
@@ -101,7 +106,10 @@ impl Runtime {
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             search: Search::default(),
+            memory: Memory::open(&config.drawer),
             drawer: Shelf::open(config.drawer, config.from_source),
+            builds: Projects::open(config.builds),
+            fits: config.fits,
             running: Vec::new(),
             confines: confine::is_possible(),
             programs: Vec::new(),

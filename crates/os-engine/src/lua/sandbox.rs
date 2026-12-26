@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use mlua::chunk::ChunkMode;
-use mlua::debug::DebugEvent;
+use mlua::debug::{Debug, DebugEvent};
 use mlua::{
     Error, FromLuaMulti, Function, HookTriggers, IntoLuaMulti, Lua, LuaOptions, MultiValue, StdLib,
     Value, VmState,
@@ -56,9 +56,11 @@ impl Sandbox {
         let triggers = HookTriggers::new().every_nth_instruction(CHECK_EVERY).on_calls();
         self.lua.set_hook(triggers, move |_, debug| {
             let is_count = debug.event() == DebugEvent::Count;
-            meter.spend(if is_count { CHECK_EVERY as usize } else { 1 })?;
-            meter.check()?;
-            Ok(VmState::Continue)
+            let spent = meter.spend(if is_count { CHECK_EVERY as usize } else { 1 });
+            match spent.and_then(|()| meter.check()) {
+                Ok(()) => Ok(VmState::Continue),
+                Err(too_long) => Err(at_line(debug, too_long.into())),
+            }
         })
     }
 
@@ -70,11 +72,18 @@ impl Sandbox {
         source: &str,
         arguments: impl IntoLuaMulti,
     ) -> Result<R, OsError> {
+        self.call(&self.compile(name, source)?, arguments)
+    }
+
+    /// Reads source code without running it.
+    pub fn compile(&self, name: &str, source: &str) -> Result<Function, OsError> {
         let chunk = self.lua.load(source).set_name(format!("={name}")).set_mode(ChunkMode::Text);
-        self.meter.start_call();
-        let results = chunk.call(arguments);
-        self.meter.end_call();
-        results.map_err(readable)
+        chunk.into_function().map_err(readable)
+    }
+
+    /// For Rust functions that a call reaches and that have limits of their own.
+    pub fn meter(&self) -> Rc<Meter> {
+        self.meter.clone()
     }
 
     pub fn call<R: FromLuaMulti>(
@@ -99,6 +108,14 @@ impl Sandbox {
 
     pub fn lua(&self) -> &Lua {
         &self.lua
+    }
+}
+
+/// Adds the place in the code that runs now, as Lua does with its own errors.
+fn at_line(debug: &Debug, error: Error) -> Error {
+    match (debug.source().short_src, debug.current_line()) {
+        (Some(file), Some(line)) => Error::runtime(format!("{file}:{line}: {}", message_of(error))),
+        _ => error,
     }
 }
 

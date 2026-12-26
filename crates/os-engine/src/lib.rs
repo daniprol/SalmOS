@@ -14,10 +14,12 @@
 //! - [`lua`]: apps and live patches written in Lua.
 //! - [`harness`]: the AI agent and its six tools.
 //! - [`drawer`]: the saved apps.
+//! - `builds`: the apps that an agent makes in the background, with their tests.
 //! - [`search`]: what the Ctrl+K box finds.
 //! - [`apps`]: the built-in Rust apps.
 
 pub mod apps;
+mod builds;
 mod compare;
 pub mod desktop;
 pub mod drawer;

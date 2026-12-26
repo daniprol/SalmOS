@@ -32,7 +32,9 @@ impl Runtime {
         let window_id = self.windows.front().map(|window| window.id.clone()).unwrap_or_default();
         let payload = json!({ "characters": characters });
         let event = self.log(Message::new(Actor::System, &window_id, COPIED, payload))?;
-        self.notice(&event);
+        if !self.is_trial(&event.message.window_id) {
+            self.notice(&event);
+        }
         Ok(())
     }
 

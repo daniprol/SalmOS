@@ -11,11 +11,21 @@ use super::*;
 const GATE: &str = "echo gate";
 
 fn read(path: &str) -> ToolCall {
-    ToolCall::FsOps { op: FsOp::Read, path: path.into(), content: String::new() }
+    ToolCall::FsOps {
+        op: FsOp::Read,
+        path: path.into(),
+        content: String::new(),
+        old: String::new(),
+    }
 }
 
 fn delete(path: &str) -> ToolCall {
-    ToolCall::FsOps { op: FsOp::Delete, path: path.into(), content: String::new() }
+    ToolCall::FsOps {
+        op: FsOp::Delete,
+        path: path.into(),
+        content: String::new(),
+        old: String::new(),
+    }
 }
 
 fn inspect(window_id: &str) -> ToolCall {
@@ -52,6 +62,26 @@ fn assert_last_failed(seen: &Mutex<Seen>, request: &str, expected: &str) {
     let result = results(seen, request).pop().unwrap();
     assert!(!result.ok, "{result:?}");
     assert_eq!(result.output, expected);
+}
+
+#[test]
+fn an_edit_needs_the_latest_text_too() {
+    let edit = |old: &str| ToolCall::FsOps {
+        op: FsOp::Edit,
+        path: "a.txt".into(),
+        content: "mine".into(),
+        old: old.into(),
+    };
+    let first = gated(vec![read("a.txt")], vec![vec![edit("new")], vec![reply("Done.")]]);
+    let (mut desk, seen) = busy_desk(vec![("first", first)]);
+    desk.write("a.txt", "old");
+    desk.ask("pad", "first");
+    desk.wait();
+    desk.write("a.txt", "new");
+    desk.permit("first");
+    let failed = results(&seen, "first").into_iter().find(|result| !result.ok).unwrap();
+    assert!(failed.output.to_string().contains("Read it again"), "{failed:?}");
+    assert_eq!(desk.read("a.txt").unwrap(), "new");
 }
 
 #[test]

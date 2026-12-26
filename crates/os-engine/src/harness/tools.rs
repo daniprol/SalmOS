@@ -1,4 +1,4 @@
-//! The nine tools. Each error says what would have worked, because the next thing that reads it
+//! The tools. Each error says what would have worked, because the next thing that reads it
 //! is a model that tries again.
 
 use os_core::agent::FsOp;
@@ -6,6 +6,7 @@ use os_core::{Command, Message, OsError, ShellMode, ToolCall};
 use serde_json::{Value, json};
 
 use super::{AGENT_CAPABILITIES, agent};
+use crate::builds::{Answer, build_of, replace_once};
 use crate::desktop::DESKTOP_ID;
 use crate::history::Author;
 use crate::permissions::may_send;
@@ -36,6 +37,13 @@ impl Runtime {
         window_id: &str,
         call: &ToolCall,
     ) -> Result<Ran, String> {
+        if let Some(build) = build_of(window_id) {
+            match self.run_build_tool(build, call)? {
+                Answer::Now(output) => return Ok(Ran::Now(output)),
+                Answer::Later(ticket) => return Ok(Ran::Later(ticket)),
+                Answer::Usual => {}
+            }
+        }
         match call.clone() {
             ToolCall::InspectUi { window_id } => {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
@@ -59,11 +67,28 @@ impl Runtime {
                 };
                 patched.map(Ran::Now).map_err(|error| self.explain(error))
             }
-            ToolCall::FsOps { op, path, content } => {
+            ToolCall::FsOps { op, path, content, old } => {
                 let command = match op {
                     FsOp::List => Command::ListDir { path },
                     FsOp::Read => Command::ReadFile { path },
                     FsOp::Write => Command::WriteFile { path, content },
+                    FsOp::Edit => {
+                        // Whether a text is in it says something about the file, and nobody was asked.
+                        if self
+                            .workspace
+                            .reach(&Command::ReadFile { path: path.clone() })
+                            .is_private
+                        {
+                            return Err(format!(
+                                "`{path}` is private. Read it first, and then write all of it: the \
+                                 person is asked both times"
+                            ));
+                        }
+                        let text = self.workspace.read(&path);
+                        let new = text.and_then(|text| replace_once(&path, &text, &old, &content));
+                        let content = new.map_err(|error| error.to_string())?;
+                        Command::WriteFile { path, content }
+                    }
                     FsOp::Delete => Command::DeletePath { path },
                 };
                 self.start_command(id, window_id, command)
@@ -79,6 +104,13 @@ impl Runtime {
                     &window_id,
                     Command::Schedule { delay_ms, msg_type, payload },
                 )
+            }
+            ToolCall::StartBuild { .. } => {
+                let started = self.start_build_tool(id, call);
+                started.map(Ran::Now).map_err(|error| error.to_string())
+            }
+            ToolCall::CheckApp {} => {
+                Err("only the agent of a build can use this. Start one with `start_build`".into())
             }
             ToolCall::Plan { steps } => {
                 self.change_run(id, |run| run.plan = steps);

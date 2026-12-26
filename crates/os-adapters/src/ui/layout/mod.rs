@@ -59,7 +59,8 @@ pub use screen::{ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use shortcut_list::{ListRow, ShortcutList};
 pub use size::{
-    bar_height, chart_of, group_inside, line_height, row_height, text_font, text_margin,
+    bar_height, chart_of, group_inside, label_width, line_height, natural_size, row_height,
+    text_font, text_margin,
 };
 pub use slider::SliderPart;
 pub use switcher::{SwitcherPart, Tile};
@@ -68,7 +69,7 @@ pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
 pub use tooltip::Tooltip;
-pub use window::WindowPart;
+pub use window::{TRIAL_H, WindowPart};
 
 use super::rect::Rect;
 

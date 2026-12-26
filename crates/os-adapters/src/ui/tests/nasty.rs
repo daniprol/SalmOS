@@ -10,7 +10,7 @@ use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, Selected, WINDOW_BODY};
 use crate::ui::*;
 
 /// Wrong, extreme and empty values, which agents and broken apps will send sooner or later.
-fn nasty_children() -> Value {
+pub fn nasty_children() -> Value {
     let long_word = "x".repeat(500);
     json!([
         { "type": "row", "children": [

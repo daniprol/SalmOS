@@ -9,6 +9,8 @@ use super::Painter;
 use crate::ui::icons::app_picture;
 use crate::ui::layout::{Parts, Placed, ScreenLayout, ScrollArea};
 
+const TRIAL: &str = "Trial with practice files. Yours are out of reach";
+
 impl Painter<'_> {
     /// The first box is the frame. The others are cut at the round corners of the window.
     pub(super) fn window(&mut self, boxes: &[Placed], icon: IconName) {
@@ -26,6 +28,9 @@ impl Painter<'_> {
             hovered: hovered.filter(|(window, _)| window == frame.window).map(|(_, act)| *act),
         };
         self.ui.window(frame.rect.into(), &part.boxes, title);
+        if let Some(sign) = part.trial {
+            self.ui.trial(sign.into(), TRIAL);
+        }
         self.ui.inside(part.content.into());
         self.boxes(content);
         if let Some(area) = &part.scroll {
