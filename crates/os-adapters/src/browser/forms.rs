@@ -53,7 +53,9 @@ impl Tab {
         };
         let result = self.run_on(field.node, script, arguments)?;
         if result["result"]["value"] == "secret" {
-            return Err(OsError::Web("SalmOS does not type passwords yet".into()));
+            return Err(OsError::Web(
+                "Type a password in the picture of the page, where nothing remembers it".into(),
+            ));
         }
         Ok(())
     }
@@ -62,18 +64,7 @@ impl Tab {
     pub fn press_enter(&mut self, node: u64) -> Result<(), OsError> {
         let focus = self.pipe.call("DOM.focus", json!({ "backendNodeId": node }), ANSWER);
         focus.map_err(gone)?;
-        for (kind, text) in [("keyDown", "\r"), ("keyUp", "")] {
-            let key = json!({
-                "type": kind, "text": text, "key": "Enter", "code": "Enter",
-                "windowsVirtualKeyCode": 13,
-            });
-            match self.pipe.call("Input.dispatchKeyEvent", key, ANSWER) {
-                // The page may leave before it answers.
-                Ok(_) | Err(CallError::Refused(_)) => {}
-                Err(error) => return Err(error.into()),
-            }
-        }
-        Ok(())
+        self.key(json!({ "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13 }), "\r")
     }
 
     /// Runs a function with the element as `this`.
@@ -85,6 +76,7 @@ impl Tab {
             "objectId": element["object"]["objectId"],
             "arguments": arguments,
             "returnByValue": true,
+            "userGesture": true,
         });
         match self.pipe.call("Runtime.callFunctionOn", call, ANSWER) {
             Ok(result) => Ok(result),

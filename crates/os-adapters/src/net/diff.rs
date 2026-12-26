@@ -271,6 +271,7 @@ mod tests {
                 plain: true,
                 style: TextStyle::Normal,
                 secret: false,
+                select_all: false,
             };
             let items = (0..40).map(|n| format!("Note number {n}")).collect();
             let list = UiNode::List {

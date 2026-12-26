@@ -90,6 +90,8 @@ person, agent, remote viewer, timer
   model call or tool.
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an
   `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an error.
+- **A picture of a page belongs to the person's hands.** What they click and type on it goes to the page as
+  `os.touch`, past every app and the history, because it can be a password (`effects/touch.rs`).
 - **A photo or PDF is never trusted.** `salmos read-picture` reads it in a process of its own with limits
   (`os-adapters/src/picture`), so that a bad file ends that process and not the desktop.
 - **Every connection has the same rules.** WebSocket and QUIC only carry packets, in `net/wire.rs`.

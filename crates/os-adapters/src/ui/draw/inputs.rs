@@ -49,8 +49,8 @@ impl Painter<'_> {
                 let (left, right) = (x_at(start), x_at(end));
                 let ground = rect(left, place.y as f32, right - left, place.h as f32);
                 self.ui.c.clip(ground, [0.0; 4]);
-                self.ui.c.skin(ground, &theme.select.clone().round(0.0).flat());
-                self.ui.c.label(place.into(), text, area.font, theme.select.ink, 0.0);
+                self.ui.c.skin(ground, &theme.marked());
+                self.ui.c.label(place.into(), text, area.font, theme.marked().ink, 0.0);
                 self.ui.c.unclip();
             }
         }

@@ -108,13 +108,18 @@ fn only_the_persons_own_hands_send_something_to_a_website() {
     let browse = |action, ask_first| Command::Browse { action, ask_first };
     let link = PageLink { node: 1, url: "https://a.example/".into() };
     let others = [Actor::System, agent(), Actor::Remote("ana".into())];
-    for looks in
-        [PageAction::Back, PageAction::Look, PageAction::Follow { visit: "v".into(), link }]
-    {
+    let look = PageAction::Look { wait: false };
+    for looks in [PageAction::Back, look, PageAction::Follow { visit: "v".into(), link }] {
         for actor in others.iter().chain([&Actor::Human]) {
             let command = browse(looks.clone(), true);
             assert_eq!(check(&attempt(actor, &command)), Verdict::Allow, "{looks:?}");
         }
+    }
+    let touch = browse(PageAction::Touch { touches: Vec::new() }, false);
+    for actor in others.iter().chain([&Actor::Human]) {
+        // It never comes from an app. The hands of the person are `os.touch`.
+        assert!(matches!(check(&attempt(actor, &touch)), Verdict::Deny(_)));
+        assert_eq!(may_send(actor, "os.touch"), *actor == Actor::Human);
     }
     let open = PageAction::Open { url: "https://a.example/?q=secret".into() };
     let (visit, site) = (String::from("v"), String::from("a.example"));

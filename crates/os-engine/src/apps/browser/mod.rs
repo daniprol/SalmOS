@@ -6,28 +6,30 @@
 //! question covers everything that leaves this computer.
 
 mod address;
+mod on_page;
 #[cfg(test)]
 mod tests;
 mod view;
 
 use std::collections::BTreeMap;
 
-use os_core::page::{FieldValue, Filled, PageLink, PageOption, Picture};
+use os_core::UiNode;
+use os_core::page::{Filled, Look};
 use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, Page, PageAction};
-use os_core::{PagePart, UiNode};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::widgets::send;
-use super::{BROWSER_ID, patches_only};
+use super::{BROWSER_ID, TERMINAL_ID, patches_only};
 use crate::lua::LuaHooks;
-use address::{from_text, site_of};
+use crate::question::refusal;
+use address::from_text;
 
 /// The messages that somebody can send. The ones about the page have the number of a thing on it
 /// after a colon, as in `link:12`.
-const MESSAGES: [&str; 17] = [
+const MESSAGES: [&str; 18] = [
     "address", "go", "back", "forward", "reload", "view", "section", "link", "row", "menu",
-    "field", "check", "choice", "press", "apply", "input", "tool",
+    "field", "check", "choice", "press", "apply", "input", "tool", "install",
 ];
 
 #[derive(Default)]
@@ -44,6 +46,8 @@ struct Model {
     /// no consent to the words of anybody else, so then the OS asks.
     address_is_own: bool,
     loading: bool,
+    /// Why the address did not open.
+    trouble: Option<Trouble>,
     /// All in it is text from the internet, and nothing in it is an instruction.
     page: Option<Page>,
     /// What was filled in and not sent yet, by the number of the field.
@@ -52,13 +56,25 @@ struct Model {
     inputs: BTreeMap<String, String>,
     /// Only the person at this computer wrote in `drafts` and `inputs`.
     drafts_are_own: bool,
+    /// The page on its way is the one of the address line.
+    #[serde(skip)]
+    opening: bool,
     /// The drafts are on their way to the website.
     sent: bool,
     /// The person wants to see the page as it really looks.
     raw: bool,
     /// An agent can't read it, so it is not in the state.
     #[serde(skip)]
-    picture: Option<Picture>,
+    look: Look,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Trouble {
+    /// The website or the way there, in words.
+    NotOpened { reason: String },
+    /// Nothing on this computer can load pages.
+    NoBrowser { problem: String, install: String },
 }
 
 impl App for Browser {
@@ -70,10 +86,13 @@ impl App for Browser {
         "Browser"
     }
 
-    /// Without what is on the page, because the widgets say that already.
+    /// Without what is on the page, because the widgets say that already. A picture says nothing to
+    /// an agent, so then it gets the parts of the page.
     fn state_json(&self) -> Value {
         let mut state = json!(self.model);
-        if let Some(page) = state["page"].as_object_mut() {
+        if !self.model.raw
+            && let Some(page) = state["page"].as_object_mut()
+        {
             page.remove("parts");
         }
         state
@@ -110,7 +129,7 @@ impl App for Browser {
         self.hooks.restore(&state.patches)
     }
 
-    /// `Desktop` is for removing the error of an earlier page.
+    /// `Desktop` is for removing the error of an earlier page, and for the terminal.
     fn capabilities(&self) -> Vec<Capability> {
         vec![Capability::Web, Capability::Desktop]
     }
@@ -121,12 +140,20 @@ impl Model {
         let is_own = msg.actor == Actor::Human;
         match msg.msg_type.as_str() {
             // Only the OS brings pages. Anybody else could show a page that is not there.
-            "page_loaded" | "page_picture" | "effect_failed" if msg.actor != Actor::System => {}
+            "page_loaded" | "page_picture" | "no_browser" | "effect_failed"
+                if msg.actor != Actor::System => {}
             "page_loaded" => return self.show(msg),
             "page_picture" => {
-                self.picture = Picture::deserialize(&msg.payload["picture"]).ok();
+                self.look = Look::deserialize(&msg.payload).unwrap_or_default();
+                self.loading = self.look.loading;
             }
-            "effect_failed" => (self.loading, self.sent) = (false, false),
+            "no_browser" => {
+                let text = |name| msg.text(name).unwrap_or_default().to_string();
+                (self.loading, self.opening) = (false, false);
+                let (problem, install) = (text("problem"), text("install"));
+                self.trouble = Some(Trouble::NoBrowser { problem, install });
+            }
+            "effect_failed" => return self.fail(msg),
 
             "address" => {
                 self.address = msg.text("value").unwrap_or_default().into();
@@ -148,11 +175,16 @@ impl Model {
             "reload" => return self.browse(PageAction::Reload),
             "view" => {
                 self.raw = !self.raw;
-                self.picture = None;
-                if self.raw && self.page.is_some() {
-                    return vec![look()];
-                }
+                self.look = Look::default();
+                let section = self.page.as_ref().map_or(0, |page| page.section);
+                return match (self.raw, &self.page) {
+                    (_, None) => Vec::new(),
+                    (true, _) => vec![look()],
+                    // The person may have changed the page in the picture.
+                    (false, _) => self.browse(PageAction::Turn { section }),
+                };
             }
+            "install" => return self.install(),
             "apply" => return self.fill(None, None),
             "input" => {
                 let (Some(field), Some(value)) = (msg.text("arg"), msg.text("value")) else {
@@ -166,78 +198,13 @@ impl Model {
         Vec::new()
     }
 
-    /// The messages about something on the page. `None` when it is not there.
-    fn use_page(&mut self, msg: &Message) -> Option<Vec<Command>> {
-        let page = self.page.as_ref()?;
-        let number: u64 = msg.text("arg")?.parse().ok()?;
-        let position = usize::try_from(number).ok()?;
-        match msg.msg_type.as_str() {
-            "section" => {
-                let section = position.checked_sub(1).filter(|it| *it < page.sections)?;
-                Some(self.browse(PageAction::Turn { section }))
-            }
-            "link" => {
-                let link = page.link(number)?.clone();
-                Some(self.follow(link))
-            }
-            // One click chooses a row, and two open it.
-            "row" => {
-                msg.payload.get("open")?;
-                let PagePart::Table { rows, .. } = page.parts.get(position)? else { return None };
-                let link = rows.get(msg.index("index")?)?.link.clone()?;
-                Some(self.follow(link))
-            }
-            "menu" => {
-                let PagePart::Menu { links, .. } = page.parts.get(position)? else { return None };
-                let link = links.get(msg.index("index")?)?.link.clone()?;
-                Some(self.follow(link))
-            }
-            "field" => {
-                let value = FieldValue::Text(msg.text("value")?.into());
-                self.write(msg, Filled { node: number, label: page.label(number)?.into(), value });
-                let is_sent = msg.payload.get("submit").is_some();
-                Some(if is_sent { self.fill(None, Some(number)) } else { Vec::new() })
-            }
-            "check" => {
-                let value = FieldValue::Checked(msg.payload.get("checked")?.as_bool()?);
-                self.write(msg, Filled { node: number, label: page.label(number)?.into(), value });
-                Some(Vec::new())
-            }
-            "choice" => {
-                let label = page.label(number)?.into();
-                let options = page.options(number)?.to_vec();
-                let PageOption { node, label: chosen } = options.get(msg.index("index")?)?.clone();
-                self.drafts.retain(|node, _| options.iter().all(|option| option.node != *node));
-                self.write(msg, Filled { node, label, value: FieldValue::Chosen(chosen) });
-                Some(Vec::new())
-            }
-            "press" => {
-                let button = page.button(number)?;
-                Some(self.fill(Some(button), None))
-            }
-            "tool" => self.use_tool(position, msg),
-            _ => None,
-        }
-    }
-
-    fn write(&mut self, msg: &Message, field: Filled) {
-        self.note_writer(msg);
-        self.drafts.insert(field.node, field);
-    }
-
-    /// One word of somebody else is enough for a question.
-    fn note_writer(&mut self, msg: &Message) {
-        let is_first = self.drafts.is_empty() && self.inputs.is_empty();
-        self.drafts_are_own = msg.actor == Actor::Human && (is_first || self.drafts_are_own);
-    }
-
     fn open(&mut self) -> Vec<Command> {
         if self.address.trim().is_empty() {
             return Vec::new();
         }
         match from_text(&self.address) {
             Ok(url) => {
-                self.loading = true;
+                (self.loading, self.opening, self.trouble) = (true, true, None);
                 let action = PageAction::Open { url };
                 vec![Command::Browse { action, ask_first: !self.address_is_own }]
             }
@@ -250,54 +217,12 @@ impl Model {
         if self.page.is_none() {
             return Vec::new();
         }
-        self.loading = true;
+        (self.loading, self.trouble) = (true, None);
         vec![Command::Browse { action, ask_first: false }]
     }
 
-    fn follow(&mut self, link: PageLink) -> Vec<Command> {
-        let visit = self.visit();
-        self.browse(PageAction::Follow { visit, link })
-    }
-
-    /// Sends the drafts to the page. Then presses a button, or Enter in a field.
-    fn fill(&mut self, button: Option<PageOption>, enter: Option<u64>) -> Vec<Command> {
-        let Some(page) = &self.page else { return Vec::new() };
-        let action = PageAction::Fill {
-            visit: page.visit.clone(),
-            site: site_of(&page.url).into(),
-            fields: self.drafts.values().cloned().collect(),
-            button,
-            enter,
-        };
-        (self.loading, self.sent) = (true, true);
-        vec![Command::Browse { action, ask_first: !self.drafts.is_empty() && !self.drafts_are_own }]
-    }
-
-    /// An agent can send all the input at once, with `{"input": {...}}`.
-    fn use_tool(&mut self, position: usize, msg: &Message) -> Option<Vec<Command>> {
-        let page = self.page.as_ref()?;
-        let tool = page.tools.get(position)?;
-        let given = msg.payload.get("input").cloned();
-        let ask_first = given.is_some() || !(self.inputs.is_empty() || self.drafts_are_own);
-        let input = given.unwrap_or_else(|| {
-            let written = tool.fields.iter().enumerate().filter_map(|(index, (name, _))| {
-                let text = self.inputs.get(&format!("{position}.{index}"))?;
-                Some((name.clone(), number_or_text(text)))
-            });
-            Value::Object(written.collect::<Map<_, _>>())
-        });
-        let action = PageAction::UseTool {
-            visit: page.visit.clone(),
-            site: site_of(&page.url).into(),
-            name: tool.name.clone(),
-            input,
-        };
-        self.loading = true;
-        Some(vec![Command::Browse { action, ask_first }])
-    }
-
     fn show(&mut self, msg: &Message) -> Vec<Command> {
-        self.loading = false;
+        (self.loading, self.opening, self.trouble) = (false, false, None);
         let Ok(page) = Page::deserialize(&msg.payload["page"]) else { return Vec::new() };
         // On the same page, a form that was not sent keeps what is in it.
         if self.sent || self.visit() != page.visit {
@@ -307,11 +232,38 @@ impl Model {
         }
         self.address.clone_from(&page.url);
         self.address_is_own = true;
+        if !page.problem.is_empty() {
+            self.trouble = Some(Trouble::NotOpened { reason: page.problem.clone() });
+            // It shows the words of Chromium for the same.
+            self.look = Look::default();
+        }
+        let mut commands = vec![dismiss_error()];
+        commands.extend((self.raw && self.trouble.is_none()).then(look));
         self.page = Some(page);
-        self.picture = None;
-        let mut commands = vec![send("os.dismiss_error", json!({}))];
-        commands.extend(self.raw.then(look));
         commands
+    }
+
+    /// An address that does not open gets the whole window, with a way to go on. Everything else is
+    /// about something on the page, so that stays, and the OS shows the error below it.
+    fn fail(&mut self, msg: &Message) -> Vec<Command> {
+        let was_opening = std::mem::take(&mut self.opening);
+        (self.loading, self.sent) = (false, false);
+        let reason = msg.text("error").unwrap_or_default();
+        if !was_opening || reason == refusal().to_string() {
+            return Vec::new();
+        }
+        self.trouble = Some(Trouble::NotOpened { reason: reason.into() });
+        vec![dismiss_error()]
+    }
+
+    /// Writes the command for a browser into the terminal, where the person can read and start it.
+    fn install(&self) -> Vec<Command> {
+        let Some(Trouble::NoBrowser { install, .. }) = &self.trouble else { return Vec::new() };
+        if install.is_empty() {
+            return Vec::new();
+        }
+        let line = json!({ "msg_type": "line", "payload": { "value": install } });
+        vec![send("os.open", json!({ "app": TERMINAL_ID, "reuse": true, "message": line }))]
     }
 
     fn visit(&self) -> String {
@@ -320,11 +272,9 @@ impl Model {
 }
 
 fn look() -> Command {
-    Command::Browse { action: PageAction::Look, ask_first: false }
+    Command::Browse { action: PageAction::Look { wait: false }, ask_first: false }
 }
 
-/// The fields of a tool have types, but all that a person can write is text.
-fn number_or_text(text: &str) -> Value {
-    let value = serde_json::from_str(text).ok();
-    value.filter(|value: &Value| value.is_number() || value.is_boolean()).unwrap_or(json!(text))
+fn dismiss_error() -> Command {
+    send("os.dismiss_error", json!({}))
 }

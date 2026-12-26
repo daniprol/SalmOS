@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use os_core::page::{PageLink, PageOption, PageRow, PageTool, Picture, Words};
+use os_core::page::{Look, PageLink, PageOption, PageRow, PageTool, Picture, Touch, Words};
 use os_core::{
     Actor, App, AppState, Browsed, InMemoryEventStore, Interaction, Message, OsError, Page,
     PageAction, PagePart, ToolCall, ToolResult, UiNode,
@@ -75,10 +75,22 @@ fn answer(action: &PageAction) -> Result<Browsed, OsError> {
         PageAction::Open { url } if url.contains("down.example") => {
             return Err(OsError::Web("The website does not answer (ERR_TIMED_OUT)".into()));
         }
-        PageAction::Look => {
-            Browsed::Picture(Picture { w: 2, h: 1, pixels: vec![0x00ff_0000, 0x0000_00ff] })
+        PageAction::Look { wait: true } => Browsed::Nothing,
+        PageAction::Look { .. } | PageAction::Touch { .. } => {
+            let picture = Picture { w: 2, h: 1, pixels: vec![0x00ff_0000, 0x0000_00ff] };
+            Browsed::Picture(Look { picture, ..Look::default() })
         }
+        PageAction::Open { url } if url.contains("no-browser.example") => Browsed::NoBrowser {
+            problem: String::new(),
+            install: "sudo apt install chromium".into(),
+        },
         PageAction::Turn { section } => Browsed::Page(Page { section: *section, ..shop() }),
+        PageAction::Forward => Browsed::Page(Page {
+            url: "https://gone.example/".into(),
+            problem: "There is no website with this address".into(),
+            can_go_back: true,
+            ..Page::default()
+        }),
         PageAction::Follow { .. } => Browsed::Page(Page { visit: "second".into(), ..shop() }),
         PageAction::Close => Browsed::Nothing,
         _ => Browsed::Page(shop()),
@@ -327,34 +339,105 @@ fn nobody_can_fake_a_page() {
 }
 
 #[test]
-fn an_error_leaves_the_page_and_the_next_page_removes_it() {
+fn a_page_that_leads_nowhere_shows_its_address_and_the_way_back() {
+    let mut desk = desk();
+    desk.act("view", Interaction::Click);
+    desk.actions();
+    desk.send(Actor::Human, "forward", json!({}));
+    let window = serde_json::to_string(&desk.window()).unwrap();
+    assert!(window.contains("There is no website") && window.contains("https://gone.example/"));
+    assert_eq!(desk.actions(), [PageAction::Forward], "there is no picture to look at");
+    desk.act("back", Interaction::Click);
+    assert!(desk.window().find("picture").is_some());
+}
+
+#[test]
+fn an_address_that_does_not_open_says_why_and_can_be_tried_again() {
     let mut desk = desk();
     desk.submit("address", "down.example");
     let window = serde_json::to_string(&desk.window()).unwrap();
-    assert!(window.contains("does not answer") && window.contains("link:2"));
+    assert!(window.contains("did not open") && window.contains("does not answer"));
+    assert!(desk.window().find("os.dismiss_error").is_none(), "once is enough");
     assert_eq!(desk.model()["loading"], false);
+    desk.actions();
+    desk.act("go", Interaction::Click);
+    assert_eq!(desk.actions(), [PageAction::Open { url: "https://down.example".into() }]);
     desk.submit("address", "shop.example");
-    assert!(desk.window().find("os.dismiss_error").is_none());
+    assert!(desk.window().find("link:2").is_some());
     desk.submit("address", "file:///etc/passwd");
     assert!(desk.window().find("os.dismiss_error").is_some());
 }
 
 #[test]
-fn the_raw_view_is_a_picture_that_the_history_leaves_out() {
+fn a_computer_without_a_browser_gets_the_command_for_one() {
+    let mut desk = desk_with(MockBrain::default());
+    desk.submit("address", "no-browser.example");
+    assert!(desk.window().find("go").is_some(), "to try again afterwards");
+    desk.act("install", Interaction::Click);
+    let terminal = desk.os.app("terminal").unwrap().state_json();
+    assert_eq!(terminal["draft"], "sudo apt install chromium");
+    assert_eq!(terminal["running"], Value::Null, "the person starts it");
+    for actor in [ann(), Actor::Human] {
+        let fake = json!({ "problem": "", "install": "rm -r ~" });
+        desk.send(actor, "no_browser", fake);
+        assert!(!desk.model().to_string().contains("rm -r"));
+    }
+}
+
+#[test]
+fn the_picture_of_a_page_is_not_in_the_history() {
     let mut desk = desk();
     desk.act("view", Interaction::Click);
-    assert_eq!(desk.actions(), [PageAction::Look]);
-    let picture = |window: UiNode| serde_json::to_string(&window).unwrap().contains("bitmap_box");
-    assert!(picture(desk.window()));
+    assert_eq!(desk.actions(), [PageAction::Look { wait: false }]);
+    let is_shown = |desk: &mut Desk| {
+        matches!(desk.window().find("picture"), Some(UiNode::BitmapBox { w: 2, .. }))
+    };
+    assert!(is_shown(&mut desk));
     assert!(!desk.model().to_string().contains("pixels"));
-    let events: Vec<_> = desk.os.events().map(|event| event.message.clone()).collect();
-    let looked = events.iter().find(|message| message.msg_type == "page_picture").unwrap();
-    assert_eq!(looked.payload["picture"]["pixels"], Value::Null);
+    assert!(desk.model()["page"]["parts"].is_array(), "an agent can't read a picture");
+    assert!(desk.os.events().all(|event| event.message.msg_type != "page_picture"));
 
     desk.act("reload", Interaction::Click);
-    assert_eq!(desk.actions(), [PageAction::Reload, PageAction::Look], "a new page, a new picture");
+    let expected = [PageAction::Reload, PageAction::Look { wait: false }];
+    assert_eq!(desk.actions(), expected, "a new page, a new picture");
     desk.act("view", Interaction::Click);
-    assert!(!picture(desk.window()));
+    assert!(!is_shown(&mut desk));
+    assert_eq!(desk.actions(), [PageAction::Turn { section: 0 }], "it may have changed");
+}
+
+impl Desk {
+    fn touch(&mut self, actor: Actor, touch: &Touch) -> Result<(), OsError> {
+        let payload = json!({ "touch": touch });
+        let result = self.os.dispatch(Message::new(actor, BROWSER_ID, "os.touch", payload));
+        assert!(self.os.run_until_idle(Duration::from_secs(20)));
+        result.map(drop)
+    }
+}
+
+#[test]
+fn the_page_gets_the_hands_of_the_person_and_nothing_remembers_them() {
+    let mut desk = desk();
+    desk.act("view", Interaction::Click);
+    desk.actions();
+    let password = Touch::Text("hunter2".into());
+    desk.touch(Actor::Human, &password).unwrap();
+    let expected = [
+        PageAction::Touch { touches: vec![password.clone()] },
+        // The page may go on after it.
+        PageAction::Look { wait: true },
+    ];
+    assert_eq!(desk.actions(), expected);
+    let events: Vec<_> = desk.os.events().map(|event| format!("{event:?}")).collect();
+    assert!(events.iter().all(|event| !event.contains("hunter2") && !event.contains("os.touch")));
+
+    for actor in [ann(), Actor::Agent("agent".into()), Actor::System] {
+        let _ = desk.touch(actor, &password);
+        assert_eq!(desk.actions(), []);
+    }
+    let patch = "function view(m, default) return default end";
+    desk.os.patch_app(Actor::Agent("agent".into()), BROWSER_ID, patch).unwrap();
+    let _ = desk.touch(Actor::Human, &password);
+    assert_eq!(desk.actions(), [], "the picture could be a lie");
 }
 
 #[test]

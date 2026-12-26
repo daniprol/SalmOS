@@ -4,6 +4,7 @@ use os_core::{Interaction, Message, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
+use super::typing::caret_at_end;
 use super::windows::drag_window;
 use super::{Controller, Mods, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit, hover, quiet_at};
@@ -45,6 +46,8 @@ pub enum Grab {
     Slider(WidgetKey),
     /// Selecting text in the focused input or terminal.
     Text(WidgetKey),
+    /// The picture of a web page.
+    Picture(WidgetKey),
     Menu {
         just_opened: bool,
     },
@@ -147,6 +150,7 @@ impl Controller {
                 self.press_in_text(key, position, is_double, mods, scene);
             }
             Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
+            Hit::Picture { key, at } => return Some(self.press_on_picture(key, at, is_double)),
             Hit::Slider(key) => {
                 self.view.focus = Some(key.clone());
                 self.slide_to_mouse(&key, scene);
@@ -196,6 +200,9 @@ impl Controller {
                 }
             }
             Some((Grab::Slider(key), ..)) => self.slide_to_mouse(&key, scene),
+            Some((Grab::Picture(key), _, true)) => {
+                return self.drag_on_picture(&key, scene).into_iter().collect();
+            }
             Some((Grab::Text(key), _, true)) => {
                 let placed = find::placed(scene.layout, &key);
                 match placed.map(|placed| &placed.parts) {
@@ -231,6 +238,7 @@ impl Controller {
                 self.slide_to_mouse(&key, scene);
                 self.let_slider_go(&key, scene)
             }
+            Grab::Picture(key) => self.release_picture(&key, scene),
             Grab::Menu { just_opened } => {
                 // A popup can open right under the mouse. That is not a choice yet.
                 if just_opened && !press.moved {
@@ -267,6 +275,7 @@ impl Controller {
         let target = match hit {
             Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
             Some(Hit::Terminal { key, .. }) => Some(Hit::Terminal { key: key.clone(), at: 0 }),
+            Some(Hit::Picture { key, .. }) => Some(Hit::Picture { key: key.clone(), at: (0, 0) }),
             other => other.clone(),
         };
         let at = self.mouse;
@@ -304,7 +313,14 @@ impl Controller {
     ) {
         let extends = mods.shift && self.view.focus.as_ref() == Some(&key);
         let anchor = if extends { self.view.caret.anchor } else { position };
+        let is_offered = std::mem::take(&mut self.offers_all)
+            && self.view.caret == Caret { anchor: 0, ..caret_at_end() };
+        let is_first = self.view.focus.as_ref() != Some(&key) || is_offered;
         self.view.focus = Some(key.clone());
+        if is_first && find::selects_all(scene.desktop, &key) {
+            self.view.caret = Caret { anchor: 0, ..caret_at_end() };
+            return;
+        }
         self.view.caret = Caret { position, anchor, scrolled_away: false };
         if is_double {
             self.select_word(scene);

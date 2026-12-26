@@ -45,6 +45,9 @@ impl Controller {
         if let Some(messages) = self.program_key(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.picture_key(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.terminal_key(key, mods, scene) {
             return messages;
         }
@@ -80,6 +83,9 @@ impl Controller {
             };
         }
         if let Some(messages) = self.text_for_program(text, scene) {
+            return messages;
+        }
+        if let Some(messages) = self.text_for_picture(text, scene) {
             return messages;
         }
         if let Some(messages) = self.insert_text(text, scene) {

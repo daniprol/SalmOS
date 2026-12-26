@@ -18,6 +18,7 @@ mod stray;
 mod talking;
 mod terminal;
 mod tips;
+mod touching;
 mod typing;
 
 use os_core::{AgentStatus, Desktop, Message, UiNode};

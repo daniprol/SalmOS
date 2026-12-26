@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use super::pipe::{CallError, Event};
 use super::reader;
-use super::tab::{ANSWER, LOAD, Tab, no_downloads};
+use super::tab::{ANSWER, LOAD, Tab};
+use super::visit::{is_web, no_downloads};
 
 /// How long a page that has loaded may go on fetching.
 const REST: Duration = Duration::from_secs(3);
@@ -28,6 +29,7 @@ impl Tab {
     pub fn settle(&mut self) -> Result<(), OsError> {
         let deadline = Instant::now() + LOAD;
         loop {
+            self.open_new_window()?;
             self.wait_while(deadline, |tab| tab.loading)?;
             let rest = deadline.min(Instant::now() + REST);
             self.wait_while(rest, |tab| tab.busy)?;
@@ -41,13 +43,13 @@ impl Tab {
                 Err(CallError::Closed) => return Err(CallError::Closed.into()),
                 // Another page came while we waited, or is on its way.
                 Err(CallError::Refused(_)) if Instant::now() < deadline => {}
-                _ if self.loading && Instant::now() < deadline => {}
+                _ if (self.loading || self.new_window.is_some()) && Instant::now() < deadline => {}
                 _ => return Ok(()),
             }
         }
     }
 
-    fn wait_while(
+    pub fn wait_while(
         &mut self,
         deadline: Instant,
         condition: fn(&Tab) -> bool,
@@ -88,6 +90,10 @@ impl Tab {
                 Some("networkAlmostIdle") => self.busy = false,
                 _ => {}
             },
+            "Page.windowOpen" if params["userGesture"] == true => {
+                self.new_window =
+                    params["url"].as_str().filter(|url| is_web(url)).map(String::from);
+            }
             "Browser.downloadWillBegin" => (self.downloads, self.loading) = (true, false),
             "WebMCP.toolsAdded" => {
                 let tools = params["tools"].as_array().into_iter().flatten();

@@ -240,6 +240,7 @@ fn ask_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, vi
         plain: true,
         style: TextStyle::Normal,
         secret: false,
+        select_all: false,
     };
     rows.put(input, Rect::new(0, rows.y, text_w, h));
     rows.y += h;

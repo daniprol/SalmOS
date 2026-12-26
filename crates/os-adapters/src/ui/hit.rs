@@ -5,7 +5,9 @@ use os_core::{ButtonKind, UiNode};
 use os_look::widgets::Act;
 
 use super::agent_box::ANSWER;
+use super::draw::picture_place;
 use super::layout::{ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, ScrollArea, WindowPart};
+use super::rect::Rect;
 use super::view_state::{DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +56,11 @@ pub enum Hit {
     Terminal {
         key: WidgetKey,
         at: usize,
+    },
+    /// The picture of a web page, and the pixel of it that is under the mouse.
+    Picture {
+        key: WidgetKey,
+        at: (i32, i32),
     },
     ScrollBar {
         key: WidgetKey,
@@ -255,6 +262,14 @@ fn answer(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
     }
 }
 
+/// A place on the screen as a pixel of the picture that is at `place`.
+pub fn pixel_at(placed: &Placed, place: Rect, x: i32, y: i32) -> Option<(i32, i32)> {
+    let UiNode::BitmapBox { w, .. } = *placed.node else { return None };
+    let zoom = f64::from(w) / f64::from(place.w);
+    let pixel = |at: i32| (f64::from(at) * zoom) as i32;
+    Some((pixel(x - place.x), pixel(y - place.y)))
+}
+
 fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
     let on_bar = placed.scroll_area().filter(|area| area.max > 0 && area.bar.contains(x, y));
     if let Some(area) = on_bar {
@@ -274,6 +289,10 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
             Some(Hit::Checkbox { key: key(placed), checked: *checked })
         }
         (UiNode::Slider { .. }, _) => Some(Hit::Slider(key(placed))),
+        (UiNode::BitmapBox { id, .. }, _) if !id.is_empty() => {
+            let place = picture_place(placed).filter(|place| place.contains(x, y))?;
+            Some(Hit::Picture { key: key(placed), at: pixel_at(placed, place, x, y)? })
+        }
         (_, Parts::TextArea(text)) => {
             Some(Hit::Input { key: key(placed), position: text.position_at(x, y) })
         }

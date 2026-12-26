@@ -4,19 +4,28 @@
 //! and a number.
 
 use os_core::page::{FieldValue, PageRow, PageTool, Words};
-use os_core::{IconName, Page, PagePart, PictureFit, TextStyle, UiNode};
+use os_core::{ButtonKind, IconName, Page, PagePart, TextStyle, UiNode};
 
-use super::Model;
 use super::address::site_of;
+use super::{Model, Trouble};
 use crate::apps::widgets::{
-    bitmap, button, column, dim, input, page as page_window, row, scroll, shorten, text,
+    button, column, dim, input, page as page_window, page_picture, row, scroll, shorten, text,
 };
 
 const WELCOME: &str = "Write an address above, or words to search for, and press Enter.
 
 SalmOS reads the page and shows it with its own widgets, in your theme. The agent reads the same \
-widgets, so you can ask it about the page. The last button of the toolbar shows what the page really \
-looks like.";
+widgets, so you can ask it about the page. The last button of the toolbar shows the page as it really \
+looks. There you can use everything with the mouse and the keyboard, and also log in.";
+
+const NO_BROWSER: &str = "SalmOS has no engine of its own for web pages. It uses the one of Chromium, \
+Chrome, Brave or Edge, without showing their windows. None of them is on this computer.";
+const BROKEN_BROWSER: &str = "SalmOS uses Chromium, Chrome, Brave or Edge to load web pages, without \
+showing their windows. There is one on this computer, but it did not start.";
+const INSTALL: &str = "The button writes this command into a terminal. Press Enter there to start it, \
+and come back when it has finished.";
+const INSTALL_YOURSELF: &str =
+    "Install one of them the way you install other programs, and come back.";
 
 /// A line of links is only short with less text than this.
 const SHORT: usize = 40;
@@ -31,12 +40,19 @@ impl Model {
             None => "Browser".into(),
         };
         let mut children = vec![self.toolbar(page)];
-        children.push(match page {
-            None if self.loading => dim("Loading…"),
-            None => scroll("page", vec![text("The web", TextStyle::Heading), dim(WELCOME)]),
-            Some(page) if self.raw => scroll(&place(page, "raw"), self.raw_view()),
-            Some(page) => scroll(&place(page, "page"), self.page_view(page)),
+        children.push(match (page, &self.trouble) {
+            (_, Some(trouble)) => scroll("trouble", self.trouble_view(trouble)),
+            (None, _) if self.loading => scroll("page", Vec::new()),
+            (None, _) => scroll("page", vec![text("The web", TextStyle::Heading), dim(WELCOME)]),
+            (Some(_), _) if self.raw => page_picture("picture", self.look.picture.clone()),
+            (Some(page), _) => scroll(&place(page, "page"), self.page_view(page)),
         });
+        // Not below a picture, because the page would have to arrange itself again for the smaller space.
+        if self.loading && !self.raw {
+            children.push(dim("Loading…"));
+        } else if self.raw && !self.look.said.is_empty() {
+            children.push(dim(format!("The page says: {}", self.look.said)));
+        }
         if !self.raw && !self.drafts.is_empty() {
             children.push(row(vec![
                 dim("The website gets this when you press a button of the page."),
@@ -64,24 +80,53 @@ impl Model {
         } else {
             UiNode::icon_button("reload", IconName::Reload, "Reload", page.is_some())
         };
+        let mut address = input("address", &self.address, "Address or search");
+        if let UiNode::Input { select_all, .. } = &mut address {
+            *select_all = true;
+        }
         UiNode::Row {
             gap: None,
             children: vec![
                 UiNode::icon_button("back", IconName::Back, "Back", can_go_back),
                 UiNode::icon_button("forward", IconName::Forward, "Forward", can_go_forward),
                 reload,
-                input("address", &self.address, "Address or search"),
+                address,
                 look,
             ],
         }
     }
 
-    fn raw_view(&self) -> Vec<UiNode> {
-        match self.picture.clone() {
-            Some(picture) => {
-                vec![bitmap(picture, PictureFit::None)]
+    /// What went wrong, in the middle of the window, and how to go on.
+    fn trouble_view(&self, trouble: &Trouble) -> Vec<UiNode> {
+        let again = |kind| UiNode::button("go", "Try again", kind);
+        match trouble {
+            Trouble::NotOpened { reason } => vec![
+                text("This page did not open", TextStyle::Heading),
+                text(reason, TextStyle::Normal),
+                row(vec![again(ButtonKind::Primary)]),
+            ],
+            Trouble::NoBrowser { problem, install } => {
+                let mut nodes =
+                    vec![text("The browser needs Chromium or Chrome", TextStyle::Heading)];
+                if problem.is_empty() {
+                    nodes.push(text(NO_BROWSER, TextStyle::Normal));
+                } else {
+                    nodes.push(text(BROKEN_BROWSER, TextStyle::Normal));
+                    nodes.push(dim(problem));
+                }
+                if install.is_empty() {
+                    nodes.push(text(INSTALL_YOURSELF, TextStyle::Normal));
+                    nodes.push(row(vec![again(ButtonKind::Primary)]));
+                } else {
+                    nodes.push(text(INSTALL, TextStyle::Normal));
+                    nodes.push(text(install, TextStyle::Mono));
+                    nodes.push(row(vec![
+                        UiNode::button("install", "Install it", ButtonKind::Primary),
+                        again(ButtonKind::Normal),
+                    ]));
+                }
+                nodes
             }
-            None => vec![dim("Taking a picture…")],
         }
     }
 
@@ -98,7 +143,7 @@ impl Model {
             widgets.append(&mut nodes);
         }
         if widgets.is_empty() {
-            widgets.push(dim("There is nothing to read on this page. Try the raw view."));
+            widgets.push(dim("There is nothing to read on this page. Its picture may show more: press the last button of the toolbar."));
         }
         widgets.extend(self.tools(page));
         if page.sections > 1 {
@@ -150,6 +195,7 @@ impl Model {
                     plain: false,
                     style: TextStyle::Normal,
                     secret: false,
+                    select_all: false,
                 };
                 labeled(label, field)
             }
@@ -210,7 +256,8 @@ fn is_small(part: &PagePart) -> bool {
         PagePart::Button { .. } => true,
         PagePart::Paragraph { words } => {
             let length: usize = words.iter().map(|it| it.text.len()).sum();
-            length < SHORT && words.iter().all(|it| it.link.is_some() || it.text.trim().is_empty())
+            length < SHORT
+                && words.iter().all(|it| it.link.is_some() || ["", "·"].contains(&it.text.trim()))
         }
         _ => false,
     }
@@ -233,8 +280,10 @@ fn flow(words: &[Words], style: TextStyle) -> UiNode {
 fn spaced(nodes: Vec<UiNode>) -> Vec<UiNode> {
     let mut spaced = Vec::new();
     for node in nodes {
+        let is_link = matches!(spaced.last(), Some(UiNode::Link { .. }));
         if !spaced.is_empty() {
-            spaced.push(text(" ", TextStyle::Normal));
+            let is_next = is_link && matches!(node, UiNode::Flow { .. });
+            spaced.push(text(if is_next { " · " } else { " " }, TextStyle::Normal));
         }
         match node {
             UiNode::Flow { children } => spaced.extend(children),

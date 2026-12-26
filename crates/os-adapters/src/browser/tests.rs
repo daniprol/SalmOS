@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Write, pipe};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
-use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption};
+use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Touch};
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::{Value, json};
 
@@ -140,18 +140,34 @@ fn only_the_web_can_be_opened() {
 }
 
 #[test]
-fn a_website_that_does_not_load_is_an_error_in_words() {
+fn an_address_without_a_page_says_why() {
     let answer = |code: &'static str| {
-        tab(move |method, params| match method {
-            "Page.navigate" => result(json!({ "errorText": code })),
+        let (mut tab, _) = tab(move |method, params| match method {
+            "Page.navigate" => result(json!({ "errorText": format!("net::{code}") })),
+            "Runtime.evaluate" => result(json!({ "result": { "value": code } })),
+            "Page.getFrameTree" => {
+                let frame =
+                    json!({ "id": "F", "loaderId": "L", "unreachableUrl": "https://b.org" });
+                result(json!({ "frameTree": { "frame": frame } }))
+            }
             _ => site(method, params),
-        })
-        .0
-        .act(&open("https://a.org"))
+        });
+        page(tab.act(&open("https://a.org")))
     };
-    assert!(problem(answer("net::ERR_NAME_NOT_RESOLVED")).starts_with("There is no website"));
-    assert!(problem(answer("net::ERR_CERT_DATE_INVALID")).contains("is not safe"));
-    assert!(problem(answer("net::ERR_NEW")).contains("(ERR_NEW)"));
+    assert!(answer("ERR_NAME_NOT_RESOLVED").problem.starts_with("There is no website"));
+    assert!(answer("ERR_CERT_DATE_INVALID").problem.contains("is not safe"));
+    let page = answer("ERR_NEW");
+    assert!(page.problem.contains("(ERR_NEW)") && page.parts.is_empty());
+    assert!(page.can_go_forward, "the way to other pages stays");
+}
+
+#[test]
+fn an_answer_without_a_page_leaves_the_old_one() {
+    let (mut tab, _) = tab(|method, params| match method {
+        "Page.navigate" => result(json!({ "errorText": "net::ERR_ABORTED" })),
+        _ => site(method, params),
+    });
+    assert!(problem(tab.act(&open("https://a.org"))).contains("could not be loaded"));
 }
 
 #[test]
@@ -268,4 +284,51 @@ fn a_program_that_is_not_there_is_an_error() {
     let message = problem(browser("window", &open("https://a.org")));
     assert!(message.contains("did not start") && message.contains("/no/such/program"), "{message}");
     assert!(problem(browser("window", &PageAction::Reload)).contains("closed"));
+}
+
+#[test]
+fn a_click_on_the_picture_becomes_a_click_on_the_page() {
+    let (mut tab, calls) = tab(site);
+    page(tab.act(&open("https://a.org")));
+    calls.try_iter().count();
+    let touches = vec![
+        Touch::Press { x: 5, y: 6, clicks: 2 },
+        Touch::Release { x: 5, y: 6 },
+        Touch::Text("a".into()),
+        Touch::Key("shift+tab".parse().unwrap()),
+        Touch::Text("pasted".into()),
+    ];
+    // The Chromium of the test can't draw.
+    assert!(problem(tab.act(&PageAction::Touch { touches })).contains("no picture"));
+    let calls: Vec<_> = calls.try_iter().filter(|(name, _)| name.starts_with("Input.")).collect();
+    let kinds: Vec<_> = calls
+        .iter()
+        .map(|(_, it)| it["type"].as_str().or(it["text"].as_str()).unwrap_or_default())
+        .collect();
+    let keys = ["keyDown", "keyUp", "keyDown", "keyUp", "pasted"];
+    assert_eq!(kinds, [&["mouseMoved", "mousePressed", "mouseReleased"][..], &keys].concat());
+    assert_eq!((&calls[1].1["x"], &calls[1].1["clickCount"]), (&json!(5), &json!(2)));
+    assert_eq!((&calls[5].1["key"], &calls[5].1["modifiers"]), (&json!("Tab"), &json!(8)));
+}
+
+#[test]
+fn a_page_for_a_new_window_opens_in_this_one() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "Runtime.callFunctionOn" => {
+            let new = json!({ "url": "https://b.org/", "userGesture": true });
+            (vec![event("Page.windowOpen", new)], json!({ "result": {} }))
+        }
+        "Target.getTargets" => result(json!({ "targetInfos": [
+            { "type": "page", "targetId": "T", "attached": true },
+            { "type": "page", "targetId": "New", "attached": false },
+        ] })),
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    let link = PageLink { node: 7, url: String::new() };
+    page(tab.act(&PageAction::Follow { visit: "1".into(), link }));
+    let calls: Vec<_> = calls.try_iter().collect();
+    let of = |name: &str| calls.iter().filter(|it| it.0 == name).map(|it| &it.1).next_back();
+    assert_eq!(of("Target.closeTarget"), Some(&json!({ "targetId": "New" })));
+    assert_eq!(of("Page.navigate"), Some(&json!({ "url": "https://b.org/" })));
 }

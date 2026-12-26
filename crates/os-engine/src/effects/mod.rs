@@ -21,6 +21,7 @@ mod shell;
 #[cfg(test)]
 pub(crate) mod test_shell;
 mod text_file;
+mod touch;
 mod web;
 mod workspace;
 
@@ -46,14 +47,23 @@ pub(crate) use request::command_name;
 pub use request::{Outcome, Request};
 pub(crate) use results::files_changed;
 pub use shell::NAME as SHELL_NAME;
-use web::LINK_READ;
+pub(crate) use touch::Hands;
+use web::{LINK_READ, PAGE_PICTURE};
 pub use workspace::Workspace;
 pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
-pub(crate) const UNLOGGED: [&str; 7] =
-    [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ, ANSWERED, LINK_READ, THEME_READ];
+pub(crate) const UNLOGGED: [&str; 8] = [
+    SHELL_OUTPUT,
+    CHANGES_READ,
+    HISTORY_CHANGED,
+    BUILD_READ,
+    ANSWERED,
+    LINK_READ,
+    THEME_READ,
+    PAGE_PICTURE,
+];
 const THEME_READ: &str = "theme_read";
 const CHANGES_READ: &str = "changes_read";
 /// How many files one search of an app can find.

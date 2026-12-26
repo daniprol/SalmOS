@@ -178,6 +178,10 @@ impl<'a> Placer<'a, '_> {
                 self.place_scroll(node, children, rect, on_page, offset);
             }
             UiNode::Terminal { .. } => self.place(node, rect, inside),
+            // The page has margins of its own.
+            UiNode::BitmapBox { fit: PictureFit::Page, id, .. } if !id.is_empty() => {
+                self.place(node, rect, on_page);
+            }
             UiNode::BitmapBox { fit: PictureFit::Page, .. } => {
                 self.add(node, rect, inside, Parts::Around);
                 self.place(node, rect.inset(margin), on_page);

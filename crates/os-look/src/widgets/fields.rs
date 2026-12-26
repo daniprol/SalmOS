@@ -7,6 +7,20 @@ use crate::canvas::*;
 use crate::skin::*;
 use crate::theme::*;
 
+impl Theme {
+    /// Selected letters. Where a chosen row is only a little darker than its list, that would be too
+    /// little for a few letters.
+    pub fn marked(&self) -> Skin {
+        let look = self.select.clone().round(0.0).flat();
+        match (&self.view, self.family) {
+            (Fill::Solid(ground), Family::Shadcn) => {
+                Skin { fill: Fill::Solid(self.accent.mix(*ground, 0.8)), ..look }
+            }
+            _ => look,
+        }
+    }
+}
+
 impl Ui<'_> {
     /// The box of an input. Its text comes on top.
     pub fn field(&mut self, r: Rect, focused: bool) {
