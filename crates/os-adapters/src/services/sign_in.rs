@@ -37,33 +37,16 @@ pub fn sign_in(
     let own = own_client(keys, service, oauth)?;
     let saved = || Ok::<_, OsError>((keys.read(&oauth.client)?, keys.read(&service.key_name())?));
     let before = saved()?;
-    let failed = |error: std::io::Error| {
-        OsError::Web(tr_with("nobody can sign in here: {error}", &[("error", &error)]))
+    let page = SignInPage {
+        name: &service.name,
+        authorize: &oauth.authorize,
+        client: &own.id,
+        scopes: &scopes.join(" "),
+        host: "127.0.0.1",
+        // Without these there is only a token for an hour.
+        more: &[("access_type", "offline"), ("prompt", "consent")],
     };
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
-    let back = format!("http://{}", listener.local_addr().map_err(failed)?);
-    // `state` proves that an answer belongs to this sign-in, and `verifier` that the code is for us.
-    let (state, verifier) = (random()?, random()?);
-    let challenge = BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes()));
-    let scopes = scopes.join(" ");
-    let page = Url::parse_with_params(
-        &oauth.authorize,
-        [
-            ("client_id", own.id.as_str()),
-            ("redirect_uri", &back),
-            ("response_type", "code"),
-            ("scope", &scopes),
-            ("state", &state),
-            ("code_challenge", &challenge),
-            ("code_challenge_method", "S256"),
-            // Without these there is only a token for an hour.
-            ("access_type", "offline"),
-            ("prompt", "consent"),
-        ],
-    );
-    let page = page.map_err(|error| OsError::Web(format!("{}: {error}", service.name)))?;
-    open(page.as_str())?;
-    let code = wait_for_code(&listener, &state, Instant::now() + PATIENCE)?;
+    let Code { code, verifier, back } = ask_person(&page, open)?;
     let fields = [
         ("grant_type", "authorization_code"),
         ("code", code.as_str()),
@@ -84,6 +67,57 @@ pub fn sign_in(
         return Err(OsError::Web(format!("{}: {text}", service.name)));
     }
     keys.keep(&service.key_name(), refresh)
+}
+
+/// A page where the person signs in.
+pub struct SignInPage<'a> {
+    /// The service, for people.
+    pub name: &'a str,
+    pub authorize: &'a str,
+    /// The id of the OAuth client.
+    pub client: &'a str,
+    pub scopes: &'a str,
+    /// How the service calls this computer: `127.0.0.1` or `localhost`.
+    pub host: &'a str,
+    pub more: &'a [(&'a str, &'a str)],
+}
+
+/// What the web browser brings back. All three are needed for a token.
+pub struct Code {
+    pub code: String,
+    pub verifier: String,
+    pub back: String,
+}
+
+/// Opens the page and waits until the person has signed in there.
+pub fn ask_person(
+    page: &SignInPage,
+    open: &dyn Fn(&str) -> Result<(), OsError>,
+) -> Result<Code, OsError> {
+    let failed = |error: std::io::Error| {
+        OsError::Web(tr_with("nobody can sign in here: {error}", &[("error", &error)]))
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
+    let port = listener.local_addr().map_err(failed)?.port();
+    let back = format!("http://{}:{port}", page.host);
+    // `state` proves that an answer belongs to this sign-in, and `verifier` that the code is for us.
+    let (state, verifier) = (random()?, random()?);
+    let challenge = BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes()));
+    let mut fields = vec![
+        ("client_id", page.client),
+        ("redirect_uri", &back),
+        ("response_type", "code"),
+        ("scope", page.scopes),
+        ("state", &state),
+        ("code_challenge", &challenge),
+        ("code_challenge_method", "S256"),
+    ];
+    fields.extend(page.more);
+    let url = Url::parse_with_params(page.authorize, fields);
+    let url = url.map_err(|error| OsError::Web(format!("{}: {error}", page.name)))?;
+    open(url.as_str())?;
+    let code = wait_for_code(&listener, &state, Instant::now() + PATIENCE)?;
+    Ok(Code { code, verifier, back })
 }
 
 /// 32 random bytes, in letters that need no quoting anywhere.

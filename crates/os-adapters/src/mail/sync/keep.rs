@@ -1,0 +1,191 @@
+//! Stores what came from the server, and tells the screens about it.
+
+use std::collections::{BTreeSet, HashMap};
+
+use os_core::OsError;
+use os_core::mail::MailNews;
+use rusqlite::{Connection, params};
+
+use super::Visit;
+use super::folder::is_told;
+use crate::mail::imap::{Fetched, flag};
+use crate::mail::office::Fetch;
+use crate::mail::store::accounts::{self, Folder};
+use crate::mail::store::letters::{self, Arrived};
+use crate::mail::store::{changes, row, rows, run, shelves, tasks};
+use crate::mail::tools::read_letter;
+use crate::mail::trouble::Trouble;
+
+impl Visit {
+    /// Keeps letters of which only the head is here yet. Returns the conversations with something that
+    /// is really new for the person.
+    pub(super) fn keep_heads(
+        &mut self,
+        folder: &Folder,
+        heads: Vec<Fetched>,
+        is_news: &dyn Fn(u32) -> bool,
+    ) -> Result<Vec<i64>, Trouble> {
+        // Somebody writes a draft in another program. It is not a letter yet.
+        let heads = heads.into_iter().filter(|head| head.flags & flag::DRAFT == 0);
+        let read: Vec<_> = heads.map(|head| (read_letter(&head.bytes), head)).collect();
+        let now_ms = self.engine.now_ms();
+        let (id, own) = (self.account.id.clone(), self.own.clone());
+        let saves_sent = super::super::saves_sent(&self.account);
+        let news = self.write(|db| {
+            let has_labels = accounts::has_labels(db, &id)?;
+            let (mut news, mut threads) = (Vec::new(), BTreeSet::new());
+            for (read, head) in &read {
+                let key = letters::key_of(read, &head.bytes);
+                // What the person did with it counts, and the server doesn't know that yet.
+                if let Some((letter, _)) = letters::find(db, &id, &key)?
+                    && is_leaving(db, letter, folder.id, has_labels)?
+                {
+                    continue;
+                }
+                if saves_sent && shelves::bit_of(folder.role) == shelves::bit::SENT {
+                    letters::follow_new_id(db, &id, folder.id, &key, read)?;
+                }
+                let arrived = Arrived {
+                    account: &id,
+                    folder: folder.id,
+                    uid: Some(head.uid),
+                    flags: head.flags,
+                    at_ms: head.at_ms,
+                    size: head.size,
+                    bytes: &head.bytes,
+                    is_whole: false,
+                };
+                let added = letters::add(db, &own, &arrived, read, now_ms)?;
+                threads.insert(added.thread);
+                let is_junk = shelves::bit_of(folder.role) & !shelves::bit::KEPT != 0;
+                if added.is_new && !is_junk {
+                    letters::note_people(db, &id, &own, read, now_ms)?;
+                }
+                let is_own = own.contains(&read.letter.from.address.to_lowercase());
+                if is_told(folder) && added.is_new && !is_own && is_news(head.uid) {
+                    if head.flags & flag::READ == 0 && !news.contains(&added.thread) {
+                        news.push(added.thread);
+                    }
+                    // Something new in it is a reason to come back before its time.
+                    changes::set_snooze(db, added.thread, None, None)?;
+                }
+            }
+            shelves::refresh_all(db, &threads)?;
+            Ok(news)
+        })?;
+        self.tell_changed();
+        Ok(news)
+    }
+
+    /// Keeps the text of letters: `(letter, uid)`, and what the server gave for them.
+    pub(super) fn keep_texts(
+        &mut self,
+        wanted: &[(i64, u32)],
+        found: &[Fetched],
+    ) -> Result<(), Trouble> {
+        let by_uid: HashMap<u32, i64> =
+            wanted.iter().map(|(letter, uid)| (*uid, *letter)).collect();
+        let read: Vec<_> = found
+            .iter()
+            .filter_map(|it| Some((*by_uid.get(&it.uid)?, it, read_letter(&it.bytes))))
+            .collect();
+        self.write(|db| {
+            read.iter()
+                .try_for_each(|(letter, it, read)| letters::set_text(db, *letter, &it.bytes, read))
+        })?;
+        self.tell_changed();
+        Ok(())
+    }
+
+    /// Letters that are not in a folder anymore.
+    pub(super) fn drop_places(&mut self, folder: i64, gone: Vec<u32>) -> Result<(), Trouble> {
+        if gone.is_empty() {
+            return Ok(());
+        }
+        self.write(|db| {
+            let mut threads = BTreeSet::new();
+            for uid in &gone {
+                threads.extend(thread_at(db, folder, *uid)?.map(|(_, thread)| thread));
+                let sql = "DELETE FROM places WHERE folder = ?1 AND uid = ?2";
+                run(db, sql, params![folder, uid])?;
+            }
+            shelves::refresh_all(db, &threads)
+        })?;
+        self.tell_changed();
+        Ok(())
+    }
+
+    /// Flags that somebody changed in another program.
+    pub(super) fn keep_flags(&mut self, folder: i64, now: &[(u32, u8)]) -> Result<(), Trouble> {
+        if now.is_empty() {
+            return Ok(());
+        }
+        self.write(|db| {
+            let mut threads = BTreeSet::new();
+            for (uid, flags) in now {
+                let Some((letter, thread)) = thread_at(db, folder, *uid)? else { continue };
+                if tasks::is_waiting(db, letter)? {
+                    continue;
+                }
+                changes::set_flags_of_server(db, letter, folder, *uid, *flags)?;
+                threads.insert(thread);
+            }
+            shelves::refresh_all(db, &threads)
+        })?;
+        self.tell_changed();
+        Ok(())
+    }
+
+    /// Gets the text of a letter that somebody waits for.
+    pub(super) fn fetch(&mut self, fetch: Fetch) -> Result<(), Trouble> {
+        let sql = "SELECT f.path, p.uid FROM places p JOIN folders f ON f.id = p.folder
+             WHERE p.letter = ?1 AND p.uid IS NOT NULL";
+        let places = self.engine.store.read(|db| {
+            rows(db, sql, [fetch.letter], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+            })
+        })?;
+        let mut result = Ok(());
+        for (path, uid) in places {
+            let found = self.imap.enter(&path).and_then(|()| self.imap.whole(&[uid]));
+            match found {
+                Ok(found) if !found.is_empty() => {
+                    result = self.keep_texts(&[(fetch.letter, uid)], &found);
+                    break;
+                }
+                // It is not in this folder anymore, but maybe in the next one.
+                Ok(_) | Err(Trouble::No(_)) => {}
+                Err(trouble) => {
+                    result = Err(trouble);
+                    break;
+                }
+            }
+        }
+        // Whoever asked may not wait anymore.
+        let _ = fetch.answer.send(result.clone().map_err(Trouble::into_error));
+        result
+    }
+
+    pub(super) fn tell_changed(&self) {
+        self.engine.tell(MailNews::Changed);
+        self.engine.tell(MailNews::Accounts);
+    }
+}
+
+/// Whether the person moved a letter out of a folder, and the server doesn't know it yet.
+fn is_leaving(
+    db: &Connection,
+    letter: i64,
+    folder: i64,
+    has_labels: bool,
+) -> Result<bool, OsError> {
+    // A letter with labels leaves all its folders at once.
+    if has_labels { tasks::is_waiting(db, letter) } else { tasks::leaves(db, letter, folder) }
+}
+
+/// The letter at a UID and its conversation.
+fn thread_at(db: &Connection, folder: i64, uid: u32) -> Result<Option<(i64, i64)>, OsError> {
+    let sql = "SELECT l.id, l.thread FROM places p JOIN letters l ON l.id = p.letter
+         WHERE p.folder = ?1 AND p.uid = ?2";
+    row(db, sql, params![folder, uid], |row| Ok((row.get(0)?, row.get(1)?)))
+}
