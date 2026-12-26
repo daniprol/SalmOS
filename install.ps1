@@ -76,11 +76,12 @@ param([switch]$Uninstall)
             $version = & "$new\salmos\salmos.exe" --version
             if ($LASTEXITCODE -ne 0) { throw "the program doesn't run here. Nothing was changed" }
 
-            if (Test-Path -LiteralPath $program) { Move-Item -LiteralPath $program "$new\old" }
+            # `Move-Item` would leave half of a folder behind when a file in it is in use.
+            if (Test-Path -LiteralPath $program) { [IO.Directory]::Move($program, "$new\old") }
             try {
-                Move-Item -LiteralPath "$new\salmos" $program
+                [IO.Directory]::Move("$new\salmos", $program)
             } catch {
-                if (Test-Path "$new\old") { Move-Item -LiteralPath "$new\old" $program }
+                if (Test-Path "$new\old") { [IO.Directory]::Move("$new\old", $program) }
                 throw
             }
         } finally {

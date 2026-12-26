@@ -57,11 +57,12 @@ Check 'an open SalmOS is not replaced' { $problem -match 'Close it' }
 Get-Process salmos, salmos-window -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 1
 
+$files = @(Get-ChildItem $program -Recurse).Count
 $used = [IO.File]::Open("$program\LICENSE", 'Open', 'Read', 'None')
 $problem = try { & $script } catch { "$_" }
 $used.Close()
 Check 'an update that fails is an error' { $problem }
-Check 'and it leaves the old program' { Desk --run 'assert my words' }
+Check 'and it leaves all of the old program' { @(Get-ChildItem $program -Recurse).Count -eq $files }
 $programs = Get-ChildItem (Split-Path $program) -Filter 'SalmOS*'
 Check 'and nothing else' { @($programs).Count -eq 1 }
 
