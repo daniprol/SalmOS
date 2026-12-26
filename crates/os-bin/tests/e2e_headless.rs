@@ -226,6 +226,59 @@ fn the_agent_box_works_with_the_keyboard_and_the_mouse() {
 }
 
 #[test]
+fn the_right_button_and_a_double_click_work_as_in_the_window() {
+    let computer = Computer::new();
+    let screen = computer.run_ok(
+        &[],
+        &[
+            "open notes",
+            "submit notes title salmon soup",
+            // It selects the last word.
+            "mouse-double-click notes title",
+            "right-click notes title",
+            "key down",
+            "key enter",
+            "assert input #title \"salmon \"",
+            "right-click notes title",
+            "ascii",
+            // What can't be chosen is left out, so this is Paste.
+            "key down",
+            "key enter",
+            "assert input #title \"salmon soup\"",
+        ],
+    );
+    assert!(screen.contains("(Copy)  Ctrl+C") && screen.contains(" Paste  Ctrl+V"), "{screen}");
+}
+
+#[test]
+fn a_place_can_be_an_entry_and_the_mouse_can_carry_something() {
+    let computer = Computer::new();
+    std::fs::create_dir(computer.path("work")).unwrap();
+    for number in 10..60 {
+        std::fs::write(computer.path(&format!("work/{number}.txt")), "").unwrap();
+    }
+    let workspace = &["--workspace", "work"];
+    let screen = computer.run_ok(
+        workspace,
+        &[
+            "open files",
+            // It is further down than the window shows.
+            "mouse-click files pick 45",
+            "events",
+            "drag files pick 45 to files pick 2",
+            "drag desktop os.open:notes to desktop os.open:files",
+            "mouse-double-click desktop os.open:notes",
+            "windows",
+        ],
+    );
+    assert!(screen.contains("files: pick {\"index\":45"), "{screen}");
+    assert!(screen.contains("notes \""), "{screen}");
+    let gone = computer.run(workspace, &["open files", "mouse-click files pick 77"]);
+    let text = String::from_utf8_lossy(&gone.stdout).into_owned();
+    assert!(text.contains("`files pick 77` is not on the screen"), "{text}");
+}
+
+#[test]
 fn a_script_with_an_error_fails_and_explains_it() {
     let computer = Computer::new();
     for (command, reason) in [

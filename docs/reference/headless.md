@@ -38,17 +38,43 @@ new files in the workspace only, and `patch` reads its file from there.
 | Command | |
 | :-- | :-- |
 | `open <app>` | Open an app |
-| `click <window> <widget>` | Press a button, link, icon or preview |
+| `click <window> <widget>` | Press a button, link, icon or preview, or choose an [item of a menu](#menus-of-a-right-click) |
 | `type <window> <widget> <text>` | Replace the text of an input, or the line in a terminal. In an input, `\n` starts a new line |
 | `submit <window> <widget> <text>` | Type into an input or a terminal and press ++enter++ |
 | `toggle <window> <widget>` | Switch a checkbox |
 | `slide <window> <widget> <value>` | Move a slider |
 | `pick <window> <widget> <n>` | Choose an entry of a list, table, menu, select, radio or tabs. The first is 0 |
+| `pick <window> <widget> <n> <n>...` | Select these rows and no others, in a list or table where several can be selected. `none` selects nothing |
 | `double-click <window> <widget> <n>` | Open an entry of a list or table |
 | `send <window> <msg_type> [json]` | Send any message, such as `send notes os.close` |
 | `theme <id>` | Change the theme |
 
 A button that is not on the screen, or that is disabled, can't be clicked.
+
+### Menus of a right click
+
+`tree` shows what a right click offers, so that nobody has to open a menu to know. `click` chooses an item by
+its id, unless it is disabled:
+
+```text
+icons
+  icon #os.open:notes "Notes" notes [os.unpin:os.open:notes]
+window #files "Files" 170,60 560x400 focused
+  table #pick 3 rows, 2 selected
+  ...
+  right_click #pick [cut "Cut" | paste "Paste" disabled]
+  right_click [new_folder "New folder"]
+```
+
+After `right_click` is the widget that the menu belongs to. Without one, it is for the place beside the widgets. The items
+are about the rows that are selected, so select them first:
+
+```text
+pick files pick 0 2
+click files cut
+```
+
+Icons show only the ids that can be chosen now. Their window is `desktop`: `click desktop os.unpin:os.open:notes`.
 
 ## The keyboard and the mouse
 
@@ -63,8 +89,24 @@ box, open menus and tips. `screenshot` and `ascii` show it.
 | `write <text>` | Type letter by letter, to where the cursor is |
 | `mouse <place>` | Move the mouse there |
 | `mouse-click <place>` | Move there and click |
+| `ctrl-click <place>`, `shift-click <place>` | The same with a key held, to select more rows |
+| `mouse-double-click <place>` | Click twice, fast |
+| `right-click <place>` | Open the menu for what is there |
+| `drag <place> to <place>` | Press at the first place, move, and let go at the second |
 
-A place is `<window> <widget>` or `<x> <y>`. The widgets of the agent box are in the window `desktop`:
+A place is one of these:
+
+- `<window> <widget>`: the middle of a widget. `desktop <id>` is an icon.
+- `<window> <widget> <n>`: an entry of a list, table, radio or tabs. The first is 0. A list scrolls to it.
+- `<x> <y>`: two numbers are always a point of the screen.
+
+```text
+mouse-click files pick 3
+shift-click files pick 5
+drag files pick 4 to files pick 0
+```
+
+The widgets of the agent box are in the window `desktop`:
 `box.ask` (the button in the taskbar), `box.input`, `box.window`, `box.point`, `box.grow`, `box.close`, `box.undo`,
 `box.save`, `box.retry` and `box.stop`.
 
