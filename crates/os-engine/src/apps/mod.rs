@@ -52,6 +52,7 @@ use viewer::Viewer;
 
 const FILES_ID: &str = "files";
 pub(crate) const BROWSER_ID: &str = "browser";
+pub(crate) const MAIL_ID: &str = "mail";
 pub const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
 const VIEWER_ID: &str = "viewer";

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, OsError,
+    AgentSettings, App, Brain, Browser, EventStore, FitCheck, Gauge, LinkReader, Mail, OsError,
     PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
@@ -61,6 +61,8 @@ pub struct RuntimeConfig {
     pub secrets: Option<Secrets>,
     /// Reaches the outside services that the person connects.
     pub services: Option<Services>,
+    /// Keeps the person's mail.
+    pub mail: Option<Mail>,
     /// Finds what doesn't fit into the window of an app.
     pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
@@ -98,6 +100,7 @@ impl Runtime {
             pictures: config.pictures,
             secrets: config.secrets,
             links: Links::new(config.services),
+            mail: config.mail,
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,
@@ -145,6 +148,7 @@ impl Runtime {
         runtime.restore_session()?;
         runtime.load_runs()?;
         runtime.announce_changed_files();
+        runtime.start_mail();
         // Whatever an app does wrong here, the person must get their desktop back.
         runtime.settle_and_show_errors();
         Ok(runtime)

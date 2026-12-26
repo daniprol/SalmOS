@@ -112,6 +112,8 @@ pub enum Capability {
     AskAgent,
     /// Use the web. Only the Browser and the app drawer have it.
     Web,
+    /// Read and change the person's mail. Only the Mail app has it.
+    Mail,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.
     Desktop,
 }

@@ -5,6 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::mail::MailAction;
 use crate::page::PageAction;
 use crate::terminal::ShellMode;
 
@@ -211,6 +212,11 @@ pub enum Command {
         #[serde(default)]
         arguments: Value,
     },
+    /// Does something with the person's mail. Lua has no word for it: only the Mail app uses it.
+    /// Others can use the tools `mail.search` and `mail.read` with [`Command::UseService`].
+    ///
+    /// `=> mail_answered { action, answer }`, with a [`crate::MailAnswer`]
+    Mail { action: MailAction },
     /// Sends a message to this window later. Survives a restart.
     Schedule {
         delay_ms: u64,
@@ -226,7 +232,7 @@ impl Command {
     /// Whether it has words that must not be stored with the events, such as a letter that an agent
     /// wrote for the person.
     pub fn is_private(&self) -> bool {
-        matches!(self, Command::UseService { .. })
+        matches!(self, Command::UseService { .. } | Command::Mail { .. })
     }
 }
 

@@ -147,6 +147,10 @@ impl Runtime {
 
     /// Somebody gets an answer of a service, which can also be an error in its words.
     pub(crate) fn mark_answer(&mut self, request: &Request, result: &Result<Outcome, OsError>) {
+        if let (Command::Mail { .. }, Ok(outcome)) = (&request.command, result) {
+            let kept = outcome.payload["answer"]["path"].as_str();
+            self.mark_files(kept, &[Source::service("Mail", &outcome.payload.to_string())]);
+        }
         let Command::UseService { tool, .. } = &request.command else { return };
         let Some((service, _)) = self.links.find(tool) else { return };
         let text = match result {

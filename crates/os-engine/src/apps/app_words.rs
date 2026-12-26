@@ -11,6 +11,7 @@ pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
         Capability::Shell => tr("run commands"),
         Capability::AskAgent => tr("ask the agent"),
         Capability::Web => tr("use the web"),
+        Capability::Mail => tr("read and change your mail"),
         Capability::Desktop => tr("control windows"),
     });
     let mut words: Vec<String> = words.map(String::from).collect();
@@ -43,6 +44,7 @@ pub fn permissions(
             (tr("Ask the agent for something"), tr("The agent is told that it is not from you"))
         }
         Capability::Web => (tr("Use the web"), tr("You are asked first")),
+        Capability::Mail => (tr("Read and change your mail"), tr("Only the app Mail can")),
         Capability::Desktop => (
             tr("Open windows, move them and send them messages"),
             tr("You are asked before it closes one or changes a task"),

@@ -259,6 +259,7 @@ impl TestDesk {
             pictures: None,
             secrets: None,
             services: None,
+            mail: None,
             gauge: None,
             agents: None,
         })

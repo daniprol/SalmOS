@@ -60,6 +60,7 @@ pub fn start(
         pictures: None,
         secrets: None,
         services: None,
+        mail: None,
         fits: Some(fit_check()),
         gauge: None,
         theme_shelf: None,

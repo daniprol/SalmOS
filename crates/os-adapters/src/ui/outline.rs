@@ -195,6 +195,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         UiNode::List { id, items, .. } => format!("list #{id} {} items", items.len()),
         UiNode::Table { id, rows, .. } => format!("table #{id} {} rows", rows.len()),
         UiNode::Steps { id, items, .. } => format!("steps #{id} {} items", items.len()),
+        UiNode::Feed { id, total, .. } => format!("feed #{id} {total} rows"),
         UiNode::Grid { .. } => return None,
         UiNode::Preview { id, theme, selected, .. } => {
             format!("preview #{id} {theme}{}", if *selected { " selected" } else { "" })

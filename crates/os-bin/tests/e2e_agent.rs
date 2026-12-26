@@ -78,6 +78,7 @@ impl Desk {
             theme_shelf: None,
             secrets: None,
             services: None,
+            mail: None,
             gauge: None,
             agents: None,
         })

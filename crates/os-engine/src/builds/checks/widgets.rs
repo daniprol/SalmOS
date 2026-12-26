@@ -28,6 +28,12 @@ impl Action {
             Interaction::Slide(value) => format!("Moving `{id}` to {value}"),
             Interaction::Pick(index) => format!("Choosing item {} of `{id}`", index + 1),
             Interaction::Open(index) => format!("Double-clicking item {} of `{id}`", index + 1),
+            Interaction::Mark(index) => format!("Marking item {} of `{id}`", index + 1),
+            Interaction::Accept(index) => {
+                format!("Accepting the hint in item {} of `{id}`", index + 1)
+            }
+            Interaction::Need(first, _) => format!("Scrolling to item {} of `{id}`", first + 1),
+            Interaction::Letter(key) => format!("The key {key} in `{id}`"),
         }
     }
 }

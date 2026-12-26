@@ -2,6 +2,7 @@
 //! wants what in one sentence, such as `The agent wants to run a shell command`.
 
 mod grants;
+mod mail;
 mod words;
 
 use std::collections::VecDeque;

@@ -10,6 +10,7 @@ mod copies;
 pub(crate) mod files;
 #[cfg(test)]
 pub(crate) mod links;
+mod mail;
 mod pass_on;
 mod picture;
 mod programs;
@@ -40,6 +41,7 @@ use crate::search::files as search_files;
 use crate::services::ANSWERED;
 
 pub(crate) use copies::paths as changed_paths;
+pub(crate) use mail::MAIL_ANSWERED;
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
@@ -54,7 +56,7 @@ pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 10] = [
+pub(crate) const UNLOGGED: [&str; 11] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -65,6 +67,7 @@ pub(crate) const UNLOGGED: [&str; 10] = [
     PAGE_LOADED,
     PAGE_PICTURE,
     NEWS,
+    MAIL_ANSWERED,
 ];
 /// See [`JobResult::News`].
 const NEWS: &str = "news";
@@ -160,6 +163,10 @@ impl Runtime {
             Command::ReadLink { address } => {
                 let address = address.clone();
                 return self.read_link(request, address);
+            }
+            Command::Mail { action } => {
+                let action = action.clone();
+                return self.use_mail(request, action);
             }
             Command::OpenPicture { path, page } => {
                 let (path, page) = (path.clone(), *page);

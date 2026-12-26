@@ -63,6 +63,30 @@ impl TerminalLine {
     }
 }
 
+/// An entry of a [`super::UiNode::Feed`].
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeedRow {
+    /// Who or what it is, such as the sender.
+    pub title: String,
+    /// What it is about, such as the subject.
+    pub line: String,
+    /// More of it, in a quiet color, as far as there is room.
+    pub start: String,
+    /// At the right end, such as a date.
+    pub note: String,
+    /// Small signs before the note.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub icons: Vec<IconName>,
+    /// New, so it stands out.
+    pub strong: bool,
+    /// Chosen together with others.
+    pub marked: bool,
+    /// The label of a dotted button: a suggestion, that Tab accepts in the selected row.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub hint: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LineStyle {

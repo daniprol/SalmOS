@@ -21,7 +21,8 @@ pub use desktop::{AgentStatus, Desktop};
 pub use interaction::{Interaction, RECORD_KEYS};
 pub use steps::{Stage, StepItem};
 pub use style::{
-    ButtonKind, ChartKind, IconName, LineStyle, PictureFit, TerminalLine, TextAlign, TextStyle,
+    ButtonKind, ChartKind, FeedRow, IconName, LineStyle, PictureFit, TerminalLine, TextAlign,
+    TextStyle,
 };
 
 /// One widget. `id` is the name of the message that the widget sends (see [`Interaction`]).
@@ -317,6 +318,24 @@ pub enum UiNode {
         /// Shows the end until somebody scrolls up.
         #[serde(default)]
         follow: bool,
+    },
+    /// A long list with a few words about each entry, such as the conversations in a mailbox. It fills its
+    /// place, and has only the rows around what is visible: it asks for others with
+    /// [`Interaction::Need`].
+    ///
+    /// All indexes count from the start of the whole list. Letters that are pressed while it has the
+    /// keyboard come as [`Interaction::Letter`], so that an app can have a key for each action.
+    Feed {
+        id: String,
+        rows: Vec<FeedRow>,
+        /// The index of the first of `rows`.
+        #[serde(default)]
+        first: usize,
+        /// How long the whole list is.
+        #[serde(default)]
+        total: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        selected_index: Option<usize>,
     },
 
     // Only the OS may create this one. See `contains_os_only`.

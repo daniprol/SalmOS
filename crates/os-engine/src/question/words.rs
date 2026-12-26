@@ -6,6 +6,7 @@ use os_core::{
     Actor, Command, PageAction, Shortcuts, Source, UiNode, fill, to_translate, tr, tr_with,
 };
 
+use super::mail::mail_question;
 use super::{Question, capitalized};
 use crate::desktop::Windows;
 use crate::effects::{command_name, confine};
@@ -181,6 +182,7 @@ impl Question {
                 (tr("run a shell command").into(), command.clone())
             }
             Command::Browse { action, .. } => web_question(action),
+            Command::Mail { action } => mail_question(action),
             Command::ReadLink { address } => {
                 (tr("read something on the web").into(), address.clone())
             }

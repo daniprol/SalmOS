@@ -78,6 +78,13 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
     let script = Script::build(&file_name(id), source, &[])?;
     script.required("update")?;
     let mut manifest = manifest(&script)?;
+    if manifest.capabilities.contains(&Capability::Mail) {
+        return Err(OsError::Invalid(
+            "only the app Mail has the capability `mail`. To read mail, put `mail.search` and \
+             `mail.read` in `app.services`"
+                .into(),
+        ));
+    }
     limit(source, &mut manifest.capabilities, &mut manifest.services);
     let model = script.init()?;
     let view = script.view(&model, None)?;

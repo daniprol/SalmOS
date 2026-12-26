@@ -27,8 +27,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Language, LinkReader, Message,
-    OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    Actor, App, Browser, EventRecord, EventStore, FitCheck, Gauge, Language, LinkReader, Mail,
+    Message, OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
 };
 
 use crate::builds::Projects;
@@ -79,6 +79,7 @@ pub struct Runtime {
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,
+    pub(crate) mail: Option<Mail>,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 

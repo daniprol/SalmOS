@@ -131,6 +131,7 @@ fn forbidden_capability(capability: &Capability) -> Option<String> {
     let (name, what) = match capability {
         Capability::Desktop => ("desktop", "control the desktop or other windows"),
         Capability::Web => ("web", "use the web"),
+        Capability::Mail => ("mail", "use the person's mail"),
         _ => return None,
     };
     Some(format!(

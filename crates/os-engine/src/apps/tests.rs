@@ -98,6 +98,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
         services: None,
+        mail: None,
         gauge: Some(Box::new(|| Some(BUSY))),
         agents: None,
     })

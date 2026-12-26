@@ -28,8 +28,17 @@ pub enum Interaction {
     Slide(f64),
     /// An entry of a list, table, menu, select, radio or tabs was chosen.
     Pick(usize),
-    /// An entry of a list or table was double-clicked.
+    /// An entry of a list or table was double-clicked. In a feed also Enter.
     Open(usize),
+    /// An entry of a feed was chosen together with others, or not anymore: Ctrl and a click, a click on the
+    /// sign at its start, or the space bar.
+    Mark(usize),
+    /// The suggestion in an entry of a feed was accepted.
+    Accept(usize),
+    /// A feed is about to show entries that it doesn't have: `first`, and how many.
+    Need(usize, usize),
+    /// A letter, digit or sign was pressed in a feed, or `delete`.
+    Letter(String),
 }
 
 impl Interaction {
@@ -48,6 +57,10 @@ impl Interaction {
             Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),
             Interaction::Open(index) => json!({ "index": index, "open": true }),
+            Interaction::Mark(index) => json!({ "index": index, "mark": true }),
+            Interaction::Accept(index) => json!({ "index": index, "accept": true }),
+            Interaction::Need(first, count) => json!({ "first": first, "count": count }),
+            Interaction::Letter(key) => json!({ "key": key }),
         };
         let msg_type = match widget_id.split_once(':') {
             Some((name, arg)) => {
