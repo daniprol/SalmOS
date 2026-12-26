@@ -131,6 +131,20 @@ fn starting_a_build_does_not_end_the_undone_future() {
     assert_eq!(desk.model("one")["text"], "years of work");
 }
 
+/// Nothing that it does is in the history, so Undo and Redo work as if it weren't there.
+#[test]
+fn an_agent_that_builds_does_not_stop_redo_of_what_another_one_did() {
+    let (mut desk, _) = desk(vec![vec![write("a.txt", "1")], vec![reply("Done")]]);
+    ask(&mut desk);
+    let run = desk.os.agent_status().runs.pop().unwrap().id;
+    desk.person("desktop", "os.build", json!({ "goal": "count", "name": "Counter" }));
+    desk.person("desktop", "os.undo_run", json!({ "arg": run }));
+    assert_eq!(desk.build("counter").state, BuildState::Working);
+    assert_eq!(desk.read("a.txt"), None);
+    desk.person("desktop", "os.redo", json!({}));
+    assert_eq!(desk.read("a.txt").as_deref(), Some("1"));
+}
+
 #[test]
 fn a_late_report_of_a_removed_build_is_not_about_the_next_one() {
     let (mut desk, _) = desk(Vec::new());
