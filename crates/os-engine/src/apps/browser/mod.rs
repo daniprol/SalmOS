@@ -6,6 +6,7 @@
 //! question covers everything that leaves this computer.
 
 mod address;
+mod markdown;
 mod on_page;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,7 @@ use super::{BROWSER_ID, TERMINAL_ID, patches_only};
 use crate::lua::LuaHooks;
 use crate::question::refusal;
 use address::from_text;
+use markdown::markdown;
 
 /// The messages that somebody can send. The ones about the page have the number of a thing on it
 /// after a colon, as in `link:12`.
@@ -86,14 +88,12 @@ impl App for Browser {
         tr("Browser")
     }
 
-    /// Without what is on the page, because the widgets say that already. A picture says nothing to
-    /// an agent, so then it gets the parts of the page.
+    /// With the page as a text, because that says the same in fewer words.
     fn state_json(&self) -> Value {
         let mut state = json!(self.model);
-        if self.model.as_widgets
-            && let Some(page) = state["page"].as_object_mut()
-        {
-            page.remove("parts");
+        if let (Some(page), Some(fields)) = (&self.model.page, state["page"].as_object_mut()) {
+            fields.retain(|name, _| !["parts", "tools"].contains(&name.as_str()));
+            fields.insert("text".into(), json!(markdown(page, &self.model.drafts)));
         }
         state
     }
@@ -117,7 +117,16 @@ impl App for Browser {
     }
 
     fn view(&self) -> UiNode {
+        // A picture can be a new one many times a second, so nothing else is made without need.
+        if self.hooks.patches().is_empty() {
+            return self.model.view();
+        }
         self.hooks.view(&self.state_json(), self.model.view())
+    }
+
+    /// The page itself is in the state already.
+    fn view_for_agent(&self) -> UiNode {
+        if self.hooks.patches().is_empty() { self.model.window(None) } else { self.view() }
     }
 
     fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {

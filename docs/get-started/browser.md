@@ -67,7 +67,8 @@ type in a widget, and a password has no place there. Write them in the page as i
 
 The agent can follow links, go back and read. But it asks you before it opens an address, presses a
 button or sends a form, because an address or a form can carry your data to a website. The question
-shows everything that would be sent. A link that only runs a script of the page counts as a button.
+shows everything that would be sent. A link that only runs a script of the page counts as a button. When
+the page gives the button another name before you answer, such as a higher price, nobody presses it.
 [Permissions and safety](../how-it-works/permissions.md) has the details.
 
 A page can contain text that tries to give the agent orders. SalmOS shows it as text and nothing else,

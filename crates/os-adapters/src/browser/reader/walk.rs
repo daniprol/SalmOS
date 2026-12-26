@@ -16,7 +16,7 @@ const MAX_DEPTH: usize = 400;
 /// A part has at most so many bytes of text. The next one goes on.
 const MAX_PARAGRAPH: usize = 4_000;
 const MAX_LABEL: usize = 80;
-const MAX_LINK: usize = 200;
+pub const MAX_LINK: usize = 200;
 
 pub struct Walk<'a> {
     nodes: HashMap<&'a str, &'a Node>,

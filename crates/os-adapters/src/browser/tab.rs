@@ -182,7 +182,7 @@ impl Tab {
                 self.check_visit(visit)?;
                 fields.iter().try_for_each(|field| self.fill(field))?;
                 if let Some(button) = button {
-                    self.click(button.node)?;
+                    self.press(button)?;
                 }
                 if let Some(field) = enter {
                     self.press_enter(*field)?;

@@ -87,6 +87,9 @@ fn site(method: &str, _params: &Value) -> Reply {
             { "id": 2, "url": "https://a.org/", "title": "A" },
             { "id": 3, "url": "https://a.org/next", "title": "Next" },
         ] })),
+        "Accessibility.getPartialAXTree" => {
+            result(json!({ "nodes": [{ "name": { "value": "Send" } }] }))
+        }
         "DOM.resolveNode" => result(json!({ "object": { "objectId": "O" } })),
         _ => result(json!({})),
     }

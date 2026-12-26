@@ -122,6 +122,15 @@ impl Page {
         words.into_iter().find(|it| it.link.as_ref().is_some_and(|link| link.node == node))
     }
 
+    /// The link of a row of a table with this node.
+    pub fn row_link(&self, node: u64) -> Option<&PageLink> {
+        let rows = self.parts.iter().flat_map(|part| match part {
+            PagePart::Table { rows, .. } => &rows[..],
+            _ => &[],
+        });
+        rows.filter_map(|row| row.link.as_ref()).find(|link| link.node == node)
+    }
+
     /// The name of the field, checkbox or choice with this node. The node of a choice can be the
     /// one of any of its options.
     pub fn label(&self, node: u64) -> Option<&str> {
