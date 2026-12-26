@@ -18,10 +18,10 @@ const LEAST: f32 = 4.5;
 
 impl Theme {
     /// The color of a person's name. Any number is right.
-    pub fn name_ink(&self, tone: u8) -> Rgba {
+    pub fn name_ink(&self, tone: u32) -> Rgba {
         match self.family {
             Family::Contrast => self.accent,
-            _ => self.readable(NAMES[usize::from(tone) % NAMES.len()]),
+            _ => self.readable(NAMES[tone as usize % NAMES.len()]),
         }
     }
 
@@ -53,7 +53,7 @@ mod tests {
     #[test]
     fn every_name_can_be_read_in_every_theme() {
         for theme in all() {
-            for tone in 0..NAMES.len() as u8 {
+            for tone in 0..NAMES.len() as u32 {
                 assert!(contrast(theme.name_ink(tone), theme.paper()) >= LEAST, "{}", theme.id);
             }
             assert!(contrast(theme.warning_ink(), theme.paper()) >= LEAST, "{}", theme.id);

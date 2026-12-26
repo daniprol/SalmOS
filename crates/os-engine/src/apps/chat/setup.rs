@@ -239,12 +239,15 @@ impl Model {
             *secret = true;
         }
         parts.push(field);
-        let place = &self.keys_go_to;
+        let place = match self.keys_go_to.as_str() {
+            "" => tr("a safe place"),
+            place => place,
+        };
         parts.push(dim(match is_kept {
-            true => tr_with("Your password is saved in {place}", &[("place", place)]),
+            true => tr_with("Your password is saved in {place}", &[("place", &place)]),
             false => tr_with(
                 "It is kept in {place}. No app and no agent can read it.",
-                &[("place", place)],
+                &[("place", &place)],
             ),
         }));
         section(tr("Account"), parts)

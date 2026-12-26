@@ -1,7 +1,7 @@
 //! What the person writes: words for others, or an order such as `/join #salmos`.
 
 use os_core::ui::ChatKind;
-use os_core::{ChatAction, Command, IrcLine, SayKind, fill, to_translate, tr, tr_with};
+use os_core::{ChatAction, Command, IrcLine, SayKind, to_translate, tr, tr_with};
 
 use super::model::{Model, Page, Spot};
 use super::people::is_service;
@@ -220,7 +220,8 @@ impl Model {
 
     fn show_help(&mut self) -> Vec<Command> {
         for Order { name, values, about } in &ORDERS {
-            self.answer(ChatKind::News, format!("/{name} {values}  ·  {}", fill(tr(about), &[])));
+            let order = format!("/{name} {values}");
+            self.answer(ChatKind::News, format!("{}  ·  {}", order.trim_end(), tr(about)));
         }
         Vec::new()
     }

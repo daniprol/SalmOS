@@ -16,7 +16,7 @@ pub struct ChatLine {
     pub kind: ChatKind,
     /// Picks the color of the name, so that the same person always has the same one.
     #[serde(default)]
-    pub tone: u8,
+    pub tone: u32,
     /// The person at this computer wrote it.
     #[serde(default)]
     pub own: bool,

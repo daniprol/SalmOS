@@ -236,7 +236,7 @@ impl Model {
         }
     }
 
-    pub fn tone_of(&self, place: usize, nick: &str) -> u8 {
+    pub fn tone_of(&self, place: usize, nick: &str) -> u32 {
         tone(&self.places[place].traits.fold(nick))
     }
 

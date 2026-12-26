@@ -159,8 +159,9 @@ impl IrcLine {
             read.source = source.into();
             rest = after.trim_start_matches(' ');
         }
-        let (command, mut rest) = rest.split_once(' ').unwrap_or((rest, ""));
+        let (command, after) = rest.split_once(' ').unwrap_or((rest, ""));
         read.command = command.to_ascii_uppercase();
+        rest = after.trim_start_matches(' ');
         while !rest.is_empty() {
             if let Some(last) = rest.strip_prefix(':') {
                 read.params.push(last.into());

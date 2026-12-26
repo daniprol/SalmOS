@@ -327,6 +327,13 @@ impl TestDesk {
 #[derive(Clone, Default)]
 pub struct SharedStore(Rc<RefCell<InMemoryEventStore>>);
 
+impl SharedStore {
+    /// Everything that is in it, as text.
+    pub fn stored(&self) -> String {
+        format!("{:?}", self.0.borrow())
+    }
+}
+
 impl EventStore for SharedStore {
     fn append(&mut self, at_ms: u64, message: &Message) -> Result<EventRecord, OsError> {
         self.0.borrow_mut().append(at_ms, message)

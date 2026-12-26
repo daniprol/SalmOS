@@ -129,8 +129,9 @@ impl Traits {
 }
 
 /// The same person always gets the same color, in every channel.
-pub fn tone(folded: &str) -> u8 {
-    folded.bytes().fold(7u8, |sum, byte| sum.wrapping_mul(31).wrapping_add(byte)) % 24
+pub fn tone(folded: &str) -> u32 {
+    let mix = |sum: u32, byte: u8| sum.wrapping_mul(31).wrapping_add(byte.into());
+    folded.bytes().fold(7, mix) % 24
 }
 
 /// The programs of a network that look after nicks and channels. What people tell them can have a

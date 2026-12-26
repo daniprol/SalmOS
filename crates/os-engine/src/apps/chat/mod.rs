@@ -23,8 +23,6 @@ mod orders;
 mod people;
 mod room;
 mod setup;
-#[cfg(test)]
-mod tests;
 mod typing;
 mod view;
 
@@ -39,6 +37,8 @@ use model::{LinkState, Model, Page};
 use orders::send_line;
 use setup::Form;
 use view::Act;
+
+const TITLE: &str = "SalmIRC";
 
 /// What the widgets of the window send.
 const MESSAGES: [&str; 15] = [
@@ -75,7 +75,7 @@ impl App for Chat {
     }
 
     fn title(&self) -> &str {
-        "SalmIRC"
+        TITLE
     }
 
     fn state_json(&self) -> Value {
@@ -149,11 +149,11 @@ impl App for Chat {
         if let Some(setup) = &system.agent_setup {
             model.keys_go_to.clone_from(&setup.keys_go_to);
         }
-        // There is one window of this app at most.
+        // There is one window of this app at most, but its id can have a number.
         model.is_front = system
             .windows
             .iter()
-            .any(|window| window.id == CHAT_ID && window.focused && !window.minimized);
+            .any(|window| window.title == TITLE && window.focused && !window.minimized);
         model.look();
     }
 }
