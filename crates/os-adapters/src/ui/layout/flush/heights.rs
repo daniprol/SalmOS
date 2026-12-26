@@ -8,6 +8,7 @@ use crate::ui::layout::fit::fitted;
 use crate::ui::layout::rows::page_rows_height;
 use crate::ui::layout::size::{
     PLAIN_MARGIN, gap_or_default, is_tall, line_height, natural_size, text_lines,
+    text_margin as text_edge,
 };
 use crate::ui::layout::text_area::Lettering;
 use crate::ui::rect::px;
@@ -88,7 +89,8 @@ pub fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -
         UiNode::Input { plain: true, style, .. } => title_height(theme, *style),
         UiNode::Text { style, content, .. } => {
             let lines = text_lines(theme, content, *style, text_w).len() as i32;
-            lines * line_height(theme, *style) + above_text(theme, *style) + px(theme.gap / 2.0)
+            let inside = lines * line_height(theme, *style) + text_edge(*style).1 * 2;
+            above_text(theme, *style) + inside + px(theme.gap / 2.0)
         }
         UiNode::Scroll { .. } | UiNode::Terminal { .. } | UiNode::ChatLog { .. } => {
             natural_size(node, width, theme).h

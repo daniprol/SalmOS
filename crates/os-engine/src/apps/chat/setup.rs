@@ -8,7 +8,7 @@ use serde_json::json;
 use super::form::Form;
 use super::model::{Model, Page, Place, Spot};
 use super::nets::KNOWN;
-use crate::apps::widgets::{button, dim, input, row, scroll, section, send, spaced, text};
+use crate::apps::widgets::{button, column, dim, input, row, scroll, section, send, spaced, text};
 
 const SIGN_INS: [ChatSignIn; 5] = [
     ChatSignIn::None,
@@ -77,9 +77,6 @@ impl Model {
                 ],
             ));
         }
-        if let Some(problem) = &form.problem {
-            parts.push(text(problem.clone(), TextStyle::Error));
-        }
         let mut buttons = vec![UiNode::button("save", tr("Connect"), ButtonKind::Primary)];
         if !self.places.is_empty() {
             buttons.push(button("cancel", tr("Cancel"), true));
@@ -90,8 +87,10 @@ impl Model {
         if form.old.is_some() {
             buttons.push(UiNode::button("remove", tr("Remove this network"), ButtonKind::Plain));
         }
-        parts.push(row(buttons));
-        scroll("setup", vec![spaced(16, parts)])
+        // These stay on the screen while the rest scrolls.
+        let problem = form.problem.clone().map(|problem| text(problem, TextStyle::Error));
+        let below = problem.into_iter().chain([row(buttons)]).collect();
+        spaced(8, vec![scroll("setup", vec![spaced(16, parts)]), column(below)])
     }
 
     /// Who the person is there. The password goes from the field to the keyring, and no app sees it.

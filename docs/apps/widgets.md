@@ -186,14 +186,15 @@ The picture is as wide as its space, and half as high. The arrow keys move from 
 | :-- | :-- | :-- |
 | `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled`. `icon`: a name, as in `Icon`. `tip` | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
-| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters. `select_all`: the first click selects all of it, such as an address | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
+| `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters. `select_all`: the first click selects all of it, such as an address. `keys`: for the line below a [conversation](#a-conversation) | `msg.value` with each change. ++enter++ in a single line adds `msg.submit == true` |
 | `Terminal(id)` | `lines`, `prompt`, `value`, `busy`. See [below](#a-terminal) | `msg.value` with each change, and `msg.submit == true` with ++enter++. For other keys only `msg.key` |
 | `Checkbox(id, label)` | `checked`. `done_style`: when checked, the label is dim and struck through | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line. `icons`: one name for each item, also for the lines | `msg.index`. Lines count too |
-| `List(id, items)` | `selected_index`. `icons`: one name for each item | `msg.index`. A double click adds `msg.open == true` |
+| `List(id, items)` | `selected_index`. `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"` | `msg.index`. A double click adds `msg.open == true` |
+| `ChatLog(id, lines)` | See [below](#a-conversation) | A click on a name sends `msg.who` |
 | `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
 
 The fields in the brackets are required, except `value` of `Input`.
@@ -266,6 +267,30 @@ Terminal {
 - The value can have several lines, when a person pasted them. They arrive together, with one ++enter++.
 - `program` and `cursor` are for the app Terminal: they say that a program in the window gets the keys.
 - When your app reports an error with `cmd.error`, SalmOS puts the **Fix** button behind the last line.
+
+### A conversation
+
+`ChatLog` shows what people say to each other. It stays at the end while new lines come, until somebody scrolls up.
+
+```lua
+ChatLog {
+  id = "log",
+  lines = {
+    { text = "Today", kind = "divider" },
+    { time = "14:02", who = "ana", tone = 3, text = "Is the salmon ready?" },
+    { time = "14:03", who = "dani", tone = 8, text = "Yes!", own = true },
+    { time = "14:04", text = "bea came", kind = "news" },
+  },
+},
+Input { id = "say", value = m.draft, keys = true },
+```
+
+- `kind` is `"said"` when there is none. `"did"` is for what somebody does, `"notice"` for the words of a program,
+  `"news"` for who came and went, `"problem"` for what is wrong, and `"divider"` for a line with words in it.
+- `tone` is a number that picks the color of the name. Give each person the same one every time.
+- `calls` marks a line that is for the person at the computer.
+- An `Input` with `keys` has the keyboard when nothing else has it. ++up++, ++down++ and ++tab++ come as `msg.key`,
+  and ++tab++ only when something is written.
 
 ## What SalmOS adds
 

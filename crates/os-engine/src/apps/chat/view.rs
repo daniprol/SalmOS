@@ -243,7 +243,13 @@ fn state_of(place: &Place, room: &Room) -> Option<UiNode> {
         LinkState::Failed(reason) => (reason.clone(), "connect", tr("Try again")),
         LinkState::Off => (tr("You are not connected").into(), "connect", tr("Connect")),
     };
-    Some(row(vec![dim(what), UiNode::button(id, label, ButtonKind::Normal)]))
+    let mut parts = vec![dim(what)];
+    if matches!(place.link, LinkState::Failed(_)) {
+        // The reason can be a wrong password or a nick that is not free.
+        parts.push(UiNode::button("change", tr("Settings"), ButtonKind::Normal));
+    }
+    parts.push(UiNode::button(id, label, ButtonKind::Normal));
+    Some(row(parts))
 }
 
 fn line_to_write(place: &Place, room: &Room) -> Option<UiNode> {

@@ -13,6 +13,7 @@ nav = [
     { "A five minute tour" = "get-started/tour.md" },
     { "Use the terminal" = "get-started/terminal.md" },
     { "Browse the web" = "get-started/browser.md" },
+    { "Chat on IRC" = "get-started/chat.md" },
     { "More built-in apps" = "get-started/apps.md" },
     { "Find things" = "get-started/finding.md" },
     { "Keys and mouse" = "get-started/keys.md" },

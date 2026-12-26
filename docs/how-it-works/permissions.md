@@ -14,6 +14,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `shell` | Run shell commands |
 | `ask_agent` | Ask the agent for help |
 | `web` | Use web pages. Only Browser has it, and the app drawer for links to apps |
+| `chat` | Talk on chat networks. Only [SalmIRC](../get-started/chat.md) has it |
 | `desktop` | Control other windows and the desktop |
 
 The tools of [services that you connected](../get-started/connections.md) are not a capability. An app lists each
@@ -36,6 +37,7 @@ app is agent code, so the second part applies.
 | Read a private file, such as `.env` | Runs | Asks |
 | Read something at a connected service, such as GitHub | Runs | Asks. The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
 | Change or send something at a connected service | Asks | Asks |
+| Say something on a [chat network](../get-started/chat.md), or connect to one | Runs | Asks each time, in every mode. The words of an agent begin with `[AI]` |
 | Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.

@@ -222,6 +222,7 @@ impl Model {
                 self.page = Page::Setup(Box::new(Form::new(nick)));
             }
             "connect" => return self.connect(self.at.place),
+            "change" => return self.act(Act::Settings),
             "disconnect" => return self.disconnect(self.at.place, ""),
             "rejoin" => {
                 let name = self.room().map(|room| room.name.clone()).unwrap_or_default();
@@ -247,7 +248,9 @@ impl Model {
     /// Whether only the person at this computer may do this.
     fn is_for_owner(&self, msg: &Message) -> bool {
         let is_setup = matches!(self.page, Page::Setup(_)) && msg.msg_type != "pick";
-        is_setup || msg.msg_type == "add" || msg.msg_type.starts_with("agent")
+        is_setup
+            || ["add", "change"].contains(&msg.msg_type.as_str())
+            || msg.msg_type.starts_with("agent")
     }
 
     fn talk_in_private(&mut self) {

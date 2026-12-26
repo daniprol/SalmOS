@@ -15,8 +15,8 @@ use os_engine::runtime::Agents;
 
 use crate::options::{BrainChoice, Options};
 
-/// What the runtime needs to know about agents and services. Either `brain` or the others are empty: only
-/// the settings have a place where the person can connect something.
+/// What the runtime needs to know about agents and services. Either `brain` or `agents` and `services` are
+/// empty: only the settings have a place where the person can connect these.
 #[derive(Default)]
 pub struct AgentParts {
     pub brain: Option<Box<dyn Brain>>,
@@ -28,10 +28,15 @@ pub struct AgentParts {
 
 /// `answers` are the lines from stdin that answer the stdio brain's questions.
 pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentParts, OsError> {
-    let chat = Some(chat::connect(keys(options)));
+    let keys = keys(options);
+    let safe = AgentParts {
+        chat: Some(chat::connect(keys.clone())),
+        secrets: Some(secrets(&keys)),
+        ..AgentParts::default()
+    };
     let brain: Box<dyn Brain> = match &options.brain {
-        BrainChoice::Settings => return Ok(from_settings(options)),
-        BrainChoice::None => return Ok(AgentParts { chat, ..AgentParts::default() }),
+        BrainChoice::Settings => return Ok(from_settings(keys, safe)),
+        BrainChoice::None => return Ok(safe),
         BrainChoice::Demo => Box::new(DemoBrain::default()),
         BrainChoice::Stdio => Box::new(StdioBrain::new(Box::new(std::io::stdout()), answers)),
         BrainChoice::Http => Box::new(Gateway::new(from_environment(variable)?)),
@@ -41,7 +46,7 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
         Some(path) => Box::new(RecordingBrain::new(brain, path)?),
         None => brain,
     };
-    Ok(AgentParts { brain: Some(brain), chat, ..AgentParts::default() })
+    Ok(AgentParts { brain: Some(brain), ..safe })
 }
 
 /// An environment variable that is not empty.
@@ -66,21 +71,23 @@ fn keys(options: &Options) -> Arc<Keys> {
     })
 }
 
-/// The person chooses the agent on the screen, and enters the key there.
-fn from_settings(options: &Options) -> AgentParts {
-    let keys = keys(options);
+/// Where the person's keys and passwords go.
+fn secrets(keys: &Arc<Keys>) -> Secrets {
     let names = keys.names().unwrap_or_else(|problem| {
         eprintln!("keys: {problem}");
         Vec::new()
     });
     let (safe, shown) = (keys.clone(), keys.clone());
-    let secrets = Secrets {
+    Secrets {
         names,
         place: Box::new(move || shown.place()),
         keep: Arc::new(move |name, key| safe.keep(name, key)),
-    };
+    }
+}
+
+/// The person chooses the agent on the screen, and enters the key there.
+fn from_settings(keys: Arc<Keys>, safe: AgentParts) -> AgentParts {
     let services = services::connect(keys.clone());
-    let chat = chat::connect(keys.clone());
     let agents = Agents {
         providers: Provider::ALL.map(describe).to_vec(),
         connect: Box::new(move |settings| {
@@ -88,13 +95,7 @@ fn from_settings(options: &Options) -> AgentParts {
             Some(Box::new(Gateway::new(config)))
         }),
     };
-    AgentParts {
-        brain: None,
-        agents: Some(agents),
-        secrets: Some(secrets),
-        services: Some(services),
-        chat: Some(chat),
-    }
+    AgentParts { agents: Some(agents), services: Some(services), ..safe }
 }
 
 /// The variable that other programs use for a key of this provider too.

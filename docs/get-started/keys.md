@@ -25,6 +25,7 @@ These work everywhere, and you can [change all of them](#change-the-shortcuts).
 | Open Files | ++ctrl+shift+f++ |
 | Open Terminal | ++ctrl+shift+t++ |
 | Open History | ++ctrl+shift+h++ |
+| Open SalmIRC | ++ctrl+shift+i++ |
 | Open Settings | ++ctrl+comma++ |
 | Show all shortcuts | ++f1++ |
 | Undo the last change, in any app | ++ctrl+z++ |

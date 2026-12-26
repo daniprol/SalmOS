@@ -200,7 +200,9 @@ impl<'a> Placer<'a, '_> {
             UiNode::Text { style, .. } => {
                 let above = above_text(theme, *style);
                 let margin = if at_side { px(theme.rows_room(true).side) + 10 } else { margin };
-                let lines = Rect::new(x + margin, y + above, w - margin * 2, h - above);
+                // An error has a box, with the same space below it.
+                let below = if *style == TextStyle::Error { px(theme.gap / 2.0) } else { 0 };
+                let lines = Rect::new(x + margin, y + above, w - margin * 2, h - above - below);
                 self.place(node, lines, on_page);
             }
             UiNode::Scroll { id, follow, children } => {
