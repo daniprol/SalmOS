@@ -35,7 +35,7 @@ pub struct Screen<F> {
     /// Where the mouse is on the window, in real pixels.
     mouse: PhysicalPosition<f64>,
     /// The scale that the person chose, if any.
-    wanted: Option<u16>,
+    pub wanted: Option<u16>,
     clipboard: Clipboard,
     modifiers: ModifiersState,
     /// The part of a logical pixel that the wheel did not turn yet.
@@ -115,11 +115,13 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let said = monitor.as_ref().map(|monitor| monitor.scale_factor());
         let monitor = monitor.map(|monitor| monitor.size()).filter(|size| size.width > 0);
         let monitor = monitor.map(Into::into);
-        // The person's own scale comes with the first news.
-        let said = said.unwrap_or(1.0);
-        let suited = pixels::suited(monitor, said);
+        let scale = pixels::suited(monitor, said.unwrap_or(1.0));
+        let scale = match (monitor, self.wanted) {
+            (Some(monitor), wanted) => Display::new(monitor, monitor, scale, wanted).scale,
+            (None, wanted) => wanted.unwrap_or(scale),
+        };
         let least = (self.options.width, self.options.height);
-        let (width, height) = pixels::window_size(least, suited, monitor);
+        let (width, height) = pixels::window_size(least, scale, monitor);
         let attributes = identify(Window::default_attributes())
             .with_title(&self.options.title)
             .with_inner_size(PhysicalSize::new(width, height));

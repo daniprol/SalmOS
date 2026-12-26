@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         WindowOptions { title: "SalmOS".into(), width: 640, height: 400, clock: || "18:42".into() };
     let window = DesktopWindow::new(options)?;
     let mut first = Some(desktop);
-    window.run(Themes::built_in(), move |event| {
+    window.run(Themes::built_in(), None, move |event| {
         match event {
             UiEvent::Resized(display) => println!("resized {display:?}"),
             UiEvent::Message(message) => {

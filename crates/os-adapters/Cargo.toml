@@ -7,7 +7,7 @@ license.workspace = true
 
 [features]
 default = []
-gui = ["dep:winit", "dep:softbuffer", "dep:arboard"]
+gui = ["dep:winit", "dep:softbuffer", "dep:arboard", "os-look/threads"]
 
 [dependencies]
 os-core.workspace = true

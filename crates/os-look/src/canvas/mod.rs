@@ -10,7 +10,9 @@ use vello_cpu::peniko::{
     ColorStop, ColorStops, Extend, Gradient, ImageAlphaType, ImageQuality, ImageSampler,
     RadialGradientPosition,
 };
-use vello_cpu::{Image, ImageSource, PixelMetadata, Pixmap, RenderContext, Resources};
+use vello_cpu::{
+    Image, ImageSource, PixelMetadata, Pixmap, RenderContext, RenderSettings, Resources,
+};
 
 use crate::skin::{Fill, Rgba};
 
@@ -41,11 +43,18 @@ fn stops(list: &[(f32, Rgba)]) -> ColorStops {
     ColorStops(list.iter().map(|(at, c)| ColorStop::from((*at, paint(*c)))).collect())
 }
 
+/// With fewer pixels, starting threads takes longer than what they save. Only for the feature `threads`.
+const LARGE: usize = 1_000_000;
+
 impl Canvas {
     pub fn new(w: f32, h: f32, scale: f32) -> Self {
         let (pw, ph) = ((w * scale).round() as u16, (h * scale).round() as u16);
+        let mut settings = RenderSettings::default();
+        if usize::from(pw) * usize::from(ph) < LARGE {
+            settings.num_threads = 0;
+        }
         Canvas {
-            ctx: RenderContext::new(pw, ph),
+            ctx: RenderContext::new_with(pw, ph, settings),
             res: Resources::new(),
             stickers: Default::default(),
             pix: Pixmap::new(pw, ph),

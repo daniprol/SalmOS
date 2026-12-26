@@ -92,6 +92,28 @@ fn windows_get_room_for_larger_texts_unless_the_person_chose_their_size() {
     assert_eq!(size_of(&mut desk, "one"), usual);
 }
 
+#[test]
+fn windows_stay_on_the_desktop_when_everything_gets_larger() {
+    let mut desk = TestDesk::new();
+    let area = |w: i32, h: i32| os_core::Rect { x: 0, y: 0, w, h };
+    let place = |desk: &mut TestDesk| {
+        let UiNode::Window { x, y, w, h, .. } = desk.window("one") else { panic!("no window") };
+        (x, y, w, h)
+    };
+    desk.os.set_area(area(1920, 1040));
+    desk.person("desktop", "os.open", json!({ "app": "one" }));
+    desk.person("one", "os.resize", json!({ "w": 700, "h": 560 }));
+    desk.person("one", "os.move", json!({ "x": 1200, "y": 450 }));
+    desk.os.set_area(area(1280, 680));
+    assert_eq!(place(&mut desk), (580, 120, 700, 560));
+    desk.os.set_area(area(960, 540));
+    assert_eq!(place(&mut desk), (260, 0, 700, 540), "it is a little lower too");
+    // Whoever moves a window over the edge wants it there.
+    desk.person("one", "os.move", json!({ "x": 700, "y": 10 }));
+    desk.os.set_area(area(900, 500));
+    assert_eq!(place(&mut desk), (700, 10, 700, 500));
+}
+
 /// An agent that sends `os.setting`, and the question that comes of it.
 fn proposed(key: &str, value: Value) -> (TestDesk, Option<String>) {
     let call = ToolCall::SendMessage {

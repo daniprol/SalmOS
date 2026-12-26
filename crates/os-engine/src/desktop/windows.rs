@@ -327,15 +327,27 @@ impl Windows {
         self.area
     }
 
-    /// Changes the size of the desktop and brings back windows that would be lost.
+    /// Changes the size of the desktop, also when everything on it gets larger. Windows that were completely
+    /// on it stay so, and others are not lost.
     pub fn set_area(&mut self, area: Rect) {
-        self.area = area;
+        let old = std::mem::replace(&mut self.area, area);
         for index in 0..self.list.len() {
             let place = self.list[index].place;
             self.list[index].place.rect = match place.unzoomed {
                 Some(_) => self.part(place.side),
+                None if is_inside(place.rect, old) => self.inside(place.rect),
                 None => self.reachable(place.rect),
             };
+        }
+    }
+
+    fn inside(&self, rect: Rect) -> Rect {
+        let ((w, h), area) = (self.fitting_size(rect.w, rect.h), self.area);
+        Rect {
+            x: rect.x.min(area.x + area.w - w).max(area.x),
+            y: rect.y.min(area.y + area.h - h).max(area.y),
+            w,
+            h,
         }
     }
 
@@ -368,6 +380,11 @@ impl Windows {
         let index = self.list.iter().position(|window| window.id == id);
         index.ok_or_else(|| OsError::UnknownWindow(id.into()))
     }
+}
+
+fn is_inside(rect: Rect, area: Rect) -> bool {
+    let (right, bottom) = (area.x + area.w, area.y + area.h);
+    rect.x >= area.x && rect.y >= area.y && rect.x + rect.w <= right && rect.y + rect.h <= bottom
 }
 
 /// The size that an app asks for. One without a height is as high as its content, or has the usual

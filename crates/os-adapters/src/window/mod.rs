@@ -95,13 +95,16 @@ impl DesktopWindow {
     }
 
     /// Shows the window until the person closes it. `step` returns what changed.
-    /// An error from `step` closes the window.
+    /// An error from `step` closes the window. `scale` is how large the person wanted everything the last
+    /// time, see [`News`].
     pub fn run(
         self,
         themes: Themes,
+        scale: Option<u16>,
         step: impl FnMut(UiEvent) -> Result<News, OsError>,
     ) -> Result<(), OsError> {
         let mut screen = Screen::new(self.options, themes, self.clipboard, step);
+        screen.wanted = scale;
         self.event_loop.run_app(&mut screen).map_err(screen_error)?;
         // What ends after this can take some seconds, such as sending the last letter.
         screen.close();

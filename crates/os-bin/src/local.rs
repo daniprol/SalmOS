@@ -44,7 +44,8 @@ pub fn run(options: &Options) -> Result<(), OsError> {
         println!("{}", sharing.invitation());
         sharing.on_wake(window.waker());
     }
-    window.run(themes, move |event| computer.step(event))
+    let scale = computer.runtime.scale();
+    window.run(themes, scale, move |event| computer.step(event))
 }
 
 /// A window that is as large as the screen suggests.

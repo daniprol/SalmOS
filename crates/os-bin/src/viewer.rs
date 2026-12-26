@@ -20,7 +20,7 @@ pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
     let mut looking_at = None;
     let (mut scale, mut display) = (options.scale, Display::default());
 
-    window.run(themes, move |event| {
+    window.run(themes, options.scale, move |event| {
         match event {
             // How large everything is here is nobody else's business.
             UiEvent::Message(message) if message.msg_type == "os.scale" => {
