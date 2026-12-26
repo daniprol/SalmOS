@@ -1,0 +1,12 @@
+[
+  {
+    "lua": "local old_view = view\nfunction view(m, default)\n  local window = old_view(m, default)\n  if m.path ~= 'notes/Lisbon trip.txt' then return window end\n  local names, paid, total = {}, {}, 0\n  for line in (m.body or ''):gmatch('[^\\n]+') do\n    local name, amt = line:match('^%s*(%a+)%s+(%d+%.?%d*)')\n    if name then\n      amt = tonumber(amt)\n      if not paid[name] then\n        paid[name] = 0\n        table.insert(names, name)\n      end\n      paid[name] = paid[name] + amt\n      total = total + amt\n    end\n  end\n  if #names < 2 then return window end\n  local share = total / #names\n  local owes, owed = {}, {}\n  for _, n in ipairs(names) do\n    local bal = paid[n] - share\n    if bal < -0.001 then table.insert(owes, { n, -bal })\n    elseif bal > 0.001 then table.insert(owed, { n, bal }) end\n  end\n  local lines = { Text(string.format('Total %.2f, each %.2f', total, share), 'dim') }\n  local i, j = 1, 1\n  while i <= #owes and j <= #owed do\n    local pay = math.min(owes[i][2], owed[j][2])\n    table.insert(lines, Text(string.format('%s owes %s %.2f', owes[i][1], owed[j][1], pay), 'strong'))\n    owes[i][2] = owes[i][2] - pay\n    owed[j][2] = owed[j][2] - pay\n    if owes[i][2] < 0.001 then i = i + 1 end\n    if owed[j][2] < 0.001 then j = j + 1 end\n  end\n  local split = window.children[2]\n  if split and split.right and split.right.children then\n    table.insert(split.right.children, Group('Who owes whom', lines))\n  end\n  return window\nend\n",
+    "new_window": false,
+    "tool": "patch_window",
+    "window_id": "notes"
+  },
+  {
+    "text": "Under the Lisbon trip note there is now a Who owes whom box that updates as you type: Leo owes Ana 34 and Mia 25.",
+    "tool": "reply"
+  }
+]

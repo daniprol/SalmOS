@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin"]
+members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-web"]
 default-members = ["crates/os-bin"]
 
 [workspace.package]
@@ -62,6 +62,9 @@ arboard = { version = "3.7", default-features = false, features = ["wayland-data
 # os-bin
 clap = { version = "4", features = ["derive"] }
 getrandom = "0.4"
+
+# os-web. It calls the main loop of a web page for us, so that we need no `unsafe`.
+emscripten-functions = "0.3"
 
 # os-adapters, and tests everywhere
 tempfile = "3"

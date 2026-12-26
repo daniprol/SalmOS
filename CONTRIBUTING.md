@@ -25,7 +25,7 @@ CI runs the same ones.
 ## Rules for code
 
 - **Dependencies point inward.** `os-engine` and `os-adapters` depend on `os-core` and never on each other.
-  Only `os-bin` knows both. `os-core` depends on nothing but serde.
+  Only `os-bin` and `os-web` know both. `os-core` depends on nothing but serde.
 - **No new traits.** There are five. Use plain structs and functions.
 - **Files have one subject** and about 150 to 300 lines. When one grows, split it by subject.
 - **Each file starts with a few words** that say what it is for. Comments explain why, not what.
@@ -42,6 +42,7 @@ CI runs the same ones.
 | A theme | One file in `crates/os-look/src/theme`. The docs explain [the fields](docs/themes/make-your-own.md) |
 | A widget | `os-core/src/ui.rs`, then `lua/dsl.lua`, the layout, the drawing and the outline |
 | An `os.` message | `crates/os-engine/src/desktop/mod.rs` |
+| An example in the browser demo | `crates/os-web/src/scenes.rs`, with a recorded answer in `answers/` |
 | A page of documentation | `docs/`, and its place in `zensical.toml` |
 
 Write the documentation in short, plain sentences, and try every command that you put there.

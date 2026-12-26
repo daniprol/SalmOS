@@ -3,6 +3,18 @@
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/STACK:8388608", "-C", "target-feature=+crt-static"]
 
+# The demo for a web browser, see crates/os-web/build.sh. It gets the same stack, and only the browsers
+# of the last years have what else it needs.
+[target.wasm32-unknown-emscripten]
+rustflags = [
+  "-C", "target-feature=+simd128",
+  "-C", "link-arg=-sSTACK_SIZE=8388608",
+  "-C", "link-arg=-sALLOW_MEMORY_GROWTH",
+  "-C", "link-arg=-sENVIRONMENT=web",
+  "-C", "link-arg=-sFORCE_FILESYSTEM",
+  "-C", "link-arg=-sEXPORTED_RUNTIME_METHODS=FS",
+]
+
 # Tests run on threads of their own, which get the same.
 [env]
 RUST_MIN_STACK = "8388608"

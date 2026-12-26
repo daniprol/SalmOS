@@ -1,0 +1,12 @@
+[
+  {
+    "lua": "local old_view, old_update = view, update\n\nfunction view(m, default)\n  local window = old_view(m, default)\n  local body = m.body or \"\"\n  local base = tonumber(body:match(\"for (%d+) people\")) or 4\n  local people = m.people or base\n  local amounts = { Row { Slider { id = \"people\", value = people, min = 1, max = 12, step = 1 }, Text(people .. \" people\", \"strong\") } }\n  for line in body:gmatch(\"[^%c]+\") do\n    local amount, unit, rest = line:match(\"^(%d+) ?(%a*) ?(.*)$\")\n    if amount then\n      local s = string.format(\"%g %s\", tonumber(amount) * people / base, unit)\n      if rest ~= \"\" then s = s .. \" \" .. rest end\n      table.insert(amounts, Text(s))\n    end\n  end\n  table.insert(window.children[2].right.children, 1, Column(amounts))\n  return window\nend\n\nfunction update(m, msg)\n  if msg.type == \"people\" then\n    m.people = math.floor(msg.value)\n    return m\n  end\n  return old_update(m, msg)\nend",
+    "new_window": false,
+    "tool": "patch_window",
+    "window_id": "notes"
+  },
+  {
+    "text": "Pancakes now has a people slider above the text, and the amounts below it scale to that many people.",
+    "tool": "reply"
+  }
+]

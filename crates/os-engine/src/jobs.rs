@@ -1,10 +1,15 @@
 //! Slow work on background threads. Results come back through one channel, which the runtime
 //! empties in `tick`.
+//!
+//! A program in a web page has no threads. There a job waits until the runtime looks for results, and
+//! runs then.
 
 use std::any::Any;
+use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+#[cfg(not(target_family = "wasm"))]
 use std::thread;
 use std::time::Duration;
 
@@ -49,17 +54,21 @@ pub enum JobResult {
 /// Called on the thread of a job when its result is ready.
 pub type Wake = Arc<dyn Fn() + Send + Sync>;
 
+type Job = Box<dyn FnOnce() + Send>;
+
 pub struct Jobs {
     sender: Sender<JobResult>,
     receiver: Receiver<JobResult>,
     pending: usize,
     wake: Option<Wake>,
+    /// The jobs that no thread does, oldest first. Only in a web page.
+    waiting: VecDeque<Job>,
 }
 
 impl Default for Jobs {
     fn default() -> Self {
         let (sender, receiver) = channel();
-        Jobs { sender, receiver, pending: 0, wake: None }
+        Jobs { sender, receiver, pending: 0, wake: None, waiting: VecDeque::new() }
     }
 }
 
@@ -77,7 +86,7 @@ impl Jobs {
     ) {
         let (sender, wake) = (self.sender.clone(), self.wake.clone());
         self.pending += 1;
-        thread::spawn(move || {
+        self.begin(Box::new(move || {
             let result = catch_unwind(AssertUnwindSafe(work));
             let result = report(result.map_err(|panic| crash_report(panic.as_ref())));
             // Fails only when the runtime is gone, and then nobody needs the result.
@@ -85,7 +94,27 @@ impl Jobs {
             if let Some(wake) = wake {
                 wake();
             }
-        });
+        }));
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn begin(&mut self, job: Job) {
+        thread::spawn(job);
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn begin(&mut self, job: Job) {
+        self.waiting.push_back(job);
+    }
+
+    /// Does a job that waits, unless there are results already.
+    fn next_result(&mut self) -> Option<JobResult> {
+        loop {
+            if let Ok(result) = self.receiver.try_recv() {
+                return Some(result);
+            }
+            self.waiting.pop_front()?();
+        }
     }
 
     /// For a job that has something to show before it ends.
@@ -104,9 +133,9 @@ impl Jobs {
         self.pending
     }
 
-    /// A finished job, or something that a job shows, if there is one. Never waits.
+    /// A finished job, or something that a job shows, if there is one. Never waits for a thread.
     pub fn finished(&mut self) -> Option<JobResult> {
-        let result = self.receiver.try_recv().ok()?;
+        let result = self.next_result()?;
         Some(self.count(result))
     }
 
@@ -119,7 +148,7 @@ impl Jobs {
 
     /// Blocks until a job finishes or shows something. `None` when that takes longer than `timeout`.
     pub fn wait(&mut self, timeout: Duration) -> Option<JobResult> {
-        let result = self.receiver.recv_timeout(timeout).ok()?;
+        let result = self.next_result().or_else(|| self.receiver.recv_timeout(timeout).ok())?;
         Some(self.count(result))
     }
 }
@@ -150,5 +179,19 @@ mod tests {
         );
         waiting.recv().unwrap();
         assert!(jobs.finished().is_some());
+    }
+
+    #[test]
+    fn a_job_without_a_thread_runs_when_somebody_wants_its_result() {
+        let mut jobs = Jobs { pending: 2, ..Jobs::default() };
+        for _ in 0..2 {
+            let sender = jobs.sender.clone();
+            let work = move || sender.send(JobResult::Files(Vec::new())).unwrap();
+            jobs.waiting.push_back(Box::new(work));
+        }
+        assert!(jobs.finished().is_some());
+        assert_eq!((jobs.pending(), jobs.waiting.len()), (1, 1), "one after the other");
+        assert!(jobs.wait(Duration::ZERO).is_some());
+        assert!(jobs.finished().is_none());
     }
 }

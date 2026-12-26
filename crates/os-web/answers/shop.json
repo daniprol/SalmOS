@@ -1,0 +1,12 @@
+[
+  {
+    "lua": "local old_view = view\nfunction view(m, default)\n  local window = old_view(m, default)\n  local budget = m.budget or 25\n  local spent = 0\n  for _, task in ipairs(m.tasks or {}) do\n    local price = tonumber((task.text or \"\"):match(\"([%d%.]+)%s*$\")) or 0\n    if task.done then spent = spent + price end\n  end\n  local row = window.children[#window.children]\n  table.insert(row.children, 2, Text(string.format(\"%.2f left of %g\", budget - spent, budget), \"strong\"))\n  return window\nend",
+    "new_window": false,
+    "tool": "patch_window",
+    "window_id": "todo"
+  },
+  {
+    "text": "The list now shows what is left of your 25 at the bottom, and it goes down as you tick items off.",
+    "tool": "reply"
+  }
+]

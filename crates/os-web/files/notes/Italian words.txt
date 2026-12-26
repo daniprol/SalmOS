@@ -1,0 +1,6 @@
+il cane = the dog
+la mela = the apple
+il treno = the train
+la chiave = the key
+la pioggia = the rain
+il sale = the salt

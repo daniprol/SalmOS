@@ -4,13 +4,15 @@ SalmOS is a desktop where every window is live data. An app is a model, an `upda
 that returns a tree of widgets. People see the tree drawn in a theme. AI agents read the same tree
 and send the same messages.
 
-## Five crates, one direction
+## Six crates, one direction
 
 ```text
 os-bin ──► os-engine ──► os-core
    └─────► os-adapters ──► os-core
                   └──────► os-look
 ```
+
+`os-web` has the same arrows as `os-bin`.
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
@@ -19,6 +21,7 @@ os-bin ──► os-engine ──► os-core
 | `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
+| `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
 
 `os-engine` and `os-adapters` never depend on each other. The five traits are `App`, `Renderer`,
 `EventStore`, `Transport` and `Brain`. Everything else is plain structs and functions.
@@ -134,7 +137,9 @@ person, agent, remote viewer, timer
 4. `apps/todo.lua` is a complete app, and `crates/os-engine/src/lua/dsl.lua` the language it uses.
 5. `crates/os-engine/src/harness/task.rs` is how an agent works on a request.
 6. `crates/os-adapters/src/ui/mod.rs` is the way from the widget tree to pixels.
-7. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
+7. `crates/os-web/src/lib.rs` is the demo in a web page. It has no threads, so the jobs of `jobs.rs` run
+   between two frames there, and its files are only in memory. Of `os-adapters` it has nothing but `ui`.
+8. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
    `crates/os-engine/src/apps/browser` shows it.
 
 ## Checks
