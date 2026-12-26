@@ -33,6 +33,14 @@ impl Meter {
         self.call_started.set(None);
     }
 
+    /// Does something during a call that doesn't count as its time.
+    pub fn pause<R>(&self, work: impl FnOnce() -> R) -> R {
+        let began = Instant::now();
+        let result = work();
+        self.call_started.set(self.call_started.get().map(|started| started + began.elapsed()));
+        result
+    }
+
     /// Counts work that was done or is about to be done. It doesn't look at the clock, which
     /// would be too slow after every step.
     pub fn spend(&self, steps: usize) -> Result<(), TooLong> {

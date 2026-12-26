@@ -25,6 +25,13 @@ pub fn place(root: &Path) -> PathBuf {
     if has_moved { outside } else { inside }
 }
 
+/// For a folder that no command runs in.
+pub fn place_inside(root: &Path) -> PathBuf {
+    let inside = root.join(TRASH);
+    let _ = fs::create_dir(&inside);
+    inside
+}
+
 /// A link is none: a command could have made it.
 fn is_folder(path: &Path) -> bool {
     path.symlink_metadata().is_ok_and(|details| details.is_dir())

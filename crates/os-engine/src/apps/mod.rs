@@ -9,7 +9,9 @@
 
 mod activity;
 mod agents;
+mod app_words;
 mod browser;
+mod builds;
 mod drawer;
 mod file_kinds;
 mod file_manager;

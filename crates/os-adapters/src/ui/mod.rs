@@ -3,7 +3,8 @@
 //! ```text
 //! Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (window, PNG)
 //!                             ├─────────► hit      (what is under the mouse?)
-//!                             └─────────► ascii    (for agents and tests)
+//!                             ├─────────► ascii    (for agents and tests)
+//!                             └─────────► fits     (what is cut off?)
 //! ```
 //!
 //! Drawing and the mouse use the same boxes, so what you see is what you click. One drawer
@@ -12,6 +13,7 @@
 pub mod agent_box;
 pub mod draw;
 pub mod events;
+pub mod fits;
 pub mod font;
 pub mod headless;
 pub mod hit;
@@ -31,6 +33,7 @@ mod talk;
 mod tests;
 
 pub use draw::{Sheet, paint};
+pub use fits::fit_check;
 pub use headless::HeadlessRenderer;
 pub use hit::{Hit, hit, hover, scroll_at, widget_at};
 pub use layout::{ScreenLayout, layout_desktop, work_area};

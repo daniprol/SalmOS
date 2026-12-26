@@ -9,6 +9,8 @@ use os_core::{
 use serde_json::Value;
 
 use super::{BAR_ID, Window, was_patched};
+use crate::apps::AGENTS_ID;
+use crate::builds::trial::check_trial_view;
 use crate::permissions::{Attempt, Reach, Verdict, check};
 use crate::runtime::Runtime;
 
@@ -35,11 +37,17 @@ impl Runtime {
                 .filter(|w| !w.place.minimized)
                 .map(|w| window_view(w, has_agent))
                 .collect(),
+            trials: self.trials(),
             focused: self.windows.front().map(|window| window.id.clone()),
             questions: self.question_views(),
             agent: self.agent_status(),
             shortcuts: self.shortcuts(),
         }
+    }
+
+    pub(super) fn trials(&self) -> Vec<String> {
+        let trials = self.windows.iter().filter(|window| window.trial.is_some());
+        trials.map(|window| window.id.clone()).collect()
     }
 
     /// Shows the system apps what changed. Their views need it.
@@ -74,6 +82,7 @@ impl Runtime {
             themes: self.themes.clone(),
             apps: self.registry.infos(),
             saved_apps: self.saved_apps(),
+            builds: self.shown_builds(),
             windows: windows.collect(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
@@ -195,7 +204,11 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
 fn window_view(window: &Window, has_agent: bool) -> UiNode {
     let mut view = window.app.view();
     let id = &window.id;
-    let checked = check_view(&view, id, &window.app.capabilities(), window.runs_agent_code());
+    let capabilities = window.app.capabilities();
+    let checked = match window.trial {
+        Some(_) => check_trial_view(&view, id, &capabilities),
+        None => check_view(&view, id, &capabilities, window.runs_agent_code()),
+    };
     if let Err(problem) = checked {
         let text = format!("This app can't be shown. {problem}");
         view = UiNode::window(window.app.title(), vec![error_text(text)]);
@@ -214,7 +227,8 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         lines.extend(window.error.as_deref().and_then(|error| missing_line(lines, error)));
     } else if let Some(error) = &window.error {
         let mut line = vec![error_text(first_line(error))];
-        if has_agent {
+        // An error there is about a build or a run, and not a mistake in the app Agents.
+        if has_agent && window.app_id != AGENTS_ID {
             line.push(UiNode::button("os.fix", "Fix", ButtonKind::Fix));
         }
         line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, "Dismiss", true));

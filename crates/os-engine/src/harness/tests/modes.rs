@@ -11,7 +11,12 @@ fn page() -> Source {
 }
 
 fn read(path: &str) -> ToolCall {
-    ToolCall::FsOps { op: FsOp::Read, path: path.into(), content: String::new() }
+    ToolCall::FsOps {
+        op: FsOp::Read,
+        path: path.into(),
+        content: String::new(),
+        old: String::new(),
+    }
 }
 
 impl TestDesk {

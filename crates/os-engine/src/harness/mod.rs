@@ -54,7 +54,7 @@ use os_core::{Actor, Brain, Capability, Connection, Conversation, EventRecord, R
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
-pub(crate) use inspect::brief;
+pub(crate) use inspect::{brief, brief_widgets};
 pub(crate) use pause::BY_PERSON;
 pub use think::News;
 

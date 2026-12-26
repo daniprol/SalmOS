@@ -1,0 +1,138 @@
+//! Starts the app of a build without a desktop, uses every widget once, and runs its tests.
+//!
+//! - [`stage`] and [`running`]: an app without a desktop. [`commands`] does what it asks for.
+//! - [`widgets`]: what a person can do and read in a view.
+//! - [`walk`]: uses every widget once.
+//! - [`lua_tests`]: runs `tests.lua`, with the words in [`vocabulary`] and [`handle`].
+//! - [`problems`]: what went wrong, in few words.
+
+mod commands;
+mod handle;
+mod lua_tests;
+mod problems;
+mod running;
+mod stage;
+#[cfg(test)]
+mod tests;
+mod vocabulary;
+mod walk;
+mod widgets;
+
+use std::fs;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use os_core::{Capability, FitCheck, IconName, UiNode};
+
+use super::code::{Files, mistakes, one_file};
+use problems::{Fits, Problems};
+use stage::Stage;
+
+/// The time for everything, and the part of it for the widgets. What has begun is finished, which
+/// can take a few seconds more.
+const MAX_TIME: Duration = Duration::from_secs(20);
+const WALK_TIME: Duration = Duration::from_secs(8);
+/// How many problems of each kind the report lists.
+const MAX_CRASHES: usize = 8;
+const MAX_MISFITS: usize = 5;
+const MAX_FAILED: usize = 8;
+
+/// What came out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Report {
+    /// How many tests passed.
+    pub passed: usize,
+    /// What went wrong, in words that help an agent to repair it. Empty when the app is fine.
+    pub problems: Vec<String>,
+    /// What the tests wrote with `print`, for the agent that looks for a mistake.
+    pub printed: Vec<String>,
+    /// What the app says about itself. `None` when it doesn't start.
+    pub about: Option<About>,
+}
+
+impl Report {
+    /// The app could not even be started.
+    pub fn crashed(problem: String) -> Self {
+        Report { passed: 0, problems: vec![problem], printed: Vec::new(), about: None }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct About {
+    pub title: String,
+    pub icon: IconName,
+    pub capabilities: Vec<Capability>,
+    /// The first thing that the person sees.
+    pub view: UiNode,
+}
+
+/// Runs everything. It takes up to a few seconds, so it belongs on a background thread. `folder` is
+/// for this run alone, and is deleted at the end. `fits` finds what is cut off in a view.
+pub fn check_app(id: &str, files: &Files, folder: &Path, fits: Option<&FitCheck>) -> Report {
+    let problems = mistakes(files);
+    if !problems.is_empty() {
+        return Report { passed: 0, problems, printed: Vec::new(), about: None };
+    }
+    let stage = Stage { id, files: Rc::new(files.clone()), code: one_file(files), folder };
+    let report = run(&stage, fits);
+    // The next check starts with an empty folder in any case.
+    let _ = fs::remove_dir_all(folder);
+    report
+}
+
+fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
+    let started = Instant::now();
+    let mut crashes = Problems::new(MAX_CRASHES);
+    let mut fits = Fits::new(fits, MAX_MISFITS);
+    let mut app = match stage.load() {
+        Ok(app) => app,
+        Err(error) => {
+            crashes.add(walk::OPENS, &error);
+            let problems = crashes.finish("");
+            return Report { passed: 0, problems, printed: Vec::new(), about: None };
+        }
+    };
+    let forbidden: Vec<_> = app.capabilities.iter().filter_map(forbidden_capability).collect();
+    let opens = walk::open(stage, &mut app, true, &mut crashes, &mut fits);
+    let about = Some(About {
+        title: app.app.info().title,
+        icon: app.app.info().icon,
+        capabilities: app.capabilities.to_vec(),
+        view: app.view.clone(),
+    });
+    let mut report = Report { passed: 0, problems: Vec::new(), printed: Vec::new(), about };
+    if !opens || !forbidden.is_empty() {
+        // Everything else would only fail because of this.
+        report.problems = [forbidden, crashes.finish("errors")].concat();
+        return report;
+    }
+
+    let walk_ends = started + WALK_TIME;
+    walk::first_view(stage, &mut app, true, walk_ends, &mut crashes, &mut fits);
+    walk::long_walk(stage, &mut app, walk_ends, &mut crashes, &mut fits);
+    if stage.has_samples() {
+        // Like this the person has it on the first day.
+        walk::first_view(stage, &mut app, false, walk_ends, &mut crashes, &mut fits);
+    }
+    let mut failed = Problems::new(MAX_FAILED);
+    (report.passed, report.printed) =
+        lua_tests::run_tests(stage, app, started + MAX_TIME, &mut failed, &mut fits);
+    let crashes = crashes.finish("errors when every widget was used once");
+    let misfits = fits.problems.finish("places where something is cut off");
+    report.problems = [crashes, failed.finish("failing tests"), misfits].concat();
+    report
+}
+
+/// An app that an agent makes only works with its own window.
+fn forbidden_capability(capability: &Capability) -> Option<String> {
+    let (name, what) = match capability {
+        Capability::Desktop => ("desktop", "control the desktop or other windows"),
+        Capability::Web => ("web", "use the web"),
+        _ => return None,
+    };
+    Some(format!(
+        "the capability `{name}` is not possible: this app can't {what}. Take it out of \
+         `app.capabilities`, and do without it"
+    ))
+}

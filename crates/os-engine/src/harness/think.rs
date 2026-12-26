@@ -8,6 +8,8 @@ use os_core::{AgentRequest, OsError, Outcome, Progress, Source, StepKind, ToolCa
 use super::AgentPrompt;
 use super::calls::SKIPPED;
 use super::task::Wait;
+use crate::builds::build_of;
+use crate::builds::look::shorten_steps;
 use crate::jobs::JobResult;
 use crate::lua::local_time;
 use crate::question::refusal;
@@ -41,9 +43,12 @@ impl Runtime {
         let Some(task) = self.harness.task(id) else { return Ok(()) };
         task.turns += 1;
         task.waiting_for = Wait::Brain;
-        let (task_id, history) = (task.id.clone(), task.history.clone());
+        let (task_id, mut history) = (task.id.clone(), task.history.clone());
         let AgentPrompt { window_id, prompt, target, input, background, with_copied, .. } =
             task.prompt.clone();
+        if let Some(build) = build_of(&window_id) {
+            shorten_steps(self.builds.get(build)?, &mut history);
+        }
         self.change_run(id, |run| {
             run.outcome = Outcome::Working;
             run.started_ms.get_or_insert(now);

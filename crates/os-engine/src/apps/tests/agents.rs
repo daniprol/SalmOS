@@ -7,7 +7,12 @@ use os_core::agent::FsOp;
 
 #[test]
 fn a_request_and_its_steps_show_and_can_be_undone() {
-    let write = ToolCall::FsOps { op: FsOp::Write, path: "a.txt".into(), content: "hi".into() };
+    let write = ToolCall::FsOps {
+        op: FsOp::Write,
+        path: "a.txt".into(),
+        content: "hi".into(),
+        old: String::new(),
+    };
     let answers = vec![vec![write, ToolCall::Reply { text: "It is there.".into() }]];
     let mut desk = desk_with(&[], Some(Box::new(MockBrain::new(answers))));
     assert!(desk.os.system_info().runs.is_empty(), "nobody looks at them");

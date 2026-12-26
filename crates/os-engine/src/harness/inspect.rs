@@ -1,10 +1,11 @@
 //! Describes windows to a model in as few words as possible: without defaults, without the
 //! parts that the OS adds, and without endless lists and texts.
 
-use os_core::{App, OsError, Outcome, WindowInfo};
+use os_core::{App, OsError, Outcome, UiNode, WindowInfo};
 use serde_json::{Map, Value, json};
 
 use super::cut;
+use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
 
@@ -55,6 +56,10 @@ pub(super) struct Look {
 impl Runtime {
     pub(super) fn look_at(&mut self, window_id: &str) -> Result<Look, OsError> {
         self.observe();
+        if let Some(build) = build_of(window_id) {
+            let (state, widgets) = self.look_at_build(build)?;
+            return Ok(Look { state, widgets, messages: Vec::new() });
+        }
         if window_id == DESKTOP_ID {
             return Ok(Look {
                 state: self.describe_desktop(),
@@ -158,7 +163,11 @@ pub(super) fn private_note(private: &str) -> String {
 }
 
 fn widgets(app: &dyn App) -> Value {
-    let tree = serde_json::to_value(app.view()).unwrap_or_default();
+    brief_widgets(&app.view())
+}
+
+pub(crate) fn brief_widgets(view: &UiNode) -> Value {
+    let tree = serde_json::to_value(view).unwrap_or_default();
     shorten(&without_defaults(tree), BRIEF)
 }
 

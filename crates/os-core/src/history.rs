@@ -98,6 +98,9 @@ pub struct SavedWindow {
     pub app_id: String,
     /// The code of an app that an agent wrote. Such an app is not in the registry.
     pub source: Option<String>,
+    /// The app whose memory this window keeps, see [`crate::App::remembers`].
+    #[serde(default)]
+    pub memory: Option<String>,
     #[serde(flatten)]
     pub place: Place,
     pub error: Option<String>,

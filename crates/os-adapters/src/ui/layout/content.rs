@@ -42,12 +42,11 @@ pub fn window_height(window: &UiNode, width: i32, theme: &Theme) -> i32 {
 impl<'a> Placer<'a, '_> {
     /// The menu bar touches the title bar. The rest is padded below it, and scrolls when it does
     /// not fit.
-    pub fn place_window(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>, plain: bool) {
+    pub fn place_window(&mut self, node: &'a UiNode, mut part: WindowPart, inside: Inside<'a>) {
         let UiNode::Window { children, flush, .. } = node else { return };
         let theme = self.theme;
         let (pad, gap) = around_content(*flush, theme);
         let WindowContent { menu_bar, children: content, error, .. } = split_content(children);
-        let mut part = WindowPart::new(rect, plain, theme);
         let (x, w) = (part.content.x, part.content.w);
         let mut top = part.content.y;
         let bottom = part.content.bottom().max(top);
@@ -81,7 +80,7 @@ impl<'a> Placer<'a, '_> {
             part.scroll = Some(area);
         }
         let scrolled = part.scroll.is_some();
-        self.add(node, rect, inside, Parts::Window(part));
+        self.add(node, part.frame, inside, Parts::Window(part));
 
         if let Some(bar) = menu_bar {
             self.place_menu_bar(bar, Rect::new(x, menu_top, w, bar_height(theme)), on_face);

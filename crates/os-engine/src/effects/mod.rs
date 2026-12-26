@@ -7,12 +7,13 @@
 
 pub(crate) mod confine;
 mod copies;
+pub(crate) mod files;
 #[cfg(test)]
 pub(crate) mod links;
 mod picture;
 mod programs;
 mod reach;
-mod safe_write;
+pub(crate) mod safe_write;
 mod shell;
 #[cfg(test)]
 pub(crate) mod test_shell;
@@ -25,6 +26,7 @@ use os_core::{
 };
 use serde_json::{Value, json};
 
+use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
 use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::revert::is_work_of;
@@ -33,7 +35,7 @@ use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::refusal;
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
-use crate::search::files;
+use crate::search::files as search_files;
 
 pub(crate) use copies::paths as changed_paths;
 pub use programs::Latest;
@@ -41,10 +43,11 @@ pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
 pub use shell::NAME as SHELL_NAME;
 pub use workspace::Workspace;
+pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
-pub(crate) const UNLOGGED: [&str; 3] = [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED];
+pub(crate) const UNLOGGED: [&str; 4] = [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ];
 const CHANGES_READ: &str = "changes_read";
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;
@@ -119,6 +122,10 @@ pub struct Outcome {
 impl Runtime {
     /// The gate: runs the request, puts it before a person, or refuses it.
     pub(crate) fn submit(&mut self, mut request: Request, capabilities: &[Capability]) {
+        // The agent's own tools have a ticket. All others are commands of the window's app.
+        if request.ticket.is_none() && self.is_trial(&request.window_id) {
+            return self.run_in_trial(request, capabilities);
+        }
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if self.workspace.exists(path));
         let reach = self.workspace.reach(&request.command);
@@ -212,23 +219,13 @@ impl Runtime {
                     ..Outcome::default()
                 })
             }
-            Command::ListDir { path } => self.workspace.list(path).map(|payload| Outcome {
-                msg_type: "dir_listed",
-                payload,
-                ..Outcome::default()
-            }),
-            Command::ReadFile { path } => self.workspace.read(path).map(|content| Outcome {
-                msg_type: "file_read",
-                payload: json!({ "path": path, "content": content }),
-                ..Outcome::default()
-            }),
             Command::FindFiles { path, words } => {
                 let (path, words) = (path.clone(), words.clone());
                 match self.workspace.folder(&path) {
                     Ok(()) => {
                         let root = self.workspace.root().to_path_buf();
                         return self.run_in_background(request, move || {
-                            let found = files::find(&root, &path, &words, MAX_FOUND_FILES);
+                            let found = search_files::find(&root, &path, &words, MAX_FOUND_FILES);
                             Ok(Outcome {
                                 msg_type: "files_found",
                                 payload: json!({ "path": path, "words": words, "found": found }),
@@ -239,32 +236,16 @@ impl Runtime {
                     Err(error) => Err(error),
                 }
             }
-            Command::WriteFile { path, content } => {
-                self.workspace.write(path, content).map(|change| Outcome {
-                    msg_type: "file_written",
-                    payload: json!({ "path": path }),
-                    files_changed: change.is_some(),
-                    change,
-                })
-            }
-            Command::DeletePath { path } => self.workspace.delete(path).map(|change| Outcome {
-                msg_type: "path_deleted",
-                payload: json!({ "path": path }),
-                files_changed: true,
-                change: Some(change),
-            }),
-            Command::RenamePath { path, new_path } => {
-                self.workspace.rename(path, new_path).map(|change| Outcome {
-                    msg_type: "path_renamed",
-                    payload: json!({ "path": path, "new_path": new_path }),
-                    files_changed: true,
-                    change: Some(change),
-                })
-            }
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
+            Command::ListDir { .. }
+            | Command::ReadFile { .. }
+            | Command::WriteFile { .. }
+            | Command::DeletePath { .. }
+            | Command::RenamePath { .. } => files::carry_out(&self.workspace, &request.command),
+            Command::ReadBuild { build } => self.read_build(build),
         };
         self.finish(request, result);
     }
@@ -283,7 +264,7 @@ impl Runtime {
     }
 
     /// The commands that only hand something to another part of the OS.
-    fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
+    pub(crate) fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
         let window_id = &request.window_id;
         match request.command.clone() {
             Command::Send { window_id: target, msg_type, mut payload } => {
@@ -393,10 +374,11 @@ impl Runtime {
     }
 
     /// Tells every window that shows files to look again. Those windows understand
-    /// `files_changed`, and answer it with a new `ListDir`.
+    /// `files_changed`, and answer it with a new `ListDir`. A trial has other files.
     pub(crate) fn announce_changed_files(&mut self) {
         self.forget_files();
-        let windows = self.windows.iter().filter(|window| window.wants_files_changed());
+        let windows = self.windows.iter().filter(|window| window.trial.is_none());
+        let windows = windows.filter(|window| window.wants_files_changed());
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
             if !self.will_refresh(&id) {
@@ -436,6 +418,11 @@ impl Runtime {
             JobResult::Decision { window_id, decision, usage } => {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);
+            }
+            JobResult::BuildChecked { build, version, report, ticket } => {
+                let result = ticket.map(|ticket| (ticket, ToolResult::ok(report.for_agent())));
+                self.results.extend(result);
+                self.take_report(&build, version, report);
             }
             JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {

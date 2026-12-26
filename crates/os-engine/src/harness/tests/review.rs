@@ -5,7 +5,12 @@ use os_core::{DiffKind, DiffLine};
 use super::*;
 
 fn write(path: &str, content: &str) -> ToolCall {
-    ToolCall::FsOps { op: FsOp::Write, path: path.into(), content: content.into() }
+    ToolCall::FsOps {
+        op: FsOp::Write,
+        path: path.into(),
+        content: content.into(),
+        old: String::new(),
+    }
 }
 
 /// The sentence of the question, and what is added, removed or a name of a file.

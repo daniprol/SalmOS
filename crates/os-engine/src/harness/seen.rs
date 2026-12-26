@@ -48,7 +48,9 @@ impl Runtime {
             return Ok(());
         };
         let targets = match call {
-            ToolCall::FsOps { op: FsOp::Write, path, .. } => vec![Target::File(self.place(path))],
+            ToolCall::FsOps { op: FsOp::Write | FsOp::Edit, path, .. } => {
+                vec![Target::File(self.place(path))]
+            }
             ToolCall::FsOps { op: FsOp::Delete, path, .. } => task.seen.files_in(&self.place(path)),
             // The tool itself says it when there is no such window.
             ToolCall::PatchWindow { window_id, new_window: false, .. }
@@ -113,8 +115,13 @@ impl Runtime {
                     self.note(id, target, now);
                 }
             }
-            ToolCall::FsOps { op: FsOp::Write, path, content } if result.ok => {
+            ToolCall::FsOps { op: FsOp::Write, path, content, .. } if result.ok => {
                 self.note(id, Target::File(self.place(path)), file_version(Some(content)));
+            }
+            ToolCall::FsOps { op: FsOp::Edit, path, .. } if result.ok => {
+                let target = Target::File(self.place(path));
+                let now = self.version_of(&target);
+                self.note(id, target, now);
             }
             ToolCall::FsOps { op: FsOp::Delete, path, .. } if result.ok => {
                 let path = self.place(path);

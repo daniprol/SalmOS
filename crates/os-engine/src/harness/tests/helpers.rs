@@ -176,7 +176,12 @@ fn what_a_helper_read_counts_for_everybody_who_reads_its_words() {
 
 #[test]
 fn a_helper_may_do_what_its_agent_may_do_until_it_reads_something_foreign() {
-    let read = ToolCall::FsOps { op: FsOp::Read, path: "page.md".into(), content: String::new() };
+    let read = ToolCall::FsOps {
+        op: FsOp::Read,
+        path: "page.md".into(),
+        content: String::new(),
+        old: String::new(),
+    };
     let (mut desk, _) = busy_desk(vec![
         ("go", vec![vec![start(&[("A", "a")])], vec![write("b.txt", "2"), reply("Done.")]]),
         ("a", vec![vec![write("a.txt", "1")], vec![read], vec![reply("Read it.")]]),
@@ -195,8 +200,12 @@ fn a_helper_may_do_what_its_agent_may_do_until_it_reads_something_foreign() {
 
 #[test]
 fn what_the_person_allowed_ends_when_a_helper_has_read_something_foreign() {
-    let read =
-        || ToolCall::FsOps { op: FsOp::Read, path: "page.md".into(), content: String::new() };
+    let read = || ToolCall::FsOps {
+        op: FsOp::Read,
+        path: "page.md".into(),
+        content: String::new(),
+        old: String::new(),
+    };
     let (mut desk, _) = busy_desk(vec![
         (
             "go",

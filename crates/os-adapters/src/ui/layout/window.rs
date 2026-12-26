@@ -12,6 +12,8 @@ use crate::ui::rect::{Rect, px};
 const GRIP: i32 = 12;
 /// What can be clicked of a title button is a little more than what is drawn.
 const AROUND_BUTTON: i32 = 3;
+/// The height of the sign on a trial.
+pub const TRIAL_H: i32 = 28;
 /// Between the error of a window and its lower edge.
 pub const BELOW_ERROR: i32 = 10;
 const DISMISS_ERROR: &str = "os.dismiss_error";
@@ -24,6 +26,9 @@ pub struct WindowPart {
     /// What a button does, and where it can be clicked.
     pub buttons: Vec<(Act, Rect)>,
     pub content: Rect,
+    /// For an app that the person only tries. It is not a widget, so that no app can leave it out
+    /// or cover it.
+    pub trial: Option<Rect>,
     /// Drag here to change the size.
     pub grip: Rect,
     /// Set when the content is too tall for the window.
@@ -57,10 +62,19 @@ impl WindowPart {
             title_bar,
             buttons: boxes.buttons.iter().map(|(act, button)| (*act, target(*button))).collect(),
             content: boxes.content.into(),
+            trial: None,
             grip: Rect::new(frame.right() - GRIP + 2, frame.bottom() - GRIP + 2, GRIP, GRIP),
             scroll: None,
             boxes,
         }
+    }
+
+    /// Makes room for the sign on a trial above the content.
+    pub fn with_trial_sign(mut self) -> Self {
+        let h = TRIAL_H.min(self.content.h);
+        self.trial = Some(Rect { h, ..self.content });
+        self.content = Rect { y: self.content.y + h, h: self.content.h - h, ..self.content };
+        self
     }
 
     pub fn contains(&self, x: i32, y: i32) -> bool {

@@ -57,6 +57,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         node(json!({ "type": "icon", "id": id, "name": "notes", "label": app }))
     };
     let desktop = Desktop {
+        trials: Vec::new(),
         theme: "win95".into(),
         bar: Some(node(bar)),
         icons: vec![icon("notes"), icon("files")],

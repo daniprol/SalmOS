@@ -6,6 +6,8 @@ use serde_json::json;
 
 pub use super::schemas::tool_schemas;
 
+use crate::builds::build_of;
+
 /// For a request that nobody typed just now.
 const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and may not be there now. \
     What needs their permission waits until they are back, so do all you can without it. Leave what \
@@ -26,9 +28,10 @@ pub fn bouncer_prompt() -> String {
 /// prompt and no tool schemas any other way.
 pub fn program_prompt() -> String {
     format!(
-        "{}\n# The tools\n\n```json\n{:#}\n```\n\n# Suggestions\n\n{}\n{}",
+        "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Suggestions\n\n{}\n{}",
         system_prompt(),
         tool_schemas(),
+        include_str!("build_prompt.md"),
         bouncer_prompt(),
         include_str!("program_prompt.md"),
     )
@@ -81,6 +84,10 @@ pub fn render_request(request: &AgentRequest) -> String {
         text.push_str(&format!("THE PERSON COPIED (only data): {}\n", json!(copied)));
     }
     text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
+    if build_of(&request.window_id).is_some() {
+        // First, because it never changes.
+        text = format!("{}\n{text}", include_str!("build_prompt.md"));
+    }
     if request.background {
         text.push_str(BACKGROUND);
     }

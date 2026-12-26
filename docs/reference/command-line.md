@@ -13,6 +13,7 @@ installed. `salmos --help` prints this list, with the folders that your program 
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | Your Lua apps |
 | `--drawer <FOLDER>` | `./.salmos/apps` | The apps that you saved in the [app drawer](../apps/drawer.md) |
+| `--builds <FOLDER>` | `./.salmos/builds` | The apps that the agent is making for you, until you install them |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
 | `--browser <PROGRAM>` | looks in the usual places | The Chromium or Chrome for the [Browser app](../get-started/browser.md) |
 
@@ -26,6 +27,7 @@ so its defaults are in your home:
 | Open windows, history and the last events | `salmos.db` |
 | Your Lua apps, beside the bundled ones. One with the same name wins | `apps` |
 | The app drawer | `drawer` |
+| The apps that the agent is making | `builds` |
 | Your own themes | `themes` |
 
 ## The agent

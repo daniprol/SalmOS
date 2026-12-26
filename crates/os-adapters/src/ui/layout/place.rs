@@ -17,6 +17,7 @@ use super::size::{
 };
 use super::slider::{SliderPart, SliderRange};
 use super::text_area::{Lettering, TextArea};
+use super::window::WindowPart;
 use super::{Parts, Placed, Surface};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
@@ -52,7 +53,9 @@ impl<'a, 'v> Placer<'a, 'v> {
         let theme = self.theme;
         let Rect { x, y, w, h } = rect;
         match node {
-            UiNode::Window { .. } => self.place_window(node, rect, inside, true),
+            UiNode::Window { .. } => {
+                self.place_window(node, WindowPart::new(rect, true, theme), inside)
+            }
             UiNode::Row { .. } if is_menu_bar(node) => self.place_menu_bar(node, rect, inside),
             UiNode::Row { gap, children } => {
                 self.add(node, rect, inside, Parts::None);

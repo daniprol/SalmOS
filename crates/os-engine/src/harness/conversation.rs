@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::{AgentPrompt, cut_middle};
 use crate::apps::AGENTS_ID;
+use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::schedule::SCHEDULED;
 use crate::runtime::{Origin, Runtime};
@@ -154,7 +155,11 @@ impl Runtime {
             let sources = self.harness.foreign_of(id);
             self.learn(&parent, sources);
         }
-        self.scheduled_task_ended(scheduled, outcome, answer);
+        self.scheduled_task_ended(scheduled, outcome.clone(), answer);
+        let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
+        if let Some(build) = of_build.map(String::from) {
+            self.build_ended(&build, &outcome);
+        }
         let Some(run) = self.harness.run(id).filter(|run| run.shown_in_window) else { return };
         let Run { window_id, request, reply, outcome, .. } = run;
         let mut payload = json!({ "request": request, "steps": run.deeds(), "reply": reply });

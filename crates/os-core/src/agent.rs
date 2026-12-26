@@ -80,7 +80,7 @@ pub struct Earlier {
     pub outcome: Outcome,
 }
 
-/// The nine tools.
+/// The tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case")]
 pub enum ToolCall {
@@ -108,6 +108,9 @@ pub enum ToolCall {
         path: String,
         #[serde(default)]
         content: String,
+        /// The text that `content` takes the place of, for [`FsOp::Edit`].
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        old: String,
     },
     RunCommand {
         command: String,
@@ -129,6 +132,20 @@ pub enum ToolCall {
     StartAgents { agents: Vec<Helper> },
     /// Says something to the person. As the last call of an answer it ends the request.
     Reply { text: String },
+    /// Hands the work on a whole app to an agent in the background. See [`crate::Build`].
+    StartBuild {
+        name: String,
+        /// All that the agent has to know. It doesn't see this conversation.
+        goal: String,
+        /// The saved app that it makes a new version of.
+        #[serde(default)]
+        app: Option<String>,
+        /// Files of the workspace that the build gets a copy of, to practise with.
+        #[serde(default)]
+        samples: Vec<String>,
+    },
+    /// Only for the agent of a build: starts the app in an empty room and runs its tests.
+    CheckApp {},
 }
 
 /// An agent that does a part of the job of another one.
@@ -149,6 +166,8 @@ pub enum FsOp {
     List,
     Read,
     Write,
+    /// Replaces a text that is in the file exactly once.
+    Edit,
     Delete,
 }
 

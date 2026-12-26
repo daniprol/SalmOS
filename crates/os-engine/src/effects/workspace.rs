@@ -6,7 +6,7 @@
 //! - [`trash`]: where that folder is.
 //! - [`names`]: what else a path can mean on Windows.
 
-mod names;
+pub mod names;
 mod trash;
 
 use std::fs;
@@ -36,11 +36,20 @@ pub struct Workspace {
 impl Workspace {
     /// Opens the folder, and creates it the first time.
     pub fn open(folder: &Path) -> Result<Self, OsError> {
+        Self::open_with(folder, trash::place)
+    }
+
+    /// The same for a folder that no command ever runs in, so its trash can be in it.
+    pub(crate) fn without_shell(folder: &Path) -> Result<Self, OsError> {
+        Self::open_with(folder, trash::place_inside)
+    }
+
+    fn open_with(folder: &Path, trash: impl Fn(&Path) -> PathBuf) -> Result<Self, OsError> {
         fs::create_dir_all(folder).map_err(|error| file_error("open", &folder.display(), error))?;
         let root =
             folder.canonicalize().map_err(|error| file_error("open", &folder.display(), error))?;
         let root = names::plain(root);
-        let workspace = Workspace { trash: trash::place(&root), root };
+        let workspace = Workspace { trash: trash(&root), root };
         workspace.clean_up();
         Ok(workspace)
     }

@@ -4,6 +4,7 @@
 mod activity;
 mod agent_page;
 mod agents;
+mod builds;
 mod drawer;
 mod finding;
 mod notes;
@@ -81,6 +82,8 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         store: Box::new(InMemoryEventStore::default()),
         workspace: home.clone(),
         drawer: folder.path().join("drawer"),
+        builds: folder.path().join("builds"),
+        fits: None,
         registry,
         from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
