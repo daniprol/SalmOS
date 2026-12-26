@@ -56,6 +56,7 @@ pub fn start(
         agents: None,
         ambient: false,
         browser: None,
+        link_reader: None,
         pictures: None,
         secrets: None,
         services: None,

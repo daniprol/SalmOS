@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use os_core::{App, AppInfo, Capability, IconName, OsError, SavedApp};
 
+use crate::lua::pin::{is_pinned, pin, unpin};
 use crate::runtime::AppFromSource;
 
 const TAGS: &str = "-- tags:";
@@ -60,12 +61,19 @@ impl Shelf {
         self.text(id).map(|text| split(text).1)
     }
 
-    /// The app that has exactly this code.
+    /// The app that has exactly this code, with the same limit at the top.
     pub fn with_code(&self, code: &str) -> Option<&str> {
         // Files from before there were services don't have this line.
         let older = code.strip_suffix(NO_SERVICES).unwrap_or(code);
         let mut apps = self.apps.iter();
         apps.find(|(_, text)| [code, older].contains(&split(text).1))
+            .map(|(app, _)| app.info.id.as_str())
+    }
+
+    /// The app that has this code with any limit or none, for somebody who gets it from elsewhere.
+    pub fn with_shared_code(&self, code: &str) -> Option<&str> {
+        let mut apps = self.apps.iter();
+        apps.find(|(_, text)| unpin(split(text).1) == unpin(code))
             .map(|(app, _)| app.info.id.as_str())
     }
 
@@ -104,7 +112,8 @@ impl Shelf {
         let services = app.as_ref().map(|app| app.services()).unwrap_or_default();
         let capabilities = app.map(|app| app.capabilities()).unwrap_or_default();
         self.apps.retain(|(known, _)| known.info.id != id);
-        self.apps.push((SavedApp { info, tags, capabilities, services }, text));
+        self.apps
+            .push((SavedApp { info, tags, capabilities, services, foreign: Vec::new() }, text));
         self.apps.sort_by(|(a, _), (b, _)| a.info.id.cmp(&b.info.id));
     }
 }
@@ -156,6 +165,11 @@ pub struct May {
 }
 
 impl May {
+    /// The code with a line that limits it to this, see [`crate::lua::pin`].
+    pub fn pin(&self, code: &str) -> String {
+        pin(code, &self.capabilities, &self.services)
+    }
+
     pub fn of(app: &dyn App) -> Self {
         May { capabilities: app.capabilities(), services: app.services() }
     }
@@ -170,7 +184,7 @@ impl May {
 /// An app with its patches as one file. Each part has a scope of its own, as when they run one after
 /// the other, so a `local` of the app stays hidden from its patches. The last lines
 /// keep the capabilities and services as they were: a patch can't add to them, and must not after
-/// saving either.
+/// saving either. The limit of a shared app stays at the top.
 pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
     if patches.is_empty() {
         return source.into();
@@ -186,7 +200,12 @@ pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
         services => format!("app.services = {{ {services} }}\n"),
     };
     let last = format!("app.capabilities = {{ {capabilities} }}\n{services}");
-    [part("-- the first version", source)].into_iter().chain(changes).chain([last]).collect()
+    let code: String = [part("-- the first version", unpin(source))]
+        .into_iter()
+        .chain(changes)
+        .chain([last])
+        .collect();
+    if is_pinned(source) { may.pin(&code) } else { code }
 }
 
 /// A name that is safe for a file: `My Timer!` becomes `my-timer`.

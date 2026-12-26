@@ -6,6 +6,7 @@
 //! - `dsl.lua`: the widgets and commands that Lua code can use; `check.lua` explains mistakes.
 //! - `script`: a sandbox with an app's code loaded, shared by these three.
 //! - `sandbox`: the locked-down Lua state and its limits, which `meter` counts.
+//! - `pin`: the line at the top of a shared app that limits what it may do.
 //! - `library`: a few functions of Lua's own library that respect those limits. Skip it at first.
 //! - `data`: moves models, widgets, messages and commands between Rust and Lua.
 
@@ -21,6 +22,7 @@ pub(crate) mod data;
 pub mod hooks;
 mod library;
 pub(crate) mod meter;
+pub(crate) mod pin;
 pub(crate) mod sandbox;
 mod script;
 

@@ -9,10 +9,8 @@ use ureq::tls::{RootCerts, TlsConfig};
 
 /// A client for the server at `url`. An answer with an error is an answer like any other.
 pub fn client(url: &str) -> Agent {
-    // The certificates of the computer, because a company can have its own.
-    let certificates = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
     let mut settings = Agent::config_builder()
-        .tls_config(certificates)
+        .tls_config(certificates())
         .http_status_as_error(false)
         // A redirect could send the key to somebody else.
         .max_redirects(0);
@@ -20,6 +18,11 @@ pub fn client(url: &str) -> Agent {
         settings = settings.proxy(None);
     }
     settings.build().new_agent()
+}
+
+/// The certificates of the computer, because a company can have its own.
+pub fn certificates() -> TlsConfig {
+    TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build()
 }
 
 /// A server on this computer is not reachable through the proxy of the company.

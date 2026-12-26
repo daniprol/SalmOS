@@ -49,7 +49,13 @@ fn window(builds: Vec<Build>) -> Window {
     add_built_in(&mut registry);
     let info =
         AppInfo { id: "trip-planner".into(), title: "My trips".into(), icon: IconName::Globe };
-    let saved = SavedApp { info, tags: Vec::new(), capabilities: Vec::new(), services: Vec::new() };
+    let saved = SavedApp {
+        info,
+        tags: Vec::new(),
+        capabilities: Vec::new(),
+        services: Vec::new(),
+        foreign: Vec::new(),
+    };
     let system = SystemInfo {
         agent: Some("mock".into()),
         saved_apps: vec![saved],

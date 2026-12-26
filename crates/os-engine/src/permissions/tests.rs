@@ -269,6 +269,7 @@ fn a_mode_decides_what_the_agent_may_do_without_a_question() {
     let private = Reach { is_private: true, ..usual };
     let only_reads = Reach { only_reads: true, ..usual };
     let page = Command::Browse { action: PageAction::Back, ask_first: true };
+    let link = Command::ReadLink { address: "a.example/x.lua".into() };
     let address = PageAction::Open { url: "https://a.example/".into() };
     let address = Command::Browse { action: address, ask_first: false };
     for (command, overwrites, reach, plain, foreign) in [
@@ -286,6 +287,7 @@ fn a_mode_decides_what_the_agent_may_do_without_a_question() {
         (shell(), false, private, [Ask, Ask, Ask], [Ask, Ask, Ask]),
         (page, false, usual, [Allow, Allow, Allow], [Allow, Allow, Allow]),
         (address, false, usual, [Ask, Ask, Allow], [Ask, Ask, Ask]),
+        (link, false, usual, [Ask, Ask, Ask], [Ask, Ask, Ask]),
         (send(None, "os.theme"), false, usual, [Allow, Allow, Allow], [Allow, Allow, Allow]),
         (send(None, "os.schedule"), false, usual, [Ask, Ask, Ask], [Ask, Ask, Ask]),
     ] {

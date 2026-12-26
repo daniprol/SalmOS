@@ -16,6 +16,17 @@ pub use crate::picture::Picture;
 /// what the window shows then. It can take seconds, so it is called on a background thread.
 pub type Browser = Arc<dyn Fn(&str, &PageAction) -> Result<Browsed, OsError> + Send + Sync>;
 
+/// Reads the text at a web address. Slow like the browser, but it runs nothing of what it finds.
+pub type LinkReader = Arc<dyn Fn(&str) -> Result<LinkText, OsError> + Send + Sync>;
+
+/// A text from the web.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinkText {
+    /// Where it really is from, such as `a.example`. A link can look like another one, or lead on.
+    pub site: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Browsed {

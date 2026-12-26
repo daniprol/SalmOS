@@ -139,12 +139,12 @@ fn an_exported_or_imported_app_keeps_its_mark() {
     desk.person("one", "os.export_app", json!({ "app": "tea" }));
     let source = desk.read("apps/tea.lua").unwrap();
     let exported = desk.os.foreign_file("apps/tea.lua");
-    // The person imports what the window of a marked file shows.
     desk.person("one", "os.remove_app", json!({ "app": "tea" }));
-    desk.os.mark_window("one", &[page()]);
-    desk.person("one", "os.import_app", json!({ "name": "cup", "source": source }));
+    let file = Source::File { path: "apps/tea.lua".into() };
+    let import = json!({ "name": "cup", "source": source, "foreign": [file] });
+    desk.person("one", "os.import_app", import);
     desk.open("cup");
-    assert_eq!((exported, desk.os.foreign_in("cup")), (vec![page()], vec![page()]));
+    assert_eq!((exported, desk.os.foreign_in("cup")), (vec![page()], vec![file, page()]));
 }
 
 const LIST: &str = r#"

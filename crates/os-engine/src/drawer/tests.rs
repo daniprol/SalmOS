@@ -2,6 +2,7 @@
 
 mod memory;
 mod one_memory;
+mod shared;
 
 use os_core::{Actor, OsError, SystemInfo};
 use serde_json::{Value, json};
@@ -111,7 +112,7 @@ fn an_exported_app_can_be_imported_with_its_tags() {
     desk.person("desktop", "os.tag_app", json!({ "app": "egg-timer", "tags": "kitchen" }));
     desk.person("one", "os.export_app", json!({ "app": "egg-timer" }));
     let text = desk.read("apps/egg-timer.lua").unwrap();
-    assert_eq!(text, format!("-- tags: kitchen\n{TIMER}"));
+    assert_eq!(text, format!("-- tags: kitchen\n-- may: fs_write, shell\n{TIMER}"));
     assert_eq!(desk.result("one").0, "file_written");
 
     let import = |name: &str| json!({ "name": name, "source": text });

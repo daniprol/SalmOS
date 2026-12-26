@@ -57,7 +57,7 @@ pub use history::{
 };
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
-pub use page::{Browsed, Browser, Page, PageAction, PagePart};
+pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, Transport};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};

@@ -15,6 +15,8 @@
 //! end
 //! ```
 //!
+//! A first line such as `-- may: fs_read` limits what it can do, see [`super::pin`].
+//!
 //! With `services = { "github.list_issues" }` it can use these tools, see [`crate::services`].
 //!
 //! - `msg` has `type`, `actor` and the fields of the payload: `value`, `checked`, `index`, `arg`.
@@ -32,6 +34,7 @@ use os_core::{
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::pin::limit;
 use super::sandbox::Sandbox;
 use super::script::Script;
 
@@ -73,7 +76,8 @@ pub fn load(id: &str, source: &str) -> Result<LuaApp, OsError> {
 pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode), OsError> {
     let script = Script::build(&file_name(id), source, &[])?;
     script.required("update")?;
-    let manifest = manifest(&script)?;
+    let mut manifest = manifest(&script)?;
+    limit(source, &mut manifest.capabilities, &mut manifest.services);
     let model = script.init()?;
     let view = script.view(&model, None)?;
     let app = LuaApp {

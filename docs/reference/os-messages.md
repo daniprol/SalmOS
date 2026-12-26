@@ -28,8 +28,8 @@ Only the person at this computer can send these. In a window whose code an agent
 | :-- | :-- | :-- |
 | `os.save_app` | | Keeps the app of the window in the [app drawer](../apps/drawer.md), with all its patches |
 | `os.tag_app` | `app`, `tags` | `tags` is a text with commas, such as `time, kitchen` |
-| `os.export_app` | `app` | Writes the app to `apps/<app>.lua` in the workspace |
-| `os.import_app` | `name`, `source` | Keeps an app from its Lua code |
+| `os.export_app` | `app` | Writes the app to `apps/<app>.lua` in the workspace, with what it may do at the top |
+| `os.import_app` | `name`, `source`, `foreign?` | Keeps an app from its Lua code. It never gets more abilities than it has at this moment. `foreign` is a list that says where the code is from, such as `[{ "from": "page", "site": "a.example" }]` |
 | `os.remove_app` | `app` | Takes the app out of the drawer |
 
 `os.open` opens the apps of the drawer too.

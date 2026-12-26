@@ -74,6 +74,7 @@ impl Desk {
             ambient: true,
             pictures: None,
             browser: None,
+            link_reader: None,
             secrets: None,
             services: None,
             gauge: None,

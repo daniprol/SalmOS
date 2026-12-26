@@ -46,13 +46,14 @@ pub(crate) use request::command_name;
 pub use request::{Outcome, Request};
 pub(crate) use results::files_changed;
 pub use shell::NAME as SHELL_NAME;
+use web::LINK_READ;
 pub use workspace::Workspace;
 pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
-pub(crate) const UNLOGGED: [&str; 5] =
-    [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ, ANSWERED];
+pub(crate) const UNLOGGED: [&str; 6] =
+    [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ, ANSWERED, LINK_READ];
 const CHANGES_READ: &str = "changes_read";
 /// How many files one search of an app can find.
 const MAX_FOUND_FILES: usize = 200;
@@ -140,6 +141,10 @@ impl Runtime {
             Command::Browse { action, .. } => {
                 let action = action.clone();
                 return self.browse(request, action);
+            }
+            Command::ReadLink { address } => {
+                let address = address.clone();
+                return self.read_link(request, address);
             }
             Command::OpenPicture { path, page } => {
                 let (path, page) = (path.clone(), *page);
