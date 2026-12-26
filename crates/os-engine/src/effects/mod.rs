@@ -135,6 +135,7 @@ impl Runtime {
                 .check(&request.command)
                 .and_then(|()| self.check_schedule(&request.command))
                 .and_then(|()| self.check_shortcuts(&request.command))
+                .and_then(|()| self.check_size_change(&request.command))
                 .and_then(|()| self.check_service(&request.command))
                 .and_then(|()| self.chats.check(&request.command))
             {

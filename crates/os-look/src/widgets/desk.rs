@@ -4,11 +4,21 @@ use super::*;
 use crate::text::{Font, measure};
 use crate::wall::wall;
 
-/// The room for an icon with its name.
-pub const DESK_ICON_W: f32 = 84.;
-pub const DESK_ICON_H: f32 = 76.;
+/// The height of the name of an icon.
+const NAME_H: f32 = 17.;
 
 impl Theme {
+    /// The room for an icon with its name.
+    pub fn desk_icon_size(&self) -> (f32, f32) {
+        let more = self.desk_picture() - self.usual_desk_picture();
+        ((84. + more).max(self.text_size(84.)), 76. + more + self.desk_name_h() - NAME_H)
+    }
+
+    fn desk_name_h(&self) -> f32 {
+        let line = self.desk_font().size - self.desk_font().size / self.sizes.text;
+        NAME_H + (line * 1.3).round()
+    }
+
     fn desk_font(&self) -> Font {
         match self.family {
             Family::Win95 | Family::Xp => self.body,
@@ -16,7 +26,7 @@ impl Theme {
             | Family::Shadcn
             | Family::Breeze
             | Family::Xfce
-            | Family::Material => self.small.size(12.),
+            | Family::Material => self.small.size(self.text_size(12.)),
             _ => self.small,
         }
     }
@@ -30,8 +40,12 @@ impl Theme {
         }
     }
 
-    fn desk_picture(&self) -> f32 {
+    fn usual_desk_picture(&self) -> f32 {
         if self.family == Family::Win95 { 32. } else { 44. }
+    }
+
+    fn desk_picture(&self) -> f32 {
+        (self.usual_desk_picture() * self.sizes.desktop_icons).round()
     }
 }
 
@@ -48,7 +62,7 @@ impl Ui<'_> {
         picture(self.c, t, icon, (r.x + (r.w - size) / 2.).round(), r.y, size);
         // The ground of a chosen name goes a little further, but not into the next icon.
         let w = measure(name, font).min(r.w - 14.);
-        let label = rect((r.x + (r.w - w) / 2.).round(), r.y + size + 6., w, 17.);
+        let label = rect((r.x + (r.w - w) / 2.).round(), r.y + size + 6., w, t.desk_name_h());
         let around = rect(label.x - 6., label.y, label.w + 12., label.h);
         if chosen {
             let look = t.desk_chosen();

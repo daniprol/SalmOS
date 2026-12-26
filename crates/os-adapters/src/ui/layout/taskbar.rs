@@ -18,8 +18,6 @@ use crate::ui::view_state::{DESKTOP, ViewState};
 
 /// On a screen that is narrower than this, there is no clock and no key on the Ask button.
 const NARROW: i32 = 640;
-/// A window on the bar is never narrower than this. It is only a picture then.
-const LEAST_TASK: i32 = 34;
 
 /// The space for windows: everything but the bar and the dock.
 pub fn work_area(theme: &Theme, w: i32, h: i32) -> Rect {
@@ -133,10 +131,12 @@ fn place_windows<'a>(
     inside: Inside<'a>,
 ) {
     let gap = px(placer.theme.task_gap());
+    // Only a picture has room then.
+    let least = px(placer.theme.small_icon()) + 18;
     let share = row.w / (windows.len() as i32).max(1) - gap;
     let mut left = row.x;
     for window in windows {
-        let w = px(placer.theme.task_w(label_of(window))).min(share).max(LEAST_TASK);
+        let w = px(placer.theme.task_w(label_of(window))).min(share).max(least);
         if left + w > row.right() {
             break;
         }

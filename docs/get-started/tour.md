@@ -65,7 +65,10 @@ button of the toolbar shows every event.
 Open **Settings**. It shows a small picture of each of the eleven themes. Click on one, and the whole desktop
 changes at once.
 
-The same page has the **Language**: English, Spanish, French, Italian, German, Portuguese or Galician. SalmOS starts in
+The page **Display** makes everything larger or smaller, or only the letters, the icons or the buttons. See
+[Screen, scale and sizes](display.md).
+
+The page **Appearance** also has the **Language**: English, Spanish, French, Italian, German, Portuguese or Galician. SalmOS starts in
 the language of your computer. Your agent answers in it too. The commands and flags of the terminal stay in English.
 
 ## Close it

@@ -1,8 +1,10 @@
 use super::*;
 use crate::ui::events::windows::TITLE_LEFT;
 use crate::ui::layout::Parts;
-use crate::ui::layout::TRIAL_H;
 use crate::ui::view_state::{Caret, WINDOW_BODY};
+
+/// The height of the sign on a trial at the usual size.
+const TRIAL_H: i32 = 28;
 
 #[test]
 fn a_button_fires_when_let_go_and_only_on_itself() {

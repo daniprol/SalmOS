@@ -2,26 +2,38 @@
 
 use super::*;
 
-/// The size of the pictures in the dock, and the space between them.
+/// The usual size of the pictures in the dock, and the space between them.
 const DOCK_ICON: f32 = 50.;
 const DOCK_GAP: f32 = 8.;
-pub(super) const DOCK_H: f32 = 64.;
+/// Above and below the pictures, with the dot of an app that runs.
+const DOCK_AROUND: f32 = 14.;
 /// From the bottom of the screen to the dock.
 pub(super) const DOCK_BELOW: f32 = 6.;
 
 /// The space at both ends of the dock.
 const DOCK_END: f32 = 10.;
 
+impl Theme {
+    fn dock_icon(&self) -> f32 {
+        (DOCK_ICON * self.sizes.desktop_icons).round()
+    }
+
+    pub(super) fn dock_h(&self) -> f32 {
+        self.dock_icon() + DOCK_AROUND
+    }
+}
+
 /// The dock for this many pictures, and the place of each. When there are too many, they get smaller.
-pub fn dock_boxes(w: f32, h: f32, count: usize) -> (Rect, Vec<Rect>) {
+pub fn dock_boxes(t: &Theme, w: f32, h: f32, count: usize) -> (Rect, Vec<Rect>) {
+    let (icon, dock_h) = (t.dock_icon(), t.dock_h());
     let many = count.max(1) as f32;
     let room = w - (DOCK_BELOW + DOCK_END) * 2.;
-    let share = (room / (many * (DOCK_ICON + DOCK_GAP) - DOCK_GAP)).min(1.);
-    let (size, step) = ((DOCK_ICON * share).floor(), (DOCK_ICON + DOCK_GAP) * share);
+    let share = (room / (many * (icon + DOCK_GAP) - DOCK_GAP)).min(1.);
+    let (size, step) = ((icon * share).floor(), (icon + DOCK_GAP) * share);
     let dock_w = (step * (many - 1.) + size + DOCK_END * 2.).ceil();
-    let dock = rect(((w - dock_w) / 2.).round(), h - DOCK_BELOW - DOCK_H, dock_w, DOCK_H);
+    let dock = rect(((w - dock_w) / 2.).round(), h - DOCK_BELOW - dock_h, dock_w, dock_h);
     let item = |index: usize| {
-        rect((dock.x + DOCK_END + index as f32 * step).round(), dock.y, size, DOCK_H)
+        rect((dock.x + DOCK_END + index as f32 * step).round(), dock.y, size, dock_h)
     };
     (dock, (0..count).map(item).collect())
 }
@@ -39,7 +51,7 @@ impl Ui<'_> {
 
     /// A picture in the dock. A dot says that the app runs.
     pub fn dock_icon(&mut self, r: Rect, task: Task, runs: bool, state: State) {
-        let above = ((DOCK_ICON - r.w) / 2.).round();
+        let above = ((self.t.dock_icon() - r.w) / 2.).round();
         let y = r.y + above + if state == State::Hover { 1. } else { 5. };
         if state == State::Down {
             self.c.fade(0.7);
@@ -67,12 +79,13 @@ mod tests {
 
     #[test]
     fn many_pictures_still_fit_on_the_screen() {
+        let theme = &all()[1];
         for count in [0, 1, 12, 40] {
-            let (dock, items) = dock_boxes(1024., 640., count);
+            let (dock, items) = dock_boxes(theme, 1024., 640., count);
             assert!(dock.x >= 0. && dock.right() <= 1024.);
             assert!(items.iter().all(|item| item.x >= dock.x && item.right() <= dock.right()));
             assert!(items.windows(2).all(|two| two[0].right() <= two[1].x));
         }
-        assert_eq!(dock_boxes(1024., 640., 3).1[1].w, DOCK_ICON);
+        assert_eq!(dock_boxes(theme, 1024., 640., 3).1[1].w, DOCK_ICON);
     }
 }

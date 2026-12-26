@@ -16,7 +16,8 @@ Examples:
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
   salmos --headless --run 'open notes' --run tree
-  salmos update                             Get the newest version
+  salmos update                             Look for a new version, and install it after a yes
+  salmos uninstall                          Remove SalmOS. It asks if your files should stay
 
 Without quic:// sharing is not encrypted. Then use it only in a network that you trust, or through
 an SSH tunnel.
@@ -104,9 +105,14 @@ pub struct Options {
     #[arg(long, value_name = "ID")]
     pub theme: Option<String>,
 
-    /// How large everything is, from 1 to 8. The default suits the screen
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=8))]
-    pub scale: Option<u32>,
+    /// How large everything is, from 1 to 8, such as 1.5. It stays in the settings. With --connect it is
+    /// only for this window
+    #[arg(long, value_name = "N", value_parser = read_scale)]
+    pub scale: Option<u16>,
+
+    /// With --headless: the size of the screen in pixels
+    #[arg(long, value_name = "WxH", requires = "headless", value_parser = read_size)]
+    pub size: Option<(u32, u32)>,
 
     /// The Chromium or Chrome for the Browser app. It is found by itself in the usual places
     #[arg(long, value_name = "PROGRAM")]
@@ -140,13 +146,47 @@ pub struct Options {
 /// What the program can do besides showing a desktop.
 #[derive(Debug, Clone, PartialEq, Subcommand)]
 pub enum Job {
-    /// Get the newest version of SalmOS, or the one that you name. Your files stay
+    /// Look for a new version of SalmOS, and install it after your yes. Your files stay
     #[command(visible_alias = "upgrade")]
     Update {
         /// Such as 0.2.0. It can also be an older one
         #[arg(value_name = "VERSION", default_value = "latest")]
         version: String,
+
+        /// Install it without a question
+        #[arg(long, short)]
+        yes: bool,
     },
+
+    /// Remove SalmOS from this computer. It asks if your files should stay
+    #[command(visible_alias = "remove")]
+    Uninstall {
+        /// Remove only the program, without a question
+        #[arg(long)]
+        keep_files: bool,
+
+        /// Also delete the workspace, the bin, the settings, the history, the mail and the keys, without
+        /// a question. They can't come back
+        #[arg(long, conflicts_with = "keep_files")]
+        delete_files: bool,
+    },
+
+    /// For the install script: removes the keys from the keyring
+    #[command(hide = true)]
+    ForgetKeys,
+}
+
+/// `1.5` is 150 percent.
+fn read_scale(text: &str) -> Result<u16, String> {
+    let scale = text.parse::<f64>().ok().filter(|scale| (1.0..=8.0).contains(scale));
+    scale.map(|scale| (scale * 100.0).round() as u16).ok_or("a number from 1 to 8".into())
+}
+
+/// `3840x2160`.
+fn read_size(text: &str) -> Result<(u32, u32), String> {
+    let (width, height) = text.split_once('x').unwrap_or_default();
+    let read = |length: &str| length.parse().ok().filter(|length| (320..=8192).contains(length));
+    read(width).zip(read(height)).ok_or("two numbers from 320 to 8192, such as 1920x1080".into())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -244,9 +284,16 @@ mod tests {
         {
             let words = ["salmos"].into_iter().chain(line.split(' '));
             let version = wanted.to_string();
-            assert_eq!(Options::parse_from(words).job, Some(Job::Update { version }));
+            assert_eq!(Options::parse_from(words).job, Some(Job::Update { version, yes: false }));
         }
         assert!(problem(&["--headless", "update"]).is_some());
+    }
+
+    #[test]
+    fn an_uninstall_deletes_files_only_when_you_say_it() {
+        let job = Options::parse_from(["salmos", "uninstall"]).job;
+        assert_eq!(job, Some(Job::Uninstall { keep_files: false, delete_files: false }));
+        assert!(problem(&["uninstall", "--keep-files", "--delete-files"]).is_some());
     }
 
     #[test]

@@ -10,14 +10,14 @@ use os_engine::runtime::Runtime;
 
 pub struct Film {
     folder: PathBuf,
-    scale: u32,
+    scale: f32,
     start: Instant,
     /// The version of the desktop in the last picture, and what this screen added.
     shown: (u64, ViewState),
 }
 
 impl Film {
-    pub fn new(folder: PathBuf, scale: u32) -> Result<Self, OsError> {
+    pub fn new(folder: PathBuf, scale: f32) -> Result<Self, OsError> {
         std::fs::create_dir_all(&folder)
             .map_err(|error| OsError::File(format!("{}: {error}", folder.display())))?;
         Ok(Film { folder, scale, start: Instant::now(), shown: Default::default() })

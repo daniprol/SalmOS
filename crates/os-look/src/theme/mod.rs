@@ -11,6 +11,7 @@ mod parts;
 mod pop;
 pub(crate) mod readable;
 mod shadcn;
+mod sized;
 mod upstream;
 mod win95;
 mod xfce;
@@ -19,6 +20,7 @@ mod xp;
 pub use custom::from_json;
 pub use parts::*;
 pub use readable::{contrast, hard_to_read};
+pub use sized::Sizes;
 
 use serde::{Deserialize, Serialize};
 
@@ -126,6 +128,9 @@ pub struct Theme {
     pub agent_box: Skin,
     pub chip: Skin,
     pub key: Skin,
+    /// What the person wants larger or smaller than usual. See [`Theme::sized`].
+    #[serde(skip)]
+    pub sizes: Sizes,
 }
 
 /// Every built-in theme, in the order of the settings.
@@ -255,5 +260,6 @@ fn base() -> Theme {
         agent_box: none(),
         chip: none(),
         key: none(),
+        sizes: Sizes::default(),
     }
 }

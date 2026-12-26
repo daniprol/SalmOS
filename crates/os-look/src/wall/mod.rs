@@ -49,14 +49,14 @@ pub fn wall(c: &mut Canvas, kind: Wall) {
         Wall::Sheets => sheets(c, w, h),
         Wall::Grid => {
             c.rect(all, hex(0xf7f7f8));
-            let step = 40.;
+            let (step, line) = (40., c.hair(1.));
             let (mut x, mut y) = (w / 2. % step, h / 2. % step);
             while x < w {
-                c.rect(rect(x, 0., 1., h), hex(0xe9e9ec));
+                c.rect(rect(x, 0., line, h), hex(0xe9e9ec));
                 x += step
             }
             while y < h {
-                c.rect(rect(0., y, w, 1.), hex(0xe9e9ec));
+                c.rect(rect(0., y, w, line), hex(0xe9e9ec));
                 y += step
             }
             c.glow(w * 0.5, h * 0.42, w * 0.62, hex(0xf7f7f8), hex(0xf7f7f8).a(0));

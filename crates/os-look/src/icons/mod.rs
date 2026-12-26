@@ -12,7 +12,7 @@ use crate::skin::*;
 use crate::theme::{Icons, Theme};
 use shapes::{Ink, Layer, hue, layers};
 
-pub use pebble::small_salmon;
+pub use pebble::{pebble_is_too_large, small_salmon};
 pub use shapes::glyph;
 
 mod inked;

@@ -17,6 +17,7 @@ nav = [
     { "Read and write mail" = "get-started/mail.md" },
     { "Chat on IRC" = "get-started/chat.md" },
     { "More built-in apps" = "get-started/apps.md" },
+    { "Screen, scale and sizes" = "get-started/display.md" },
     { "Find things" = "get-started/finding.md" },
     { "Keys and mouse" = "get-started/keys.md" },
     { "The demo in a web page" = "get-started/demo.md" },

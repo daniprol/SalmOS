@@ -12,7 +12,7 @@ use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::Caret;
 
 /// Above the first and below the last line of an editor in a box.
-const EDITOR_TOP: i32 = 7;
+const EDITOR_TOP: f32 = 7.0;
 
 /// How the text of an input looks, and how far it is from the edges.
 #[derive(Debug, Clone, Copy)]
@@ -28,7 +28,10 @@ pub struct Lettering {
 impl Lettering {
     /// In the box of an input.
     pub fn in_box(theme: &Theme, style: TextStyle) -> Self {
-        let inset = (px(theme.field_pad + theme.field.normal.border.0.min(1.0)), EDITOR_TOP);
+        let inset = (
+            px(theme.field_pad + theme.field.normal.border.0.min(1.0)),
+            px(theme.space(EDITOR_TOP)),
+        );
         Lettering { edge: 2, ..Lettering::plain(theme, style, inset) }
     }
 

@@ -148,6 +148,8 @@ impl Runtime {
             "apps": self.app_ids(),
             "theme": system.theme,
             "themes": system.themes.iter().map(|(id, _)| id).collect::<Vec<_>>(),
+            "scale": system.display.scale,
+            "sizes": system.settings.sizes,
             "scheduled": scheduled,
             "shortcuts": self.describe_shortcuts(),
         })

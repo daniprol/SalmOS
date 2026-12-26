@@ -3,7 +3,7 @@
 use os_core::{ButtonKind, Mode, UiNode, tr};
 use os_look::canvas::rect;
 use os_look::icons;
-use os_look::widgets::{SMALL_ICON, Stage};
+use os_look::widgets::Stage;
 
 use super::Painter;
 use super::steps::sign_of;
@@ -83,18 +83,19 @@ impl Painter<'_> {
             self.ui.c.skin(placed.rect.into(), &theme.hover);
         }
         let Rect { x, y, w, h } = placed.rect;
-        let icon_y = (y as f32 + (h as f32 - SMALL_ICON) / 2.0).round();
+        let size = theme.small_icon();
+        let icon_y = (y as f32 + (h as f32 - size) / 2.0).round();
         let icon_x = x as f32 + 8.0;
         let index = id.strip_prefix(FOUND).and_then(|index| index.strip_prefix(':')?.parse().ok());
         let found = index.and_then(|index: usize| self.view.agent_box.found.get(index));
         match (found, icon) {
             (Some(_), Some(icon)) => {
                 let on = active.then_some(&theme.menu_on);
-                self.ui.small_picture(app_picture(*icon), icon_x, icon_y, SMALL_ICON, on);
+                self.ui.small_picture(app_picture(*icon), icon_x, icon_y, size, on);
             }
             _ => {
                 let ink = if *active { ink } else { theme.agent };
-                icons::tool(self.ui.c, theme, "sparkles", icon_x, icon_y, SMALL_ICON, ink);
+                icons::tool(self.ui.c, theme, "sparkles", icon_x, icon_y, size, ink);
             }
         }
         let detail = match found {
@@ -102,7 +103,7 @@ impl Painter<'_> {
             None if *kind == ButtonKind::Plain => tr("How to connect one"),
             None => "",
         };
-        let left = x + 34;
+        let left = x + size as i32 + 18;
         let room = x + w - 10 - left;
         // The name comes first. The detail gets what is left.
         let wanted = text_width(theme.body, label) + 1;
@@ -137,11 +138,12 @@ impl Painter<'_> {
             self.ui.focus(placed.rect.into(), theme.hover.radius[0]);
         }
         let Rect { x, y, w, h } = placed.rect;
-        let icon_y = (y as f32 + (h as f32 - SMALL_ICON) / 2.0).round();
+        let size = theme.small_icon();
+        let icon_y = (y as f32 + (h as f32 - size) / 2.0).round();
         let icon = icon.map_or("lock", sign);
-        icons::tool(self.ui.c, theme, icon, x as f32 + 8.0, icon_y, SMALL_ICON, ink);
-        let left = x + 34;
-        let word = Rect::new(left, y, w - 44, h);
+        icons::tool(self.ui.c, theme, icon, x as f32 + 8.0, icon_y, size, ink);
+        let left = x + size as i32 + 18;
+        let word = Rect::new(left, y, w - size as i32 - 28, h);
         self.ui.c.label_cut(word.into(), label, theme.strong, ink, 0.0);
         if let Some(mode) = mode_of_row(id) {
             let widest = Mode::ALL.map(|mode| text_width(theme.strong, tr(mode.name())));
@@ -168,9 +170,10 @@ impl Painter<'_> {
         let ink = theme.chip.ink;
         let mut left = x + 10.0;
         if let Some(icon) = icon {
-            let y = y + ((h - SMALL_ICON) / 2.0).round();
-            icons::picture(self.ui.c, theme, app_picture(*icon), x + 7.0, y, SMALL_ICON);
-            left = x + 28.0;
+            let size = theme.small_icon();
+            let y = y + ((h - size) / 2.0).round();
+            icons::picture(self.ui.c, theme, app_picture(*icon), x + 7.0, y, size);
+            left = x + size + 12.0;
         }
         let word = rect(left, y, x + w - 22.0 - left, h);
         self.ui.c.label_cut(word, label, theme.small, ink, 0.0);

@@ -20,9 +20,9 @@ pub const ALWAYS: &str = "always";
 pub const PERMISSION_DETAIL: &str = "detail";
 pub const PERMISSION_DIFF: &str = "diff";
 
-const PERMISSION_W: i32 = 460;
+const PERMISSION_W: f32 = 460.0;
 /// With changes to look at.
-const REVIEW_W: i32 = 880;
+const REVIEW_W: f32 = 880.0;
 const LEAST_REVIEW_H: i32 = 90;
 /// Between the content and the edges, and between its parts.
 const PAD: i32 = 18;
@@ -47,7 +47,7 @@ pub fn permission<'a>(
     };
     // What is in the window, with places that count from the corner of its content.
     let widest = if diff.is_empty() { PERMISSION_W } else { REVIEW_W };
-    let w = widest.min(screen.w - 16);
+    let w = px(widest * theme.sizes.text.max(1.0)).min(screen.w - 16);
     let content = WindowPart::new(Rect::new(0, 0, w, 1000), true, theme).content;
     let mut parts = vec![(UiNode::Separator, Rect::new(0, 0, content.w, BAND_H))];
     let mut y = BAND_H + PAD;

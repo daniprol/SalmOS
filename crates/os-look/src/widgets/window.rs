@@ -48,7 +48,9 @@ fn below_title(t: &Theme) -> f32 {
 
 fn buttons(t: &Theme, title: Rect) -> Vec<(Act, Rect)> {
     if t.caption == Caption::Lights {
-        let at = |i: f32| rect(title.x + 8. + i * 20., title.y + title.h / 2. - 6., 12., 12.);
+        let (side, step) = (t.control_size(12.), t.control_size(20.));
+        let y = title.y + title.h / 2. - side / 2.;
+        let at = |i: f32| rect(title.x + 8. + i * step, y, side, side);
         return vec![(Act::Close, at(0.)), (Act::Minimize, at(1.)), (Act::Zoom, at(2.))];
     }
     let (w, h, gap, end) = match t.family {
@@ -57,10 +59,12 @@ fn buttons(t: &Theme, title: Rect) -> Vec<(Act, Rect)> {
         Family::Breeze => (18., 18., 7., 7.),
         Family::Material => (28., 28., 4., 8.),
         Family::Pop => (22., 22., 6., 8.),
-        Family::Manga => (28., title.h, 0., 2.),
+        Family::Manga => (28., 28., 0., 2.),
         Family::Xfce => (22., 20., 2., 5.),
         _ => (26., 26., 2., 8.),
     };
+    let w = t.control_size(w);
+    let h = if t.family == Family::Manga { title.h } else { t.control_size(h).min(title.h) };
     let lower = if t.family == Family::Xp { 1. } else { 0. };
     let y = (title.y + (title.h - h) / 2.).round() + lower;
     let mut x = title.right() - end;
@@ -86,8 +90,6 @@ pub struct Title<'a> {
     pub hovered: Option<Act>,
 }
 
-const ICON: f32 = 16.;
-
 impl Ui<'_> {
     /// The frame and the title. `self.front` says whether the window is in front.
     pub fn window(&mut self, r: Rect, parts: &WindowBoxes, title: Title) {
@@ -112,13 +114,14 @@ impl Ui<'_> {
         let t = self.t;
         let (width, color) = match t.family {
             Family::Mac => (1., hex(if self.front { 0xb2b2b2 } else { 0xd8d8d8 })),
-            Family::Pop => (2.5, t.text),
+            Family::Pop => (2.4, t.text),
             Family::Breeze => (1., hex(0xcdd0d2)),
             Family::Manga if !self.front => (2., t.text),
             Family::Contrast => (2., if self.front { t.accent } else { WHITE }),
             Family::Shadcn => (1., t.line),
             _ => return,
         };
+        let width = self.c.hair(width);
         let up = if matches!(t.family, Family::Mac | Family::Manga) { width } else { 0. };
         self.c.rect(rect(bar.x, bar.bottom() - up, bar.w, width), color);
     }
@@ -134,10 +137,11 @@ impl Ui<'_> {
             _ => (9., 9.),
         };
         let x = bar.x + left;
-        let y = (bar.y + lower + (bar.h - ICON) / 2.).round();
+        let icon = t.small_icon();
+        let y = (bar.y + lower + (bar.h - icon) / 2.).round();
         if t.family == Family::Manga && !self.front {
             // White paper behind the words, so that the dots don't disturb them.
-            let w = self.c.measure(title.text, t.title) + 40.;
+            let w = self.c.measure(title.text, t.title) + 24. + icon;
             self.c.rect(rect(bar.x, bar.y, w.min(bar.w) + 8., bar.h - 2.), WHITE);
         }
         let back = match look.fill {
@@ -147,9 +151,9 @@ impl Ui<'_> {
         match t.family {
             Family::Mac => {}
             Family::Material | Family::Manga | Family::Contrast => {
-                self.sign(title.icon, x, y, ICON, look.ink, back)
+                self.sign(title.icon, x, y, icon, look.ink, back)
             }
-            _ => self.small_picture(title.icon, x, y, ICON, Some(look)),
+            _ => self.small_picture(title.icon, x, y, icon, Some(look)),
         }
         let first = buttons.iter().map(|b| b.1.x).fold(bar.right(), f32::min);
         let last = buttons.iter().map(|b| b.1.right()).fold(bar.x, f32::max);
@@ -157,10 +161,10 @@ impl Ui<'_> {
             // As far from both sides, so that the title is in the middle of the window.
             let side =
                 if t.caption == Caption::Lights { last - bar.x } else { bar.right() - first };
-            let side = side.max(left + ICON) + 8.;
+            let side = side.max(left + icon) + 8.;
             rect(bar.x + side, bar.y + lower, bar.w - side * 2., bar.h)
         } else {
-            let start = x + ICON + between;
+            let start = x + icon + between;
             rect(start, bar.y + lower, first - 6. - start, bar.h)
         };
         if t.family == Family::Xp && self.front {
@@ -201,34 +205,39 @@ impl Ui<'_> {
         };
         let (fill, rim) = if self.front || hovered { (fill, rim) } else { (0xdcdcdc, 0xc6c6c6) };
         let (x, y) = (b.x + b.w / 2., b.y + b.h / 2.);
-        self.dot(x, y, 6., &hex(rim).into());
-        self.dot(x, y, 5.4, &two(hex(fill).mix(WHITE, 0.12), hex(fill)));
+        let size = b.w / 12.;
+        self.dot(x, y, 6. * size, &hex(rim).into());
+        self.dot(x, y, 5.4 * size, &two(hex(fill).mix(WHITE, 0.12), hex(fill)));
         if hovered {
-            self.line(sign, b.x, b.y, 0.5, 1.3, BLACK.a(65));
+            self.line(sign, b.x, b.y, 0.5 * size, 1.3 * size, BLACK.a(65));
         }
     }
 
     fn title_sign(&mut self, act: Act, b: Rect, ink: Rgba) {
-        let (x, y) = (b.x, b.y);
+        let k = self.t.sizes.controls;
+        // A box on the button, in the pixels of the usual size.
+        let at = |x: f32, y: f32, w: f32, h: f32| rect(b.x + x * k, b.y + y * k, w * k, h * k);
         match (self.t.family, act) {
-            (Family::Win95, Act::Minimize) => self.c.rect(rect(x + 4., y + 9., 6., 2.), ink),
+            (Family::Win95, Act::Minimize) => self.c.rect(at(4., 9., 6., 2.), ink),
             (Family::Win95, Act::Zoom) => {
-                self.c.ring(rect(x + 3., y + 2., 9., 9.), [0.; 4], 1., &ink.into());
-                self.c.rect(rect(x + 3., y + 2., 9., 2.), ink);
+                self.c.ring(at(3., 2., 9., 9.), [0.; 4], k, &ink.into());
+                self.c.rect(at(3., 2., 9., 2.), ink);
             }
             (Family::Win95, Act::Close) => {
                 for i in 0..7 {
                     let i = i as f32;
-                    self.c.rect(rect(x + 4. + i, y + 3. + i, 2., 1.), ink);
-                    self.c.rect(rect(x + 10. - i, y + 3. + i, 2., 1.), ink);
+                    self.c.rect(at(4. + i, 3. + i, 2., 1.), ink);
+                    self.c.rect(at(10. - i, 3. + i, 2., 1.), ink);
                 }
             }
-            (Family::Xp, Act::Minimize) => self.c.rect(rect(x + 5., y + 13., 7., 3.), ink),
+            (Family::Xp, Act::Minimize) => self.c.rect(at(5., 13., 7., 3.), ink),
             (Family::Xp, Act::Zoom) => {
-                self.c.ring(rect(x + 5., y + 5., 11., 11.), [0.; 4], 1., &ink.into());
-                self.c.rect(rect(x + 5., y + 5., 11., 3.), ink);
+                self.c.ring(at(5., 5., 11., 11.), [0.; 4], k, &ink.into());
+                self.c.rect(at(5., 5., 11., 3.), ink);
             }
-            (Family::Xp, Act::Close) => self.line("M0 0L9 9M9 0L0 9", x + 6., y + 6., 1., 2.2, ink),
+            (Family::Xp, Act::Close) => {
+                self.line("M0 0L9 9M9 0L0 9", b.x + 6. * k, b.y + 6. * k, k, 2.2 * k, ink);
+            }
             (family, _) => {
                 let size = match family {
                     Family::Breeze => 12.,
@@ -241,13 +250,14 @@ impl Ui<'_> {
                     Family::Material => 2.,
                     _ => 1.5,
                 };
+                let size = size * k;
                 let q = b.middle(size, size);
                 let sign = match act {
                     Act::Minimize => "M4 12h16",
                     Act::Zoom => "M5 5h14v14h-14z",
                     Act::Close => "M5 5L19 19M19 5L5 19",
                 };
-                self.line(sign, q.x, q.y, size / 24., width, ink);
+                self.line(sign, q.x, q.y, size / 24., width * k, ink);
             }
         }
     }

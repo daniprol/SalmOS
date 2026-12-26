@@ -4,14 +4,21 @@
 use super::*;
 use crate::text::{Face, Font, measure};
 
-/// The width and height of the small icons in a row, and of the one in a suggestion.
-pub const FEED_ICON: f32 = 14.;
-const HINT_ICON: f32 = 12.;
 /// Between the icon and the label of a suggestion, and between them and its edge.
 const HINT_GAP: f32 = 4.;
 const HINT_PAD: f32 = 7.;
 
 impl Theme {
+    /// The width and height of the small icons in a row.
+    pub fn feed_icon(&self) -> f32 {
+        self.icon_size(14.)
+    }
+
+    /// And of the one in a suggestion.
+    fn hint_icon(&self) -> f32 {
+        self.icon_size(12.)
+    }
+
     /// The height of a row with one line of text, or with two.
     pub fn feed_row_h(&self, is_wide: bool) -> f32 {
         let space = match self.family {
@@ -20,6 +27,7 @@ impl Theme {
             Family::Contrast => 12.,
             _ => 16.,
         };
+        let space = self.space(space);
         if is_wide { self.line_h + space } else { self.line_h * 2. + space + 2. }
     }
 
@@ -46,11 +54,11 @@ impl Theme {
     }
 
     pub fn feed_hint_w(&self, label: &str) -> f32 {
-        HINT_PAD * 2. + HINT_ICON + HINT_GAP + measure(label, self.small).ceil()
+        HINT_PAD * 2. + self.hint_icon() + HINT_GAP + measure(label, self.small).ceil()
     }
 
     pub fn feed_hint_h(&self) -> f32 {
-        if self.is_classic() { self.line_h } else { 21. }
+        if self.is_classic() { self.line_h } else { self.tall(21.) }
     }
 }
 
@@ -82,7 +90,7 @@ impl Ui<'_> {
             Family::Pop | Family::Manga => t.line.a(18),
             _ => t.line,
         };
-        self.c.rect(rect(x, y, w, 1.), color);
+        self.c.rect(rect(x, y, w, self.c.hair(1.)), color);
     }
 
     /// The sign of something new, in the middle of `r`.
@@ -109,7 +117,7 @@ impl Ui<'_> {
     }
 
     pub fn feed_icon(&mut self, name: &str, x: f32, y: f32, ink: Rgba) {
-        line_icon(self.c, self.t, name, x, y, FEED_ICON, ink);
+        line_icon(self.c, self.t, name, x, y, self.t.feed_icon(), ink);
     }
 
     /// What the agent suggests for a row. It is dotted, like every suggestion.
@@ -123,9 +131,10 @@ impl Ui<'_> {
         };
         self.c.skin(r, &skin(ground, ink).round(radius));
         self.c.dashed(r, radius, 1., [3., 2.], if t.is_bold() { t.agent } else { t.agent.a(65) });
-        let y = (r.y + (r.h - HINT_ICON) / 2.).round();
-        line_icon(self.c, t, "sparkles", r.x + HINT_PAD, y, HINT_ICON, ink);
-        let x = r.x + HINT_PAD + HINT_ICON + HINT_GAP;
+        let icon = t.hint_icon();
+        let y = (r.y + (r.h - icon) / 2.).round();
+        line_icon(self.c, t, "sparkles", r.x + HINT_PAD, y, icon, ink);
+        let x = r.x + HINT_PAD + icon + HINT_GAP;
         let room = rect(x, r.y, r.right() - HINT_PAD - x, r.h);
         self.c.label_cut(room, label, t.small, ink, 0.);
     }

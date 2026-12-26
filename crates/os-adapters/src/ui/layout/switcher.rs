@@ -1,6 +1,7 @@
 //! The window switcher in the middle of the screen: a picture and a title for each window.
 
 use os_core::{Desktop, IconName, UiNode};
+use os_look::Theme;
 use os_look::widgets::switcher_boxes;
 
 use super::ScreenLayout;
@@ -22,10 +23,15 @@ pub struct Tile {
     pub title: String,
 }
 
-pub fn switcher(switcher: &Switcher, desktop: &Desktop, layout: &ScreenLayout) -> SwitcherPart {
+pub fn switcher(
+    switcher: &Switcher,
+    desktop: &Desktop,
+    layout: &ScreenLayout,
+    theme: &Theme,
+) -> SwitcherPart {
     let Switcher { windows, chosen } = switcher;
     let (w, h) = (layout.width as f32, layout.height as f32);
-    let (ground, boxes) = switcher_boxes(w, h, windows.len());
+    let (ground, boxes) = switcher_boxes(theme, w, h, windows.len());
     let tile = |(id, rect): (&String, os_look::Rect)| Tile {
         rect: rect.into(),
         icon: layout.icon_of(id),

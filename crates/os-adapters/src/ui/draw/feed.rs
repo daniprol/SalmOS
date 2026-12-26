@@ -4,12 +4,11 @@ use std::borrow::Cow;
 
 use os_core::ui::FeedRow;
 use os_core::{UiNode, tr};
-use os_look::widgets::FEED_ICON;
 
 use super::Painter;
 use crate::ui::font::text_width;
 use crate::ui::icons::sign;
-use crate::ui::layout::feed::{FeedLine, FeedPart, FeedSpot, ICON_STEP};
+use crate::ui::layout::feed::{FeedLine, FeedPart, FeedSpot};
 use crate::ui::layout::{Placed, Surface};
 use crate::ui::rect::{Rect, centered};
 
@@ -56,7 +55,7 @@ impl Painter<'_> {
                 self.ui.feed_line(x as f32, y, (line.rect.right() - x) as f32);
             }
             match line.known.and_then(|known| rows.get(known)) {
-                Some(row) => self.feed_row(line, row, *state),
+                Some(row) => self.feed_row(line, part.icon_step, row, *state),
                 None => self.missing_row(part, line, *state),
             }
             if state.is_selected && is_focused && theme.is_classic() {
@@ -69,7 +68,7 @@ impl Painter<'_> {
         }
     }
 
-    fn feed_row(&mut self, line: &FeedLine, row: &FeedRow, state: RowState) {
+    fn feed_row(&mut self, line: &FeedLine, icon_step: i32, row: &FeedRow, state: RowState) {
         let theme = self.ui.t;
         let RowState { is_selected, spot } = state;
         let ink = self.ui.row(line.rect.into(), false, is_selected, spot.is_some());
@@ -84,8 +83,8 @@ impl Painter<'_> {
         self.ui.c.label_cut(line.title.into(), &one_line(&row.title), font, ink, 0.0);
         self.words(line.words, row, ink, quiet);
         for (icon, at) in row.icons.iter().zip(0..) {
-            let x = line.icons.x + at * ICON_STEP;
-            let y = line.icons.y + centered(line.icons.h, FEED_ICON as i32);
+            let x = line.icons.x + at * icon_step;
+            let y = line.icons.y + centered(line.icons.h, theme.feed_icon() as i32);
             self.ui.feed_icon(sign(*icon), x as f32, y as f32, quiet);
         }
         let note_ink = if row.strong { ink } else { quiet };

@@ -226,7 +226,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
                 }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
-                | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
+                | "os.scale" | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
                 changes if changes_drawer(changes) || changes_icons(changes) => Verdict::Ask,
                 // Only the person's own click in the original app decides about a build.
                 changes if changes_builds(changes) => Verdict::Deny(
@@ -261,8 +261,8 @@ pub fn is_from_person(actor: &Actor) -> bool {
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.setting" | "os.mode" | "os.secret" | "os.type"
-        | "os.touch" | "os.sign_in" => *actor == Actor::Human,
+        "os.permit" | "os.deny" | "os.setting" | "os.scale" | "os.mode" | "os.secret"
+        | "os.type" | "os.touch" | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {

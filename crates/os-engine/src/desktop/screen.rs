@@ -25,6 +25,7 @@ impl Runtime {
         let icons = self.icons();
         Desktop {
             theme: self.theme.clone(),
+            sizes: self.settings.sizes,
             bar: self.bar_view(),
             menus: self.icon_menus(&icons),
             icons,
@@ -88,6 +89,7 @@ impl Runtime {
             changes: self.history.infos(),
             position: self.history.position(),
             settings: self.settings.clone(),
+            display: self.display,
             copied_files: self.copied_files.clone(),
             computer_language: self.computer_language,
             shortcuts: self.shortcuts(),

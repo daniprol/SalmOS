@@ -31,9 +31,14 @@ fn colors(name: &str) -> (u32, u32) {
     }
 }
 
+/// In rows, titles and the taskbar there is only room for the lines.
+pub fn pebble_is_too_large(t: &Theme, size: f32) -> bool {
+    size <= t.small_icon().max(t.icon).max(23.)
+}
+
 /// `sign` is the line icon. Where there is little room, only the lines are left.
 pub fn pebble(c: &mut Canvas, t: &Theme, name: &str, sign: &str, x: f32, y: f32, size: f32) {
-    if size < 24. {
+    if pebble_is_too_large(t, size) {
         return tool(c, t, sign, x, y, size, t.accent);
     }
     let (ground, ink) = colors(name);

@@ -97,10 +97,10 @@ pub fn composed(ime: Ime) -> Option<Input> {
 }
 
 /// How far to scroll, in logical pixels. Positive is down.
-pub fn wheel(delta: MouseScrollDelta, scale: u32) -> f64 {
+pub fn wheel(delta: MouseScrollDelta, scale: f64) -> f64 {
     match delta {
         MouseScrollDelta::LineDelta(_, lines) => -f64::from(lines) * NOTCH,
-        MouseScrollDelta::PixelDelta(position) => -position.y / f64::from(scale),
+        MouseScrollDelta::PixelDelta(position) => -position.y / scale,
     }
 }
 

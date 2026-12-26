@@ -93,15 +93,15 @@ impl Ui<'_> {
         self.c.skin(r, &self.t.field.normal);
         let screen = r.inset(2.);
         self.c.rect(screen, BLACK);
-        let (green, step) = (hex(0x005c00), 12.);
+        let (green, step, line) = (hex(0x005c00), 12., self.c.hair(1.));
         let mut x = screen.right() - step;
         while x > screen.x {
-            self.c.rect(rect(x, screen.y, 1., screen.h), green);
+            self.c.rect(rect(x, screen.y, line, screen.h), green);
             x -= step;
         }
         let mut y = screen.bottom() - step;
         while y > screen.y {
-            self.c.rect(rect(screen.x, y, screen.w, 1.), green);
+            self.c.rect(rect(screen.x, y, screen.w, line), green);
             y -= step;
         }
         screen
@@ -117,7 +117,8 @@ impl Ui<'_> {
             _ => (t.accent, 1.75, two(t.accent.a(24), t.accent.a(3))),
         };
         if !t.is_classic() {
-            self.c.rect(rect(r.x, r.bottom() - t.line_w(), r.w, t.line_w()), t.line);
+            let line = self.c.hair(t.line_w());
+            self.c.rect(rect(r.x, r.bottom() - line, r.w, line), t.line);
         }
         // One value is a level line.
         let points = if shares.len() == 1 { [shares[0]; 2].to_vec() } else { shares.to_vec() };
@@ -163,7 +164,8 @@ impl Ui<'_> {
             let h = (r.h * share).round().max(2.);
             self.c.skin(rect(x, r.bottom() - h, w, h), &look);
         }
-        self.c.rect(rect(r.x, r.bottom() - t.line_w(), r.w, t.line_w()), t.line);
+        let line = self.c.hair(t.line_w());
+        self.c.rect(rect(r.x, r.bottom() - line, r.w, line), t.line);
     }
 
     fn dashes(&mut self, r: Rect, y: f32) {

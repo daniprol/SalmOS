@@ -9,7 +9,7 @@ use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 
 const PAD: i32 = 24;
-const COLUMN_W: i32 = 392;
+const COLUMN_W: f32 = 392.0;
 const COLUMN_GAP: i32 = 40;
 const GROUP_GAP: i32 = 14;
 /// The most that a row uses for its name when it has many keys, in percent.
@@ -38,7 +38,7 @@ pub fn shortcut_list(shortcuts: &Shortcuts, theme: &Theme, screen: Rect) -> Shor
     let line_h = px(theme.line_h);
     let row_h = (px(theme.key_h()) + 4).max(line_h + 2);
     let title_h = line_h + 14;
-    let column_w = COLUMN_W.min((screen.w - 32 - PAD * 2 - COLUMN_GAP) / 2);
+    let column_w = px(theme.text_size(COLUMN_W)).min((screen.w - 32 - PAD * 2 - COLUMN_GAP) / 2);
     let bottom = screen.h - 16 - PAD * 2;
 
     let mut list = ShortcutList::default();

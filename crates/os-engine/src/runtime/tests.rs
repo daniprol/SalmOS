@@ -10,6 +10,7 @@ mod limits;
 mod private;
 mod settings;
 mod shortcuts;
+mod sizes;
 mod undo;
 
 const LONG: Duration = Duration::from_secs(20);

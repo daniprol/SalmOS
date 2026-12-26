@@ -1,10 +1,14 @@
 //! The boxes of a slider, and the number for each place on it.
 
-use crate::ui::rect::{Rect, centered};
+use os_look::Theme;
 
-pub const SLIDER_H: i32 = 24;
-const THUMB_W: i32 = 20;
+use crate::ui::rect::{Rect, centered, px};
+
 const GROOVE_H: i32 = 6;
+
+pub fn slider_height(theme: &Theme) -> i32 {
+    px(theme.slider_thumb()) + 4
+}
 
 /// The numbers as an app wrote them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,16 +30,17 @@ pub struct SliderPart {
 }
 
 impl SliderPart {
-    pub fn new(rect: Rect, value: f64, range: SliderRange) -> Self {
+    pub fn new(rect: Rect, value: f64, range: SliderRange, theme: &Theme) -> Self {
+        let thumb_w = px(theme.slider_thumb());
         let share = ((value - range.min) / (range.max - range.min)) as f32;
         let makes_sense = range.min < range.max && share.is_finite();
         let share = if makes_sense { share.clamp(0.0, 1.0) } else { 0.0 };
-        let run = (rect.w - THUMB_W).max(0) as f32;
+        let run = (rect.w - thumb_w).max(0) as f32;
         let thumb_x = rect.x + (run * share).round() as i32;
         let groove_y = rect.y + centered(rect.h, GROOVE_H);
         SliderPart {
             groove: Rect::new(rect.x, groove_y, rect.w, GROOVE_H),
-            thumb: Rect::new(thumb_x, rect.y, THUMB_W, rect.h),
+            thumb: Rect::new(thumb_x, rect.y, thumb_w, rect.h),
             share,
             value,
             range,
@@ -44,8 +49,8 @@ impl SliderPart {
 
     /// The value when the middle of the thumb is at `x`.
     pub fn value_at(&self, x: i32) -> f64 {
-        let run = f64::from((self.groove.w - THUMB_W).max(1));
-        let share = f64::from(x - self.groove.x - THUMB_W / 2) / run;
+        let run = f64::from((self.groove.w - self.thumb.w).max(1));
+        let share = f64::from(x - self.groove.x - self.thumb.w / 2) / run;
         self.nearest(self.range.min + share.clamp(0.0, 1.0) * (self.range.max - self.range.min))
     }
 
@@ -84,7 +89,8 @@ mod tests {
     /// 100 pixels for the middle of the thumb, from x = 10 to x = 110.
     fn slider(value: f64, min: f64, max: f64, step: f64) -> SliderPart {
         let range = SliderRange { min, max, step };
-        SliderPart::new(Rect::new(0, 0, 100 + THUMB_W, SLIDER_H), value, range)
+        let theme = &os_look::theme::all()[0];
+        SliderPart::new(Rect::new(0, 0, 120, 24), value, range, theme)
     }
 
     #[test]

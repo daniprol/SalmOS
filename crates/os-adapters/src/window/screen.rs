@@ -4,10 +4,11 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use os_core::{Desktop, OsError};
+use os_core::display::LEAST_ROOM;
+use os_core::{Desktop, Display, OsError};
 use softbuffer::{Context, Surface};
 use winit::application::ApplicationHandler;
-use winit::dpi::PhysicalSize;
+use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
@@ -31,6 +32,10 @@ pub struct Screen<F> {
     /// It is new since the last tick.
     is_new: bool,
     controller: Controller,
+    /// Where the mouse is on the window, in real pixels.
+    mouse: PhysicalPosition<f64>,
+    /// The scale that the person chose, if any.
+    pub wanted: Option<u16>,
     clipboard: Clipboard,
     modifiers: ModifiersState,
     /// The part of a logical pixel that the wheel did not turn yet.
@@ -47,19 +52,33 @@ pub struct Screen<F> {
 struct Shown {
     window: Rc<Window>,
     surface: Surface<Rc<Window>, Rc<Window>>,
-    /// Real pixels per logical pixel.
-    scale: u32,
     size: PhysicalSize<u32>,
+    display: Display,
     sheet: Sheet,
     /// We asked for full screen.
     is_full: bool,
 }
 
 impl Shown {
-    /// The size of the desktop. A logical pixel at the edge can be cut off.
-    fn logical_size(&self) -> (i32, i32) {
-        let logical = |length: u32| length.div_ceil(self.scale) as i32;
-        (logical(self.size.width), logical(self.size.height))
+    /// The window as it is now, on the monitor where it is now.
+    fn new_display(&self, wanted: Option<u16>) -> Display {
+        let pixels = (self.size.width, self.size.height);
+        let monitor = self.window.current_monitor().map(|monitor| monitor.size().into());
+        let suited = pixels::suited(monitor, self.window.scale_factor());
+        Display::new(pixels, monitor.unwrap_or(pixels), suited, wanted)
+    }
+
+    /// Keeps enough room for the desktop when everything gets larger.
+    fn make_room(&self) {
+        let (w, h) = LEAST_ROOM;
+        let scaled = |length| pixels::scaled(length, self.display.scale);
+        let least = PhysicalSize::new(scaled(w), scaled(h));
+        self.window.set_min_inner_size(Some(least));
+        if self.size.width < least.width || self.size.height < least.height {
+            let (w, h) = (self.size.width.max(least.width), self.size.height.max(least.height));
+            // Windows that fill the screen stay as they are.
+            let _ = self.window.request_inner_size(PhysicalSize::new(w, h));
+        }
     }
 }
 
@@ -72,6 +91,8 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             desktop: Desktop::default(),
             is_new: false,
             controller: Controller::default(),
+            mouse: PhysicalPosition::default(),
+            wanted: None,
             clipboard,
             modifiers: ModifiersState::empty(),
             wheel_rest: 0.0,
@@ -91,22 +112,29 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     fn open(&self, event_loop: &ActiveEventLoop) -> Result<Shown, OsError> {
         let monitor =
             event_loop.primary_monitor().or_else(|| event_loop.available_monitors().next());
+        let said = monitor.as_ref().map(|monitor| monitor.scale_factor());
         let monitor = monitor.map(|monitor| monitor.size()).filter(|size| size.width > 0);
         let monitor = monitor.map(Into::into);
-        let scale = pixels::choose_scale(self.options.scale, monitor);
+        let scale = pixels::suited(monitor, said.unwrap_or(1.0));
+        let scale = match (monitor, self.wanted) {
+            (Some(monitor), wanted) => Display::new(monitor, monitor, scale, wanted).scale,
+            (None, wanted) => wanted.unwrap_or(scale),
+        };
         let least = (self.options.width, self.options.height);
         let (width, height) = pixels::window_size(least, scale, monitor);
         let attributes = identify(Window::default_attributes())
             .with_title(&self.options.title)
-            .with_inner_size(PhysicalSize::new(width, height))
-            .with_min_inner_size(PhysicalSize::new(960 * scale, 600 * scale));
+            .with_inner_size(PhysicalSize::new(width, height));
         let window = Rc::new(event_loop.create_window(attributes).map_err(screen_error)?);
         window.set_ime_allowed(true);
         let context = Context::new(window.clone()).map_err(screen_error)?;
         let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
         let size = window.inner_size();
-        let sheet = Sheet::new(1, 1, scale);
-        Ok(Shown { window, surface, scale, size, sheet, is_full: false })
+        let (sheet, display) = (Sheet::new(1, 1, 1.0), Display::default());
+        let mut shown = Shown { window, surface, size, display, sheet, is_full: false };
+        shown.display = shown.new_display(self.wanted);
+        shown.make_room();
+        Ok(shown)
     }
 
     /// Ends the program's main loop when something can't go on.
@@ -118,28 +146,48 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     }
 
     fn tell(&mut self, event: UiEvent) -> Result<(), OsError> {
-        let News { desktop, found } = (self.step)(event)?;
-        if desktop.is_none() && found.is_none() {
+        let News { desktop, found, scale } = (self.step)(event)?;
+        if desktop.is_some() || found.is_some() {
+            self.is_new |= desktop.is_some();
+            self.desktop = desktop.unwrap_or_else(|| std::mem::take(&mut self.desktop));
+            if let Some(found) = found {
+                self.controller.show_found(found, &self.desktop);
+            }
+            self.request_redraw();
+        }
+        if scale == self.wanted {
             return Ok(());
         }
-        self.is_new |= desktop.is_some();
-        self.desktop = desktop.unwrap_or_else(|| std::mem::take(&mut self.desktop));
-        if let Some(found) = found {
-            self.controller.show_found(found, &self.desktop);
-        }
-        self.request_redraw();
-        Ok(())
+        self.wanted = scale;
+        self.tell_size()
     }
 
     fn tell_size(&mut self) -> Result<(), OsError> {
-        let Some(shown) = &self.shown else { return Ok(()) };
+        let Some(shown) = &mut self.shown else { return Ok(()) };
         // A minimized window can have no size. The desktop keeps the one it had.
         if shown.size.width == 0 || shown.size.height == 0 {
             return Ok(());
         }
-        let (w, h) = shown.logical_size();
+        let display = shown.new_display(self.wanted);
+        let is_scaled = display.scale != shown.display.scale;
+        shown.display = display;
+        if is_scaled {
+            shown.make_room();
+        }
         self.request_redraw();
-        self.tell(UiEvent::Resized { w, h })
+        self.tell(UiEvent::Resized(display))?;
+        // Something else is below the mouse now, although it did not move.
+        if is_scaled { self.move_mouse() } else { Ok(()) }
+    }
+
+    fn move_mouse(&mut self) -> Result<(), OsError> {
+        let scale = self.shown.as_ref().map_or(1.0, |shown| f64::from(shown.display.factor()));
+        let logical = |position: f64| (position / scale).floor() as i32;
+        let (x, y) = (logical(self.mouse.x), logical(self.mouse.y));
+        if self.controller.mouse() == (x, y) {
+            return Ok(());
+        }
+        self.handle(Input::MouseMove { x, y })
     }
 
     fn tick(&mut self) -> Result<(), OsError> {
@@ -179,7 +227,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     fn handle(&mut self, input: Input) -> Result<(), OsError> {
         let now_ms = self.now_ms();
         let Some(shown) = &self.shown else { return Ok(()) };
-        let (w, h) = shown.logical_size();
+        let (w, h) = shown.display.room();
         // Typing can change a text without changing anything in the view.
         let is_typing = matches!(input, Input::Key { .. } | Input::Text(_));
         let mouse = match input {
@@ -188,7 +236,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         };
         let before = self.controller.view.clone();
         let desktop = self.controller.follow(&self.desktop, now_ms);
-        let theme = &*self.themes.find(&desktop.theme);
+        let theme = &*self.themes.of(&desktop);
         let layout = layout_desktop(&desktop, theme, &self.controller.view, w, h);
         let messages = self.clipboard.around(&input.clone(), &mut self.controller, |controller| {
             controller.handle(input, &desktop, &layout, now_ms)
@@ -215,11 +263,12 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     fn draw(&mut self) -> Result<(), OsError> {
         let now_ms = self.now_ms();
         let Some(shown) = &mut self.shown else { return Ok(()) };
-        let (w, h) = shown.logical_size();
+        let (w, h) = shown.display.room();
         let size = (NonZeroU32::new(shown.size.width), NonZeroU32::new(shown.size.height));
         let (Some(width), Some(height)) = size else { return Ok(()) };
-        if shown.sheet.size() != (w, h) {
-            shown.sheet = Sheet::new(w, h, shown.scale);
+        let scale = shown.display.factor();
+        if shown.sheet.size() != (w, h) || shown.sheet.canvas.scale != scale {
+            shown.sheet = Sheet::new(w, h, scale);
         }
         let desktop = self.controller.follow(&self.desktop, now_ms);
         paint(&desktop, &self.themes, &self.controller.view, &mut shown.sheet);
@@ -244,21 +293,26 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
                 }
                 return self.tell_size();
             }
+            // It can be on another monitor now, or the person changed how large that one shows things.
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                let shown = self.shown.as_ref();
+                let is_new = shown.is_some_and(|it| it.new_display(self.wanted) != it.display);
+                return if is_new { self.tell_size() } else { Ok(()) };
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.mouse = position;
+                return self.move_mouse();
+            }
             WindowEvent::ModifiersChanged(modifiers) => {
                 self.modifiers = modifiers.state();
                 return self.handle(Input::Mods(input::mods(self.modifiers)));
             }
             _ => {}
         }
-        let scale = self.shown.as_ref().map_or(1, |shown| shown.scale);
+        let scale = self.shown.as_ref().map_or(1.0, |shown| f64::from(shown.display.factor()));
         let mods = input::mods(self.modifiers);
         let (x, y) = self.controller.mouse();
         let input = match event {
-            WindowEvent::CursorMoved { position, .. } => {
-                let logical = |position: f64| (position / f64::from(scale)).floor() as i32;
-                let (x, y) = (logical(position.x), logical(position.y));
-                (self.controller.mouse() != (x, y)).then_some(Input::MouseMove { x, y })
-            }
             WindowEvent::CursorLeft { .. } => Some(Input::MouseLeave),
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. }
                 if input::is_right_click(button, self.modifiers) =>

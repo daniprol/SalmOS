@@ -63,7 +63,7 @@ const fn action(id: &'static str, name: &'static str, group: Group, keys: &'stat
     Action { id, name, group, keys }
 }
 
-pub const ACTIONS: [Action; 22] = {
+pub const ACTIONS: [Action; 25] = {
     use Group::{Agent, Apps, Editing, Windows};
     [
         action("switch", to_translate("Switch windows"), Windows, "alt+tab ctrl+tab f6"),
@@ -85,6 +85,14 @@ pub const ACTIONS: [Action; 22] = {
             "ctrl+shift+d",
         ),
         action("full_screen", to_translate("Full screen, or go back"), Windows, "f11"),
+        action(
+            "larger",
+            to_translate("Make everything larger"),
+            Windows,
+            "ctrl+plus ctrl+shift+plus ctrl+=",
+        ),
+        action("smaller", to_translate("Make everything smaller"), Windows, "ctrl+-"),
+        action("usual_size", to_translate("The size that suits the screen"), Windows, "ctrl+0"),
         action("ask", to_translate("Ask the agent, or find something"), Agent, "ctrl+k"),
         action("stop_agent", to_translate("Stop the agent"), Agent, "ctrl+shift+x"),
         action("menu", to_translate("Open the SalmOS menu"), Apps, "f10"),

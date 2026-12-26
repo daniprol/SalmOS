@@ -21,7 +21,7 @@ pub struct Tooltip {
 pub fn tooltip_of(button: &Placed, theme: &Theme, screen: Rect) -> Option<Tooltip> {
     let UiNode::Button { tip, label, .. } = &*button.node else { return None };
     // The title of a window is on its button already, unless it was cut.
-    let shown_w = button.rect.w - 36;
+    let shown_w = button.rect.w - 20 - px(theme.small_icon());
     let is_known = is_window_button(&button.node) && tip == label;
     if tip.is_empty() || (is_known && text_width(theme.body, label) <= shown_w) {
         return None;

@@ -7,8 +7,6 @@ use crate::text::{Font, measure};
 pub const MENU_RULE: f32 = 9.;
 /// Between an item of a menu and its keys.
 pub(super) const MENU_KEYS_GAP: f32 = 24.;
-/// The width and height of the pictures in rows, tabs and menus.
-pub const SMALL_ICON: f32 = 16.;
 
 impl Theme {
     /// Windows from the time before flat design: small letters, arrows on the scrollbars.
@@ -43,16 +41,16 @@ impl Theme {
     pub fn button_w(&self, label: &str, has_icon: bool) -> f32 {
         let icon = if has_icon { self.icon + 6. } else { 0. };
         let w = measure(&self.caps(label), self.control) + self.button_pad * 2. + icon;
-        w.max(if self.is_classic() { 75. } else { 64. }).ceil()
+        w.max(self.control_size(if self.is_classic() { 75. } else { 64. })).ceil()
     }
 
     /// A small button inside a line of text.
     pub fn fix_w(&self, label: &str) -> f32 {
-        (measure(label, self.control) + 38.).ceil()
+        (measure(label, self.control) + 22. + self.icon).ceil()
     }
 
     pub fn fix_h(&self) -> f32 {
-        (self.control_h - 4.).min(24.)
+        (self.control_h - 4.).min(self.tall(24.))
     }
 
     pub fn check_w(&self, label: &str) -> f32 {
@@ -65,18 +63,18 @@ impl Theme {
     }
 
     pub fn select_w(&self, option: &str) -> f32 {
-        (measure(option, self.body) + self.field_pad * 2. + 24.).ceil()
+        (measure(option, self.body) + self.field_pad * 2. + self.control_size(24.)).ceil()
     }
 
     /// A button in a toolbar.
     pub fn tool_size(&self) -> f32 {
-        match self.family {
+        self.square(match self.family {
             Family::Win95 | Family::Mac => 24.,
             Family::Xp => 26.,
             Family::Breeze => 30.,
             Family::Material => 36.,
             _ => 32.,
-        }
+        })
     }
 
     /// The space at both ends of a toolbar.
@@ -91,37 +89,37 @@ impl Theme {
 
     /// The line at the bottom of a window that says how things are.
     pub fn status_h(&self) -> f32 {
-        if self.is_classic() { 22. } else { 28. }
+        self.tall(if self.is_classic() { 22. } else { 28. })
     }
 
     pub fn progress_h(&self) -> f32 {
-        match self.family {
+        self.control_size(match self.family {
             Family::Mac | Family::Breeze => 7.,
-            Family::Shadcn => 8.,
+            Family::Shadcn | Family::Upstream => 8.,
             Family::Material => 4.,
             Family::Win95 | Family::Xp => 17.,
             _ => 16.,
-        }
+        })
     }
 
     /// The headings of a table.
     pub fn head_h(&self) -> f32 {
         match self.family {
-            Family::Win95 | Family::Xp => 20.,
-            Family::Mac => 23.,
-            _ => self.row_h.max(28.),
+            Family::Win95 | Family::Xp => self.tall(20.),
+            Family::Mac => self.tall(23.),
+            _ => self.row_h.max(self.tall(28.)),
         }
     }
 
     pub fn menu_row_h(&self) -> f32 {
-        match self.family {
+        self.tall(match self.family {
             Family::Win95 => 20.,
             Family::Xp => 21.,
             Family::Mac => 22.,
             Family::Material => 36.,
             Family::Breeze => 28.,
             _ => 32.,
-        }
+        })
     }
 
     /// The space around the rows of a menu.
@@ -150,11 +148,11 @@ impl Theme {
     }
 
     pub(super) fn menu_icon_w(&self) -> f32 {
-        SMALL_ICON + if self.family == Family::Material { 20. } else { 9. }
+        self.small_icon() + if self.family == Family::Material { 20. } else { 9. }
     }
 
     pub fn tip_h(&self) -> f32 {
-        if self.is_classic() { 19. } else { 24. }
+        self.tall(if self.is_classic() { 19. } else { 24. })
     }
 
     pub fn tip_w(&self, text: &str) -> f32 {
@@ -167,6 +165,11 @@ impl Theme {
     }
 
     pub fn key_h(&self) -> f32 {
-        if self.is_classic() { 16. } else { 19. }
+        self.tall(if self.is_classic() { 16. } else { 19. })
+    }
+
+    /// The room for the thumb of a slider.
+    pub fn slider_thumb(&self) -> f32 {
+        self.control_size(20.)
     }
 }

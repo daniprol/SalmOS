@@ -15,7 +15,7 @@ use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
-use super::window::{TRIAL_H, WindowPart, split_content};
+use super::window::{WindowPart, split_content, trial_height};
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
 use crate::ui::at_work::worked_on;
@@ -137,7 +137,7 @@ pub fn layout_desktop<'a>(
     if let Some(question) = question {
         layout.permission = permission(question, theme, view, screen);
     } else if let Some(open) = &view.switcher {
-        layout.switcher = Some(switcher(open, desktop, &layout));
+        layout.switcher = Some(switcher(open, desktop, &layout, theme));
     } else if view.shows_shortcuts {
         layout.shortcut_list = Some(shortcut_list(&desktop.shortcuts, theme, screen));
     } else if let Some(open) = &view.open {
@@ -203,7 +203,7 @@ fn window<'a>(
     let mut placer = Placer::new(theme, view);
     let mut part = WindowPart::new(window_rect(node, is_trial, theme, view, area), false, theme);
     if is_trial {
-        part = part.with_trial_sign();
+        part = part.with_trial_sign(theme);
     }
     placer.place_window(node, part, Inside { window: id, clip: screen, surface: Surface::Face });
     placer.placed
@@ -213,7 +213,7 @@ fn window<'a>(
 /// The sign on a trial comes on top, so that the app has the same space as after it is installed.
 fn window_rect(node: &UiNode, is_trial: bool, theme: &Theme, view: &ViewState, area: Rect) -> Rect {
     let UiNode::Window { id, x, y, w, h, .. } = node else { return Rect::default() };
-    let sign_h = if is_trial { TRIAL_H } else { 0 };
+    let sign_h = if is_trial { trial_height(theme) } else { 0 };
     let (wanted, sign_h) = match &view.dragging {
         Some((dragged, rect)) if dragged == id => (*rect, 0),
         _ => (Rect { x: *x, y: *y, w: *w, h: *h }, sign_h),

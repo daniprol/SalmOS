@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Large pictures are drawn by several threads, which web pages don't have.
+threads = ["vello_cpu/multithreading"]
+
 [dependencies]
 harfrust.workspace = true
 serde.workspace = true

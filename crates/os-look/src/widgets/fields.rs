@@ -39,7 +39,7 @@ impl Ui<'_> {
         } else {
             t.accent
         };
-        self.c.rect(rect(r.x, r.y, t.line_w(), r.h), color);
+        self.c.rect(rect(r.x, r.y, self.c.hair(t.line_w()), r.h), color);
     }
 
     pub fn select(&mut self, r: Rect, value: &str, open: bool) {
@@ -52,11 +52,13 @@ impl Ui<'_> {
             t.button.get(if open && t.button.on.is_some() { st } else { State::Normal }).clone()
         };
         self.c.skin(r, &s);
-        let q = rect(r.x + t.field_pad + 2., r.y, r.w - t.field_pad * 2. - 20., r.h);
+        let q =
+            rect(r.x + t.field_pad + 2., r.y, r.w - t.field_pad * 2. - t.control_size(20.), r.h);
         self.c.label_cut(q, value, t.body, t.text, 0.);
         if classic {
             let e = if t.family == Family::Win95 { 2. } else { 1. };
-            let b = rect(r.right() - e - 17., r.y + e, 17., r.h - e * 2.);
+            let w = t.control_size(17.);
+            let b = rect(r.right() - e - w, r.y + e, w, r.h - e * 2.);
             if t.family == Family::Win95 {
                 self.c.skin(b, &t.button.normal)
             } else {
@@ -64,29 +66,26 @@ impl Ui<'_> {
             }
             self.arrow(b, 0, t.scroll_thumb.ink)
         } else if t.family == Family::Mac {
-            let b = rect(r.right() - 18., r.y, 18., r.h);
+            let (w, icon) = (t.control_size(18.), t.control_size(10.));
+            let b = rect(r.right() - w, r.y, w, r.h);
             self.c.skin(
                 b,
                 &Skin { shadows: vec![], radius: [0., 4., 4., 0.], ..t.primary.normal.clone() },
             );
-            for (n, d) in [("chevron-up", -3.5), ("chevron-down", 3.5)] {
-                line_icon(self.c, t, n, b.x + 4., b.y + (b.h - 10.) / 2. + d, 10., WHITE)
+            for (n, d) in [("chevron-up", -0.35), ("chevron-down", 0.35)] {
+                let (x, y) = (b.x + (w - icon) / 2., b.y + (b.h - icon) / 2. + d * icon);
+                line_icon(self.c, t, n, x, y, icon, WHITE)
             }
         } else {
-            line_icon(
-                self.c,
-                t,
-                "chevron-down",
-                r.right() - t.field_pad - 14.,
-                (r.y + (r.h - 14.) / 2.).round(),
-                14.,
-                t.dim,
-            )
+            let icon = t.control_size(14.);
+            let (x, y) = (r.right() - t.field_pad - icon, (r.y + (r.h - icon) / 2.).round());
+            line_icon(self.c, t, "chevron-down", x, y, icon, t.dim)
         }
     }
 
     /// A small solid arrow. `turn`: 0 down, 1 up, 2 left, 3 right.
     pub fn arrow(&mut self, r: Rect, turn: u8, ink: Rgba) {
+        let k = self.t.sizes.controls;
         if self.t.family == Family::Xp {
             let (cx, cy) = ((r.x + r.w / 2.).round() - 0.5, (r.y + r.h / 2.).round());
             let d = match turn {
@@ -95,17 +94,18 @@ impl Ui<'_> {
                 2 => "M1.500 -3.500L-2 0L1.500 3.500",
                 _ => "M-1.500 -3.500L2 0L-1.500 3.500",
             };
-            return self.c.stroke(&path(d), cx, cy, 1., 1.9, ink);
+            return self.c.stroke(&path(d), cx, cy, k, 1.9 * k, ink);
         }
         let (cx, cy) = ((r.x + r.w / 2.).floor(), (r.y + r.h / 2.).floor());
+        let at = |x: f32, y: f32, w: f32, h: f32| rect(cx + x * k, cy + y * k, w * k, h * k);
         for i in 0..4 {
             let i = i as f32;
             let w = 7. - i * 2.;
             let q = match turn {
-                0 => rect(cx - 3. + i, cy - 2. + i, w, 1.),
-                1 => rect(cx - 3. + i, cy + 1. - i, w, 1.),
-                2 => rect(cx + 1. - i, cy - 3. + i, 1., w),
-                _ => rect(cx - 2. + i, cy - 3. + i, 1., w),
+                0 => at(i - 3., i - 2., w, 1.),
+                1 => at(i - 3., 1. - i, w, 1.),
+                2 => at(1. - i, i - 3., 1., w),
+                _ => at(i - 2., i - 3., 1., w),
             };
             self.c.rect(q, ink)
         }

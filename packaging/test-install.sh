@@ -37,6 +37,10 @@ desk() {
 refuses() {
     ! sh "$script" "$@" 2>"$work/error"
 }
+# in_terminal ANSWERS COMMAND: runs it as in a terminal, where a person gives these answers.
+in_terminal() {
+    printf '%b' "$1" | env -u DISPLAY -u WAYLAND_DISPLAY SHELL=/bin/bash TERM=xterm script -qec "$2" /dev/null
+}
 
 has_text() {
     grep -q "$1" "$HOME/.local/lib/salmos/LICENSE"
@@ -62,33 +66,84 @@ function view() return Window("Mine", { Text("my own app") }) end' >"$HOME/.loca
 sh "$script" >"$work/said"
 check "the newest build is not downloaded again" grep -q "nothing to do" "$work/said"
 release latest/download "the newest"
+echo 9.2.0 >"$SALMOS_FROM/latest/download/VERSION"
 release download/v9.1.0 "the old one"
-"$HOME/.local/bin/salmos" update >/dev/null
-check "an update gets the newest version" has_text "the newest"
-"$HOME/.local/bin/salmos" update v9.1.0 >/dev/null
-check "or the one that you name" has_text "the old one"
+check "nothing is updated without a yes" refuses
+check "and the reason is said" grep -q "update --yes" "$work/error"
+check "and the program is the old one" eval '! has_text "the newest"'
+if command -v script >/dev/null; then
+    in_terminal 'n\n' "'$HOME/.local/bin/salmos' update" >"$work/said"
+    check "it says which version there is" grep -q "Found SalmOS 9.2.0" "$work/said"
+    check "a no changes nothing" eval '! has_text "the newest"'
+    in_terminal 'y\n' "'$HOME/.local/bin/salmos' update" >/dev/null
+    check "a yes updates it" has_text "the newest"
+fi
+"$HOME/.local/bin/salmos" update v9.1.0 --yes >/dev/null
+check "it can get the version that you name" has_text "the old one"
+"$HOME/.local/bin/salmos" update --yes >/dev/null
+check "and the newest one" has_text "the newest"
+"$HOME/.local/bin/salmos" update 9.1.0 --yes >/dev/null
 check "a version that is not there is refused" refuses --version 9.9.9
 check "and the reason is said" grep -q "can't find SalmOS 9.9.9" "$work/error"
 check "an update keeps what was written" desk --run 'assert my words'
 check "an update keeps the person's own apps" desk --run 'open mine' --run 'assert my own app'
 
 echo "damaged" >>"$SALMOS_FROM/latest/download/$name"
-check "a damaged download is refused" refuses
+check "a damaged download is refused" refuses --no-questions
 check "and the reason is said" grep -q checksum "$work/error"
 check "and the old program still works" desk --run tree >/dev/null
 check "and it is all there" has_text "the old one"
 check "and nothing is left over" test "$(ls "$HOME/.local/lib")" = salmos
 
-# In a terminal it asks. The answers are for the PATH, the libraries that may be missing, and more.
-if command -v script >/dev/null; then
-    rm -rf "$HOME/.local/lib/salmos"
-    release latest/download
-    printf '\nn\nn\n' | env -u DISPLAY -u WAYLAND_DISPLAY SHELL=/bin/bash TERM=xterm \
-        script -qec "sh '$script'" /dev/null
-    check "it adds the program to the PATH after a yes" grep -qF "$HOME/.local/bin" "$HOME/.bashrc"
-fi
+program=$HOME/.local/lib/salmos
+is_gone() {
+    test ! -e "$program" -a ! -L "$HOME/.local/bin/salmos" -a ! -e "$HOME/.local/share/applications/salmos.desktop"
+}
+has_files() {
+    test -f "$HOME/SalmOS/notes/Welcome.txt" -a -f "$HOME/.local/share/salmos/salmos.db"
+}
 
-sh "$HOME/.local/lib/salmos/install.sh" --uninstall
-check "the program is gone" test ! -e "$HOME/.local/lib/salmos" -a ! -L "$HOME/.local/bin/salmos"
-check "the entry in the menu is gone" test ! -e "$HOME/.local/share/applications/salmos.desktop"
-check "the person's files are not" test -f "$HOME/SalmOS/notes/Welcome.txt"
+mkfifo "$work/typed"
+"$program/salmos" --headless --keys "$work/keys.json" <"$work/typed" >/dev/null &
+exec 3>"$work/typed"
+until [ "$(readlink "/proc/$!/exe")" = "$program/salmos" ]; do sleep 0.1; done
+check "an open SalmOS is not removed" refuses --uninstall --delete-files
+check "and the reason is said" grep -q "SalmOS is open" "$work/error"
+check "and it is all there" has_files
+exec 3>&-
+wait
+
+"$HOME/.local/bin/salmos" uninstall >"$work/said"
+check "an uninstall removes the program" is_gone
+check "and keeps the files when nobody can answer" has_files
+check "and says where they are" grep -q "/SalmOS  " "$work/said"
+
+# In a terminal it asks. The answers are for the PATH, the libraries that may be missing, and more.
+release latest/download
+if command -v script >/dev/null; then
+    in_terminal '\nn\nn\n' "sh '$script'"
+    check "it adds the program to the PATH after a yes" grep -qF "$HOME/.local/bin" "$HOME/.bashrc"
+    mkdir -p "$HOME/.config/salmos" "$HOME/.SalmOS-trash" "$work/outside"
+    echo '{"keys":{"openai":"sk-old"}}' >"$HOME/.config/salmos/keys.json"
+    touch "$work/outside/mine"
+    ln -s "$work/outside" "$HOME/SalmOS/link"
+    for answers in '\n' '2\n\n' '2\nyes\n'; do
+        in_terminal "$answers" "'$program/salmos' uninstall"
+        check "it removes nothing without a clear answer" test -x "$program/salmos" -a -f "$HOME/.config/salmos/keys.json"
+    done
+    in_terminal '1\n' "'$program/salmos' uninstall"
+    check "the first answer removes the program" is_gone
+    check "and keeps the files" has_files
+    sh "$script" >/dev/null
+    in_terminal '2\ndelete\n' "'$program/salmos' uninstall"
+else
+    sh "$script" >/dev/null
+    mkdir -p "$work/outside"
+    touch "$work/outside/mine"
+    "$program/salmos" uninstall --delete-files
+fi
+check "it can delete the files too" is_gone
+check "all of them" test "$(cd "$HOME" && find . -iname '*salmos*')" = ""
+check "but nothing that a link in them points to" test -f "$work/outside/mine"
+sh "$script" --uninstall >"$work/said"
+check "a second time there is nothing to do" grep -q "not on this computer" "$work/said"
