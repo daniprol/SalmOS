@@ -1,18 +1,21 @@
-//! Activity: how busy the computer is, and everything that runs. What runs can be stopped here, and
-//! the agent can be paused.
+//! Activity: how busy the computer is, how much of that is SalmOS, and everything that runs. What runs
+//! can be stopped here, and the agent can be paused.
 //!
 //! The numbers come from the OS through `observe`, which measures only while this window is open.
 
+use std::fmt::Display;
+
 use os_core::{
-    App, AppState, Capability, ChartKind, Command, IconName, Message, OsError, Reading, SystemInfo,
-    TextStyle, UiNode, Work, WorkItem, WorkKind, tr, tr_with,
+    App, AppState, Capability, ChartKind, Command, IconName, Message, OsError, Reading, Share,
+    SystemInfo, TextStyle, UiNode, Work, WorkItem, WorkKind, tr, tr_with,
 };
 use serde_json::{Value, json};
 
-use super::widgets::{column, dim, note, page, row, send, shorten, table, text};
+use super::widgets::{column, dim, note, page, row, scroll, send, shorten, table, text};
 use super::{ACTIVITY_ID, patches_only};
 use crate::lua::LuaHooks;
 
+const MEGABYTE: f64 = 1e6;
 const GIGABYTE: f64 = 1e9;
 const MAX_LINE: usize = 60;
 
@@ -114,7 +117,10 @@ impl Activity {
             1 => tr("1 thing is running").into(),
             count => tr_with("{count} things are running", &[("count", &count)]),
         };
-        page(tr("Activity"), 720, 470, vec![self.toolbar(), meters, self.running(), dim(running)])
+        let status = [Some(running), self.total()].into_iter().flatten().collect::<Vec<_>>();
+        let tables = scroll("tables", vec![self.own(), self.running()]);
+        let parts = vec![self.toolbar(), meters, tables, dim(status.join(" · "))];
+        page(tr("Activity"), 720, 560, parts)
     }
 
     fn toolbar(&self) -> UiNode {
@@ -167,6 +173,29 @@ impl Activity {
         meter(name, used, total, self.readings.iter().map(part).map(percent).collect())
     }
 
+    /// SalmOS itself, and the programs that it started.
+    fn own(&self) -> UiNode {
+        let own = self.readings.last().map(|now| now.own);
+        let parts = [
+            (IconName::Computer, "SalmOS", own.map(|own| own.salmos)),
+            (IconName::Globe, tr("Browser"), own.and_then(|own| own.browser)),
+            (IconName::Terminal, tr("Commands and other programs"), own.and_then(|own| own.others)),
+        ];
+        let there = parts.into_iter().filter_map(|(icon, name, share)| {
+            let Share { processor, memory } = share?;
+            Some((icon, vec![name.into(), percent(processor), megabytes(memory)]))
+        });
+        let (icons, rows) = there.unzip();
+        table("own", &[tr("Used by SalmOS"), tr("Processor"), tr("Memory")], rows, icons, None)
+    }
+
+    fn total(&self) -> Option<String> {
+        let Share { processor, memory } = self.readings.last()?.own.total();
+        let values: [(&str, &dyn Display); 2] =
+            [("processor", &percent(processor)), ("memory", &megabytes(memory))];
+        Some(tr_with("SalmOS uses {processor} of the processor and {memory}", &values))
+    }
+
     fn running(&self) -> UiNode {
         let Work { items, now_ms, paused } = &self.work;
         let line = |item: &WorkItem| {
@@ -205,6 +234,19 @@ fn meter(name: &str, now: Option<String>, more: Option<String>, values: Vec<f64>
         *gap = Some(6);
     }
     children
+}
+
+/// Such as `0.4 %`, and `42 %` for a large number.
+fn percent(part: f32) -> String {
+    if part < 10.0 { format!("{part:.1} %") } else { format!("{part:.0} %") }
+}
+
+/// Such as `212 MB`, and gigabytes for a large number.
+fn megabytes(bytes: u64) -> String {
+    match bytes as f64 / MEGABYTE {
+        count if count < 999.5 => format!("{count:.0} MB"),
+        _ => gigabytes(bytes),
+    }
 }
 
 /// Such as `6.1 GB`, and `212 GB` for a large number.

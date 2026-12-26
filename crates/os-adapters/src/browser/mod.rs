@@ -50,6 +50,7 @@ use os_core::{Browsed, Browser, OsError, PageAction};
 pub use bridge::{BRIDGE, run as run_bridge};
 use chromium::{Chromium, Space};
 pub(crate) use draw::draw;
+pub(crate) use launch::PROFILE;
 use tab::Tab;
 use window::Window;
 
