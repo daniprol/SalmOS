@@ -87,7 +87,7 @@ fn a_failure_is_told_once_and_goes_away_with_the_next_command() {
     assert_eq!(error, format!("`{command}` failed with code 3\noops"), "for the agent");
     assert_eq!(desk.model("terminal")["code"], 3);
 
-    desk.enter("exit 0");
+    desk.enter("sleep 0");
     assert_eq!(desk.error(), None);
     assert!(desk.os.run_until_idle(LONG));
     assert_eq!(desk.model("terminal")["code"], 0);
@@ -104,13 +104,13 @@ fn a_problem_that_the_app_does_not_know_about_gets_a_line() {
 #[test]
 fn a_running_command_has_no_prompt_and_the_next_one_waits_on_the_line() {
     let mut desk = terminal(&[]);
-    desk.enter("exit 0");
+    desk.enter("sleep 0");
     assert!(desk.line().1);
     desk.enter("echo two");
     assert_eq!(desk.line(), ("~ $ echo two".into(), true));
     assert!(desk.os.run_until_idle(LONG));
     desk.run("echo two");
-    assert_eq!(desk.lines()[1..], ["~ $ exit 0", "~ $ echo two", "| two"]);
+    assert_eq!(desk.lines()[1..], ["~ $ sleep 0", "~ $ echo two", "| two"]);
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn up_brings_back_earlier_commands_and_clear_empties_the_screen() {
     assert_eq!(desk.line().0, "~ $ echo two");
     desk.press("clear");
     assert_eq!((desk.lines().len(), desk.line().0), (0, "~ $ echo two".into()));
-    desk.run("exit 1");
+    desk.run("sleep 0; exit 1");
     desk.run("clear");
     assert_eq!((desk.lines().len(), desk.error()), (0, None));
 }
@@ -257,4 +257,27 @@ fn undo_is_about_the_desktop_and_never_about_the_terminal() {
     desk.os.dispatch(Message::new(Actor::Human, "terminal", "os.close", json!({}))).unwrap();
     desk.os("os.undo", json!({}));
     assert_eq!(desk.lines(), lines, "a closed terminal comes back with its output");
+}
+
+#[test]
+fn exit_closes_the_window_and_the_end_of_a_command_does_not() {
+    for exit in ["exit", " exit 3 "] {
+        let mut desk = terminal(&[]);
+        for stays in ["sleep 0", "sleep 0; exit 1", "echo exit"] {
+            desk.run(stays);
+            assert!(desk.os.windows.get("terminal").is_some(), "{stays}");
+        }
+        desk.run(exit);
+        assert!(desk.os.windows.get("terminal").is_none(), "{exit}");
+        desk.os("os.undo", json!({}));
+        assert_eq!(desk.line(), ("~ $ ".into(), false), "Undo brings it back, ready to go on");
+    }
+}
+
+#[test]
+fn an_agent_cannot_close_the_terminal_with_exit() {
+    let mut desk = terminal(&[]);
+    desk.send_as(&others()[0], "run", json!({ "value": "exit" }));
+    assert_eq!(desk.line(), ("~ $ ".into(), false));
+    assert!(desk.error().unwrap().contains("ask them to close it"));
 }
