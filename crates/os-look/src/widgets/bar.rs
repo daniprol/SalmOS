@@ -1,7 +1,6 @@
 //! The bar of the desktop.
 
-use super::dock::{DOCK_BELOW, DOCK_H};
-use super::sizes::SMALL_ICON;
+use super::dock::DOCK_BELOW;
 use super::*;
 use crate::icons::mark;
 use crate::text::{Font, measure};
@@ -23,7 +22,7 @@ pub fn bar_boxes(t: &Theme, w: f32, h: f32) -> BarBoxes {
     };
     let work = match t.bar_style {
         Bar::Top => rect(0., bar.bottom(), w, h - bar.h),
-        Bar::Dock => rect(0., bar.bottom(), w, h - bar.h - DOCK_H - DOCK_BELOW * 2.),
+        Bar::Dock => rect(0., bar.bottom(), w, h - bar.h - t.dock_h() - DOCK_BELOW * 2.),
         Bar::Floating => rect(0., 0., w, bar.y - 4.),
         Bar::Full => rect(0., 0., w, bar.y),
     };
@@ -61,16 +60,17 @@ pub struct Task<'a> {
 
 impl Theme {
     fn start_font(&self) -> Font {
-        if self.family == Family::Xp { self.title.size(17.) } else { self.strong }
+        if self.family == Family::Xp { self.title.size(self.text_size(17.)) } else { self.strong }
     }
 
     fn start_logo(&self) -> f32 {
-        match self.family {
+        let usual = match self.family {
             Family::Win95 => 16.,
             Family::Xfce => 18.,
             Family::Mac => 20.,
             _ => 22.,
-        }
+        };
+        (usual * self.sizes.taskbar).round()
     }
 
     /// The space before the picture of the start button, and all the space around its parts.
@@ -101,9 +101,10 @@ impl Theme {
     /// The width of a window on the bar when there is enough room.
     pub fn task_w(&self, title: &str) -> f32 {
         if self.is_classic() {
-            return 150.;
+            return self.text_size(150.);
         }
-        (measure(title, self.body) + 46.).ceil().clamp(108., 200.)
+        let w = (measure(title, self.body) + 30. + self.small_icon()).ceil();
+        w.clamp(self.text_size(108.), self.text_size(200.))
     }
 
     pub fn task_gap(&self) -> f32 {
@@ -121,15 +122,19 @@ impl Theme {
 
     pub fn ask_h(&self, inner: Rect) -> f32 {
         match self.family {
-            Family::Xp => 24.,
+            Family::Xp => self.tall(24.).min(inner.h),
             Family::Win95 => inner.h,
-            _ => inner.h.min(34.),
+            _ => inner.h.min(self.tall(34.)),
         }
     }
 
     pub fn ask_w(&self, label: &str, key: &str) -> f32 {
         let key_w = if key.is_empty() { 0. } else { measure(key, self.small) + 8. };
-        (measure(label, self.strong) + key_w + 46.).ceil()
+        (measure(label, self.strong) + key_w + 31. + self.ask_icon()).ceil()
+    }
+
+    fn ask_icon(&self) -> f32 {
+        self.icon_size(15.)
     }
 
     fn clock_font(&self) -> Font {
@@ -150,7 +155,7 @@ impl Theme {
 
     /// Undo and redo, and what else is on the bar.
     pub fn bar_tool(&self, inner: Rect) -> f32 {
-        if self.family == Family::Mac { 24. } else { inner.h.min(32.) }
+        inner.h.min(self.square(if self.family == Family::Mac { 24. } else { 32. }))
     }
 }
 
@@ -162,7 +167,7 @@ impl Ui<'_> {
             Family::Pop | Family::Manga | Family::Contrast => {
                 self.c.rect(rect(r.x, r.y - 1., r.w, 2.5), t.text);
             }
-            Family::Shadcn => self.c.rect(rect(r.x, r.y, r.w, 1.), t.line),
+            Family::Shadcn => self.c.rect(rect(r.x, r.y, r.w, self.c.hair(1.)), t.line),
             _ => {}
         }
     }
@@ -201,17 +206,18 @@ impl Ui<'_> {
         self.c.skin(r, &s);
         let push = if t.family == Family::Win95 && task.front { 1. } else { 0. };
         let has_title = r.w >= 60.;
-        let x = if has_title { r.x + 8. } else { (r.x + (r.w - SMALL_ICON) / 2.).round() };
-        let y = (r.y + (r.h - SMALL_ICON) / 2.).round() + push;
+        let icon = t.small_icon();
+        let x = if has_title { r.x + 8. } else { (r.x + (r.w - icon) / 2.).round() };
+        let y = (r.y + (r.h - icon) / 2.).round() + push;
         if t.family == Family::Contrast {
-            self.sign(task.icon, x, y, SMALL_ICON, s.ink, BLACK);
+            self.sign(task.icon, x, y, icon, s.ink, BLACK);
         } else {
-            self.small_picture(task.icon, x, y, SMALL_ICON, Some(&s));
+            self.small_picture(task.icon, x, y, icon, Some(&s));
         }
         if task.news {
-            self.news(rect(x, y, SMALL_ICON, SMALL_ICON));
+            self.news(rect(x, y, icon, icon));
         }
-        let mut title_w = r.w - 36.;
+        let mut title_w = r.w - icon - 20.;
         if task.waiting > 0 && has_title {
             title_w -= badge_w(t, task.waiting) + 6.;
             self.badge(r.right() - 8., r.y + r.h / 2. + push, task.waiting);
@@ -220,7 +226,7 @@ impl Ui<'_> {
         }
         if has_title {
             let font = if task.front && t.family == Family::Win95 { t.strong } else { t.body };
-            let word = rect(r.x + 30., r.y + push, title_w, r.h);
+            let word = rect(r.x + icon + 14., r.y + push, title_w, r.h);
             self.c.label_cut(word, task.title, font, s.ink, 0.);
         }
         if t.family == Family::Breeze {
@@ -239,8 +245,10 @@ impl Ui<'_> {
         let t = self.t;
         let s = if is_loud { &t.fix } else { t.ask.get(state) }.clone();
         self.c.skin(r, &s);
-        line_icon(self.c, t, "sparkles", r.x + 10., (r.y + (r.h - 15.) / 2.).round(), 15., s.ink);
-        let word = rect(r.x + 31., r.y, r.w, r.h);
+        let icon = t.ask_icon();
+        let y = (r.y + (r.h - icon) / 2.).round();
+        line_icon(self.c, t, "sparkles", r.x + 10., y, icon, s.ink);
+        let word = rect(r.x + 16. + icon, r.y, r.w, r.h);
         let end = self.c.label(word, label, t.strong, s.ink, 0.);
         if !key.is_empty() {
             let ink = s.ink.mix(behind(&s.fill), 0.18);

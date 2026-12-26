@@ -7,7 +7,7 @@ use std::sync::mpsc::Receiver;
 use os_adapters::net::People;
 use os_adapters::ui::Themes;
 use os_adapters::window::{Clipboard, DesktopWindow, News, UiEvent, WindowOptions};
-use os_core::{Message, OsError};
+use os_core::{Display, Message, OsError};
 use os_engine::lua::wall_clock;
 use os_engine::runtime::Runtime;
 
@@ -22,18 +22,17 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let (_, answers) = std::sync::mpsc::channel();
     let agent = brains::connect(options, answers)?;
     let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
-    let window = new_window(options, "SalmOS".into())?;
+    let window = new_window("SalmOS".into())?;
     let _lock = start::lock_data(options)?;
     let runtime = start::start_runtime(options, &themes, agent)?;
 
     let files_changed = Arc::new(AtomicBool::new(false));
     start::watch_files(options, files_changed.clone(), window.waker());
-    let (size, all) = (start::DESKTOP_SIZE, themes.clone());
     let (clipboard, copied) = (window.clipboard(), None);
     let mut computer = Computer {
         runtime,
-        themes: all,
-        size,
+        themes: themes.clone(),
+        display: Display::default(),
         clipboard,
         copied,
         sharing,
@@ -45,15 +44,15 @@ pub fn run(options: &Options) -> Result<(), OsError> {
         println!("{}", sharing.invitation());
         sharing.on_wake(window.waker());
     }
-    window.run(themes, move |event| computer.step(event))
+    let scale = computer.runtime.scale();
+    window.run(themes, scale, move |event| computer.step(event))
 }
 
 /// A window that is as large as the screen suggests.
-pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsError> {
+pub fn new_window(title: String) -> Result<DesktopWindow, OsError> {
     let (width, height) = start::DESKTOP_SIZE;
-    let (width, height, scale) = (width as u32, height as u32, options.scale);
     let clock = || wall_clock(start::now_ms());
-    DesktopWindow::new(WindowOptions { title, width, height, scale, clock }).map_err(|error| {
+    DesktopWindow::new(WindowOptions { title, width, height, clock }).map_err(|error| {
         OsError::Screen(format!("can't open a window. Without a screen, use --headless. {error}"))
     })
 }
@@ -62,8 +61,8 @@ pub fn new_window(options: &Options, title: String) -> Result<DesktopWindow, OsE
 struct Computer {
     runtime: Runtime,
     themes: Themes,
-    /// Of the window, in logical pixels.
-    size: (i32, i32),
+    /// How large the window is, and everything in it.
+    display: Display,
     clipboard: Clipboard,
     /// What is copied in any program. `None` while the person doesn't want us to look.
     copied: Option<Receiver<String>>,
@@ -78,7 +77,7 @@ impl Computer {
     /// Makes one event happen. Returns what changed.
     fn step(&mut self, event: UiEvent) -> Result<News, OsError> {
         match event {
-            UiEvent::Resized { w, h } => self.size = (w, h),
+            UiEvent::Resized(display) => self.display = display,
             UiEvent::Message(message) => self.dispatch(message),
             UiEvent::Search(words) => self.runtime.search(&words),
             UiEvent::Tick => {
@@ -89,7 +88,7 @@ impl Computer {
             }
         }
         self.look_at_clipboard()?;
-        start::fit_to_screen(&mut self.runtime, &self.themes, self.size);
+        start::fit_to_screen(&mut self.runtime, &self.themes, self.display);
         if let Some(sharing) = &mut self.sharing {
             sharing.news().iter().for_each(|line| println!("{line}"));
             let messages = sharing.received();
@@ -97,9 +96,9 @@ impl Computer {
         }
         let people = self.sharing.as_ref().map(|it| it.people().clone()).unwrap_or_default();
         let now = Some((self.runtime.version(), people));
-        let found = self.runtime.new_found();
+        let (found, scale) = (self.runtime.new_found(), self.runtime.scale());
         if self.shown == now {
-            return Ok(News { desktop: None, found });
+            return Ok(News { desktop: None, found, scale });
         }
         self.shown = now;
         let mut desktop = self.runtime.desktop();
@@ -107,7 +106,7 @@ impl Computer {
             sharing.publish(&desktop)?;
             show_people(&mut desktop, sharing.people());
         }
-        Ok(News { desktop: Some(desktop), found })
+        Ok(News { desktop: Some(desktop), found, scale })
     }
 
     /// Follows the setting, tells the OS what the person copied, and copies what they copied with a button.

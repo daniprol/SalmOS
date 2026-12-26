@@ -431,6 +431,27 @@ fn others_only_propose_shortcuts_and_never_a_request() {
     }
 }
 
+#[test]
+fn only_the_person_changes_how_large_things_are() {
+    let message = |msg_type: &str, payload: Value| Command::Send {
+        window_id: None,
+        msg_type: msg_type.into(),
+        payload,
+    };
+    for command in [
+        message("os.setting", json!({ "key": "sizes.text", "value": 125 })),
+        message("os.scale", json!({ "step": 1 })),
+    ] {
+        let patched = Attempt { code_was_patched: true, ..attempt(&Actor::Human, &command) };
+        assert_eq!(check(&patched), Verdict::Ask);
+        assert_eq!(check(&attempt(&Actor::System, &command)), Verdict::Ask);
+        assert_eq!(check(&attempt(&Actor::Human, &command)), Verdict::Allow);
+    }
+    for actor in [agent(), Actor::Remote("ana".into()), Actor::System] {
+        assert!(!may_send(&actor, "os.scale") && !may_send(&actor, "os.setting"));
+    }
+}
+
 /// Every rule of `permissions/services.rs`, for each mode.
 #[test]
 fn tools_of_services_follow_their_own_rules_in_every_mode() {

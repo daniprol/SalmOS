@@ -3,22 +3,28 @@
 use os_core::tr;
 use os_core::ui::FeedRow;
 use os_look::Theme;
-use os_look::widgets::FEED_ICON;
 
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 
-/// From the start of an icon to the next one.
-pub const ICON_STEP: i32 = 20;
 /// Between the parts of a row.
 const GAP: i32 = 8;
 /// The title of a wide row gets this share of it, within limits.
 const TITLE_SHARE: f32 = 0.22;
-const TITLE_W: (i32, i32) = (150, 230);
+const TITLE_W: (f32, f32) = (150.0, 230.0);
 /// The least room for the notes of wide rows, so that the icons before them are in one column.
-pub const NOTE_W: i32 = 56;
+const NOTE_W: f32 = 56.0;
 /// A suggestion that would be narrower than this is left out.
 const LEAST_HINT: i32 = 56;
+
+/// From the start of an icon to the next one.
+pub fn icon_step(theme: &Theme) -> i32 {
+    px(theme.feed_icon()) + 6
+}
+
+pub fn least_note(theme: &Theme) -> i32 {
+    px(theme.text_size(NOTE_W))
+}
 
 /// The boxes in one row.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -49,7 +55,7 @@ impl FeedLine {
         let first = self.inside(Rect { y: top, h: line_h, ..self.rect }, theme);
         let second = Rect { y: top + line_h, ..first };
         let note_w = text_width(theme.small, &row.note).min(first.w / 2);
-        self.end_of(first, row, note_w);
+        self.end_of(first, row, note_w, theme);
         self.title = Rect::new(first.x, first.y, self.icons.x - gap(row) - first.x, first.h);
         self.words = second;
         self.add_hint(row, is_selected, second, second.right(), theme);
@@ -59,8 +65,9 @@ impl FeedLine {
     /// Everything in one line, with titles and notes in columns.
     pub fn wide(mut self, row: &FeedRow, is_selected: bool, note_w: i32, theme: &Theme) -> Self {
         let line = self.inside(self.rect, theme);
-        self.end_of(line, row, note_w.min(line.w / 3));
-        let title_w = px(line.w as f32 * TITLE_SHARE).clamp(TITLE_W.0, TITLE_W.1);
+        self.end_of(line, row, note_w.min(line.w / 3), theme);
+        let title_w = px(line.w as f32 * TITLE_SHARE)
+            .clamp(px(theme.text_size(TITLE_W.0)), px(theme.text_size(TITLE_W.1)));
         self.title = Rect { w: title_w, ..line };
         let x = self.title.right() + GAP * 2;
         let right = self.icons.x - GAP;
@@ -79,10 +86,11 @@ impl FeedLine {
     }
 
     /// The note, and the icons before it. The other texts make room for them.
-    fn end_of(&mut self, line: Rect, row: &FeedRow, note_w: i32) {
+    fn end_of(&mut self, line: Rect, row: &FeedRow, note_w: i32, theme: &Theme) {
         self.note = Rect::new(line.right() - note_w, line.y, note_w, line.h);
         let count = row.icons.len().min(line.w as usize) as i32;
-        let icons_w = if count > 0 { (count - 1) * ICON_STEP + px(FEED_ICON) } else { 0 };
+        let icons_w =
+            if count > 0 { (count - 1) * icon_step(theme) + px(theme.feed_icon()) } else { 0 };
         let right = if note_w > 0 { self.note.x - GAP } else { self.note.x };
         self.icons = Rect::new(right - icons_w, line.y, icons_w, line.h);
     }

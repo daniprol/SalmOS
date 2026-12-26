@@ -56,7 +56,7 @@ These messages control the desktop itself. Send them to the window they are abou
 | `os.unschedule`, `os.run_scheduled` | `{ "id": 1 }` deletes a task, or starts it now |
 | `os.setting` | `{ "key": "shortcuts.open:notes", "value": "alt+n" }` gives an action or an app this keyboard shortcut. Only for shortcuts, and never for a request to yourself. `null` gives back the usual keys |
 
-Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks, and `shortcuts` the actions with their keys. The person has to allow a new shortcut too.
+Use `os.schedule` when the person wants something from you at a certain time or again and again, and `schedule_event` only for a timer of a window. The person has to allow all four messages about tasks. `scheduled` in the state of the desktop lists the tasks, and `shortcuts` the actions with their keys. The person has to allow a new shortcut too. `scale` and `sizes` say how large things are, in percent. Only the person changes them, in Settings on the page Display.
 
 # Patches
 

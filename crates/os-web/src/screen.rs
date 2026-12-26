@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use os_adapters::ui::events::{Controller, Input};
 use os_adapters::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint, work_area};
-use os_core::{Desktop, Message, OsError, Rect};
+use os_core::{Desktop, Display, Message, OsError, Rect};
 use os_engine::lua::wall_clock;
 use os_engine::runtime::Runtime;
 
@@ -18,9 +18,6 @@ use crate::typist::Typist;
 const TICK_MS: u64 = 250;
 /// How long the recorded agent seems to think. The real one needed about a minute.
 const THINK_MS: u64 = 1800;
-/// What a desktop needs at least, in logical pixels.
-const LEAST: (i32, i32) = (960, 600);
-
 pub struct Screen {
     folder: PathBuf,
     /// Every new desktop gets a folder of its own.
@@ -33,7 +30,8 @@ pub struct Screen {
     /// The version of the desktop that is on the screen.
     shown: Option<u64>,
     sheet: Sheet,
-    size: (i32, i32),
+    /// Of the part of the page for SalmOS. The visitor can choose another scale in the settings.
+    display: Display,
     is_stale: bool,
     next_tick_ms: u64,
     /// The time of the last call of `pass`.
@@ -44,7 +42,8 @@ pub struct Screen {
 impl Screen {
     pub fn new(folder: PathBuf) -> Result<Self, OsError> {
         let themes = Themes::built_in();
-        let runtime = start(&folder.join("0"), &themes, None, LEAST)?;
+        let display = Display::default();
+        let runtime = start(&folder.join("0"), &themes, None, display.room())?;
         Ok(Screen {
             folder,
             number: 0,
@@ -54,8 +53,8 @@ impl Screen {
             typist: Typist::default(),
             desktop: Desktop::default(),
             shown: None,
-            sheet: Sheet::new(1, 1, 1),
-            size: LEAST,
+            sheet: Sheet::new(1, 1, 1.0),
+            display,
             is_stale: true,
             next_tick_ms: 0,
             passed_ms: 0,
@@ -70,7 +69,10 @@ impl Screen {
         let _ = fs::remove_dir_all(self.folder.join(self.number.to_string()));
         self.number += 1;
         let folder = self.folder.join(self.number.to_string());
-        self.runtime = start(&folder, &self.themes, scene, self.size)?;
+        // The new desktop has settings of its own.
+        let Display { pixels, suited, .. } = self.display;
+        self.show_on(Display::new(pixels, pixels, suited, None));
+        self.runtime = start(&folder, &self.themes, scene, self.display.room())?;
         let clock = std::mem::take(&mut self.controller.view.clock);
         self.controller = Controller::default();
         self.controller.view.clock = clock;
@@ -80,17 +82,33 @@ impl Screen {
         Ok(())
     }
 
-    /// The desktop has this many logical pixels now, with `scale` real ones for each.
-    pub fn resize(&mut self, (w, h): (i32, i32), scale: u32) -> Result<(), OsError> {
-        self.size = (w.max(LEAST.0), h.max(LEAST.1));
-        self.sheet = Sheet::new(self.size.0, self.size.1, scale.clamp(1, 3));
-        self.is_stale = true;
+    /// The desktop has this many real pixels now. `scale` suits the screen of the visitor.
+    pub fn resize(&mut self, pixels: (u32, u32), scale: f32) -> Result<(), OsError> {
+        let suited = (scale.clamp(1.0, 3.0) * 100.0).round() as u16;
+        self.show_on(Display::new(pixels, pixels, suited, self.runtime.scale()));
         // The first size comes before the visitor saw anything, and the welcome note goes to its middle.
         if self.shown.is_none() {
             return self.restart(None, 0);
         }
         self.look();
         Ok(())
+    }
+
+    fn show_on(&mut self, display: Display) {
+        let (w, h) = display.room();
+        self.sheet = Sheet::new(w, h, display.factor());
+        self.display = display;
+        self.is_stale = true;
+    }
+
+    /// The number of real pixels.
+    pub fn pixels(&self) -> (u32, u32) {
+        self.display.pixels
+    }
+
+    /// Real pixels as logical ones.
+    pub fn logical(&self, pixels: i32) -> i32 {
+        (pixels as f32 / self.display.factor()).floor() as i32
     }
 
     /// The visitor does something. Whoever can't wait for the typist gets the rest of the request at once.
@@ -141,8 +159,8 @@ impl Screen {
 
     /// The name of the mouse pointer in CSS.
     pub fn pointer(&self) -> &'static str {
-        let theme = self.themes.find(&self.desktop.theme);
-        let (w, h) = self.size;
+        let theme = self.themes.of(&self.desktop);
+        let (w, h) = self.display.room();
         let layout = layout_desktop(&self.desktop, &theme, &self.controller.view, w, h);
         let (x, y) = self.controller.mouse();
         match hit(&layout, x, y) {
@@ -157,9 +175,9 @@ impl Screen {
         let is_typing = matches!(input, Input::Key { .. } | Input::Text(_));
         let before = self.controller.view.clone();
         let desktop = self.controller.follow(&self.desktop, now_ms);
-        let theme = self.themes.find(&desktop.theme);
-        let layout =
-            layout_desktop(&desktop, &theme, &self.controller.view, self.size.0, self.size.1);
+        let theme = self.themes.of(&desktop);
+        let (w, h) = self.display.room();
+        let layout = layout_desktop(&desktop, &theme, &self.controller.view, w, h);
         let messages = self.controller.handle(input, &desktop, &layout, now_ms);
         self.is_stale |= is_typing || self.controller.view != before;
         for message in messages {
@@ -190,8 +208,15 @@ impl Screen {
 
     /// Takes over what changed in the OS.
     pub fn look(&mut self) {
-        let theme = self.themes.find(self.runtime.theme());
-        let area = work_area(&theme, self.size.0, self.size.1);
+        let Display { pixels, suited, .. } = self.display;
+        let display = Display::new(pixels, pixels, suited, self.runtime.scale());
+        if display != self.display {
+            self.show_on(display);
+        }
+        self.runtime.set_display(display);
+        let theme = self.themes.in_sizes(self.runtime.theme(), self.runtime.sizes());
+        let (w, h) = display.room();
+        let area = work_area(&theme, w, h);
         self.runtime.set_area(Rect { x: area.x, y: area.y, w: area.w, h: area.h });
         if self.shown != Some(self.runtime.version()) {
             self.shown = Some(self.runtime.version());

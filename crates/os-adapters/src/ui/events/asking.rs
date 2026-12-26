@@ -18,7 +18,7 @@ use crate::ui::mode::{BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, MODE};
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The page of Settings that explains how to connect an agent.
-const AGENT_PAGE: usize = 1;
+const AGENT_PAGE: usize = 2;
 
 impl Controller {
     /// The shortcut for the agent, and the Ask button.

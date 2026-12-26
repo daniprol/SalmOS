@@ -22,7 +22,8 @@
 //! 19. [`language`]: the words in the language of the person.
 //! 20. [`chat`]: chat with other people over IRC.
 //! 21. [`mail`]: letters, accounts, and what can be done with them.
-//! 21. [`ports`]: the traits that connect the engine to the outside world.
+//! 22. [`display`]: how large everything is on the screen.
+//! 23. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -30,6 +31,7 @@ pub mod app;
 pub mod build;
 pub mod chat;
 pub mod diff;
+pub mod display;
 pub mod error;
 pub mod event;
 pub mod found;
@@ -61,6 +63,7 @@ pub use chat::{
     SayKind,
 };
 pub use diff::{DiffKind, DiffLine};
+pub use display::{Display, Sizes};
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
 pub use found::Found;

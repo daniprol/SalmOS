@@ -115,8 +115,12 @@ fn an_old_file_with_unknown_keys_still_works() {
 #[test]
 fn the_docs_have_the_usual_keys() {
     let docs = include_str!("../../../../docs/get-started/keys.md");
+    let in_docs = |keys: &str| {
+        let keys = keys.replace(',', "comma").replace('=', "equal").replace('-', "minus");
+        format!("++{keys}++")
+    };
     for action in ACTIONS {
-        let keys = action.keys.split(' ').map(|keys| format!("++{}++", keys.replace(',', "comma")));
+        let keys = action.keys.split(' ').map(in_docs);
         let row = format!("| {} | {} |", action.name, keys.collect::<Vec<_>>().join(", "));
         assert!(docs.contains(&row), "docs/get-started/keys.md has no {row}");
     }

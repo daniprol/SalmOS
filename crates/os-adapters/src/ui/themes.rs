@@ -3,8 +3,9 @@
 use std::path::Path;
 use std::sync::{Arc, PoisonError, RwLock};
 
+use os_core::{Desktop, Sizes};
 use os_look::Theme;
-use os_look::theme::{all, from_json, hard_to_read};
+use os_look::theme::{self, all, from_json, hard_to_read};
 
 /// Every copy is the same collection, so what is added in one place is there for all.
 #[derive(Clone)]
@@ -14,6 +15,8 @@ struct Known {
     all: Vec<Arc<Theme>>,
     /// One that the person looks at before they add it. Only a preview can show it.
     seen: Option<Arc<Theme>>,
+    /// The last one that the desktop had in other sizes, and the one it was made from.
+    sized: Option<(Arc<Theme>, Sizes, Arc<Theme>)>,
 }
 
 impl Default for Themes {
@@ -25,7 +28,7 @@ impl Default for Themes {
 impl Themes {
     pub fn built_in() -> Self {
         let all = all().into_iter().map(Arc::new).collect();
-        Themes(Arc::new(RwLock::new(Known { all, seen: None })))
+        Themes(Arc::new(RwLock::new(Known { all, seen: None, sized: None })))
     }
 
     /// Adds every `*.json` file of a folder, one theme per file. A theme with the id of an
@@ -80,10 +83,44 @@ impl Themes {
         all.iter().find(|theme| theme.id == id).unwrap_or(&all[0]).clone()
     }
 
+    /// The theme of a desktop in the sizes that its person chose.
+    pub fn of(&self, desktop: &Desktop) -> Arc<Theme> {
+        self.in_sizes(&desktop.theme, desktop.sizes)
+    }
+
+    pub fn in_sizes(&self, id: &str, sizes: Sizes) -> Arc<Theme> {
+        let theme = self.find(id);
+        if sizes.is_usual() {
+            return theme;
+        }
+        let known = self.0.read().unwrap_or_else(PoisonError::into_inner).sized.clone();
+        let is_same = |(from, by, _): &(Arc<Theme>, Sizes, Arc<Theme>)| {
+            Arc::ptr_eq(from, &theme) && *by == sizes
+        };
+        if let Some((.., sized)) = known.filter(is_same) {
+            return sized;
+        }
+        let sized = Arc::new(theme.sized(factors(sizes)));
+        self.change(|known| known.sized = Some((theme, sizes, sized.clone())));
+        sized
+    }
+
     /// Also the one that the person is looking at.
     pub fn get(&self, id: &str) -> Option<Arc<Theme>> {
         let known = self.0.read().unwrap_or_else(PoisonError::into_inner);
         known.all.iter().chain(&known.seen).find(|theme| theme.id == id).cloned()
+    }
+}
+
+fn factors(sizes: Sizes) -> theme::Sizes {
+    theme::Sizes {
+        text: Sizes::factor(sizes.text),
+        code: Sizes::factor(sizes.code),
+        icons: Sizes::factor(sizes.icons),
+        desktop_icons: Sizes::factor(sizes.desktop_icons),
+        controls: Sizes::factor(sizes.controls),
+        spacing: Sizes::factor(sizes.spacing),
+        taskbar: Sizes::factor(sizes.taskbar),
     }
 }
 
@@ -102,6 +139,19 @@ mod tests {
         assert_eq!(themes.find("winxp").name, "Windows XP");
         assert_eq!(themes.find("no such theme"), themes.all()[0]);
         assert_eq!(themes.get("no such theme"), None);
+    }
+
+    #[test]
+    fn a_theme_in_other_sizes_is_made_only_once() {
+        let themes = Themes::built_in();
+        let usual = Desktop { theme: "winxp".into(), ..Desktop::default() };
+        assert!(Arc::ptr_eq(&themes.of(&usual), &themes.find("winxp")));
+        let large = Desktop { sizes: Sizes { text: 150, ..Sizes::default() }, ..usual };
+        let sized = themes.of(&large);
+        assert_eq!(sized.body.size, themes.find("winxp").body.size * 1.5);
+        assert!(Arc::ptr_eq(&sized, &themes.of(&large)));
+        themes.add(Theme { name: "Mine".into(), ..(*themes.find("winxp")).clone() });
+        assert_eq!(themes.of(&large).name, "Mine");
     }
 
     #[test]

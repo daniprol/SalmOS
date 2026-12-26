@@ -5,7 +5,7 @@ Look
   windows                            the open windows, back to front
   state <window>                     the model of an app
   events                             the latest events
-  screenshot <file.png> [scale]      a picture of the screen
+  screenshot <file.png> [scale]      a picture of the screen, with this many pixels for each of its own
 Use. <window> is an id from `tree`, `os_bar` for the taskbar or `desktop` for the icons
   open <app>                         open an app
   click <window> <widget>            press a button, link or icon, or choose an item that a right

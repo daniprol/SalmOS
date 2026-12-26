@@ -24,7 +24,8 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
 use os_adapters::ui::HeadlessRenderer;
-use os_core::{Actor, OsError};
+use os_core::display::suited_scale;
+use os_core::{Actor, Display, OsError};
 use os_engine::effects::Workspace;
 use os_engine::runtime::Runtime;
 
@@ -44,7 +45,8 @@ const QUIET: Duration = Duration::from_secs(1);
 /// How long to look at one that always shows something new, such as `top`, and how long to wait for the
 /// first words of one that is starting. PowerShell can need more than a second.
 const PATIENCE: Duration = Duration::from_secs(5);
-const DEFAULT_SCREENSHOT_SCALE: u32 = 2;
+/// How many pixels a picture has for each pixel of a screen that nobody gave a size.
+const SHARP: f32 = 2.0;
 
 pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     let has_stdio_brain = options.brain == BrainChoice::Stdio;
@@ -117,7 +119,9 @@ struct Headless {
     guest_files: Option<Workspace>,
     /// Whether stdout is only for JSON, because the stdio brain asks its questions there.
     json_lines: bool,
-    screenshot_scale: u32,
+    screenshot_scale: f32,
+    /// The size of the screen in pixels.
+    size: (u32, u32),
     film: Option<Film>,
     /// Whether a command failed.
     failed: bool,
@@ -128,22 +132,24 @@ impl Headless {
         let themes = start::load_themes(options)?;
         let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
         let mut runtime = start::start_runtime(options, &themes, agent)?;
-        let (width, height) = start::DESKTOP_SIZE;
-        start::fit_to_screen(&mut runtime, &themes, (width, height));
+        let size = options.size.unwrap_or(start::DESKTOP_SIZE);
+        let display = display(size, &runtime);
+        start::fit_to_screen(&mut runtime, &themes, display);
         let json_lines = options.brain == BrainChoice::Stdio;
         // Whoever answers as the model also types the commands, so they are not the person.
         let is_guest = json_lines && !options.allow_permit;
         let guest_files = is_guest.then(|| Workspace::open(&options.workspace)).transpose()?;
-        let scale = options.scale.unwrap_or(DEFAULT_SCREENSHOT_SCALE);
+        let scale = if options.size.is_some() { 1.0 } else { SHARP };
         let film = options.film.clone().map(|folder| Film::new(folder, scale)).transpose()?;
         Ok(Headless {
             runtime,
-            renderer: HeadlessRenderer::new(themes, width, height),
+            renderer: HeadlessRenderer::new(themes, display),
             sharing,
             actor: if is_guest { Actor::Remote("stdio".into()) } else { Actor::Human },
             guest_files,
             json_lines,
             screenshot_scale: scale,
+            size,
             film,
             failed: false,
         })
@@ -190,7 +196,9 @@ impl Headless {
                 last_news.1.elapsed() >= quiet && !self.runtime.has_starting_terminal(PATIENCE);
             is_idle |= is_quiet && self.runtime.runs_only_terminals();
             is_idle |= started.elapsed() >= PATIENCE && self.runtime.runs_only_endless();
-            start::fit_to_screen(&mut self.runtime, &self.renderer.themes, start::DESKTOP_SIZE);
+            let display = display(self.size, &self.runtime);
+            start::fit_to_screen(&mut self.runtime, &self.renderer.themes, display);
+            self.renderer.show_on(display);
             if let Some(film) = &mut self.film {
                 film.look(&mut self.runtime, &mut self.renderer)?;
             }
@@ -237,6 +245,11 @@ impl Headless {
     fn exit_code(&self) -> ExitCode {
         if self.failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
     }
+}
+
+/// A screen on which the person can choose another scale, as on a real one.
+fn display(size: (u32, u32), runtime: &Runtime) -> Display {
+    Display::new(size, size, suited_scale(size, None), runtime.scale())
 }
 
 fn output_error(error: std::io::Error) -> OsError {

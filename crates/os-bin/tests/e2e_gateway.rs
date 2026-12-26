@@ -112,7 +112,7 @@ fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
         &folder,
         &[
             "open settings",
-            "pick settings tab 1",
+            "pick settings tab 2",
             "assert The agent can change your apps",
             "pick settings provider 4",
             &key,

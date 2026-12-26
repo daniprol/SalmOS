@@ -3,7 +3,7 @@
 use super::*;
 use crate::ui::ascii::ascii;
 use crate::ui::font::text_width;
-use crate::ui::layout::feed::{FeedPart, FeedPlace, FeedSpot, ICON_STEP};
+use crate::ui::layout::feed::{FeedPart, FeedPlace, FeedSpot};
 use crate::ui::outline::{outline, with_visible_rows};
 
 const NARROW: i32 = 380;
@@ -53,7 +53,7 @@ fn rows_have_room_for_their_parts_in_every_theme() {
                 let note_w = text_width(theme.small, note.unwrap_or_default());
                 assert!(line.note.w >= note_w, "{what}: the note is never cut");
                 assert!(
-                    line.icons.w >= (icons.map_or(0, Vec::len) as i32 - 1) * ICON_STEP,
+                    line.icons.w >= (icons.map_or(0, Vec::len) as i32 - 1) * part.icon_step,
                     "{what}"
                 );
                 assert!(line.title.right() <= line.icons.x && line.icons.right() <= line.note.x);

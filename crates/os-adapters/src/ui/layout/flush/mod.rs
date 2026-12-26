@@ -99,7 +99,7 @@ impl<'a> Placer<'a, '_> {
         self.add(node, rect, inside, Parts::Strip(Strip::Tools));
         let left = edge_of(children.first(), true, self.theme);
         let room = Rect::new(rect.x + left, rect.y, rect.w - left * 2, rect.h - 1);
-        let gap = gap.map_or(TOOL_GAP, i32::from);
+        let gap = gap.map_or(TOOL_GAP, |gap| gap_or_default(Some(gap), self.theme));
         let inside = Inside { surface: Surface::Tools, ..inside };
         // Buttons are close together. Words and fields keep away from them.
         let mut sizes = row_sizes(children, room.w, gap, self.theme);
@@ -145,7 +145,7 @@ impl<'a> Placer<'a, '_> {
                 }
             }
             UiNode::SplitPane { ratio, left, right } => {
-                let (left_w, right_w, is_side) = sides(w, *ratio, left);
+                let (left_w, right_w, is_side) = sides(w, *ratio, left, theme);
                 let left_rect = Rect::new(x, y, left_w, h);
                 let line = Rect::new(x + left_w - 1, y, 1, h);
                 let parts = if is_side { Parts::Side(left_rect) } else { Parts::Divider(line) };

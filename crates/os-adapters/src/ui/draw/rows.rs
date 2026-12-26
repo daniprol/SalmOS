@@ -5,7 +5,6 @@ use os_look::canvas::rect;
 use os_look::icons;
 use os_look::skin::Rgba;
 use os_look::theme::Family;
-use os_look::widgets::SMALL_ICON;
 
 use super::Painter;
 use crate::ui::events::find::{keyboard_row, selected_rows};
@@ -139,14 +138,15 @@ impl Painter<'_> {
     }
 
     fn row_picture(&mut self, row: Rect, icon: IconName, ink: Rgba, is_selected: bool) {
+        let size = self.ui.t.small_icon();
         let x = (row.x + CELL_MARGIN) as f32;
-        let y = (row.y as f32 + (row.h as f32 - SMALL_ICON) / 2.0).round();
+        let y = (row.y as f32 + (row.h as f32 - size) / 2.0).round();
         let name = picture(icon);
         if icons::is_picture(name) {
             let on = (is_selected && self.ui.front).then_some(&self.ui.t.select);
-            self.ui.small_picture(name, x, y, SMALL_ICON, on);
+            self.ui.small_picture(name, x, y, size, on);
         } else {
-            self.ui.icon(name, rect(x, y, SMALL_ICON, SMALL_ICON), ink);
+            self.ui.icon(name, rect(x, y, size, size), ink);
         }
     }
 }

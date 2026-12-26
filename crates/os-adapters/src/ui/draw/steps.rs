@@ -9,7 +9,6 @@ use crate::ui::layout::rows::CELL_MARGIN;
 use crate::ui::layout::{Placed, RowsPart, Surface};
 use crate::ui::rect::{Rect, centered, px};
 
-const SIGN: i32 = 16;
 /// From a line to those below it.
 const INDENT: i32 = 20;
 /// Deeper ones would have no room for their words.
@@ -25,6 +24,7 @@ impl Painter<'_> {
     ) {
         self.rows_ground(placed, part, items.len());
         let theme = self.ui.t;
+        let size = px(theme.small_icon());
         let at_side = placed.surface == Surface::Side;
         self.ui.c.clip(part.view.into(), [0.0; 4]);
         for (index, row) in &part.rows {
@@ -43,7 +43,7 @@ impl Painter<'_> {
                 _ => ink,
             };
             let x = row.x + CELL_MARGIN + i32::from(item.depth.min(DEEPEST)) * INDENT;
-            let sign = Rect::new(x, row.y + centered(row.h, SIGN), SIGN, SIGN);
+            let sign = Rect::new(x, row.y + centered(row.h, size), size, size);
             self.ui.stage(sign.into(), sign_of(item.stage, self.view.beat), sign_ink);
 
             let detail_w = px(measure(&item.detail, theme.small).ceil());

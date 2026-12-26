@@ -1,6 +1,6 @@
 //! Tests of layout, hit testing, drawing and the headless renderer together.
 
-use os_core::{Desktop, Renderer, UiNode};
+use os_core::{Desktop, Display, Renderer, UiNode};
 use os_look::Theme;
 use os_look::widgets::Act;
 use serde_json::{Value, json};
@@ -21,6 +21,7 @@ mod nasty;
 mod photo;
 mod previews;
 mod scale;
+mod sizes;
 mod space;
 mod terminal;
 
@@ -44,6 +45,11 @@ fn desktop_with(windows: Vec<UiNode>) -> Desktop {
     Desktop { windows, focused, ..Desktop::default() }
 }
 
+/// A screen of this many logical pixels.
+fn screen(w: u32, h: u32) -> Display {
+    Display::new((w, h), (w, h), 100, None)
+}
+
 pub fn theme(id: &str) -> Theme {
     (*Themes::built_in().find(id)).clone()
 }
@@ -56,7 +62,7 @@ struct Picture {
 
 impl Picture {
     fn new(desktop: &Desktop, theme: &str, view: &ViewState, size: (i32, i32), scale: u32) -> Self {
-        let mut sheet = Sheet::new(size.0, size.1, scale);
+        let mut sheet = Sheet::new(size.0, size.1, scale as f32);
         let desktop = Desktop { theme: theme.into(), ..desktop.clone() };
         paint(&desktop, &Themes::built_in(), view, &mut sheet);
         Picture { sheet, scale: scale as i32 }
@@ -356,7 +362,7 @@ fn content_that_is_too_tall_makes_the_window_scroll() {
 
 #[test]
 fn a_small_window_as_text() {
-    let mut renderer = HeadlessRenderer::new(Themes::built_in(), 280, 250);
+    let mut renderer = HeadlessRenderer::new(Themes::built_in(), screen(280, 250));
     let mut desktop = desktop_with(vec![notes()]);
     desktop.theme = "win95".into();
     renderer.render(&desktop).unwrap();
@@ -380,7 +386,7 @@ fn a_small_window_as_text() {
 
 #[test]
 fn the_outline_has_ids_texts_and_state() {
-    let mut renderer = HeadlessRenderer::new(Themes::built_in(), W, H);
+    let mut renderer = HeadlessRenderer::new(Themes::built_in(), screen(W as u32, H as u32));
     let mut desktop = desktop_with(vec![notes()]);
     desktop.theme = "win95".into();
     desktop.questions = vec![question("a.txt\nb.txt")];

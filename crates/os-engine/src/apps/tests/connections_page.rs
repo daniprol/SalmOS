@@ -11,7 +11,7 @@ fn desk_with_page() -> (Desk, Heard) {
     let mut desk = desk(&[]);
     let heard = connect_with(&mut desk.os, &[]);
     desk.os.agents = Some(Agents { providers: Vec::new(), connect: Box::new(|_| None) });
-    let message = json!({ "msg_type": "tab", "payload": { "index": 2 } });
+    let message = json!({ "msg_type": "tab", "payload": { "index": 3 } });
     desk.os("os.open", json!({ "app": "settings", "message": message }));
     (desk, heard)
 }

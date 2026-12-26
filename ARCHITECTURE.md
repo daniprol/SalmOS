@@ -135,6 +135,11 @@ person, agent, remote viewer, timer
   (`question.rs`). What a person copied is in `Runtime.copied_files`, only in memory.
 - **Icons are settings.** `desktop/icons.rs` keeps their order in `Settings.icons`, by the id of the message that a click
   sends. They are not in the history.
+- **Layout is in logical pixels, drawing in real ones.** `os_core::Display` says how many pixels the screen has, and the
+  scale in percent. Only `os_look::Canvas` multiplies by it, and it rounds edges to real pixels, so any scale is sharp.
+  Whoever draws makes the `Display` and tells the OS with `Runtime::set_display`; the wish is in `Settings.scale`.
+- **Sizes are a theme.** `Theme::sized` (`os-look/src/theme/sized.rs`) makes a theme with larger letters, icons or
+  buttons from `Settings.sizes`. Layout and painters ask it, such as `theme.tall(32.)`, and have no lengths of their own.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network. The same goes for what a person types in the
   agent box and what it finds: `Runtime::search` is called directly, and no event says so.

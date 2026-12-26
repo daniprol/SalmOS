@@ -21,7 +21,7 @@ Only [an installed SalmOS](../get-started/install.md#update-it) knows how to do 
 | Flag | Default | |
 | :-- | :-- | :-- |
 | `--theme <ID>` | the last one | The id of a [theme](../themes/gallery.md). With `--connect` it changes only your view |
-| `--scale <N>` | suits the screen | How many real pixels wide each pixel is, from 1 to 8 |
+| `--scale <N>` | the last one | How large everything is, from 1 to 8, such as `1.5`. The same as the [scale in the settings](../get-started/display.md), where it stays. With `--connect` it changes only your view |
 | `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The files and folders of the next four flags, and the file with your keys, can't be inside it |
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | Your Lua apps |
@@ -81,6 +81,7 @@ so its defaults are in your home:
 | Flag | |
 | :-- | :-- |
 | `--headless` | Read [commands](headless.md) from stdin and print the desktop as text |
+| `--size <WxH>` | The size of the screen in pixels, such as `3840x2160`. The default is `1280x720` |
 | `--film <FOLDER>` | Save a picture each time the screen changes. Its name is the time in milliseconds |
 | `--run <COMMAND>` | Run this command. Can be repeated. The program ends after the last one |
 | `--allow-permit` | With `--brain stdio`: the commands count as yours, so they can also [answer questions](../agents/programs.md#who-the-program-is) |

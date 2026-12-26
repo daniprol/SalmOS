@@ -233,7 +233,7 @@ impl Headless {
             scale => scale
                 .parse()
                 .ok()
-                .filter(|scale| (1..=8).contains(scale))
+                .filter(|scale| (1.0..=8.0).contains(scale))
                 .ok_or("the scale is a number from 1 to 8")?,
         };
         let file = match &self.guest_files {

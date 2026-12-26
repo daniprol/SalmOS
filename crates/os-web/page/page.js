@@ -14,7 +14,7 @@ const LEAST = { w: 960, h: 600 };
 
 let events = [];
 let moved = null; // Only the last place of the mouse counts.
-let zoom = 1;
+let zoom = 1, ratio = 1;
 let isOver = false; // The program has stopped.
 
 function tell(event, more) {
@@ -70,9 +70,9 @@ async function paste() {
 }
 
 function show(news, pixels) {
-  if (canvas.width !== news.w || canvas.height !== news.h) {
-    [canvas.width, canvas.height] = [news.w, news.h];
-  }
+  // The picture can be a bit larger than the screen, and then the edge is cut off.
+  const [w, h] = news.pixels;
+  if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   paper.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), news.w, news.h), 0, 0);
   if (!status.hidden) {
     status.hidden = true;
@@ -103,11 +103,14 @@ function showExamples(scenes) {
 function fit() {
   const room = { w: main.clientWidth, h: main.clientHeight };
   zoom = Math.min(1, room.w / LEAST.w, room.h / LEAST.h);
-  const w = Math.max(LEAST.w, Math.floor(room.w / zoom)), h = Math.max(LEAST.h, Math.floor(room.h / zoom));
-  canvas.style.width = `${w}px`;
-  canvas.style.height = `${h}px`;
+  // More than two would only make it slow.
+  ratio = Math.min(2, Math.max(1, devicePixelRatio * zoom));
+  const pixels = (room, least) => Math.round(Math.max(least, room / zoom) * ratio);
+  const w = pixels(room.w, LEAST.w), h = pixels(room.h, LEAST.h);
+  canvas.style.width = `${w / ratio}px`;
+  canvas.style.height = `${h / ratio}px`;
   canvas.style.transform = `scale(${zoom})`;
-  tell("size", { w, h, scale: Math.min(2, Math.max(1, Math.round(devicePixelRatio * zoom))) });
+  tell("size", { w, h, scale: ratio });
 }
 new ResizeObserver(fit).observe(main);
 
@@ -120,10 +123,10 @@ document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement) tell("full_screen", { on: false });
 });
 
-// The mouse, and a finger that works like one.
+// The mouse, and a finger that works like one. Everything is in pixels of the picture.
 const place = (event) => {
-  const edge = canvas.getBoundingClientRect();
-  return { x: Math.floor((event.clientX - edge.left) / zoom), y: Math.floor((event.clientY - edge.top) / zoom) };
+  const edge = canvas.getBoundingClientRect(), by = ratio / zoom;
+  return { x: Math.floor((event.clientX - edge.left) * by), y: Math.floor((event.clientY - edge.top) * by) };
 };
 canvas.addEventListener("pointermove", (event) => { moved = place(event); });
 canvas.addEventListener("pointerleave", () => tell("leave"));
@@ -144,7 +147,7 @@ canvas.addEventListener("pointercancel", (event) => tell("up", place(event)));
 for (const it of [canvas, keyboard]) it.addEventListener("contextmenu", (event) => event.preventDefault());
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
-  const dy = Math.trunc(event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY);
+  const dy = Math.trunc((event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY) * ratio);
   if (dy) tell("wheel", { dy });
 }, { passive: false });
 

@@ -26,7 +26,7 @@ pub fn tab_boxes(t: &Theme, r: Rect, labels: &[String]) -> (Vec<Rect>, Rect) {
         }
         Tabs::Segmented if edge == 0. => (r.x, r.y, t.control_h),
         Tabs::Segmented => (r.x + edge, r.y + edge, t.control_h + 2. - edge * 2.),
-        Tabs::Underline => (r.x, r.y, 44.),
+        Tabs::Underline => (r.x, r.y, t.tall(44.)),
     };
     let mut boxes = Vec::new();
     for w in widths {
@@ -83,7 +83,8 @@ impl Ui<'_> {
                 }
             }
             Tabs::Underline => {
-                self.c.rect(rect(r.x, first.bottom() - 1., r.w, 1.), self.t.line);
+                let line = self.c.hair(1.);
+                self.c.rect(rect(r.x, first.bottom() - line, r.w, line), self.t.line);
                 for (i, (b, label)) in boxes.iter().zip(labels).enumerate() {
                     let ink = self.t.tab.get(state(i == on)).ink;
                     let label = self.t.caps(label);
@@ -152,7 +153,7 @@ impl Ui<'_> {
             if i == on {
                 self.c.skin(b, &s.corners([left, right, right, left]).line(1., hex(0x2f7fe6)));
             } else if i > 0 && i != on + 1 {
-                self.c.rect(rect(b.x, b.y + 1., 1., b.h - 2.), hex(0xc9c9c9));
+                self.c.rect(rect(b.x, b.y + 1., self.c.hair(1.), b.h - 2.), hex(0xc9c9c9));
             }
         } else {
             self.c.skin(b, &s);

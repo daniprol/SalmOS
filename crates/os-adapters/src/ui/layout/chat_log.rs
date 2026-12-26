@@ -25,8 +25,8 @@ const BETWEEN: i32 = 3;
 /// Above and below everything.
 const EDGE: i32 = 8;
 /// Longer names are cut, so that the words have room.
-const MOST_FOR_NAMES: i32 = 128;
-const LEAST_FOR_NAMES: i32 = 48;
+const MOST_FOR_NAMES: f32 = 128.0;
+const LEAST_FOR_NAMES: f32 = 48.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatPart {
@@ -155,8 +155,9 @@ fn write(lines: &[ChatLine], rect: Rect, bar: Rect, theme: &Theme) -> ChatPart {
     let time_w = lines.iter().map(|line| text_width(theme.small, &line.time)).max().unwrap_or(0);
     let names_x = time_x + time_w + if time_w > 0 { GAP } else { 0 };
     let widest = lines.iter().map(|line| text_width(theme.strong, &line.who)).max().unwrap_or(0);
-    let most = MOST_FOR_NAMES.min(rect.w / 4);
-    let names_w = if widest > 0 { widest.clamp(LEAST_FOR_NAMES.min(most), most) + GAP } else { 0 };
+    let most = px(theme.text_size(MOST_FOR_NAMES)).min(rect.w / 4);
+    let least = px(theme.text_size(LEAST_FOR_NAMES)).min(most);
+    let names_w = if widest > 0 { widest.clamp(least, most) + GAP } else { 0 };
     let words_x = names_x + names_w;
     let words_w = (bar.x - 4 - words_x).max(px(text_length(font, "mmmm")));
 

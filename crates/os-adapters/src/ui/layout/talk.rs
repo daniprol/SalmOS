@@ -6,7 +6,9 @@ use os_look::text::shorten;
 use os_look::widgets::Stage;
 
 use super::Surface;
-use super::agent_box::{GAP, INDENT, Row, Rows, TOOL_W, TalkPart, line_from_edge_to_edge};
+use super::agent_box::{
+    GAP, Row, Rows, TalkPart, indent, line_from_edge_to_edge, sign_at, tool_side,
+};
 use super::scroll::ScrollArea;
 use super::size::{line_height, natural_size, text_lines};
 use crate::ui::agent_box::{ANSWER, Answer, BoxContent, CLOSE_ANSWER};
@@ -31,7 +33,8 @@ pub(super) fn answer_rows(
     view: &ViewState,
 ) {
     let line_h = line_height(theme, TextStyle::Normal);
-    let text_w = inner - INDENT - TOOL_W - 12;
+    let (indent, tool_w) = (indent(theme), tool_side(theme));
+    let text_w = inner - indent - tool_w - 12;
     let node = UiNode::text(answer.text.clone(), TextStyle::Normal);
     let lines = text_lines(theme, &answer.text, TextStyle::Normal, text_w).len();
     let content_h = lines as i32 * line_h;
@@ -40,30 +43,30 @@ pub(super) fn answer_rows(
     if let Some(about) = &answer.about {
         let about = shorten(about, theme.body, text_w as f32);
         top = line_height(theme, TextStyle::Dim) + 2;
-        rows.put(UiNode::text(about, TextStyle::Dim), Rect::new(INDENT, 0, text_w, top));
+        rows.put(UiNode::text(about, TextStyle::Dim), Rect::new(indent, 0, text_w, top));
     }
-    let shown = Rect::new(INDENT, top, text_w + 6, shown_h);
+    let shown = Rect::new(indent, top, text_w + 6, shown_h);
     let mut offset = 0;
     if content_h > shown_h {
         let bar_w = px(theme.scroll_w);
-        let bar = Rect::new(inner - bar_w, TOOL_W + 2, bar_w, top + shown_h - TOOL_W - 2);
+        let bar = Rect::new(inner - bar_w, tool_w + 2, bar_w, top + shown_h - tool_w - 2);
         let wanted = view.scroll_offset(DESKTOP, ANSWER);
         let scroll = ScrollArea::new(shown, bar, content_h, shown_h, wanted, theme);
         offset = scroll.offset;
         rows.part.scroll = Some(scroll);
     }
-    rows.spark(0, line_h, answer.failed);
-    let rect = Rect::new(INDENT, top - offset, text_w, content_h);
+    rows.spark(0, line_h, answer.failed, theme);
+    let rect = Rect::new(indent, top - offset, text_w, content_h);
     rows.widgets.push(Row { node, rect, clip: Some(shown), surface: Surface::Face });
     if !answer.is_growing {
         let close =
             UiNode::icon_button(CLOSE_ANSWER, IconName::Close, tr("Close the answer"), true);
-        let close_y = centered(line_h, TOOL_W);
-        rows.put(close, Rect::new(inner - TOOL_W + 4, close_y, TOOL_W, TOOL_W));
+        let close_y = centered(line_h, tool_w);
+        rows.put(close, Rect::new(inner - tool_w + 4, close_y, tool_w, tool_w));
     }
 
     rows.y = top + shown_h + GAP;
-    buttons(rows, &answer.buttons(lines), INDENT, inner, theme);
+    buttons(rows, &answer.buttons(lines), indent, inner, theme);
 }
 
 /// The conversation, with the newest words at the bottom. It takes `most` pixels, and the rest
@@ -115,7 +118,7 @@ pub(super) fn talk_rows(
 /// What can be done with an answer, and the line below it.
 fn buttons(rows: &mut Rows, buttons: &[UiNode], left: i32, inner: i32, theme: &Theme) {
     let mut x = left;
-    let h = px(theme.control_h.min(28.0));
+    let h = px(theme.control_h.min(theme.tall(28.0)));
     for button in buttons {
         let button_w = natural_size(button, inner, theme).w;
         rows.put(button.clone(), Rect::new(x, rows.y, button_w, h));
@@ -158,22 +161,26 @@ impl<'t> Talk<'t> {
             Said::ByPerson(words) => self.bubble(words, line_h),
             Said::Did(step) => {
                 self.part.signs.push((self.sign(line_h), Stage::Done));
-                let w = self.w - INDENT;
+                let w = self.w - indent(self.theme);
                 let step = shorten(step, self.theme.body, w as f32).into_owned();
                 let text = UiNode::text(step, TextStyle::Dim);
-                self.texts.push((text, Rect::new(INDENT, self.y, w, line_h), Surface::Face));
+                self.texts.push((
+                    text,
+                    Rect::new(indent(self.theme), self.y, w, line_h),
+                    Surface::Face,
+                ));
                 self.y += line_h;
             }
             Said::ByAgent(words) => self.words(words, 0, line_h),
             Said::Problem(problem) => {
                 self.part.signs.push((self.sign(line_h), Stage::Failed));
-                self.words(problem, INDENT, line_h);
+                self.words(problem, indent(self.theme), line_h);
             }
         }
     }
 
     fn sign(&self, line_h: i32) -> Rect {
-        Rect::new(0, self.y + centered(line_h, 16), 16, 16)
+        sign_at(0, self.y, line_h, self.theme)
     }
 
     fn words(&mut self, words: &str, x: i32, line_h: i32) {

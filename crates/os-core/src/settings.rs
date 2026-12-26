@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::display::Sizes;
 use crate::error::OsError;
 use crate::language::Language;
 use crate::shortcut::ChangedKeys;
@@ -21,6 +22,10 @@ use crate::usage::{Period, UsageReport};
 pub struct Settings {
     /// The language of SalmOS. `None` for the one of the computer.
     pub language: Option<Language>,
+    /// How large the whole desktop is, in percent. `None` for what suits the screen.
+    pub scale: Option<u16>,
+    /// The sizes of texts, icons and more, in percent.
+    pub sizes: Sizes,
     /// Whether the agent may look at what the person does, and offer something.
     pub suggestions: bool,
     /// Whether the agent may see what the person copies, in any program. Passwords are copied too, so
@@ -161,6 +166,8 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             language: None,
+            scale: None,
+            sizes: Sizes::default(),
             suggestions: true,
             clipboard: false,
             mail_hints: false,

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, ChatConnect, EventStore, FitCheck, Gauge, LinkReader, Mail,
-    OsError, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
+    AgentSettings, App, Brain, Browser, ChatConnect, Display, EventStore, FitCheck, Gauge,
+    LinkReader, Mail, OsError, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -111,6 +111,7 @@ impl Runtime {
             agents: config.agents,
             theme: String::new(),
             settings: Settings::default(),
+            display: Display::default(),
             computer_language: spoken(),
             copied: None,
             copied_files: Default::default(),

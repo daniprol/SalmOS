@@ -192,7 +192,12 @@ impl<'a, 'v> Placer<'a, 'v> {
             UiNode::Slider { id, value, min, max, step } => {
                 let range = SliderRange { min: *min, max: *max, step: *step };
                 let sliding = view.sliding.as_ref().filter(|(key, _)| key.is(window, id));
-                Parts::Slider(SliderPart::new(rect, sliding.map_or(*value, |it| it.1), range))
+                Parts::Slider(SliderPart::new(
+                    rect,
+                    sliding.map_or(*value, |it| it.1),
+                    range,
+                    self.theme,
+                ))
             }
             _ => Parts::None,
         }

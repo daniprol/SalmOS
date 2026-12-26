@@ -61,7 +61,7 @@ pub struct DiffCell {
 
 impl DiffPart {
     pub fn new(lines: &[DiffLine], width: i32, theme: &Theme) -> Self {
-        let font = theme.mono.size(theme.mono.size.min(12.5));
+        let font = theme.mono.size(theme.mono.size.min(12.5 * theme.sizes.code));
         let letter_w = text_length(font, "0").max(1.0);
         let is_change = |kind| lines.iter().any(|line| line.kind == kind);
         // A new file has nothing to compare it with.

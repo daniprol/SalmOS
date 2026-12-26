@@ -17,6 +17,7 @@ mod queue;
 pub(crate) mod schedule;
 mod settings;
 pub(crate) mod shortcuts;
+pub(crate) mod sizes;
 mod start;
 #[cfg(test)]
 pub(crate) mod test_app;
@@ -28,7 +29,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, CopiedFiles, EventRecord, EventStore, FitCheck, Gauge, Language,
+    Actor, App, Browser, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge, Language,
     LinkReader, Mail, Message, OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf,
     ToolResult,
 };
@@ -88,6 +89,8 @@ pub struct Runtime {
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
+    /// The screen that the desktop is on.
+    pub(crate) display: Display,
     /// What this thread spoke when SalmOS started.
     pub(crate) computer_language: Language,
     /// What the person copied last, and when. Never stored.
