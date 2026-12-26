@@ -3,7 +3,7 @@ Get it with `salmos update`, or install it with the command in the
 
 ## New
 
-- **Upstream**, a theme made for SalmOS. New desktops start with it. If you chose a theme, you keep yours.
+- **Upstream**, a theme made for SalmOS, is the new default. If you chose another theme, you keep it.
 - **[Mail](https://daniprol.github.io/SalmOS/get-started/mail/)** for all your accounts. Search is immediate and
   works without a network. The agent can write drafts, but only you can send them.
 - **[Files that work as you expect](https://daniprol.github.io/SalmOS/get-started/files/)**: select several, copy, move,
