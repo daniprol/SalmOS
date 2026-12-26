@@ -128,7 +128,7 @@ install_salmos() {
         before=$("$program/salmos" --version 2>/dev/null) || before='an older SalmOS'
         before=${before#salmos }
     fi
-    about="A desktop where every window is live data. It goes into your home folder, for you alone."
+    about="A desktop where every window is live data. It goes into your home folder."
     [ -z "$before" ] || about="You have version $before. Looking for ${wanted:-the newest one}."
     printf '\n  %sSalmOS%s\n  %s%s%s\n\n' "$bold$salmon" "$plain" "$dim" "$about" "$plain"
 
@@ -277,7 +277,7 @@ say_goodbye() {
         tell "Update it" "$salmon$command update$plain"
     fi
     tell "Your files" "$(short "$HOME/SalmOS")"
-    has_browser || tell "Browser app" "it needs Chromium, Chrome, Brave or Edge, and you have none of them"
+    has_browser || tell "Browser app" "needs Chromium, Chrome, Brave or Edge. You have none yet"
     if [ -z "$missing" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && ask "Open SalmOS now?"; then
         nohup "$program/salmos" </dev/null >/dev/null 2>&1 &
     fi

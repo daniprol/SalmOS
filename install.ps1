@@ -183,7 +183,7 @@ param(
 
         $before = (Get-ItemProperty $entry -ErrorAction SilentlyContinue).DisplayVersion
         if (-not (Test-Path "$program\salmos.exe")) { $before = $null }
-        $about = 'A desktop where every window is live data. It goes into your user folder, for you alone.'
+        $about = 'A desktop where every window is live data. It goes into your user folder.'
         if ($before) { $about = "You have version $before. Looking for $($wanted -replace 'latest', 'the newest one')." }
         Write-Host "`n  $bold${salmon}SalmOS$plain`n  $dim$about$plain`n"
 
