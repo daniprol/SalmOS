@@ -21,7 +21,7 @@ uvx zensical build --strict                      # the documentation
 ```
 
 CI runs the same ones. To see the documentation while you write, run `uvx zensical serve`. It is published at
-<https://daniprol.github.io/salmos/> when `main` changes.
+<https://daniprol.github.io/SalmOS/> when `main` changes.
 
 ## Rules for code
 

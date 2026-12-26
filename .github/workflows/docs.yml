@@ -1,4 +1,4 @@
-# Checks the documentation, and puts it on https://daniprol.github.io/salmos/ when `main` changes.
+# Checks the documentation, and puts it on https://daniprol.github.io/SalmOS/ when `main` changes.
 # Only `docs/` goes there. The demo for a web page is not part of it.
 name: Docs
 
