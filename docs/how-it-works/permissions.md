@@ -36,7 +36,7 @@ app is agent code, so the second part applies.
 | Open an address or a link to an app, send a form, press a button of a page or a link that only runs a script | Runs | Asks |
 | Close a tab of the Browser | Runs | Never |
 | Open a page in your own browser, where your logins are | Runs | Never |
-| Delete a file or folder | Asks | Asks |
+| Delete a file or folder, which goes to the bin | Runs | Asks |
 | Put something back from the bin | Runs | Asks |
 | Delete something in the bin for good | Asks | Never |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |

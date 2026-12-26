@@ -4,7 +4,7 @@
 
 SalmOS is a desktop where every window is live data: you see widgets, and AI agents read and use the same
 widgets, without screenshots. Tell any window what to change, and the agent rewrites the running app while
-you watch. Nothing is deleted and no agent runs a command without your yes, and one history takes back
+you watch. No agent deletes a file or runs a command without your yes, and one history takes back
 what went wrong.
 
 ## Quick start

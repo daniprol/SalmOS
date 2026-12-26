@@ -281,8 +281,6 @@ fn copies_and_what_comes_back_from_the_bin_keep_the_mark() {
     assert_eq!(desk.os.foreign_file("all/page.md"), [page()], "also inside of a folder");
 
     desk.run("one", Command::DeletePath { path: "mine.md".into() });
-    let (id, ..) = desk.question().unwrap();
-    desk.person("desktop", "os.permit", json!({ "arg": id }));
     desk.run("one", Command::ListBin);
     let item = desk.result("one").1["entries"][0]["item"].as_str().unwrap().to_string();
     desk.run("one", Command::RestorePath { item });
