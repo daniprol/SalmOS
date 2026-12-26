@@ -185,7 +185,7 @@ impl Model {
             }
         }
         self.marked.clear();
-        commands.insert(0, mail(MailAction::Change { threads, change }));
+        commands.insert(0, mail(MailAction::Change { threads, change, names: Vec::new() }));
         commands
     }
 

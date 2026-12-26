@@ -9,11 +9,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::letter::links_of;
-use super::list::name_of;
+use super::list::{name_of, subject};
 use super::model::{Model, Notice, Offer, Page, mail};
 use crate::apps::widgets::{dim, window};
 
-/// The messages that an agent can send.
+/// The messages that an agent can send. All others are for the person.
 pub const FOR_AGENTS: [&str; 6] =
     ["find", "read", "write_draft", "change_draft", "change", "attach_file"];
 const MAX_ROWS: usize = 40;
@@ -208,7 +208,15 @@ impl Model {
             "unstar" => MailChange::Star(false),
             other => return Err(format!("`{other}` is nothing that can be done with letters")),
         };
-        Ok(vec![mail(MailAction::Change { threads, change })])
+        let name = |thread: &i64| {
+            let row = self.row(*thread)?;
+            let people: Vec<&str> = row.people.iter().map(name_of).collect();
+            Some(format!("{}: {}", people.join(", "), subject(&row.subject)))
+        };
+        // The person has to know what they agree to.
+        let names = threads.iter().map(name).collect::<Option<Vec<_>>>();
+        let names = names.ok_or("`find` the conversations first: these are not in the list")?;
+        Ok(vec![mail(MailAction::Change { threads, change, names })])
     }
 }
 

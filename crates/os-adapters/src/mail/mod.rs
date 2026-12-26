@@ -135,7 +135,7 @@ impl Engine {
                 let people = self.store.read(|db| people::find(db, &words))?;
                 Ok(MailAnswer::People { words, people })
             }
-            MailAction::Change { threads, change } => self.change(&threads, &change),
+            MailAction::Change { threads, change, .. } => self.change(&threads, &change),
             MailAction::Undo { change } => {
                 let now_ms = self.now_ms();
                 let threads = self.store.write(|db| undo::undo(db, change, now_ms))?;

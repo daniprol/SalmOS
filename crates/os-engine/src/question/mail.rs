@@ -27,20 +27,20 @@ pub(super) fn mail_question(action: &MailAction) -> (String, String) {
             };
             (tr("answer an invitation").into(), answer.into())
         }
-        MailAction::Change { threads, change } => {
+        MailAction::Change { change, names, .. } => {
             let what = match change {
-                MailChange::Read(true) => tr("mark {count} conversations as read"),
-                MailChange::Read(false) => tr("mark {count} conversations as unread"),
-                MailChange::Star(true) => tr("star {count} conversations"),
-                MailChange::Star(false) => tr("take the star from {count} conversations"),
-                MailChange::Archive => tr("archive {count} conversations"),
-                MailChange::Inbox | MailChange::Move(_) => tr("move {count} conversations"),
-                MailChange::Spam => tr("mark {count} conversations as spam"),
-                MailChange::Trash => tr("move {count} conversations to the trash"),
-                MailChange::Snooze(_) => tr("snooze {count} conversations"),
-                MailChange::Delete => tr("delete {count} conversations for ever"),
+                MailChange::Read(true) => tr("mark mail as read"),
+                MailChange::Read(false) => tr("mark mail as unread"),
+                MailChange::Star(true) => tr("add a star to mail"),
+                MailChange::Star(false) => tr("take the star from mail"),
+                MailChange::Archive => tr("archive mail"),
+                MailChange::Inbox | MailChange::Move(_) => tr("move mail"),
+                MailChange::Spam => tr("mark mail as spam"),
+                MailChange::Trash => tr("move mail to the trash"),
+                MailChange::Snooze(_) => tr("snooze mail"),
+                MailChange::Delete => tr("delete mail for ever"),
             };
-            (os_core::fill(what, &[("count", &threads.len())]), String::new())
+            (what.into(), names.join("\n"))
         }
         MailAction::AttachFile { path, .. } => {
             (tr_with("put {path} into a draft", &[("path", path)]), String::new())

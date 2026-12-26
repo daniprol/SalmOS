@@ -41,32 +41,6 @@ use serde_json::{Value, json};
 use super::MAIL_ID;
 use model::Model;
 
-/// What the widgets of the window send, without those of the page for an account.
-const MESSAGES: [&str; 22] = [
-    "place",
-    "search",
-    "letters",
-    "write",
-    "refresh",
-    "reply",
-    "reply_all",
-    "forward",
-    "archive",
-    "trash",
-    "star",
-    "snooze",
-    "move",
-    "more",
-    "undo",
-    "close",
-    "to",
-    "cc",
-    "subject",
-    "body",
-    "send",
-    "attach",
-];
-
 #[derive(Default)]
 pub struct Mail {
     model: Model,
@@ -85,9 +59,9 @@ impl App for Mail {
         self.model.for_agent()
     }
 
+    /// `opened` and `news` come from the OS. What the widgets send is only for the person, so it isn't here.
     fn available_messages(&self) -> Vec<String> {
-        let own = ["opened", "news"];
-        MESSAGES.iter().chain(&own).chain(&agent::FOR_AGENTS).map(ToString::to_string).collect()
+        ["opened", "news"].iter().chain(&agent::FOR_AGENTS).map(ToString::to_string).collect()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

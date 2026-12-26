@@ -194,7 +194,7 @@ impl Model {
         let mut commands = Vec::new();
         if is_new && !open.by_agent && !open.is_seen {
             let change = MailChange::Read(true);
-            commands.push(mail(MailAction::Change { threads: vec![thread], change }));
+            commands.push(mail(MailAction::Change { threads: vec![thread], change, names: Vec::new() }));
         }
         open.is_seen |= !open.by_agent;
         if is_old {

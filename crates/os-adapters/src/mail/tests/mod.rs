@@ -165,7 +165,7 @@ impl Desk {
 
     /// Changes one conversation and returns the number to undo it.
     fn change(&self, thread: i64, change: MailChange) -> Option<i64> {
-        match self.act(MailAction::Change { threads: vec![thread], change }) {
+        match self.act(MailAction::Change { threads: vec![thread], change, names: vec![] }) {
             MailAnswer::Changed { undo, .. } => undo,
             other => panic!("{other:?}"),
         }

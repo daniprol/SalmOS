@@ -54,10 +54,11 @@ pub enum MailAction {
     /// `=>` [`MailAnswer::People`]
     FindPeople { words: String },
 
-    /// Changes conversations, here at once and on the server as soon as possible.
+    /// Changes conversations, here at once and on the server as soon as possible. When an agent wants
+    /// it, `names` says which ones, for the question to the person.
     ///
     /// `=>` [`MailAnswer::Changed`]
-    Change { threads: Vec<i64>, change: MailChange },
+    Change { threads: Vec<i64>, change: MailChange, names: Vec<String> },
     /// Takes back a [`MailAction::Change`].
     ///
     /// `=>` [`MailAnswer::Changed`]
