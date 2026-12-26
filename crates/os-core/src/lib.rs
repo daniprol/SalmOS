@@ -4,7 +4,7 @@
 //! 1. [`ui`]: what a window can contain (the widget tree).
 //! 2. [`event`]: what can happen (messages) and what an app can ask for (commands).
 //! 3. [`app`]: what an app is.
-//! 4. [`agent`]: what an AI agent sees and the ten tools it has.
+//! 4. [`agent`]: what an AI agent sees and the tools it has.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.

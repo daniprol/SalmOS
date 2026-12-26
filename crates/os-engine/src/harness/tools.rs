@@ -1,4 +1,4 @@
-//! The ten tools. Each error says what would have worked, because the next thing that reads it
+//! The tools. Each error says what would have worked, because the next thing that reads it
 //! is a model that tries again.
 
 use os_core::agent::FsOp;

@@ -83,7 +83,7 @@ pub struct Earlier {
     pub outcome: Outcome,
 }
 
-/// The ten tools.
+/// The tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tool", rename_all = "snake_case")]
 pub enum ToolCall {
