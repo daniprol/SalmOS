@@ -79,7 +79,7 @@ For a script, `--brain http` takes everything from the environment, and Settings
 
 ```bash
 export ANTHROPIC_API_KEY=...
-cargo run --release -- --brain http
+salmos --brain http
 ```
 
 [All variables](../reference/command-line.md#the-agent) are in the reference.

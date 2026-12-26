@@ -7,7 +7,7 @@ sharp and scrolling is immediate.
 ## Share yours
 
 ```bash
-cargo run --release -- --server 0.0.0.0:7070
+salmos --server 0.0.0.0:7070
 ```
 
 SalmOS prints two links: one for people who may only **watch**, and one for people who may **use** it.
@@ -16,7 +16,7 @@ Send one of them to the other person.
 ## Open one
 
 ```bash
-cargo run --release -- --connect 'ws://192.168.1.20:7070/?token=...' --name Ana
+salmos --connect 'ws://192.168.1.20:7070/?token=...' --name Ana
 ```
 
 Use the whole link, in quotes. `--theme win95` changes the theme on your screen only.

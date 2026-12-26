@@ -31,6 +31,10 @@ Save this as `themes/ocean.json`:
 }
 ```
 
+!!! note "Where that folder is"
+    In the repository it is `themes`. For an installed SalmOS it is `~/.local/share/salmos/themes`, or
+    `%LOCALAPPDATA%\SalmOS\themes` on Windows. Make it if it is not there.
+
 ## 2. Look at it
 
 ```bash
