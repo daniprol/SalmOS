@@ -1,7 +1,8 @@
 //! What the Usage window shows. Pure functions of the report.
 
 use os_core::{
-    ButtonKind, ChartKind, IconName, Period, SystemInfo, TextAlign, TextStyle, UiNode, Used,
+    ButtonKind, ChartKind, IconName, Period, SystemInfo, TextAlign, TextStyle, UiNode, Used, tr,
+    tr_with,
 };
 
 use crate::apps::widgets::{button, dim, page, row, scroll, section, spaced, text};
@@ -15,26 +16,28 @@ pub fn window(
 ) -> UiNode {
     let report = &system.usage;
     if report.month.total.calls == 0 {
-        return page("Usage", 720, 600, vec![limits_button_row(vec![]), nothing_yet(system)]);
+        return page(tr("Usage"), 720, 600, vec![limits_button_row(vec![]), nothing_yet(system)]);
     }
     let budget = &system.settings.budget;
     let mut parts = Vec::new();
     parts.extend(warning(system));
     let limits = vec![
-        spent("Today", &report.today, budget.daily_usd),
-        spent("This month", &report.month, budget.monthly_usd),
+        spent(tr("Today"), &report.today, budget.daily_usd),
+        spent(tr("This month"), &report.month, budget.monthly_usd),
     ];
     parts.push(UiNode::Grid { cols: 2, gap: Some(32), children: limits });
     parts.extend(details(system, period, is_month, chosen));
 
     let selected = chosen.filter(|id| period.windows.iter().any(|(window, _)| window == id));
     let stop = match selected {
-        Some(id) => format!("Stop the agent's work in {}", name_of(system, id).1),
-        None => "Choose a window below to stop the agent's work there".into(),
+        Some(id) => {
+            tr_with("Stop the agent's work in {place}", &[("place", &name_of(system, id).1)])
+        }
+        None => tr("Choose a window below to stop the agent's work there").into(),
     };
     let (icon, tip) = match system.work.paused {
-        Some(_) => (IconName::Play, "Let the agent go on"),
-        None => (IconName::Pause, "Pause the agent"),
+        Some(_) => (IconName::Play, tr("Let the agent go on")),
+        None => (IconName::Pause, tr("Pause the agent")),
     };
     let can_pause = system.agent.is_some() || system.work.paused.is_some();
     let toolbar = limits_button_row(vec![
@@ -43,12 +46,12 @@ pub fn window(
         UiNode::Text { content: String::new(), style: TextStyle::Normal, align: TextAlign::Right },
         UiNode::Select {
             id: "period".into(),
-            options: vec!["Today".into(), "This month".into()],
+            options: vec![tr("Today").into(), tr("This month").into()],
             selected_index: usize::from(is_month),
         },
     ]);
     let children = vec![toolbar, scroll("page", vec![spaced(22, parts)]), dim(footnote(report))];
-    page("Usage", 720, 600, children)
+    page(tr("Usage"), 720, 600, children)
 }
 
 fn limits_button_row(mut children: Vec<UiNode>) -> UiNode {
@@ -59,21 +62,23 @@ fn limits_button_row(mut children: Vec<UiNode>) -> UiNode {
             align: TextAlign::Right,
         });
     }
-    children.push(UiNode::icon_button("limits", IconName::Gear, "Models and limits", true));
+    children.push(UiNode::icon_button("limits", IconName::Gear, tr("Models and limits"), true));
     row(children)
 }
 
 fn nothing_yet(system: &SystemInfo) -> UiNode {
     let mut parts = vec![
-        text("Nothing used yet", TextStyle::Heading),
+        text(tr("Nothing used yet"), TextStyle::Heading),
         text(
-            "When you ask the agent something, this window shows what it probably cost, how much \
+            tr(
+                "When you ask the agent something, this window shows what it probably cost, how much \
              of your limit is left, and which window it was for.",
+            ),
             TextStyle::Normal,
         ),
     ];
     if system.agent.is_none() {
-        let choose = UiNode::button("limits", "Choose who answers", ButtonKind::Primary);
+        let choose = UiNode::button("limits", tr("Choose who answers"), ButtonKind::Primary);
         parts.push(row(vec![choose]));
     }
     scroll("page", vec![spaced(14, parts)])
@@ -83,32 +88,45 @@ fn nothing_yet(system: &SystemInfo) -> UiNode {
 fn warning(system: &SystemInfo) -> Option<UiNode> {
     let (budget, report) = (&system.settings.budget, &system.usage);
     let [today, month] = budget.used(report);
-    let which = if month >= today { "This month's limit" } else { "Today's limit" };
+    let which = if month >= today { tr("This month's limit") } else { tr("Today's limit") };
     let error = |words: String| text(words, TextStyle::Error);
     if budget.is_used_up(report) {
-        let until = if month >= 1.0 { "next month" } else { "tomorrow" };
-        let which = if month >= 1.0 { "This month's limit" } else { which };
-        let words = format!("{which} is reached, so the agent waits until {until}.");
-        return Some(row(vec![error(words), button("go_on", "Go on today anyway", true)]));
+        let until = if month >= 1.0 { tr("next month") } else { tr("tomorrow") };
+        let which = if month >= 1.0 { tr("This month's limit") } else { which };
+        let words = tr_with(
+            "{which} is reached, so the agent waits until {until}.",
+            &[("which", &which), ("until", &until)],
+        );
+        return Some(row(vec![error(words), button("go_on", tr("Go on today anyway"), true)]));
     }
     if today.max(month) >= 1.0 {
-        return Some(error(format!("{which} is reached. The agent goes on today anyway.")));
+        return Some(error(tr_with(
+            "{which} is reached. The agent goes on today anyway.",
+            &[("which", &which)],
+        )));
     }
     if !budget.is_low(report) {
         return None;
     }
     let percent = today.max(month) * 100.0;
-    let saves = if budget.save { ", so background work uses the small model" } else { "" };
-    Some(error(format!("{which} is {percent:.0} % used{saves}.")))
+    let saves = if budget.save { tr(", so background work uses the small model") } else { "" };
+    Some(error(tr_with(
+        "{which} is {percent} % used{saves}.",
+        &[("which", &which), ("percent", &format!("{percent:.0}")), ("saves", &saves)],
+    )))
 }
 
 /// A period with its limit.
 fn spent(name: &str, period: &Period, limit: f64) -> UiNode {
-    let limit_words = if limit > 0.0 { format!("of ${limit:.2}") } else { "no limit".into() };
+    let limit_words = if limit > 0.0 {
+        tr_with("of ${limit}", &[("limit", &format!("{limit:.2}"))])
+    } else {
+        tr("no limit").into()
+    };
     let limit_words =
         UiNode::Text { content: limit_words, style: TextStyle::Dim, align: TextAlign::Right };
     let amount = match money(&period.total) {
-        unknown if unknown == "?" => "Price unknown".into(),
+        unknown if unknown == "?" => tr("Price unknown").into(),
         amount => amount,
     };
     let mut parts = vec![row(vec![dim(name), limit_words]), text(amount, TextStyle::Heading)];
@@ -138,14 +156,15 @@ fn details(
         max: None,
         limit: None,
     };
-    let title = if is_month { "Spent each day this month" } else { "Spent each hour today" };
+    let title =
+        if is_month { tr("Spent each day this month") } else { tr("Spent each hour today") };
     let cached = (cached_tokens * 100).checked_div(input_tokens).unwrap_or_default();
     let number = |name, value: String| spaced(2, vec![dim(name), text(value, TextStyle::Heading)]);
     let numbers = vec![
-        number("Questions", calls.to_string()),
-        number("Tokens in", short(input_tokens)),
-        number("Tokens out", short(output_tokens)),
-        number("From the cache", format!("{cached} %")),
+        number(tr("Questions"), calls.to_string()),
+        number(tr("Tokens in"), short(input_tokens)),
+        number(tr("Tokens out"), short(output_tokens)),
+        number(tr("From the cache"), format!("{cached} %")),
     ];
 
     let window_row = |(id, used): &(String, Used)| {
@@ -154,7 +173,9 @@ fn details(
     };
     let windows = UiNode::Table {
         id: "window".into(),
-        headers: ["Window", "Questions", "Tokens", "Spent"].map(String::from).to_vec(),
+        headers: [tr("Window"), tr("Questions"), tr("Tokens"), tr("Spent")]
+            .map(String::from)
+            .to_vec(),
         rows: period.windows.iter().map(window_row).collect(),
         icons: period.windows.iter().map(|(id, _)| name_of(system, id).0).collect(),
         selected_index: period.windows.iter().position(|(id, _)| Some(id.as_str()) == chosen),
@@ -163,7 +184,8 @@ fn details(
         let [half, most, nearly_all] = used.latency_ms.map(seconds);
         vec![name.clone(), used.calls.to_string(), half, most, nearly_all, money(used)]
     };
-    let headers = ["Model", "Questions", "Half in", "95 % in", "99 % in", "Spent"];
+    let headers =
+        [tr("Model"), tr("Questions"), tr("Half in"), tr("95 % in"), tr("99 % in"), tr("Spent")];
     let models = UiNode::Table {
         id: "model".into(),
         headers: headers.map(String::from).to_vec(),
@@ -178,8 +200,8 @@ fn details(
     }
     parts.extend([
         UiNode::Grid { cols: 4, gap: Some(32), children: numbers },
-        section("By window", vec![windows]),
-        section("By model", vec![models]),
+        section(tr("By window"), vec![windows]),
+        section(tr("By model"), vec![models]),
     ]);
     parts
 }
@@ -187,7 +209,7 @@ fn details(
 /// The picture and the title of a window that may be closed already.
 fn name_of(system: &SystemInfo, id: &str) -> (IconName, String) {
     if id == DESKTOP_ID {
-        return (IconName::Computer, "The whole desktop".into());
+        return (IconName::Computer, tr("The whole desktop").into());
     }
     if let Some(window) = system.windows.iter().find(|window| window.id == id) {
         return (window.icon, window.title.clone());
@@ -205,11 +227,15 @@ fn name_of(system: &SystemInfo, id: &str) -> (IconName, String) {
 fn footnote(report: &os_core::UsageReport) -> String {
     let unknown = report.month.models.iter().filter(|(_, used)| used.unpriced > 0);
     let unknown: Vec<_> = unknown.map(|(name, _)| name.as_str()).collect();
-    let estimate = "All amounts are estimated from public prices";
+    let estimate = tr("All amounts are estimated from public prices");
     if unknown.is_empty() {
         return estimate.into();
     }
-    format!("{estimate}. Some answers of {} have no known price: ?", unknown.join(", "))
+    let unpriced = tr_with(
+        "Some answers of {models} have no known price: ?",
+        &[("models", &unknown.join(", "))],
+    );
+    format!("{estimate}. {unpriced}")
 }
 
 pub(in crate::apps) fn money(used: &Used) -> String {

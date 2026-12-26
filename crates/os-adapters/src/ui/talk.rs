@@ -1,6 +1,6 @@
 //! The conversation in the agent box: what the person asked, what the agent did, and what it said.
 
-use os_core::{Outcome, Run, StepKind, StepState};
+use os_core::{Outcome, Run, StepKind, StepState, tr};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Said {
@@ -26,9 +26,9 @@ pub fn talk<'d>(runs: impl Iterator<Item = &'d Run>) -> Vec<Said> {
         }
         match &run.outcome {
             Outcome::Failed(problem) => said.push(Said::Problem(problem.clone())),
-            Outcome::Stopped => said.push(Said::Did("Stopped".into())),
+            Outcome::Stopped => said.push(Said::Did(tr("Stopped").into())),
             Outcome::Done if did_nothing && reply.is_empty() => {
-                said.push(Said::Did("Done".into()));
+                said.push(Said::Did(tr("Done").into()));
             }
             Outcome::Done | Outcome::Waiting | Outcome::Working => {}
         }

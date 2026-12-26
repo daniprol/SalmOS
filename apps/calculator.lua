@@ -78,11 +78,11 @@ function calculate(m)
   if not (left and right and operation) then return end
   local result = operation(left, right)
   local finite = result == result and math.abs(result) < math.huge
-  m.display = finite and string.format("%.10g", result) or "Error"
+  m.display = finite and string.format("%.10g", result) or tr("Error")
 end
 
 function view(m)
-  return Window("Calculator", {
+  return Window(tr("Calculator"), {
     w = 280, h = 390,
     Group("", { -- without a label it is a box
       Row { Text(waiting(m), "dim"), Text { m.display, "heading", align = "right" } },
@@ -109,7 +109,7 @@ function key_buttons(m)
       id = id,
       label = id ~= "back" and sign_of(id) or nil,
       icon = id == "back" and "back" or nil,
-      tip = id == "back" and "Delete the last digit" or nil,
+      tip = id == "back" and tr("Delete the last digit") or nil,
       kind = group == "operator" and "accent" or group == "equals" and "primary" or "normal",
       -- The operator that waits for the next number stays down.
       active = group == "operator" and sign == m.operator and not m.typing,

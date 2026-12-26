@@ -11,7 +11,7 @@ use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, link, picture};
-use os_core::{Actor, Message, OsError, Rect};
+use os_core::{Actor, Message, OsError, Rect, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -25,10 +25,6 @@ use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
 pub const DESKTOP_SIZE: (i32, i32) = (1280, 720);
-
-/// The note that the first start shows, and where it goes in the workspace.
-const WELCOME: &str = include_str!("welcome.txt");
-const WELCOME_PATH: &str = "notes/Welcome.txt";
 
 /// The built-in themes and the person's own. A broken file is reported and left out.
 pub fn load_themes(options: &Options) -> Result<Themes, OsError> {
@@ -179,12 +175,13 @@ fn find_apps(options: &Options) -> Registry {
 /// The first thing that a new person sees: a note that says where they are.
 fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
     let workspace = Workspace::open(&options.workspace)?;
-    if !workspace.exists(WELCOME_PATH) {
+    let path = format!("notes/{}.txt", tr("Welcome"));
+    if !workspace.exists(&path) {
         let is_installed = Folders::new().bundled_apps.is_some();
         let program = if is_installed { "salmos" } else { "cargo run --release --" };
-        workspace.write(WELCOME_PATH, WELCOME.trim_end().replace("PROGRAM", program).as_str())?;
+        workspace.write(&path, &welcome_note(program))?;
     }
-    let show = json!({ "msg_type": "open_file", "payload": { "path": WELCOME_PATH } });
+    let show = json!({ "msg_type": "open_file", "payload": { "path": path } });
     let open = json!({ "app": "notes", "message": show });
     match runtime.dispatch(desktop_message("os.open", open)) {
         // The folder with the Lua apps can be anywhere. Without it there are still the others.
@@ -199,6 +196,16 @@ fn welcome(runtime: &mut Runtime, options: &Options) -> Result<(), OsError> {
             runtime.dispatch(window("os.move", json!({ "x": 320, "y": 96 })))
         }
     }
+}
+
+fn welcome_note(program: &str) -> String {
+    tr_with(
+        "Hello! This is your desktop.\n\nEvery window here is live. Press Ctrl+K, write this, and watch:\n\n    \
+         {request}\n\nThat needs an agent. Choose one in Settings, on the page Agent. Or try the \
+         small demo, which needs no key:\n\n    {program} --brain demo\n\nCtrl+Z undoes anything, also \
+         what an agent did.\n\nMiss 1995? Open Settings and choose a theme.",
+        &[("request", &tr("add a word count")), ("program", &program)],
+    )
 }
 
 fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {

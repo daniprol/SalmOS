@@ -13,7 +13,7 @@
 
 use std::collections::VecDeque;
 
-use os_core::{JournalStep, OsError, Outcome, ToolCall, ToolResult};
+use os_core::{JournalStep, OsError, Outcome, ToolCall, ToolResult, to_translate, tr, tr_with};
 
 use super::AgentPrompt;
 use super::connection::SharedBrain;
@@ -24,7 +24,8 @@ use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::runtime::Runtime;
 
-const NO_BRAIN: &str = "No agent is connected. Choose one in Settings, on the page Agent";
+const NO_BRAIN: &str =
+    to_translate("No agent is connected. Choose one in Settings, on the page Agent");
 /// How often the brain is asked for one task.
 const MAX_TURNS: usize = 30;
 /// How many brains answer at the same time. One place is only for what a person waits for, so that long
@@ -94,7 +95,7 @@ impl Runtime {
         let id = run.id.clone();
         self.add_run(run);
         if self.harness.brain.is_none() {
-            self.end_run(&id, prompt.scheduled, Outcome::Failed(NO_BRAIN.into()));
+            self.end_run(&id, prompt.scheduled, Outcome::Failed(tr(NO_BRAIN).into()));
             return Ok(id);
         }
         // A person who asks for something new gives up what they could still redo. A build changes
@@ -170,7 +171,8 @@ impl Runtime {
             Wait::Nothing if !may_go_on => return false,
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(id),
             Wait::Nothing if task.turns >= task.prompt.max_turns.unwrap_or(MAX_TURNS) => {
-                let problem = format!("it was not done after {} turns", task.turns);
+                let problem =
+                    tr_with("it was not done after {count} turns", &[("count", &task.turns)]);
                 self.end_task(id, Some(problem));
             }
             Wait::Nothing

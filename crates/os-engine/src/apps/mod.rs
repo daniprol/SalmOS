@@ -28,7 +28,7 @@ mod usage;
 mod viewer;
 mod widgets;
 
-use os_core::{App, AppInfo, AppState, IconName};
+use os_core::{App, AppInfo, AppState, IconName, to_translate};
 use serde_json::json;
 
 use crate::desktop::BAR_ID;
@@ -72,24 +72,54 @@ pub(crate) fn needs_one_window(app_id: &str) -> bool {
 
 /// Installs the built-in apps, in the order of their desktop icons.
 pub fn add_built_in(registry: &mut Registry) {
-    add(registry, FILES_ID, "Files", IconName::Folder, || Box::new(FileManager::default()));
-    add(registry, VIEWER_ID, "Viewer", IconName::Picture, || Box::new(Viewer::default()));
-    add(registry, BROWSER_ID, "Browser", IconName::Globe, || Box::new(Browser::default()));
-    add(registry, TERMINAL_ID, "Terminal", IconName::Terminal, || Box::new(Terminal::default()));
-    add(registry, DRAWER_ID, "App drawer", IconName::Apps, || Box::new(Drawer::default()));
-    add(registry, AGENTS_ID, "Agents", IconName::Agent, || Box::new(Agents::default()));
-    add(registry, SCHEDULE_ID, "Scheduled", IconName::Calendar, || Box::new(Scheduled::default()));
-    add(registry, ACTIVITY_ID, "Activity", IconName::Pulse, || Box::new(Activity::default()));
-    add(registry, HISTORY_ID, "History", IconName::Clock, || Box::new(History::default()));
-    add(registry, USAGE_ID, "Usage", IconName::Chart, || Box::new(Usage::default()));
-    add(registry, SETTINGS_ID, "Settings", IconName::Gear, || Box::new(Settings::default()));
-    add(registry, OUTPUT_ID, "Output", IconName::Terminal, || Box::new(Output::default()));
-    add(registry, BAR_ID, "Taskbar", IconName::Computer, || Box::new(OsBar::default()));
+    add(registry, FILES_ID, to_translate("Files"), IconName::Folder, || {
+        Box::new(FileManager::default())
+    });
+    add(registry, VIEWER_ID, to_translate("Viewer"), IconName::Picture, || {
+        Box::new(Viewer::default())
+    });
+    add(registry, BROWSER_ID, to_translate("Browser"), IconName::Globe, || {
+        Box::new(Browser::default())
+    });
+    add(registry, TERMINAL_ID, to_translate("Terminal"), IconName::Terminal, || {
+        Box::new(Terminal::default())
+    });
+    add(registry, DRAWER_ID, to_translate("App drawer"), IconName::Apps, || {
+        Box::new(Drawer::default())
+    });
+    add(registry, AGENTS_ID, to_translate("Agents"), IconName::Agent, || {
+        Box::new(Agents::default())
+    });
+    add(registry, SCHEDULE_ID, to_translate("Scheduled"), IconName::Calendar, || {
+        Box::new(Scheduled::default())
+    });
+    add(registry, ACTIVITY_ID, to_translate("Activity"), IconName::Pulse, || {
+        Box::new(Activity::default())
+    });
+    add(registry, HISTORY_ID, to_translate("History"), IconName::Clock, || {
+        Box::new(History::default())
+    });
+    add(registry, USAGE_ID, to_translate("Usage"), IconName::Chart, || Box::new(Usage::default()));
+    add(registry, SETTINGS_ID, to_translate("Settings"), IconName::Gear, || {
+        Box::new(Settings::default())
+    });
+    add(registry, OUTPUT_ID, to_translate("Output"), IconName::Terminal, || {
+        Box::new(Output::default())
+    });
+    add(registry, BAR_ID, to_translate("Taskbar"), IconName::Computer, || {
+        Box::new(OsBar::default())
+    });
 }
 
 /// The taskbar has no icon, because it is always there. The output has none, because the terminal
 /// opens it.
-fn add(registry: &mut Registry, id: &str, title: &str, icon: IconName, make: fn() -> Box<dyn App>) {
+fn add(
+    registry: &mut Registry,
+    id: &str,
+    title: &'static str,
+    icon: IconName,
+    make: fn() -> Box<dyn App>,
+) {
     let info = AppInfo { id: id.into(), title: title.into(), icon };
     registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID].contains(&id));
 }

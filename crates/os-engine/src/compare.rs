@@ -4,7 +4,7 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use os_core::{Change, ChangeKind, DiffKind, DiffLine};
+use os_core::{Change, ChangeKind, DiffKind, DiffLine, tr, tr_with};
 use serde_json::Value;
 use similar::{DiffTag, TextDiff};
 
@@ -56,7 +56,10 @@ pub fn compare(before: &str, after: &str) -> Vec<DiffLine> {
         }
     }
     if lines.is_empty() {
-        return vec![line(DiffKind::Skipped, "Only the ends of the lines are different".into())];
+        return vec![line(
+            DiffKind::Skipped,
+            tr("Only the ends of the lines are different").into(),
+        )];
     }
     skip(&mut lines, &new, shown..new.len());
     lines
@@ -97,7 +100,8 @@ pub fn has_text(change: &Change) -> bool {
 /// Leaves out what is too much to read, and says so.
 pub fn shorten(mut lines: Vec<DiffLine>) -> Vec<DiffLine> {
     if lines.len() > MAX_LINES {
-        let more = format!("{} more lines are not shown", lines.len() - MAX_LINES);
+        let more =
+            tr_with("{count} more lines are not shown", &[("count", &(lines.len() - MAX_LINES))]);
         lines.truncate(MAX_LINES);
         lines.push(line(DiffKind::Skipped, more));
     }
@@ -105,7 +109,7 @@ pub fn shorten(mut lines: Vec<DiffLine>) -> Vec<DiffLine> {
         if let Some((end, _)) = line.text.char_indices().nth(MAX_LETTERS) {
             let more = line.text[end..].chars().count();
             line.text.truncate(end);
-            line.text += &format!("… ({more} more letters)");
+            line.text += &tr_with("… ({more} more letters)", &[("more", &more)]);
         }
     }
     lines
@@ -121,7 +125,10 @@ fn skip(lines: &mut Vec<DiffLine>, text: &[&str], range: Range<usize>) {
     match range.len() {
         0 => {}
         1 => add(lines, DiffKind::Same, text, range),
-        count => lines.push(line(DiffKind::Skipped, format!("{count} unchanged lines"))),
+        count => lines.push(line(
+            DiffKind::Skipped,
+            tr_with("{count} unchanged lines", &[("count", &count)]),
+        )),
     }
 }
 
@@ -133,7 +140,7 @@ fn add(lines: &mut Vec<DiffLine>, kind: DiffKind, text: &[&str], range: Range<us
 }
 
 fn versions_of(change: &Change, workspace: &Workspace) -> Vec<Versions> {
-    let label = change.label.strip_prefix(TOOK_BACK).unwrap_or(&change.label);
+    let label = change.label.strip_prefix(tr(TOOK_BACK)).unwrap_or(&change.label);
     let title = label.split_once(": ").map_or(&*change.window_id, |(title, _)| title);
     versions(&change.kind, title, workspace)
 }
@@ -152,21 +159,29 @@ fn versions(kind: &ChangeKind, title: &str, workspace: &Workspace) -> Vec<Versio
                 match (text(&file.before), text(&file.after)) {
                     (Some(before), Some(after)) => of(file.path.clone(), before, after),
                     _ => Versions {
-                        note: "This is not a text, or it has changed again",
+                        note: tr("This is not a text, or it has changed again"),
                         ..of(file.path.clone(), String::new(), String::new())
                     },
                 }
             });
             let missed = missed.iter().map(|path| Versions {
-                note: "Changed. It was too large for a copy",
+                note: tr("Changed. It was too large for a copy"),
                 ..of(path.clone(), String::new(), String::new())
             });
             compared.chain(missed).collect()
         }
         ChangeKind::App { before, after } => {
             vec![
-                of(format!("{title}, code"), before.patches.join("\n"), after.patches.join("\n")),
-                of(format!("{title}, data"), in_lines(&before.model), in_lines(&after.model)),
+                of(
+                    tr_with("{title}, code", &[("title", &title)]),
+                    before.patches.join("\n"),
+                    after.patches.join("\n"),
+                ),
+                of(
+                    tr_with("{title}, data", &[("title", &title)]),
+                    in_lines(&before.model),
+                    in_lines(&after.model),
+                ),
             ]
         }
         ChangeKind::WindowOpened { window, .. } => {

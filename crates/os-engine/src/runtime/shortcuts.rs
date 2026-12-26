@@ -3,7 +3,7 @@
 //! propose a request to itself: later nobody could tell its words from the person's own.
 
 use os_core::shortcut::{ASK, ChangedKeys, with_keys};
-use os_core::{Command, Keys, OsError, Shortcuts};
+use os_core::{Command, Keys, OsError, Shortcuts, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::Runtime;
@@ -56,22 +56,25 @@ impl<'a> KeyChange<'a> {
     /// What it would do, to go after `wants to`, and all about it.
     pub fn in_words(self, shortcuts: &Shortcuts) -> (String, String) {
         let KeyChange::Keys { action, keys } = self else {
-            return ("change the keyboard shortcuts".into(), String::new());
+            return (tr("change the keyboard shortcuts").into(), String::new());
         };
         let known = shortcuts.0.iter().find(|shortcut| shortcut.action == action);
         let name = known.map_or(action, |shortcut| &shortcut.name);
         let words = |keys: Vec<Keys>| match keys.iter().map(Keys::for_people).collect::<Vec<_>>() {
-            none if none.is_empty() => "no keys".to_string(),
+            none if none.is_empty() => tr("no keys").to_string(),
             all => all.join(", "),
         };
         let new = match keys {
             Some(keys) => {
                 words(keys.split_whitespace().filter_map(|keys| keys.parse().ok()).collect())
             }
-            None => "the usual keys".into(),
+            None => tr("the usual keys").into(),
         };
         let now = words(shortcuts.keys_of(action).to_vec());
-        ("change a keyboard shortcut".into(), format!("{name}: {new}\nNow: {now}"))
+        (
+            tr("change a keyboard shortcut").into(),
+            format!("{name}: {new}\n{}", tr_with("Now: {keys}", &[("keys", &now)])),
+        )
     }
 }
 

@@ -15,6 +15,8 @@
 mod brains;
 mod folders;
 mod headless;
+#[cfg(test)]
+mod language_tests;
 #[cfg(feature = "gui")]
 mod local;
 mod options;
@@ -32,6 +34,8 @@ use std::process::ExitCode;
 use os_adapters::browser;
 use os_adapters::picture;
 use os_core::OsError;
+#[cfg(feature = "gui")]
+use os_core::{Language, language};
 
 use options::{Job, Options};
 
@@ -67,6 +71,8 @@ fn picture_page() -> Option<usize> {
 
 #[cfg(feature = "gui")]
 fn open_window(options: &Options) -> Result<ExitCode, OsError> {
+    let locale = sys_locale::get_locale().unwrap_or_default();
+    language::speak(Language::of_locale(&locale));
     match &options.connect {
         Some(link) => viewer::run(options, link)?,
         None => local::run(options)?,

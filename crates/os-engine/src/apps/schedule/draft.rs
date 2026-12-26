@@ -1,17 +1,17 @@
 //! The form for a task, and what is written in it.
 
-use os_core::{Day, Message, OsError, Plan, Repeat, TextStyle, UiNode};
+use os_core::{Day, Message, OsError, Plan, Repeat, TextStyle, UiNode, to_translate, tr, tr_with};
 use serde::Serialize;
 
 use crate::apps::widgets::{input, row, text};
 use crate::question::capitalized;
 
 const REPEATS: [(Repeat, &str); 5] = [
-    (Repeat::Once, "Once"),
-    (Repeat::Hourly, "Every hour"),
-    (Repeat::Daily, "Every day"),
-    (Repeat::Weekdays, "On weekdays"),
-    (Repeat::Weekly, "Every week"),
+    (Repeat::Once, to_translate("Once")),
+    (Repeat::Hourly, to_translate("Every hour")),
+    (Repeat::Daily, to_translate("Every day")),
+    (Repeat::Weekdays, to_translate("On weekdays")),
+    (Repeat::Weekly, to_translate("Every week")),
 ];
 const DAYS: [Day; 7] = [
     Day::Monday,
@@ -57,17 +57,19 @@ impl Draft {
 
     pub fn view(&self) -> Vec<UiNode> {
         let Plan { prompt, repeat, time, day } = &self.plan;
-        let mut words = input("prompt", prompt, "What should the agent do?");
+        let mut words = input("prompt", prompt, tr("What should the agent do?"));
         if let UiNode::Input { rows, .. } = &mut words {
             *rows = 4;
         }
-        let repeats = REPEATS.map(|(_, name)| name.into()).to_vec();
+        let repeats = REPEATS.map(|(_, name)| tr(name).into()).to_vec();
         let selected_index = REPEATS.iter().position(|(it, _)| it == repeat).unwrap_or(0);
         let mut when =
             vec![UiNode::Select { id: "repeat".into(), options: repeats, selected_index }];
         if matches!(repeat, Repeat::Once | Repeat::Weekly) {
             let days = days(*repeat);
-            let name = |day: &Option<Day>| day.map_or("Next time".into(), |day| format!("{day:?}"));
+            let name = |day: &Option<Day>| {
+                day.map_or(tr("Next time").into(), |day| capitalized(day.name()))
+            };
             when.push(UiNode::Select {
                 id: "day".into(),
                 options: days.iter().map(name).collect(),
@@ -93,10 +95,10 @@ fn days(repeat: Repeat) -> Vec<Option<Day>> {
 /// How often a task runs, without its time.
 pub fn how_often(plan: &Plan) -> String {
     match (plan.repeat, plan.day) {
-        (Repeat::Weekly, Some(day)) => format!("Every {day:?}"),
+        (Repeat::Weekly, Some(day)) => tr_with("Every {day}", &[("day", &day.name())]),
         (repeat, _) => {
             let known = REPEATS.iter().find(|(it, _)| *it == repeat);
-            known.map_or("", |(_, name)| name).into()
+            known.map_or("", |(_, name)| tr(name)).into()
         }
     }
 }

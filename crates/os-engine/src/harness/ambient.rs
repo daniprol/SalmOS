@@ -6,6 +6,7 @@
 //! one, the person gets a button with that request: an agent that starts to change windows
 //! unasked would take the control away from the person, and spend their money.
 
+use os_core::language::spoken;
 use os_core::{Actor, BouncerDecision, Capability, EventRecord};
 use serde_json::{Value, json};
 
@@ -60,6 +61,9 @@ impl Runtime {
             return;
         };
         let mut state = json!({ "model": look.state, "messages": look.messages });
+        if !spoken().is_default() {
+            state["language"] = json!(format!("{:?}", spoken()));
+        }
         if event.message.msg_type == COPIED {
             let Some(copied) = self.copied_text() else { return };
             state["copied"] = json!(copied);

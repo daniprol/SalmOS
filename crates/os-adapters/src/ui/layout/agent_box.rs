@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use os_core::ui::Stage;
-use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode};
+use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 use os_look::text::shorten;
 use os_look::widgets;
@@ -151,10 +151,10 @@ fn rows_below(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, 
 
 fn work_row(rows: &mut Rows, stage: Stage, line: &str, inner: i32, theme: &Theme) {
     let is_paused = stage == Stage::Paused;
-    let (id, label) = if is_paused { (RESUME, "Continue") } else { (STOP, "Stop") };
+    let (id, label) = if is_paused { (RESUME, tr("Continue")) } else { (STOP, tr("Stop")) };
     let mut buttons = vec![UiNode::button(id, label, ButtonKind::Plain)];
     if !is_paused {
-        buttons.push(UiNode::button(WORK_STEPS, "Steps", ButtonKind::Plain));
+        buttons.push(UiNode::button(WORK_STEPS, tr("Steps"), ButtonKind::Plain));
     }
     let sizes = buttons.iter().map(|button| natural_size(button, inner, theme));
     let sizes: Vec<Size> = sizes.collect();
@@ -216,7 +216,7 @@ fn ask_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, vi
         chips(rows, content, inner, theme, view);
     }
 
-    let (key_w, key_h) = (px(theme.key_w("Enter")), px(theme.key_h()));
+    let (key_w, key_h) = (px(theme.key_w(tr("key|Enter"))), px(theme.key_h()));
     let word_w = match content.enter {
         "" => 0,
         word => text_width(theme.small, word) + 6,
@@ -269,13 +269,13 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         kind: ButtonKind::Normal,
         disabled: false,
         icon: Some(IconName::Target),
-        tip: "Point at something in a window".into(),
+        tip: tr("Point at something in a window").into(),
         active: view.agent_box.is_pointing,
     };
     let mut right = inner - TOOL_W;
     if content.can_grow {
         let is_grown = view.agent_box.is_grown;
-        let tip = if is_grown { "Hide the conversation" } else { "Show the conversation" };
+        let tip = if is_grown { tr("Hide the conversation") } else { tr("Show the conversation") };
         let grow = UiNode::icon_button(GROW, IconName::Up, tip, true);
         rows.put(grow, Rect::new(right, rows.y, TOOL_W, CHIP_H));
         right -= TOOL_W + 4;

@@ -246,6 +246,7 @@ mod tests {
             window_id: "notes".into(),
             prompt: "help".into(),
             now: String::new(),
+            language: Default::default(),
             background: false,
             mode: Mode::default(),
             target: None,

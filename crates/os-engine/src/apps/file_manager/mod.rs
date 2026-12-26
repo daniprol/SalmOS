@@ -5,7 +5,7 @@
 //! arrives. The OS sends `files_changed` whenever anybody changes a file, so the table is
 //! always up to date.
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, UiNode};
+use os_core::{App, AppState, Capability, Command, Message, OsError, UiNode, to_translate, tr};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -22,7 +22,7 @@ mod view;
 
 const ROOT: &str = ".";
 /// What the person calls it.
-const HOME: &str = "Home";
+const HOME: &str = to_translate("Home");
 const MAX_PREVIEW: usize = 2000;
 #[derive(Default)]
 pub struct FileManager {
@@ -74,7 +74,7 @@ impl App for FileManager {
     }
 
     fn title(&self) -> &str {
-        "Files"
+        tr("Files")
     }
 
     fn state_json(&self) -> Value {
@@ -282,11 +282,11 @@ impl Model {
     /// Why a new file can't have this name.
     fn problem_with(&self, name: &str) -> Option<&'static str> {
         if name.is_empty() {
-            Some("Type a name, such as ideas.txt")
+            Some(tr("Type a name, such as ideas.txt"))
         } else if name.contains('/') || name == ROOT || name == ".." {
-            Some("A name can't contain a slash")
+            Some(tr("A name can't contain a slash"))
         } else if self.entries.iter().any(|entry| entry.name == name) {
-            Some("There is a file with this name")
+            Some(tr("There is a file with this name"))
         } else {
             None
         }

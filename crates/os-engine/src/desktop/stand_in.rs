@@ -2,7 +2,9 @@
 //! `notes.lua`. It holds on to what the app had in it, so the session is saved with all of it,
 //! and the app is back at the first start that works.
 
-use os_core::{App, AppState, Command, Message, OsError, SavedWindow, TextStyle, UiNode};
+use os_core::{
+    App, AppState, Command, Message, OsError, SavedWindow, TextStyle, UiNode, tr, tr_with,
+};
 use serde_json::Value;
 
 pub struct StandIn {
@@ -41,8 +43,8 @@ impl App for StandIn {
 
     fn view(&self) -> UiNode {
         let line = |content: String, style| UiNode::text(content, style);
-        let nothing_lost = "Nothing in this window is lost. It comes back when the app works: \
-                            repair the app, and then start SalmOS again.";
+        let nothing_lost = tr("Nothing in this window is lost. It comes back when the app works: \
+                            repair the app, and then start SalmOS again.");
         UiNode::Window {
             id: String::new(),
             title: self.app_id.clone(),
@@ -53,14 +55,20 @@ impl App for StandIn {
             modal: false,
             flush: false,
             children: vec![
-                line(format!("This app can't start: {}", self.problem), TextStyle::Error),
+                line(
+                    tr_with("This app can't start: {problem}", &[("problem", &self.problem)]),
+                    TextStyle::Error,
+                ),
                 line(nothing_lost.into(), TextStyle::Normal),
             ],
         }
     }
 
     fn apply_lua_patch(&mut self, _: &str) -> Result<(), OsError> {
-        Err(OsError::Denied(format!("`{}` can't start, so it can't change", self.app_id)))
+        Err(OsError::Denied(tr_with(
+            "`{app}` can't start, so it can't change",
+            &[("app", &self.app_id)],
+        )))
     }
 
     fn snapshot(&self) -> AppState {

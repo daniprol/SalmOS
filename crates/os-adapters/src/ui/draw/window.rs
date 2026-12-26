@@ -1,6 +1,6 @@
 //! Windows: the frame, the title, and what the agent does with them.
 
-use os_core::{IconName, UiNode};
+use os_core::{IconName, UiNode, to_translate, tr};
 use os_look::icons::APPS;
 use os_look::skin::Fill;
 use os_look::widgets::Title;
@@ -9,7 +9,7 @@ use super::Painter;
 use crate::ui::icons::app_picture;
 use crate::ui::layout::{Parts, Placed, ScreenLayout, ScrollArea};
 
-const TRIAL: &str = "Trial with practice files. Yours are out of reach";
+const TRIAL: &str = to_translate("Trial with practice files. Yours are out of reach");
 
 impl Painter<'_> {
     /// The first box is the frame. The others are cut at the round corners of the window.
@@ -29,7 +29,7 @@ impl Painter<'_> {
         };
         self.ui.window(frame.rect.into(), &part.boxes, title);
         if let Some(sign) = part.trial {
-            self.ui.trial(sign.into(), TRIAL);
+            self.ui.trial(sign.into(), tr(TRIAL));
         }
         self.ui.inside(part.content.into());
         self.boxes(content);

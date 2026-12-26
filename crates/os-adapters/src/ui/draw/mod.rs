@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 pub use containers::status_letters;
 pub use controls::progress_share;
-use os_core::{Desktop, IconName, OsError, PictureFit, UiNode};
+use os_core::{Desktop, IconName, OsError, PictureFit, UiNode, tr};
 use os_look::skin::{BLACK, Rgba};
 use os_look::theme::{State, Wall};
 use os_look::widgets::preview;
@@ -45,8 +45,8 @@ use super::themes::Themes;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 
 /// The pictures of themes, by id and width. Another theme can get the id of a removed one, so each has its
-/// theme with it.
-type Previews = HashMap<(String, i32), (Arc<Theme>, Arc<Pixmap>)>;
+/// theme with it, and the title in the language that it was drawn in.
+type Previews = HashMap<(String, i32), (Arc<Theme>, &'static str, Arc<Pixmap>)>;
 
 /// Paper as large as the screen, and the pictures on it that stay the same.
 pub struct Sheet {
@@ -112,9 +112,14 @@ impl Sheet {
             let (picture, _) = super::layout::preview::preview_parts(placed.rect);
             let key = (theme.clone(), picture.w);
             let scale = self.canvas.scale;
-            if self.previews.get(&key).is_none_or(|(known, _)| !Arc::ptr_eq(known, &other)) {
-                let drawn = preview(&other, picture.w as f32, picture.h as f32, scale);
-                self.previews.insert(key, (other, drawn));
+            let title = tr("Notes");
+            let is_known = |(known, words, _): &(Arc<Theme>, &str, Arc<Pixmap>)| {
+                Arc::ptr_eq(known, &other) && *words == title
+            };
+            if !self.previews.get(&key).is_some_and(is_known) {
+                let size = (picture.w as f32, picture.h as f32);
+                let drawn = preview(&other, [title, tr("Done")], size, scale);
+                self.previews.insert(key, (other, title, drawn));
             }
         }
     }

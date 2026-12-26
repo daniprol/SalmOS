@@ -3,7 +3,10 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{AgentRequest, OsError, Outcome, Progress, Source, StepKind, ToolCall, ToolResult};
+use os_core::language::spoken;
+use os_core::{
+    AgentRequest, OsError, Outcome, Progress, Source, StepKind, ToolCall, ToolResult, tr, tr_with,
+};
 
 use super::AgentPrompt;
 use super::calls::SKIPPED;
@@ -53,7 +56,7 @@ impl Runtime {
             run.outcome = Outcome::Working;
             run.started_ms.get_or_insert(now);
         });
-        self.begin_step(id, StepKind::Think, "Thinking".into(), String::new());
+        self.begin_step(id, StepKind::Think, tr("Thinking").into(), String::new());
         let look = self.look_at(&window_id)?;
         let copied = self.copied_text().filter(|_| with_copied).map(String::from);
         self.learn_from_others(id);
@@ -66,6 +69,7 @@ impl Runtime {
             prompt,
             input,
             now: local_time(now)?,
+            language: spoken(),
             background: self.harness.request_of(id).is_some_and(|it| it.scheduled().is_some()),
             mode: self.harness.mode_of(Some(id)),
             target,
@@ -105,8 +109,9 @@ impl Runtime {
     pub(super) fn check_limits(&mut self, id: &str) -> Result<(), String> {
         let (used, limit) = (self.tokens_of(id), self.settings.budget.request_tokens);
         let result = match self.check_budget() {
-            Ok(()) if limit > 0 && used >= limit => Err(format!(
-                "this request used {used} tokens, and the limit in Settings is {limit}"
+            Ok(()) if limit > 0 && used >= limit => Err(tr_with(
+                "this request used {used} tokens, and the limit in Settings is {limit}",
+                &[("used", &used), ("limit", &limit)],
             )),
             result => result,
         };
@@ -141,7 +146,7 @@ impl Runtime {
                 let run = self.harness.run(id);
                 if failure.is_some() && run.is_some_and(|it| build_of(&it.conversation).is_some()) {
                     // The person sees what is wrong with the app. The other words are for the agent.
-                    failure = Some("the agent ended before the app was ready".into());
+                    failure = Some(tr("the agent ended before the app was ready").into());
                 }
                 self.end_thinking(id);
                 self.end_task(id, failure);
@@ -158,7 +163,7 @@ impl Runtime {
 fn failure_of(history: &[(ToolCall, ToolResult)]) -> Option<String> {
     let mut results = history.iter().map(|(_, result)| result);
     match results.rfind(|result| result.output != SKIPPED) {
-        None => Some("it answered without doing anything".into()),
+        None => Some(tr("it answered without doing anything").into()),
         Some(ToolResult { ok: true, .. }) => None,
         // The person knows that they said no, and nothing is broken.
         Some(result) if result.output == refusal().to_string() => None,

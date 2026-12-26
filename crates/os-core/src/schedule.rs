@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::language::{tr, tr_with};
 use crate::mode::Source;
 use crate::run::Outcome;
 
@@ -62,6 +63,21 @@ pub enum Day {
     Sunday,
 }
 
+impl Day {
+    /// As it stands in a sentence.
+    pub fn name(self) -> &'static str {
+        match self {
+            Day::Monday => tr("Monday"),
+            Day::Tuesday => tr("Tuesday"),
+            Day::Wednesday => tr("Wednesday"),
+            Day::Thursday => tr("Thursday"),
+            Day::Friday => tr("Friday"),
+            Day::Saturday => tr("Saturday"),
+            Day::Sunday => tr("Sunday"),
+        }
+    }
+}
+
 /// How a task went the last time.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LastRun {
@@ -75,13 +91,15 @@ impl Plan {
     /// Whether it makes sense, with a reason when it doesn't.
     pub fn check(&self) -> Result<(), OsError> {
         let problem = if self.prompt.trim().is_empty() {
-            "say what the agent should do"
+            tr("say what the agent should do")
         } else if self.prompt.chars().count() > MAX_PROMPT {
-            "the request is too long. Put the details into a file, and tell the agent to read it"
+            tr(
+                "the request is too long. Put the details into a file, and tell the agent to read it",
+            )
         } else if self.clock_time().is_none() {
-            "write the time as 08:30"
+            tr("write the time as 08:30")
         } else if self.repeat == Repeat::Weekly && self.day.is_none() {
-            "a weekly task needs a `day`, such as `monday`"
+            tr("a weekly task needs a `day`, such as `monday`")
         } else {
             return Ok(());
         };
@@ -100,14 +118,20 @@ impl Plan {
         let (hour, minute) = self.clock_time().unwrap_or_default();
         let time = format!("{hour:02}:{minute:02}");
         match (self.repeat, self.day) {
-            (Repeat::Once, Some(day)) => format!("Once on {day:?} at {time}"),
-            (Repeat::Once, None) => format!("Once at {time}"),
-            (Repeat::Hourly, _) if minute == 0 => "Every hour".into(),
-            (Repeat::Hourly, _) => format!("Every hour, {minute} minutes past"),
-            (Repeat::Daily, _) => format!("Every day at {time}"),
-            (Repeat::Weekdays, _) => format!("Monday to Friday at {time}"),
-            (Repeat::Weekly, Some(day)) => format!("Every {day:?} at {time}"),
-            (Repeat::Weekly, None) => format!("Every week at {time}"),
+            (Repeat::Once, Some(day)) => {
+                tr_with("Once on {day} at {time}", &[("day", &day.name()), ("time", &time)])
+            }
+            (Repeat::Once, None) => tr_with("Once at {time}", &[("time", &time)]),
+            (Repeat::Hourly, _) if minute == 0 => tr("Every hour").into(),
+            (Repeat::Hourly, _) => {
+                tr_with("Every hour, {minute} minutes past", &[("minute", &minute)])
+            }
+            (Repeat::Daily, _) => tr_with("Every day at {time}", &[("time", &time)]),
+            (Repeat::Weekdays, _) => tr_with("Monday to Friday at {time}", &[("time", &time)]),
+            (Repeat::Weekly, Some(day)) => {
+                tr_with("Every {day} at {time}", &[("day", &day.name()), ("time", &time)])
+            }
+            (Repeat::Weekly, None) => tr_with("Every week at {time}", &[("time", &time)]),
         }
     }
 }

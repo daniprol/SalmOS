@@ -90,7 +90,7 @@ impl Runtime {
         let agents = self.agents.as_ref()?;
         Some(AgentSetup {
             providers: agents.providers.clone(),
-            keys_go_to: self.secrets.as_ref().map(|it| it.place.clone()).unwrap_or_default(),
+            keys_go_to: self.secrets.as_ref().map(|it| (it.place)()).unwrap_or_default(),
             connection: self.harness.connection.clone(),
         })
     }

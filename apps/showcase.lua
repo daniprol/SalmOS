@@ -8,10 +8,10 @@ app = { id = "showcase", title = "Showcase", icon = "shapes", capabilities = {} 
 function init()
   return {
     tab = 1,
-    last = "Try something",
+    last = tr("Try something"),
     clicks = 0,
     name = "Ada",
-    story = "Two lines\nof text",
+    story = tr("Two lines\nof text"),
     sound = true,
     volume = 40,
     asking = false, -- true while the dialog is open
@@ -26,10 +26,16 @@ function init()
   }
 end
 
-sizes = { "Small", "Medium", "Large" }
-colors = { "Red", "Green", "Blue" }
-fruits = { "Apple", "Banana", "Cherry", "Fig", "Grape", "Kiwi", "Lemon", "Mango" }
-files = { { "photos", "Folder" }, { "budget.csv", "12 KB" }, { "ideas.txt", "2 KB" } }
+-- Functions, because the person can change the language while the window is open.
+function sizes() return { tr("Small"), tr("Medium"), tr("Large") } end
+function colors() return { tr("Red"), tr("Green"), tr("Blue") } end
+function fruits()
+  return { tr("Apple"), tr("Banana"), tr("Cherry"), tr("Fig"), tr("Grape"), tr("Kiwi"), tr("Lemon"),
+    tr("Mango") }
+end
+function files()
+  return { { "photos", tr("Folder") }, { "budget.csv", "12 KB" }, { "ideas.txt", "2 KB" } }
+end
 people = { { "Ada", "1815" }, { "Grace", "1906" }, { "Alan", "1912" } }
 
 function update(m, msg)
@@ -56,15 +62,17 @@ function update(m, msg)
 end
 
 function describe(msg)
-  local text = "Message: " .. msg.type
+  local text = tr("Message: {type}", { type = msg.type })
   for _, field in ipairs { "arg", "index", "checked", "value" } do
     if msg[field] ~= nil then text = text .. ", " .. field .. " = " .. tostring(msg[field]) end
   end
   return text
 end
 
-tabs = { "Buttons", "Fields", "Lists", "Text", "Grids", "Terminal", "Pictures", "Charts", "Changes",
-  "Steps" }
+function tabs()
+  return { tr("Buttons"), tr("Fields"), tr("Lists"), tr("Text"), tr("Grids"), tr("Terminal"),
+    tr("Pictures"), tr("Charts"), tr("Changes"), tr("Steps") }
+end
 
 function view(m)
   if m.asking then return dialog() end
@@ -72,13 +80,13 @@ function view(m)
     buttons_page, fields_page, lists_page, text_page, grids_page, terminal_page, pictures_page,
     charts_page, changes_page, steps_page,
   }
-  return Window("Showcase", {
+  return Window(tr("Showcase"), {
     w = 600, h = 530,
     Row { -- a row that starts with a menu is a menu bar
-      Menu { id = "menu", label = "File", items = { "New", "Open", "-", "Reset" } },
-      Menu { id = "help", label = "Help", items = { "About" } },
+      Menu { id = "menu", label = tr("File"), items = { tr("New"), tr("Open"), "-", tr("Reset") } },
+      Menu { id = "help", label = tr("Help"), items = { tr("About") } },
     },
-    Tabs { id = "tab", labels = tabs, selected_index = m.tab, pages[m.tab](m) },
+    Tabs { id = "tab", labels = tabs(), selected_index = m.tab, pages[m.tab](m) },
     Text(m.last, "dim"),
   })
 end
@@ -86,13 +94,13 @@ end
 -- A modal window dims everything behind it. Enter presses its primary button, and Escape the one
 -- with the id `cancel`.
 function dialog()
-  return Window("Showcase", {
+  return Window(tr("Showcase"), {
     w = 600, h = 530, modal = true,
-    Text("Start again?", "heading"),
-    Text("Everything that you changed in this window goes back to how it was."),
+    Text(tr("Start again?"), "heading"),
+    Text(tr("Everything that you changed in this window goes back to how it was.")),
     Row {
-      Button { id = "reset", label = "Start again", kind = "primary" },
-      Button { id = "cancel", label = "Cancel" },
+      Button { id = "reset", label = tr("Start again"), kind = "primary" },
+      Button { id = "cancel", label = tr("Cancel") },
     },
   })
 end
@@ -100,29 +108,30 @@ end
 function buttons_page(m)
   return {
     Row {
-      Button { id = "press:normal", label = "Normal" },
-      Button { id = "press:primary", label = "Primary", kind = "primary" },
-      Button { id = "press:accent", label = "Accent", kind = "accent" },
-      Button { id = "press:off", label = "Disabled", disabled = true },
+      Button { id = "press:normal", label = tr("Normal") },
+      Button { id = "press:primary", label = tr("Primary"), kind = "primary" },
+      Button { id = "press:accent", label = tr("Accent"), kind = "accent" },
+      Button { id = "press:off", label = tr("Disabled"), disabled = true },
     },
     Row {
-      Button { id = "press:ghost", label = "Suggestion", ghost = true },
-      Button { id = "press:fix", label = "Fix", kind = "fix" },
-      Button { id = "press:plain", label = "Plain", kind = "plain" },
+      Button { id = "press:ghost", label = tr("Suggestion"), ghost = true },
+      Button { id = "press:fix", label = tr("Fix"), kind = "fix" },
+      Button { id = "press:plain", label = tr("Plain"), kind = "plain" },
     },
     Row { -- a button with only an icon needs a tip. The quiet one shows when the mouse is here
       gap = 2,
-      Button { id = "press:plus", icon = "plus", tip = "Add" },
-      Button { id = "press:undo", icon = "undo", tip = "Undo", disabled = true },
-      Button { id = "press:target", icon = "target", tip = "Point", active = true },
-      Text("Icons for toolbars", "dim"),
-      Button { id = "press:close", icon = "close", tip = "Remove", kind = "quiet" },
+      Button { id = "press:plus", icon = "plus", tip = tr("Add") },
+      Button { id = "press:undo", icon = "undo", tip = tr("Undo"), disabled = true },
+      Button { id = "press:target", icon = "target", tip = tr("Point"), active = true },
+      Text(tr("Icons for toolbars"), "dim"),
+      Button { id = "press:close", icon = "close", tip = tr("Remove"), kind = "quiet" },
     },
-    Button { id = "dialog", label = "Open a dialog" },
+    Button { id = "dialog", label = tr("Open a dialog") },
     Separator(),
     Row {
-      Text("Pressed " .. m.clicks .. " times"),
-      Text { m.clicks % 11 .. " of 10", "dim", align = "right" },
+      Text(tr("Pressed {count} times", { count = m.clicks })),
+      Text { tr("{done} of {total}", { done = m.clicks % 11, total = 10 }), "dim",
+        align = "right" },
     },
     Progress { value = m.clicks % 11, max = 10 },
   }
@@ -130,21 +139,21 @@ end
 
 function fields_page(m)
   return {
-    Input { id = "name", value = m.name, placeholder = "Your name", plain = true,
+    Input { id = "name", value = m.name, placeholder = tr("Your name"), plain = true,
       style = "heading" },
     Input { id = "story", value = m.story, rows = 3 },
     Row {
-      Checkbox { id = "sound", label = "Sound", checked = m.sound },
+      Checkbox { id = "sound", label = tr("Sound"), checked = m.sound },
       Slider { id = "volume", value = m.volume, step = 5 },
       Text(m.volume .. "%", "dim"),
     },
-    Checkbox { id = "task", label = "A task, struck through when it is done", checked = m.task,
+    Checkbox { id = "task", label = tr("A task, struck through when it is done"), checked = m.task,
       done_style = true },
     Row {
-      Group("Size", { Radio { id = "size", options = sizes, selected_index = m.size } }),
+      Group(tr("Size"), { Radio { id = "size", options = sizes(), selected_index = m.size } }),
       Column {
-        Text("Color", "dim"),
-        Select { id = "color", options = colors, selected_index = m.color },
+        Text(tr("Color"), "dim"),
+        Select { id = "color", options = colors(), selected_index = m.color },
       },
     },
   }
@@ -154,10 +163,11 @@ end
 function lists_page(m)
   return SplitPane {
     ratio = 0.35,
-    List { id = "fruit", items = fruits, selected_index = m.fruit },
+    List { id = "fruit", items = fruits(), selected_index = m.fruit },
     Column {
-      Table { id = "row", headers = { "Name", "Born" }, rows = people, selected_index = m.row },
-      Table { id = "file", headers = { "File", "Size" }, rows = files,
+      Table { id = "row", headers = { tr("Name"), tr("Born") }, rows = people,
+        selected_index = m.row },
+      Table { id = "file", headers = { tr("File"), tr("Size") }, rows = files(),
         icons = { "folder", "file", "notes" }, selected_index = m.file },
     },
   }
@@ -166,16 +176,16 @@ end
 function text_page()
   return Scroll {
     id = "styles",
-    Text("Heading", "heading"),
-    Text("Normal text, long enough to need a second line in a window of this size."),
+    Text(tr("Heading"), "heading"),
+    Text(tr("Normal text, long enough to need a second line in a window of this size.")),
     Flow {
-      Text("A text can have "), Link { id = "press:link", label = "a link in it" },
-      Text(", and goes on after the link in the same line."),
+      Text(tr("A text can have ")), Link { id = "press:link", label = tr("a link in it") },
+      Text(tr(", and goes on after the link in the same line.")),
     },
-    Text("Dim text for hints", "dim"),
-    Text { "Text at the right", align = "right" },
-    Text("Mono text: 0123456789", "mono"),
-    Text("Error text", "error"),
+    Text(tr("Dim text for hints"), "dim"),
+    Text { tr("Text at the right"), align = "right" },
+    Text(tr("Mono text: 0123456789"), "mono"),
+    Text(tr("Error text"), "error"),
   }
 end
 
@@ -199,15 +209,15 @@ end
 function changes_page()
   local lines = {
     { kind = "file", text = "notes/shopping.txt" },
-    { kind = "skipped", text = "3 lines" },
-    { kind = "same", number = 4, text = "Bread" },
-    { kind = "removed", number = 5, text = "2 apples" },
-    { kind = "added", number = 5, text = "6 apples" },
-    { kind = "added", number = 6, text = "Cinnamon" },
-    { kind = "same", number = 7, text = "Butter" },
+    { kind = "skipped", text = tr("3 lines") },
+    { kind = "same", number = 4, text = tr("Bread") },
+    { kind = "removed", number = 5, text = tr("2 apples") },
+    { kind = "added", number = 5, text = tr("6 apples") },
+    { kind = "added", number = 6, text = tr("Cinnamon") },
+    { kind = "same", number = 7, text = tr("Butter") },
   }
   return {
-    Text("What a text was and what it becomes", "strong"),
+    Text(tr("What a text was and what it becomes"), "strong"),
     Scroll { id = "changes", Diff { lines = lines } },
   }
 end
@@ -215,14 +225,14 @@ end
 -- What an agent does. A line with a `depth` is below the one before it.
 function steps_page(m)
   local items = {
-    { stage = "done", label = "Read notes/recipes.txt", detail = "2 s" },
-    { stage = "working", label = "Make the app Recipes", detail = "1:24" },
-    { stage = "done", label = "Draw the list", detail = "240 lines", depth = 1 },
-    { stage = "asking", label = "Read the folder Pictures", depth = 1 },
-    { stage = "failed", label = "Test the search", detail = "8 s", depth = 1 },
-    { stage = "paused", label = "Write the help", depth = 1 },
-    { stage = "stopped", label = "Look for more recipes" },
-    { stage = "waiting", label = "Install it" },
+    { stage = "done", label = tr("Read notes/recipes.txt"), detail = "2 s" },
+    { stage = "working", label = tr("Make the app Recipes"), detail = "1:24" },
+    { stage = "done", label = tr("Draw the list"), detail = tr("240 lines"), depth = 1 },
+    { stage = "asking", label = tr("Read the folder Pictures"), depth = 1 },
+    { stage = "failed", label = tr("Test the search"), detail = "8 s", depth = 1 },
+    { stage = "paused", label = tr("Write the help"), depth = 1 },
+    { stage = "stopped", label = tr("Look for more recipes") },
+    { stage = "waiting", label = tr("Install it") },
   }
   return Steps { id = "step", items = items, selected_index = m.step }
 end
@@ -231,7 +241,7 @@ function terminal_page(m)
   local lines = {
     { style = "command", text = "~ $ ls" },
     { style = "output", text = "notes  todo.txt" },
-    { style = "error", text = "An error" },
+    { style = "error", text = tr("An error") },
   }
   return Terminal { id = "line", lines = lines, prompt = "~ $", value = m.line }
 end
@@ -252,11 +262,11 @@ function charts_page()
   local load = {}
   for i = 1, 60 do load[i] = 45 + 30 * math.sin(i / 6) + 12 * math.sin(i * 1.7) end
   return {
-    Text("A line shows how something goes on", "strong"),
-    Chart { kind = "line", values = load, max = 100, labels = { "1 minute ago", "now" } },
-    Text("Bars compare a few numbers, here with a limit", "strong"),
+    Text(tr("A line shows how something goes on"), "strong"),
+    Chart { kind = "line", values = load, max = 100, labels = { tr("1 minute ago"), tr("now") } },
+    Text(tr("Bars compare a few numbers, here with a limit"), "strong"),
     Chart { kind = "bars", values = { 3, 5.5, 4, 8, 6, 2, 4.5 }, limit = 7,
-      labels = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" } },
+      labels = { tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun") } },
   }
 end
 

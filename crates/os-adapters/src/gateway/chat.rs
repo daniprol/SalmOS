@@ -3,7 +3,7 @@
 //! Gemini signs its tool calls and rejects a conversation without the signatures. See
 //! <https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures>.
 
-use os_core::{OsError, ToolResult};
+use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
@@ -72,15 +72,18 @@ pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {
     // Some servers say `stop` even when there are tool calls, so only the bad reasons count.
     match choice["finish_reason"].as_str() {
         Some("length") => {
-            return Err(OsError::Brain("the answer was longer than max_tokens allows".into()));
+            return Err(OsError::Brain(tr("the answer was longer than max_tokens allows").into()));
         }
         Some("content_filter") => {
-            return Err(OsError::Brain("the server's filter stopped the answer".into()));
+            return Err(OsError::Brain(tr("the server's filter stopped the answer").into()));
         }
         _ => {}
     }
     if let Some(refusal) = choice["message"]["refusal"].as_str() {
-        return Err(OsError::Brain(format!("the model declined this request: {refusal}")));
+        return Err(OsError::Brain(tr_with(
+            "the model declined this request: {refusal}",
+            &[("refusal", &refusal)],
+        )));
     }
 
     let text = choice["message"]["content"].as_str().unwrap_or_default();

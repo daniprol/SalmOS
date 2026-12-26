@@ -2,7 +2,9 @@
 //! exactly would happen.
 
 use os_core::page::FieldValue;
-use os_core::{Actor, Command, PageAction, Shortcuts, Source, UiNode};
+use os_core::{
+    Actor, Command, PageAction, Shortcuts, Source, UiNode, fill, to_translate, tr, tr_with,
+};
 
 use super::{Question, capitalized};
 use crate::desktop::Windows;
@@ -15,7 +17,8 @@ use crate::services::{Links, arguments_in_words};
 
 /// How many things that the agent has read are in a question by name.
 const MAX_NAMED: usize = 12;
-const PRIVATE: &str = "Its name looks private. The company of your model could see what is in it.";
+const PRIVATE: &str =
+    to_translate("Its name looks private. The company of your model could see what is in it.");
 
 impl Question {
     /// The question as it appears on the screen.
@@ -32,27 +35,29 @@ impl Question {
         let (what, detail) = self.what_and_detail(windows, schedule, shortcuts, links);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
-            Some(who) => format!("{who} wants to {what}"),
-            None => format!("{}?", capitalized(&what)),
+            Some(who) => tr_with("{who} wants to {what}", &[("who", &who), ("what", &what)]),
+            None => tr_with("{what}?", &[("what", &capitalized(&what))]),
         };
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let run = self.request.run().unwrap_or_default().into();
         let read = self.what_was_read();
         let trust = match self.foreign.as_slice() {
             _ if !self.can_be_trusted() => String::new(),
-            [source] => format!("Allow, and trust {source} here"),
-            _ => "Allow, and trust all of these here".into(),
+            [source] => tr_with("Allow, and trust {source} here", &[("source", &source)]),
+            _ => tr("Allow, and trust all of these here").into(),
         };
         let mut because = match self.foreign.is_empty() {
             true => String::new(),
-            false if self.is_reason => format!("It has read {read}, so it asks first."),
-            false => format!("It has read {read}."),
+            false if self.is_reason => {
+                tr_with("It has read {read}, so it asks first.", &[("read", &read)])
+            }
+            false => tr_with("It has read {read}.", &[("read", &read)]),
         };
         if let Command::RunShell { network, .. } = &self.request.command {
             because = format!("{because} {}", confine::in_words(confines, *network)).trim().into();
         }
         if self.is_for_good(links) {
-            because = format!("{because} Undo can't take this back.").trim().into();
+            because = format!("{because} {}", tr("Undo can't take this back.")).trim().into();
         }
         // A yes to everything from there is more than one to this file.
         let lasting = if trust.is_empty() { lasting.into() } else { String::new() };
@@ -79,10 +84,14 @@ impl Question {
         if names.len() > MAX_NAMED {
             let more = names.len() - 1;
             names.truncate(1);
-            names.push(format!("{more} other things that are not from you"));
+            names.push(tr_with("{more} other things that are not from you", &[("more", &more)]));
         }
         let last = names.pop().unwrap_or_default();
-        if names.is_empty() { last } else { format!("{} and {last}", names.join(", ")) }
+        if names.is_empty() {
+            last
+        } else {
+            tr_with("{names} and {last}", &[("names", &names.join(", ")), ("last", &last)])
+        }
     }
 
     /// Who asks, in words. `None` for the person who reads the question.
@@ -91,17 +100,22 @@ impl Question {
         Some(match actor {
             Actor::Human => return None,
             // An app went on by itself when it got a result.
-            Actor::System => format!("The app {}", title(windows, window_id)),
-            Actor::Remote(name) => format!("{name} (remote)"),
-            Actor::Agent(_) if *actor == agent() => "The agent".into(),
-            Actor::Agent(name) if name == HINT_NAME => "The suggestion that you accepted".into(),
+            Actor::System => tr_with("The app {title}", &[("title", &title(windows, window_id))]),
+            Actor::Remote(name) => tr_with("{name} (remote)", &[("name", name)]),
+            Actor::Agent(_) if *actor == agent() => tr("The agent").into(),
+            Actor::Agent(name) if name == HINT_NAME => {
+                tr("The suggestion that you accepted").into()
+            }
             // A window's own code, see `Request::acting_as`.
             Actor::Agent(name) => match windows.get(name) {
                 Some(window) if window.source.is_some() => {
-                    format!("The app {}", title(windows, name))
+                    tr_with("The app {title}", &[("title", &title(windows, name))])
                 }
-                Some(_) => format!("Code changed by the agent in {}", title(windows, name)),
-                None => format!("The agent {name}"),
+                Some(_) => tr_with(
+                    "Code changed by the agent in {title}",
+                    &[("title", &title(windows, name))],
+                ),
+                None => tr_with("The agent {name}", &[("name", &name)]),
             },
         })
     }
@@ -113,8 +127,8 @@ impl Question {
         };
         let arguments = arguments_in_words(arguments);
         match links.words(id) {
-            Some((what, true)) => (format!("read from {what}"), arguments),
-            Some((what, false)) => (format!("use {what}"), arguments),
+            Some((what, true)) => (tr_with("read from {what}", &[("what", &what)]), arguments),
+            Some((what, false)) => (tr_with("use {what}", &[("what", &what)]), arguments),
             None => (id.clone(), arguments),
         }
     }
@@ -128,66 +142,85 @@ impl Question {
         links: &Links,
     ) -> (String, String) {
         match &self.request.command {
-            Command::DeletePath { path } => {
-                (format!("delete {path}"), "It goes to the trash. Undo brings it back.".into())
-            }
+            Command::DeletePath { path } => (
+                tr_with("delete {path}", &[("path", path)]),
+                tr("It goes to the trash. Undo brings it back.").into(),
+            ),
             Command::WriteFile { .. } if !self.also.is_empty() => {
                 let is_new = self.before.iter().any(Option::is_none);
-                let verb = if is_new { "write" } else { "overwrite" };
-                let what = format!("{verb} {} files", self.also.len() + 1);
-                (what, "Undo brings the old versions back.".into())
+                let count = self.also.len() + 1;
+                let what = match is_new {
+                    true => tr_with("write {count} files", &[("count", &count)]),
+                    false => tr_with("overwrite {count} files", &[("count", &count)]),
+                };
+                (what, tr("Undo brings the old versions back.").into())
             }
-            Command::WriteFile { path, .. } if self.before == [None] => {
-                (format!("make the file {path}"), "Undo takes it away again.".into())
-            }
-            Command::WriteFile { path, .. } => {
-                (format!("overwrite {path}"), "Undo brings the old version back.".into())
-            }
-            Command::RenamePath { path, new_path } => {
-                (format!("rename {path} to {new_path}"), "Undo brings the old name back.".into())
-            }
+            Command::WriteFile { path, .. } if self.before == [None] => (
+                tr_with("make the file {path}", &[("path", &path)]),
+                tr("Undo takes it away again.").into(),
+            ),
+            Command::WriteFile { path, .. } => (
+                tr_with("overwrite {path}", &[("path", path)]),
+                tr("Undo brings the old version back.").into(),
+            ),
+            Command::RenamePath { path, new_path } => (
+                tr_with("rename {path} to {new_path}", &[("path", &path), ("new_path", &new_path)]),
+                tr("Undo brings the old name back.").into(),
+            ),
             // Only for what looks private.
             Command::ReadFile { path } | Command::OpenPicture { path, .. } => {
-                (format!("read {path}"), PRIVATE.into())
+                (tr_with("read {path}", &[("path", path)]), tr(PRIVATE).into())
             }
-            Command::ListDir { path } => (format!("look into the folder {path}"), PRIVATE.into()),
-            Command::FindFiles { path, .. } => (format!("search in {path}"), PRIVATE.into()),
-            Command::RunShell { command, .. } => ("run a shell command".into(), command.clone()),
+            Command::ListDir { path } => {
+                (tr_with("look into the folder {path}", &[("path", &path)]), tr(PRIVATE).into())
+            }
+            Command::FindFiles { path, .. } => {
+                (tr_with("search in {path}", &[("path", &path)]), tr(PRIVATE).into())
+            }
+            Command::RunShell { command, .. } => {
+                (tr("run a shell command").into(), command.clone())
+            }
             Command::Browse { action, .. } => web_question(action),
-            Command::ReadLink { address } => ("read something on the web".into(), address.clone()),
+            Command::ReadLink { address } => {
+                (tr("read something on the web").into(), address.clone())
+            }
             Command::UseService { .. } => self.tool_in_words(links),
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
-                    let what = format!("close {}", title(windows, id));
-                    (what, "Undo opens it again, with everything in it.".into())
+                    let what = tr_with("close {title}", &[("title", &title(windows, id))]);
+                    (what, tr("Undo opens it again, with everything in it.").into())
                 }
                 name if changes_schedule(name) => schedule.in_words(name, payload),
-                "os.undo" => ("undo the last change".into(), String::new()),
-                "os.pause_agent" => ("pause the agent".into(), String::new()),
-                "os.resume_agent" => ("let the agent go on".into(), String::new()),
-                "os.stop" => ("stop the running command".into(), String::new()),
+                "os.undo" => (tr("undo the last change").into(), String::new()),
+                "os.pause_agent" => (tr("pause the agent").into(), String::new()),
+                "os.resume_agent" => (tr("let the agent go on").into(), String::new()),
+                "os.stop" => (tr("stop the running command").into(), String::new()),
                 "os.setting" => match KeyChange::read(msg_type, payload) {
                     Some(change) => change.in_words(shortcuts),
-                    None => ("change a setting".into(), payload.to_string()),
+                    None => (tr("change a setting").into(), payload.to_string()),
                 },
-                "os.save_app" => ("save an app in the drawer".into(), String::new()),
+                "os.save_app" => (tr("save an app in the drawer").into(), String::new()),
                 "os.import_app" => {
                     let source = payload["source"].as_str().unwrap_or_default();
-                    ("put an app in the drawer".into(), source.into())
+                    (tr("put an app in the drawer").into(), source.into())
                 }
                 "os.tag_app" | "os.export_app" | "os.remove_app" => {
-                    let what = msg_type.trim_start_matches("os.").trim_end_matches("_app");
+                    let what = match msg_type.as_str() {
+                        "os.tag_app" => tr("tag the app {id} in the drawer"),
+                        "os.export_app" => tr("export the app {id} in the drawer"),
+                        _ => tr("remove the app {id} in the drawer"),
+                    };
                     let id = payload["app"].as_str().unwrap_or_default();
-                    (format!("{what} the app {id} in the drawer"), String::new())
+                    (fill(what, &[("id", &id)]), String::new())
                 }
                 "os.import_theme" => {
                     let source = payload["source"].as_str().unwrap_or_default();
-                    ("add a theme and use it".into(), source.into())
+                    (tr("add a theme and use it").into(), source.into())
                 }
-                "os.remove_theme" => ("remove a theme".into(), String::new()),
-                "os.redo" => ("redo what was undone".into(), String::new()),
-                _ => ("go to another moment in the history".into(), String::new()),
+                "os.remove_theme" => (tr("remove a theme").into(), String::new()),
+                "os.redo" => (tr("redo what was undone").into(), String::new()),
+                _ => (tr("go to another moment in the history").into(), String::new()),
             },
             other => (command_name(other), String::new()),
         }
@@ -197,26 +230,32 @@ impl Question {
 /// What would be sent to a website. The words of the page are in quotes, and only in the detail.
 fn web_question(action: &PageAction) -> (String, String) {
     match action {
-        PageAction::Open { url } => ("open a web page".into(), url.clone()),
+        PageAction::Open { url } => (tr("open a web page").into(), url.clone()),
         PageAction::Fill { site, fields, button, enter, .. } => {
             let filled = fields.iter().map(|field| {
                 let value = match &field.value {
                     FieldValue::Text(text) | FieldValue::Chosen(text) => text.as_str(),
-                    FieldValue::Checked(true) => "on",
-                    FieldValue::Checked(false) => "off",
+                    FieldValue::Checked(true) => tr("on"),
+                    FieldValue::Checked(false) => tr("off"),
                 };
                 format!("{:?}: {value:?}", field.label)
             });
-            let pressed = button.iter().map(|button| format!("Press {:?}", button.label));
-            let entered = enter.iter().map(|_| "Press Enter".to_string());
+            let pressed = button.iter().map(|button| {
+                tr_with("Press {button}", &[("button", &format!("{:?}", button.label))])
+            });
+            let entered = enter.iter().map(|_| tr("Press Enter").to_string());
             let detail: Vec<String> = filled.chain(pressed).chain(entered).collect();
-            let what = if fields.is_empty() { "press a button" } else { "fill in a form" };
-            (format!("{what} on {site}"), detail.join("\n"))
+            let what = match fields.is_empty() {
+                true => tr_with("press a button on {site}", &[("site", site)]),
+                false => tr_with("fill in a form on {site}", &[("site", site)]),
+            };
+            (what, detail.join("\n"))
         }
-        PageAction::UseTool { site, name, input, .. } => {
-            (format!("use a function of {site}"), format!("{name:?} with {input}"))
-        }
-        _ => ("look at a web page".into(), String::new()),
+        PageAction::UseTool { site, name, input, .. } => (
+            tr_with("use a function of {site}", &[("site", &site)]),
+            tr_with("{name} with {input}", &[("name", &format!("{name:?}")), ("input", &input)]),
+        ),
+        _ => (tr("look at a web page").into(), String::new()),
     }
 }
 

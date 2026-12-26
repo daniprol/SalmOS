@@ -1,7 +1,7 @@
 //! Tool calls in the words of people: `Reading a.txt` while it happens, `Read a.txt` afterwards.
 
 use os_core::agent::FsOp;
-use os_core::{StepKind, ToolCall};
+use os_core::{StepKind, ToolCall, fill, to_translate, tr};
 
 use super::cut_line;
 use crate::builds::build_of;
@@ -10,29 +10,36 @@ use crate::runtime::Runtime;
 
 const MAX_COMMAND: usize = 40;
 /// Before what an agent changed or sent at an outside service.
-pub(super) const USED: &str = "Used";
+const USED: &str = to_translate("Used {what}");
 
 /// What a tool call is, for the list of steps.
 pub(super) struct Words {
     pub kind: StepKind,
-    /// `Reading`, and `Read`.
-    verbs: (&'static str, &'static str),
+    /// `Reading {what}`, and `Read {what}`.
+    sentences: (&'static str, &'static str),
     /// `a.txt`.
     what: String,
 }
 
 impl Words {
     fn new(kind: StepKind, doing: &'static str, did: &'static str, what: String) -> Self {
-        Words { kind, verbs: (doing, did), what }
+        Words { kind, sentences: (doing, did), what }
     }
 
     pub fn doing(&self) -> String {
-        format!("{} {}", self.verbs.0, self.what).trim_end().into()
+        fill(self.sentences.0, &[("what", &self.what)])
     }
 
     pub fn did(&self) -> String {
-        format!("{} {}", self.verbs.1, self.what).trim_end().into()
+        fill(self.sentences.1, &[("what", &self.what)])
     }
+}
+
+/// What an outside service was used for, from the label of the step that did it.
+pub(super) fn what_was_used(label: &str) -> &str {
+    let around = tr(USED).split_once("{what}");
+    let what = around.and_then(|(before, after)| label.strip_prefix(before)?.strip_suffix(after));
+    what.unwrap_or(label)
 }
 
 impl Runtime {
@@ -41,74 +48,153 @@ impl Runtime {
         match call {
             ToolCall::InspectUi { window_id } => {
                 let window_id = window_id.as_deref().unwrap_or(DESKTOP_ID);
-                Words::new(StepKind::Look, "Looking at", "Looked at", title(window_id))
+                Words::new(
+                    StepKind::Look,
+                    tr("Looking at {what}"),
+                    tr("Looked at {what}"),
+                    title(window_id),
+                )
             }
             ToolCall::SendMessage { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.open" => {
                     let app = payload["app"].as_str().unwrap_or_default();
                     let known = self.registry.infos().into_iter().find(|info| info.id == app);
                     let app = known.map_or(app.into(), |info| info.title);
-                    Words::new(StepKind::Use, "Opening", "Opened", app)
+                    Words::new(StepKind::Use, tr("Opening {what}"), tr("Opened {what}"), app)
                 }
-                "os.theme" => Words::new(StepKind::Use, "Changing", "Changed", "the theme".into()),
-                "os.close" => Words::new(StepKind::Use, "Closing", "Closed", title(window_id)),
-                name if name.starts_with("os.") => {
-                    Words::new(StepKind::Use, "Arranging", "Arranged", title(window_id))
-                }
-                _ => Words::new(StepKind::Use, "Using", "Used", title(window_id)),
+                "os.theme" => Words::new(
+                    StepKind::Use,
+                    tr("Changing the theme"),
+                    tr("Changed the theme"),
+                    String::new(),
+                ),
+                "os.close" => Words::new(
+                    StepKind::Use,
+                    tr("Closing {what}"),
+                    tr("Closed {what}"),
+                    title(window_id),
+                ),
+                name if name.starts_with("os.") => Words::new(
+                    StepKind::Use,
+                    tr("Arranging {what}"),
+                    tr("Arranged {what}"),
+                    title(window_id),
+                ),
+                _ => Words::new(
+                    StepKind::Use,
+                    tr("Using {what}"),
+                    tr("Used {what}"),
+                    title(window_id),
+                ),
             },
             ToolCall::PatchWindow { window_id, new_window: true, .. } => {
-                let what = format!("the app {}", title(window_id));
-                Words::new(StepKind::Make, "Making", "Made", what)
+                let what = title(window_id);
+                Words::new(
+                    StepKind::Make,
+                    tr("Making the app {what}"),
+                    tr("Made the app {what}"),
+                    what,
+                )
             }
-            ToolCall::PatchWindow { window_id, .. } => {
-                Words::new(StepKind::Make, "Changing", "Changed", title(window_id))
-            }
+            ToolCall::PatchWindow { window_id, .. } => Words::new(
+                StepKind::Make,
+                tr("Changing {what}"),
+                tr("Changed {what}"),
+                title(window_id),
+            ),
             ToolCall::FsOps { op, path, .. } => match op {
                 FsOp::List => {
-                    let what = if path == "." { "your folder" } else { path };
-                    Words::new(StepKind::Look, "Looking into", "Looked into", what.into())
+                    let what = if path == "." { tr("your folder") } else { path };
+                    Words::new(
+                        StepKind::Look,
+                        tr("Looking into {what}"),
+                        tr("Looked into {what}"),
+                        what.into(),
+                    )
                 }
-                FsOp::Read => Words::new(StepKind::Look, "Reading", "Read", path.clone()),
-                FsOp::Write => Words::new(StepKind::File, "Writing", "Wrote", path.clone()),
-                FsOp::Edit => Words::new(StepKind::File, "Changing", "Changed", path.clone()),
-                FsOp::Delete => Words::new(StepKind::File, "Deleting", "Deleted", path.clone()),
+                FsOp::Read => Words::new(
+                    StepKind::Look,
+                    tr("Reading {what}"),
+                    tr("Read {what}"),
+                    path.clone(),
+                ),
+                FsOp::Write => Words::new(
+                    StepKind::File,
+                    tr("Writing {what}"),
+                    tr("Wrote {what}"),
+                    path.clone(),
+                ),
+                FsOp::Edit => Words::new(
+                    StepKind::File,
+                    tr("Changing {what}"),
+                    tr("Changed {what}"),
+                    path.clone(),
+                ),
+                FsOp::Delete => Words::new(
+                    StepKind::File,
+                    tr("Deleting {what}"),
+                    tr("Deleted {what}"),
+                    path.clone(),
+                ),
             },
             ToolCall::RunCommand { command, .. } => {
                 let what = cut_line(command, MAX_COMMAND);
-                Words::new(StepKind::Command, "Running", "Ran", what)
+                Words::new(StepKind::Command, tr("Running {what}"), tr("Ran {what}"), what)
             }
             ToolCall::ScheduleEvent { window_id, .. } => {
-                let what = format!("a timer for {}", title(window_id));
-                Words::new(StepKind::Use, "Setting", "Set", what)
+                let (doing, did) = (tr("Setting a timer for {what}"), tr("Set a timer for {what}"));
+                Words::new(StepKind::Use, doing, did, title(window_id))
             }
             ToolCall::UseService { name, .. } => match self.links.words(name) {
-                Some((what, true)) => Words::new(StepKind::Look, "Reading from", "Read from", what),
-                Some((what, false)) => Words::new(StepKind::Send, "Using", USED, what),
-                None => Words::new(StepKind::Look, "Looking for", "Looked for", name.clone()),
+                Some((what, true)) => Words::new(
+                    StepKind::Look,
+                    tr("Reading from {what}"),
+                    tr("Read from {what}"),
+                    what,
+                ),
+                Some((what, false)) => {
+                    Words::new(StepKind::Send, tr("Using {what}"), tr(USED), what)
+                }
+                None => Words::new(
+                    StepKind::Look,
+                    tr("Looking for {what}"),
+                    tr("Looked for {what}"),
+                    name.clone(),
+                ),
             },
-            ToolCall::StartBuild { name, .. } => {
-                Words::new(StepKind::Make, "Starting to build", "Started to build", name.clone())
-            }
-            ToolCall::CheckApp {} => {
-                Words::new(StepKind::Use, "Testing", "Tested", "the app".into())
-            }
+            ToolCall::StartBuild { name, .. } => Words::new(
+                StepKind::Make,
+                tr("Starting to build {what}"),
+                tr("Started to build {what}"),
+                name.clone(),
+            ),
+            ToolCall::CheckApp {} => Words::new(
+                StepKind::Use,
+                tr("Testing the app"),
+                tr("Tested the app"),
+                String::new(),
+            ),
             ToolCall::Plan { .. } => {
-                Words::new(StepKind::Plan, "Planning", "Made a plan", String::new())
+                Words::new(StepKind::Plan, tr("Planning"), tr("Made a plan"), String::new())
             }
             ToolCall::StartAgents { agents } => {
                 let names: Vec<&str> = agents.iter().map(|helper| helper.name.trim()).collect();
-                Words::new(StepKind::Agents, "Working with", "Worked with", names.join(", "))
+                Words::new(
+                    StepKind::Agents,
+                    tr("Working with {what}"),
+                    tr("Worked with {what}"),
+                    names.join(", "),
+                )
             }
             ToolCall::Reply { .. } => {
-                Words::new(StepKind::Say, "Answering", "Answered", String::new())
+                Words::new(StepKind::Say, tr("Answering"), tr("Answered"), String::new())
             }
         }
     }
 
     fn title_or_id(&self, window_id: &str) -> String {
         match self.title_of(window_id) {
-            title if title.is_empty() && window_id == DESKTOP_ID => "the desktop".into(),
+            title if title.is_empty() && window_id == DESKTOP_ID => tr("the desktop").into(),
             title if title.is_empty() => window_id.into(),
             title => title,
         }

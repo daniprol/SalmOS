@@ -1,7 +1,9 @@
 //! The window of Agents: the runs at the left, and at the right the plan and the steps of one.
 
 use os_core::ui::{Stage, StepItem};
-use os_core::{ButtonKind, IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used};
+use os_core::{
+    ButtonKind, IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used, tr, tr_with,
+};
 
 use super::Agents;
 use crate::apps::usage::{money, short};
@@ -16,7 +18,7 @@ impl Agents {
             false => (self.tools(), self.content()),
         };
         let toolbar = row([self.page_buttons(), tools].concat());
-        page("Agents", 880, 520, [vec![toolbar], content].concat())
+        page(tr("Agents"), 880, 520, [vec![toolbar], content].concat())
     }
 
     /// The pages of the window.
@@ -29,11 +31,11 @@ impl Agents {
             button
         };
         let builds = match self.builds.ready() {
-            0 => "Builds".into(),
-            ready => format!("Builds: {ready} ready"),
+            0 => tr("Builds").into(),
+            ready => tr_with("Builds: {ready} ready", &[("ready", &ready)]),
         };
         vec![
-            button("runs", "Runs", !self.shows_builds),
+            button("runs", tr("Runs"), !self.shows_builds),
             button("builds", &builds, self.shows_builds),
         ]
     }
@@ -42,38 +44,38 @@ impl Agents {
         let content = match self.shown() {
             Some(run) => split(0.32, self.runs(run), self.about(run)),
             None => column(vec![
-                text("Nothing yet", TextStyle::Heading),
+                text(tr("Nothing yet"), TextStyle::Heading),
                 dim(if self.has_agent {
-                    "Ask the agent for something. You can watch every step of it here."
+                    tr("Ask the agent for something. You can watch every step of it here.")
                 } else {
-                    "No agent is connected. Choose one in Settings."
+                    tr("No agent is connected. Choose one in Settings.")
                 }),
             ]),
         };
-        vec![content, dim("The latest requests and their helpers. Usage has what they cost")]
+        vec![content, dim(tr("The latest requests and their helpers. Usage has what they cost"))]
     }
 
     fn tools(&self) -> Vec<UiNode> {
         let shown = self.shown();
         let is_open = shown.is_some_and(|run| run.outcome.is_open());
         let (icon, tip) = match self.is_paused() {
-            true => (IconName::Play, "Go on"),
-            false => (IconName::Pause, "Pause"),
+            true => (IconName::Play, tr("Go on")),
+            false => (IconName::Pause, tr("Pause")),
         };
         let tool = |id, icon, tip, enabled| UiNode::icon_button(id, icon, tip, enabled);
         vec![
             tool("pause", icon, tip, is_open),
-            tool("stop", IconName::Stop, "Stop it, with its helpers", is_open),
+            tool("stop", IconName::Stop, tr("Stop it, with its helpers"), is_open),
             tool(
                 "undo",
                 IconName::Undo,
-                "Undo everything that it changed",
+                tr("Undo everything that it changed"),
                 shown.is_some_and(|run| run.can_undo),
             ),
             tool(
                 "changes",
                 IconName::Clock,
-                "Show what it changed",
+                tr("Show what it changed"),
                 shown.is_some_and(|run| run.changed.is_some()),
             ),
             note(self.status()),
@@ -88,17 +90,19 @@ impl Agents {
         let (working, asking) = (count(Stage::Working), count(Stage::Asking));
         let working = match working {
             0 => String::new(),
-            1 => "1 agent works".into(),
-            count => format!("{count} agents work"),
+            1 => tr("1 agent works").into(),
+            count => tr_with("{count} agents work", &[("count", &count)]),
         };
         let asking = match asking {
             0 => String::new(),
-            1 => "1 asks you something".into(),
-            count => format!("{count} ask you something"),
+            1 => tr("1 asks you something").into(),
+            count => tr_with("{count} ask you something", &[("count", &count)]),
         };
         match (working.is_empty(), asking.is_empty()) {
-            (true, true) => "No agent is working".into(),
-            (false, false) => format!("{working}, {asking}"),
+            (true, true) => tr("No agent is working").into(),
+            (false, false) => {
+                format!("{working}, {asking}")
+            }
             _ => working + &asking,
         }
     }
@@ -126,31 +130,34 @@ impl Agents {
         }
         if !run.plan.is_empty() {
             let steps = steps("plan", plan(run), None);
-            parts.push(section("Plan", vec![steps]));
+            parts.push(section(tr("Plan"), vec![steps]));
         }
         let mut items: Vec<_> = run.steps.iter().map(|step| self.step_item(run, step)).collect();
         if run.outcome == Outcome::Working && run.now().is_none() {
             let stage = if self.is_paused() { Stage::Paused } else { Stage::Working };
-            items.push(StepItem { stage, label: "Thinking".into(), ..StepItem::default() });
+            items.push(StepItem { stage, label: tr("Thinking").into(), ..StepItem::default() });
         }
         let picked = self.step.and_then(|index| Some((index, run.steps.get(index)?)));
         if !items.is_empty() {
             let steps = steps("step", items, picked.map(|(index, _)| index));
-            parts.push(section("Steps", vec![steps]));
+            parts.push(section(tr("Steps"), vec![steps]));
         }
         if let Some((_, step)) = picked {
             parts.push(details(step));
         }
         if !run.reply.trim().is_empty() {
             let answer = text(run.reply.trim(), TextStyle::Normal);
-            parts.push(section("Answer", vec![answer]));
+            parts.push(section(tr("Answer"), vec![answer]));
         }
         if let Outcome::Failed(problem) = &run.outcome {
             parts.push(text(problem, TextStyle::Error));
         }
         if !run.foreign.is_empty() {
             let sources: Vec<String> = run.foreign.iter().map(ToString::to_string).collect();
-            parts.push(dim(format!("Not from you, but it has read: {}", sources.join(", "))));
+            parts.push(dim(tr_with(
+                "Not from you, but it has read: {sources}",
+                &[("sources", &sources.join(", "))],
+            )));
         }
         column(vec![
             text(title(run), TextStyle::Heading),
@@ -169,19 +176,19 @@ impl Agents {
         let helpers: Vec<&Run> = self.helpers(&run.id).collect();
         let used = helpers.iter().fold(run.used.clone(), |sum, helper| add(sum, &helper.used));
         let mut facts = vec![match run.window_title.as_str() {
-            "" => "Whole desktop".into(),
+            "" => tr("Whole desktop").into(),
             title => title.into(),
         }];
-        facts.extend(run.mode.map(|mode| mode.name().to_string()));
+        facts.extend(run.mode.map(|mode| tr(mode.name()).to_string()));
         facts.extend(self.time_of(run));
         let tokens = used.input_tokens + used.output_tokens;
         if tokens > 0 {
-            facts.extend([format!("{} tokens", short(tokens)), money(&used)]);
+            facts.extend([tr_with("{count} tokens", &[("count", &short(tokens))]), money(&used)]);
         }
         match helpers.len() {
             0 => {}
-            1 => facts.push("1 helper".into()),
-            count => facts.push(format!("{count} helpers")),
+            1 => facts.push(tr("1 helper").into()),
+            count => facts.push(tr_with("{count} helpers", &[("count", &count)])),
         }
         facts.join(" · ")
     }
@@ -233,7 +240,7 @@ fn details(step: &RunStep) -> UiNode {
     let parts = [&step.input, &step.output].into_iter().filter(|part| !part.trim().is_empty());
     let mut parts: Vec<_> = parts.map(|part| text(part.trim_end(), TextStyle::Mono)).collect();
     if parts.is_empty() {
-        parts.push(dim("There is nothing more to see of this step."));
+        parts.push(dim(tr("There is nothing more to see of this step.")));
     }
     section(&step.label, parts)
 }

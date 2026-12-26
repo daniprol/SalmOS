@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use os_core::{
     Command, Connection, OsError, Service, ServiceInfo, ServiceTool, Services, SignIn, Source,
+    tr_with,
 };
 use serde_json::{Value, json};
 
@@ -98,9 +99,9 @@ impl Runtime {
             return Err(OsError::Invalid(format!("there is no tool `{id}`")));
         };
         if self.links.way.is_none() || !self.is_connected(service) || !self.is_on(tool) {
-            return Err(OsError::Denied(format!(
-                "{} is not connected. The person can do that in Settings, on the page Connections",
-                service.name
+            return Err(OsError::Denied(tr_with(
+                "{service} is not connected. The person can do that in Settings, on the page Connections",
+                &[("service", &service.name)],
             )));
         }
         // The person sees the names in a question, so nobody may write what they like there.

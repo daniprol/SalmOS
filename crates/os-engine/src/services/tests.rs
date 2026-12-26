@@ -40,7 +40,7 @@ pub(crate) fn connect_with(os: &mut Runtime, keys: &[&str]) -> Heard {
     });
     os.secrets = Some(Secrets {
         names: keys.iter().map(|key| key.to_string()).collect(),
-        place: "a test".into(),
+        place: Box::new(|| "a test".into()),
         keep: Arc::new(|_, _| Ok(())),
     });
     heard

@@ -5,7 +5,7 @@
 
 use os_core::{
     App, AppState, Capability, ChartKind, Command, IconName, Message, OsError, Reading, SystemInfo,
-    TextStyle, UiNode, Work, WorkItem, WorkKind,
+    TextStyle, UiNode, Work, WorkItem, WorkKind, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -32,7 +32,7 @@ impl App for Activity {
     }
 
     fn title(&self) -> &str {
-        "Activity"
+        tr("Activity")
     }
 
     fn state_json(&self) -> Value {
@@ -110,29 +110,29 @@ impl Activity {
             children: vec![self.processor(), self.memory(), self.disk()],
         };
         let running = match self.work.items.len() {
-            0 => "Nothing is running".into(),
-            1 => "1 thing is running".into(),
-            count => format!("{count} things are running"),
+            0 => tr("Nothing is running").into(),
+            1 => tr("1 thing is running").into(),
+            count => tr_with("{count} things are running", &[("count", &count)]),
         };
-        page("Activity", 720, 470, vec![self.toolbar(), meters, self.running(), dim(running)])
+        page(tr("Activity"), 720, 470, vec![self.toolbar(), meters, self.running(), dim(running)])
     }
 
     fn toolbar(&self) -> UiNode {
         let is_agent = |item: &WorkItem| item.kind != WorkKind::Command;
         let (icon, tip, status) = match &self.work.paused {
-            Some(reason) => (IconName::Play, "Let the agent go on", reason.as_str()),
-            None if !self.has_agent => (IconName::Pause, "", "No agent is connected"),
+            Some(reason) => (IconName::Play, tr("Let the agent go on"), reason.as_str()),
+            None if !self.has_agent => (IconName::Pause, "", tr("No agent is connected")),
             None if self.work.items.iter().any(is_agent) => {
-                (IconName::Pause, "Pause the agent", "The agent is working")
+                (IconName::Pause, tr("Pause the agent"), tr("The agent is working"))
             }
-            None => (IconName::Pause, "Pause the agent", "The agent has nothing to do"),
+            None => (IconName::Pause, tr("Pause the agent"), tr("The agent has nothing to do")),
         };
         row(vec![
             UiNode::icon_button("pause", icon, tip, self.has_agent),
             UiNode::icon_button(
                 "stop",
                 IconName::Stop,
-                "Stop the selected work",
+                tr("Stop the selected work"),
                 self.selected().is_some(),
             ),
             note(status),
@@ -143,26 +143,26 @@ impl Activity {
         let now = self.readings.last();
         let percent = now.map(|now| format!("{:.0} %", now.processor));
         let processors = now.map(|now| match now.processors {
-            1 => "1 core".into(),
-            count => format!("{count} cores"),
+            1 => tr("1 core").into(),
+            count => tr_with("{count} cores", &[("count", &count)]),
         });
         let values = self.readings.iter().map(|reading| f64::from(reading.processor));
-        meter("Processor", percent, processors, values.collect())
+        meter(tr("Processor"), percent, processors, values.collect())
     }
 
     fn memory(&self) -> UiNode {
-        self.storage("Memory", |reading| (reading.memory_used, reading.memory_total))
+        self.storage(tr("Memory"), |reading| (reading.memory_used, reading.memory_total))
     }
 
     fn disk(&self) -> UiNode {
-        self.storage("Disk", |reading| (reading.disk_used, reading.disk_total))
+        self.storage(tr("Disk"), |reading| (reading.disk_used, reading.disk_total))
     }
 
     /// `part` returns what is used and all there is.
     fn storage(&self, name: &str, part: fn(&Reading) -> (u64, u64)) -> UiNode {
         let now = self.readings.last().map(part).filter(|(_, total)| *total > 0);
         let used = now.map(|(used, _)| gigabytes(used));
-        let total = now.map(|(_, total)| format!("of {}", gigabytes(total)));
+        let total = now.map(|(_, total)| tr_with("of {size}", &[("size", &gigabytes(total))]));
         let percent = |(used, total): (u64, u64)| used as f64 / total.max(1) as f64 * 100.0;
         meter(name, used, total, self.readings.iter().map(part).map(percent).collect())
     }
@@ -176,8 +176,8 @@ impl Activity {
                 _ => shorten(first, MAX_LINE),
             };
             let since = match item.since_ms {
-                None if paused.is_some() => "waits until you go on".into(),
-                None => "waits for its turn".into(),
+                None if paused.is_some() => tr("waits until you go on").into(),
+                None => tr("waits for its turn").into(),
                 Some(since) => duration(now_ms.saturating_sub(since)),
             };
             vec![what, item.by.clone(), since]
@@ -187,7 +187,7 @@ impl Activity {
             WorkKind::Scheduled => IconName::Calendar,
             WorkKind::Command => IconName::Terminal,
         };
-        let headers = ["Running now", "Started by", "Since"];
+        let headers = [tr("Running now"), tr("Started by"), tr("Since")];
         let rows = items.iter().map(line).collect();
         table("pick", &headers, rows, items.iter().map(icon).collect(), self.selected())
     }
@@ -195,7 +195,7 @@ impl Activity {
 
 /// A number and the last two minutes of it, in percent. The first number takes a moment.
 fn meter(name: &str, now: Option<String>, more: Option<String>, values: Vec<f64>) -> UiNode {
-    let labels = vec!["2 min ago".into(), "now".into()];
+    let labels = vec![tr("2 min ago").into(), tr("now").into()];
     let mut children = column(vec![
         row(vec![dim(name), note(more.unwrap_or_default())]),
         text(now.unwrap_or_else(|| "…".into()), TextStyle::Heading),

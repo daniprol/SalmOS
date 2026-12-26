@@ -1,7 +1,7 @@
 //! The list of all shortcuts, on top of everything: what the keys do now, in groups.
 
 use os_core::shortcut::{Group, TEXT_KEYS};
-use os_core::{Keys, Shortcuts};
+use os_core::{Keys, Shortcuts, tr};
 use os_look::Theme;
 
 use super::key_caps::KeyCaps;
@@ -104,7 +104,7 @@ fn rows_of(group: Group, shortcuts: &Shortcuts) -> Vec<(String, Vec<Keys>)> {
     let own = own.map(|it| (it.name.clone(), it.keys.clone()));
     let fixed = TEXT_KEYS.iter().filter(|_| group == Group::Editing).map(|(keys, name)| {
         let keys = keys.split(' ').filter_map(|keys| keys.parse().ok()).collect();
-        (name.to_string(), keys)
+        (tr(name).to_string(), keys)
     });
     own.chain(fixed).collect()
 }

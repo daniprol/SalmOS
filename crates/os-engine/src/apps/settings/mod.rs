@@ -12,6 +12,7 @@ mod shortcuts;
 
 use os_core::{
     App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode,
+    to_translate, tr,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -30,12 +31,12 @@ pub const ABOUT: usize = 5;
 
 /// The names of the pages, with their pictures.
 const PAGES: [(IconName, &str); 6] = [
-    (IconName::Palette, "Appearance"),
-    (IconName::Agent, "Agent"),
-    (IconName::Globe, "Connections"),
-    (IconName::Keyboard, "Shortcuts"),
-    (IconName::Lock, "Privacy"),
-    (IconName::Info, "About"),
+    (IconName::Palette, to_translate("Appearance")),
+    (IconName::Agent, to_translate("Agent")),
+    (IconName::Globe, to_translate("Connections")),
+    (IconName::Keyboard, to_translate("Shortcuts")),
+    (IconName::Lock, to_translate("Privacy")),
+    (IconName::Info, to_translate("About")),
 ];
 
 #[derive(Default)]
@@ -63,7 +64,7 @@ impl App for Settings {
     }
 
     fn title(&self) -> &str {
-        "Settings"
+        tr("Settings")
     }
 
     fn state_json(&self) -> Value {
@@ -84,6 +85,10 @@ impl App for Settings {
                 let import = json!({ "msg_type": "import", "payload": { "open": true } });
                 let open = json!({ "app": DRAWER_ID, "reuse": true, "message": import });
                 return vec![send("os.open", open)];
+            }
+            appearance::LANGUAGE => {
+                let index = msg.index("index");
+                return index.map(appearance::change_language).into_iter().collect();
             }
             "theme" => {
                 let id = msg.text("arg").or_else(|| msg.text("id"));
@@ -136,11 +141,11 @@ impl Settings {
             ABOUT => about::view(&self.system),
             _ => appearance::view(&self.system),
         };
-        let pages = icon_list("tab", PAGES.map(|(icon, name)| (icon, name.into())), Some(tab));
+        let pages = icon_list("tab", PAGES.map(|(icon, name)| (icon, tr(name).into())), Some(tab));
         let content = column(vec![
-            text(PAGES[tab].1, TextStyle::Heading),
+            text(tr(PAGES[tab].1), TextStyle::Heading),
             scroll(&format!("page:{tab}"), content),
         ]);
-        page("Settings", 740, 584, vec![split(0.24, pages, content)])
+        page(tr("Settings"), 740, 584, vec![split(0.24, pages, content)])
     }
 }

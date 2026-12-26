@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use os_core::{ChangeKind, FileSwap, FileVersion, OsError};
+use os_core::{ChangeKind, FileSwap, FileVersion, OsError, tr, tr_with};
 
 use super::{RUNNING, modified, no_copies, number_of};
 use crate::effects::workspace::{Workspace, is_present};
@@ -15,7 +15,7 @@ impl Workspace {
             return Ok(());
         };
         if back && *change == no_copies() {
-            let text = "there are no copies of what the command changed, so it stays as it is";
+            let text = tr("there are no copies of what the command changed, so it stays as it is");
             return Err(OsError::File(text.into()));
         }
         let sides = |file: &FileSwap| {
@@ -28,13 +28,17 @@ impl Workspace {
             let (from, to) = sides(file);
             let in_the_way = self.inside(&file.path)?.is_dir() && !new.contains(&file.path);
             if in_the_way || !self.is_still(&file.path, from.as_ref())? {
-                let text = format!("`{}` was changed by something else", file.path);
+                let text =
+                    tr_with("`{path}` was changed by something else", &[("path", &file.path)]);
                 return Err(OsError::File(text));
             }
             if let Some(to) = to
                 && !is_present(&self.inside(&to.kept)?)
             {
-                return Err(OsError::File(format!("the copy of `{}` is gone", file.path)));
+                return Err(OsError::File(tr_with(
+                    "the copy of `{path}` is gone",
+                    &[("path", &file.path)],
+                )));
             }
         }
         for file in files {
@@ -48,8 +52,12 @@ impl Workspace {
         }
         for folder in old {
             let full = self.inside(folder)?;
-            fs::create_dir_all(full)
-                .map_err(|error| OsError::File(format!("can't make `{folder}`: {error}")))?;
+            fs::create_dir_all(full).map_err(|error| {
+                OsError::File(tr_with(
+                    "can't make `{folder}`: {error}",
+                    &[("folder", &folder), ("error", &error)],
+                ))
+            })?;
         }
         for file in files {
             if let (_, Some(to)) = sides(file) {
@@ -57,7 +65,10 @@ impl Workspace {
             }
         }
         if back && !missed.is_empty() {
-            let text = format!("there is no copy of {}, so it stays as it is", missed.join(", "));
+            let text = tr_with(
+                "there is no copy of {path}, so it stays as it is",
+                &[("path", &missed.join(", "))],
+            );
             return Err(OsError::File(text));
         }
         Ok(())

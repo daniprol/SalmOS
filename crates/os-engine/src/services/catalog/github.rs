@@ -1,6 +1,6 @@
 //! What SalmOS can do at GitHub. The key of the person says to which repositories it may go.
 
-use os_core::{Service, SignIn};
+use os_core::{Service, SignIn, to_translate};
 
 use super::tool;
 
@@ -11,89 +11,106 @@ pub fn github() -> Service {
     Service {
         id: "github".into(),
         name: "GitHub".into(),
-        about: "Your repositories, issues and pull requests".into(),
+        about: to_translate("Your repositories, issues and pull requests").into(),
         address: "https://api.githubcopilot.com/mcp/".into(),
         sign_in: SignIn::Key {
             page: "github.com/settings/personal-access-tokens/new".into(),
-            advice:
+            advice: to_translate(
                 "Choose only the repositories that you need, and only the right to read. For more, \
-                     add the right to write issues or pull requests."
-                    .into(),
+                     add the right to write issues or pull requests.",
+            )
+            .into(),
             try_with: "get_me".into(),
         },
         headers: vec![("X-MCP-Toolsets".into(), "default,actions".into())],
         in_header: vec!["owner".into(), "repo".into()],
         tools: vec![
-            reads("get_me", "", "Who you are on GitHub"),
+            reads("get_me", "", to_translate("Who you are on GitHub")),
             reads(
                 "search_pull_requests",
                 "query, sort?: created|updated|comments, order?: asc|desc, perPage?, page?",
-                "Finds pull requests, such as `is:open author:@me` or `is:open review-requested:@me`",
+                to_translate(
+                    "Finds pull requests, such as `is:open author:@me` or `is:open review-requested:@me`",
+                ),
             ),
             reads(
                 "search_issues",
                 "query, sort?: created|updated|comments, order?: asc|desc, perPage?, page?",
-                "Finds issues, such as `is:open assignee:@me`",
+                to_translate("Finds issues, such as `is:open assignee:@me`"),
             ),
-            reads("search_repositories", "query, perPage?, page?", "Finds repositories"),
-            reads("search_code", "query, perPage?, page?", "Finds code"),
+            reads(
+                "search_repositories",
+                "query, perPage?, page?",
+                to_translate("Finds repositories"),
+            ),
+            reads("search_code", "query, perPage?, page?", to_translate("Finds code")),
             reads(
                 "list_pull_requests",
                 "owner, repo, state?: open|closed|all, sort?: created|updated, direction?: asc|desc, \
                  perPage?, page?",
-                "The pull requests of a repository",
+                to_translate("The pull requests of a repository"),
             ),
             reads(
                 "pull_request_read",
                 "owner, repo, pullNumber, method: get|get_diff|get_status|get_files|get_commits|\
                  get_review_comments|get_reviews|get_comments|get_check_runs, perPage?, page?",
-                "One pull request: its text, changes, checks, reviews or comments",
+                to_translate("One pull request: its text, changes, checks, reviews or comments"),
             ),
             reads(
                 "list_issues",
                 "owner, repo, state?: OPEN|CLOSED, labels?: [text], orderBy?: \
                  CREATED_AT|UPDATED_AT|COMMENTS, direction?: ASC|DESC, perPage?, after?",
-                "The issues of a repository",
+                to_translate("The issues of a repository"),
             ),
             reads(
                 "issue_read",
                 "owner, repo, issue_number, method: get|get_comments|get_labels|get_sub_issues, \
                  perPage?, page?",
-                "One issue: its text or its comments",
+                to_translate("One issue: its text or its comments"),
             ),
             reads(
                 "get_file_contents",
                 "owner, repo, path?, ref?",
                 "A file or folder of a repository",
             ),
-            reads("list_branches", "owner, repo, perPage?, page?", "The branches of a repository"),
+            reads(
+                "list_branches",
+                "owner, repo, perPage?, page?",
+                to_translate("The branches of a repository"),
+            ),
             reads(
                 "list_commits",
                 "owner, repo, sha?, path?, author?, since?, until?, perPage?, page?",
-                "The commits of a branch",
+                to_translate("The commits of a branch"),
             ),
             reads(
                 "get_commit",
                 "owner, repo, sha, detail?: none|stats|full_patch",
-                "One commit and what it changed",
+                to_translate("One commit and what it changed"),
             ),
-            reads("list_releases", "owner, repo, perPage?, page?", "The releases of a repository"),
+            reads(
+                "list_releases",
+                "owner, repo, perPage?, page?",
+                to_translate("The releases of a repository"),
+            ),
             reads(
                 "actions_list",
                 "owner, repo, method: list_workflows|list_workflow_runs|list_workflow_jobs, \
                  resource_id?, perPage?, page?",
-                "The runs of GitHub Actions. `resource_id` is a workflow, or a run for its jobs",
+                to_translate(
+                    "The runs of GitHub Actions. `resource_id` is a workflow, or a run for its jobs",
+                ),
             ),
             reads(
                 "get_job_logs",
                 "owner, repo, job_id? or run_id? with failed_only: true, return_content: true, \
                  tail_lines?",
-                "What a job of GitHub Actions printed",
+                to_translate("What a job of GitHub Actions printed"),
             ),
             changes(
                 "add_issue_comment",
                 "owner, repo, issue_number, body",
-                "Writes a comment on an issue or a pull request",
+                to_translate("Writes a comment on an issue or a pull request"),
             ),
             changes(
                 "issue_write",
@@ -105,24 +122,24 @@ pub fn github() -> Service {
             changes(
                 "create_pull_request",
                 "owner, repo, title, head, base, body?, draft?: true|false",
-                "Makes a pull request from a branch",
+                to_translate("Makes a pull request from a branch"),
             ),
             changes(
                 "update_pull_request",
                 "owner, repo, pullNumber, title?, body?, state?: open|closed, base?, draft?: \
                  true|false, reviewers?: [text]",
-                "Changes or closes a pull request",
+                to_translate("Changes or closes a pull request"),
             ),
             changes(
                 "pull_request_review_write",
                 "owner, repo, pullNumber, method: create, event: APPROVE|REQUEST_CHANGES|COMMENT, body?",
-                "Reviews a pull request",
+                to_translate("Reviews a pull request"),
             ),
             changes(
                 "merge_pull_request",
                 "owner, repo, pullNumber, merge_method?: merge|squash|rebase, commit_title?, \
                  commit_message?, expectedHeadSha?",
-                "Merges a pull request",
+                to_translate("Merges a pull request"),
             ),
         ],
     }

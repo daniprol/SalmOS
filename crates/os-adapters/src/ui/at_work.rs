@@ -2,7 +2,7 @@
 //! comes first there, and every window that an agent works on has a sign.
 
 use os_core::ui::Stage;
-use os_core::{Desktop, Outcome, Run, StepKind};
+use os_core::{Desktop, Outcome, Run, StepKind, tr, tr_with};
 
 use super::agent_box::trial_of;
 use super::card::is_waiting;
@@ -37,13 +37,13 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
         (None, Some(working)) => {
             let place = place_of(working, desktop);
             let line = match working.steps.as_slice() {
-                [] if working.conversation == DESKTOP => "Working".into(),
-                [] => format!("Working on {place}"),
+                [] if working.conversation == DESKTOP => tr("Working").into(),
+                [] => tr_with("Working on {place}", &[("place", &place)]),
                 [.., step] => {
                     let line = match working.steps.as_slice() {
                         // While it thinks, what it did before says more.
                         [.., before, _] if step.kind == StepKind::Think => {
-                            format!("{}, thinking", before.label)
+                            tr_with("{step}, thinking", &[("step", &before.label)])
                         }
                         _ => step.label.clone(),
                     };
@@ -56,7 +56,7 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
     };
     let others = at_work(desktop).count().saturating_sub(1);
     if stage == Stage::Working && others > 0 {
-        line += &format!(", {others} more at work");
+        line += &tr_with(", {others} more at work", &[("others", &others)]);
     }
     let is_waiting = |it: &&Run| match agent.paused {
         Some(_) => it.outcome.is_open(),
@@ -64,7 +64,7 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
     };
     let waiting = agent.runs.iter().filter(is_waiting).count();
     if waiting > 0 {
-        line += &format!(", {waiting} waiting");
+        line += &tr_with(", {waiting} waiting", &[("waiting", &waiting)]);
     }
     Some((stage, line))
 }
@@ -73,5 +73,5 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
 pub fn place_of(run: &Run, desktop: &Desktop) -> String {
     let known = desktop.agent.conversations.iter().find(|it| it.id == run.conversation);
     let title = known.map_or(&run.window_title, |it| &it.title);
-    if title.is_empty() { "Whole desktop".into() } else { title.clone() }
+    if title.is_empty() { tr("Whole desktop").into() } else { title.clone() }
 }

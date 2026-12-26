@@ -5,7 +5,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use os_core::{OsError, ThemeShelf};
+use os_core::{OsError, ThemeShelf, tr_with};
 use os_look::Theme;
 use os_look::theme::{all, from_json, hard_to_read};
 use serde_json::{Map, Value, json};
@@ -88,7 +88,9 @@ fn free_id(name: &str, themes: &Themes, folder: &Path) -> String {
 
 /// The theme with this id, and its fields as they are kept.
 fn read(source: &str, id: &str) -> Result<(Theme, Map<String, Value>), OsError> {
-    let problem = |problem: String| OsError::Invalid(format!("this is no theme to add: {problem}"));
+    let problem = |problem: String| {
+        OsError::Invalid(tr_with("this is no theme to add: {problem}", &[("problem", &problem)]))
+    };
     let fields = serde_json::from_str(source).map_err(|error| problem(error.to_string()))?;
     let Value::Object(mut fields) = fields else {
         return Err(problem("a theme is an object".into()));

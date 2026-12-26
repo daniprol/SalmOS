@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use os_core::{
     App, AppState, Capability, Command, DiffLine, IconName, Message, OsError, SystemInfo, UiNode,
+    tr,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -82,7 +83,7 @@ impl App for History {
     }
 
     fn title(&self) -> &str {
-        "History"
+        tr("History")
     }
 
     fn state_json(&self) -> Value {
@@ -220,7 +221,7 @@ impl History {
     /// The icon of the app that a step or a window id starts with, as in `Notes: save` and
     /// `notes-2`.
     fn icon_of(&self, text: &str) -> IconName {
-        let text = text.strip_prefix(TOOK_BACK).unwrap_or(text);
+        let text = text.strip_prefix(tr(TOOK_BACK)).unwrap_or(text);
         let starts_with = |name: &str| {
             text.strip_prefix(name)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '-']))

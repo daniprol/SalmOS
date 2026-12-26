@@ -1,7 +1,7 @@
 //! The JSON of the Anthropic Messages API.
 //! See <https://platform.claude.com/docs/en/api/messages>.
 
-use os_core::{OsError, ToolResult};
+use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::Call;
@@ -79,9 +79,12 @@ pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {
         Some("tool_use" | "end_turn" | "stop_sequence") => None,
         Some("refusal") => {
             let category = response["stop_details"]["category"].as_str().unwrap_or("no category");
-            Some(format!("the model declined this request ({category})"))
+            Some(tr_with(
+                "the model declined this request ({category})",
+                &[("category", &category)],
+            ))
         }
-        Some("max_tokens") => Some("the answer was longer than max_tokens allows".into()),
+        Some("max_tokens") => Some(tr("the answer was longer than max_tokens allows").into()),
         Some(other) => Some(format!("the model stopped early: {other}")),
         None => Some("the answer has no stop_reason".into()),
     };

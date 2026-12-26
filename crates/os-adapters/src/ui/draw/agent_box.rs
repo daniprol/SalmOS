@@ -1,6 +1,6 @@
 //! The agent box: its ground, and the chips that say what a request is about.
 
-use os_core::{ButtonKind, Mode, UiNode};
+use os_core::{ButtonKind, Mode, UiNode, tr};
 use os_look::canvas::rect;
 use os_look::icons;
 use os_look::widgets::{SMALL_ICON, Stage};
@@ -40,7 +40,7 @@ impl Painter<'_> {
         }
         if let Some((input, key)) = part.input {
             self.ui.field(input.into(), self.view.is_asking());
-            self.ui.key(key.into(), "Enter");
+            self.ui.key(key.into(), tr("key|Enter"));
             let word = Rect { x: key.x - 6, w: 0, ..key };
             self.ui.c.label(word.into(), part.enter, theme.small, theme.dim, 1.0);
         }
@@ -99,7 +99,7 @@ impl Painter<'_> {
         }
         let detail = match found {
             Some(found) => &found.detail,
-            None if *kind == ButtonKind::Plain => "How to connect one",
+            None if *kind == ButtonKind::Plain => tr("How to connect one"),
             None => "",
         };
         let left = x + 34;
@@ -144,7 +144,7 @@ impl Painter<'_> {
         let word = Rect::new(left, y, w - 44, h);
         self.ui.c.label_cut(word.into(), label, theme.strong, ink, 0.0);
         if let Some(mode) = mode_of_row(id) {
-            let widest = Mode::ALL.map(|mode| text_width(theme.strong, mode.name()));
+            let widest = Mode::ALL.map(|mode| text_width(theme.strong, tr(mode.name())));
             let left = left + widest.into_iter().max().unwrap_or(0) + 12;
             let rest = Rect::new(left, y, x + w - 6 - left, h);
             self.ui.c.label_cut(rest.into(), mode.about(), theme.small, dim, 0.0);

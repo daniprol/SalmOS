@@ -7,8 +7,14 @@ use vello_cpu::Pixmap;
 
 use super::*;
 
-/// `w` by `h` logical pixels. Everything on it is smaller than in the real one.
-pub fn preview(t: &Theme, w: f32, h: f32, scale: f32) -> Arc<Pixmap> {
+/// `w` by `h` logical pixels. Everything on it is smaller than in the real one. The words are the
+/// title of the window and the label of its checkbox.
+pub fn preview(
+    t: &Theme,
+    [title, label]: [&str; 2],
+    (w, h): (f32, f32),
+    scale: f32,
+) -> Arc<Pixmap> {
     let smaller = match t.family {
         Family::Win95 => 1.,
         Family::Xp | Family::Mac | Family::Breeze | Family::Xfce => 1.75,
@@ -23,7 +29,7 @@ pub fn preview(t: &Theme, w: f32, h: f32, scale: f32) -> Arc<Pixmap> {
     let frame =
         if is_small { rect(12., 7., w - 24., h - 14.) } else { rect(26., 16., w - 64., h - 28.) };
     let parts = window_boxes(t, frame, false);
-    ui.window(frame, &parts, Title { text: "Notes", icon: "notes", color: 0, hovered: None });
+    ui.window(frame, &parts, Title { text: title, icon: "notes", color: 0, hovered: None });
     ui.page(parts.content);
     let inside = parts.content.inset(if is_small { 4. } else { 11. });
     if !is_small {
@@ -33,7 +39,7 @@ pub fn preview(t: &Theme, w: f32, h: f32, scale: f32) -> Arc<Pixmap> {
     let button_w = t.button_w("OK", false).min(if is_small { 46. } else { 80. });
     let button = rect(inside.right() - button_w, y, button_w, t.control_h);
     ui.button(button, "OK", None, Kind::Primary, State::Normal);
-    ui.checkbox(rect(inside.x, y, 100., t.control_h), "Done", true, false);
+    ui.checkbox(rect(inside.x, y, 100., t.control_h), label, true, false);
     c.finish();
     Arc::new(c.pix)
 }

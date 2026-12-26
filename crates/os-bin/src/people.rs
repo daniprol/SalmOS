@@ -2,7 +2,7 @@
 //! this screen: everybody sees the others, and agents don't see them.
 
 use os_adapters::net::People;
-use os_core::{Desktop, TextStyle, UiNode};
+use os_core::{Desktop, TextStyle, UiNode, tr_with};
 
 /// The taskbar has little room on a small screen.
 const MAX_LENGTH: usize = 40;
@@ -20,9 +20,9 @@ pub fn show_people(desktop: &mut Desktop, people: &People) {
         None => name.clone(),
     };
     let places: Vec<String> = people.iter().map(place).collect();
-    let mut content = format!("With {}", places.join(", "));
+    let mut content = tr_with("With {people}", &[("people", &places.join(", "))]);
     if content.chars().count() > MAX_LENGTH {
-        content = format!("With {} others", people.len());
+        content = tr_with("With {count} others", &[("count", &people.len())]);
     }
     if let Some(UiNode::Row { children, .. }) = &mut desktop.bar {
         children.push(UiNode::text(content, TextStyle::Dim));

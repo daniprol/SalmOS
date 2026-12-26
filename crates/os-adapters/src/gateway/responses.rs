@@ -1,7 +1,7 @@
 //! The JSON of the OpenAI Responses API.
 //! See <https://developers.openai.com/api/docs/guides/migrate-to-responses>.
 
-use os_core::{OsError, ToolResult};
+use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
@@ -50,13 +50,13 @@ pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {
         Some("completed") => None,
         Some("incomplete") => match response["incomplete_details"]["reason"].as_str() {
             Some("max_output_tokens") => {
-                Some("the answer was longer than max_tokens allows".to_string())
+                Some(tr("the answer was longer than max_tokens allows").to_string())
             }
             reason => Some(format!("the model stopped early: {}", reason.unwrap_or("no reason"))),
         },
         _ => {
             let reason = response["error"]["message"].as_str().unwrap_or("it gave no reason");
-            Some(format!("the model did not finish: {reason}"))
+            Some(tr_with("the model did not finish: {reason}", &[("reason", &reason)]))
         }
     };
     if let Some(problem) = problem {
@@ -67,7 +67,10 @@ pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {
     let of_type = |kind: &'static str| output.iter().filter(move |item| item["type"] == kind);
     let parts = || of_type("message").filter_map(|item| item["content"].as_array()).flatten();
     if let Some(refusal) = parts().find_map(|part| part["refusal"].as_str()) {
-        return Err(OsError::Brain(format!("the model declined this request: {refusal}")));
+        return Err(OsError::Brain(tr_with(
+            "the model declined this request: {refusal}",
+            &[("refusal", &refusal)],
+        )));
     }
     let text = parts().filter_map(|part| part["text"].as_str()).next_back().unwrap_or_default();
     let calls = of_type("function_call")

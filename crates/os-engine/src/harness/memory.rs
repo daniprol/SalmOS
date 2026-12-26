@@ -2,7 +2,9 @@
 //! after a restart, and the model gets the earlier ones with each new request.
 
 use os_core::agent::Earlier;
-use os_core::{JournalStep, Mode, OsError, Outcome, Run, RunStep, StepKind, StepState, ToolResult};
+use os_core::{
+    JournalStep, Mode, OsError, Outcome, Run, RunStep, StepKind, StepState, ToolResult, tr,
+};
 use serde_json::json;
 
 use super::conversation::end_open_step;
@@ -43,7 +45,7 @@ impl Runtime {
         let now = (self.clock)();
         let mut interrupted = Vec::new();
         for run in self.harness.runs.iter_mut().filter(|run| run.outcome.is_open()) {
-            run.outcome = Outcome::Failed("a restart interrupted this".into());
+            run.outcome = Outcome::Failed(tr("a restart interrupted this").into());
             run.ended_ms = Some(now);
             end_open_step(run, now);
             interrupted.push(run.clone());

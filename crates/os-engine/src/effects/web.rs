@@ -1,7 +1,7 @@
 //! Web pages, and shared apps behind a link. What reads them is an adapter, and slow, so it works on a
 //! background thread.
 
-use os_core::{Browsed, LinkText, OsError, PageAction};
+use os_core::{Browsed, LinkText, OsError, PageAction, tr};
 use serde_json::json;
 
 use super::{Outcome, Request};
@@ -14,7 +14,7 @@ pub(super) const PAGE_PICTURE: &str = "page_picture";
 impl Runtime {
     pub(super) fn browse(&mut self, request: Request, action: PageAction) {
         let Some(browser) = self.browser.clone() else {
-            let error = OsError::Web("this SalmOS has no browser".into());
+            let error = OsError::Web(tr("this SalmOS has no browser").into());
             return self.finish(request, Err(error));
         };
         let window_id = request.window_id.clone();
@@ -23,7 +23,8 @@ impl Runtime {
 
     pub(super) fn read_link(&mut self, request: Request, address: String) {
         let Some(read) = self.link_reader.clone() else {
-            let error = OsError::Web("this SalmOS can't open links. Import a file instead".into());
+            let error =
+                OsError::Web(tr("this SalmOS can't open links. Import a file instead").into());
             return self.finish(request, Err(error));
         };
         self.run_in_background(request, move || {

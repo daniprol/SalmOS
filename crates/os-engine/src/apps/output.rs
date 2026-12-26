@@ -1,7 +1,7 @@
 //! Output: a window that a line of Lua in the terminal made, such as `cat a.json | : ui.table()`.
 //! It only shows things. The OS treats its widgets like those of an app without any capability.
 
-use os_core::{App, AppState, Command, IconName, Message, OsError, UiNode};
+use os_core::{App, AppState, Command, IconName, Message, OsError, UiNode, tr};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -31,7 +31,7 @@ impl App for Output {
     fn title(&self) -> &str {
         match &self.model.view {
             Some(UiNode::Window { title, .. }) => title,
-            _ => "Output",
+            _ => tr("Output"),
         }
     }
 
@@ -90,7 +90,7 @@ impl App for Output {
 
 impl Output {
     fn default_view(&self) -> UiNode {
-        let empty = || page("Output", 480, 320, vec![dim("Nothing to show.")]);
+        let empty = || page(tr("Output"), 480, 320, vec![dim(tr("Nothing to show."))]);
         self.model.view.clone().unwrap_or_else(empty)
     }
 }

@@ -3,7 +3,7 @@
 
 use os_core::{
     App, AppInfo, AppState, ButtonKind, Capability, Command, IconName, Message, OsError,
-    SystemInfo, UiNode, WindowInfo,
+    SystemInfo, UiNode, WindowInfo, tr,
 };
 use serde_json::{Value, json};
 
@@ -38,7 +38,7 @@ impl App for OsBar {
     }
 
     fn title(&self) -> &str {
-        "Taskbar"
+        tr("Taskbar")
     }
 
     fn state_json(&self) -> Value {
@@ -112,7 +112,7 @@ impl OsBar {
         let redone = moments.iter().find(|moment| moment.position > position);
         children.push(step_button("undo", IconName::Undo, undone));
         children.push(step_button("redo", IconName::Redo, redone));
-        window("Taskbar", 0, 0, vec![row(children)])
+        window(tr("Taskbar"), 0, 0, vec![row(children)])
     }
 
     fn menu(&self) -> Vec<Item> {
@@ -121,10 +121,14 @@ impl OsBar {
         let open = |app: &AppInfo| vec![send_to(DESKTOP_ID, "os.open", json!({ "app": app.id }))];
         let mut items: Vec<Item> = apps.map(|app| item(&app.title, app.icon, open(app))).collect();
         items.push(item("-", IconName::Menu, Vec::new()));
-        items.push(item("Settings", IconName::Gear, show(SETTINGS_ID, 0)));
-        items.push(item("History", IconName::Clock, show(HISTORY_ID, 0)));
-        items.push(item("Keyboard shortcuts", IconName::Keyboard, show(SETTINGS_ID, SHORTCUTS)));
-        items.push(item("About SalmOS", IconName::Agent, show(SETTINGS_ID, ABOUT)));
+        items.push(item(tr("Settings"), IconName::Gear, show(SETTINGS_ID, 0)));
+        items.push(item(tr("History"), IconName::Clock, show(HISTORY_ID, 0)));
+        items.push(item(
+            tr("Keyboard shortcuts"),
+            IconName::Keyboard,
+            show(SETTINGS_ID, SHORTCUTS),
+        ));
+        items.push(item(tr("About SalmOS"), IconName::Agent, show(SETTINGS_ID, ABOUT)));
         items
     }
 
@@ -153,10 +157,13 @@ fn window_button(window: &WindowInfo) -> UiNode {
 
 /// Undo or redo. The tip says what it would change.
 fn step_button(action: &str, icon: IconName, moment: Option<&Moment>) -> UiNode {
-    let name = if action == "undo" { "Undo" } else { "Redo" };
+    let (name, nothing) = match action {
+        "undo" => (tr("Undo"), tr("Nothing to undo")),
+        _ => (tr("Redo"), tr("Nothing to redo")),
+    };
     let tip = match moment {
         Some(moment) => format!("{name} {}", moment.for_tip(MAX_LABEL)),
-        None => format!("Nothing to {action}"),
+        None => nothing.into(),
     };
     UiNode::icon_button(action, icon, &tip, moment.is_some())
 }

@@ -9,6 +9,8 @@ SalmOS is a desktop in Rust and Lua where every window is live data, for people 
   functions: no new traits, macros or generic layers. No `unsafe`, no `unwrap` outside tests, no TODOs.
 - Never weaken `crates/os-engine/src/permissions.rs` to make something work.
 - Changing a widget or command means changing `lua/dsl.lua` too. The model learns the language from it.
+- Texts for people go through `tr` or `tr_with`, and every file in `crates/os-core/languages/` needs their
+  translation: see `crates/os-core/src/language.rs`. Texts for models and errors for developers stay in English.
 - Tests are deterministic and never sleep. Use `MockBrain` and `HeadlessRenderer`.
 - Tests also run on Windows. For shell commands in them use `os-engine/src/effects/test_shell.rs`, and
   `effects/links.rs` for links.

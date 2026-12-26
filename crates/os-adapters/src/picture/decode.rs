@@ -7,7 +7,7 @@ use hayro::hayro_syntax::{LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, Limits};
-use os_core::{OpenedPicture, Picture};
+use os_core::{OpenedPicture, Picture, tr};
 
 use super::MAX_SIDE;
 
@@ -25,9 +25,9 @@ pub fn decode(file: Vec<u8>, page: usize) -> Result<OpenedPicture, String> {
 
 fn photo(file: &[u8]) -> Result<OpenedPicture, String> {
     let in_words = |error: ImageError| match error {
-        ImageError::Unsupported(_) => "SalmOS can't show this kind of file".to_string(),
-        ImageError::Limits(_) => "this picture is too large".into(),
-        _ => "this picture is broken".into(),
+        ImageError::Unsupported(_) => tr("SalmOS can't show this kind of file").to_string(),
+        ImageError::Limits(_) => tr("this picture is too large").into(),
+        _ => tr("this picture is broken").into(),
     };
     let reader = ImageReader::new(Cursor::new(file)).with_guessed_format();
     let mut reader = reader.map_err(|error| error.to_string())?;
@@ -58,12 +58,12 @@ fn on_white([red, green, blue, alpha]: [u8; 4]) -> u32 {
 
 fn pdf(file: Vec<u8>, page: usize) -> Result<OpenedPicture, String> {
     let pdf = Pdf::new(file).map_err(|error| match error {
-        LoadPdfError::Decryption(_) => "this PDF needs a password".to_string(),
-        _ => "this PDF is broken".into(),
+        LoadPdfError::Decryption(_) => tr("this PDF needs a password").to_string(),
+        _ => tr("this PDF is broken").into(),
     })?;
     let pages = pdf.pages().len();
     let page = page.min(pages.saturating_sub(1));
-    let sheet = pdf.pages().get(page).ok_or("this PDF has no pages")?;
+    let sheet = pdf.pages().get(page).ok_or(tr("this PDF has no pages"))?;
     let (width, height) = sheet.render_dimensions();
     let scale = MAX_SIDE as f32 / width.max(height).max(1.0);
     let size = PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE };

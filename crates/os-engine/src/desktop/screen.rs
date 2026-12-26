@@ -4,7 +4,7 @@
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
     Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
-    TextStyle, UiNode, WindowInfo,
+    TextStyle, UiNode, WindowInfo, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -89,6 +89,7 @@ impl Runtime {
             changes: self.history.infos(),
             position: self.history.position(),
             settings: self.settings.clone(),
+            computer_language: self.computer_language,
             shortcuts: self.shortcuts(),
             usage: self.harness.ledger.report.clone(),
             agent_setup: self.agent_setup(),
@@ -213,7 +214,7 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         None => check_view(&view, id, &capabilities, window.runs_agent_code()),
     };
     if let Err(problem) = checked {
-        let text = format!("This app can't be shown. {problem}");
+        let text = tr_with("This app can't be shown. {problem}", &[("problem", &problem)]);
         view = UiNode::window(window.app.title(), vec![error_text(text)]);
     }
     let UiNode::Window { id, x, y, w, h, children, .. } = &mut view else { return view };
@@ -232,9 +233,9 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         let mut line = vec![error_text(first_line(error))];
         // An error there is about a build or a run, and not a mistake in the app Agents.
         if has_agent && window.app_id != AGENTS_ID {
-            line.push(UiNode::button("os.fix", "Fix", ButtonKind::Fix));
+            line.push(UiNode::button("os.fix", tr("Fix"), ButtonKind::Fix));
         }
-        line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, "Dismiss", true));
+        line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, tr("Dismiss"), true));
         children.push(UiNode::Row { gap: None, children: line });
     }
     if let Some(hint) = &window.hint {

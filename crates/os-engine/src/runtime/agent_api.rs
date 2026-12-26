@@ -1,7 +1,7 @@
 //! What the agent harness needs besides [`Runtime::dispatch`]: run commands and wait for their
 //! results, and change or create apps.
 
-use os_core::{Capability, ChangeKind, Command, Message, OsError, ToolResult};
+use os_core::{Capability, ChangeKind, Command, Message, OsError, ToolResult, tr};
 use serde_json::json;
 
 use super::Runtime;
@@ -35,7 +35,7 @@ impl Runtime {
             window_id: window_id.into(),
             command,
             code_was_patched: false,
-            step: Some(Step { run, ..Step::new(&event, "The agent", false) }),
+            step: Some(Step { run, ..Step::new(&event, tr("The agent"), false) }),
             ticket: Some(ticket),
         };
         self.submit(request, capabilities);

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use os_core::{Actor, Capability, Command, Mode, OsError};
+use os_core::{Actor, Capability, Command, Mode, OsError, tr, tr_with};
 use serde_json::json;
 
 use super::code::{Files, samples};
@@ -83,21 +83,24 @@ impl Room {
                     ..Outcome::default()
                 });
             }
-            Command::RunShell { .. } => "run commands",
-            Command::AskAgent { .. } => "ask the agent",
-            Command::Browse { .. } | Command::ReadLink { .. } => "use the web",
-            Command::UseService { .. } => "use outside services",
-            Command::OpenPicture { .. } => "open pictures",
+            Command::RunShell { .. } => tr("run commands"),
+            Command::AskAgent { .. } => tr("ask the agent"),
+            Command::Browse { .. } | Command::ReadLink { .. } => tr("use the web"),
+            Command::UseService { .. } => tr("use outside services"),
+            Command::OpenPicture { .. } => tr("open pictures"),
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
-                "send messages to other windows"
+                tr("send messages to other windows")
             }
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::ReadChanges { .. }
             | Command::ReadBuild { .. }
-            | Command::ReadTheme { .. } => "control the desktop",
+            | Command::ReadTheme { .. } => tr("control the desktop"),
             _ => return files::carry_out(&self.workspace, command),
         };
-        Err(OsError::Denied(format!("an app can't {what} before it is installed")))
+        Err(OsError::Denied(tr_with(
+            "an app can't {what} before it is installed",
+            &[("what", &what)],
+        )))
     }
 }

@@ -30,6 +30,7 @@ use std::collections::BTreeSet;
 
 use os_core::{
     App, AppInfo, AppState, Capability, Command, IconName, Message, OsError, TextStyle, UiNode,
+    translation,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -182,7 +183,7 @@ impl App for LuaApp {
     }
 
     fn title(&self) -> &str {
-        &self.info.title
+        translation(&self.info.title).unwrap_or(&self.info.title)
     }
 
     fn state_json(&self) -> Value {

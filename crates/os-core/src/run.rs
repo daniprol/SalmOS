@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::language::{Language, spoken, tr, tr_with};
 use crate::mode::{Mode, Source};
 use crate::usage::Used;
 
@@ -161,6 +162,18 @@ impl Outcome {
     }
 }
 
+/// A sentence as the next part of another one. In German it can begin with a noun, which has a capital
+/// letter everywhere.
+pub fn go_on_with(sentence: &str) -> String {
+    let mut letters = sentence.chars();
+    match letters.next() {
+        Some(first) if spoken() != Language::German => {
+            first.to_lowercase().chain(letters).collect()
+        }
+        _ => sentence.into(),
+    }
+}
+
 impl Run {
     /// What it did, in a few words each. What it only looked at is no news, and what failed it
     /// tried again.
@@ -186,16 +199,14 @@ impl Run {
             return self.reply.clone();
         }
         let deeds = self.deeds();
-        let Some((first, others)) = deeds.split_first() else { return "Done.".into() };
-        let mut said = format!("Done. {first}");
+        let Some((first, others)) = deeds.split_first() else { return tr("Done.").into() };
+        let mut said = format!("{} {first}", tr("Done."));
         for deed in others.iter().take(MAX_DEEDS - 1) {
-            let mut letters = deed.chars();
-            let first = letters.next().map(|first| first.to_lowercase().to_string());
-            said += &format!(", {}{}", first.unwrap_or_default(), letters.as_str());
+            said += &format!(", {}", go_on_with(deed));
         }
         match deeds.len().saturating_sub(MAX_DEEDS) {
             0 => said + ".",
-            more => format!("{said}, and {more} more."),
+            more => tr_with("{said}, and {more} more.", &[("said", &said), ("more", &more)]),
         }
     }
 

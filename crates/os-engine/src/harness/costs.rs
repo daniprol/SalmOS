@@ -7,7 +7,7 @@ mod tests;
 
 use std::iter::zip;
 
-use os_core::{CallStatus, LlmCall, OsError, Tier, Usage, UsageReport};
+use os_core::{CallStatus, LlmCall, OsError, Tier, Usage, UsageReport, tr, tr_with};
 
 use crate::lua::local_times;
 use crate::runtime::Runtime;
@@ -106,13 +106,24 @@ impl Runtime {
             return Ok(());
         }
         let (limit, when) = match budget.used(report) {
-            [_, month] if month >= 1.0 => {
-                (format!("This month's limit of ${:.2}", budget.monthly_usd), "next month")
-            }
-            _ => (format!("Today's limit of ${:.2}", budget.daily_usd), "tomorrow"),
+            [_, month] if month >= 1.0 => (
+                tr_with(
+                    "This month's limit of ${limit}",
+                    &[("limit", &format!("{:.2}", budget.monthly_usd))],
+                ),
+                tr("next month"),
+            ),
+            _ => (
+                tr_with(
+                    "Today's limit of ${limit}",
+                    &[("limit", &format!("{:.2}", budget.daily_usd))],
+                ),
+                tr("tomorrow"),
+            ),
         };
-        Err(format!(
-            "{limit} is reached, so the agent waits until {when}. Open Usage to go on today anyway"
+        Err(tr_with(
+            "{limit} is reached, so the agent waits until {when}. Open Usage to go on today anyway",
+            &[("limit", &limit), ("when", &when)],
         ))
     }
 

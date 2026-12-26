@@ -2,6 +2,7 @@
 
 use os_core::{
     ButtonKind, Command, IconName, Picture, PictureFit, SystemInfo, TextAlign, TextStyle, UiNode,
+    tr, tr_with,
 };
 use serde_json::Value;
 
@@ -119,8 +120,8 @@ pub fn send_to(window_id: &str, msg_type: &str, payload: Value) -> Command {
 /// How to reach the agent, such as `Press Ctrl+K`.
 pub fn press_to_ask(system: &SystemInfo) -> String {
     match system.shortcuts.hint("ask") {
-        Some(keys) => format!("Press {keys}"),
-        None => "Click on Ask".into(),
+        Some(keys) => tr_with("Press {keys}", &[("keys", &keys)]),
+        None => tr("Click on Ask").into(),
     }
 }
 

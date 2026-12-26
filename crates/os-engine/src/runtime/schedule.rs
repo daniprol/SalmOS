@@ -5,7 +5,9 @@
 //! agent can ask for it, and then the question shows all of it.
 
 use os_core::Outcome;
-use os_core::{Actor, Command, LastRun, Message, OsError, Plan, Repeat, ScheduledTask};
+use os_core::{
+    Actor, Command, LastRun, Message, OsError, Plan, Repeat, ScheduledTask, tr, tr_with,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -173,7 +175,10 @@ impl Schedule {
                 .map_err(|error| OsError::Invalid(format!("this is no task: {error}")))?;
             plan.check()?;
             if id.is_none() && self.tasks.len() >= MAX_TASKS {
-                return Err(OsError::Invalid(format!("there are {MAX_TASKS} tasks already")));
+                return Err(OsError::Invalid(tr_with(
+                    "there are {count} tasks already",
+                    &[("count", &MAX_TASKS)],
+                )));
             }
             return Ok(Change::Set { id, plan });
         }
@@ -198,17 +203,23 @@ impl Schedule {
         let what = match msg_type {
             "os.schedule" => {
                 let plan: Plan = serde_json::from_value(payload.clone()).unwrap_or_default();
-                let new = format!("{}\nIt runs also when you are not there.", details(&plan));
+                let new = tr_with(
+                    "{task}\nIt runs also when you are not there.",
+                    &[("task", &details(&plan))],
+                );
                 return if known.is_empty() {
-                    ("give itself a task".into(), new)
+                    (tr("give itself a task").into(), new)
                 } else {
-                    ("change a scheduled task".into(), format!("From {known}\nTo {new}"))
+                    (
+                        tr("change a scheduled task").into(),
+                        tr_with("From {known}\nTo {new}", &[("known", &known), ("new", &new)]),
+                    )
                 };
             }
-            "os.schedule_switch" if payload["checked"] == true => "turn on a scheduled task",
-            "os.schedule_switch" => "turn off a scheduled task",
-            "os.unschedule" => "delete a scheduled task",
-            _ => "start a scheduled task now",
+            "os.schedule_switch" if payload["checked"] == true => tr("turn on a scheduled task"),
+            "os.schedule_switch" => tr("turn off a scheduled task"),
+            "os.unschedule" => tr("delete a scheduled task"),
+            _ => tr("start a scheduled task now"),
         };
         (what.into(), known)
     }

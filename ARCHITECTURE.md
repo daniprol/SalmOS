@@ -141,7 +141,8 @@ person, agent, remote viewer, timer
 6. `crates/os-adapters/src/ui/mod.rs` is the way from the widget tree to pixels.
 7. `crates/os-web/src/lib.rs` is the demo in a web page. It has no threads, so the jobs of `jobs.rs` run
    between two frames there, and its files are only in memory. Of `os-adapters` it has nothing but `ui`.
-8. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
+8. `crates/os-core/src/language.rs` translates the texts for people. The code has them in English.
+9. `crates/os-core/src/page.rs` is a web page as data. `crates/os-adapters/src/browser` reads it, and
    `crates/os-engine/src/apps/browser` shows it.
 
 ## Checks

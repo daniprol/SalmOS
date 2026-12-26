@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use os_core::{DiffKind, DiffLine};
+use os_core::{DiffKind, DiffLine, tr_with};
 use os_look::Theme;
 
 use crate::ui::font::{Font, text_length};
@@ -83,7 +83,7 @@ impl DiffPart {
         };
         part.write_all(&lines[..lines.len().min(MAX_LINES)], theme);
         if lines.len() > MAX_LINES {
-            let more = format!("{} more lines", lines.len() - MAX_LINES);
+            let more = tr_with("{count} more lines", &[("count", &(lines.len() - MAX_LINES))]);
             part.add(RowContent::Skipped(more), part.line_h);
         }
         part

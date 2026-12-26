@@ -104,7 +104,7 @@ timer can't send them.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.permit`, `os.deny` | `arg`: the id of the question, `always?`, `trust?` | Answers the permission question. `always` and `trust` are for its other buttons, such as **Allow for this request** and **Allow, and trust a.example here**. Only the person at this computer |
-| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. `language` is `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`, or null for the language of the computer. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
 | `os.sign_in` | `service` | Opens the page of a [service](../get-started/connections.md) in your web browser, or tries its key again. Only the person at this computer |
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |

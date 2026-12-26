@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use os_core::{LinkText, OsError};
+use os_core::{LinkText, OsError, tr, tr_with};
 use ureq::{Agent, ResponseExt};
 use url::Url;
 
@@ -19,25 +19,29 @@ pub fn read(link: &str) -> Result<LinkText, OsError> {
     let address = file_address(link)?;
     let mut answer = client(&address).get(address.as_str()).call().map_err(|error| {
         OsError::Web(match error {
-            ureq::Error::RequireHttpsOnly(_) => "the link leads to a page without https".into(),
+            ureq::Error::RequireHttpsOnly(_) => tr("the link leads to a page without https").into(),
             error => no_answer(address.as_str(), &error),
         })
     })?;
     let site = answer.get_uri().host().unwrap_or_default().to_string();
     if !answer.status().is_success() {
         let code = answer.status().as_u16();
-        return Err(OsError::Web(format!("{site} doesn't give that file (error {code})")));
+        return Err(OsError::Web(tr_with(
+            "{site} doesn't give that file (error {code})",
+            &[("site", &site), ("code", &code)],
+        )));
     }
     let body = answer.body_mut().with_config().limit(MAX_BYTES).read_to_vec();
     let body = body.map_err(|error| match error {
         ureq::Error::BodyExceedsLimit(_) => {
-            OsError::Web("that file is too large for an app".into())
+            OsError::Web(tr("that file is too large for an app").into())
         }
         error => OsError::Web(no_answer(address.as_str(), &error)),
     })?;
-    let text = String::from_utf8(body).map_err(|_| OsError::Web("that file is no text".into()))?;
+    let text =
+        String::from_utf8(body).map_err(|_| OsError::Web(tr("that file is no text").into()))?;
     if text.trim_start().starts_with('<') {
-        let problem = "there is a web page behind that link. Use the link of the file itself";
+        let problem = tr("there is a web page behind that link. Use the link of the file itself");
         return Err(OsError::Web(problem.into()));
     }
     Ok(LinkText { site, text })
@@ -62,10 +66,10 @@ fn client(address: &Url) -> Agent {
 fn file_address(link: &str) -> Result<Url, OsError> {
     let link = link.trim();
     let whole = if link.contains("://") { link.into() } else { format!("https://{link}") };
-    let mut address =
-        Url::parse(&whole).map_err(|_| OsError::Web(format!("{link:?} is no link")))?;
+    let mut address = Url::parse(&whole)
+        .map_err(|_| OsError::Web(tr_with("“{link}” is no link", &[("link", &link)])))?;
     if address.scheme() != "https" && !is_this_computer(address.as_str()) {
-        return Err(OsError::Web("only links with https are safe enough".into()));
+        return Err(OsError::Web(tr("only links with https are safe enough").into()));
     }
     let path = address.path().trim_end_matches('/').to_string();
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();

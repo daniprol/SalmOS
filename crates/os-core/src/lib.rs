@@ -19,7 +19,8 @@
 //! 16. [`run`]: what the agents work on, step by step.
 //! 17. [`service`]: outside services such as GitHub, and their tools.
 //! 18. [`build`]: an app that an agent is making.
-//! 19. [`ports`]: the traits that connect the engine to the outside world.
+//! 19. [`language`]: the words in the language of the person.
+//! 20. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -30,6 +31,7 @@ pub mod error;
 pub mod event;
 pub mod found;
 pub mod history;
+pub mod language;
 pub mod memory_store;
 pub mod mode;
 pub mod page;
@@ -55,6 +57,7 @@ pub use found::Found;
 pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
 };
+pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
 pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
