@@ -33,7 +33,7 @@ param(
     $archive = 'salmos-windows-x86_64.zip'
     $program = Join-Path $env:LOCALAPPDATA 'Programs\SalmOS'
     $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'SalmOS.lnk'
-    $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'SalmOS.lnk'
+    $icon = "$([Environment]::GetFolderPath('Desktop'))\SalmOS.lnk"
     $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SalmOS'
 
     $isSeen = -not $env:CI -and -not [Console]::IsOutputRedirected
@@ -51,7 +51,7 @@ param(
     # Enter means yes. When nobody can answer it means no.
     function Read-Yes($question) {
         if (-not $canAsk) { return $false }
-        Write-Host -NoNewline "`n  $salmon?$plain $question $dim[Y/n]$plain "
+        Write-Host -NoNewline "`n  ${salmon}?$plain $question $dim[Y/n]$plain "
         (Read-Host) -match '^\s*(y.*)?$'
     }
 
