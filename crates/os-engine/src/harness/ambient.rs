@@ -44,7 +44,7 @@ impl Runtime {
         if !self.harness.tasks.is_empty() || self.harness.paused.is_some() {
             self.harness.noticed = None;
         }
-        if self.jobs.pending() > 0 {
+        if self.jobs.pending() > self.looks() {
             return;
         }
         if self.harness.noticed.is_some() && self.check_budget().is_err() {

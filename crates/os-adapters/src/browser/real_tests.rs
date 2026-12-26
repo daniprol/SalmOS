@@ -4,6 +4,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Picture, Touch, Words};
 use os_core::{Browsed, OsError, PageAction, PagePart};
@@ -50,6 +51,16 @@ const say = () => document.title = [
 for (const kind of ['input', 'scroll', 'resize']) addEventListener(kind, say);
 </script>"#;
 
+/// It never stops moving.
+const VIDEO: &str = r#"<!doctype html><title>Video</title><script>
+let color = 0;
+const next = () => {
+  document.documentElement.style.background = `rgb(${color = (color + 9) % 256}, 0, 0)`;
+  requestAnimationFrame(next);
+};
+next();
+</script>"#;
+
 /// Starts the website and returns its address.
 fn website() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -66,6 +77,7 @@ fn website() -> String {
                 let (kind, body) = match path {
                     "/" => ("text/html", SHOP.to_string()),
                     "/play" => ("text/html", PLAY.into()),
+                    "/video" => ("text/html", VIDEO.into()),
                     "/fish.zip" => ("application/zip", "PK".into()),
                     path => ("text/html", format!("<title>Thanks</title><p>{path}</p>")),
                 };
@@ -246,6 +258,25 @@ fn real_pages_can_be_used_by_hand() {
         }
     };
     assert_eq!((text(&new).as_str(), new.can_go_back), ("/thanks", true));
+}
+
+#[test]
+#[ignore = "needs a Chromium"]
+fn real_pages_move_smoothly() {
+    let site = website();
+    let browser = super::connect(None);
+    let act = |action| browser("window", &action);
+    // The second one is another site for Chromium, so it gets another process.
+    for site in [site.clone(), site.replace("127.0.0.1", "localhost")] {
+        page(act(PageAction::Open { url: format!("{site}/video") }));
+        let start = Instant::now();
+        for wait in std::iter::once(false).chain([true; 40]) {
+            let look = act(PageAction::Look { wait }).unwrap();
+            assert!(matches!(look, Browsed::Picture(_)), "{look:?}");
+        }
+        eprintln!("{:.0} pictures per second", 41.0 / start.elapsed().as_secs_f32());
+        assert!(start.elapsed() < Duration::from_secs(5), "one at a time takes twice as long");
+    }
 }
 
 #[test]

@@ -94,6 +94,12 @@ impl Tab {
                 self.new_window =
                     params["url"].as_str().filter(|url| is_web(url)).map(String::from);
             }
+            // The next picture only comes when this one is taken, so nothing piles up while nobody looks.
+            "Page.screencastFrame" => {
+                self.pipe
+                    .tell("Page.screencastFrameAck", json!({ "sessionId": params["sessionId"] }))?;
+                self.frame = params["data"].as_str().map(String::from);
+            }
             "Browser.downloadWillBegin" => (self.downloads, self.loading) = (true, false),
             "WebMCP.toolsAdded" => {
                 let tools = params["tools"].as_array().into_iter().flatten();

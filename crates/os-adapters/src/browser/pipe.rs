@@ -104,6 +104,11 @@ impl Pipe {
         }
     }
 
+    /// Calls a method whose result nobody needs.
+    pub fn tell(&mut self, method: &str, params: Value) -> Result<(), CallError> {
+        self.send(method, params).map(drop)
+    }
+
     /// The next event. `TimedOut` when there is none until `deadline`.
     pub fn next_event(&mut self, deadline: Instant) -> Result<Event, CallError> {
         while self.events.is_empty() {

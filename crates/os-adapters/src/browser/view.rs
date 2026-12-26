@@ -15,16 +15,11 @@ use super::visit::is_web;
 /// How long a page may look the same before nobody waits for a change anymore.
 const PATIENCE: Duration = Duration::from_secs(2);
 
-/// How long to wait between two pictures of a page that leaves.
-const GLANCE: Duration = Duration::from_millis(300);
+/// How long to wait for the next picture before looking at the rest, such as who else waits.
+const GLANCE: Duration = Duration::from_millis(30);
 
-/// Whether nothing changed in the page for the time between two pictures.
-const STILL: &str = "new Promise(done => {
-  let changes = 0;
-  const watcher = new MutationObserver(() => changes++);
-  watcher.observe(document, { subtree: true, childList: true, characterData: true });
-  setTimeout(() => { watcher.disconnect(); done(changes === 0); }, 150);
-})";
+/// A page without a new picture for so long keeps still.
+const STILL: Duration = Duration::from_millis(150);
 
 impl Tab {
     pub fn read(&mut self) -> Result<Page, OsError> {
@@ -81,46 +76,85 @@ impl Tab {
 
     /// What is on the screen of the page now. Nothing while one page leaves and the next one comes.
     pub fn look(&mut self) -> Result<Option<Look>, OsError> {
+        if !self.is_streaming {
+            let stream = json!({ "format": "png", "everyNthFrame": 1 });
+            self.pipe.call("Page.startScreencast", stream, ANSWER)?;
+            self.is_streaming = true;
+        }
         let shot = json!({ "format": "png", "optimizeForSpeed": true });
         // When the page leaves just then, nobody answers.
         let has_left = |event: &Event| {
             event.method == "Page.frameNavigated" && event.params["frame"]["parentId"].is_null()
         };
-        let shot = match self.pipe.call_until("Page.captureScreenshot", shot, ANSWER, has_left) {
-            Ok(shot) => shot,
-            Err(CallError::Refused(_)) => return Ok(None),
-            Err(error) => return Err(error.into()),
-        };
-        let picture = reader::picture(shot["data"].as_str().unwrap_or_default())
+        match self.pipe.call_until("Page.captureScreenshot", shot, ANSWER, has_left) {
+            Ok(shot) => self.show(shot["data"].as_str().unwrap_or_default()).map(Some),
+            Err(CallError::Refused(_)) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Remembers what the person sees from now on.
+    fn show(&mut self, png: &str) -> Result<Look, OsError> {
+        let picture = reader::picture(png)
             .ok_or_else(|| OsError::Web(tr("There is no picture of this page").into()))?;
         self.seen = Some((picture.clone(), self.loading));
         let said: Vec<String> =
             self.pipe.dialogs.drain(..).map(|text| reader::clean(&text)).collect();
-        Ok(Some(Look { picture, loading: self.loading, said: said.join("\n") }))
+        Ok(Look { picture, loading: self.loading, said: said.join("\n") })
     }
 
-    /// Gives a page that is on its way a moment, because most of them are quick.
-    pub fn wait_a_moment(&mut self) -> Result<(), OsError> {
+    /// The first picture after the person did something. When it takes longer, [`Tab::watch`] finds
+    /// it, and the person can already do the next thing.
+    pub fn see_what_happens(&mut self) -> Result<Browsed, OsError> {
+        if !self.is_streaming {
+            return self.look().map(|look| look.map_or(Browsed::Nothing, Browsed::Picture));
+        }
         self.catch_up()?;
-        self.wait_while(Instant::now() + GLANCE, |tab| tab.loading)
+        self.wait_while(Instant::now() + GLANCE, |tab| tab.frame.is_none())?;
+        match self.frame.take() {
+            Some(png) => self.show(&png).map(Browsed::Picture),
+            None => Ok(Browsed::Nothing),
+        }
     }
 
     /// Waits until the page looks different, for example because it goes on after a click. Returns
     /// nothing when it stays the same, or when somebody else needs the tab.
     pub fn watch(&mut self) -> Result<Browsed, OsError> {
         let start = Instant::now();
+        // Chromium leaves out pictures when it is in a hurry, also the last one. So the first time
+        // that nothing moves, this looks for itself.
+        let mut is_sure = false;
         while start.elapsed() < if self.loading { LOAD } else { PATIENCE } {
-            let is_still = self.is_still()?;
             if self.waiting.load(Ordering::Relaxed) > 0 {
                 break;
             }
+            self.wait_while(Instant::now() + GLANCE, |tab| tab.frame.is_none())?;
+            self.open_new_window()?;
+            let is_still = self.frame.is_none() && start.elapsed() > STILL;
             if self.has_arrived(is_still)? {
                 return self.read().map(Browsed::Page);
             }
             let before = self.seen.take();
-            let Some(look) = self.look()? else { continue };
-            if before != self.seen || !look.said.is_empty() {
-                return Ok(Browsed::Picture(look));
+            let look = match self.frame.take() {
+                Some(png) => Some(self.show(&png)?),
+                None if is_still && !is_sure && !self.loading => {
+                    is_sure = true;
+                    self.look()?
+                }
+                None => None,
+            };
+            match (look, before) {
+                (Some(look), before) if before != self.seen || !look.said.is_empty() => {
+                    return Ok(Browsed::Picture(look));
+                }
+                (Some(_), _) => {}
+                // It began or stopped to load, and looks the same.
+                (None, Some((picture, loading))) if loading != self.loading => {
+                    let loading = self.loading;
+                    self.seen = Some((picture.clone(), loading));
+                    return Ok(Browsed::Picture(Look { picture, loading, said: String::new() }));
+                }
+                (None, before) => self.seen = before,
             }
         }
         Ok(Browsed::Nothing)
@@ -134,24 +168,5 @@ impl Tab {
         }
         let left_at = *self.left_at.get_or_insert_with(Instant::now);
         Ok(is_still || left_at.elapsed() > PATIENCE)
-    }
-
-    /// Looks at the page for a moment.
-    fn is_still(&mut self) -> Result<bool, OsError> {
-        self.catch_up()?;
-        if self.loading {
-            // The old page answers nothing until the new one is there.
-            self.wait_a_moment()?;
-            return Ok(false);
-        }
-        let still = json!({ "expression": STILL, "awaitPromise": true, "returnByValue": true });
-        let result = match self.pipe.call("Runtime.evaluate", still, PATIENCE) {
-            Ok(result) => result["result"]["value"] == true,
-            // Another page came, or is on its way.
-            Err(CallError::Refused(_) | CallError::TimedOut) => false,
-            Err(error) => return Err(error.into()),
-        };
-        self.open_new_window()?;
-        Ok(result && !self.loading)
     }
 }
