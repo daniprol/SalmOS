@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use os_core::OsError;
+use os_core::{OsError, tr};
 use serde_json::{Value, json};
 
 use super::pipe::{CallError, Event};
@@ -106,7 +106,7 @@ impl Tab {
             }
             "Inspector.targetCrashed" => {
                 self.alive = false;
-                return Err(OsError::Web("The page has crashed. Open it again".into()));
+                return Err(OsError::Web(tr("The page has crashed. Open it again").into()));
             }
             _ => {}
         }

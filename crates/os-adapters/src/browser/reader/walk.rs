@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use os_core::PagePart;
 use os_core::page::{PageLink, Words};
+use os_core::{PagePart, tr};
 use serde_json::Value;
 
 use super::layout::Layout;
@@ -90,7 +90,7 @@ impl<'a> Walk<'a> {
             "InlineTextBox" => {}
             "link" => self.link(node),
             "image" | "img" if !node.name().trim().is_empty() => {
-                self.write(&format!("[Picture: {}]", short(node.name(), MAX_LABEL)));
+                self.write(&format!("[{}: {}]", tr("Picture"), short(node.name(), MAX_LABEL)));
             }
             "heading" => {
                 self.end_paragraph();
@@ -128,7 +128,7 @@ impl<'a> Walk<'a> {
                 self.end_paragraph();
             }
             "Iframe" | "video" | "audio" | "Canvas" | "PluginObject" => {
-                self.missing(node, "Something that only the raw view can show");
+                self.missing(node, tr("Something that only the picture of the page can show"));
             }
             "code" => {
                 let before = std::mem::replace(&mut self.in_code, true);

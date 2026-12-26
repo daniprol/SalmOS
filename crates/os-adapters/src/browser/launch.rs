@@ -1,6 +1,7 @@
 //! Finds a Chromium on this computer and starts it without a window.
 
 use std::env;
+use std::fmt::Display;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 #[cfg(unix)]
@@ -9,7 +10,7 @@ use std::process::{Child, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use os_core::OsError;
+use os_core::{OsError, tr, tr_with};
 use tempfile::TempDir;
 
 #[cfg(windows)]
@@ -135,7 +136,11 @@ fn command(program: &Path) -> std::io::Result<Command> {
 }
 
 pub fn start(program: &Path) -> Result<(Process, Pipe), OsError> {
-    let failed = |error| OsError::Web(format!("can't start {}: {error}", program.display()));
+    let failed = |error| {
+        let values: [(&str, &dyn Display); 2] =
+            [("program", &program.display()), ("reason", &error)];
+        OsError::Web(tr_with("can't start {program}: {reason}", &values))
+    };
     let profile = tempfile::Builder::new().prefix("salmos-browser-").tempdir().map_err(failed)?;
     let log = File::create(profile.path().join("log")).map_err(failed)?;
     let mut child = command(program)
@@ -151,7 +156,7 @@ pub fn start(program: &Path) -> Result<(Process, Pipe), OsError> {
         .spawn()
         .map_err(failed)?;
     let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err(OsError::Web("can't talk to Chromium".into()));
+        return Err(OsError::Web(tr("can't talk to Chromium").into()));
     };
     Ok((Process { child, profile }, Pipe::new(input, output)))
 }
@@ -161,7 +166,8 @@ impl Process {
     pub fn last_words(&self) -> String {
         let log = fs::read(self.profile.path().join("log")).unwrap_or_default();
         let log = String::from_utf8_lossy(&log);
-        let line = log.lines().rfind(|line| !line.trim().is_empty()).unwrap_or("it said nothing");
+        let line =
+            log.lines().rfind(|line| !line.trim().is_empty()).unwrap_or(tr("it said nothing"));
         // Without the time and the place in the code of Chromium.
         line.rsplit_once("] ").map_or(line, |(_, words)| words).into()
     }

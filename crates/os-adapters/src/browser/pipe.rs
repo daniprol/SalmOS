@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use os_core::OsError;
+use os_core::{OsError, tr, tr_with};
 use serde_json::{Value, json};
 
 pub struct Pipe {
@@ -40,9 +40,11 @@ pub enum CallError {
 impl From<CallError> for OsError {
     fn from(error: CallError) -> Self {
         OsError::Web(match error {
-            CallError::Refused(reason) => format!("The browser could not do it: {reason}"),
-            CallError::TimedOut => "The page does not answer".into(),
-            CallError::Closed => "The browser has stopped. Open the page again".into(),
+            CallError::Refused(reason) => {
+                tr_with("The browser could not do it: {reason}", &[("reason", &reason)])
+            }
+            CallError::TimedOut => tr("The page does not answer").into(),
+            CallError::Closed => tr("The browser has stopped. Open the page again").into(),
         })
     }
 }

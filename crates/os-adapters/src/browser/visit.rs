@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use os_core::OsError;
+use os_core::{OsError, tr};
 use serde_json::{Value, json};
 
 use super::pipe::CallError;
@@ -17,7 +17,7 @@ const CODE: &str = "document.body.innerText.match(/ERR_[A-Z_]+/)?.[0]";
 impl Tab {
     pub fn open(&mut self, url: &str) -> Result<(), OsError> {
         if !is_web(url) {
-            return Err(OsError::Web("Only http and https addresses can be opened".into()));
+            return Err(OsError::Web(tr("Only http and https addresses can be opened").into()));
         }
         self.loading = true;
         match self.pipe.call("Page.navigate", json!({ "url": url }), FIRST_BYTE) {
@@ -60,7 +60,7 @@ impl Tab {
         let index = history["currentIndex"].as_i64().unwrap_or(0) + steps;
         let entry = usize::try_from(index).ok().map(|index| &history["entries"][index]["id"]);
         let Some(id) = entry.and_then(Value::as_i64) else {
-            return Err(OsError::Web("There is no other page in this direction".into()));
+            return Err(OsError::Web(tr("There is no other page in this direction").into()));
         };
         self.pipe.call("Page.navigateToHistoryEntry", json!({ "entryId": id }), ANSWER)?;
         Ok(())
@@ -71,7 +71,7 @@ impl Tab {
         if self.visit.to_string() == visit && self.current_place()?.0 == self.place.0 {
             return Ok(());
         }
-        Err(OsError::Web("The page has changed since you saw it. Reload it".into()))
+        Err(OsError::Web(tr("The page has changed since you saw it. Reload it").into()))
     }
 
     /// The document that is there now, and its address without the part after `#`.
@@ -99,26 +99,26 @@ pub fn is_web(url: &str) -> bool {
 }
 
 pub fn no_downloads() -> OsError {
-    OsError::Web("This is a file to download. SalmOS only opens pages".into())
+    OsError::Web(tr("This is a file to download. SalmOS only opens pages").into())
 }
 
 /// The codes of Chromium in words, such as `net::ERR_NAME_NOT_RESOLVED`.
 fn in_words(code: &str) -> String {
     let code = code.trim_start_matches("net::");
     let reason = match code {
-        "ERR_NAME_NOT_RESOLVED" => "There is no website with this address",
-        "ERR_INTERNET_DISCONNECTED" => "There is no connection to the internet",
+        "ERR_NAME_NOT_RESOLVED" => tr("There is no website with this address"),
+        "ERR_INTERNET_DISCONNECTED" => tr("There is no connection to the internet"),
         "ERR_CONNECTION_REFUSED" | "ERR_CONNECTION_RESET" | "ERR_CONNECTION_CLOSED" => {
-            "The website does not accept the connection"
+            tr("The website does not accept the connection")
         }
-        "ERR_TIMED_OUT" | "ERR_CONNECTION_TIMED_OUT" => "The website does not answer",
+        "ERR_TIMED_OUT" | "ERR_CONNECTION_TIMED_OUT" => tr("The website does not answer"),
         "ERR_TUNNEL_CONNECTION_FAILED" | "ERR_PROXY_CONNECTION_FAILED" => {
-            "The proxy of this network does not let this website through"
+            tr("The proxy of this network does not let this website through")
         }
         code if code.starts_with("ERR_CERT") || code.starts_with("ERR_SSL") => {
-            "The connection to this website is not safe"
+            tr("The connection to this website is not safe")
         }
-        _ => "The page could not be loaded",
+        _ => tr("The page could not be loaded"),
     };
     format!("{reason} ({code})")
 }

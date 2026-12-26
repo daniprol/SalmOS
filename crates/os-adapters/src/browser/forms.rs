@@ -1,7 +1,7 @@
 //! Clicks and typing. The page gets the same events as from a person with a screen reader.
 
-use os_core::OsError;
 use os_core::page::{FieldValue, Filled};
+use os_core::{OsError, tr};
 use serde_json::{Value, json};
 
 use super::pipe::CallError;
@@ -54,7 +54,7 @@ impl Tab {
         let result = self.run_on(field.node, script, arguments)?;
         if result["result"]["value"] == "secret" {
             return Err(OsError::Web(
-                "Type a password in the picture of the page, where nothing remembers it".into(),
+                tr("Type a password in the picture of the page, where nothing remembers it").into(),
             ));
         }
         Ok(())
@@ -91,7 +91,7 @@ impl Tab {
 fn gone(error: CallError) -> OsError {
     match error {
         CallError::Refused(_) => {
-            OsError::Web("That is not on the page anymore. Reload the page".into())
+            OsError::Web(tr("That is not on the page anymore. Reload the page").into())
         }
         error => error.into(),
     }

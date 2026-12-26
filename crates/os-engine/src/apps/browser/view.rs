@@ -4,7 +4,7 @@
 //! and a number.
 
 use os_core::page::{FieldValue, PageRow, PageTool, Words};
-use os_core::{ButtonKind, IconName, Page, PagePart, TextStyle, UiNode};
+use os_core::{ButtonKind, IconName, Page, PagePart, TextStyle, UiNode, to_translate, tr, tr_with};
 
 use super::address::site_of;
 use super::{Model, Trouble};
@@ -12,20 +12,26 @@ use crate::apps::widgets::{
     button, column, dim, input, page as page_window, page_picture, row, scroll, shorten, text,
 };
 
-const WELCOME: &str = "Write an address above, or words to search for, and press Enter.
+const WELCOME: &str = to_translate("Write an address above, or words to search for, and press Enter.
 
 SalmOS reads the page and shows it with its own widgets, in your theme. The agent reads the same \
 widgets, so you can ask it about the page. The last button of the toolbar shows the page as it really \
-looks. There you can use everything with the mouse and the keyboard, and also log in.";
+looks. There you can use everything with the mouse and the keyboard, and also log in.");
 
-const NO_BROWSER: &str = "SalmOS has no engine of its own for web pages. It uses the one of Chromium, \
-Chrome, Brave or Edge, without showing their windows. None of them is on this computer.";
-const BROKEN_BROWSER: &str = "SalmOS uses Chromium, Chrome, Brave or Edge to load web pages, without \
-showing their windows. There is one on this computer, but it did not start.";
-const INSTALL: &str = "The button writes this command into a terminal. Press Enter there to start it, \
-and come back when it has finished.";
+const NO_BROWSER: &str = to_translate(
+    "SalmOS has no engine of its own for web pages. It uses the one of Chromium, \
+Chrome, Brave or Edge, without showing their windows. None of them is on this computer.",
+);
+const BROKEN_BROWSER: &str = to_translate(
+    "SalmOS uses Chromium, Chrome, Brave or Edge to load web pages, without \
+showing their windows. There is one on this computer, but it did not start.",
+);
+const INSTALL: &str = to_translate(
+    "The button writes this command into a terminal. Press Enter there to start it, \
+and come back when it has finished.",
+);
 const INSTALL_YOURSELF: &str =
-    "Install one of them the way you install other programs, and come back.";
+    to_translate("Install one of them the way you install other programs, and come back.");
 
 /// A line of links is only short with less text than this.
 const SHORT: usize = 40;
@@ -37,26 +43,28 @@ impl Model {
         let title = page.map(|page| page.title.trim()).filter(|title| !title.is_empty());
         let title = match title {
             Some(title) => shorten(title, 60),
-            None => "Browser".into(),
+            None => tr("Browser").into(),
         };
         let mut children = vec![self.toolbar(page)];
         children.push(match (page, &self.trouble) {
             (_, Some(trouble)) => scroll("trouble", self.trouble_view(trouble)),
             (None, _) if self.loading => scroll("page", Vec::new()),
-            (None, _) => scroll("page", vec![text("The web", TextStyle::Heading), dim(WELCOME)]),
+            (None, _) => {
+                scroll("page", vec![text(tr("The web"), TextStyle::Heading), dim(tr(WELCOME))])
+            }
             (Some(_), _) if self.raw => page_picture("picture", self.look.picture.clone()),
             (Some(page), _) => scroll(&place(page, "page"), self.page_view(page)),
         });
         // Not below a picture, because the page would have to arrange itself again for the smaller space.
         if self.loading && !self.raw {
-            children.push(dim("Loading…"));
+            children.push(dim(tr("Loading…")));
         } else if self.raw && !self.look.said.is_empty() {
-            children.push(dim(format!("The page says: {}", self.look.said)));
+            children.push(dim(tr_with("The page says: {text}", &[("text", &self.look.said)])));
         }
         if !self.raw && !self.drafts.is_empty() {
             children.push(row(vec![
-                dim("The website gets this when you press a button of the page."),
-                button("apply", "Fill in", !self.loading),
+                dim(tr("The website gets this when you press a button of the page.")),
+                button("apply", tr("Fill in"), !self.loading),
             ]));
         }
         page_window(&title, 760, 500, children)
@@ -69,26 +77,30 @@ impl Model {
         let mut look = UiNode::icon_button(
             "view",
             IconName::Picture,
-            if self.raw { "Show it with widgets" } else { "Show what it really looks like" },
+            if self.raw {
+                tr("Show it with widgets")
+            } else {
+                tr("Show what it really looks like")
+            },
             page.is_some(),
         );
         if let UiNode::Button { active, .. } = &mut look {
             *active = self.raw;
         }
         let reload = if self.loading {
-            UiNode::icon_button("reload", IconName::Clock, "Loading", false)
+            UiNode::icon_button("reload", IconName::Clock, tr("Loading"), false)
         } else {
-            UiNode::icon_button("reload", IconName::Reload, "Reload", page.is_some())
+            UiNode::icon_button("reload", IconName::Reload, tr("Reload"), page.is_some())
         };
-        let mut address = input("address", &self.address, "Address or search");
+        let mut address = input("address", &self.address, tr("Address or search"));
         if let UiNode::Input { select_all, .. } = &mut address {
             *select_all = true;
         }
         UiNode::Row {
             gap: None,
             children: vec![
-                UiNode::icon_button("back", IconName::Back, "Back", can_go_back),
-                UiNode::icon_button("forward", IconName::Forward, "Forward", can_go_forward),
+                UiNode::icon_button("back", IconName::Back, tr("Back"), can_go_back),
+                UiNode::icon_button("forward", IconName::Forward, tr("Forward"), can_go_forward),
                 reload,
                 address,
                 look,
@@ -98,30 +110,30 @@ impl Model {
 
     /// What went wrong, in the middle of the window, and how to go on.
     fn trouble_view(&self, trouble: &Trouble) -> Vec<UiNode> {
-        let again = |kind| UiNode::button("go", "Try again", kind);
+        let again = |kind| UiNode::button("go", tr("Try again"), kind);
         match trouble {
             Trouble::NotOpened { reason } => vec![
-                text("This page did not open", TextStyle::Heading),
+                text(tr("This page did not open"), TextStyle::Heading),
                 text(reason, TextStyle::Normal),
                 row(vec![again(ButtonKind::Primary)]),
             ],
             Trouble::NoBrowser { problem, install } => {
                 let mut nodes =
-                    vec![text("The browser needs Chromium or Chrome", TextStyle::Heading)];
+                    vec![text(tr("The browser needs Chromium or Chrome"), TextStyle::Heading)];
                 if problem.is_empty() {
-                    nodes.push(text(NO_BROWSER, TextStyle::Normal));
+                    nodes.push(text(tr(NO_BROWSER), TextStyle::Normal));
                 } else {
-                    nodes.push(text(BROKEN_BROWSER, TextStyle::Normal));
+                    nodes.push(text(tr(BROKEN_BROWSER), TextStyle::Normal));
                     nodes.push(dim(problem));
                 }
                 if install.is_empty() {
-                    nodes.push(text(INSTALL_YOURSELF, TextStyle::Normal));
+                    nodes.push(text(tr(INSTALL_YOURSELF), TextStyle::Normal));
                     nodes.push(row(vec![again(ButtonKind::Primary)]));
                 } else {
-                    nodes.push(text(INSTALL, TextStyle::Normal));
+                    nodes.push(text(tr(INSTALL), TextStyle::Normal));
                     nodes.push(text(install, TextStyle::Mono));
                     nodes.push(row(vec![
-                        UiNode::button("install", "Install it", ButtonKind::Primary),
+                        UiNode::button("install", tr("Install it"), ButtonKind::Primary),
                         again(ButtonKind::Normal),
                     ]));
                 }
@@ -143,16 +155,16 @@ impl Model {
             widgets.append(&mut nodes);
         }
         if widgets.is_empty() {
-            widgets.push(dim("There is nothing to read on this page. Its picture may show more: press the last button of the toolbar."));
+            widgets.push(dim(tr("There is nothing to read on this page. Its picture may show more: press the last button of the toolbar.")));
         }
         widgets.extend(self.tools(page));
         if page.sections > 1 {
             let (number, last) = (page.section + 1, page.sections);
             widgets.push(UiNode::Separator);
             widgets.push(row(vec![
-                button(&format!("section:{}", number - 1), "Previous", number > 1),
-                button(&format!("section:{}", number + 1), "Next", number < last),
-                dim(format!("Part {number} of {last}")),
+                button(&format!("section:{}", number - 1), tr("Previous part"), number > 1),
+                button(&format!("section:{}", number + 1), tr("Next part"), number < last),
+                dim(tr_with("Part {number} of {last}", &[("number", &number), ("last", &last)])),
             ]));
         }
         widgets
@@ -241,7 +253,7 @@ impl Model {
             column(nodes)
         };
         let children: Vec<UiNode> = page.tools.iter().enumerate().map(tool).collect();
-        let label = format!("Functions of {}", site_of(&page.url));
+        let label = tr_with("Functions of {site}", &[("site", &site_of(&page.url))]);
         (!children.is_empty()).then_some(UiNode::Group { label, children })
     }
 }

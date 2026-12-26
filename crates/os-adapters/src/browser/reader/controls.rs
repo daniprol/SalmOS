@@ -1,7 +1,7 @@
 //! The things on a page that a person can press, fill in or choose from.
 
-use os_core::PagePart;
 use os_core::page::{PageOption, Words};
+use os_core::{PagePart, tr, tr_with};
 use serde_json::Value;
 
 use super::walk::Walk;
@@ -35,7 +35,7 @@ impl<'a> Walk<'a> {
         }
         // The button of a field for files has a value: the name of the file.
         if !node.value().is_empty() {
-            return self.missing(node, "SalmOS can't send files yet");
+            return self.missing(node, tr("SalmOS can't send files yet"));
         }
         if !label.is_empty() {
             let disabled = node.is("disabled");
@@ -47,7 +47,10 @@ impl<'a> Walk<'a> {
         let label = self.take_label(node);
         let value = clean(&node.value());
         if self.layout.secrets.contains(&node.id) {
-            let text = format!("SalmOS remembers what you type, so it has no field for: {label}");
+            let text = tr_with(
+                "SalmOS remembers what you type, so it has no field for: {label}",
+                &[("label", &label)],
+            );
             return self.add(PagePart::Missing { text });
         }
         if node.is("disabled") || node.is("readonly") {

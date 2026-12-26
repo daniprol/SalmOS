@@ -1,5 +1,7 @@
 //! What a person types into the address line, as an address.
 
+use os_core::tr;
+
 /// Finds what has no address. It answers with a page that works without scripts.
 const SEARCH: &str = "https://html.duckduckgo.com/html/?q=";
 
@@ -11,14 +13,14 @@ pub fn from_text(text: &str) -> Result<String, String> {
     if let Some((scheme, _)) = text.split_once("://") {
         return match scheme.to_ascii_lowercase().as_str() {
             scheme @ ("http" | "https") => Ok(format!("{scheme}{}", &text[scheme.len()..])),
-            _ => Err("Only http and https addresses can be opened".into()),
+            _ => Err(tr("Only http and https addresses can be opened").into()),
         };
     }
     let (host, port) = start.split_once(':').unwrap_or((start, ""));
     let is_port = port.chars().all(|ch| ch.is_ascii_digit());
     let is_word = host.chars().all(|ch| ch.is_ascii_alphabetic());
     if !is_port && is_word && !text.contains(char::is_whitespace) {
-        return Err("Only http and https addresses can be opened".into());
+        return Err(tr("Only http and https addresses can be opened").into());
     }
     let is_local = host == "localhost" || host.parse::<std::net::Ipv4Addr>().is_ok();
     let is_name = host.contains('.') && !host.starts_with('.') && !host.ends_with('.');

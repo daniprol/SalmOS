@@ -38,7 +38,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use os_core::{Browsed, Browser, OsError, PageAction};
+use os_core::{Browsed, Browser, OsError, PageAction, tr};
 
 #[cfg(windows)]
 pub use bridge::{BRIDGE, run as run_bridge};
@@ -80,7 +80,7 @@ pub fn connect(program: Option<PathBuf>) -> Browser {
                     }
                 }
             }
-            None => return Err(OsError::Web("This page is closed. Open it again".into())),
+            None => return Err(OsError::Web(tr("This page is closed. Open it again").into())),
         };
         let result = tab.act(action);
         if tab.is_alive() {
