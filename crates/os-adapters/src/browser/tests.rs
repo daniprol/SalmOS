@@ -8,7 +8,7 @@ use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Touch};
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::{Value, json};
 
-use super::chromium::Chromium;
+use super::chromium::{Chromium, Space};
 use super::pipe::Pipe;
 use super::tab::Tab;
 
@@ -42,7 +42,7 @@ fn tab(
             let _ = sender.send((method, call["params"].clone()));
         }
     });
-    let tab = Tab::new(Chromium::connected(Pipe::new(output, input))).unwrap();
+    let tab = Space::new(Chromium::connected(Pipe::new(output, input))).and_then(Tab::new).unwrap();
     (tab, seen)
 }
 
@@ -348,7 +348,7 @@ fn a_click_on_the_picture_becomes_a_click_on_the_page() {
 }
 
 #[test]
-fn a_page_for_a_new_window_opens_in_this_one() {
+fn a_window_that_a_page_opens_is_closed_for_a_tab_of_ours() {
     let (mut tab, calls) = tab(|method, params| match method {
         "Runtime.callFunctionOn" => {
             let new = json!({ "url": "https://b.org/", "userGesture": true });
@@ -367,7 +367,8 @@ fn a_page_for_a_new_window_opens_in_this_one() {
     let calls: Vec<_> = calls.try_iter().collect();
     let of = |name: &str| calls.iter().filter(|it| it.0 == name).map(|it| &it.1).next_back();
     assert_eq!(of("Target.closeTarget"), Some(&json!({ "targetId": "New" })));
-    assert_eq!(of("Page.navigate"), Some(&json!({ "url": "https://b.org/" })));
+    assert_eq!(of("Page.navigate"), Some(&json!({ "url": "https://a.org" })));
+    assert_eq!(tab.next_window.as_deref(), Some("https://b.org/"));
 }
 
 #[test]

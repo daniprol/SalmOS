@@ -39,6 +39,11 @@ impl Hand {
         add(&mut self.waiting, touch);
     }
 
+    /// The window goes to another page, and the words that wait are not for that one.
+    pub(super) fn forget(&mut self) {
+        self.waiting.clear();
+    }
+
     /// A look has ended. When it saw no change, the page has stopped, but not after something new.
     fn looked(&mut self, has_news: bool) {
         self.is_looking = false;

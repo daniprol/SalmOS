@@ -16,9 +16,7 @@ const CODE: &str = "document.body.innerText.match(/ERR_[A-Z_]+/)?.[0]";
 
 impl Tab {
     pub fn open(&mut self, url: &str) -> Result<(), OsError> {
-        if !is_web(url) {
-            return Err(OsError::Web(tr("Only http and https addresses can be opened").into()));
-        }
+        check_web(url)?;
         self.loading = true;
         match self.pipe.call("Page.navigate", json!({ "url": url }), FIRST_BYTE) {
             Ok(result) if result["isDownload"] == true => Err(no_downloads()),
@@ -40,19 +38,21 @@ impl Tab {
         }
     }
 
-    /// There is only one window, so the page for a new one opens in it.
-    pub fn open_new_window(&mut self) -> Result<(), OsError> {
+    /// Closes a window that the page has opened, because a new tab of ours takes its place.
+    pub fn close_new_window(&mut self) -> Result<(), OsError> {
         self.catch_up()?;
         let Some(url) = self.new_window.take() else { return Ok(()) };
         let targets = self.pipe.call("Target.getTargets", json!({}), ANSWER)?;
         let targets = targets["targetInfos"].as_array().into_iter().flatten();
-        let ours = targets.filter(|it| it["browserContextId"] == self.space.as_str());
+        let ours = targets.filter(|it| it["browserContextId"] == self.space.id.as_str());
         for target in ours.filter(|it| it["type"] == "page" && it["attached"] == false) {
             let close = json!({ "targetId": target["targetId"] });
             // It may have closed itself already.
             let _ = self.pipe.call("Target.closeTarget", close, ANSWER);
         }
-        self.open(&url)
+        check_web(&url)?;
+        self.next_window = Some(url);
+        Ok(())
     }
 
     /// Goes so many pages back or forward.
@@ -89,10 +89,8 @@ impl Tab {
         let history = self.pipe.call("Page.getNavigationHistory", json!({}), ANSWER)?;
         let index = history["currentIndex"].as_u64().unwrap_or(0) as usize;
         let address = text(&history["entries"][index]["url"]);
-        match is_web(&address) {
-            true => Ok(address),
-            false => Err(OsError::Web(tr("Only http and https addresses can be opened").into())),
-        }
+        check_web(&address)?;
+        Ok(address)
     }
 
     /// Why there is no page at this address, when Chromium shows its own page about that.
@@ -109,6 +107,17 @@ impl Tab {
 
 pub fn is_web(url: &str) -> bool {
     url.starts_with("https://") || url.starts_with("http://")
+}
+
+fn check_web(url: &str) -> Result<(), OsError> {
+    let problem = || OsError::Web(tr("Only http and https addresses can be opened").into());
+    if is_web(url) { Ok(()) } else { Err(problem()) }
+}
+
+/// The website of an address.
+pub fn host(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.split(['/', '?', '#']).next().unwrap_or_default()
 }
 
 pub fn no_downloads() -> OsError {

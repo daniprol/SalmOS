@@ -17,6 +17,8 @@ use crate::lua::load;
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
 
+mod tabs;
+
 struct Desk {
     os: Runtime,
     /// What the website was asked for.
@@ -73,6 +75,11 @@ fn shop() -> Page {
     }
 }
 
+/// The second one is new.
+fn tabs() -> Vec<String> {
+    vec!["Shop".into(), String::new()]
+}
+
 /// Every address leads to the shop, except `https://down.example`.
 fn answer(action: &PageAction) -> Result<Browsed, OsError> {
     Ok(match action {
@@ -97,6 +104,8 @@ fn answer(action: &PageAction) -> Result<Browsed, OsError> {
         }),
         PageAction::Follow { .. } => Browsed::Page(Page { visit: "second".into(), ..shop() }),
         PageAction::Close => Browsed::Nothing,
+        PageAction::NewTab => Browsed::Page(Page { tabs: tabs(), tab: 1, ..Page::default() }),
+        PageAction::SelectTab { .. } => Browsed::Page(Page { tabs: tabs(), ..shop() }),
         _ => Browsed::Page(shop()),
     })
 }

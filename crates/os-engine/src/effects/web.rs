@@ -25,6 +25,9 @@ impl Runtime {
             *click = request.acting_as() == Actor::Human;
         }
         let window_id = request.window_id.clone();
+        if let (true, Some(hand)) = (action.is_about_tabs(), self.hands.get_mut(&window_id)) {
+            hand.forget();
+        }
         self.run_in_background(request, move || browser(&window_id, &action).map(outcome));
     }
 

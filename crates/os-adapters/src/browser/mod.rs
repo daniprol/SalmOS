@@ -6,6 +6,7 @@
 //! - [`install`]: how to get one where there is none.
 //! - `bridge`: how it gets its pipes on Windows.
 //! - [`pipe`]: talks to it with the Chrome DevTools Protocol.
+//! - [`window`]: the tabs of a window.
 //! - [`tab`]: carries out one action.
 //! - [`visit`]: goes from one page to another.
 //! - [`settle`]: waits until the page has loaded and is still.
@@ -35,90 +36,82 @@ mod tests;
 mod touch;
 mod view;
 mod visit;
+mod window;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use os_core::{Browsed, Browser, OsError, PageAction, tr};
+use os_core::{Browsed, Browser, OsError, PageAction};
 
 #[cfg(windows)]
 pub use bridge::{BRIDGE, run as run_bridge};
-use chromium::Chromium;
+use chromium::{Chromium, Space};
 use tab::Tab;
-
-/// The tab of one window. It is empty until the first page and after a crash.
-#[derive(Default)]
-struct Slot {
-    tab: Mutex<Option<Tab>>,
-    /// How many actions wait for the tab.
-    waiting: Arc<AtomicUsize>,
-}
+use window::Window;
 
 /// The browser for all windows. Nothing starts before the first page is opened. Without a
 /// `program`, it looks for a Chromium or Chrome that is installed.
 pub fn connect(program: Option<PathBuf>) -> Browser {
-    let slots: Mutex<HashMap<String, Arc<Slot>>> = Mutex::default();
-    let running: Mutex<Weak<Chromium>> = Mutex::default();
+    let windows: Mutex<HashMap<String, Arc<Window>>> = Mutex::default();
+    let engine = Engine { program, running: Mutex::default() };
     Arc::new(move |window_id, action| {
         if *action == PageAction::Close {
-            let slot = lock(&slots).remove(window_id);
-            // The others don't wait for the end of the page.
-            drop(slot);
+            let window = lock(&windows).remove(window_id);
+            // The others don't wait for the end of the pages.
+            drop(window);
             return Ok(Browsed::Nothing);
         }
-        let slot = lock(&slots).entry(window_id.into()).or_default().clone();
-        slot.waiting.fetch_add(1, Ordering::Relaxed);
-        let mut place = lock(&slot.tab);
-        slot.waiting.fetch_sub(1, Ordering::Relaxed);
-        let mut tab = match place.take() {
-            Some(tab) => tab,
-            None if matches!(action, PageAction::Open { .. }) => {
-                match new_tab(&mut lock(&running), program.as_deref()) {
-                    Ok(mut tab) => {
-                        tab.waiting = slot.waiting.clone();
-                        tab
-                    }
-                    Err(Some(error)) if program.is_some() => return Err(error),
-                    Err(error) => {
-                        let problem = error.map(|it| it.to_string()).unwrap_or_default();
-                        return Ok(Browsed::NoBrowser { problem, install: install::command() });
-                    }
-                }
-            }
-            None => return Err(OsError::Web(tr("This page is closed. Open it again").into())),
-        };
-        let result = tab.act(action);
-        if tab.is_alive() {
-            *place = Some(tab);
-        }
-        result
+        let window = lock(&windows).entry(window_id.into()).or_default().clone();
+        window.act(&engine, action)
     })
 }
 
-/// A page in the Chromium that is running, or in a new one.
-fn new_tab(running: &mut Weak<Chromium>, program: Option<&Path>) -> Result<Tab, Option<OsError>> {
-    // When it has just ended, or got stuck, the next one does the work.
-    if let Some(tab) = running.upgrade().and_then(|chromium| Tab::new(chromium).ok()) {
-        return Ok(tab);
-    }
-    let tab = first_that_starts(&launch::find(program))?;
-    *running = Arc::downgrade(&tab.chromium);
-    Ok(tab)
+/// Starts Chromium when somebody needs it.
+struct Engine {
+    /// The one that the person chose.
+    program: Option<PathBuf>,
+    running: Mutex<Weak<Chromium>>,
 }
 
-/// A program can be there and not work, for example when it only says how to install the real one.
-/// When none works, this returns what is wrong with the best one, if there is one.
-fn first_that_starts(programs: &[PathBuf]) -> Result<Tab, Option<OsError>> {
-    let mut problem = None;
-    for program in programs {
-        match launch::start(program).and_then(Chromium::new).and_then(Tab::new) {
-            Ok(tab) => return Ok(tab),
-            Err(error) => problem = problem.or(Some(error)),
+impl Engine {
+    /// An empty page with the cookies of a window, if that has some already. Without a Chromium, the
+    /// error says what is wrong with the best one, if there is one.
+    fn new_tab(&self, space: Option<Arc<Space>>) -> Result<Tab, Option<OsError>> {
+        if let Some(tab) = space.and_then(|space| Tab::new(space).ok()) {
+            return Ok(tab);
+        }
+        // When it has just ended, or got stuck, the next one does the work.
+        let mut running = lock(&self.running);
+        let tab_in = |chromium| Space::new(chromium).and_then(Tab::new);
+        if let Some(tab) = running.upgrade().and_then(|chromium| tab_in(chromium).ok()) {
+            return Ok(tab);
+        }
+        // A program can be there and not work, for example when it only says how to install the real
+        // one.
+        let mut problem = None;
+        for program in launch::find(self.program.as_deref()) {
+            match launch::start(&program).and_then(Chromium::new).and_then(tab_in) {
+                Ok(tab) => {
+                    *running = Arc::downgrade(&tab.space.chromium);
+                    return Ok(tab);
+                }
+                Err(error) => problem = problem.or(Some(error)),
+            }
+        }
+        Err(problem)
+    }
+
+    /// What the window shows without a Chromium.
+    fn no_browser(&self, problem: Option<OsError>) -> Result<Browsed, OsError> {
+        match problem {
+            Some(error) if self.program.is_some() => Err(error),
+            problem => {
+                let problem = problem.map(|it| it.to_string()).unwrap_or_default();
+                Ok(Browsed::NoBrowser { problem, install: install::command() })
+            }
         }
     }
-    Err(problem)
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

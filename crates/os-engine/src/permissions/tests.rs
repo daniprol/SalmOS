@@ -123,11 +123,13 @@ fn only_the_persons_own_hands_send_something_to_a_website() {
         assert!(matches!(check(&attempt(actor, &touch)), Verdict::Deny(_)));
         assert_eq!(may_send(actor, "os.touch"), *actor == Actor::Human);
     }
-    // The logins of the person are there.
-    let outside = browse(PageAction::OpenOutside, false);
-    assert_eq!(check(&attempt(&Actor::Human, &outside)), Verdict::Allow);
-    for actor in &others {
-        assert!(matches!(check(&attempt(actor, &outside)), Verdict::Deny(_)));
+    // The logins of the person are in the other browser, and a tab can have a form in it.
+    for action in [PageAction::OpenOutside, PageAction::CloseTab { index: 0 }] {
+        let action = browse(action, false);
+        assert_eq!(check(&attempt(&Actor::Human, &action)), Verdict::Allow);
+        for actor in &others {
+            assert!(matches!(check(&attempt(actor, &action)), Verdict::Deny(_)));
+        }
     }
     let open = PageAction::Open { url: "https://a.example/?q=secret".into() };
     let (visit, site) = (String::from("v"), String::from("a.example"));

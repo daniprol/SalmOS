@@ -1,6 +1,5 @@
 //! What a window shows of its page: one section of it as data, or a picture.
 
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use os_core::page::{Look, Page};
@@ -26,7 +25,7 @@ impl Tab {
         let place = self.current_place()?;
         if place != self.place {
             (self.place, self.section, self.left_at) = (place, 0, None);
-            self.visit += 1;
+            self.visit = self.space.next_visit();
         }
         let problem = self.problem()?;
         let (parts, sections) = match problem {
@@ -49,6 +48,9 @@ impl Tab {
             can_go_forward: is_page(index + 1),
             parts,
             tools: self.tools.clone(),
+            // The window knows them.
+            tabs: Vec::new(),
+            tab: 0,
         })
     }
 
@@ -125,11 +127,14 @@ impl Tab {
         // that nothing moves, this looks for itself.
         let mut is_sure = false;
         while start.elapsed() < if self.loading { LOAD } else { PATIENCE } {
-            if self.waiting.load(Ordering::Relaxed) > 0 {
+            if self.others.are_in_a_hurry() {
                 break;
             }
             self.wait_while(Instant::now() + GLANCE, |tab| tab.frame.is_none())?;
-            self.open_new_window()?;
+            self.close_new_window()?;
+            if self.next_window.is_some() {
+                break;
+            }
             let is_still = self.frame.is_none() && start.elapsed() > STILL;
             if self.has_arrived(is_still)? {
                 return self.read().map(Browsed::Page);
