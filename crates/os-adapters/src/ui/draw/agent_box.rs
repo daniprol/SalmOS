@@ -130,8 +130,11 @@ impl Painter<'_> {
         if *active {
             self.ui.c.skin(placed.rect.into(), &theme.menu_on);
             (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.a(75));
-        } else if self.is_hovered(placed) || self.is_focused(placed) {
+        } else if self.is_hovered(placed) {
             self.ui.c.skin(placed.rect.into(), &theme.hover);
+        }
+        if self.is_focused(placed) {
+            self.ui.focus(placed.rect.into(), theme.hover.radius[0]);
         }
         let Rect { x, y, w, h } = placed.rect;
         let icon_y = (y as f32 + (h as f32 - SMALL_ICON) / 2.0).round();
