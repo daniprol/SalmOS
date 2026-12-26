@@ -225,6 +225,13 @@ impl Runtime {
         terminals > 0 && terminals == self.jobs.pending()
     }
 
+    /// Whether all that still runs can go on for ever: programs in a terminal, and web pages that move.
+    pub fn runs_only_endless(&self) -> bool {
+        let terminals = self.programs.iter().filter(|program| program.has_terminal()).count();
+        let endless = terminals + self.looks();
+        endless > 0 && endless == self.jobs.pending()
+    }
+
     /// Whether a program in a terminal has shown nothing yet, and began less than `patience` ago.
     /// Then it may still be starting.
     pub fn has_starting_terminal(&self, patience: Duration) -> bool {

@@ -1,21 +1,34 @@
 //! The Chrome DevTools Protocol over a pipe: JSON messages with a zero byte after each. We send
-//! calls, and Chromium sends answers and events.
+//! calls, and Chromium sends answers and events. All pages share the pipe, and each gets only its own
+//! messages.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use os_core::{OsError, tr, tr_with};
 use serde_json::{Value, json};
 
+/// Who gets the messages of a page. It is nobody when Chromium has ended.
+type Readers = Arc<Mutex<Option<HashMap<String, Sender<Value>>>>>;
+
+/// What all pages use together. When nobody has it anymore, the pipe is closed.
+struct Shared {
+    output: Mutex<Box<dyn Write + Send>>,
+    last_id: AtomicU64,
+    readers: Readers,
+}
+
+/// The end of the pipe for one page.
 pub struct Pipe {
-    output: Box<dyn Write + Send>,
+    shared: Arc<Shared>,
+    /// The name of Chromium for our connection to the page. It is empty for what is about no page.
+    session: String,
     messages: Receiver<Value>,
-    last_id: u64,
-    /// Our page. Every call is about it once it is set.
-    pub session: Option<String>,
     events: VecDeque<Event>,
     /// What the page said in dialogs. They are closed right away, because they stop the page.
     pub dialogs: Vec<String>,
@@ -51,21 +64,37 @@ impl From<CallError> for OsError {
 
 impl Pipe {
     pub fn new(output: impl Write + Send + 'static, input: impl Read + Send + 'static) -> Self {
-        let (sender, messages) = channel();
+        let readers: Readers = Arc::new(Mutex::new(Some(HashMap::new())));
+        let known = readers.clone();
         thread::spawn(move || {
             let mut input = BufReader::new(input);
             let mut bytes = Vec::new();
             while let Ok(1..) = input.read_until(0, &mut bytes) {
-                let message = serde_json::from_slice(bytes.strip_suffix(&[0]).unwrap_or(&bytes));
-                if message.is_ok_and(|message| sender.send(message).is_err()) {
-                    break;
+                if let Ok(message) =
+                    serde_json::from_slice(bytes.strip_suffix(&[0]).unwrap_or(&bytes))
+                {
+                    deliver(&known, message);
                 }
                 bytes.clear();
             }
+            *lock(&known) = None;
         });
-        let output = Box::new(output);
+        let (output, last_id) = (Mutex::new(Box::new(output) as Box<_>), AtomicU64::new(0));
+        Pipe::connected(Arc::new(Shared { output, last_id, readers }), String::new())
+    }
+
+    /// The same for the page of this session.
+    pub fn of_page(&self, session: String) -> Self {
+        Pipe::connected(self.shared.clone(), session)
+    }
+
+    fn connected(shared: Arc<Shared>, session: String) -> Self {
+        let (sender, messages) = channel();
+        if let Some(readers) = lock(&shared.readers).as_mut() {
+            readers.insert(session.clone(), sender);
+        }
         let (events, dialogs) = (VecDeque::new(), Vec::new());
-        Pipe { output, messages, last_id: 0, session: None, events, dialogs }
+        Pipe { shared, session, messages, events, dialogs }
     }
 
     /// Calls a method and waits for its result. Events that arrive meanwhile wait in a queue.
@@ -104,6 +133,11 @@ impl Pipe {
         }
     }
 
+    /// Calls a method whose result nobody needs.
+    pub fn tell(&mut self, method: &str, params: Value) -> Result<(), CallError> {
+        self.send(method, params).map(drop)
+    }
+
     /// The next event. `TimedOut` when there is none until `deadline`.
     pub fn next_event(&mut self, deadline: Instant) -> Result<Event, CallError> {
         while self.events.is_empty() {
@@ -114,14 +148,15 @@ impl Pipe {
     }
 
     fn send(&mut self, method: &str, params: Value) -> Result<u64, CallError> {
-        self.last_id += 1;
-        let mut message = json!({ "id": self.last_id, "method": method, "params": params });
-        if let Some(session) = &self.session {
-            message["sessionId"] = json!(session);
+        let id = self.shared.last_id.fetch_add(1, Ordering::Relaxed) + 1;
+        let mut message = json!({ "id": id, "method": method, "params": params });
+        if !self.session.is_empty() {
+            message["sessionId"] = json!(self.session);
         }
         let bytes = format!("{message}\0");
-        let written = self.output.write_all(bytes.as_bytes()).and_then(|()| self.output.flush());
-        written.map(|()| self.last_id).map_err(|_| CallError::Closed)
+        let mut output = lock(&self.shared.output);
+        let written = output.write_all(bytes.as_bytes()).and_then(|()| output.flush());
+        written.map(|()| id).map_err(|_| CallError::Closed)
     }
 
     fn receive(&self, deadline: Instant) -> Result<Value, CallError> {
@@ -148,4 +183,29 @@ impl Pipe {
         }
         Ok(())
     }
+}
+
+impl Drop for Pipe {
+    fn drop(&mut self) {
+        if let Some(readers) = lock(&self.shared.readers).as_mut() {
+            readers.remove(&self.session);
+        }
+    }
+}
+
+/// Gives a message to the page that it is for. A page that is gone gets no more, so whoever waits for
+/// it notices that.
+fn deliver(readers: &Readers, message: Value) {
+    let mut readers = lock(readers);
+    let Some(readers) = readers.as_mut() else { return };
+    if message["method"] == "Target.detachedFromTarget" {
+        readers.remove(message["params"]["sessionId"].as_str().unwrap_or_default());
+    } else if let Some(reader) = readers.get(message["sessionId"].as_str().unwrap_or_default()) {
+        // Nobody misses it when the page was closed just now.
+        let _ = reader.send(message);
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

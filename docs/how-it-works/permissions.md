@@ -31,8 +31,10 @@ app is agent code, so the second part applies.
 | Copy a folder, because something private can be in it | Runs | Asks |
 | Overwrite or rename a file | Runs | Asks |
 | Run a shell command | Runs | Asks |
-| Follow a link, go back, reload, look at a page | Runs | Runs |
+| Follow a link, go back, reload, open or choose a tab, look at a page | Runs | Runs |
 | Open an address or a link to an app, send a form, press a button of a page or a link that only runs a script | Runs | Asks |
+| Close a tab of the Browser | Runs | Never |
+| Open a page in your own browser, where your logins are | Runs | Never |
 | Delete a file or folder | Asks | Asks |
 | Put something back from the bin | Runs | Asks |
 | Delete something in the bin for good | Asks | Never |

@@ -15,8 +15,9 @@ use crate::apps::BROWSER_ID;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
 
-/// How many new pictures a page gets after it opened or after a click when it never stops moving, like a video.
-const MOST_PICTURES: u32 = 40;
+/// How many new pictures a page gets after it opened or after a click when it never stops moving, like
+/// a video. At full speed they last for ten minutes.
+const MOST_PICTURES: u32 = 36_000;
 
 /// For each window whose page was touched.
 pub(crate) type Hands = HashMap<String, Hand>;
@@ -36,6 +37,11 @@ impl Hand {
     fn does(&mut self, touch: Touch) {
         (self.pictures_left, self.is_new) = (MOST_PICTURES, true);
         add(&mut self.waiting, touch);
+    }
+
+    /// The window goes to another page, and the words that wait are not for that one.
+    pub(super) fn forget(&mut self) {
+        self.waiting.clear();
     }
 
     /// A look has ended. When it saw no change, the page has stopped, but not after something new.
@@ -71,8 +77,12 @@ impl Runtime {
         Ok(())
     }
 
-    /// Sends what waits, unless the page is busy.
-    fn move_hand(&mut self, window_id: &str) {
+    /// Sends what waits, unless the page is busy. Otherwise it looks at the page, unless nobody would
+    /// see the picture.
+    pub(crate) fn move_hand(&mut self, window_id: &str) {
+        let window = self.windows.get(window_id);
+        let is_visible =
+            window.is_some_and(|window| !window.place.minimized && !window.runs_agent_code());
         let Some(hand) = self.hands.get_mut(window_id).filter(|hand| !hand.is_busy) else {
             return;
         };
@@ -80,7 +90,7 @@ impl Runtime {
             hand.is_busy = true;
             let touches = std::mem::take(&mut hand.waiting);
             self.by_itself(window_id, PageAction::Touch { touches });
-        } else if !hand.is_looking && hand.pictures_left > 0 {
+        } else if !hand.is_looking && hand.pictures_left > 0 && is_visible {
             (hand.is_looking, hand.is_new) = (true, false);
             hand.pictures_left -= 1;
             self.by_itself(window_id, PageAction::Look { wait: true });
@@ -121,9 +131,17 @@ impl Runtime {
         match action {
             PageAction::Touch { .. } => hand.is_busy = false,
             PageAction::Look { wait: true } => hand.looked(has_news),
+            // The window has a new page. It asks for a picture if it shows one.
+            _ if has_news => hand.pictures_left = 0,
             _ => return,
         }
-        self.move_hand(&request.window_id.clone());
+        self.move_hand(&request.window_id);
+    }
+
+    /// How many jobs only wait for a page to change. A page can go on for ever, so nobody should wait
+    /// for them.
+    pub(crate) fn looks(&self) -> usize {
+        self.hands.values().filter(|hand| hand.is_looking).count()
     }
 }
 

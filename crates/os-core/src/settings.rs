@@ -35,6 +35,9 @@ pub struct Settings {
     pub tools: BTreeMap<String, bool>,
     /// What is on the desktop. Only `os.pin`, `os.unpin` and `os.reset_icons` change it.
     pub icons: Icons,
+    /// The addresses of web pages that the person keeps, in the order in which they came. Without the
+    /// titles, because websites write those and agents read this.
+    pub bookmarks: Vec<String>,
 }
 
 /// The icons on the desktop, by the ids of their widgets: `os.open:files` for an app, and
@@ -162,6 +165,7 @@ impl Default for Settings {
             shortcuts: ChangedKeys::new(),
             tools: BTreeMap::new(),
             icons: Icons::default(),
+            bookmarks: Vec::new(),
         }
     }
 }

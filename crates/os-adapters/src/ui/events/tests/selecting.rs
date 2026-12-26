@@ -136,7 +136,7 @@ fn the_keyboard_is_for_the_rows_when_nothing_else_has_it() {
 #[test]
 fn after_a_click_on_a_button_ctrl_a_still_selects_everything() {
     let mut person = file_manager();
-    person.controller.view.focus = Some(key("files", "mark"));
+    person.controller.view.focus = Some(key("files", "new"));
     let all: Vec<usize> = (0..8).collect();
     assert_sent(&person.presses_ctrl(Key::Char('a')), &[&chose(0, &all)]);
 }

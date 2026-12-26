@@ -11,7 +11,7 @@ mod activity;
 mod agents;
 mod app_words;
 mod bin;
-mod browser;
+pub(crate) mod browser;
 mod builds;
 mod chat;
 mod drawer;

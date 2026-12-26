@@ -5,6 +5,7 @@ use os_core::{Actor, Browsed, LinkText, OsError, PageAction, tr};
 use serde_json::json;
 
 use super::{Outcome, Request};
+use crate::harness::pages::page_of_run;
 use crate::runtime::Runtime;
 
 /// The answer to [`os_core::Command::ReadLink`].
@@ -24,7 +25,14 @@ impl Runtime {
         if let PageAction::Follow { click, .. } = &mut action {
             *click = request.acting_as() == Actor::Human;
         }
-        let window_id = request.window_id.clone();
+        // An agent can read a page without a window.
+        let window_id = match request.ticket.and(request.run()) {
+            Some(run) => page_of_run(run),
+            None => request.window_id.clone(),
+        };
+        if let (true, Some(hand)) = (action.is_about_tabs(), self.hands.get_mut(&window_id)) {
+            hand.forget();
+        }
         self.run_in_background(request, move || browser(&window_id, &action).map(outcome));
     }
 
@@ -41,7 +49,7 @@ impl Runtime {
         });
     }
 
-    /// A window with a page was closed. Without this, the page would go on, with its music.
+    /// A window with a page was closed, or an agent has read enough. Without this, the page would go on, with its music.
     pub(crate) fn close_page(&mut self, window_id: &str) {
         self.hands.remove(window_id);
         if let Some(browser) = &self.browser {

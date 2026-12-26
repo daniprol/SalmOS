@@ -8,6 +8,7 @@ use os_core::page::{FieldValue, Filled, Page, PageLink, PageOption, Touch};
 use os_core::{Browsed, OsError, PageAction, PagePart};
 use serde_json::{Value, json};
 
+use super::chromium::{Chromium, Space};
 use super::pipe::Pipe;
 use super::tab::Tab;
 
@@ -32,14 +33,16 @@ fn tab(
             }
             answer["id"] = call["id"].clone();
             messages.push(answer);
-            for message in messages {
+            for mut message in messages {
+                if message["method"] != "Target.detachedFromTarget" {
+                    message["sessionId"] = call["sessionId"].clone();
+                }
                 answers.write_all(format!("{message}\0").as_bytes()).unwrap();
             }
             let _ = sender.send((method, call["params"].clone()));
         }
     });
-    let mut tab = Tab::connected(Pipe::new(output, input));
-    tab.prepare().unwrap();
+    let tab = Space::new(Chromium::connected(Pipe::new(output, input))).and_then(Tab::new).unwrap();
     (tab, seen)
 }
 
@@ -56,9 +59,8 @@ fn site(method: &str, _params: &Value) -> Reply {
     let is_here =
         |name: &str| event("Page.lifecycleEvent", json!({ "frameId": "F", "name": name }));
     match method {
-        "Target.getTargets" => {
-            result(json!({ "targetInfos": [{ "type": "page", "targetId": "T" }] }))
-        }
+        "Target.createBrowserContext" => result(json!({ "browserContextId": "Ours" })),
+        "Target.createTarget" => result(json!({ "targetId": "T" })),
         "Target.attachToTarget" => result(json!({ "sessionId": "S" })),
         "Page.getFrameTree" => {
             result(json!({ "frameTree": { "frame": { "id": "F", "loaderId": "L" } } }))
@@ -85,6 +87,9 @@ fn site(method: &str, _params: &Value) -> Reply {
             { "id": 2, "url": "https://a.org/", "title": "A" },
             { "id": 3, "url": "https://a.org/next", "title": "Next" },
         ] })),
+        "Accessibility.getPartialAXTree" => {
+            result(json!({ "nodes": [{ "name": { "value": "Send" } }] }))
+        }
         "DOM.resolveNode" => result(json!({ "object": { "objectId": "O" } })),
         _ => result(json!({})),
     }
@@ -162,6 +167,19 @@ fn an_address_without_a_page_says_why() {
 }
 
 #[test]
+fn only_a_website_opens_in_another_browser() {
+    let (mut tab, _) = tab(site);
+    assert_eq!(tab.address().unwrap(), "https://a.org/");
+    let mut tab = self::tab(|method, params| match method {
+        "Page.getNavigationHistory" => {
+            result(json!({ "currentIndex": 0, "entries": [{ "url": "file:///etc/passwd" }] }))
+        }
+        _ => site(method, params),
+    });
+    assert!(problem(tab.0.act(&PageAction::OpenOutside)).contains("Only http"));
+}
+
+#[test]
 fn an_answer_without_a_page_leaves_the_old_one() {
     let (mut tab, _) = tab(|method, params| match method {
         "Page.navigate" => result(json!({ "errorText": "net::ERR_ABORTED" })),
@@ -179,7 +197,7 @@ fn a_file_is_not_downloaded() {
         _ => site(method, params),
     });
     assert!(problem(tab.act(&open("https://a.org/a.zip"))).contains("download"));
-    let denied = json!({ "behavior": "deny", "eventsEnabled": true });
+    let denied = json!({ "behavior": "deny", "eventsEnabled": true, "browserContextId": "Ours" });
     assert!(
         calls.try_iter().any(|it| it == ("Browser.setDownloadBehavior".into(), denied.clone()))
     );
@@ -330,15 +348,16 @@ fn a_click_on_the_picture_becomes_a_click_on_the_page() {
 }
 
 #[test]
-fn a_page_for_a_new_window_opens_in_this_one() {
+fn a_window_that_a_page_opens_is_closed_for_a_tab_of_ours() {
     let (mut tab, calls) = tab(|method, params| match method {
         "Runtime.callFunctionOn" => {
             let new = json!({ "url": "https://b.org/", "userGesture": true });
             (vec![event("Page.windowOpen", new)], json!({ "result": {} }))
         }
         "Target.getTargets" => result(json!({ "targetInfos": [
-            { "type": "page", "targetId": "T", "attached": true },
-            { "type": "page", "targetId": "New", "attached": false },
+            { "type": "page", "targetId": "T", "attached": true, "browserContextId": "Ours" },
+            { "type": "page", "targetId": "New", "attached": false, "browserContextId": "Ours" },
+            { "type": "page", "targetId": "Other", "attached": false, "browserContextId": "B" },
         ] })),
         _ => site(method, params),
     });
@@ -348,7 +367,8 @@ fn a_page_for_a_new_window_opens_in_this_one() {
     let calls: Vec<_> = calls.try_iter().collect();
     let of = |name: &str| calls.iter().filter(|it| it.0 == name).map(|it| &it.1).next_back();
     assert_eq!(of("Target.closeTarget"), Some(&json!({ "targetId": "New" })));
-    assert_eq!(of("Page.navigate"), Some(&json!({ "url": "https://b.org/" })));
+    assert_eq!(of("Page.navigate"), Some(&json!({ "url": "https://a.org" })));
+    assert_eq!(tab.next_window.as_deref(), Some("https://b.org/"));
 }
 
 #[test]
@@ -366,4 +386,44 @@ fn nobody_waits_for_the_picture_of_a_page_that_has_left() {
     let click = PageAction::Touch { touches: vec![Touch::Release { x: 1, y: 1 }] };
     assert_eq!(tab.act(&click).unwrap(), Browsed::Nothing);
     assert!(start.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn nobody_waits_for_a_page_that_is_gone() {
+    let (mut tab, _) = tab(|method, params| match method {
+        "Accessibility.getFullAXTree" => {
+            let gone = event("Target.detachedFromTarget", json!({ "sessionId": "S" }));
+            (vec![gone], json!({ "result": {} }))
+        }
+        _ => site(method, params),
+    });
+    let start = std::time::Instant::now();
+    assert!(problem(tab.act(&open("https://a.org"))).contains("has stopped"));
+    assert!(!tab.is_alive() && start.elapsed() < std::time::Duration::from_secs(5));
+}
+
+/// One red pixel, and a blue one.
+const RED: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const BLUE: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC";
+
+#[test]
+fn chromium_sends_a_picture_when_the_page_changes() {
+    let (mut tab, calls) = tab(|method, params| match method {
+        "Page.captureScreenshot" => {
+            let next = json!({ "data": RED, "sessionId": 5 });
+            (vec![event("Page.screencastFrame", next)], json!({ "result": { "data": BLUE } }))
+        }
+        _ => site(method, params),
+    });
+    page(tab.act(&open("https://a.org")));
+    let colors = [false, true].map(|wait| match tab.act(&PageAction::Look { wait }) {
+        Ok(Browsed::Picture(look)) => look.picture.pixels,
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(colors, [[0xff], [0xff_0000]]);
+    let calls: Vec<_> = calls.try_iter().collect();
+    let taken = calls.iter().find(|(name, _)| name == "Page.screencastFrameAck");
+    assert_eq!(taken.map(|(_, params)| &params["sessionId"]), Some(&json!(5)));
 }

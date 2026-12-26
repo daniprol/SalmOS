@@ -35,7 +35,7 @@ pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
         _ if !is_tall(node) => natural_size(node, width, theme).h,
         UiNode::Column { gap, children } => stacked(children, width, gap_or_default(*gap, theme)),
         UiNode::Tabs { children, .. } => {
-            let (page_w, around) = tab_page_space(width, theme);
+            let (page_w, around) = tab_page_space(children, width, theme);
             around + stacked(children, page_w, px(theme.gap))
         }
         UiNode::Row { gap, children } => {

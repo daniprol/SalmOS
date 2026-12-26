@@ -166,6 +166,12 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::Browse { action: PageAction::Touch { .. }, .. } => {
             Verdict::Deny("only a person can use the picture of a page".into())
         }
+        Command::Browse { action: PageAction::OpenOutside, .. } if !trusted => {
+            Verdict::Deny("only the person can open a page in their own browser".into())
+        }
+        Command::Browse { action: PageAction::CloseTab { .. }, .. } if !trusted => {
+            Verdict::Deny("only the person can close a tab".into())
+        }
         Command::DeletePath { .. } => Verdict::Ask,
         // Nothing brings it back, so nobody else can even ask.
         Command::EmptyBin { .. } if !trusted => {

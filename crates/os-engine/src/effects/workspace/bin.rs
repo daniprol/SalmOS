@@ -107,8 +107,10 @@ impl Workspace {
 /// for what is there for Undo, and for anything that is no name of a file.
 fn parts(item: &str) -> Option<(u64, &str)> {
     let (number, name) = item.strip_prefix(DELETED)?.strip_prefix('-')?.split_once('-')?;
-    let is_name = !name.contains(|c| c == '/' || cfg!(windows) && matches!(c, '\\' | ':'));
-    Some((number.parse().ok()?, name)).filter(|_| is_name)
+    if name.contains(|c| c == '/' || cfg!(windows) && matches!(c, '\\' | ':')) {
+        return None;
+    }
+    Some((number.parse().ok()?, name))
 }
 
 fn name_of(item: &str) -> Option<&str> {

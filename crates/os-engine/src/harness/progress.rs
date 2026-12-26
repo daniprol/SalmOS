@@ -154,6 +154,7 @@ impl Runtime {
                 Some((words, _)) => tr_with("Writing what goes to {words}", &[("words", &words)]),
                 None => tr("Thinking").into(),
             },
+            "read_page" => tr("Choosing a web page").into(),
             "start_build" => tr("Describing an app").into(),
             "plan" => tr("Planning").into(),
             "start_agents" => tr("Writing down what helpers have to do").into(),
@@ -189,6 +190,7 @@ fn input_of(call: &ToolCall) -> String {
             let line = |helper: &Helper| format!("{}: {}", helper.name, helper.goal);
             agents.iter().map(line).collect::<Vec<_>>().join("\n")
         }
+        ToolCall::ReadPage { url, .. } => url.clone().unwrap_or_default(),
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
         ToolCall::InspectUi { .. } | ToolCall::CheckApp {} | ToolCall::Reply { .. } => {
             String::new()

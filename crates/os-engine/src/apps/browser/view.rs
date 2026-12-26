@@ -12,7 +12,7 @@ use crate::apps::widgets::{
     button, column, dim, input, page as page_window, page_picture, row, scroll, shorten, text,
 };
 
-const WELCOME: &str = to_translate("Write an address above, or words to search for, and press Enter.
+pub const WELCOME: &str = to_translate("Write an address above, or words to search for, and press Enter.
 
 You can ask the agent about the page that is open. It reads the text of the page, but not what you type \
 there. The last button of the toolbar shows the page with the widgets of SalmOS, in your theme.");
@@ -37,7 +37,19 @@ const SHORT: usize = 40;
 const LINES: u16 = 4;
 
 impl Model {
-    pub fn view(&self) -> UiNode {
+    pub fn view(&self, has_names: bool) -> UiNode {
+        let content = match (&self.page, &self.trouble) {
+            (_, Some(trouble)) => scroll("trouble", self.trouble_view(trouble)),
+            (None, _) if self.loading => scroll("page", Vec::new()),
+            (None, _) => scroll("page", self.start_view()),
+            (Some(_), _) if !self.as_widgets => page_picture("picture", self.look.picture.clone()),
+            (Some(page), _) => scroll(&place(page, "page"), self.page_view(page)),
+        };
+        self.window(Some(content), has_names)
+    }
+
+    /// The window around what it shows.
+    pub fn window(&self, content: Option<UiNode>, has_names: bool) -> UiNode {
         let page = self.page.as_ref();
         let title = page.map(|page| page.title.trim()).filter(|title| !title.is_empty());
         let title = match title {
@@ -45,15 +57,8 @@ impl Model {
             None => tr("Browser").into(),
         };
         let mut children = vec![self.toolbar(page)];
-        children.push(match (page, &self.trouble) {
-            (_, Some(trouble)) => scroll("trouble", self.trouble_view(trouble)),
-            (None, _) if self.loading => scroll("page", Vec::new()),
-            (None, _) => {
-                scroll("page", vec![text(tr("The web"), TextStyle::Heading), dim(tr(WELCOME))])
-            }
-            (Some(_), _) if !self.as_widgets => page_picture("picture", self.look.picture.clone()),
-            (Some(page), _) => scroll(&place(page, "page"), self.page_view(page)),
-        });
+        children.extend(self.tabs_view(has_names));
+        children.extend(content);
         // Not below a picture, because the page would have to arrange itself again for the smaller space.
         if self.loading && self.as_widgets {
             children.push(dim(tr("Loading…")));
@@ -91,6 +96,12 @@ impl Model {
         } else {
             UiNode::icon_button("reload", IconName::Reload, tr("Reload"), page.is_some())
         };
+        let is_kept = page.is_some_and(|page| self.bookmarks.contains(&page.url));
+        let hint = if is_kept { tr("Remove the bookmark") } else { tr("Keep as a bookmark") };
+        let mut star = UiNode::icon_button("star", IconName::Star, hint, page.is_some());
+        if let UiNode::Button { active, .. } = &mut star {
+            *active = is_kept;
+        }
         let mut address = input("address", &self.address, tr("Address or search"));
         if let UiNode::Input { select_all, .. } = &mut address {
             *select_all = true;
@@ -102,6 +113,14 @@ impl Model {
                 UiNode::icon_button("forward", IconName::Forward, tr("Forward"), can_go_forward),
                 reload,
                 address,
+                star,
+                UiNode::icon_button("new_tab", IconName::Plus, tr("New tab"), page.is_some()),
+                UiNode::icon_button(
+                    "outside",
+                    IconName::Export,
+                    tr("Open in your own browser"),
+                    page.is_some(),
+                ),
                 look,
             ],
         }

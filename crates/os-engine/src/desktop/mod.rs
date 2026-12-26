@@ -181,7 +181,11 @@ impl Runtime {
         match message.msg_type.as_str() {
             "os.open" => self.open(message, by)?,
             "os.close" => self.close(id, by)?,
-            "os.focus" => self.windows.focus(id)?,
+            "os.focus" => {
+                self.windows.focus(id)?;
+                // The page of a window that was minimized goes on.
+                self.move_hand(id);
+            }
             "os.minimize" => self.windows.find_mut(id)?.place.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,
             "os.snap" => {

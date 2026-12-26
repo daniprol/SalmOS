@@ -11,6 +11,10 @@ It needs Chromium, Chrome, Brave or Edge on your computer. SalmOS finds it by it
 with `--browser /path/to/chrome`. When there is none, the window says so, and **Install it** writes the command
 for your system into the Terminal. Read it, press ++enter++, and go back to **Try again** when it has finished.
 
+All windows share one Chromium. It starts with the first page and ends with the last window. A small one that
+only works without windows, `chromium-headless-shell` from Debian or `chrome-headless-shell` from Google, needs
+half the memory. SalmOS takes the one from Debian before all others, because your system keeps it up to date.
+
 ## Around a page
 
 | To do this | Do that |
@@ -18,6 +22,9 @@ for your system into the Terminal. Read it, press ++enter++, and go back to **Tr
 | Open an address | `a.org` is enough. SalmOS adds `https://`, or `http://` for this computer |
 | Search | Write words instead of an address. They go to DuckDuckGo |
 | Follow a link | Click on it |
+| Open another page beside this one | Press **+**. The tabs are below the toolbar, and the button at their end closes the one that you see. A window has up to eight |
+| Keep a page as a bookmark | Press the star. A new tab lists all bookmarks. Press the star again to remove it |
+| Open the page in your own browser, with your logins | Press the button with the arrow to the right of the address. Only you can do this, no agent |
 | See the page as widgets, in your theme | Press the last button of the toolbar |
 
 ## What the page gets, and nobody else
@@ -29,10 +36,12 @@ for your system into the Terminal. Read it, press ++enter++, and go back to **Tr
   somewhere else on the page.
 - The text of the page is not in the [history](../how-it-works/history.md). An agent gets it when you ask
   something in this window, and then it goes to the provider of your model.
+- Bookmarks are in your settings as addresses, without the names of the pages. An agent can read them, but only
+  you can change them.
 - Only you can use the page like this, at this computer. Agents and guests use the widgets.
 
-A video looks jerky and has no sound. A page that never stops moving stands still after a while, until you
-use it again.
+A video has no sound. A page that never stops moving stands still after about ten minutes, until you use it
+again. It also rests while its window is minimized.
 
 ## The page as widgets
 
@@ -60,10 +69,17 @@ type in a widget, and a password has no place there. Write them in the page as i
 
 ## With an agent
 
-The agent can follow links, go back and read. But it asks you before it opens an address, presses a
+The agent can follow links, go back, open tabs and read. Only you can close a tab. The agent sees how many tabs there
+are, but not the names of the pages in them. But it asks you before it opens an address, presses a
 button or sends a form, because an address or a form can carry your data to a website. The question
-shows everything that would be sent. A link that only runs a script of the page counts as a button.
+shows everything that would be sent. A link that only runs a script of the page counts as a button. When
+the page gives the button another name before you answer, such as a higher price, nobody presses it.
 [Permissions and safety](../how-it-works/permissions.md) has the details.
+
+For a question such as "What does the museum cost on Sundays?" an agent doesn't need a window. It reads pages in the
+background, one after the other, and your tabs stay as they are. Such a page has none of your cookies and closes when
+the agent is done. You are asked before it opens an address. Afterwards, the steps of the agent say which addresses it
+read, without the text. [Helpers](../agents/overview.md#helpers) can read several pages at the same time.
 
 A page can contain text that tries to give the agent orders. SalmOS shows it as text and nothing else,
 and removes letters that people can't see. The agent is told not to follow such text, but only the
@@ -74,7 +90,7 @@ a search. They are at the end of the page, with a button for each. This needs a 
 
 ## What it can't do
 
-- **Remember a login.** Each window starts without cookies, and forgets everything when you close it.
+- **Remember a login.** The tabs of a window share their cookies. Each window has its own, starts without any, and forgets everything when you close it.
 - **Download or upload** files.
 - **Show pictures, videos and maps** as widgets. There pictures appear as their description.
 - **Go everywhere.** Some websites turn away a Chromium without a window, or ask whether you are human.

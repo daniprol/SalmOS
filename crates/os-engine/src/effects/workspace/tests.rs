@@ -163,7 +163,7 @@ fn a_copy_never_leaves_the_workspace_or_goes_into_itself() {
     fs::write(folder.path().join("secret.txt"), "secret").unwrap();
     workspace.write("docs/a.txt", "a").unwrap();
     link_folder(folder.path(), workspace.root().join("up")).unwrap();
-    link_folder(&workspace.root().join("docs"), workspace.root().join("again")).unwrap();
+    link_folder(workspace.root().join("docs"), workspace.root().join("again")).unwrap();
     let copy = |path: &str, new_path: &str| {
         let command = Command::CopyPath { path: path.into(), new_path: new_path.into() };
         workspace.check(&command)?;
