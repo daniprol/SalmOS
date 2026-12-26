@@ -44,7 +44,7 @@ For Claude, OpenAI or Gemini, choose the agent in Settings and paste your key th
 - [Architecture](ARCHITECTURE.md), one page to read before the code
 - [Contributing](CONTRIBUTING.md)
 
-All of the documentation is at [daniprol.github.io/salmos](https://daniprol.github.io/salmos/).
+All of the documentation is at [daniprol.github.io/SalmOS](https://daniprol.github.io/SalmOS/).
 
 ## Status
 

@@ -1,7 +1,7 @@
 [project]
 site_name = "SalmOS"
 site_description = "A desktop where every window is live data, for people and AI agents"
-site_url = "https://daniprol.github.io/salmos/"
+site_url = "https://daniprol.github.io/SalmOS/"
 repo_url = "https://github.com/daniprol/salmos"
 repo_name = "daniprol/salmos"
 copyright = "SalmOS is free software under the MIT license"
