@@ -99,8 +99,9 @@ fn files_that_are_not_text_are_left_alone() {
 fn a_path_that_means_something_else_on_windows_is_refused() {
     let (folder, workspace) = workspace();
     fs::write(folder.path().join("secret.txt"), "secret").unwrap();
-    workspace.write("old.txt", "text").unwrap();
-    workspace.delete("old.txt").unwrap();
+    // Where the trash is when nothing can move out of the workspace. Windows calls it `TRASH~1` too.
+    fs::create_dir(workspace.root().join(".trash")).unwrap();
+    fs::write(workspace.root().join(".trash/deleted-1-old.txt"), "text").unwrap();
     let full = folder.path().join("secret.txt").display().to_string();
     for path in [
         &*full,
