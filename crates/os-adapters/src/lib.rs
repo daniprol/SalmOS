@@ -6,6 +6,7 @@
 //! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`link`]: apps that somebody shares as a link.
+//! - [`mail`]: letters, from and to the servers of the person.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
@@ -26,6 +27,8 @@ pub mod gauge;
 mod http;
 #[cfg(not(target_family = "wasm"))]
 pub mod link;
+#[cfg(not(target_family = "wasm"))]
+pub mod mail;
 #[cfg(not(target_family = "wasm"))]
 pub mod net;
 #[cfg(not(target_family = "wasm"))]
