@@ -110,8 +110,11 @@ impl Computer {
         Ok(News { desktop: Some(desktop), found })
     }
 
-    /// Follows the setting, and tells the OS what the person copied.
+    /// Follows the setting, tells the OS what the person copied, and copies what they copied with a button.
     fn look_at_clipboard(&mut self) -> Result<(), OsError> {
+        if let Some(text) = self.runtime.text_to_copy() {
+            self.clipboard.write(text);
+        }
         match (self.runtime.watches_clipboard(), &self.copied) {
             (true, None) => self.copied = Some(self.clipboard.watch()),
             (false, Some(_)) => {

@@ -11,7 +11,7 @@ use crate::runtime::Runtime;
 
 /// A brain as background jobs use it. A call waits until the one before it has returned.
 #[derive(Clone)]
-pub(super) struct SharedBrain(Arc<Mutex<Box<dyn Brain>>>);
+pub(crate) struct SharedBrain(Arc<Mutex<Box<dyn Brain>>>);
 
 impl SharedBrain {
     fn new(brain: Box<dyn Brain>) -> Self {

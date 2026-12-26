@@ -12,6 +12,7 @@ pub(crate) mod files;
 #[cfg(test)]
 pub(crate) mod links;
 mod mail;
+mod mail_hints;
 mod pass_on;
 mod picture;
 mod programs;
@@ -224,6 +225,10 @@ impl Runtime {
             Command::Chat { action } => {
                 let action = action.clone();
                 self.chat(&request, action)
+            }
+            Command::Copy { text } => {
+                self.to_copy = Some(text.clone());
+                Ok(Outcome::default())
             }
             Command::ReadBuild { build } => self.read_build(build),
             Command::ReadTheme { source } => Ok(Outcome {

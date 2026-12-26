@@ -152,6 +152,7 @@ impl Headless {
         let desktop = self.runtime.desktop();
         let mut lines = vec!["ok".to_string()];
         lines.extend(news(&desktop).into_iter().filter(|line| !known.contains(line)));
+        lines.extend(self.runtime.text_to_copy().map(|text| format!("copied: {text}")));
         if self.runtime.runs_only_terminals() {
             lines.push("a program is still running. `write` and `key` go to it".into());
         }

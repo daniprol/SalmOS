@@ -20,7 +20,7 @@ pub use account::{
 pub use action::{MailAction, MailAnswer, MailChange, MailNews, MailPlace, MailQuery, Reply};
 pub use letter::{
     Draft, DraftFile, HintAction, Invite, Letter, LetterFile, LetterPart, LetterWarning,
-    LetterWords, MailHint, MailRow, OriginalLink, Person, Unsubscribe,
+    LetterWords, MailHint, MailRow, OriginalLink, Person, Unsubscribe, plain_text,
 };
 
 use crate::error::OsError;

@@ -38,6 +38,11 @@ impl Runtime {
         Ok(())
     }
 
+    /// The text that the person put on the clipboard with a button of an app, once.
+    pub fn text_to_copy(&mut self) -> Option<String> {
+        self.to_copy.take()
+    }
+
     /// What the agent may see of it now.
     pub(crate) fn copied_text(&self) -> Option<&str> {
         let (at_ms, text) = self.copied.as_ref()?;

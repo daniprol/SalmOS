@@ -17,6 +17,7 @@ mod drawer;
 mod file_kinds;
 mod file_manager;
 mod history;
+mod mail;
 mod os_bar;
 mod output;
 mod plain_text;
@@ -44,6 +45,7 @@ use drawer::Drawer;
 pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
 use history::History;
+use mail::Mail;
 use os_bar::OsBar;
 use output::Output;
 use schedule::Scheduled;
@@ -70,8 +72,18 @@ pub(crate) const SETTINGS_ID: &str = "settings";
 /// Whether a second window of an original app would only show the same again, because the app is about
 /// the whole OS. Then the first one comes to the front.
 pub(crate) fn needs_one_window(app_id: &str) -> bool {
-    [CHAT_ID, DRAWER_ID, AGENTS_ID, SCHEDULE_ID, ACTIVITY_ID, HISTORY_ID, USAGE_ID, SETTINGS_ID]
-        .contains(&app_id)
+    [
+        MAIL_ID,
+        CHAT_ID,
+        DRAWER_ID,
+        AGENTS_ID,
+        SCHEDULE_ID,
+        ACTIVITY_ID,
+        HISTORY_ID,
+        USAGE_ID,
+        SETTINGS_ID,
+    ]
+    .contains(&app_id)
 }
 
 /// Installs the built-in apps, in the order of their desktop icons.
@@ -85,6 +97,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, BROWSER_ID, to_translate("Browser"), IconName::Globe, || {
         Box::new(Browser::default())
     });
+    add(registry, MAIL_ID, to_translate("Mail"), IconName::Mail, || Box::new(Mail::default()));
     add(registry, CHAT_ID, "SalmIRC", IconName::Chat, || Box::new(Chat::default()));
     add(registry, TERMINAL_ID, to_translate("Terminal"), IconName::Terminal, || {
         Box::new(Terminal::default())

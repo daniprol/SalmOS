@@ -216,13 +216,16 @@ pub enum Command {
     /// Does something with the person's mail. Lua has no word for it: only the Mail app uses it.
     /// Others can use the tools `mail.search` and `mail.read` with [`Command::UseService`].
     ///
-    /// `=> mail_answered { action, answer }`, with a [`crate::MailAnswer`]
+    /// `=> mail_answered { action, answer, at_ms }`, with a [`crate::MailAnswer`], or with `problem`
     Mail { action: MailAction },
     /// Connects to a chat network, or says something there. Lua has no word for it: only SalmIRC uses it.
     ///
     /// `=> chat_said { network, to, kind, lines, by_agent }` for [`ChatAction::Say`], and nothing for the
     /// others. What happens in a network comes as `news`, see [`crate::ChatNews`].
     Chat { action: ChatAction },
+    /// Puts a text on the person's clipboard, such as the code in a letter. Lua has no word for it: only
+    /// the Mail app uses it.
+    Copy { text: String },
     /// Sends a message to this window later. Survives a restart.
     Schedule {
         delay_ms: u64,
@@ -238,7 +241,13 @@ impl Command {
     /// Whether it has words that must not be stored with the events, such as a letter that an agent
     /// wrote for the person, or something said in a chat.
     pub fn is_private(&self) -> bool {
-        matches!(self, Command::UseService { .. } | Command::Mail { .. } | Command::Chat { .. })
+        matches!(
+            self,
+            Command::UseService { .. }
+                | Command::Mail { .. }
+                | Command::Chat { .. }
+                | Command::Copy { .. }
+        )
     }
 }
 

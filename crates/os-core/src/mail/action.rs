@@ -92,7 +92,8 @@ pub enum MailAction {
     /// `=>` [`MailAnswer::Draft`]
     DetachFile { draft: i64, file: usize },
 
-    /// Puts a letter into the outbox. It leaves at this time, and until then it can come back.
+    /// Puts a letter into the outbox. It leaves at this time, and until then it can come back. 0 is in a
+    /// few seconds, so that the person can still change their mind.
     ///
     /// `=>` [`MailAnswer::Sending`]
     Send { draft: Draft, at_ms: u64 },

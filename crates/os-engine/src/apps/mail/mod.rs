@@ -1,0 +1,221 @@
+//! Mail: read, search, answer and write letters, from all accounts of the person in one place.
+//!
+//! The engine behind [`os_core::Mail`] keeps a copy of the mail on this computer and talks to the servers.
+//! This app only asks it for what the window shows, so every list and every letter is there at once.
+//! Nothing that somebody wrote goes into the history or the event log: the window begins empty at each
+//! start and gets everything again.
+//!
+//! - `model`, `times`: what the window knows.
+//! - `answers`: what comes from the engine.
+//! - `folders`, `list`, `changes`, `keys`: finding conversations, and putting them in order.
+//! - `reader`, `letter`, `invite`, `links`: reading.
+//! - `writing`, `sending`, `people`, `editor`: writing.
+//! - `setup`, `accounts`: connecting accounts.
+//! - `agent`: what the agent sees and can do.
+
+mod accounts;
+mod agent;
+mod answers;
+mod changes;
+mod editor;
+mod folders;
+mod invite;
+mod keys;
+mod letter;
+mod links;
+mod list;
+mod model;
+mod people;
+mod reader;
+mod sending;
+mod setup;
+mod times;
+mod view;
+mod writing;
+
+use os_core::{
+    Actor, App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, tr,
+};
+use serde_json::{Value, json};
+
+use super::MAIL_ID;
+use model::Model;
+
+/// What the widgets of the window send, without those of the page for an account.
+const MESSAGES: [&str; 22] = [
+    "place",
+    "search",
+    "letters",
+    "write",
+    "refresh",
+    "reply",
+    "reply_all",
+    "forward",
+    "archive",
+    "trash",
+    "star",
+    "snooze",
+    "move",
+    "more",
+    "undo",
+    "close",
+    "to",
+    "cc",
+    "subject",
+    "body",
+    "send",
+    "attach",
+];
+
+#[derive(Default)]
+pub struct Mail {
+    model: Model,
+}
+
+impl App for Mail {
+    fn id(&self) -> &str {
+        MAIL_ID
+    }
+
+    fn title(&self) -> &str {
+        tr("Mail")
+    }
+
+    fn state_json(&self) -> Value {
+        self.model.for_agent()
+    }
+
+    fn available_messages(&self) -> Vec<String> {
+        let own = ["opened", "news"];
+        MESSAGES.iter().chain(&own).chain(&agent::FOR_AGENTS).map(ToString::to_string).collect()
+    }
+
+    fn update(&mut self, msg: Message) -> Vec<Command> {
+        match &msg.actor {
+            Actor::System => self.model.take_from_os(&msg),
+            Actor::Agent(_) => self.model.take_from_agent(&msg),
+            Actor::Human => self.model.take_from_person(&msg),
+            Actor::Remote(_) if self.model.is_for_owner() => vec![Command::ReportError {
+                error: tr("Only the person at this computer can do that").into(),
+            }],
+            Actor::Remote(_) => self.model.take_from_person(&msg),
+        }
+    }
+
+    fn view(&self) -> UiNode {
+        self.model.view()
+    }
+
+    /// Without the letter that the person writes to somebody else than the agent, and without pictures.
+    fn view_for_agent(&self) -> UiNode {
+        self.model.view_for_agent()
+    }
+
+    /// The code of an agent would see every letter, and could show buttons that lie.
+    fn apply_lua_patch(&mut self, _lua_code: &str) -> Result<(), OsError> {
+        Err(OsError::Denied("Mail has private letters in it, so no code can change it".into()))
+    }
+
+    fn snapshot(&self) -> AppState {
+        AppState { model: json!({}), patches: Vec::new() }
+    }
+
+    fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        self.model.restore(&state.model);
+        Ok(())
+    }
+
+    /// `Desktop` is for the browser, the viewer, and the password of an account that goes away.
+    fn capabilities(&self) -> Vec<Capability> {
+        vec![Capability::Mail, Capability::Desktop, Capability::AskAgent, Capability::FsRead]
+    }
+
+    fn is_private(&self) -> bool {
+        true
+    }
+
+    fn keeps(&self) -> Value {
+        self.model.keeps()
+    }
+
+    fn remembers(&self) -> Vec<String> {
+        vec!["searches".into(), "shows_folders".into()]
+    }
+
+    fn news(&self) -> usize {
+        self.model.unread()
+    }
+
+    fn observe(&mut self, system: &SystemInfo) {
+        let model = &mut self.model;
+        model.secrets.clone_from(&system.secrets);
+        model.has_brain = system.agent.is_some();
+        model.has_hints = system.settings.mail_hints;
+        if let Some(setup) = &system.agent_setup {
+            model.keys_go_to.clone_from(&setup.keys_go_to);
+        }
+        if let Some(event) = system.events.last() {
+            model.times.set_now(event.at_ms);
+        }
+    }
+}
+
+impl Model {
+    /// Only the OS brings letters. Anybody else could put words into the mouth of people.
+    fn take_from_os(&mut self, msg: &Message) -> Vec<Command> {
+        if let Some(at_ms) = msg.payload["at_ms"].as_u64() {
+            self.times.set_now(at_ms);
+        }
+        match msg.msg_type.as_str() {
+            "opened" => [self.load_accounts(), self.load_list()].concat(),
+            "news" => self.take_news(&msg.payload),
+            "mail_answered" => self.take_answer(&msg.payload),
+            "files_found" => {
+                self.show_found_files(&msg.payload);
+                Vec::new()
+            }
+            "effect_failed" => {
+                self.forget_question(msg);
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn take_from_person(&mut self, msg: &Message) -> Vec<Command> {
+        match msg.msg_type.as_str() {
+            "place" => return self.pick_place(msg),
+            "search" => return self.search(msg),
+            "search_end" => return self.end_search(),
+            "keep_search" => self.keep_search(),
+            "drop_search" => return self.drop_search(),
+            "letters" => return self.use_list(msg),
+            "write" => return self.write_new(""),
+            "refresh" => return vec![model::mail(os_core::MailAction::Refresh)],
+            "menu" => return self.use_menu(msg),
+            "undo" => return self.take_offer(),
+            "dismiss" => self.notice = None,
+            "typed_time" => return self.type_time(msg),
+            "no_time" => self.asks_time = None,
+            _ => {}
+        }
+        if let Some(commands) = self.change_letters(msg) {
+            return commands;
+        }
+        if let Some(commands) = self.use_reader(msg) {
+            return commands;
+        }
+        match &self.page {
+            model::Page::Write(_) => self.use_editor(msg),
+            model::Page::Setup(_) => self.use_setup(msg),
+            model::Page::Accounts(_) => self.use_accounts(msg),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether only the person at this computer may do anything now: a guest must not change who the
+    /// person is.
+    fn is_for_owner(&self) -> bool {
+        matches!(self.page, model::Page::Setup(_) | model::Page::Accounts(_))
+    }
+}

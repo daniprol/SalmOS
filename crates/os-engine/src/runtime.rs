@@ -90,6 +90,8 @@ pub struct Runtime {
     pub(crate) computer_language: Language,
     /// What the person copied last, and when. Never stored.
     pub(crate) copied: Option<(u64, String)>,
+    /// What an app wants on the clipboard, see [`Runtime::text_to_copy`].
+    pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,
     pub(crate) marks: Marks,
     /// The private files that the person opened, with the window. Its app may read them again.

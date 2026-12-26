@@ -16,6 +16,11 @@ pub(super) fn usual(attempt: &Attempt, action: &MailAction) -> Verdict {
     if is_human && !attempt.code_was_patched || action.only_reads() || action.only_drafts() {
         return Verdict::Allow;
     }
+    // The original app goes on with what the person did, such as marking a letter as read that they
+    // opened. Nothing leaves this way.
+    if attempt.is_for_person && !leaves(action) {
+        return Verdict::Allow;
+    }
     match action {
         // The person clicked in an app that an agent changed, so the question shows what would leave.
         MailAction::Send { .. } | MailAction::AnswerInvite { .. } if is_human => Verdict::Ask,
@@ -34,4 +39,15 @@ pub(super) fn usual(attempt: &Attempt, action: &MailAction) -> Verdict {
         }
         _ => Verdict::Ask,
     }
+}
+
+/// Whether somebody else gets something of it.
+fn leaves(action: &MailAction) -> bool {
+    matches!(
+        action,
+        MailAction::Send { .. }
+            | MailAction::AnswerInvite { .. }
+            | MailAction::Unsubscribe { .. }
+            | MailAction::Original { .. }
+    )
 }

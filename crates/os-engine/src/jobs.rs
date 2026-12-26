@@ -39,6 +39,8 @@ pub enum JobResult {
     },
     /// What the small model says about an event in a window.
     Decision { window_id: String, decision: BouncerDecision, usage: Vec<Usage> },
+    /// What a call to a model for a window has used.
+    Costs { window_id: String, usage: Vec<Usage> },
     /// What the checks say about version `version` of a build.
     BuildChecked { build: String, version: u64, report: Report, ticket: Option<u64> },
     /// Whether the agent of this number can be reached.
@@ -150,7 +152,7 @@ impl Jobs {
 
     fn count(&mut self, result: JobResult) -> JobResult {
         let is_ahead = matches!(result, JobResult::Output { .. } | JobResult::Progress { .. });
-        if !is_ahead && !matches!(result, JobResult::News { .. }) {
+        if !is_ahead && !matches!(result, JobResult::News { .. } | JobResult::Costs { .. }) {
             self.pending -= 1;
         }
         result

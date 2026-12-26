@@ -113,6 +113,7 @@ impl Runtime {
             settings: Settings::default(),
             computer_language: spoken(),
             copied: None,
+            to_copy: None,
             schedule: Schedule::default(),
             marks: Marks::default(),
             opened_private: BTreeSet::new(),

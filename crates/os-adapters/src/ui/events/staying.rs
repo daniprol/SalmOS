@@ -111,7 +111,12 @@ impl Controller {
     /// A feed takes the letters of its window. So an input that appears there, such as for a search or an
     /// answer, gets the keyboard at once. Otherwise the person would have to click on it first.
     fn follow_inputs(&mut self, desktop: &Desktop) {
-        let front = find::front_window(desktop).filter(|window| find::feed(window).is_some());
+        // The feed can make room for a page to write on, so the window counts as long as it is in front.
+        let had_feed = |window: &UiNode| {
+            self.seen_inputs.as_ref().is_some_and(|(id, _)| window.id() == Some(id))
+        };
+        let front = find::front_window(desktop)
+            .filter(|window| find::feed(window).is_some() || had_feed(window));
         let now = front.map(|window| {
             let mut inputs = Vec::new();
             add_inputs(window, &mut inputs);

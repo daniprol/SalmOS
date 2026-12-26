@@ -219,3 +219,23 @@ pub struct OriginalLink {
     pub text: String,
     pub url: String,
 }
+
+/// The text of a letter for a model or the clipboard, without what older letters said, and at most this many characters.
+pub fn plain_text(parts: &[LetterPart], max: usize) -> String {
+    let mut text = String::new();
+    let line = |words: &[LetterWords]| words.iter().map(|it| it.text.as_str()).collect::<String>();
+    for part in parts {
+        let next = match part {
+            LetterPart::Heading { words } | LetterPart::Paragraph { words } => line(words),
+            LetterPart::Item { mark, words, .. } => format!("{mark} {}", line(words)),
+            LetterPart::Code { text } => text.clone(),
+            LetterPart::Quote { .. } | LetterPart::Line => continue,
+        };
+        text.push_str(&next);
+        text.push('\n');
+        if text.chars().count() > max {
+            return text.chars().take(max).chain(['…']).collect();
+        }
+    }
+    text.trim_end().into()
+}
