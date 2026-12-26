@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 
 use super::{BROWSER_ID, patches_only};
 use crate::lua::LuaHooks;
-use markdown::markdown;
+pub(crate) use address::from_text;
+pub(crate) use markdown::markdown;
 use model::{Model, Trouble};
 
 /// The messages that somebody can send. The ones about the page have the number of a thing on it

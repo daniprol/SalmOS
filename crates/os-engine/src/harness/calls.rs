@@ -4,8 +4,10 @@ use os_core::{JournalStep, ToolCall, ToolResult};
 use serde_json::json;
 
 use super::inspect::shorten_output;
+use super::pages::address_only;
 use super::task::Wait;
 use super::tools::Ran;
+use crate::apps::BROWSER_ID;
 use crate::builds::build_of;
 use crate::runtime::Runtime;
 
@@ -52,6 +54,9 @@ impl Runtime {
     /// The brain still gets a result for each call.
     pub(super) fn finish_step(&mut self, step: JournalStep, mut result: ToolResult) {
         let (id, call) = (step.task_id.clone(), step.call.clone());
+        if matches!(call, ToolCall::ReadPage { .. }) {
+            self.keep_page(&id, &mut result);
+        }
         let run = self.harness.run(&id);
         // Its files are not the person's, whatever their names are.
         let is_of_build = run.is_some_and(|run| build_of(&run.window_id).is_some());
@@ -80,6 +85,9 @@ impl Runtime {
         if !failed && self.reads_private_app(&call) {
             result.output = json!(NOT_KEPT);
         }
+        if !failed && matches!(call, ToolCall::ReadPage { .. }) {
+            result.output = address_only(&result.output);
+        }
         if result.output != SKIPPED {
             self.show_result(&id, &call, &result);
         }
@@ -106,12 +114,15 @@ impl Runtime {
         }
     }
 
+    /// Such as Mail, or a web page.
     fn reads_private_app(&self, call: &ToolCall) -> bool {
         let window_id = match call {
             ToolCall::InspectUi { window_id } => window_id.as_deref(),
             ToolCall::SendMessage { window_id, .. } => Some(window_id.as_str()),
             _ => None,
         };
-        window_id.and_then(|id| self.app(id)).is_some_and(|app| app.is_private())
+        window_id
+            .and_then(|id| self.app(id))
+            .is_some_and(|app| app.is_private() || app.id() == BROWSER_ID)
     }
 }

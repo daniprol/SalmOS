@@ -7,6 +7,7 @@ use os_core::{
 };
 use serde_json::json;
 
+use super::pages::page_of_run;
 use super::{AgentPrompt, cut_middle};
 use crate::apps::AGENTS_ID;
 use crate::builds::build_of;
@@ -142,6 +143,7 @@ impl Runtime {
     pub(super) fn end_run(&mut self, id: &str, scheduled: Option<u64>, outcome: Outcome) {
         self.forget_grants(id);
         self.end_thinking(id);
+        self.close_page(&page_of_run(id));
         let now = (self.clock)();
         let mut answer = String::new();
         self.change_run(id, |run| {

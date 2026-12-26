@@ -108,6 +108,7 @@ impl Runtime {
             ToolCall::UseService { name, arguments } => {
                 self.start_command(id, window_id, Command::UseService { tool: name, arguments })
             }
+            ToolCall::ReadPage { .. } => self.read_page(id, window_id, call),
             ToolCall::StartBuild { .. } => {
                 let started = self.start_build_tool(id, call);
                 started.map(Ran::Now).map_err(|error| error.to_string())
@@ -126,7 +127,7 @@ impl Runtime {
         }
     }
 
-    fn start_command(
+    pub(super) fn start_command(
         &mut self,
         id: &str,
         window_id: &str,

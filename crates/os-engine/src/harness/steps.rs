@@ -162,6 +162,14 @@ impl Runtime {
                     name.clone(),
                 ),
             },
+            ToolCall::ReadPage { url, link, .. } => {
+                let what = match (url, link) {
+                    (Some(url), _) => cut_line(url, MAX_COMMAND),
+                    (None, Some(_)) => tr("a page behind a link").into(),
+                    (None, None) => tr("more of the page").into(),
+                };
+                Words::new(StepKind::Look, tr("Reading {what}"), tr("Read {what}"), what)
+            }
             ToolCall::StartBuild { name, .. } => Words::new(
                 StepKind::Make,
                 tr("Starting to build {what}"),

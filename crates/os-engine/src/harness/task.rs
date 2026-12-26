@@ -13,7 +13,9 @@
 
 use std::collections::VecDeque;
 
-use os_core::{JournalStep, OsError, Outcome, ToolCall, ToolResult, to_translate, tr, tr_with};
+use os_core::{
+    JournalStep, OsError, Outcome, Page, ToolCall, ToolResult, to_translate, tr, tr_with,
+};
 
 use super::AgentPrompt;
 use super::connection::SharedBrain;
@@ -52,6 +54,8 @@ pub(crate) struct Task {
     pub(super) did: String,
     pub(super) writing: Writing,
     pub(super) seen: SeenByRun,
+    /// The web page that it read last.
+    pub(super) page: Option<Page>,
 }
 
 pub(super) enum Wait {
@@ -121,6 +125,7 @@ impl Runtime {
             did: String::new(),
             writing: Writing::default(),
             seen: SeenByRun::default(),
+            page: None,
         });
     }
 
