@@ -1,5 +1,5 @@
-# Builds what the install scripts download, and tries the scripts with it. The archives become public, in
-# the release `rolling`, only when somebody changes the name of the build in packaging/public-build.txt.
+# Builds what the install scripts download, and tries the scripts with it. The archives become public, as a
+# release with a number, only when packaging/public-version.txt has the version that is in Cargo.toml.
 name: Downloads
 
 on:
@@ -122,18 +122,16 @@ jobs:
         with: { pattern: salmos-*, path: downloads, merge-multiple: true }
       - run: sha256sum salmos-* | tee SHA256SUMS
         working-directory: downloads
-      - name: Publish the build if it has a new name
+      - name: Publish the version if it is a new one
         run: |
-          title="Build $(cat packaging/public-build.txt)"
-          notes="SalmOS from commit $GITHUB_SHA. This is not a numbered release."
-          if ! gh release view rolling >/dev/null 2>&1; then
-            gh release create rolling downloads/* --target "$GITHUB_SHA" --prerelease --title "$title" --notes "$notes"
-          elif [ "$(gh release view rolling --json name --jq .name)" = "$title" ]; then
-            echo "$title is public already"
+          version=$(cat packaging/public-version.txt)
+          if ! grep -qx "version = \"$version\"" Cargo.toml; then
+            echo "This version is not for the public"
+          elif gh release view "v$version" >/dev/null 2>&1; then
+            echo "SalmOS $version is public already"
           else
-            gh release upload rolling downloads/* --clobber
-            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/rolling" -f sha="$GITHUB_SHA" -F force=true
-            gh release edit rolling --title "$title" --notes "$notes"
+            gh release create "v$version" downloads/* --target "$GITHUB_SHA" --latest --title "SalmOS $version" \
+              --notes "Install it with the command in the README, or get it with \`salmos update\`."
           fi
 
   # The commands of the README, word for word. They must also work when nothing new was published.
