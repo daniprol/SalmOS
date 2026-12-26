@@ -121,10 +121,15 @@ impl History {
         self.position < self.changes.len()
     }
 
-    /// Whether the person is looking at the past. Then agents and timers must not end the undone
-    /// future: they can't change anything that would be in the history.
+    /// Whether the person is looking at the past. Then agents, timers and guests must not end the
+    /// undone future: they can't change anything that would be in the history.
     pub fn keeps_future(&self) -> bool {
         self.is_in_the_past() && !self.goes_on
+    }
+
+    /// Whether everything that is undone now was done by `actor`.
+    pub fn is_future_of(&self, actor: &Actor) -> bool {
+        self.changes[self.position..].iter().all(|change| change.actor == *actor)
     }
 
     /// The person asked the agent for something new. Now its changes count like their own.

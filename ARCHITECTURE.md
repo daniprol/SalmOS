@@ -123,8 +123,9 @@ person, agent, remote viewer, timer
 - **The agent is a guest in a chat.** SalmIRC (`apps/chat`) shows an agent only the conversations that the person
   switched on, and `permissions/chat.rs` asks before each message, in every mode. `effects/chat.rs` marks the words of
   an agent as such. What strangers write is only ever the text of a widget.
-- **Only the person ends the undone future.** After an undo, timers and agents change nothing that
-  would be in the history, until the person goes forward again or does something new.
+- **Only the person ends the undone future.** After an undo, timers, agents and guests change nothing that
+  would be in the history, until the person goes forward again or does something new. A guest may end it when
+  all the undone steps are their own.
 - **Nothing keeps the person out.** An app that can't start gets a stand-in that keeps its data, and
   an app that goes in circles is stopped on its own.
 - **A selection belongs to the app, an open menu to the renderer.** `List` and `Table` have `selected` and `drops`, and

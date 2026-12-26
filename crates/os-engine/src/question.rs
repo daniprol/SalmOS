@@ -6,6 +6,7 @@ mod mail;
 mod words;
 
 use std::collections::VecDeque;
+use std::iter;
 
 use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, UiNode, tr};
 
@@ -59,7 +60,11 @@ impl Runtime {
         let Some(mut question) = index.and_then(|index| self.questions.remove(index)) else {
             return Err(OsError::Invalid(format!("there is no question `{id}`")));
         };
-        if message.msg_type == "os.permit" {
+        if message.msg_type == "os.permit" && self.is_guest_in_the_past(&question.request) {
+            for request in iter::once(question.request).chain(question.also) {
+                self.refuse_in_the_past(request);
+            }
+        } else if message.msg_type == "os.permit" {
             // The person may have edited a file while the question was open.
             if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
                 let Question { request, also, foreign, is_reason, .. } = question;

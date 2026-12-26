@@ -1398,6 +1398,7 @@
   "no way to {host}: {error}": "não se chega a {host}: {error}",
   "no window called `{name}`": "não há nenhuma janela chamada `{name}`",
   "nobody can sign in here: {error}": "não é possível iniciar sessão aqui: {error}",
+  "nobody could redo what was undone after that. Redo it first, or wait until the person who shares this desktop goes on": "depois disso, ninguém poderia refazer o que foi anulado. Refaça-o primeiro, ou espere que a pessoa que partilha este ambiente continue",
   "nobody gets this letter yet. Enter an address": "ainda ninguém recebe este e-mail. Introduza um endereço",
   "nobody knows why": "ninguém sabe porquê",
   "nobody signed in for five minutes. Try it again": "ninguém iniciou sessão em cinco minutos. Tente de novo",

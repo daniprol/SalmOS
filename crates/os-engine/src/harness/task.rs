@@ -102,9 +102,9 @@ impl Runtime {
             self.end_run(&id, prompt.scheduled, Outcome::Failed(tr(NO_BRAIN).into()));
             return Ok(id);
         }
-        // A person who asks for something new gives up what they could still redo. A build changes
-        // nothing that is in the history.
-        if prompt.scheduled.is_none() && !is_build {
+        // The person who asks for something new gives up what they could still redo. Nobody else can do
+        // that for them, such as a guest. A build changes nothing that is in the history.
+        if prompt.by_person && !is_build {
             self.history.go_on();
         }
         self.add_task(&id, prompt);

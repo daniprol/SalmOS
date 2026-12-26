@@ -27,6 +27,7 @@ Use the whole link, in quotes. `--theme win95` changes the theme on your screen 
 | :-- | :-- | :-- |
 | See all windows, live | Yes | Yes |
 | Use apps, move and close windows, undo | No | Yes |
+| Open the files in your SalmOS folder | No | Yes. Private ones, such as `.env`, only after *you* allow it |
 | Ask your agent | No | Yes, with your model and your key |
 | Run a command, or overwrite a file | No | Only after *you* allow it |
 | Answer permission questions | No | No |
@@ -34,7 +35,8 @@ Use the whole link, in quotes. `--theme win95` changes the theme on your screen 
 While SalmOS asks *you* something, your guests see the question without buttons and wait for your answer.
 
 Everybody works in the same windows. What a guest does has their name in the history, and
-undo works on it too. Scrolling, open menus and the text cursor
+undo works on it too. A guest can go back in the history, but what somebody else did can always be redone: until
+then, or until you go on, the guest can't change anything. Scrolling, open menus and the text cursor
 are private to each screen. The taskbar says who else is here and which window they look at, such
 as `With Ana (Notes)`.
 
