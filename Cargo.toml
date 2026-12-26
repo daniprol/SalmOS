@@ -4,7 +4,7 @@ members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-ad
 default-members = ["crates/os-bin"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 

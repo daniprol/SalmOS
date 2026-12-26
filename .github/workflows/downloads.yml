@@ -107,9 +107,31 @@ jobs:
           docker run --rm -v "$PWD:/salmos:ro" ${{ matrix.system }}
           sh /salmos/packaging/test-install.sh /salmos/downloads/salmos-linux-x86_64.tar.gz
 
+  # A person with the public version, a note and some windows gets this build with `salmos update`.
+  from-public:
+    needs: [linux, windows]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            install: curl -fsSL https://raw.githubusercontent.com/daniprol/salmos/main/install.sh | sh
+          - runner: windows-latest
+            install: powershell -Command 'irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { pattern: salmos-*, path: releases/latest/download, merge-multiple: true }
+      - run: ${{ matrix.install }}
+      - run: packaging/test-from-public.sh releases
+
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [linux, linux-systems, windows]
+    needs: [linux, linux-systems, windows, from-public]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -133,7 +155,7 @@ jobs:
             echo "SalmOS $version is public already"
           else
             gh release create "v$version" downloads/* --target "$GITHUB_SHA" --latest --title "SalmOS $version" \
-              --notes "Install it with the command in the README, or get it with \`salmos update\`."
+              --notes-file packaging/whats-new.md
           fi
 
   # The commands of the README, word for word. They must also work when nothing new was published.
