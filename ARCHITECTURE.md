@@ -18,7 +18,7 @@ os-bin ──► os-engine ──► os-core
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
-| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, Chromium, pictures | `os-core`, `os-look` |
+| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, mail, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 | `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
@@ -131,6 +131,9 @@ person, agent, remote viewer, timer
   `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
   Their rules are in `permissions/services.rs`. `os-adapters/src/services/` makes the calls and is the only
   place with their keys. An answer is never the person's words, so whoever gets one has a mark (`origin.rs`).
+- **Mail is here first.** `os-adapters/src/mail/` keeps the letters in `mail.db`, beside the database of the
+  desktop. A list or a change only touches that file. Threads bring it together with the servers, and what
+  the person did goes there before anything new comes from there (`mail/sync/`).
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 
 ## Where to start reading

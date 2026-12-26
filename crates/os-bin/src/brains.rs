@@ -22,6 +22,8 @@ pub struct AgentParts {
     pub agents: Option<Agents>,
     pub secrets: Option<Secrets>,
     pub services: Option<Services>,
+    /// For the passwords of the mail.
+    pub keys: Option<Arc<Keys>>,
 }
 
 /// `answers` are the lines from stdin that answer the stdio brain's questions.
@@ -73,6 +75,7 @@ fn from_settings(options: &Options) -> AgentParts {
         keep: Arc::new(move |name, key| safe.keep(name, key)),
     };
     let services = services::connect(keys.clone());
+    let for_mail = keys.clone();
     let agents = Agents {
         providers: Provider::ALL.map(describe).to_vec(),
         connect: Box::new(move |settings| {
@@ -85,6 +88,7 @@ fn from_settings(options: &Options) -> AgentParts {
         agents: Some(agents),
         secrets: Some(secrets),
         services: Some(services),
+        keys: Some(for_mail),
     }
 }
 

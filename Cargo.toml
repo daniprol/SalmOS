@@ -47,6 +47,10 @@ aws-lc-rs = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 url = "2.5"
 ureq = { version = "3", features = ["json", "platform-verifier"] }
+# The same that `ureq` uses, for the servers of the mail.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+flate2 = "1"
 keyring = "4.2"
 png = "0.18"
 base64 = "0.23"
