@@ -59,12 +59,11 @@ jobs:
           . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           crates/os-web/build.sh
       - name: Open it in Chrome
-        # The buttons of the examples appear together with the first picture of the desktop.
         run: |
           python3 -m http.server 8000 --bind 127.0.0.1 --directory target/demo &
           curl --silent --retry 9 --retry-connrefused --output /dev/null http://127.0.0.1:8000/
-          google-chrome --headless --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8000/ > page.html
-          grep --quiet "Split trip costs</button>" page.html
+          npm install --no-save --no-package-lock playwright-core@1.63.0
+          node crates/os-web/test-page.js http://127.0.0.1:8000/
 
   docs:
     runs-on: ubuntu-latest

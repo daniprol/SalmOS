@@ -1,5 +1,5 @@
-# Builds what the install scripts download, and tries the scripts with it. It publishes nothing: the
-# archives stay with the run for a few days.
+# Builds what the install scripts download, and tries the scripts with it. The archives become public, in
+# the release `rolling`, only when somebody changes the name of the build in packaging/public-build.txt.
 name: Downloads
 
 on:
@@ -106,3 +106,32 @@ jobs:
         run: >
           docker run --rm -v "$PWD:/salmos:ro" ${{ matrix.system }}
           sh /salmos/packaging/test-install.sh /salmos/downloads/salmos-linux-x86_64.tar.gz
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [linux, linux-systems, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { pattern: salmos-*, path: downloads, merge-multiple: true }
+      - run: sha256sum salmos-* | tee SHA256SUMS
+        working-directory: downloads
+      - name: Publish the build if it has a new name
+        run: |
+          title="Build $(cat packaging/public-build.txt)"
+          notes="SalmOS from commit $GITHUB_SHA. This is not a numbered release."
+          if ! gh release view rolling >/dev/null 2>&1; then
+            gh release create rolling downloads/* --target "$GITHUB_SHA" --prerelease --title "$title" --notes "$notes"
+          elif [ "$(gh release view rolling --json name --jq .name)" = "$title" ]; then
+            echo "$title is public already"
+          else
+            gh release upload rolling downloads/* --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/rolling" -f sha="$GITHUB_SHA" -F force=true
+            gh release edit rolling --title "$title" --notes "$notes"
+          fi
