@@ -7,7 +7,8 @@ in whichever window.
 
 - Changes to the model of an app: typing, a new task, a pressed button.
 - Changes to the code of an app, made by an agent.
-- Files that were written, renamed or deleted.
+- Files and folders that were made, copied, renamed, deleted, or put back from the
+  [bin](../get-started/files.md#the-bin).
 - Files in the workspace that a command of the agent changed.
 - What you save, tag, import or remove in the [app drawer](../apps/drawer.md).
 - Windows that were closed. Undo opens them again with everything in them: unsaved text, changes by
@@ -24,7 +25,8 @@ The history keeps the last 1000 changes, more or less.
 ## What is not in it
 
 - What your own commands in Terminal did, and whatever a command did outside the workspace.
-- Windows that you open or move yourself, and a theme that you choose.
+- Windows that you open or move yourself, a theme that you choose, and the icons on the desktop.
+- What you delete for good in the bin.
 - What you look at in the built-in apps Files, Terminal, History and Settings, such as the chosen
   folder. Changes to their code are in the history.
 

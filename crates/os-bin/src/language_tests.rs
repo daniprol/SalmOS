@@ -18,9 +18,10 @@ use crate::{brains, start};
 const PAGES: [(&str, usize); 2] = [("settings", 6), ("showcase", 10)];
 
 /// More to look at in some apps: messages, each with an `index`.
-const THEN: [(&str, &[(&str, usize)]); 4] = [
+const THEN: [(&str, &[(&str, usize)]); 5] = [
     ("schedule", &[("pick", 0), ("new", 0)]),
-    ("files", &[("pick", 0), ("new_file", 0)]),
+    ("files", &[("pick", 0), ("new_file", 0), ("rename", 0)]),
+    ("bin", &[("pick", 0)]),
     ("settings", &[("tab", 2), ("service", 1), ("service", 2)]),
     ("history", &[("tab", 1)]),
 ];
@@ -36,6 +37,9 @@ fn new_desktop(folder: &Path) -> Runtime {
     let options = Options::parse_from(arguments);
     fs::create_dir_all(folder.join("workspace/recipes")).unwrap();
     fs::write(folder.join("workspace/todo.txt"), "[x] bread\n[ ] milk\n").unwrap();
+    // The bin has something to show.
+    fs::create_dir_all(folder.join(".workspace-trash")).unwrap();
+    fs::write(folder.join(".workspace-trash/deleted-1-old.txt"), "").unwrap();
     let (_, answers) = mpsc::channel();
     let agent = brains::connect(&options, answers).unwrap();
     let mut desktop = start::start_runtime(&options, &start::load_themes(&options).unwrap(), agent);

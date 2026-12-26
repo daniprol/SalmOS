@@ -20,6 +20,18 @@ A message about one window goes to that window. For the others, use `desktop` as
 | `os.resize` | `w`, `h` | |
 | `os.theme` | `id` | Changes the theme of the desktop |
 
+## Icons and copied files
+
+Only the person at this computer can change the icons. In a window whose code an agent changed, SalmOS asks.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.pin` | `arg`, `at?` | Puts an icon on the desktop, or moves it to the position `at`, from 0. `arg` is `os.open:<app>` or `os.open_path:<path>` |
+| `os.unpin` | `arg` | Takes the icon away |
+| `os.reset_icons` | | Brings the icons of all apps of SalmOS back |
+| `os.open_path` | `arg` | Opens a file or folder of the workspace in the app that is for it. Agents use `os.open` |
+| `os.copy_files` | `paths`, `cut?` | Remembers files for **Paste** in Files. An empty list forgets them. Never the agent |
+
 ## The app drawer
 
 Only the person at this computer can send these. In a window whose code an agent changed, SalmOS asks.

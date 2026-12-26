@@ -20,6 +20,8 @@ Paths are relative to the workspace.
 | `cmd.find_files(words, path)` | `fs_read` | `files_found` | `path`, `words`, and `found`: a list of `{ path, is_dir, line, text }` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
 | `cmd.rename(path, new_path)` | `fs_write` | `path_renamed` | `path`, `new_path` |
+| `cmd.make_folder(path)` | `fs_write` | `folder_made` | `path` |
+| `cmd.copy(path, new_path)` | `fs_write` | `path_copied` | `path`, and `new_path`: the name that the copy has |
 | `cmd.delete(path)` | `fs_delete` | `path_deleted` | `path` |
 | `cmd.shell(command, network)` | `shell` | `shell_done` | `command`, `stdout`, `stderr`, `code`, `stopped` |
 
@@ -28,6 +30,9 @@ Paths are relative to the workspace.
   name, and in a line of their text. `line` is the number of that line and `text` what it says; both are
   missing when only the name fits. It skips hidden files and what a `.gitignore` names, and stops at 200.
 - `rename` never replaces another file. It fails when `new_path` exists.
+- `copy` copies folders too, and never replaces anything either: when `new_path` is taken, the copy gets another name, such
+  as `plan (2).txt`. `make_folder` does the same.
+- `delete` moves something to the [bin](../get-started/files.md#the-bin).
 - Reading a file that doesn't exist is an error. List the folder first if you are not sure.
 - A shell command runs with `sh` in the workspace, for at most 30 seconds. The code
   is then 124. Of an output longer than 256 KB, the middle is left out.

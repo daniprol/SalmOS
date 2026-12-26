@@ -98,6 +98,8 @@ then a question shows you the keys. It can never propose a saved request.
 | Arrows | Choose in a list, table, radio group, tabs or drop-down, or move a slider |
 | Arrows, ++home++, ++end++ on the pictures in Settings | Go to another theme. ++enter++ chooses it |
 | ++enter++ in a list or table | Open the chosen row, like a double click |
+| ++shift++ with the arrows, ++ctrl+a++ | Select several rows, where that is possible, such as in [Files](files.md). ++escape++ selects none |
+| ++shift+f10++, or the Menu key | Open the menu of a right click |
 | ++page-up++, ++page-down++, ++home++, ++end++ | Move further in a list, or scroll the window |
 | ++home++, ++end++ on a slider | Go to the smallest or the largest value |
 | Letters and digits | Go to the first empty input, wherever the keyboard is. In a window without one, they press the button with that label, as in Calculator |
@@ -137,7 +139,11 @@ Drag with the mouse to select, and double click to select a word or a path. On a
 
 | Action | What it does |
 | :-- | :-- |
-| Double click on a desktop icon | Open the app |
+| Right click | Show [what you can do](files.md#right-click) with it. The keys beside the entries work without the menu too |
+| ++ctrl++ or ++shift++ and click on a row | Select several |
+| Drag selected files | Move them to the folder where you let go |
+| Double click on a desktop icon | Open the app or the file |
+| Drag a desktop icon | Move it to another place |
 | Drag the title bar, or the bottom right corner | Move or resize the window |
 | Double click on the title bar | Fill the desktop, or go back |
 | Double click in a list or table | Open the row |

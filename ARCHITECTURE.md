@@ -124,6 +124,14 @@ person, agent, remote viewer, timer
   would be in the history, until the person goes forward again or does something new.
 - **Nothing keeps the person out.** An app that can't start gets a stand-in that keeps its data, and
   an app that goes in circles is stopped on its own.
+- **A selection belongs to the app, an open menu to the renderer.** `List` and `Table` have `selected` and `drops`, and
+  `Window.menus` has what a right click offers (`os-core/src/ui/menu.rs`). An item sends its id like a button.
+- **The bin is what Undo keeps.** A deleted file moves to the trash next to the workspace, and the app Bin shows
+  that folder (`effects/workspace/bin.rs`). What undo keeps there for itself is not shown. Only `Actor::Human` can empty it.
+- **Files that belong together are one command each and one step in the history.** Their deletions are one question
+  (`question.rs`). What a person copied is in `Runtime.copied_files`, only in memory.
+- **Icons are settings.** `desktop/icons.rs` keeps their order in `Settings.icons`, by the id of the message that a click
+  sends. They are not in the history.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network. The same goes for what a person types in the
   agent box and what it finds: `Runtime::search` is called directly, and no event says so.

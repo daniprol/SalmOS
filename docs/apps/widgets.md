@@ -41,6 +41,7 @@ The root of every view.
 | `title` | Required |
 | `w`, `h` | The size when it opens, in logical pixels. The desktop has about 1280 by 680 of them. Without `h`, a window is as high as its content, or 340 with a list or a page in it. It is never too small for its content, and grows with it until somebody resizes it |
 | `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
+| `menus` | What a right click offers. See [below](#right-click) |
 | `modal` | `true` for a dialog: it dims everything behind it. ++escape++ presses its button with the id `cancel`, or closes it |
 
 `id`, `x` and `y` exist as well, but SalmOS decides them.
@@ -193,7 +194,7 @@ The picture is as wide as its space, and half as high. The arrow keys move from 
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line. `icons`: one name for each item, also for the lines | `msg.index`. Lines count too |
-| `List(id, items)` | `selected_index`. `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"` | `msg.index`. A double click adds `msg.open == true` |
+| `List(id, items)` | `selected_index`. `selected` and `drops`: see [below](#several-rows). `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"` | `msg.index`. A double click adds `msg.open == true` |
 | `ChatLog(id, lines)` | See [below](#a-conversation) | A click on a name sends `msg.who` |
 | `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
 
@@ -218,6 +219,52 @@ The fields in the brackets are required, except `value` of `Input`.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough. A `Grid` with buttons takes the free height too.
+
+## Several rows
+
+A `List` or `Table` with `selected` lets people select several rows with ++ctrl++, ++shift++ and ++ctrl+a++. It
+is a list of positions, and an empty one when nothing is selected. The app keeps it, like everything else:
+
+```lua
+List { id = "mail", items = m.titles, selected = m.chosen, drops = m.folders }
+
+-- in update
+if msg.type == "mail" then
+  if msg.dropped then return m, move(m.chosen, msg.index) end
+  m.chosen = msg.selected or { msg.index }
+end
+```
+
+- `msg.selected` has all selected rows, and `msg.index` the one that was clicked. It is missing after a click beside the
+  rows. An agent may send only `index`.
+- `drops` lists the rows that take something, such as folders. When a person drags the selected rows of a list in the
+  same window onto one, `msg.dropped` is the id of that list, and `msg.index` the row that took them.
+
+## Right click
+
+`menus` of the window says what a right click offers:
+
+```lua
+Window { title = "Mail",
+  List { id = "mail", items = m.titles, selected = m.chosen },
+  menus = {
+    { of = "mail", items = {
+      { id = "archive", label = "Archive", icon = "archive", keys = "ctrl+e" },
+      { label = "-" },
+      { id = "delete", label = "Delete", icon = "trash", keys = "delete backspace", disabled = #m.chosen == 0 },
+    } },
+    { items = { { id = "new", label = "New mail", icon = "plus" } } },
+  },
+}
+```
+
+- `of` is the `id` of a widget. A menu without it is for the free space of the window.
+- An item sends its `id`, like a button. The items of a list are about the selected rows: a right click selects
+  the row under the mouse first.
+- `keys` does the same without the menu, while the list has the keyboard. Several are possible, with spaces between them.
+  Mac laptops have no ++delete++ key, so add `backspace`. The label `"-"` is a line.
+- Texts have **Cut**, **Copy** and **Paste** without your help, and SalmOS adds **Ask the agent about this**.
+- Not everybody tries a right click. Give what is important a button too.
 
 ## From edge to edge
 
