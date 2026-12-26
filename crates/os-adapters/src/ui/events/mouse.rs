@@ -53,6 +53,14 @@ pub enum Grab {
     Menu {
         just_opened: bool,
     },
+    /// A row that can be dragged. When it `collapses`, a click without a drag selects only this row.
+    Row {
+        key: WidgetKey,
+        index: usize,
+        collapses: bool,
+    },
+    /// An icon on the desktop. One in the dock is a `Widget`, because a click opens it.
+    Icon(WidgetKey),
 }
 
 pub struct Click {
@@ -88,13 +96,14 @@ impl Controller {
         if !is_in_box && (mods.alt || self.view.agent_box.is_pointing) {
             return self.point_at_widget(&hit, scene);
         }
-        if let Some(open) = self.view.open.clone() {
+        if self.view.has_popup() {
             if scene.layout.popup.as_ref().is_some_and(|popup| popup.rect.contains(x, y)) {
                 self.hold(Grab::Menu { just_opened: false });
                 return Vec::new();
             }
+            let open = self.view.open.clone();
             self.close_popup();
-            if hit == Some(Hit::Opener(open)) {
+            if open.is_some_and(|open| hit == Some(Hit::Opener(open))) {
                 return Vec::new();
             }
         }
@@ -115,7 +124,10 @@ impl Controller {
         match hit {
             Hit::Icon(key) if key.window.is_empty() && !is_in_dock(&key, scene) => {
                 self.view.focus = Some(key.clone());
-                return is_double.then(|| message(scene.desktop, &key, Interaction::Click));
+                if is_double {
+                    return Some(message(scene.desktop, &key, Interaction::Click));
+                }
+                self.hold(Grab::Icon(key));
             }
             Hit::Button(key) | Hit::Icon(key) | Hit::Checkbox { key, .. } => {
                 // The box keeps the keyboard, and so does the window behind the taskbar.
@@ -134,6 +146,9 @@ impl Controller {
             }
             Hit::Item { key, index } => {
                 self.view.focus = Some(key.clone());
+                if let Some(messages) = self.press_on_row(&key, index, is_double, mods, scene) {
+                    return messages.into_iter().next();
+                }
                 let node = find::node(scene.desktop, &key);
                 let can_open = matches!(
                     node,
@@ -145,6 +160,12 @@ impl Controller {
                     Interaction::Pick(index)
                 };
                 return Some(message(scene.desktop, &key, interaction));
+            }
+            Hit::BesideRows(key) => {
+                self.view.focus = Some(key.clone());
+                if !mods.ctrl && !mods.shift {
+                    return self.choose_rows(&key, None, Vec::new(), scene);
+                }
             }
             // What a question is about can be read and scrolled.
             Hit::Input { key, .. } if key.window == DESKTOP && key.widget != BOX_INPUT => {}
@@ -187,6 +208,12 @@ impl Controller {
                 self.point_with_mouse(scene);
             }
             None | Some((Grab::Menu { .. }, ..)) => self.hover(scene),
+            Some((Grab::Row { key, index, .. }, _, true)) => self.carry_rows(&key, index, scene),
+            Some((Grab::Icon(key), at, true)) => self.carry_icon(&key, at, scene),
+            Some((Grab::Widget(key), at, true)) if is_in_dock(&key, scene) => {
+                self.view.pressed = None;
+                self.carry_icon(&key, at, scene);
+            }
             Some((Grab::Widget(key), ..)) => {
                 let hit = hit(scene.layout, x, y);
                 let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
@@ -232,8 +259,20 @@ impl Controller {
         self.mouse = (x, y);
         self.view.pressed = None;
         let Some(press) = self.press.take() else { return Vec::new() };
+        if press.moved {
+            // A click after a drag is a first one.
+            self.last_click = None;
+        }
+        if let Some(carried) = self.view.carried.take()
+            && !self.is_still_a_click(&carried, scene)
+        {
+            return self.drop_carried(carried, scene).into_iter().collect();
+        }
         let hit = hit(scene.layout, x, y);
         let message = match press.grab {
+            Grab::Row { key, index, collapses: true } if !press.moved => {
+                self.choose_rows(&key, Some(index), vec![index], scene)
+            }
             Grab::Widget(key) => {
                 let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
                 is_over.then(|| self.activate(&key, scene)).flatten()
@@ -264,8 +303,9 @@ impl Controller {
     fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
         match hit {
             Some(Hit::PopupItem { index, .. }) => {
+                let chosen = self.choose(scene.layout.popup.as_ref()?, index, scene);
                 self.close_popup();
-                self.choose(scene.layout.popup.as_ref()?, index, scene)
+                chosen
             }
             // On the menu itself or on a dividing line.
             Some(Hit::Opener(_) | Hit::Blocked) => None,
@@ -306,11 +346,10 @@ impl Controller {
     /// beside all widgets chooses nothing.
     fn point_at_widget(&mut self, hit: &Option<Hit>, scene: Scene) -> Vec<Message> {
         self.point_with_mouse(scene);
-        self.view.agent_box.is_pointing = false;
         if self.view.pointed.is_some() || self.view.agent_box.open {
-            self.view.agent_box.about_desktop = false;
-            self.open_box(scene.desktop);
+            self.ask_about(self.view.pointed.clone(), scene);
         }
+        self.view.agent_box.is_pointing = false;
         hit.as_ref().map(|hit| bring_to_front(hit, scene)).unwrap_or_default()
     }
 
@@ -346,6 +385,12 @@ impl Controller {
         }
         hover(&mut self.view, scene.layout, hit.as_ref());
         self.view.near = quiet_at(scene.layout, self.mouse.0, self.mouse.1);
+        if let (Some(menu), Some(popup)) = (&mut self.view.context, &scene.layout.popup) {
+            if let Some(Hit::PopupItem { index, .. }) = hit {
+                menu.picked = popup.items.get(index).map(|item| item.does.clone());
+            }
+            return;
+        }
         let Some(open) = &self.view.open else { return };
         match hit {
             Some(Hit::PopupItem { index, .. }) => self.view.popup_item = Some(index),
@@ -364,12 +409,12 @@ impl Controller {
 }
 
 /// Icons in the dock open with one click, like the buttons of a taskbar.
-fn is_in_dock(key: &WidgetKey, scene: Scene) -> bool {
+pub(super) fn is_in_dock(key: &WidgetKey, scene: Scene) -> bool {
     scene.layout.dock.iter().any(|item| item.id() == Some(&key.widget))
 }
 
 /// Clicking on a window behind others brings it to the front. The click itself still counts.
-fn bring_to_front(hit: &Hit, scene: Scene) -> Vec<Message> {
+pub(super) fn bring_to_front(hit: &Hit, scene: Scene) -> Vec<Message> {
     let window = find::window_of(hit).filter(|id| scene.desktop.focused.as_deref() != Some(id));
     window.map(|id| os_message(id, "os.focus", json!({}))).into_iter().collect()
 }

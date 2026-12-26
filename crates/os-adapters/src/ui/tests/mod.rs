@@ -15,6 +15,7 @@ mod diff;
 mod fits;
 mod flush;
 mod found;
+mod menus;
 mod nasty;
 mod photo;
 mod previews;

@@ -5,6 +5,8 @@ use crate::text::{Font, measure};
 
 /// The height of a dividing line in a menu.
 pub const MENU_RULE: f32 = 9.;
+/// Between an item of a menu and its keys.
+pub(super) const MENU_KEYS_GAP: f32 = 24.;
 /// The width and height of the pictures in rows, tabs and menus.
 pub const SMALL_ICON: f32 = 16.;
 
@@ -132,11 +134,15 @@ impl Theme {
         }
     }
 
-    /// The width that a menu needs for its longest item.
-    pub fn menu_w(&self, item: &str, has_icon: bool) -> f32 {
-        let icon = if has_icon { self.menu_icon_w() } else { 0. };
-        (measure(item, self.body) + icon + self.menu_pad() * 2. + self.menu_inset() * 2. + 12.)
-            .ceil()
+    /// The width that a menu needs for this item.
+    pub fn menu_w(&self, item: &MenuRow) -> f32 {
+        let icon = if item.has_icons { self.menu_icon_w() } else { 0. };
+        let keys = match item.keys {
+            "" => 0.,
+            keys => measure(keys, self.small) + MENU_KEYS_GAP,
+        };
+        let around = self.menu_pad() * 2. + self.menu_inset() * 2. + 12.;
+        (measure(item.label, self.body) + icon + keys + around).ceil()
     }
 
     pub(super) fn menu_inset(&self) -> f32 {

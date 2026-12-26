@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use os_core::Found;
 use os_look::widgets::Act;
 
+use super::context_menu::ContextMenu;
 use super::mode::Choosing;
 use super::rect::Rect;
 
@@ -92,6 +93,8 @@ pub struct ViewState {
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
     pub popup_item: Option<usize>,
+    /// The menu after a right click.
+    pub context: Option<ContextMenu>,
     /// A slider that is being moved, and its value for now.
     pub sliding: Option<(WidgetKey, f64)>,
     pub agent_box: BoxState,
@@ -113,8 +116,38 @@ pub struct ViewState {
     pub beat: u8,
     /// The button whose tip is showing.
     pub tip: Option<WidgetKey>,
+    /// What the mouse carries now.
+    pub carried: Option<Carried>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
+}
+
+/// Rows or an icon under the mouse, while its button is held down.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Carried {
+    /// Where the mouse is.
+    pub at: (i32, i32),
+    pub what: Cargo,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cargo {
+    Rows {
+        from: WidgetKey,
+        rows: Vec<usize>,
+        /// The first cell of the row under the mouse when it started.
+        label: String,
+        /// The row that would take them.
+        target: Option<(WidgetKey, usize)>,
+    },
+    /// An icon of the desktop or of the dock, by its id.
+    Icon {
+        id: String,
+        /// From the corner of the icon to the mouse.
+        hold: (i32, i32),
+        /// Its new place among the icons.
+        to: Option<usize>,
+    },
 }
 
 /// The windows that the person chooses from while they hold down Ctrl or Alt.
@@ -183,6 +216,11 @@ impl ViewState {
 
     pub fn is_open(&self, window: &str, widget: &str) -> bool {
         is_key(&self.open, window, widget)
+    }
+
+    /// A menu or a select is open, or the menu after a right click.
+    pub fn has_popup(&self) -> bool {
+        self.open.is_some() || self.context.is_some()
     }
 
     pub fn scroll_offset(&self, window: &str, widget: &str) -> i32 {

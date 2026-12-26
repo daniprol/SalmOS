@@ -40,7 +40,7 @@ impl Controller {
     }
 
     pub(super) fn wheel(&mut self, dy: i32, scene: Scene) -> Option<Message> {
-        if self.view.open.is_some() {
+        if self.view.has_popup() {
             return None;
         }
         if let Some(message) = self.wheel_on_picture(dy, scene) {

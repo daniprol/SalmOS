@@ -8,6 +8,7 @@ use os_core::{Desktop, UiNode};
 use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
 use crate::ui::card::covering;
+use crate::ui::context_menu::About;
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The permission question on the screen.
@@ -26,8 +27,8 @@ pub struct Dropped {
 }
 
 impl Controller {
-    /// Adapts to the latest desktop and returns it the way this person sees it: with the text
-    /// that they typed but that is not in the desktop yet.
+    /// Adapts to the latest desktop and returns it the way this person sees it: with
+    /// what they typed, selected or moved but that is not in the desktop yet.
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
         self.follow_question(desktop, now_ms);
         self.follow_conversation(desktop, now_ms);
@@ -40,7 +41,11 @@ impl Controller {
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
         self.follow_tip(now_ms);
-        self.with_typed_text(desktop, now_ms)
+        let desktop = self.with_typed_text(desktop, now_ms);
+        let desktop = self.with_chosen_rows(desktop, now_ms);
+        let desktop = self.with_moved_icon(desktop, now_ms);
+        self.follow_carried(&desktop);
+        desktop
     }
 
     /// A question that covers the desktop interrupts everything. Afterwards the keyboard goes back to where it was.
@@ -60,7 +65,7 @@ impl Controller {
         self.question = Some(Question { id: id.into(), since_ms: now_ms, focus_before });
         self.view.focus = None;
         self.view.pressed = None;
-        self.view.dragging = None;
+        (self.view.dragging, self.view.carried) = (None, None);
         self.press = None;
         (self.view.switcher, self.view.recording) = (None, None);
         self.view.shows_shortcuts = false;
@@ -119,6 +124,7 @@ impl Controller {
         };
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
         view.dragging.take_if(|(window, _)| !is_open(window));
+        view.context.take_if(|menu| !is_there(&menu.about, desktop, view.agent_box.open));
     }
 
     /// The window stays where it was let go until the desktop moves it there.
@@ -130,6 +136,22 @@ impl Controller {
         if !is_waiting {
             self.dropped = None;
             self.view.dragging = None;
+        }
+    }
+}
+
+/// Whether there is still something that a menu can be about.
+fn is_there(about: &About, desktop: &Desktop, has_box: bool) -> bool {
+    match about {
+        About::Widget(key) | About::Place(key) if key.window == DESKTOP => has_box,
+        About::Widget(key) => find::node(desktop, key).is_some(),
+        About::Place(key) => {
+            let has_window = key.window.is_empty() || find::window(desktop, &key.window).is_some();
+            has_window && (key.widget.is_empty() || find::node(desktop, key).is_some())
+        }
+        About::Window { id, .. } => {
+            let button = WidgetKey::new("", format!("window:{id}"));
+            find::window(desktop, id).is_some() || find::node(desktop, &button).is_some()
         }
     }
 }

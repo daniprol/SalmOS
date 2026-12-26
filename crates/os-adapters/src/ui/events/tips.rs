@@ -20,7 +20,7 @@ pub struct Rest {
 impl Controller {
     /// After each move of the mouse. Disabled buttons have tips too: they say why.
     pub(super) fn rest_on_button(&mut self, scene: Scene) {
-        let is_busy = self.press.is_some() || self.view.open.is_some();
+        let is_busy = self.press.is_some() || self.view.has_popup();
         let widget = widget_at(scene.layout, self.mouse.0, self.mouse.1).filter(|key| {
             let node = find::placed(scene.layout, key).map(|placed| &*placed.node);
             matches!(node, Some(UiNode::Button { tip, .. }) if !tip.is_empty())

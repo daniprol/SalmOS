@@ -237,3 +237,22 @@ fn the_fix_button_works_with_the_mouse_and_the_keyboard() {
     person.fails(false);
     assert_eq!(person.view().focus, Some(line()), "the button is gone");
 }
+
+#[test]
+fn a_right_click_copies_from_the_output_and_pastes_into_the_line() {
+    let mut person = at_terminal(&["salmon soup"], "");
+    let at = person.place_of("salmon");
+    let soup = person.place_of("soup");
+    person.right_clicks_at(at);
+    assert_eq!(person.menu()[..3], ["(Copy)", "Paste", "Select everything"]);
+    person.presses(Key::Escape);
+    person.drags(at, (soup.0 - 4, soup.1));
+    assert_eq!(person.sees_selected(), "salmon");
+    person.right_clicks_at(at);
+    assert_sent(&person.chooses("Copy"), &[]);
+    assert_eq!(person.controller.clipboard, "salmon");
+    person.right_clicks_at(at);
+    assert_sent(&person.chooses("Paste"), &[]);
+    assert!(person.controller.takes_paste());
+    assert_sent(&person.does(Input::paste()), &[r#"term line {"value":"salmon"}"#]);
+}

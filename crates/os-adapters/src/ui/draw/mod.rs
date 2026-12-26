@@ -39,7 +39,8 @@ pub use photo::picture_place;
 use vello_cpu::Pixmap;
 
 use super::layout::{
-    ALLOW, ALWAYS, DENY, Parts, Placed, ScreenLayout, Strip, Surface, chart_of, layout_desktop,
+    ALLOW, ALWAYS, CarriedPart, DENY, Parts, Placed, ScreenLayout, Strip, Surface, chart_of,
+    layout_desktop,
 };
 use super::rect::Rect;
 use super::themes::Themes;
@@ -190,6 +191,13 @@ impl Painter<'_> {
         }
         if let Some(popup) = &layout.popup {
             self.popup(popup);
+        }
+        match &layout.carried {
+            Some(CarriedPart::Icon(icon)) => self.widget(icon),
+            Some(CarriedPart::Rows { rect, label, count }) => {
+                self.ui.cargo((*rect).into(), label, *count);
+            }
+            None => {}
         }
         if let Some(tooltip) = &layout.tooltip {
             self.ui.tip(tooltip.rect.into(), &tooltip.text);

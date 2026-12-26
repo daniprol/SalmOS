@@ -19,6 +19,15 @@ impl Theme {
         }
     }
 
+    /// Behind the name of a chosen icon.
+    fn desk_chosen(&self) -> Skin {
+        match self.family {
+            // The color of a chosen row can hardly be seen on the wallpaper there.
+            Family::Shadcn | Family::Pop => skin(self.text, WHITE).round(5.),
+            _ => self.select.clone().flat(),
+        }
+    }
+
     fn desk_picture(&self) -> f32 {
         if self.family == Family::Win95 { 32. } else { 44. }
     }
@@ -35,12 +44,14 @@ impl Ui<'_> {
         let t = self.t;
         let (size, font) = (t.desk_picture(), t.desk_font());
         picture(self.c, t, icon, (r.x + (r.w - size) / 2.).round(), r.y, size);
-        let w = measure(name, font).min(r.w - 4.);
+        // The ground of a chosen name goes a little further, but not into the next icon.
+        let w = measure(name, font).min(r.w - 14.);
         let label = rect((r.x + (r.w - w) / 2.).round(), r.y + size + 6., w, 17.);
         let around = rect(label.x - 6., label.y, label.w + 12., label.h);
         if chosen {
-            self.c.skin(around, &t.select.clone().flat());
-            return self.c.label_cut(label, name, font, t.select.ink, 0.);
+            let look = t.desk_chosen();
+            self.c.skin(around, &look);
+            return self.c.label_cut(label, name, font, look.ink, 0.);
         }
         if in_window {
             return self.c.label_cut(label, name, font, t.text, 0.);

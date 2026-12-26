@@ -2,6 +2,7 @@
 
 use os_core::{IconName, UiNode};
 use os_look::canvas::rect;
+use os_look::text::shorten;
 use os_look::theme::State;
 use os_look::widgets::{Task, bar_boxes};
 
@@ -10,6 +11,9 @@ use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, LEAVE_FULL_SCREEN, WIDGET,
 use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{Parts, Placed, is_window_button, window_of_button};
 use crate::ui::mode::{BOX_UNDO_YOLO, MODE};
+
+/// The width of a name above the dock.
+const MOST_TIP: f32 = 320.0;
 
 impl Painter<'_> {
     pub(super) fn bar_ground(&mut self, placed: &Placed) {
@@ -106,13 +110,19 @@ impl Painter<'_> {
             news: self.has_news(node),
             waiting: self.waiting(node),
         };
+        if self.is_focused(placed) {
+            self.ui.dock_chosen(placed.rect.into());
+        }
         self.ui.dock_icon(placed.rect.into(), task, runs, state);
         if let (State::Hover, UiNode::Icon { label, .. }) = (state, node) {
             // Icons in the dock have no name below them.
             let theme = self.ui.t;
-            let (w, h) = (theme.tip_w(label), theme.tip_h());
+            // The name of a file can be long.
+            let label = shorten(label, theme.small, MOST_TIP);
+            let (w, h) = (theme.tip_w(&label), theme.tip_h());
             let x = placed.rect.x as f32 + (placed.rect.w as f32 - w) / 2.0;
-            self.ui.tip(rect(x.round(), placed.rect.y as f32 - h - 8.0, w, h), label);
+            let x = x.min(self.ui.c.w - w - 4.0).max(4.0);
+            self.ui.tip(rect(x.round(), placed.rect.y as f32 - h - 8.0, w, h), &label);
         }
     }
 }

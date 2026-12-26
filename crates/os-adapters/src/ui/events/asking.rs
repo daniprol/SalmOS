@@ -159,7 +159,7 @@ impl Controller {
         }
         let window = asked_about(desktop, &self.view).and_then(UiNode::id).unwrap_or(DESKTOP);
         let mut payload = json!({ "prompt": request });
-        if let Some(target) = self.view.pointed.take().filter(|key| key.window == window) {
+        if let Some(target) = self.view.pointed.take().filter(|key| is_in(key, window)) {
             payload["target"] = target.widget.into();
         }
         self.view.agent_box.draft.clear();
@@ -280,6 +280,11 @@ impl Controller {
                 && find::node(scene.desktop, key).is_some()
         });
     }
+}
+
+/// The icons belong to the whole desktop.
+fn is_in(key: &WidgetKey, window: &str) -> bool {
+    key.window == window || key.window.is_empty() && window == DESKTOP
 }
 
 /// Accepts the OS's suggestion for the front window.

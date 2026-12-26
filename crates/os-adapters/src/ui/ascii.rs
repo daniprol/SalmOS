@@ -162,6 +162,7 @@ fn draw_frame(grid: &mut Grid, frame: &Placed, part: &WindowPart, focused: bool)
     draw_scroll(grid, part.scroll.as_ref());
 }
 
+/// What can't be chosen now is in parentheses.
 fn draw_popup(grid: &mut Grid, popup: &Popup) {
     grid.clip = popup.rect;
     grid.fill(popup.rect, ' ');
@@ -170,7 +171,9 @@ fn draw_popup(grid: &mut Grid, popup: &Popup) {
         if item.is_divider() {
             grid.field(item.rect, '|', "", '-', '|');
         } else {
-            grid.field(item.rect, '|', &format!("{mark}{}", item.label), ' ', '|');
+            let label = if item.can_choose() { &item.label } else { &format!("({})", item.label) };
+            let keys = if item.keys.is_empty() { "" } else { &format!("  {}", item.keys) };
+            grid.field(item.rect, '|', &format!("{mark}{label}{keys}"), ' ', '|');
         }
     }
 }

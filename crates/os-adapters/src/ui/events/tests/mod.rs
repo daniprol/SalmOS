@@ -2,8 +2,10 @@
 
 mod answering;
 mod asking;
+mod carrying;
 mod chat_log;
 mod choosing;
+mod context;
 mod finding;
 mod follow;
 mod keys;
@@ -13,6 +15,7 @@ mod previews;
 mod program;
 mod scrolling;
 mod secret;
+mod selecting;
 mod shortcuts;
 mod sliding;
 mod stray;

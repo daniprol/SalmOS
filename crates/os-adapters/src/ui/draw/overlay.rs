@@ -2,22 +2,34 @@
 
 use os_core::UiNode;
 use os_look::skin::hex;
+use os_look::widgets::MenuRow;
 
 use super::Painter;
-use crate::ui::icons::app_picture;
+use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{Placed, Popup};
 
 impl Painter<'_> {
-    /// The items of an open menu or select.
+    /// The items of an open menu or select, or of the menu after a right click.
     pub(super) fn popup(&mut self, popup: &Popup) {
         self.ui.menu(popup.rect.into());
+        let has_icons = popup.items.iter().any(|item| item.icon.is_some());
+        // What a right click offers are things to do, and no apps.
+        let picture = if popup.is_context { sign } else { app_picture };
         for (index, item) in popup.items.iter().enumerate() {
             let on = popup.highlighted == Some(index);
             if item.is_divider() {
                 self.ui.menu_rule(item.rect.into());
             } else {
-                let icon = item.icon.map(app_picture);
-                self.ui.menu_row(item.rect.into(), icon, &item.label, "", on);
+                let row = MenuRow {
+                    icon: item.icon.map(picture),
+                    is_line: popup.is_context,
+                    has_icons,
+                    label: &item.label,
+                    keys: &item.keys,
+                    on,
+                    off: !item.can_choose(),
+                };
+                self.ui.menu_row(item.rect.into(), &row);
             }
         }
     }

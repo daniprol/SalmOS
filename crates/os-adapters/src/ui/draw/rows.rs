@@ -8,32 +8,34 @@ use os_look::theme::Family;
 use os_look::widgets::SMALL_ICON;
 
 use super::Painter;
+use crate::ui::events::find::{keyboard_row, selected_rows};
 use crate::ui::icons::picture;
 use crate::ui::layout::rows::CELL_MARGIN;
 use crate::ui::layout::{Placed, RowsPart, Surface};
 use crate::ui::rect::Rect;
+use crate::ui::view_state::Cargo;
 
 impl Painter<'_> {
     pub(super) fn list(&mut self, placed: &Placed, part: &RowsPart) {
-        let UiNode::List { items, icons, notes, selected_index, .. } = &*placed.node else {
+        let UiNode::List { items, icons, notes, .. } = &*placed.node else {
             return;
         };
         self.rows_ground(placed, part, items.len());
-        self.rows(placed, part, icons, *selected_index, |row, column| {
+        self.rows(placed, part, icons, |row, column| {
             let texts = if column == 0 { items } else { notes };
             texts.get(row).map_or("", String::as_str)
         });
     }
 
     pub(super) fn table(&mut self, placed: &Placed, part: &RowsPart) {
-        let UiNode::Table { headers, rows, icons, selected_index, .. } = &*placed.node else {
+        let UiNode::Table { headers, rows, icons, .. } = &*placed.node else {
             return;
         };
         self.rows_ground(placed, part, rows.len());
         if part.header.h > 0 {
             self.header(part, headers);
         }
-        self.rows(placed, part, icons, *selected_index, |row, column| {
+        self.rows(placed, part, icons, |row, column| {
             rows.get(row).and_then(|row| row.get(column)).map_or("", String::as_str)
         });
     }
@@ -79,22 +81,27 @@ impl Painter<'_> {
         placed: &Placed,
         part: &RowsPart,
         pictures: &[IconName],
-        selected: Option<usize>,
         text_of: impl Fn(usize, usize) -> &'t str,
     ) {
         let theme = self.ui.t;
         let at_side = placed.surface == Surface::Side;
         let is_table = matches!(&*placed.node, UiNode::Table { .. });
+        let several = selected_rows(&placed.node);
+        let keyboard = keyboard_row(&placed.node);
+        let target = self.drop_target(placed);
         self.ui.c.clip(part.view.into(), [0.0; 4]);
         for (index, row) in &part.rows {
-            let is_selected = selected == Some(*index);
+            let is_selected = several.map_or(keyboard == Some(*index), |rows| rows.contains(index));
             let is_hovered = self.is_hovered(placed) && self.view.hovered_item == Some(*index);
             if is_table && !is_selected {
                 self.ui.row_line((*row).into(), *index);
             }
             let ink = self.ui.row((*row).into(), at_side, is_selected, is_hovered);
-            if is_selected && self.is_focused(placed) && theme.is_classic() {
-                self.ui.focus(row.inset(-3).into(), 0.0);
+            if keyboard == Some(*index) && self.is_focused(placed) {
+                self.keyboard_mark(*row, several.map_or(1, <[usize]>::len), is_selected);
+            }
+            if target == Some(*index) {
+                self.ui.drop_row((*row).into());
             }
             if let Some(icon) = pictures.get(*index) {
                 self.row_picture(*row, *icon, ink, is_selected);
@@ -111,6 +118,23 @@ impl Painter<'_> {
         self.ui.c.unclip();
         if let Some(scroll) = &part.scroll {
             self.scrollbar(scroll);
+        }
+    }
+
+    /// The row that takes what the mouse carries.
+    fn drop_target(&self, placed: &Placed) -> Option<usize> {
+        match &self.view.carried.as_ref()?.what {
+            Cargo::Rows { target: Some((key, index)), .. } => {
+                placed.id().is_some_and(|id| key.is(placed.window, id)).then_some(*index)
+            }
+            _ => None,
+        }
+    }
+
+    /// Among several selected rows, the one from which the arrow keys go on.
+    fn keyboard_mark(&mut self, row: Rect, selected: usize, is_selected: bool) {
+        if selected > 1 || selected == 1 && self.ui.t.is_classic() {
+            self.ui.row_mark(row.into(), is_selected);
         }
     }
 
