@@ -277,7 +277,7 @@ say_goodbye() {
         tell "Update it" "$salmon$command update$plain"
     fi
     tell "Your files" "$(short "$HOME/SalmOS")"
-    has_browser || tell "Browser app" "needs Chromium, Chrome, Brave or Edge. You have none yet"
+    has_browser || tell "Browser app" "needs a program that you don't have. Open it, and it helps you"
     if [ -z "$missing" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && ask "Open SalmOS now?"; then
         nohup "$program/salmos" </dev/null >/dev/null 2>&1 &
     fi
@@ -288,10 +288,16 @@ tell() {
     printf '  %-15s %s\n' "$1" "$2"
 }
 
+# The places are the ones where SalmOS looks: see crates/os-adapters/src/browser/launch.rs.
 has_browser() {
     for name in chromium chromium-browser google-chrome google-chrome-stable chrome brave-browser \
         microsoft-edge microsoft-edge-stable; do
-        if has "$name"; then return 0; fi
+        if has "$name" || [ -e "/snap/bin/$name" ]; then return 0; fi
+    done
+    for name in org.chromium.Chromium com.google.Chrome com.brave.Browser com.microsoft.Edge; do
+        for folder in /var/lib/flatpak "$HOME/.local/share/flatpak"; do
+            if [ -e "$folder/exports/bin/$name" ]; then return 0; fi
+        done
     done
     return 1
 }
