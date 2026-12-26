@@ -171,6 +171,8 @@ impl Model {
     fn status(&self) -> String {
         let count = match (self.marked.len(), self.list.total) {
             (0, _) if !self.list.is_known => String::new(),
+            (0, 1) if self.has_drafts() => tr("1 letter").into(),
+            (0, total) if self.has_drafts() => tr_with("{count} letters", &[("count", &total)]),
             (0, 1) => tr("1 conversation").into(),
             (0, total) => tr_with("{count} conversations", &[("count", &total)]),
             (1, _) => tr("1 chosen").into(),
@@ -240,7 +242,7 @@ fn view_keys() -> UiNode {
         icons: Vec::new(),
         selected_index: None,
     };
-    let title = text(tr("Keys while no line for text is chosen"), TextStyle::Heading);
+    let title = text(tr("Keys in the list of letters"), TextStyle::Heading);
     column(vec![
         scroll("keys_page", vec![spaced(10, vec![title, table])]),
         row(vec![UiNode::button("close", tr("Back to the letters"), ButtonKind::Primary)]),
