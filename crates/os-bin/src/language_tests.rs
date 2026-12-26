@@ -53,10 +53,6 @@ fn send(desktop: &mut Runtime, window: &str, msg_type: &str, payload: Value) {
 fn windows(desktop: &mut Runtime) -> Vec<(String, UiNode)> {
     let mut all = Vec::new();
     for app in desktop.system_info().apps {
-        // It needs another program.
-        if app.id == "browser" {
-            continue;
-        }
         send(desktop, DESKTOP_ID, "os.open", json!({ "app": app.id }));
         let pages = PAGES.iter().find(|(id, _)| *id == app.id).map_or(1, |(_, pages)| *pages);
         for page in 0..pages {

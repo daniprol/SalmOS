@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use os_core::page::{Look, PageTool, Picture};
-use os_core::{Browsed, OsError, PageAction};
+use os_core::{Browsed, OsError, PageAction, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::launch::Process;
@@ -65,9 +65,11 @@ impl Tab {
         tab.prepare().map_err(|error| match (error, &tab.process) {
             (CallError::Closed, Some(process)) => {
                 let reason = process.last_words();
-                OsError::Web(format!("The browser did not start: {reason}"))
+                OsError::Web(tr_with("The browser did not start: {reason}", &[("reason", &reason)]))
             }
-            (CallError::TimedOut, _) => OsError::Web("The browser takes too long to start".into()),
+            (CallError::TimedOut, _) => {
+                OsError::Web(tr("The browser takes too long to start").into())
+            }
             (error, _) => error.into(),
         })?;
         Ok(tab)

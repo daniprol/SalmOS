@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use os_core::UiNode;
 use os_core::page::{Filled, Look};
-use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, Page, PageAction};
+use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, Page, PageAction, tr};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -83,7 +83,7 @@ impl App for Browser {
     }
 
     fn title(&self) -> &str {
-        "Browser"
+        tr("Browser")
     }
 
     /// Without what is on the page, because the widgets say that already. A picture says nothing to

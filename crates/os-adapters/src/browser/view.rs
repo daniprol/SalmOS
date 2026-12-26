@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use os_core::page::{Look, Page};
-use os_core::{Browsed, OsError, PagePart};
+use os_core::{Browsed, OsError, PagePart, tr, tr_with};
 use serde_json::json;
 
 use super::pipe::CallError;
@@ -69,7 +69,9 @@ impl Tab {
         let said = self.pipe.dialogs.drain(..).map(|text| reader::clean(&text));
         parts.splice(
             0..0,
-            said.map(|text| PagePart::Missing { text: format!("The page says: {text}") }),
+            said.map(|text| PagePart::Missing {
+                text: tr_with("The page says: {text}", &[("text", &text)]),
+            }),
         );
         Ok((parts, count))
     }
@@ -83,7 +85,7 @@ impl Tab {
             Err(error) => return Err(error.into()),
         };
         let picture = reader::picture(shot["data"].as_str().unwrap_or_default())
-            .ok_or_else(|| OsError::Web("There is no picture of this page".into()))?;
+            .ok_or_else(|| OsError::Web(tr("There is no picture of this page").into()))?;
         self.seen = Some((picture.clone(), self.loading));
         let said: Vec<String> =
             self.pipe.dialogs.drain(..).map(|text| reader::clean(&text)).collect();
