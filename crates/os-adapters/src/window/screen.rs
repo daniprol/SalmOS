@@ -201,6 +201,9 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             shown.window.request_redraw();
         }
         messages.into_iter().try_for_each(|message| self.tell(UiEvent::Message(message)))?;
+        if self.controller.takes_paste() {
+            return self.handle(Input::paste());
+        }
         self.controller.new_search().map_or(Ok(()), |words| self.tell(UiEvent::Search(words)))
     }
 
@@ -252,6 +255,11 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
                 (self.controller.mouse() != (x, y)).then_some(Input::MouseMove { x, y })
             }
             WindowEvent::CursorLeft { .. } => Some(Input::MouseLeave),
+            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. }
+                if input::is_right_click(button, self.modifiers) =>
+            {
+                Some(Input::RightClick { x, y })
+            }
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => Some(match state {
                 ElementState::Pressed => Input::MouseDown { x, y, mods },
                 ElementState::Released => Input::MouseUp { x, y },

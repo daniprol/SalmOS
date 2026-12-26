@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use os_adapters::ui::events::{Controller, Input, Key, Mods};
+use os_adapters::ui::events::{Controller, Input};
 use os_adapters::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint, work_area};
 use os_core::{Desktop, Message, OsError, Rect};
 use os_engine::lua::wall_clock;
@@ -108,8 +108,7 @@ impl Screen {
     /// Text from the clipboard of the computer.
     pub fn paste(&mut self, text: String, now_ms: u64) {
         self.controller.clipboard = text;
-        let mods = Mods { ctrl: true, ..Mods::default() };
-        self.input(Input::Key { key: Key::Char('v'), mods }, now_ms);
+        self.input(Input::paste(), now_ms);
     }
 
     /// Lets time go by: the typist, the timers of apps, and the work of the agent.

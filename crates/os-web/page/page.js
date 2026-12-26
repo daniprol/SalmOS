@@ -57,6 +57,16 @@ function frame() {
   FS.unlink("/page/news");
   canvas.style.cursor = news.pointer;
   if (news.w) show(news, FS.readFile("/page/picture"));
+  if (news.paste) paste();
+}
+
+// Paste in a menu of SalmOS. Without a permission to read, SalmOS pastes what was copied in it.
+async function paste() {
+  try {
+    tell("paste", { text: await navigator.clipboard.readText() });
+  } catch {
+    tell("paste");
+  }
 }
 
 function show(news, pixels) {
@@ -118,16 +128,20 @@ const place = (event) => {
 canvas.addEventListener("pointermove", (event) => { moved = place(event); });
 canvas.addEventListener("pointerleave", () => tell("leave"));
 canvas.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0) return;
+  if (event.button !== 0 && event.button !== 2) return;
   event.preventDefault();
-  canvas.setPointerCapture(event.pointerId);
   keyboard.focus({ preventScroll: true });
   moved = place(event);
-  tell("down", { ...place(event), ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey });
+  if (event.button === 2 || (IS_MAC && event.ctrlKey)) return tell("right_click", place(event));
+  canvas.setPointerCapture(event.pointerId);
+  tell("down", {
+    ...place(event), ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey, alt: event.altKey,
+  });
 });
 canvas.addEventListener("pointerup", (event) => { if (event.button === 0) tell("up", place(event)); });
 canvas.addEventListener("pointercancel", (event) => tell("up", place(event)));
-canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+// SalmOS has menus of its own, also for the Menu key.
+for (const it of [canvas, keyboard]) it.addEventListener("contextmenu", (event) => event.preventDefault());
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   const dy = Math.trunc(event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY);

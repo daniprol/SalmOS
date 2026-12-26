@@ -85,29 +85,21 @@ impl Clipboard {
         controller: &mut Controller,
         handle: impl FnOnce(&mut Controller) -> T,
     ) -> T {
-        let key = match input {
-            Input::Key { key: Key::Char(key), mods } if mods.ctrl => *key,
-            _ => return handle(controller),
-        };
-        match key {
-            'v' => {
-                if let Some(text) = self.read() {
-                    controller.clipboard = text;
-                }
-                handle(controller)
+        if matches!(input, Input::Key { key: Key::Char('v'), mods } if mods.ctrl) {
+            if let Some(text) = self.read() {
+                controller.clipboard = text;
             }
-            'c' | 'x' => {
-                let before = std::mem::take(&mut controller.clipboard);
-                let result = handle(controller);
-                if controller.clipboard.is_empty() {
-                    controller.clipboard = before;
-                } else {
-                    let _ = self.0.send(Ask::Write(controller.clipboard.clone()));
-                }
-                result
-            }
-            _ => handle(controller),
+            return handle(controller);
         }
+        // A click in a menu copies too, so everything else may be a copy.
+        let before = std::mem::take(&mut controller.clipboard);
+        let result = handle(controller);
+        if controller.clipboard.is_empty() {
+            controller.clipboard = before;
+        } else {
+            let _ = self.0.send(Ask::Write(controller.clipboard.clone()));
+        }
+        result
     }
 }
 
@@ -181,7 +173,8 @@ mod tests {
     fn a_paste_gets_the_text_of_other_programs() {
         let (clipboard, _) = clipboard("from outside");
         let mut controller = controller();
-        clipboard.around(&ctrl('a'), &mut controller, |it| assert_eq!(it.clipboard, "mine"));
+        clipboard.around(&ctrl('a'), &mut controller, |_| {});
+        assert_eq!(controller.clipboard, "mine");
         let paste = |it: &mut Controller| assert_eq!(it.clipboard, "from outside");
         clipboard.around(&ctrl('v'), &mut controller, paste);
     }
@@ -195,7 +188,11 @@ mod tests {
         assert_eq!(clipboard.read().unwrap(), "from outside");
         clipboard.around(&ctrl('x'), &mut controller, |it| it.clipboard = "new".into());
         assert_eq!(clipboard.read().unwrap(), "new");
-        assert_eq!(*outside.lock().unwrap(), "new");
+        // An item of a menu, with the mouse.
+        let click = Input::MouseUp { x: 1, y: 1 };
+        clipboard.around(&click, &mut controller, |it| it.clipboard = "newer".into());
+        assert_eq!(clipboard.read().unwrap(), "newer");
+        assert_eq!(*outside.lock().unwrap(), "newer");
     }
 
     #[test]

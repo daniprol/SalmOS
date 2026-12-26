@@ -38,6 +38,12 @@ enum Event {
         ctrl: bool,
         #[serde(default)]
         shift: bool,
+        #[serde(default)]
+        alt: bool,
+    },
+    RightClick {
+        x: i32,
+        y: i32,
     },
     Up {
         x: i32,
@@ -54,8 +60,9 @@ enum Event {
     Text {
         text: String,
     },
+    /// Without a text when the browser doesn't give it to us. Then it is what was copied in SalmOS.
     Paste {
-        text: String,
+        text: Option<String>,
     },
     /// Start again with this example, or with the welcome note.
     Scene {
@@ -106,10 +113,13 @@ impl Page {
             self.copied = self.screen.controller.clipboard.clone();
         }
         let full = self.screen.controller.view.full_screen;
+        // Only the browser can read the clipboard of the computer. It answers with `Paste`.
+        let wants_paste = self.screen.controller.takes_paste();
         let Some(sheet) = self.screen.draw(now_ms) else {
-            if pointer != self.pointer {
+            if pointer != self.pointer || wants_paste {
                 self.pointer = pointer;
-                return self.write("news", json!({ "pointer": pointer }).to_string().as_bytes());
+                let news = json!({ "pointer": pointer, "paste": wants_paste });
+                return self.write("news", news.to_string().as_bytes());
             }
             return Ok(());
         };
@@ -119,6 +129,7 @@ impl Page {
             "h": sheet.pixels().len() / 4 / row.max(1),
             "pointer": pointer,
             "full_screen": full,
+            "paste": wants_paste,
             "scenes": scenes::titles(),
         });
         if has_copied {
@@ -141,6 +152,7 @@ impl Page {
                 return self.screen.restart(scene, now_ms);
             }
             Event::Paste { text } => {
+                let text = text.unwrap_or_else(|| self.screen.controller.clipboard.clone());
                 self.copied.clone_from(&text);
                 self.screen.paste(text, now_ms);
                 return Ok(());
@@ -150,9 +162,10 @@ impl Page {
                 return Ok(());
             }
             Event::Move { x, y } => Input::MouseMove { x, y },
-            Event::Down { x, y, ctrl, shift } => {
-                Input::MouseDown { x, y, mods: Mods { ctrl, shift, ..Mods::default() } }
+            Event::Down { x, y, ctrl, shift, alt } => {
+                Input::MouseDown { x, y, mods: Mods { ctrl, shift, alt, ..Mods::default() } }
             }
+            Event::RightClick { x, y } => Input::RightClick { x, y },
             Event::Up { x, y } => Input::MouseUp { x, y },
             Event::Leave => Input::MouseLeave,
             Event::Wheel { dy } => Input::Wheel { dy },
