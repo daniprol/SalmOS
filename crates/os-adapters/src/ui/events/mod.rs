@@ -115,6 +115,8 @@ pub enum Input {
     Mods(Mods),
     /// Typed characters, after the keyboard layout. A space is text too.
     Text(String),
+    /// The person did nothing, but the desktop looks different now. A page may have to know its size.
+    News,
 }
 
 /// One person at one screen.
@@ -187,10 +189,13 @@ impl Controller {
     ) -> Vec<Message> {
         let scene = Scene { desktop, layout, now_ms };
         self.remember_scroll(scene);
-        if !matches!(input, Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. }) {
+        if !matches!(
+            input,
+            Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. } | Input::News
+        ) {
             self.column_x = None;
         }
-        if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. }) {
+        if !matches!(input, Input::MouseMove { .. } | Input::MouseUp { .. } | Input::News) {
             self.hide_tip();
         }
         self.leave_what_is_gone(scene);
@@ -212,6 +217,7 @@ impl Controller {
             Input::Key { key, mods } => self.key(key, mods, scene),
             Input::Mods(mods) => self.hold_keys(mods),
             Input::Text(text) => self.text(&text, scene),
+            Input::News => Vec::new(),
         };
         messages.extend(self.tell_size(scene));
         messages.extend(self.tell_page_size(scene));

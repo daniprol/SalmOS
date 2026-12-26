@@ -75,6 +75,17 @@ impl Pipe {
         params: Value,
         timeout: Duration,
     ) -> Result<Value, CallError> {
+        self.call_until(method, params, timeout, |_| false)
+    }
+
+    /// The same, but gives up when an event comes after which there will be no result.
+    pub fn call_until(
+        &mut self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+        is_over: impl Fn(&Event) -> bool,
+    ) -> Result<Value, CallError> {
         let id = self.send(method, params)?;
         let deadline = Instant::now() + timeout;
         loop {
@@ -85,7 +96,11 @@ impl Pipe {
                     None => Ok(message["result"].take()),
                 };
             }
+            let known = self.events.len();
             self.keep_event(message)?;
+            if self.events.iter().skip(known).any(&is_over) {
+                return Err(CallError::Refused("too late".into()));
+            }
         }
     }
 

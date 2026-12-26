@@ -14,9 +14,8 @@ use crate::apps::widgets::{
 
 const WELCOME: &str = to_translate("Write an address above, or words to search for, and press Enter.
 
-SalmOS reads the page and shows it with its own widgets, in your theme. The agent reads the same \
-widgets, so you can ask it about the page. The last button of the toolbar shows the page as it really \
-looks. There you can use everything with the mouse and the keyboard, and also log in.");
+You can ask the agent about the page that is open. It reads the text of the page, but not what you type \
+there. The last button of the toolbar shows the page with the widgets of SalmOS, in your theme.");
 
 const NO_BROWSER: &str = to_translate(
     "SalmOS has no engine of its own for web pages. It uses the one of Chromium, \
@@ -52,16 +51,16 @@ impl Model {
             (None, _) => {
                 scroll("page", vec![text(tr("The web"), TextStyle::Heading), dim(tr(WELCOME))])
             }
-            (Some(_), _) if self.raw => page_picture("picture", self.look.picture.clone()),
+            (Some(_), _) if !self.as_widgets => page_picture("picture", self.look.picture.clone()),
             (Some(page), _) => scroll(&place(page, "page"), self.page_view(page)),
         });
         // Not below a picture, because the page would have to arrange itself again for the smaller space.
-        if self.loading && !self.raw {
+        if self.loading && self.as_widgets {
             children.push(dim(tr("Loading…")));
-        } else if self.raw && !self.look.said.is_empty() {
+        } else if !self.as_widgets && !self.look.said.is_empty() {
             children.push(dim(tr_with("The page says: {text}", &[("text", &self.look.said)])));
         }
-        if !self.raw && !self.drafts.is_empty() {
+        if self.as_widgets && !self.drafts.is_empty() {
             children.push(row(vec![
                 dim(tr("The website gets this when you press a button of the page.")),
                 button("apply", tr("Fill in"), !self.loading),
@@ -77,15 +76,15 @@ impl Model {
         let mut look = UiNode::icon_button(
             "view",
             IconName::Picture,
-            if self.raw {
-                tr("Show it with widgets")
-            } else {
+            if self.as_widgets {
                 tr("Show what it really looks like")
+            } else {
+                tr("Show it with widgets")
             },
             page.is_some(),
         );
         if let UiNode::Button { active, .. } = &mut look {
-            *active = self.raw;
+            *active = self.as_widgets;
         }
         let reload = if self.loading {
             UiNode::icon_button("reload", IconName::Clock, tr("Loading"), false)

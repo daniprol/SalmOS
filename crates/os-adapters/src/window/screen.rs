@@ -28,6 +28,8 @@ pub struct Screen<F> {
     step: F,
     /// The latest desktop from `step`.
     desktop: Desktop,
+    /// It is new since the last tick.
+    is_new: bool,
     controller: Controller,
     clipboard: Clipboard,
     modifiers: ModifiersState,
@@ -68,6 +70,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             themes,
             step,
             desktop: Desktop::default(),
+            is_new: false,
             controller: Controller::default(),
             clipboard,
             modifiers: ModifiersState::empty(),
@@ -114,6 +117,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         if desktop.is_none() && found.is_none() {
             return Ok(());
         }
+        self.is_new |= desktop.is_some();
         self.desktop = desktop.unwrap_or_else(|| std::mem::take(&mut self.desktop));
         if let Some(found) = found {
             self.controller.show_found(found, &self.desktop);
@@ -141,7 +145,8 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         if self.look_at_clock() || self.controller.is_waiting() {
             self.request_redraw();
         }
-        self.tell(UiEvent::Tick)
+        self.tell(UiEvent::Tick)?;
+        if std::mem::take(&mut self.is_new) { self.handle(Input::News) } else { Ok(()) }
     }
 
     /// Returns whether the clock in the taskbar has to change.

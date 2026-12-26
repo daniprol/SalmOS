@@ -26,7 +26,7 @@ fn touches(messages: &[Message]) -> Vec<Value> {
 #[test]
 fn a_page_hears_how_large_it_is_only_once() {
     let mut person = at_page();
-    let told = touches(&person.does(Input::MouseMove { x: 1, y: 1 }));
+    let told = touches(&person.does(Input::News));
     assert!(told[0]["size"]["w"].as_u64() > Some(300), "{told:?}");
     assert_eq!(person.does(Input::MouseMove { x: 2, y: 2 }), []);
 }

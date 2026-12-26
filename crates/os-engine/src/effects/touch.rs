@@ -15,7 +15,7 @@ use crate::apps::BROWSER_ID;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
 
-/// How many new pictures a page gets after a click when it never stops moving, like a video.
+/// How many new pictures a page gets after it opened or after a click when it never stops moving, like a video.
 const MOST_PICTURES: u32 = 40;
 
 /// For each window whose page was touched.
@@ -108,6 +108,15 @@ impl Runtime {
     /// stopped changing.
     pub(super) fn hand_is_free(&mut self, request: &Request, has_news: bool) {
         let Command::Browse { action, .. } = &request.command else { return };
+        // The first picture of a page. Much of it can still be missing.
+        if *action == (PageAction::Look { wait: false }) {
+            if self.app(&request.window_id).is_some() {
+                let hand = self.hands.entry(request.window_id.clone()).or_default();
+                (hand.pictures_left, hand.is_new) = (MOST_PICTURES, true);
+                self.move_hand(&request.window_id);
+            }
+            return;
+        }
         let Some(hand) = self.hands.get_mut(&request.window_id) else { return };
         match action {
             PageAction::Touch { .. } => hand.is_busy = false,

@@ -36,6 +36,7 @@ const COMMANDS: [(&str, &str); 4] =
 
 impl Tab {
     pub fn touch(&mut self, touch: &Touch) -> Result<(), OsError> {
+        self.typed_by_hand |= matches!(touch, Touch::Text(_) | Touch::Key(_));
         match touch {
             Touch::Press { x, y, clicks } => {
                 self.mouse("mouseMoved", (*x, *y), json!({}))?;

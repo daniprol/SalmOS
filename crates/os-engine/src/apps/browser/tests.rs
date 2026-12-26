@@ -133,10 +133,11 @@ fn desk_with(brain: MockBrain) -> Desk {
     desk
 }
 
-/// A desk with the shop on the screen.
+/// A desk with the shop on the screen, as widgets.
 fn desk() -> Desk {
     let mut desk = desk_with(MockBrain::default());
     desk.submit("address", "shop.example");
+    desk.act("view", Interaction::Click);
     desk.actions();
     desk
 }
@@ -201,7 +202,8 @@ fn ann() -> Actor {
 fn an_address_opens_a_page_made_of_widgets() {
     let mut desk = desk_with(MockBrain::default());
     desk.submit("address", "shop.example");
-    assert_eq!(desk.actions(), [PageAction::Open { url: "https://shop.example".into() }]);
+    assert_eq!(desk.actions()[0], PageAction::Open { url: "https://shop.example".into() });
+    desk.act("view", Interaction::Click);
     let window = desk.window();
     let UiNode::Window { title, .. } = &window else { panic!() };
     assert_eq!(title, "Shop");
@@ -388,7 +390,9 @@ fn a_computer_without_a_browser_gets_the_command_for_one() {
 fn the_picture_of_a_page_is_not_in_the_history() {
     let mut desk = desk();
     desk.act("view", Interaction::Click);
-    assert_eq!(desk.actions(), [PageAction::Look { wait: false }]);
+    // Then it follows the page until that has all its pictures.
+    let looks = [PageAction::Look { wait: false }, PageAction::Look { wait: true }];
+    assert_eq!(desk.actions(), looks);
     let is_shown = |desk: &mut Desk| {
         matches!(desk.window().find("picture"), Some(UiNode::BitmapBox { w: 2, .. }))
     };
@@ -398,7 +402,8 @@ fn the_picture_of_a_page_is_not_in_the_history() {
     assert!(desk.os.events().all(|event| event.message.msg_type != "page_picture"));
 
     desk.act("reload", Interaction::Click);
-    let expected = [PageAction::Reload, PageAction::Look { wait: false }];
+    let mut expected = vec![PageAction::Reload];
+    expected.extend(looks);
     assert_eq!(desk.actions(), expected, "a new page, a new picture");
     desk.act("view", Interaction::Click);
     assert!(!is_shown(&mut desk));
@@ -438,6 +443,31 @@ fn the_page_gets_the_hands_of_the_person_and_nothing_remembers_them() {
     desk.os.patch_app(Actor::Agent("agent".into()), BROWSER_ID, patch).unwrap();
     let _ = desk.touch(Actor::Human, &password);
     assert_eq!(desk.actions(), [], "the picture could be a lie");
+}
+
+#[test]
+fn a_page_shows_as_it_really_looks_and_the_history_gets_none_of_it() {
+    let mut desk = desk_with(MockBrain::default());
+    desk.submit("address", "shop.example");
+    assert!(desk.window().find("picture").is_some());
+    let events: Vec<_> = desk.os.events().map(|event| format!("{event:?}")).collect();
+    assert!(events.iter().all(|event| !event.contains("Buy now")));
+    let saved = format!("{:?}", desk.os.store().value("session").unwrap());
+    assert!(saved.contains("https://shop.example/") && !saved.contains("Buy now"), "{saved}");
+}
+
+#[test]
+fn agents_get_widgets() {
+    let mut desk = desk_with(MockBrain::default());
+    desk.submit("address", "shop.example");
+    let patch = "function view(m, default) return default end";
+    desk.os.patch_app(Actor::Agent("agent".into()), BROWSER_ID, patch).unwrap();
+    assert!(desk.window().find("link:2").is_some());
+
+    let mut desk = desk_with(MockBrain::default());
+    desk.send(Actor::Agent("agent".into()), "go", json!({ "value": "shop.example" }));
+    desk.answer("os.permit");
+    assert!(desk.window().find("link:2").is_some());
 }
 
 #[test]

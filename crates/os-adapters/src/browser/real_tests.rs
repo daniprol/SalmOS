@@ -35,6 +35,8 @@ const PLAY: &str = r#"<!doctype html><title>Play</title>
 <p style="top: 0" id="log">start</p>
 <input style="top: 60px" type="password">
 <select style="top: 100px"><option>Small</option><option>Large</option></select>
+<input style="top: 130px; width: 90px" aria-label="Me">
+<div style="top: 160px; width: 90px; height: 20px" contenteditable></div>
 <button style="top: 200px" onclick="window.open('/thanks')">New window</button>
 <script>
 const log = document.querySelector('#log');
@@ -214,6 +216,21 @@ fn real_pages_can_be_used_by_hand() {
     assert_eq!(title(), "sécre Large 0 500");
     touch(vec![Touch::Wheel { x: 100, y: 100, dy: 120 }]);
     assert_eq!(title(), "sécre Large 120 500");
+
+    // What the person types there is for the page alone.
+    let typed = |x, y, words: &str| {
+        click(x, y);
+        touch(vec![Touch::Text(words.into())]);
+    };
+    touch(vec![Touch::Wheel { x: 100, y: 100, dy: -120 }]);
+    typed(20, 140, "Bea");
+    typed(20, 170, "Dear Bea");
+    let page_now = page(act(PageAction::Turn { section: 0 }));
+    let all = format!("{:?}", page_now.parts);
+    assert!(all.contains("Me") && !all.contains("Bea"), "{all}");
+    // Out of the field, because its caret blinks.
+    click(400, 20);
+    touch(vec![Touch::Wheel { x: 100, y: 100, dy: 120 }]);
 
     // Nothing changes anymore, and nobody waits for ever.
     while act(PageAction::Look { wait: true }).unwrap() != Browsed::Nothing {}

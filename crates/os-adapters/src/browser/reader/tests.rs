@@ -4,7 +4,7 @@ use os_core::PagePart;
 use os_core::page::{PageLink, PageOption, Words};
 use serde_json::{Value, json};
 
-use super::{SECTION_PARTS, clean, picture, sections, tool};
+use super::{SECTION_PARTS, clean, empty_fields, picture, sections, tool};
 
 /// A node of the accessibility tree, with its children inside.
 fn node(id: u64, role: &str, name: &str, children: Vec<Value>) -> Value {
@@ -247,6 +247,31 @@ fn a_table_with_long_cells_or_controls_becomes_paragraphs() {
         table(node(8, "button", "Buy", vec![])).last(),
         Some(PagePart::Button { .. })
     ));
+}
+
+#[test]
+fn what_somebody_typed_can_be_left_out() {
+    let field = |id, role: &str, properties: Value| {
+        json!({
+            "nodeId": id, "parentId": "1", "childIds": ["9"], "backendDOMNodeId": 5,
+            "role": { "value": role }, "name": { "value": "Name" }, "value": { "value": "typed" },
+            "properties": properties,
+        })
+    };
+    let editable = json!([{ "name": "editable", "value": { "value": "plaintext" } }]);
+    let mut tree = json!({ "nodes": [
+        { "nodeId": "1", "childIds": ["2", "3", "4"], "role": { "value": "RootWebArea" } },
+        field("2", "textbox", editable.clone()),
+        field("3", "generic", editable),
+        field("4", "spinbutton", json!([])),
+        { "nodeId": "9", "parentId": "3", "role": { "value": "StaticText" },
+          "name": { "value": "typed" } },
+    ] });
+    assert!(format!("{:?}", sections(tree.clone(), json!(null))).contains("typed"));
+    empty_fields(&mut tree);
+    let parts = sections(tree, json!(null)).remove(0);
+    assert_eq!(parts.len(), 2, "both fields are there");
+    assert!(!format!("{parts:?}").contains("typed"));
 }
 
 #[test]
