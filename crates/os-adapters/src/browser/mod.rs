@@ -12,12 +12,14 @@
 //! - [`reader`]: turns the accessibility tree into the parts of a page.
 //! - [`forms`]: fills in fields and clicks.
 //! - [`touch`]: the mouse and the keys on the picture of a page.
+//! - [`draw`]: a picture of a page that is already here, such as a letter.
 //!
 //! Every window has a Chromium of its own, with an empty profile that is deleted at the end. So
 //! windows share no logins, and a page that crashes takes nothing else with it.
 
 #[cfg(windows)]
 mod bridge;
+mod draw;
 mod forms;
 mod install;
 mod launch;
@@ -42,6 +44,7 @@ use os_core::{Browsed, Browser, OsError, PageAction, tr};
 
 #[cfg(windows)]
 pub use bridge::{BRIDGE, run as run_bridge};
+pub(crate) use draw::draw;
 use tab::Tab;
 
 /// The tab of one window. It is empty until the first page and after a crash.
@@ -68,7 +71,7 @@ pub fn connect(program: Option<PathBuf>) -> Browser {
         let mut tab = match place.take() {
             Some(tab) => tab,
             None if matches!(action, PageAction::Open { .. }) => {
-                match first_that_starts(&launch::find(program.as_deref())) {
+                match first_that_starts(&launch::find(program.as_deref()), &[]) {
                     Ok(mut tab) => {
                         tab.waiting = slot.waiting.clone();
                         tab
@@ -92,10 +95,10 @@ pub fn connect(program: Option<PathBuf>) -> Browser {
 
 /// A program can be there and not work, for example when it only says how to install the real one.
 /// When none works, this returns what is wrong with the best one, if there is one.
-fn first_that_starts(programs: &[PathBuf]) -> Result<Tab, Option<OsError>> {
+fn first_that_starts(programs: &[PathBuf], flags: &[&str]) -> Result<Tab, Option<OsError>> {
     let mut problem = None;
     for program in programs {
-        match launch::start(program).and_then(Tab::new) {
+        match launch::start(program, flags).and_then(Tab::new) {
             Ok(tab) => return Ok(tab),
             Err(error) => problem = problem.or(Some(error)),
         }

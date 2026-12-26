@@ -1,0 +1,47 @@
+Delivered-To: ben@garden.example
+Received: from mail-a.gmail.example (mail-a.gmail.example. [192.0.2.10])
+        by mx.garden.example with ESMTPS id abc123; Thu, 24 Dec 2026 10:20:31 +0100
+Authentication-Results: mx.garden.example;
+       dkim=pass header.i=@gmail.example header.s=20230601;
+       spf=pass (garden.example: domain of ana.diaz@gmail.example designates 192.0.2.10) smtp.mailfrom=ana.diaz@gmail.example;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.example
+MIME-Version: 1.0
+References: <first@garden.example> <second@gmail.example>
+In-Reply-To: <third@garden.example>
+From: =?UTF-8?B?QW5hIETDrWF6?= <ana.diaz@gmail.example>
+Date: Thu, 24 Dec 2026 10:20:30 +0100
+Message-ID: <CAF123+abc=xyz@mail.gmail.example>
+Subject: Re: Plantas para el =?UTF-8?Q?balc=C3=B3n?=
+To: Ben Soto <ben@garden.example>
+Cc: "Vidal, Iria" <iria@garden.example>
+Content-Type: multipart/alternative; boundary="000000000000a1b2c3"
+
+--000000000000a1b2c3
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+=C2=A1Perfecto! Nos vemos el s=C3=A1bado.
+
+El jue, 24 dic 2026 a las 9:05, Ben Soto (<ben@garden.example>) escribi=C3=B3:
+
+> =C2=BFTe va bien el s=C3=A1bado?
+
+--000000000000a1b2c3
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div dir=3D"ltr"><div>=C2=A1Perfecto! Nos vemos el <b>s=C3=A1bado</b>.</div=
+><div>Llevo la tierra.</div><div><br></div><div>El plano: <a href=3D"https:=
+//maps.example/vivero?x=3D1&amp;y=3D2">vivero</a></div><div><br></div><div>=
+Un abrazo,</div><div>Ana</div></div><br><div class=3D"gmail_quote gmail_quo=
+te_container"><div dir=3D"ltr" class=3D"gmail_attr">El jue, 24 dic 2026 a l=
+as 9:05, Ben Soto (&lt;<a href=3D"mailto:ben@garden.example">ben@garden.exa=
+mple</a>&gt;) escribi=C3=B3:<br></div><blockquote class=3D"gmail_quote" sty=
+le=3D"margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);paddi=
+ng-left:1ex"><div dir=3D"ltr">=C2=BFTe va bien el s=C3=A1bado?</div><br><di=
+v class=3D"gmail_quote"><div dir=3D"ltr" class=3D"gmail_attr">El mi=C3=A9, =
+23 dic 2026 a las 20:00, Ana D=C3=ADaz (&lt;ana.diaz@gmail.example&gt;) esc=
+ribi=C3=B3:<br></div><blockquote class=3D"gmail_quote"><div>Hola Ben, =C2=
+=BFvamos al vivero?</div></blockquote></div></blockquote></div>
+
+--000000000000a1b2c3--

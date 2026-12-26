@@ -135,7 +135,8 @@ fn command(program: &Path) -> std::io::Result<Command> {
     Ok(command)
 }
 
-pub fn start(program: &Path) -> Result<(Process, Pipe), OsError> {
+/// `more` are flags for this one alone.
+pub fn start(program: &Path, more: &[&str]) -> Result<(Process, Pipe), OsError> {
     let failed = |error| {
         let values: [(&str, &dyn Display); 2] =
             [("program", &program.display()), ("reason", &error)];
@@ -146,6 +147,7 @@ pub fn start(program: &Path) -> Result<(Process, Pipe), OsError> {
     let mut child = command(program)
         .map_err(failed)?
         .args(FLAGS)
+        .args(more)
         .arg(format!("--user-data-dir={}", profile.path().join("profile").display()))
         .arg("about:blank")
         .env_clear()

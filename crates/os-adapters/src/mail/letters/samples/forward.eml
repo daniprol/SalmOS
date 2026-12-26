@@ -1,0 +1,34 @@
+From: Ben Soto <ben@garden.example>
+To: Ana <ana.diaz@gmail.example>
+Subject: Fwd: Riego
+Date: Fri, 25 Dec 2026 09:00:00 +0000
+Message-ID: <fwd.1@garden.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="f"
+
+--f
+Content-Type: text/html; charset=utf-8
+
+<div dir="ltr">Mira esto.<br><br><div class="gmail_quote"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>From: <strong class="gmail_sendername" dir="auto">Iria Vidal</strong> <span dir="auto">&lt;iria@garden.example&gt;</span><br>Date: Thu, Dec 24, 2026 at 8:00 AM<br>Subject: Riego<br>To: Ben Soto &lt;ben@garden.example&gt;<br></div><br><br><div>El riego no funciona.</div><blockquote class="gmail_quote"><div>¿Funciona el riego?</div></blockquote></div></div>
+--f
+Content-Type: message/rfc822
+
+From: Iria Vidal <iria@garden.example>
+To: Ben Soto <ben@garden.example>
+Subject: Riego / manguera
+Date: Thu, 24 Dec 2026 08:00:00 +0000
+Message-ID: <riego@garden.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="g"
+
+--g
+Content-Type: text/plain
+
+El riego no funciona.
+--g
+Content-Type: text/plain; name="notas.txt"
+Content-Disposition: attachment; filename="notas.txt"
+
+Notas
+--g--
+--f--

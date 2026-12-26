@@ -40,6 +40,10 @@ softbuffer = { workspace = true, optional = true }
 arboard = { workspace = true, optional = true }
 hayro.workspace = true
 sysinfo.workspace = true
+mail-parser.workspace = true
+html5ever.workspace = true
+cssparser.workspace = true
+jiff.workspace = true
 
 [target.'cfg(all(unix, not(target_family = "wasm")))'.dependencies]
 rustix.workspace = true
