@@ -37,7 +37,9 @@ pub use prices::PRICES_CHECKED;
 pub use provider::Provider;
 use provider::{Answer, Tokens};
 use stream::Listener;
-use transport::{Transport, is_this_computer};
+use transport::Transport;
+
+use crate::http::is_this_computer;
 
 /// How often one answer may be asked again because its tool calls can't be read.
 const MAX_CORRECTIONS: usize = 2;
@@ -297,4 +299,4 @@ fn correction(call: &Result<ToolCall, String>) -> ToolResult {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

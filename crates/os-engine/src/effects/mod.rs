@@ -32,10 +32,12 @@ use crate::harness::{AgentPrompt, brief, cut_middle};
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, Step, in_the_past};
 use crate::jobs::JobResult;
+use crate::origin::add_all;
 use crate::permissions::{Attempt, Verdict, check, is_from_person};
 use crate::question::refusal;
 use crate::runtime::{MAX_TIMERS, Origin, Runtime};
 use crate::search::files as search_files;
+use crate::services::ANSWERED;
 
 pub(crate) use copies::paths as changed_paths;
 pub use programs::Latest;
@@ -47,7 +49,8 @@ pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long or come often.
-pub(crate) const UNLOGGED: [&str; 4] = [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ];
+pub(crate) const UNLOGGED: [&str; 5] =
+    [SHELL_OUTPUT, CHANGES_READ, HISTORY_CHANGED, BUILD_READ, ANSWERED];
 const CHANGES_READ: &str = "changes_read";
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;
@@ -142,6 +145,7 @@ impl Runtime {
             has_foreign: !foreign.is_empty(),
             is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
             reach,
+            access: self.access(&request),
         };
         let verdict = check(&attempt);
         let is_reason = check(&Attempt { has_foreign: false, ..attempt }) == Verdict::Allow;
@@ -170,6 +174,7 @@ impl Runtime {
                 .check(&request.command)
                 .and_then(|()| self.check_schedule(&request.command))
                 .and_then(|()| self.check_shortcuts(&request.command))
+                .and_then(|()| self.check_service(&request.command))
             {
                 Ok(()) => self.ask_person(request, foreign, is_reason),
                 Err(error) => self.finish(request, Err(error)),
@@ -205,6 +210,10 @@ impl Runtime {
                 let (path, page) = (path.clone(), *page);
                 return self.open_picture(request, path, page);
             }
+            Command::UseService { .. } => match self.service_work(&request.command) {
+                Ok(work) => return self.run_in_background(request, work),
+                Err(error) => Err(error),
+            },
             Command::ReadChanges { from, to, run } => {
                 let changes = self.history.part(*from..*to).iter();
                 let family = run.as_ref().map(|run| self.harness.family(run));
@@ -296,6 +305,9 @@ impl Runtime {
                 let by_person = !from_timer && request.is_for_person() == Some(true);
                 let input = input.map(|input| cut_middle(&input, MAX_INPUT));
                 let mut foreign = self.foreign_for_agent(request);
+                // The agent may read more than whoever asks it here, so it has to know that these are
+                // not the person's words.
+                add_all(&mut foreign, self.asker(request).into_iter().collect());
                 foreign.extend(input.as_deref().map(Source::input));
                 let prompt = AgentPrompt {
                     window_id,
@@ -395,6 +407,7 @@ impl Runtime {
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
                 }
+                self.mark_answer(&request, &result);
                 let touched = self.program_ended(&request);
                 // Before some of it is left out of the history: the files are there all the same.
                 if let Ok(Outcome { change: Some(change), .. }) = &result {
@@ -427,6 +440,9 @@ impl Runtime {
             JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);
+            }
+            JobResult::SignedIn { service, number, result } => {
+                self.signed_in(&service, number, result);
             }
             JobResult::Files(files) => self.take_files(files),
             JobResult::Lines { number, lines } => self.take_lines(number, lines),

@@ -10,6 +10,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
 | `fs_ops` | `op`, `path`, `content?`, `old?` | `op` is `list`, `read`, `write`, `edit` or `delete`, in the workspace. `edit` puts `content` in the place of `old`, which must be in the file exactly once |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
+| `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
 | `start_build` | `name`, `goal`, `app?`, `samples?` | Hands a whole app to another agent, which makes it [in the background](../apps/builds.md) |
 | `check_app` | | Only for the agent of a build: tests its app |
 | `plan` | `steps`: a list of `text` and `done` | Shows you how the agent does a long job and how far it is. Each call replaces the plan |
@@ -29,7 +30,7 @@ As JSON, a call is one object with the name in `tool`:
 ## How a request runs
 
 1. The model gets the request, the state of the window, its widgets, the messages it understands, and
-   the earlier requests of the same conversation.
+   the earlier requests of the same conversation. When you connected a service, also its tools that are on.
 2. It answers with one or more calls. They run in order.
 3. The results go back to the model, with the state of the window as it is now.
 4. This repeats until the model uses `reply`, or answers without a call. After 30 rounds SalmOS stops it.

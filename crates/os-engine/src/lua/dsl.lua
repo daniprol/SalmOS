@@ -196,6 +196,11 @@ define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_typ
   { window_id = text, payload = fields })
 define_command("schedule", "schedule", { "delay_ms", "msg_type", "payload" },
   { delay_ms = size, msg_type = text }, { payload = fields })
+-- A tool of an outside service, such as `cmd.use_service("github.list_issues", { owner = "a", repo = "b" })`.
+-- Its name must be in `app.services`. The answer comes as the message `service_answered` with `tool`,
+-- `arguments` and `answer`, and a problem as `effect_failed` with `cmd` and `error`
+define_command("use_service", "use_service", { "tool", "arguments" }, { tool = text },
+  { arguments = fields })
 define_command("error", "report_error", { "error" }, { error = text }, {})
 
 ---------------------------------------------------------------------------------------------------

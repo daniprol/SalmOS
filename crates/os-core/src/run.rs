@@ -134,6 +134,8 @@ pub enum StepKind {
     File,
     /// It runs a shell command.
     Command,
+    /// It changes or sends something with an outside service. Nobody can take that back.
+    Send,
     /// Its helpers work.
     Agents,
     /// It makes its plan, or goes on in it.

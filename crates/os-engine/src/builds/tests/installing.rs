@@ -77,12 +77,15 @@ fn only_a_ready_version_that_the_person_saw_is_installed() {
         assert!(error.contains(expected), "{error}");
     }
     // What it may do is what the person read before they pressed the button.
-    let mut report = passed();
-    report.about.as_mut().unwrap().capabilities = ALL[..2].to_vec();
-    desk.check(&id, report);
-    desk.os.set_build_state(&id, BuildState::Ready).unwrap();
-    let error = desk.install(&id).unwrap_err().to_string();
-    assert!(error.contains("other things than when it was checked"), "{error}");
+    let (mut fewer, mut without) = (passed(), passed());
+    fewer.about.as_mut().unwrap().capabilities = ALL[..2].to_vec();
+    without.about.as_mut().unwrap().services.clear();
+    for report in [fewer, without] {
+        desk.check(&id, report);
+        desk.os.set_build_state(&id, BuildState::Ready).unwrap();
+        let error = desk.install(&id).unwrap_err().to_string();
+        assert!(error.contains("other things than when it was checked"), "{error}");
+    }
     assert_eq!(drawer(&desk), []);
 }
 

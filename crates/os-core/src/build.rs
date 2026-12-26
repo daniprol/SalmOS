@@ -30,6 +30,9 @@ pub struct Build {
     pub checks: Option<Checks>,
     /// What the app wants to be allowed to do. Known after a check.
     pub capabilities: Vec<Capability>,
+    /// The tools of outside services that it wants to use.
+    #[serde(default)]
+    pub services: Vec<String>,
     /// What the agent says about the finished app.
     pub summary: String,
     /// The app in the drawer that this is a new version of.

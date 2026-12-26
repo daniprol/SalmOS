@@ -20,6 +20,8 @@ pub(crate) enum Obstacle {
     Closed,
     /// There is no copy of what a command changed.
     NoCopy,
+    /// It was changed or sent at an outside service.
+    Sent,
     /// It didn't work, for example because another program changed the file.
     Failed(String),
 }

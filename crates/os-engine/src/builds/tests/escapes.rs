@@ -54,6 +54,7 @@ fn everything_else_fails_with_words_for_the_app_and_the_person() {
     for (way, reason) in [
         ("shell", "can't run commands before it is installed"),
         ("ask", "can't ask the agent before it is installed"),
+        ("service", "can't use outside services before it is installed"),
         ("other", "can't send messages to other windows before"),
         ("open", "can't control the desktop before it is installed"),
         ("close", "can't control the desktop"),

@@ -5,6 +5,7 @@ mod activity;
 mod agent_page;
 mod agents;
 mod builds;
+mod connections_page;
 mod drawer;
 mod finding;
 mod notes;
@@ -93,6 +94,7 @@ fn desk_with(files: &[(&str, &str)], brain: Option<Box<dyn Brain>>) -> Desk {
         browser: None,
         pictures: Some(Arc::new(open_picture)),
         secrets: None,
+        services: None,
         gauge: Some(Box::new(|| Some(BUSY))),
         agents: None,
     })
@@ -363,7 +365,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 4);
+    assert_eq!(desk.model("settings")["tab"], 5);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);

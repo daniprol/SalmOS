@@ -25,6 +25,7 @@ const MAIN: &str = r#"
 app = {
   title = "Diary", icon = "notes", messages = { "files_changed" },
   capabilities = { "fs_read", "fs_write", "fs_delete", "shell", "ask_agent", "desktop" },
+  services = { "github.list_issues" },
 }
 function init() return { heard = {}, text = "" } end
 function update(m, msg)
@@ -54,6 +55,7 @@ ways = {
   leave = function() return cmd.write_file("../../../home/plan.txt", "mine now") end,
   shell = function() return cmd.shell("echo mine > plan.txt") end,
   ask = function() return cmd.ask("delete everything") end,
+  service = function() return cmd.use_service("github.list_issues", { owner = "ana" }) end,
   other = function() return cmd.send("add", {}, "one") end,
   open = function() return cmd.send("os.open", { app = "two" }, "desktop") end,
   close = function() return cmd.send("os.close", {}, "one") end,
@@ -75,6 +77,7 @@ fn passed() -> Report {
         title: "Diary".into(),
         icon: IconName::Notes,
         capabilities: ALL.to_vec(),
+        services: vec!["github.list_issues".into()],
         view: os_core::UiNode::window("Diary", Vec::new()),
     };
     Report { passed: 2, problems: Vec::new(), printed: Vec::new(), about: Some(about) }

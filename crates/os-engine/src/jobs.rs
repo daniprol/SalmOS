@@ -38,6 +38,8 @@ pub enum JobResult {
     Checked { agent: u64, result: Result<(), OsError> },
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
+    /// A sign-in at an outside service, or a try of its key, is over. `number` says which one.
+    SignedIn { service: String, number: u64, result: Result<(), OsError> },
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// The texts that the search with this number found.

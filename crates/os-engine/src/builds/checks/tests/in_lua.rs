@@ -9,6 +9,9 @@ fn failure(test: &str) -> String {
         function update(m, msg)
           if msg.type == 'shell' then return m, { cmd.shell('date') } end
           if msg.type == 'ask' then return m, { cmd.ask('Where?') } end
+          if msg.type == 'issues' then return m, { cmd.use_service('github.list_issues') } end
+          if msg.type == 'merge' then return m, { cmd.use_service('github.merge_pull_request') } end
+          if msg.type == 'made_up' then return m, { cmd.use_service('github.make_up') } end
           if msg.type == 'fail' then return m, { cmd.error('no luck') } end
           if msg.type == 'tick' then m.ticks = (m.ticks or 0) + 1 end
           if msg.type == 'timer' or msg.type == 'tick' then
@@ -22,8 +25,8 @@ fn failure(test: &str) -> String {
             List { id = 'list', items = m.list }, Button('remove:2', 'Remove'), Input('text', 'old'),
           })
         end";
-    let head = "capabilities = { 'shell', 'ask_agent' },
-        messages = { 'shell', 'ask', 'fail', 'timer', 'agent_done' }";
+    let head = "capabilities = { 'shell', 'ask_agent' }, services = { 'github.list_issues' },
+        messages = { 'shell', 'ask', 'issues', 'merge', 'made_up', 'fail', 'timer', 'agent_done' }";
     let head = head.replace('\n', " ");
     let files = small(&head, code, &format!("test('it', function(app)\n{test}\nend)"));
     checked(&files).problems.join("\n")
@@ -87,6 +90,26 @@ fn answers_are_prepared() {
     let problem = failure("app:send('shell')");
     assert_starts(&problem, "test \"it\": the app shows an error: run_shell: ");
     assert!(problem.contains("`date`") && problem.contains("app:answer_shell"), "{problem}");
+}
+
+#[test]
+fn services_answer_only_what_a_test_prepares() {
+    assert_eq!(
+        failure(
+            "app:answer_service('github.list_issues', { issues = { 'a' } }) app:send('issues')
+             equals(app.model.last.answer.issues, { 'a' })
+             equals(app.model.last.type, 'service_answered')"
+        ),
+        ""
+    );
+    for (message, expected) in [
+        ("issues", "app:answer_service"),
+        ("merge", "needs `github.merge_pull_request` in `app.services`"),
+        ("made_up", "there is no tool `github.make_up`"),
+    ] {
+        let problem = failure(&format!("app:send('{message}')"));
+        assert!(problem.contains(expected), "{problem}");
+    }
 }
 
 #[test]

@@ -23,6 +23,7 @@ rcgen.workspace = true
 aws-lc-rs.workspace = true
 futures-util.workspace = true
 ureq.workspace = true
+url.workspace = true
 ignore.workspace = true
 notify.workspace = true
 keyring.workspace = true

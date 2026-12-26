@@ -2830,6 +2830,7 @@ dependencies = [
  "tokio-tungstenite",
  "tokio-util",
  "ureq",
+ "url",
  "vello_cpu 0.5.0",
  "winit",
 ]

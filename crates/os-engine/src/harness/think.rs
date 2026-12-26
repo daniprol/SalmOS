@@ -74,6 +74,11 @@ impl Runtime {
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,
+            // Nothing of the person's is in reach of a build.
+            services: match build_of(&window_id) {
+                Some(_) => Vec::new(),
+                None => self.tools_in_words(),
+            },
             earlier: self.earlier_runs(id),
             history,
         };

@@ -114,6 +114,7 @@ Each test has a new window with the practice data.
 | `app.model`, `app.error` | A copy of the model, and the error that the window shows |
 | `app:file(path)` | The text of a file, or `nil` |
 | `app:answer_shell(command, text)`, `app:answer_agent(text)` | What a command prints and what the agent says. Neither really runs in a test |
+| `app:answer_service(tool, answer)` | What a tool of a [connected service](commands.md#services) answers. Nothing goes to the service in a test, and not while you try the app |
 | `assert(condition, text)`, `equals(actual, expected)`, `print(...)` | |
 
 Before the tests, SalmOS uses every widget of the first screens once by itself, of a list or table only the first

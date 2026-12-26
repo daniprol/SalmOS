@@ -4,8 +4,8 @@ use os_core::{Build, ButtonKind, DiffLine, IconName, TextStyle, UiNode};
 
 use super::code::{Code, CodeText};
 use super::view::{count, title};
-use crate::apps::app_words::shown_code;
 use crate::apps::widgets::{dim, icon_list, scroll, split, text};
+use crate::question::visible;
 
 pub fn code_tools(build: &Build, code: &Code) -> Vec<UiNode> {
     let mut children = vec![
@@ -36,11 +36,11 @@ pub fn code_page(build: &Build, code: &Code) -> UiNode {
 }
 
 fn code_text(code: &str) -> UiNode {
-    text(shown_code(code), TextStyle::Mono)
+    text(visible(code), TextStyle::Mono)
 }
 
 fn all_lines(text: &CodeText) -> Vec<DiffLine> {
-    let shown = |line: &DiffLine| DiffLine { text: shown_code(&line.text), ..line.clone() };
+    let shown = |line: &DiffLine| DiffLine { text: visible(&line.text), ..line.clone() };
     text.lines.iter().map(shown).collect()
 }
 

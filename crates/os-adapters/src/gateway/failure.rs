@@ -1,13 +1,12 @@
 //! Why there is no answer, in words for the person, and whether it makes sense to ask again.
 
-use std::io::ErrorKind;
 use std::time::Duration;
 
 use os_core::OsError;
 use serde_json::Value;
-use ureq::http::Uri;
 
 use super::stream::Broken;
+use crate::http::{self, is_unheard};
 
 /// A proxy may answer with a whole web page.
 const MAX_ERROR_CHARS: usize = 400;
@@ -68,26 +67,13 @@ pub(super) fn presentable(failure: Failure, key: Option<&str>) -> Failure {
 
 /// After a timeout, trying again would only double the wait.
 pub(super) fn no_answer(url: &str, error: &ureq::Error) -> Failure {
-    let uri = url.parse::<Uri>().unwrap_or_default();
-    let server = uri.authority().map_or(url, |server| server.as_str());
-    let text = match error {
-        ureq::Error::HostNotFound => format!("{server} was not found. Is this computer online?"),
-        error if is_refused(error) => format!("nothing answers at {server}. Is it running?"),
-        error => format!("no answer from {url}: {error}"),
-    };
     Failure {
-        text,
-        maybe_billed: !matches!(error, ureq::Error::HostNotFound | ureq::Error::ConnectionFailed)
-            && !is_refused(error),
+        text: http::no_answer(url, error),
+        maybe_billed: !matches!(error, ureq::Error::ConnectionFailed) && !is_unheard(error),
         can_retry: matches!(error, ureq::Error::Io(_)),
         refuses_stream: false,
         retry_after: None,
     }
-}
-
-/// Nobody listens at that address, so nobody got the question.
-fn is_refused(error: &ureq::Error) -> bool {
-    matches!(error, ureq::Error::Io(error) if error.kind() == ErrorKind::ConnectionRefused)
 }
 
 /// All providers put the explanation in `error.message`.
@@ -98,6 +84,8 @@ pub(super) fn error_message(body: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::io::ErrorKind;
+
     use super::*;
 
     #[test]

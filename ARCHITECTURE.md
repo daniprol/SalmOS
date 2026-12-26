@@ -115,6 +115,10 @@ person, agent, remote viewer, timer
 - **No LLM call in the loop.** The brain runs on a background thread. Only the gateway
   (`os-adapters/src/gateway.rs`) speaks to providers and reads keys. The person chooses it in Settings,
   and `harness/connection.rs` puts it in the place of the old brain without a restart.
+- **SalmOS decides what a service may do.** The tools of GitHub and Google are a fixed list in
+  `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
+  Their rules are in `permissions/services.rs`. `os-adapters/src/services/` makes the calls and is the only
+  place with their keys. An answer is never the person's words, so whoever gets one has a mark (`origin.rs`).
 - **Files stay short**, about 150 to 300 lines, with one subject each.
 
 ## Where to start reading

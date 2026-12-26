@@ -1,5 +1,6 @@
 //! How much the agent may do without a question, and what it has read that is not from the person.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
@@ -43,7 +44,7 @@ impl Mode {
 
 /// What the person must read before YOLO begins. Every place that offers it shows these sentences.
 /// `is_confined` tells whether this computer keeps the commands in the workspace.
-pub fn yolo_warning(is_confined: bool) -> [&'static str; 4] {
+pub fn yolo_warning(is_confined: bool) -> [&'static str; 5] {
     let commands = if is_confined {
         "Commands are confined to your SalmOS folder. They can read, change and delete everything in \
          it, and use the network."
@@ -57,6 +58,8 @@ pub fn yolo_warning(is_confined: bool) -> [&'static str; 4] {
          files anywhere else, and nothing that was sent or uploaded.",
         "It still asks after it has read something that is not from you, such as a web page, and \
          about private files that it recognises. That helps against mistakes, but it is no wall.",
+        "It also asks before it changes or sends something with a service that you connected, such as \
+         GitHub.",
         "It is only for this conversation and the agents that it starts. It ends when you clear the \
          conversation, close its window or restart SalmOS.",
     ]
@@ -87,6 +90,9 @@ pub enum Source {
     },
     /// Somebody at another computer.
     Guest { name: String },
+    /// Answers of an outside service, such as `GitHub`. Others wrote most of what is in them, so trust
+    /// covers only these texts, by their numbers.
+    Service { name: String, texts: BTreeSet<u64> },
     /// The agent's own suggestion that the person accepted. They saw only its label.
     Suggestion {
         #[serde(default)]
@@ -103,6 +109,10 @@ impl Source {
         Source::Clipboard { text: number_of(text) }
     }
 
+    pub fn service(name: &str, text: &str) -> Source {
+        Source::Service { name: name.into(), texts: [number_of(text)].into() }
+    }
+
     pub fn suggestion(text: &str) -> Source {
         Source::Suggestion { text: number_of(text) }
     }
@@ -116,7 +126,31 @@ impl Source {
                 // Some disks don't know upper and lower case apart.
                 Path::new(&other.to_lowercase()).starts_with(path.to_lowercase())
             }
+            (
+                Source::Service { name, texts },
+                Source::Service { name: other, texts: other_texts },
+            ) => name == other && texts.is_superset(other_texts),
             _ => self == other,
+        }
+    }
+
+    /// Takes in more texts of the same service, so that many answers are still one source. Returns
+    /// false when they are not of the same one.
+    pub fn join(&mut self, other: &Source) -> bool {
+        const MAX_TEXTS: usize = 100;
+        match (self, other) {
+            (
+                Source::Service { name, texts },
+                Source::Service { name: other, texts: other_texts },
+            ) if name == other => {
+                texts.extend(other_texts);
+                if texts.len() > MAX_TEXTS {
+                    // One number for all of them. Nobody trusted that one yet.
+                    *texts = [number_of(&format!("{texts:?}"))].into();
+                }
+                true
+            }
+            _ => false,
         }
     }
 }
@@ -138,6 +172,7 @@ impl fmt::Display for Source {
             Source::Input { .. } => write!(f, "what you passed on"),
             Source::Clipboard { .. } => write!(f, "what you copied"),
             Source::Guest { name } => write!(f, "the words of {}", short(name)),
+            Source::Service { name, .. } => write!(f, "{}", short(name)),
             Source::Suggestion { .. } => write!(f, "a suggestion"),
         }
     }
@@ -179,6 +214,10 @@ mod tests {
         let window = |id: &str, title: &str| Source::Window { id: id.into(), title: title.into() };
         assert!(window("notes", "Notes").covers(&window("notes", "Plans")));
         assert!(!window("notes", "Notes").covers(&window("notes-2", "Notes")));
+        let answer = |text: &str| Source::service("GitHub", text);
+        let mut both = answer("a");
+        assert!(both.join(&answer("b")) && !both.join(&Source::service("Gmail", "a")));
+        assert!(both.covers(&answer("b")) && !answer("b").covers(&both));
         assert!(Source::input("a").covers(&Source::input("a")));
         assert!(!Source::input("a").covers(&Source::input("b")));
         assert!(!Source::input("a").covers(&Source::clipboard("a")));

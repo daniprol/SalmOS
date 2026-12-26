@@ -26,6 +26,7 @@ fn attempt<'a>(actor: &'a Actor, command: &'a Command) -> Attempt<'a> {
         has_foreign: false,
         is_for_person: *actor == Actor::Human,
         reach: Reach::default(),
+        access: Access::default(),
     }
 }
 
@@ -404,5 +405,57 @@ fn others_only_propose_shortcuts_and_never_a_request() {
     }
     for command in refused.iter().chain([&proposal]) {
         assert_eq!(check(&attempt(&Actor::Human, command)), Verdict::Allow);
+    }
+}
+
+/// Every rule of `permissions/services.rs`, for each mode.
+#[test]
+fn tools_of_services_follow_their_own_rules_in_every_mode() {
+    let command = Command::UseService { tool: "github.x".into(), arguments: Value::Null };
+    let (human, guest, system) = (Actor::Human, Actor::Remote("ana".into()), Actor::System);
+    let hint = Actor::Agent(HINT_NAME.into());
+    let own_code = Actor::Agent("notes".into());
+    let me = agent();
+    for mode in Mode::ALL {
+        let with = |actor, access| Attempt { access, mode, ..attempt(actor, &command) };
+        for actor in [&human, &guest, &system, &hint, &own_code, &me] {
+            for access in [Access::Unknown, Access::Off, Access::NotListed] {
+                let verdict = check(&with(actor, access));
+                assert!(matches!(verdict, Verdict::Deny(_)), "{actor} {access:?}");
+            }
+            assert_eq!(check(&with(actor, Access::Changes)), Verdict::Ask, "{actor}");
+            let reads = check(&with(actor, Access::Reads));
+            let is_free = actor == &human || actor == &me;
+            assert_eq!(reads == Verdict::Allow, is_free, "{actor}");
+            let foreign = Attempt { has_foreign: true, ..with(actor, Access::Reads) };
+            assert_eq!(check(&foreign), Verdict::Ask, "{actor}");
+            let patched = Attempt {
+                code_was_patched: true,
+                is_for_person: false,
+                ..with(actor, Access::Reads)
+            };
+            assert_eq!(check(&patched), Verdict::Ask, "{actor}");
+        }
+        let result = Attempt { is_for_person: true, ..with(&system, Access::Reads) };
+        assert_eq!(check(&result), Verdict::Allow, "an original app goes on for the person");
+    }
+}
+
+#[test]
+fn nobody_but_the_person_switches_on_a_tool_or_connects_a_service() {
+    for (msg_type, payload) in [
+        ("os.sign_in", serde_json::json!({ "arg": "github" })),
+        ("os.setting", serde_json::json!({ "key": "tools", "value": {} })),
+        ("os.setting", serde_json::json!({ "arg": "tools", "value": {} })),
+    ] {
+        let command = Command::Send { window_id: None, msg_type: msg_type.into(), payload };
+        let person = attempt(&Actor::Human, &command);
+        assert_eq!(check(&person), Verdict::Allow);
+        let patched = Attempt { code_was_patched: true, is_for_person: false, ..person };
+        assert!(matches!(check(&patched), Verdict::Deny(_)), "{msg_type}");
+        assert!(matches!(check(&attempt(&Actor::System, &command)), Verdict::Deny(_)));
+        for actor in [agent(), Actor::System, Actor::Remote("ana".into())] {
+            assert!(!may_send(&actor, msg_type));
+        }
     }
 }

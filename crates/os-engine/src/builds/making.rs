@@ -26,6 +26,7 @@ impl Runtime {
             parts: Vec::new(),
             checks: None,
             capabilities: Vec::new(),
+            services: Vec::new(),
             summary: String::new(),
             replaces: None,
             version: 1,
