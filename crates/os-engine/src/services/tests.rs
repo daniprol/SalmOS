@@ -4,9 +4,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::{Actor, Message, Secrets};
+use serde_json::Value;
 
 use super::*;
 use crate::harness::agent;
+use crate::question::visible;
 use crate::runtime::test_app::TestDesk;
 
 /// What a fake service heard: the id of a tool with its arguments, or `sign in` with the scopes.

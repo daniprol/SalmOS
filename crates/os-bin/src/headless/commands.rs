@@ -69,10 +69,11 @@ impl Headless {
             }),
             "pick" => self.interact(rest, pick),
             "double-click" => self.interact(rest, |node, n| match node {
-                UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
-                    entry(node, n).map(Interaction::Open)
-                }
-                _ => Err("this is not a list or table".into()),
+                UiNode::List { .. }
+                | UiNode::Table { .. }
+                | UiNode::Steps { .. }
+                | UiNode::Feed { .. } => entry(node, n).map(Interaction::Open),
+                _ => Err("this is not a list, table or feed".into()),
             }),
             "send" => {
                 let (window_id, rest) = first_word(rest);
@@ -178,6 +179,7 @@ impl Headless {
         let desktop = self.runtime.desktop();
         let mut lines = vec!["ok".to_string()];
         lines.extend(news(&desktop).into_iter().filter(|line| !known.contains(line)));
+        lines.extend(self.runtime.text_to_copy().map(|text| format!("copied: {text}")));
         if self.runtime.runs_only_terminals() {
             lines.push("a program is still running. `write` and `key` go to it".into());
         }

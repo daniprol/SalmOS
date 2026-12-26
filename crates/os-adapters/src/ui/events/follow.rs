@@ -37,6 +37,7 @@ impl Controller {
         self.follow_new_input(desktop);
         self.follow_front_window(desktop);
         self.forget_what_is_gone(desktop, now_ms);
+        self.follow_feeds(desktop);
         self.follow_terminal(desktop);
         self.follow_switcher(desktop);
         self.follow_dropped_window(desktop, now_ms);
@@ -74,8 +75,8 @@ impl Controller {
     }
 
     /// A window that comes to the front gets the keyboard, where a person most likely wants to
-    /// write: in the first empty input, at the start of the text editor, or in the first input. Not
-    /// while the person writes to the agent.
+    /// write: in the first empty input, at the start of the text editor, or in the first input. A feed
+    /// comes before all inputs but an editor. Not while the person writes to the agent.
     fn follow_front_window(&mut self, desktop: &Desktop) {
         if self.question.is_some() || self.view.is_asking() || self.front == desktop.focused {
             return;
@@ -89,7 +90,10 @@ impl Controller {
         }
         let empty = find::input_where(window, &|value, _| value.is_empty());
         let editor = || find::input_where(window, &|_, rows| rows > 1);
-        let input = empty.or_else(editor).or_else(|| find::input_where(window, &|_, _| true));
+        let input = match find::feed(window) {
+            Some(feed) => editor().or(Some(feed)),
+            None => empty.or_else(editor).or_else(|| find::input_where(window, &|_, _| true)),
+        };
         self.view.focus = input.map(|input| WidgetKey::new(id, input));
         self.view.caret = if input == editor() { Caret::default() } else { caret_at_end() };
         if self.view.focus.as_ref().is_some_and(|key| find::selects_all(desktop, key)) {
@@ -142,6 +146,8 @@ impl Controller {
                 || self.minimized.contains_key(id)
         };
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
+        view.feeds.retain(|key, _| is_open(&key.window));
+        self.seen_feeds.retain(|key, _| view.feeds.contains_key(key));
         view.dragging.take_if(|(window, _)| !is_open(window));
         view.context.take_if(|menu| !is_there(&menu.about, desktop, view.agent_box.open));
     }

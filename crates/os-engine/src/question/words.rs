@@ -7,6 +7,7 @@ use os_core::{
     tr_with,
 };
 
+use super::mail::mail_question;
 use super::{Question, capitalized};
 use crate::desktop::Windows;
 use crate::effects::{command_name, confine, few_of, names_of};
@@ -222,6 +223,7 @@ impl Question {
                 (tr("run a shell command").into(), command.clone())
             }
             Command::Browse { action, .. } => web_question(action),
+            Command::Mail { action } => mail_question(action, self.is_private),
             Command::ReadLink { address } => {
                 (tr("read something on the web").into(), address.clone())
             }
@@ -365,6 +367,7 @@ mod tests {
                 diff,
                 foreign: Vec::new(),
                 is_reason: true,
+                is_private: false,
             };
             let view = question.view(
                 true,

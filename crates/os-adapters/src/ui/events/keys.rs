@@ -69,6 +69,9 @@ impl Controller {
         if let Some(messages) = self.text_key(key, mods, scene) {
             return messages;
         }
+        if let Some(messages) = self.feed_key(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.selection_key(key, mods, scene) {
             return messages;
         }
@@ -114,6 +117,9 @@ impl Controller {
         if !is_space && self.is_in_box() {
             self.focus_on(WidgetKey::box_input());
             return self.insert_text(text, scene).unwrap_or_default();
+        }
+        if let Some(messages) = self.text_for_feed(text, scene) {
+            return messages;
         }
         let focus = self.view.focus.clone();
         if (!is_space || focus.is_none())

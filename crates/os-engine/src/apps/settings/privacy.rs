@@ -19,7 +19,16 @@ pub fn view(system: &SystemInfo) -> Vec<UiNode> {
         tr("Then the agent sees what you copy, in any program, and can offer to work with it. \
          SalmOS leaves out what looks like a password, but it can miss one."),
     );
-    vec![spaced(22, vec![suggestions, clipboard])]
+    let mail = switch(
+        "mail_hints",
+        tr("Suggest the next step for new mail"),
+        system.settings.mail_hints,
+        tr(
+            "Then the text of each new letter goes to the company of your model, which costs a little \
+         each time. Mail finds codes, invoices and invitations without that.",
+        ),
+    );
+    vec![spaced(22, vec![suggestions, clipboard, mail])]
 }
 
 /// A setting that is on or off, and what it means.

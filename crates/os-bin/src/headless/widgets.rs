@@ -30,6 +30,7 @@ pub(super) fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
         UiNode::List { items, .. } | UiNode::Menu { items, .. } => items.len(),
         UiNode::Table { rows, .. } => rows.len(),
         UiNode::Steps { items, .. } => items.len(),
+        UiNode::Feed { first, rows, total, .. } => (*total).max(first.saturating_add(rows.len())),
         UiNode::Select { options, .. } | UiNode::Radio { options, .. } => options.len(),
         UiNode::Tabs { labels, .. } => labels.len(),
         _ => return Err("this widget has no entries".into()),

@@ -10,7 +10,7 @@ use super::ascii::ascii;
 use super::draw::{Sheet, paint};
 use super::events::{Controller, Input};
 use super::layout::{Parts, layout_desktop};
-use super::outline::outline;
+use super::outline::{outline, with_visible_rows};
 use super::themes::Themes;
 use super::view_state::WidgetKey;
 
@@ -104,9 +104,12 @@ impl HeadlessRenderer {
         &self.desktop
     }
 
-    /// An indented outline of all widgets, with their ids and state.
+    /// An indented outline of all widgets, with their ids and state. A feed has the rows that show.
     pub fn tree(&self) -> String {
-        outline(&self.desktop)
+        let theme = &*self.themes.find(&self.desktop.theme);
+        let view = &self.controller.view;
+        let layout = layout_desktop(&self.desktop, theme, view, self.width, self.height);
+        outline(&with_visible_rows(&self.desktop, &layout))
     }
 
     /// The screen drawn with characters.

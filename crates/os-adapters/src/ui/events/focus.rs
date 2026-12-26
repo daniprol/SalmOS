@@ -237,6 +237,7 @@ fn can_focus(placed: &Placed) -> bool {
                 | UiNode::List { .. }
                 | UiNode::Table { .. }
                 | UiNode::Steps { .. }
+                | UiNode::Feed { .. }
                 | UiNode::Tabs { .. }
                 | UiNode::Icon { .. }
                 | UiNode::Terminal { .. }

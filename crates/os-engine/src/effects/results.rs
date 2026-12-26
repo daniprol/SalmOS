@@ -123,6 +123,7 @@ impl Runtime {
                 self.note_costs(&window_id, None, usage);
                 self.take_decision(&window_id, decision);
             }
+            JobResult::Costs { window_id, usage } => self.note_costs(&window_id, None, usage),
             JobResult::BuildChecked { build, version, report, ticket } => {
                 let result = ticket.map(|ticket| (ticket, ToolResult::ok(report.for_agent())));
                 self.results.extend(result);

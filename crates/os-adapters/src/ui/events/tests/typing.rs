@@ -17,12 +17,14 @@ fn every_change_sends_the_whole_text_and_enter_submits_it() {
 }
 
 #[test]
-fn enter_starts_a_new_line_in_an_editor() {
+fn enter_starts_a_new_line_in_an_editor_and_with_ctrl_it_submits() {
     let mut person = notes_and_files();
     person.clicks("notes", "body");
     person.presses_ctrl(Key::Home);
     assert_sent(&person.presses(Key::Enter), &[r#"notes body {"value":"\none\ntwo"}"#]);
     assert_eq!(person.view().caret.position, 1);
+    let sent = person.presses_ctrl(Key::Enter);
+    assert_sent(&sent, &[r#"notes body {"submit":true,"value":"\none\ntwo"}"#]);
 }
 
 #[test]

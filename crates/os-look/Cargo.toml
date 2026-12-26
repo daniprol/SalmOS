@@ -9,6 +9,7 @@ license.workspace = true
 harfrust.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+unicode-bidi.workspace = true
 vello_cpu.workspace = true
 
 [lints]

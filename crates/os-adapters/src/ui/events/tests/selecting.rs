@@ -7,7 +7,7 @@ const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false, meta: false };
 const SHIFT: Mods = Mods { ctrl: false, shift: true, alt: false, meta: false };
 
 impl Person {
-    fn clicks_row(&mut self, index: usize, mods: Mods) -> Vec<Message> {
+    fn clicks_one_of(&mut self, index: usize, mods: Mods) -> Vec<Message> {
         self.waits();
         let (x, y) = self.row("files", index);
         let mut messages = self.does(Input::MouseDown { x, y, mods });
@@ -45,7 +45,7 @@ fn clicks_with_ctrl_and_shift_select_several_rows() {
     ] {
         // Fast enough that the app may be late.
         person.now_ms -= person.now_ms.min(400);
-        assert_sent(&person.clicks_row(index, mods), &[&chose(index, rows)]);
+        assert_sent(&person.clicks_one_of(index, mods), &[&chose(index, rows)]);
         assert_eq!(person.selected(), rows);
     }
 }
@@ -53,8 +53,8 @@ fn clicks_with_ctrl_and_shift_select_several_rows() {
 #[test]
 fn a_late_app_wins_in_the_end() {
     let mut person = file_manager();
-    person.clicks_row(2, Mods::default());
-    person.clicks_row(3, CTRL);
+    person.clicks_one_of(2, Mods::default());
+    person.clicks_one_of(3, CTRL);
     app_selects(&mut person, &[2]);
     assert_eq!(person.selected(), [2, 3]);
     app_selects(&mut person, &[2, 3]);
@@ -63,7 +63,7 @@ fn a_late_app_wins_in_the_end() {
     // Something that we never sent, and an app that says nothing.
     app_selects(&mut person, &[6]);
     assert_eq!(person.selected(), [6]);
-    person.clicks_row(1, Mods::default());
+    person.clicks_one_of(1, Mods::default());
     assert_eq!(person.selected(), [1]);
     person.now_ms += 2000;
     assert_eq!(person.selected(), [6]);
@@ -85,7 +85,7 @@ fn a_click_on_one_of_several_rows_chooses_it_when_the_mouse_is_let_go() {
 #[test]
 fn keys_select_rows_too() {
     let mut person = file_manager();
-    person.clicks_row(2, Mods::default());
+    person.clicks_one_of(2, Mods::default());
     app_selects(&mut person, &[2]);
     assert_sent(&person.presses_shift(Key::Down), &[&chose(3, &[2, 3])]);
     assert_sent(&person.presses_shift(Key::Down), &[&chose(4, &[2, 3, 4])]);

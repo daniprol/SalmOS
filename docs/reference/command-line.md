@@ -30,6 +30,7 @@ so its defaults are in your home:
 | The workspace | The folder `SalmOS` in your home |
 | Everything below | `~/.local/share/salmos`, or `%LOCALAPPDATA%\SalmOS` on Windows. `XDG_DATA_HOME` counts, if you have set it |
 | Open windows, history and the last events | `salmos.db` |
+| The copy of your [mail](../get-started/mail.md) | `salmos.mail.db` |
 | Your Lua apps, beside the bundled ones. One with the same name wins | `apps` |
 | The app drawer | `drawer` |
 | The apps that the agent is making | `builds` |

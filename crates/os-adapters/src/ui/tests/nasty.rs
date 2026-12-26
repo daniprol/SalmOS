@@ -100,7 +100,14 @@ fn nasty_page() -> Value {
         { "type": "grid", "cols": 3, "children": [] },
         { "type": "input", "id": "p1", "value": long_word, "plain": true, "style": "heading" },
         { "type": "input", "id": "p2", "value": "ñ\n".repeat(99), "plain": true, "rows": 9 },
-        { "type": "checkbox", "id": "d", "label": long_word, "checked": true, "done_style": true }
+        { "type": "checkbox", "id": "d", "label": long_word, "checked": true, "done_style": true },
+        { "type": "feed", "id": "f0", "rows": [], "selected_index": 4 },
+        { "type": "feed", "id": "f1", "first": usize::MAX, "total": 3, "selected_index": usize::MAX,
+          "rows": [{ "title": long_word }, { "title": "" }] },
+        { "type": "feed", "id": "f2", "first": 1, "total": usize::MAX, "selected_index": 1, "rows": [
+            { "title": long_word, "line": long_word, "start": long_word, "note": long_word,
+              "hint": long_word, "icons": vec!["trash"; 500], "strong": true, "marked": true },
+            { "title": "a\nb\u{0}", "line": "\t日本語 🎣", "hint": "\n" }] }
     ])
 }
 

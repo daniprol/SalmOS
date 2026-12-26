@@ -25,7 +25,7 @@ use crate::lua::LuaHooks;
 pub const AGENT: usize = 1;
 const CONNECTIONS: usize = 2;
 pub const SHORTCUTS: usize = 3;
-const PRIVACY: usize = 4;
+pub const PRIVACY: usize = 4;
 /// The pages that the taskbar opens for `Keyboard shortcuts` and `About SalmOS`.
 pub const ABOUT: usize = 5;
 

@@ -95,7 +95,8 @@ salmos --brain http
     - What you copy goes to a model only when you turned on **Watch the clipboard** on that page. See
       [The clipboard](#the-clipboard).
 
-System apps such as Files, Terminal, History and Settings are never used for suggestions.
+System apps such as Files, Terminal, History and Settings are never used for suggestions. [Mail](mail.md#with-the-agent)
+has a switch of its own for them, which is off.
 
 ## The clipboard
 

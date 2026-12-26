@@ -29,7 +29,7 @@ pub enum Interaction {
     Slide(f64),
     /// An entry of a list, table, menu, select, radio or tabs was chosen.
     Pick(usize),
-    /// An entry of a list or table was double-clicked.
+    /// An entry of a list or table was double-clicked. In a feed also Enter.
     Open(usize),
     /// Other rows of a list or table with `selected` are chosen now. `index` is the one that was
     /// clicked, and `None` after a click beside the rows.
@@ -42,6 +42,15 @@ pub enum Interaction {
         index: usize,
         from: String,
     },
+    /// An entry of a feed was chosen together with others, or not anymore: Ctrl and a click, a click on the
+    /// sign at its start, or the space bar.
+    Mark(usize),
+    /// The suggestion in an entry of a feed was accepted.
+    Accept(usize),
+    /// A feed is about to show entries that it doesn't have: `first`, and how many.
+    Need(usize, usize),
+    /// A letter, digit or sign was pressed in a feed, or `delete`.
+    Letter(String),
     /// A name in a conversation was clicked.
     Who(String),
     /// An address in a conversation was clicked.
@@ -69,6 +78,10 @@ impl Interaction {
             }
             Interaction::Choose { index: None, selected } => json!({ "selected": selected }),
             Interaction::Drop { index, from } => json!({ "index": index, "dropped": from }),
+            Interaction::Mark(index) => json!({ "index": index, "mark": true }),
+            Interaction::Accept(index) => json!({ "index": index, "accept": true }),
+            Interaction::Need(first, count) => json!({ "first": first, "count": count }),
+            Interaction::Letter(key) => json!({ "key": key }),
             Interaction::Who(name) => json!({ "who": name }),
             Interaction::Link(address) => json!({ "link": address }),
         };

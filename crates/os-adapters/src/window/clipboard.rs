@@ -71,6 +71,10 @@ impl Clipboard {
         let _ = self.0.send(Ask::Rest);
     }
 
+    pub fn write(&self, text: String) {
+        let _ = self.0.send(Ask::Write(text));
+    }
+
     fn read(&self) -> Option<String> {
         let (answer, text) = channel();
         self.0.send(Ask::Read(answer)).ok()?;

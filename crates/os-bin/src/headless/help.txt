@@ -14,10 +14,10 @@ Use. <window> is an id from `tree`, `os_bar` for the taskbar or `desktop` for th
   submit <window> <widget> <text>    type into an input and press Enter
   toggle <window> <widget>           switch a checkbox
   slide <window> <widget> <value>    move a slider
-  pick <window> <widget> <n>         choose an entry of a list, table, menu, select, radio or
-                                     tabs. The first one is 0. Where several rows can be
-                                     selected also `3 5 6` or `none`
-  double-click <window> <widget> <n> open an entry of a list or table
+  pick <window> <widget> <n>         choose an entry of a list, table, feed, menu, select,
+                                     radio or tabs. The first one is 0. Where several rows
+                                     can be selected also `3 5 6` or `none`
+  double-click <window> <widget> <n> open an entry of a list, table or feed
   send <window> <msg_type> [json]    send any message, such as `send notes os.close`
 With the keyboard and the mouse, as in the window. <place> is `<window> <widget>`, `<window>
 <widget> <n>` for one of its entries, or `<x> <y>`

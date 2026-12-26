@@ -35,7 +35,7 @@ impl Runtime {
                 self.mark_target(request, window_id, &msg_type, &mut payload);
                 let message =
                     Message::new(request.acting_as(), window_id.clone(), msg_type, payload);
-                self.store.add_timer(due_ms, &message)?;
+                self.add_timer(due_ms, &message)?;
             }
             Command::AskAgent { prompt, input } => {
                 let window_id = window_id.clone();

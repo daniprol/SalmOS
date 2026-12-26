@@ -1,0 +1,31 @@
+From: "Stadtwerke (Kundenservice)" <service@stadtwerke.example>
+To: marta@firma.example
+Subject: Ihre Stromrechnung Dezember 2026
+Date: Sat, 26 Dec 2026 07:00:00 +0100
+Message-ID: <rechnung.99@stadtwerke.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mix"
+
+--mix
+Content-Type: text/html; charset=utf-8
+
+<p>Guten Tag,</p><p>anbei Ihre Rechnung.</p>
+<table border="1"><thead><tr><th>Posten</th><th>Menge</th><th>Betrag</th></tr></thead>
+<tbody><tr><td>Strom</td><td>210 kWh</td><td>63,00 €</td></tr>
+<tr><td>Grundpreis</td><td>1</td><td>9,90 €</td></tr></tbody></table>
+--mix
+Content-Type: application/pdf; name="AGB.pdf"
+Content-Disposition: attachment; filename="AGB.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQK
+--mix
+Content-Type: application/octet-stream
+Content-Disposition: attachment;
+ filename*0*=utf-8''Rechnung%20Nr.%20;
+ filename*1*=4711%20%E2%80%93%20M%C3%A4rz.pdf
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQK
+JSVFT0Y=
+--mix--

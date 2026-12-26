@@ -109,6 +109,36 @@ fn the_agent_asks_for_every_message_in_every_mode() {
 }
 
 #[test]
+fn what_the_agent_writes_is_stored_on_no_way_to_the_app() {
+    let message = || json!({ "network": "libera", "room": "#salmos", "text": WORDS });
+    let later = ToolCall::ScheduleEvent {
+        window_id: CHAT.into(),
+        delay_ms: 1000,
+        msg_type: "write".into(),
+        payload: message(),
+    };
+    let open = ToolCall::SendMessage {
+        window_id: "desktop".into(),
+        msg_type: "os.open".into(),
+        payload: json!({
+            "app": CHAT,
+            "message": { "msg_type": "write", "payload": message() },
+        }),
+    };
+    for call in [later, open] {
+        let store = SharedStore::default();
+        let brain = MockBrain::new(vec![vec![call]]);
+        let mut talk = talk_with(&store, Some(Box::new(brain)));
+        talk.let_agent_in();
+        talk.desk.os("os.ask", json!({ "prompt": "say something" }));
+        assert!(talk.desk.os.run_until_idle(PATIENCE));
+        talk.desk.pause(5000);
+        assert!(talk.question().unwrap().contains(WORDS), "the person sees them");
+        assert!(!store.stored().contains(WORDS), "{}", store.stored());
+    }
+}
+
+#[test]
 fn what_the_agent_read_is_not_kept() {
     let store = SharedStore::default();
     let look = ToolCall::InspectUi { window_id: Some(CHAT.into()) };

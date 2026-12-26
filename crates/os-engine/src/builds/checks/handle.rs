@@ -27,7 +27,7 @@ use serde_json::{Map, Value, json};
 use super::running::Running;
 use super::stage::Stage;
 use super::widgets::{complete, nodes, outline, shows};
-use crate::lua::data::{from_lua, to_lua};
+use crate::lua::data::{from_lua, shift_positions, to_lua};
 use crate::lua::error_at_call;
 use crate::lua::meter::Meter;
 
@@ -172,9 +172,7 @@ fn message(app: &Running, id: &str, payload: Value) -> Result<Message, String> {
         _ => return Err("the payload must be a table such as { value = \"Rome\" }".into()),
     };
     // Lua counts from 1.
-    if let Some(index) = payload.get("index").and_then(Value::as_i64) {
-        payload.insert("index".into(), json!(index - 1));
-    }
+    shift_positions(&mut payload, -1);
     let id = match payload.get("arg") {
         Some(Value::String(arg)) if !id.contains(':') => format!("{id}:{arg}"),
         Some(Value::Number(arg)) if !id.contains(':') => format!("{id}:{arg}"),

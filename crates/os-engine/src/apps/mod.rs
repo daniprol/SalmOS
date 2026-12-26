@@ -18,6 +18,7 @@ mod drawer;
 mod file_kinds;
 mod file_manager;
 mod history;
+mod mail;
 mod os_bar;
 mod output;
 mod plain_text;
@@ -46,6 +47,7 @@ use drawer::Drawer;
 pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
 use history::History;
+use mail::Mail;
 use os_bar::OsBar;
 use output::Output;
 use schedule::Scheduled;
@@ -56,6 +58,7 @@ use viewer::Viewer;
 
 const FILES_ID: &str = "files";
 pub(crate) const BROWSER_ID: &str = "browser";
+pub(crate) const MAIL_ID: &str = "mail";
 pub(crate) const CHAT_ID: &str = "chat";
 pub const DRAWER_ID: &str = "drawer";
 const TERMINAL_ID: &str = "terminal";
@@ -73,6 +76,7 @@ pub(crate) const SETTINGS_ID: &str = "settings";
 /// the whole OS. Then the first one comes to the front.
 pub(crate) fn needs_one_window(app_id: &str) -> bool {
     [
+        MAIL_ID,
         CHAT_ID,
         DRAWER_ID,
         AGENTS_ID,
@@ -97,6 +101,7 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, BROWSER_ID, to_translate("Browser"), IconName::Globe, || {
         Box::new(Browser::default())
     });
+    add(registry, MAIL_ID, to_translate("Mail"), IconName::Mail, || Box::new(Mail::default()));
     add(registry, CHAT_ID, "SalmIRC", IconName::Chat, || Box::new(Chat::default()));
     add(registry, TERMINAL_ID, to_translate("Terminal"), IconName::Terminal, || {
         Box::new(Terminal::default())

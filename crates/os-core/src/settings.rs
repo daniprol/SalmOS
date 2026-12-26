@@ -26,6 +26,9 @@ pub struct Settings {
     /// Whether the agent may see what the person copies, in any program. Passwords are copied too, so
     /// this is off until the person wants it.
     pub clipboard: bool,
+    /// Whether the small model may read each new letter and suggest the next step. Letters are private and
+    /// each one costs something, so this is off until the person wants it.
+    pub mail_hints: bool,
     pub agent: AgentSettings,
     pub budget: Budget,
     /// The keyboard shortcuts that are not the usual ones, by action. See [`crate::shortcut`].
@@ -160,6 +163,7 @@ impl Default for Settings {
             language: None,
             suggestions: true,
             clipboard: false,
+            mail_hints: false,
             agent: AgentSettings::default(),
             budget: Budget::default(),
             shortcuts: ChangedKeys::new(),

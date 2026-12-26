@@ -1,7 +1,7 @@
 //! Which files a command is about, for the rules in [`crate::permissions`]. This looks at the disk,
 //! because a link can give a private file a harmless name.
 
-use os_core::{Change, ChatAction, Command, OsError};
+use os_core::{Change, ChatAction, Command, MailAction, OsError};
 use serde_json::json;
 
 use super::workspace::Workspace;
@@ -32,7 +32,8 @@ impl Workspace {
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
             | Command::MakeFolder { path }
-            | Command::DeletePath { path } => [path, ""],
+            | Command::DeletePath { path }
+            | Command::Mail { action: MailAction::AttachFile { path, .. } } => [path, ""],
             Command::RenamePath { path, new_path } | Command::CopyPath { path, new_path } => {
                 [path, new_path]
             }

@@ -223,6 +223,18 @@ define_widget("ChatLog", "chat_log", { "id", "lines" },
     { time = text, who = text, tone = size, own = flag, calls = flag,
       kind = one_of { "said", "did", "notice", "news", "problem", "divider" } })) }, {})
 
+-- A long list with a few words about each entry, such as a mailbox. `rows` are those around what shows,
+-- and `first` is the position of the first of them. When it needs others it sends `first` and `count`
+define_widget("Feed", "feed", { "id", "rows" },
+  { id = text, rows = list_of(check.record({ title = text },
+    { line = text, start = text, note = text, icons = list_of(one_of(icons)), strong = flag,
+      marked = flag, hint = text })) }, -- `strong` is new, and `hint` a suggestion that Tab accepts
+  { first = position, total = size, selected_index = position },
+  function(feed)
+    feed.first = feed.first or 1
+    feed.total = feed.total or feed.first - 1 + #(feed.rows or {})
+  end)
+
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})
 define_command("write_file", "write_file", { "path", "content" },

@@ -112,3 +112,26 @@ fn the_desktop_says_how_many_new_things_wait() {
     desk.person(LETTERS, "os.minimize", json!({}));
     assert_eq!(desk.os.desktop().news, [(LETTERS.to_string(), 2)].into());
 }
+
+#[test]
+fn what_an_agent_sends_a_private_app_later_is_not_stored() {
+    let store = SharedStore::default();
+    let mut desk = TestDesk::with_store(Box::new(store.clone()));
+    desk.open(LETTERS);
+    let later = |payload| Command::Schedule { delay_ms: 1000, msg_type: "type".into(), payload };
+    desk.os.request(claude(), LETTERS, later(json!({ "value": WORDS })), &[]).unwrap();
+    assert!(!store.stored().contains(WORDS), "{}", store.stored());
+    desk.now.set(desk.now.get() + 1000);
+    desk.os.tick();
+    assert_eq!(desk.model(LETTERS)["text"], WORDS, "the app gets them");
+    assert!(!store.stored().contains(WORDS), "{}", store.stored());
+
+    // After a restart they are gone, and nothing half comes to the app.
+    desk.os.request(claude(), LETTERS, later(json!({ "value": WORDS })), &[]).unwrap();
+    drop(desk);
+    let mut desk = TestDesk::with_store(Box::new(store.clone()));
+    desk.now.set(desk.now.get() + 60_000);
+    desk.os.tick();
+    assert_eq!(desk.model(LETTERS)["text"], "");
+    assert!(!store.stored().contains(WORDS));
+}

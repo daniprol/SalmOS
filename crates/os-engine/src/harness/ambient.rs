@@ -10,6 +10,7 @@ use os_core::language::spoken;
 use os_core::{Actor, BouncerDecision, Capability, EventRecord};
 use serde_json::{Value, json};
 
+use super::connection::SharedBrain;
 use super::cut;
 use crate::desktop::Hint;
 use crate::history::{TYPING_PAUSE_MS, is_typing};
@@ -76,6 +77,12 @@ impl Runtime {
                 JobResult::Decision { window_id, decision, usage }
             },
         );
+    }
+
+    /// The brain for a suggestion about a new letter, when the person wants these and can pay for them.
+    pub(crate) fn brain_for_mail(&mut self) -> Option<SharedBrain> {
+        let is_wanted = self.settings.mail_hints && self.check_budget().is_ok();
+        self.harness.brain.clone().filter(|_| is_wanted)
     }
 
     /// Shows what the small model suggests, unless the person already went on.

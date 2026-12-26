@@ -7,11 +7,13 @@
 //! - [`bin`]: what people see of it.
 //! - [`making`]: new folders and copies.
 //! - [`names`]: what else a path can mean on Windows.
+//! - [`whole_files`]: files that are not text.
 
 pub mod bin;
 pub(super) mod making;
 pub mod names;
 mod trash;
+mod whole_files;
 
 use std::fs;
 use std::io;

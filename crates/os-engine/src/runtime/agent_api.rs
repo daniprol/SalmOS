@@ -29,7 +29,10 @@ impl Runtime {
         let Author { actor, run } = by.into();
         let details = match command.is_private() {
             true => json!({ "cmd": command_name(&command) }),
-            false => serde_json::to_value(&command)?,
+            false => {
+                let kept = self.command_without_words(&actor, window_id, &command);
+                serde_json::to_value(kept.as_ref().unwrap_or(&command))?
+            }
         };
         let event = self.log(Message::new(actor.clone(), window_id, "os.request", details))?;
         let ticket = self.next_id();

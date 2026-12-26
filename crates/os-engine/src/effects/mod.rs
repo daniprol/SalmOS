@@ -11,6 +11,8 @@ mod copies;
 pub(crate) mod files;
 #[cfg(test)]
 pub(crate) mod links;
+mod mail;
+mod mail_hints;
 mod pass_on;
 mod picture;
 mod programs;
@@ -42,6 +44,7 @@ use crate::services::ANSWERED;
 
 pub(crate) use chat::{CHAT_SAID, Chats};
 pub(crate) use copies::paths as changed_paths;
+pub(crate) use mail::MAIL_ANSWERED;
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
@@ -58,7 +61,7 @@ pub(crate) use workspace::names::are_ordinary;
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 11] = [
+pub(crate) const UNLOGGED: [&str; 12] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -69,6 +72,7 @@ pub(crate) const UNLOGGED: [&str; 11] = [
     PAGE_LOADED,
     PAGE_PICTURE,
     NEWS,
+    MAIL_ANSWERED,
     CHAT_SAID,
 ];
 /// See [`JobResult::News`].
@@ -165,6 +169,10 @@ impl Runtime {
                 let address = address.clone();
                 return self.read_link(request, address);
             }
+            Command::Mail { action } => {
+                let action = action.clone();
+                return self.use_mail(request, action);
+            }
             Command::OpenPicture { path, page } => {
                 let (path, page) = (path.clone(), *page);
                 return self.open_picture(request, path, page);
@@ -232,6 +240,10 @@ impl Runtime {
             Command::Chat { action } => {
                 let action = action.clone();
                 self.chat(&request, action)
+            }
+            Command::Copy { text } => {
+                self.to_copy = Some(text.clone());
+                Ok(Outcome::default())
             }
             Command::ReadBuild { build } => self.read_build(build),
             Command::ReadTheme { source } => Ok(Outcome {

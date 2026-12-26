@@ -11,6 +11,7 @@
 
 mod chat;
 pub mod commands;
+mod mail;
 pub mod paths;
 mod services;
 mod shell_line;
@@ -189,6 +190,10 @@ fn usual(attempt: &Attempt) -> Verdict {
         {
             Verdict::Ask
         }
+        Command::Mail { action } => mail::usual(attempt, action),
+        Command::Copy { .. } if !attempt.is_for_person => {
+            Verdict::Deny("only the person can put something on the clipboard".into())
+        }
         Command::ReadLink { .. } if !trusted => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
@@ -338,6 +343,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::Schedule { msg_type, .. } => {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
+        Command::Mail { .. } | Command::Copy { .. } => Some(Capability::Mail),
         // It has the data of all windows.
         Command::ReadChanges { .. } | Command::ReadBuild { .. } | Command::ReadTheme { .. } => {
             Some(Capability::Desktop)

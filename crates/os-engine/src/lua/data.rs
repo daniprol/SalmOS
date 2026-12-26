@@ -9,8 +9,8 @@
 //! - A whole number is saved without a fraction, so `10 / 2` is shown as `5` and not as `5.0`.
 //!
 //! Lua counts from 1 and the rest of the OS counts from 0. This file is the only place that
-//! converts: `selected_index`, `selected` and `drops` in widgets, and `index` and `selected` in the payload
-//! of messages.
+//! converts: `selected_index`, `selected` and `drops` in widgets, `first` in a `Feed`, and `index` and
+//! `selected` in the payload of messages, or `first` with a `count`.
 
 use mlua::serde::SerializeOptions;
 use mlua::{Lua, LuaSerdeExt, Table, Value as LuaValue};
@@ -47,8 +47,7 @@ pub fn message_to_lua(lua: &Lua, message: &Message) -> Result<LuaValue, OsError>
         Value::Null => Map::new(),
         other => Map::from_iter([("value".to_string(), other.clone())]),
     };
-    shift(&mut fields, "index", 1);
-    shift_all(&mut fields, "selected", 1);
+    shift_positions(&mut fields, 1);
     fields.insert("type".into(), json!(message.msg_type));
     fields.insert("actor".into(), json!(message.actor));
     to_lua(lua, &Value::Object(fields))
@@ -80,10 +79,7 @@ pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
     for command in commands.as_array_mut().into_iter().flatten() {
         let Some(payload) = command.get_mut("payload") else { continue };
         match payload {
-            Value::Object(fields) => {
-                shift(fields, "index", -1);
-                shift_all(fields, "selected", -1);
-            }
+            Value::Object(fields) => shift_positions(fields, -1),
             _ => *payload = json!({}),
         }
     }
@@ -95,6 +91,9 @@ fn shift_selections(node: &mut Value, by: i64) {
     shift(fields, "selected_index", by);
     shift_all(fields, "selected", by);
     shift_all(fields, "drops", by);
+    if fields.get("type").is_some_and(|name| name == "feed") {
+        shift(fields, "first", by);
+    }
     for side in ["left", "right"] {
         if let Some(child) = fields.get_mut(side) {
             shift_selections(child, by);
@@ -102,6 +101,15 @@ fn shift_selections(node: &mut Value, by: i64) {
     }
     for child in fields.get_mut("children").and_then(Value::as_array_mut).into_iter().flatten() {
         shift_selections(child, by);
+    }
+}
+
+/// In the payload of a message. A feed that needs rows says which ones with `first` and `count`.
+pub fn shift_positions(payload: &mut Map<String, Value>, by: i64) {
+    shift(payload, "index", by);
+    shift_all(payload, "selected", by);
+    if payload.contains_key("count") {
+        shift(payload, "first", by);
     }
 }
 

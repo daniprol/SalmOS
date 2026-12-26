@@ -14,6 +14,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `shell` | Run shell commands |
 | `ask_agent` | Ask the agent for help |
 | `web` | Use web pages. Only Browser has it, and the app drawer for links to apps |
+| `mail` | Use your mail. Only [Mail](../get-started/mail.md) has it |
 | `chat` | Talk on chat networks. Only [SalmIRC](../get-started/chat.md) has it |
 | `desktop` | Control other windows and the desktop |
 
@@ -43,6 +44,8 @@ app is agent code, so the second part applies.
 | Read something at a connected service, such as GitHub | Runs | Asks. The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
 | Change or send something at a connected service | Asks | Asks |
 | Say something on a [chat network](../get-started/chat.md), or connect to one | Runs | Asks each time, in every mode. The words of an agent begin with `[AI]` |
+| Move, mark or delete [mail](../get-started/mail.md), or put a file into a letter | Runs | Asks |
+| Send a letter, answer an invitation, leave a mailing list, change an account | Runs | Never |
 | Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.
@@ -55,7 +58,7 @@ This table is for the mode Ask, which every conversation begins with. For what a
 choose [another mode](../agents/modes.md) in each conversation. Code that an agent wrote always has these rules.
 
 **Content that is not from you.** SalmOS marks the files and windows that got something from a web page, from a command
-that may use the network, from a connected service, or from a guest. Code of an agent that has such a mark also asks before it makes
+that may use the network, from a letter, from a connected service, or from a guest. Code of an agent that has such a mark also asks before it makes
 a new file, and an earlier **Allow for this request** no longer counts for it. The marks are names of files, so a copy that you make in another
 program has none.
 

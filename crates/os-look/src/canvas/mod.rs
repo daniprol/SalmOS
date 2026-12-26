@@ -17,6 +17,7 @@ use crate::skin::{Fill, Rgba};
 mod boxes;
 mod letters;
 mod rect;
+mod stickers;
 
 pub use rect::{Rect, rect};
 
@@ -25,6 +26,7 @@ pub type Radii = [f32; 4]; // top left, top right, bottom right, bottom left
 pub struct Canvas {
     ctx: RenderContext,
     res: Resources,
+    stickers: stickers::Stickers,
     pub pix: Pixmap,
     pub scale: f32,
     pub w: f32,
@@ -45,6 +47,7 @@ impl Canvas {
         Canvas {
             ctx: RenderContext::new(pw, ph),
             res: Resources::new(),
+            stickers: Default::default(),
             pix: Pixmap::new(pw, ph),
             scale,
             w,

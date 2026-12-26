@@ -1,7 +1,7 @@
 //! The event bus: every message goes on it before anything happens, and stays in the store.
 
 use os_core::{EventRecord, Message, OsError};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::Runtime;
 
@@ -32,10 +32,15 @@ impl Runtime {
         Ok(event)
     }
 
-    /// Puts a message to a private app on the event bus: that there was one, but not what it said.
-    /// The answer still has everything, for the app.
+    /// The same for a message that may be for a private app: that there was one, but not what it said. The
+    /// answer still has everything, for the app.
     pub(super) fn log_without_words(&mut self, message: Message) -> Result<EventRecord, OsError> {
-        let event = self.log(Message { payload: json!({}), ..message.clone() })?;
+        let Message { actor, window_id, msg_type, payload } = &message;
+        let Some((msg_type, payload)) = self.without_words(actor, window_id, msg_type, payload)
+        else {
+            return self.log(message);
+        };
+        let event = self.log(Message { msg_type, payload, ..message.clone() })?;
         Ok(EventRecord { message, ..event })
     }
 
