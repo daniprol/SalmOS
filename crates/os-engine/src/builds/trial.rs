@@ -18,6 +18,7 @@ use crate::desktop::{check_view, text};
 use crate::drawer::memory::recall;
 use crate::effects::{Outcome, Request, files_changed};
 use crate::origin::add_all;
+use crate::permissions::Limits;
 use crate::runtime::{Origin, Runtime};
 
 /// Instead of the id of a build, for an app from somebody else.
@@ -146,13 +147,21 @@ impl Runtime {
 
     /// Runs a command of an app in its room. The app hears the result as on the desktop, and a
     /// problem is shown on its window.
-    pub(crate) fn run_in_trial(&mut self, request: Request, capabilities: &[Capability]) {
+    pub(crate) fn run_in_trial(&mut self, request: Request) {
         let Some(window) = self.windows.get(&request.window_id) else { return };
         let Some(trial) = &window.trial else { return };
+        let limits = Limits::of(window.app.as_ref(), trial.room.workspace(), &request.command);
+        // It reads only, and only from a website that the person saw before they began the trial.
+        if let Command::Fetch { address } = &request.command
+            && limits.from_site
+        {
+            let address = address.clone();
+            return self.fetch(request, address);
+        }
         let result = if stays_in_window(&request) {
             self.pass_on(&request)
         } else {
-            trial.room.run(&request.window_id, &request.command, capabilities)
+            trial.room.run(&request.window_id, &request.command, window.app.as_ref())
         };
         let has_new_files = result.as_ref().is_ok_and(|outcome| outcome.files_changed);
         // What would tell the history and the other windows ends here.
@@ -207,6 +216,6 @@ pub(crate) fn check_trial_view(
 }
 
 /// How a Lua app looks whose `view` failed.
-fn is_error(view: &UiNode) -> bool {
+pub(crate) fn is_error(view: &UiNode) -> bool {
     matches!(view.children()[..], [UiNode::Text { style: TextStyle::Error, .. }])
 }

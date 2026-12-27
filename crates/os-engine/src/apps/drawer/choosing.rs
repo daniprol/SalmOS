@@ -10,6 +10,8 @@ use super::Drawer;
 #[serde(rename_all = "snake_case")]
 pub enum Shelf {
     All,
+    /// Those with a new version.
+    Updates,
     /// Open windows with an app that the agent made and nobody saved.
     Unsaved,
     Tag(String),
@@ -62,7 +64,11 @@ impl Drawer {
         let mut tags: Vec<String> = apps.flat_map(|app| app.tags.clone()).collect();
         tags.sort_by_key(|tag| tag.to_lowercase());
         tags.dedup();
-        [Shelf::All, Shelf::Unsaved].into_iter().chain(tags.into_iter().map(Shelf::Tag)).collect()
+        let has_source =
+            |app: &SavedApp| app.installed.as_ref().is_some_and(|it| it.source.address().is_some());
+        let updates = self.system.saved_apps.iter().any(has_source).then_some(Shelf::Updates);
+        let first = [Shelf::All].into_iter().chain(updates).chain([Shelf::Unsaved]);
+        first.chain(tags.into_iter().map(Shelf::Tag)).collect()
     }
 
     /// The chosen one. When the drawer is empty, what could be saved is of more use.
@@ -78,10 +84,15 @@ impl Drawer {
         self.system.windows.iter().filter(|window| window.unsaved)
     }
 
+    pub fn updatable(&self) -> impl Iterator<Item = &SavedApp> {
+        self.system.saved_apps.iter().filter(|app| !app.update.is_empty())
+    }
+
     pub fn shown(&self) -> Vec<Item<'_>> {
         let apps = self.system.saved_apps.iter();
         let items: Vec<Item> = match self.shelf() {
             Shelf::All => apps.map(Item::App).collect(),
+            Shelf::Updates => self.updatable().map(Item::App).collect(),
             Shelf::Unsaved => self.unsaved().map(Item::Window).collect(),
             Shelf::Tag(tag) => apps.filter(|app| app.tags.contains(&tag)).map(Item::App).collect(),
         };

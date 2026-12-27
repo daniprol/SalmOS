@@ -43,6 +43,10 @@ Only the person at this computer can send these. In a window whose code an agent
 | `os.export_app` | `app`, `with_data?`, `as_folder?` | Writes the app as a [package](../apps/packages.md) to `apps/<app>.salmos` in the workspace. `with_data` puts what it remembers into it. `as_folder` writes the folder `apps/<app>/` for a repository, without data |
 | `os.import_app` | `package`, `source` | Keeps the app of a [package](../apps/packages.md). It never gets more abilities than it has at this moment. `source` says where it is from, such as `{ "from": "link", "address": "a.example/water.lua", "site": "a.example" }` |
 | `os.try_app` | `package`, `source` | Opens the app of a package with practice files, without keeping it |
+| `os.limit_app` | `app`, `may` | Lets the app do only what is in the list `may`, such as `["fs_read", "site:a.example"]`, and never more than it asks for |
+| `os.look_for_updates` | | Finds out which apps have a new version. SalmOS does it by itself once a day |
+| `os.update_app` | `app`, `package`, `source` | Puts this version in the place of the app. It has to come from where the app came from |
+| `os.skip_update` | `app`, `version` | Doesn't offer this version again |
 | `os.remove_app` | `app` | Takes the app out of the drawer |
 
 `os.open` opens the apps of the drawer too.

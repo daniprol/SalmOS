@@ -106,7 +106,10 @@ counter/
 ```
 
 Others write `owner/repo` into the [app drawer](drawer.md#get-an-app-from-somebody-else). They see what the app may do, and can
-try it first. From the drawer, everybody can share it again, also as one `.salmos` file.
+try it first. From the drawer, everybody can share it again, also as one `.salmos` file. A new version comes to them as an
+[update](drawer.md#updates) like any other, but nobody can see what changed in the program.
+
+`salmos app pack` makes the one file from your folder. `salmos app check` tests only apps in Lua.
 
 ## In another language
 

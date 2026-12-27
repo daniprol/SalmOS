@@ -61,6 +61,8 @@ pub enum JobResult {
     /// Something that nobody waits for happened outside, such as a new mail. Every window of the app
     /// gets it as the message `news`, which is not stored.
     News { app: &'static str, payload: Value },
+    /// The newest versions of saved apps, by their ids.
+    Versions(Vec<(String, String)>),
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// The texts that the search with this number found.

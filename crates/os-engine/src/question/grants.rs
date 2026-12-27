@@ -3,7 +3,7 @@
 
 use os_core::{Actor, Command, Invite, Role, Scope, Source};
 
-use crate::effects::Request;
+use crate::effects::{Request, site_in};
 use crate::harness::agent;
 use crate::runtime::Runtime;
 
@@ -23,6 +23,8 @@ enum What {
     File(String),
     /// Read with this tool of an outside service.
     Tool(String),
+    /// Get data from this website, which the code of the app lists.
+    Site(String),
 }
 
 /// When a [`Grant`] ends.
@@ -54,11 +56,16 @@ impl Runtime {
             {
                 What::Tool(tool.clone())
             }
+            Command::Fetch { .. } if request.actor != agent() => {
+                What::Site(site_in(&request.command)?)
+            }
             _ => return None,
         };
         // The code can read on after an answer. Then the OS runs it, for whoever began.
         let actor = match (&request.actor, &request.step) {
-            (Actor::System, Some(step)) if matches!(what, What::Tool(_)) => &step.actor,
+            (Actor::System, Some(step)) if matches!(what, What::Tool(_) | What::Site(_)) => {
+                &step.actor
+            }
             (actor, _) => actor,
         };
         let until = match actor {
@@ -125,7 +132,11 @@ impl Runtime {
         let mut grants = std::mem::take(&mut self.grants);
         grants.retain(|grant| {
             let is_its_code = matches!(grant.until, Until::OtherCode(_));
-            let goes_on = matches!(&grant.what, What::Tool(id) if self.is_from(id, sources));
+            let goes_on = match &grant.what {
+                What::Tool(id) => self.is_from(id, sources),
+                What::Site(site) => *sources == [Source::Page { site: site.clone() }],
+                What::File(_) => false,
+            };
             grant.window_id != window_id || !is_its_code || goes_on
         });
         self.grants = grants;

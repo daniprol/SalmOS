@@ -28,7 +28,7 @@ pub(crate) fn limited(package: &Package, may: May) -> May {
 }
 
 /// A part of a message that only the drawer sends.
-fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
+pub(super) fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
     Ok(serde_json::from_value(message.payload[name].clone())?)
 }
 
@@ -87,7 +87,7 @@ impl Runtime {
     }
 
     /// The code of the app in a package. A program is kept before that, because its code only names it.
-    fn code_in(&self, package: &Package) -> Result<String, OsError> {
+    pub(super) fn code_in(&self, package: &Package) -> Result<String, OsError> {
         let none = || OsError::Invalid(tr("there is no app in it").into());
         if package.kind != PackageKind::App {
             return Err(none());
@@ -108,7 +108,7 @@ impl Runtime {
         sources
     }
 
-    fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
+    pub(super) fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
         self.mark_app(id, &self.marks_of_package(source));
         // The history has its code from now on.
         self.mark_reports();
