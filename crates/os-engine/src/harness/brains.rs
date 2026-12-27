@@ -249,6 +249,7 @@ mod tests {
             language: Default::default(),
             background: false,
             mode: Mode::default(),
+            on_copy: None,
             target: None,
             small_model: false,
             input: None,

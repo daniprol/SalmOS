@@ -46,6 +46,7 @@ mod carrying;
 mod chat_log;
 mod choosing;
 mod context;
+mod copying;
 mod feed;
 pub(in crate::ui) mod find;
 mod finding;

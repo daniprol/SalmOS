@@ -14,6 +14,7 @@ use os_core::{
 use super::Runtime;
 use super::bus::KEPT_EVENTS;
 use super::schedule::Schedule;
+use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
 use crate::drawer::{Memory, Shelf};
@@ -131,8 +132,10 @@ impl Runtime {
     /// another one in the settings.
     pub fn new(config: RuntimeConfig) -> Result<Runtime, OsError> {
         let history = History::load(config.store.as_ref(), None)?;
+        let workspace = Workspace::open(&config.workspace)?;
         let mut runtime = Runtime {
-            workspace: Workspace::open(&config.workspace)?,
+            branches: Branches::open(&workspace),
+            workspace,
             bar: config.registry.open(BAR_ID).ok(),
             store: config.store,
             registry: config.registry,
@@ -201,6 +204,7 @@ impl Runtime {
         runtime.look_at_date()?;
         runtime.restore_session()?;
         runtime.load_runs()?;
+        runtime.load_branches();
         runtime.announce_changed_files();
         runtime.start_mail();
         runtime.announce_opened();

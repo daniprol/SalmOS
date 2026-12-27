@@ -50,6 +50,10 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
                     if working.conversation == about { line } else { format!("{place}: {line}") }
                 }
             };
+            let line = match working.branch {
+                Some(_) => tr_with("On a copy: {step}", &[("step", &line)]),
+                None => line,
+            };
             (Stage::Working, line)
         }
         (None, None) => return None,
