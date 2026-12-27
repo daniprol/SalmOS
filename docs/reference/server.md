@@ -36,8 +36,8 @@ certificate.
 
 ## Let people sign in with GitHub
 
-Without this, everything works but publishing and the ✓ beside a name. The server needs an OAuth app of GitHub, which is
-free. There is no secret, and nothing to keep safe:
+This works without any setup, with the OAuth app that SalmOS has at GitHub. There is no secret, and nothing to keep safe.
+For a server under another name, you can make an app of your own, which is free:
 
 1. Open [New OAuth app](https://github.com/settings/applications/new) in the settings of your GitHub account.
 2. Write `SalmOS` as the name, and `https://github.com/daniprol/salmos` as the homepage and as the callback URL. SalmOS
