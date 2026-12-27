@@ -111,6 +111,10 @@ impl Drawer {
                 if !update.lines.is_empty() {
                     let lines = UiNode::Diff { lines: update.lines.clone() };
                     parts.push(titled(tr("What changed in the code"), vec![lines]));
+                } else if found.is_compiled {
+                    parts.push(dim(tr(
+                        "It is a compiled program, so nobody can see what changed in it.",
+                    )));
                 }
             }
         }

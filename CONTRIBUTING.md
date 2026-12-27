@@ -40,6 +40,7 @@ CI runs the same ones. To see the documentation while you write, run `uvx zensic
 | You want to add | Look at |
 | :-- | :-- |
 | An app | `apps/`, one Lua file. No Rust needed. See [the tutorial](docs/apps/tutorial.md) |
+| An app that is too much for Lua | `examples/earth`, and [Apps in WebAssembly](docs/apps/webassembly.md) |
 | A theme | One file in `crates/os-look/src/theme`. The docs explain [the fields](docs/themes/make-your-own.md) |
 | A widget | `os-core/src/ui.rs`, then `lua/dsl.lua`, the layout, the drawing and the outline |
 | An `os.` message | `crates/os-engine/src/desktop/mod.rs` |

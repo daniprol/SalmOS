@@ -11,19 +11,18 @@ mod link;
 mod website;
 
 pub use fetch::fetch;
+pub use github::packed;
 
 use std::io::Read;
 use std::time::Duration;
 
-use os_core::package::repo_of;
+use os_core::package::{MAX_BYTES, repo_of};
 use os_core::{OsError, Package, PackageSource, tr, tr_with};
 use ureq::http::Response;
 use ureq::{Agent, Body, ResponseExt};
 
 use crate::http::{certificates, is_this_computer, no_answer};
 
-/// Far more than any app has.
-const MAX_BYTES: u64 = 4 * 1024 * 1024;
 /// How often an address can lead to another one.
 const MAX_REDIRECTS: u32 = 5;
 const PATIENCE: Duration = Duration::from_secs(20);

@@ -15,6 +15,7 @@ use crate::effects::Request;
 use crate::lua::pin::{pin, unpin};
 use crate::origin::add_all;
 use crate::runtime::Runtime;
+use crate::wasm::packages::{COMPILED_ENTRY, packed, program_in};
 
 /// Where exported apps go in the workspace.
 const EXPORTS: &str = "apps";
@@ -56,9 +57,8 @@ impl Runtime {
     pub(crate) fn import_app(&mut self, message: &Message) -> Result<(), OsError> {
         let package: Package = part(message, "package")?;
         let source: PackageSource = part(message, "source")?;
-        let code = package.code().filter(|_| package.kind == PackageKind::App);
-        let code = code.ok_or_else(|| OsError::Invalid(tr("there is no app in it").into()))?;
-        let (head, code) = read(code);
+        let code = self.code_in(&package)?;
+        let (head, code) = read(&code);
         if let Some(id) = self.drawer.with_shared_code(code) {
             return Err(OsError::Invalid(tr_with(
                 "the drawer has this app already, as `{id}`",
@@ -99,10 +99,21 @@ impl Runtime {
     pub(crate) fn try_app(&mut self, message: &Message) -> Result<(), OsError> {
         let package: Package = part(message, "package")?;
         let source: PackageSource = part(message, "source")?;
-        let code = package.code().filter(|_| package.kind == PackageKind::App);
-        let code = code.ok_or_else(|| OsError::Invalid(tr("there is no app in it").into()))?;
+        let code = self.code_in(&package)?;
         let sources = self.marks_of_package(&source);
-        self.open_trial(read(code).1, package.data.as_ref(), &sources)
+        self.open_trial(read(&code).1, package.data.as_ref(), &sources)
+    }
+
+    /// The code of the app in a package. A program is kept before that, because its code only names it.
+    pub(super) fn code_in(&self, package: &Package) -> Result<String, OsError> {
+        let none = || OsError::Invalid(tr("there is no app in it").into());
+        if package.kind != PackageKind::App {
+            return Err(none());
+        }
+        match program_in(package) {
+            Some(program) => self.drawer.programs().keep(&program?),
+            None => package.code().map(String::from).ok_or_else(none),
+        }
     }
 
     /// Everything in the app is from there, for an agent.
@@ -133,7 +144,11 @@ impl Runtime {
         let is_published = message.text("about").is_some();
         let may = if is_published { checked?.1 } else { checked.unwrap_or_default().1 };
         let code = unpin(code).to_string();
-        let entry = PackageKind::App.usual_entry().to_string();
+        let program = self.drawer.programs().read(&code).transpose()?;
+        let (entry, file) = match &program {
+            Some(program) => (COMPILED_ENTRY, packed(program)),
+            None => (PackageKind::App.usual_entry(), PackedFile::Text(code.clone())),
+        };
         let known = head.installed;
         let mut package = Package {
             id: known.as_ref().map_or_else(|| id.clone(), |it| it.id.clone()),
@@ -143,15 +158,18 @@ impl Runtime {
             icon: self.drawer.apps().find(|app| app.info.id == id).map(|app| app.info.icon),
             may,
             tags: head.tags,
-            files: BTreeMap::from([(entry.clone(), PackedFile::Text(code.clone()))]),
-            entry: entry.clone(),
+            files: BTreeMap::from([(entry.into(), file)]),
+            entry: entry.into(),
             ..Package::default()
         };
         if message.payload["as_folder"] == true {
-            package.files.clear();
             describe(&mut package, message);
             let folder = package_folder(&id);
-            self.write_export(message, &id, format!("{folder}/{entry}"), code)?;
+            // Only text can be a file of its own. A program stays in the manifest.
+            if program.is_none() {
+                package.files.clear();
+                self.write_export(message, &id, format!("{folder}/{entry}"), code)?;
+            }
             let manifest = format!("{folder}/{MANIFEST}");
             return self.write_export(message, &id, manifest, package.to_file()?);
         }

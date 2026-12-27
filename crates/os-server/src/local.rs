@@ -16,7 +16,7 @@ use tokio::task::spawn_blocking;
 use crate::{Outside, SCHEMA, server};
 
 /// Far more than a manifest or the code of an app has.
-const MAX_PAGE: u64 = 4 * 1024 * 1024;
+const MAX_PAGE: u64 = os_core::package::MAX_BYTES;
 const PATIENCE: Duration = Duration::from_secs(10);
 
 /// Runs until the program ends. Calls `ready` with its address first.

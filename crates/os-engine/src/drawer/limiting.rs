@@ -8,6 +8,7 @@ use super::read;
 use crate::builds::trial::is_error;
 use crate::lua::pin::{pin, unpin};
 use crate::runtime::Runtime;
+use crate::wasm::programs::MakeApp;
 
 impl Runtime {
     /// `os.limit_app`: lets an app do only what is in the list `may`, and never more than it asks for.
@@ -44,7 +45,7 @@ impl Runtime {
                 continue;
             }
             // When it doesn't start, the window goes on as it is. The person sees that in the drawer.
-            let Ok(app) = started(self.from_source, &window.app_id, new, &state) else { continue };
+            let Ok(app) = started(&self.from_source, &window.app_id, new, &state) else { continue };
             (window.app, window.source, window.error) = (app, Some(new.into()), None);
         }
         self.version += 1;
@@ -52,7 +53,7 @@ impl Runtime {
 }
 
 fn started(
-    from_source: crate::runtime::AppFromSource,
+    from_source: &MakeApp,
     id: &str,
     code: &str,
     state: &AppState,

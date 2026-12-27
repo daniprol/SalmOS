@@ -7,13 +7,18 @@
 mod view;
 
 use os_core::package::{MANIFEST, repo_of};
-use os_core::{Actor, Command, IconName, MarketAction, May, Message, Package, SavedApp, tr_with};
+use os_core::{
+    Actor, Command, IconName, MarketAction, May, Message, Package, PackedFile, SavedApp, tr_with,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::discover::TAGS;
 use crate::apps::widgets::send;
 use crate::drawer::package_folder;
+
+/// Where the code of an app in Lua is, beside the manifest.
+const CODE: &str = "app.lua";
 
 #[derive(Default, Serialize)]
 pub struct Publish {
@@ -32,7 +37,7 @@ pub struct Publish {
     news: String,
     /// The code in the files that SalmOS wrote last.
     #[serde(skip)]
-    code: Option<String>,
+    code: Option<PackedFile>,
     is_written: bool,
     /// The repository has the same files.
     is_there: bool,
@@ -107,10 +112,18 @@ impl Publish {
             // The last one that is written.
             "file_written" if msg.text("path") == Some(&self.file(MANIFEST)) => {
                 (self.is_written, self.doing) = (true, Doing::Nothing);
-                return vec![Command::ReadFile { path: self.file("app.lua") }];
+                return vec![Command::ReadFile { path: self.file(MANIFEST) }];
             }
-            "file_read" if msg.text("path") == Some(&self.file("app.lua")) => {
-                self.code = msg.text("content").map(String::from);
+            "file_read" if msg.text("path") == Some(&self.file(MANIFEST)) => {
+                // A program is in the manifest itself, because only text can be a file of its own.
+                let package = msg.text("content").and_then(|text| Package::read(text).ok());
+                self.code = package.and_then(|package| package.files.get(&package.entry).cloned());
+                if self.code.is_none() {
+                    return vec![Command::ReadFile { path: self.file(CODE) }];
+                }
+            }
+            "file_read" if msg.text("path") == Some(&self.file(CODE)) => {
+                self.code = msg.text("content").map(|text| PackedFile::Text(text.into()));
             }
             "package_read" if self.doing == Doing::Comparing => self.compare(&msg.payload),
             "app_published" if self.doing == Doing::Publishing => {
@@ -135,7 +148,12 @@ impl Publish {
     fn compare(&mut self, answer: &Value) {
         let package: Package =
             serde_json::from_value(answer["package"].clone()).unwrap_or_default();
-        let is_same = package.code().map(str::trim) == self.code.as_deref().map(str::trim);
+        let text = |file: &PackedFile| match file {
+            // Git may change the end of a line on Windows.
+            PackedFile::Text(text) => PackedFile::Text(text.trim().replace("\r\n", "\n")),
+            program => program.clone(),
+        };
+        let is_same = package.files.get(&package.entry).map(text) == self.code.as_ref().map(text);
         (self.doing, self.is_there) =
             (Doing::Nothing, is_same && package.version == self.version.trim());
         if !self.is_there {

@@ -6,6 +6,7 @@ use os_core::{Listing, Online, PackageSource, PackedFile, Search};
 
 use super::*;
 use crate::harness::agent;
+use crate::wasm::tests::{counter, in_package};
 
 const TRIPS: &str = "app = { title = 'Trips', icon = 'globe', capabilities = {} }
 function update(m) end
@@ -179,6 +180,34 @@ fn an_app_is_published_when_its_repository_has_it_and_taken_out_without() {
     assert!(button.is_some(), "the files say something else now");
     desk.click("drawer", "back");
     assert!(desk.window("drawer").find("export_folder").is_some());
+}
+
+#[test]
+fn a_compiled_app_is_published_with_its_program_in_the_manifest() {
+    let counter = in_package(&counter(json!(["fs_write"]), json!([])));
+    let repository = Arc::new(Mutex::new(Package::read(&counter).unwrap()));
+    let (mut desk, _) = market(repository.clone());
+    std::fs::write(desk.home.join("counter.salmos"), &counter).unwrap();
+    desk.open("drawer");
+    desk.click("drawer", "import");
+    settle(&mut desk);
+    desk.act("drawer", "file", Interaction::Pick(0));
+    desk.click("drawer", "get");
+    desk.click("drawer", "share");
+    desk.click("drawer", "publish");
+    desk.write("drawer", "publish_about", "Counts");
+    desk.write("drawer", "publish_repo", "ana/counter");
+    desk.click("drawer", "publish_write");
+    settle(&mut desk);
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    let button = desk.window("drawer").find("publish_go").cloned();
+    assert!(button.is_some(), "{}", desk.text("drawer"));
+    repository.lock().unwrap().files.clear();
+    desk.write("drawer", "publish_repo", "ana/counter2");
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    assert!(desk.window("drawer").find("publish_go").is_none(), "another program is there");
 }
 
 #[test]

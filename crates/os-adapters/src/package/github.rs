@@ -87,7 +87,8 @@ fn newest_commit(repo: &str, places: &Places) -> Result<String, OsError> {
     })
 }
 
-fn packed(bytes: Vec<u8>) -> PackedFile {
+/// A file of a package. What is no text is kept too, such as a compiled app.
+pub fn packed(bytes: Vec<u8>) -> PackedFile {
     match String::from_utf8(bytes) {
         Ok(text) => PackedFile::Text(text),
         Err(error) => PackedFile::Bytes { base64: BASE64_STANDARD.encode(error.as_bytes()) },

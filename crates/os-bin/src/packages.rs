@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Subcommand;
+use os_adapters::package::packed;
 use os_adapters::ui::fit_check;
 use os_core::package::{CHANGES, ENDING, MANIFEST};
-use os_core::{May, OsError, Package, PackageKind, PackedFile};
+use os_core::{May, OsError, Package, PackageKind};
 use os_engine::checks::{Files, MAIN, Report, SAMPLES, TESTS, check_app};
 
 const NEW_APP: &str = include_str!("packages/app.lua");
@@ -103,9 +104,9 @@ fn read(folder: &Path) -> Result<Package, OsError> {
     })?)?;
     if !package.files.contains_key(&package.entry) {
         let entry = folder.join(&package.entry);
-        let code = text(&entry)?;
-        let code = code.ok_or_else(|| OsError::File(format!("there is no {}", entry.display())))?;
-        package.files.insert(package.entry.clone(), PackedFile::Text(code));
+        // Not always a text: the program of a compiled app is none.
+        let bytes = fs::read(&entry).map_err(|error| problem(&entry, &error))?;
+        package.files.insert(package.entry.clone(), packed(bytes));
     }
     if package.news.is_empty()
         && let Some(changes) = text(&folder.join(CHANGES))?
@@ -271,5 +272,11 @@ mod tests {
         let package = Package::read(&read(&folder).unwrap().to_file().unwrap()).unwrap();
         assert_eq!(package.files.keys().collect::<Vec<_>>(), ["app.lua"]);
         assert_eq!(package.news, "The first one");
+
+        change(&folder, MANIFEST, "app.lua", "app.wasm");
+        fs::write(folder.join("app.wasm"), b"\0asm\xff").unwrap();
+        let package = read(&folder).unwrap();
+        assert_eq!(package.files["app.wasm"], packed(b"\0asm\xff".into()));
+        assert!(check(&folder).unwrap_err().to_string().contains("only apps in Lua"));
     }
 }

@@ -34,7 +34,7 @@ For people who write [an app that others can install](../apps/packages.md#make-o
 | `--scale <N>` | the last one | How large everything is, from 1 to 8, such as `1.5`. The same as the [scale in the settings](../get-started/display.md), where it stays. With `--connect` it changes only your view |
 | `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The files and folders of the next four flags, and the file with your keys, can't be inside it |
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
-| `--apps <FOLDER>` | `./apps` | Your Lua apps |
+| `--apps <FOLDER>` | `./apps` | Your apps, in Lua or [WebAssembly](../apps/webassembly.md) |
 | `--drawer <FOLDER>` | `./.salmos/apps` | The apps that you saved in the [app drawer](../apps/drawer.md) |
 | `--builds <FOLDER>` | `./.salmos/builds` | The apps that the agent is making for you, until you install them |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
