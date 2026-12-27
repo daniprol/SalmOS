@@ -253,7 +253,7 @@ impl Runtime {
     pub(crate) fn execute(&mut self, request: Request) {
         // A file must not have less than the screen shows, whoever looks at it now.
         if looks_at_files(&request.command) {
-            self.save_documents();
+            self.save_all_documents();
         }
         let result = match &request.command {
             Command::RunShell { .. } => return self.run_shell(request),

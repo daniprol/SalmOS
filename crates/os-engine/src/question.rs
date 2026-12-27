@@ -4,6 +4,7 @@
 mod grants;
 mod mail;
 mod people;
+mod reading;
 mod words;
 
 use std::collections::VecDeque;
@@ -84,7 +85,14 @@ impl Runtime {
             {
                 self.add_site(message, &app, &site)?;
             }
-            let grants: Vec<Grant> = if message.payload["always"] == true {
+            let reading = self.reading_to_ask(&question.request);
+            let always = reading.as_ref().filter(|_| message.payload["always"] == true);
+            if let Some((reading, app)) = always.and_then(|it| Some((it, it.app.as_ref()?))) {
+                self.let_read(message, app, reading)?;
+            }
+            let grants: Vec<Grant> = if let Some(reading) = &reading {
+                self.grants_to_read(&question.request, reading)
+            } else if message.payload["always"] == true {
                 question.requests().filter_map(|it| self.lasting_grant(it)).collect()
             } else {
                 question.also.iter().filter_map(|it| self.single_grant(it)).collect()
@@ -109,6 +117,9 @@ impl Runtime {
                 .collect();
             self.execute(question.request);
             deletes.into_iter().for_each(|request| self.execute(request));
+            if reading.is_some() {
+                self.read_on();
+            }
         } else if let Command::AnswerPerson { talk, .. } = &question.request.command {
             // Whoever asked hears of the no, and the agent must not try again.
             self.refuse_answer(&talk.clone())?;
@@ -118,6 +129,18 @@ impl Runtime {
             self.refuse(question.request);
         }
         Ok(())
+    }
+
+    /// The person said yes to all that an app reads at a service. Its other questions about that are answered too.
+    fn read_on(&mut self) {
+        for question in std::mem::take(&mut self.questions) {
+            let is_tool = matches!(question.request.command, Command::UseService { .. });
+            if is_tool && self.use_grant(&question.request) {
+                self.execute(Request { code_was_patched: false, ..question.request });
+            } else {
+                self.questions.push_back(question);
+            }
+        }
     }
 
     /// Puts a request before the person. An answer of the agent can overwrite several files. The
@@ -213,28 +236,29 @@ impl Runtime {
             display: &self.display,
             circle: &self.circle,
         };
-        let is_tool = |it: &Request| matches!(it.command, Command::UseService { .. });
         let view = |question: &Question| {
             let from_site = tr("Always from this website");
             let is_fetch = matches!(question.request.command, Command::Fetch { .. });
             let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
                 _ if self.site_to_add(&question.request).is_some() => from_site,
                 Some(Until::OtherCode(_)) if is_fetch => from_site,
-                Some(Until::OtherCode(_)) if is_tool(&question.request) => {
-                    tr("Always in this window")
-                }
                 Some(Until::OtherCode(_)) => tr("Always for this file"),
                 Some(Until::EndOfTask(_)) => tr("Allow for this request"),
                 None => "",
             };
-            question.view(
+            let reading = self.reading_to_ask(&question.request);
+            let view = question.view(
                 self.confines,
                 &self.windows,
                 &self.schedule,
                 &chosen,
                 &self.links,
                 lasting,
-            )
+            );
+            match reading {
+                Some(reading) => question.reading_view(view, &self.windows, &reading),
+                None => view,
+            }
         };
         self.questions.iter().map(view).collect()
     }

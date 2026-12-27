@@ -318,6 +318,13 @@ Which tools exist, and which of them only read, is written in our code. A servic
 
 **Price:** a new tool needs a new version of SalmOS.
 
+### One question for all that an app reads at a service
+
+An app that shows your account needs four or five tools, and it asked about each. Who gets five questions in a row stops reading them. So
+there is one, with the list, as when you sign in somewhere with another account. What changes something still asks each time.
+
+**Price:** you can't allow the errors and refuse the databases in the question. You can do that in the app drawer, with a box for each tool.
+
 ## The code
 
 ### Two halves that don't know each other

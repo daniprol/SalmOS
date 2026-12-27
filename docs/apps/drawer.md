@@ -92,7 +92,8 @@ the code, the new one goes beside it instead.
 
 The app stays somebody else's work:
 
-- SalmOS asks before it overwrites or deletes a file, runs a command or uses a service. If its list says in which
+- SalmOS asks before it overwrites or deletes a file, runs a command or changes something at a service, and
+  [once for all that it reads](../get-started/connections.md#one-question-for-an-app) at one. If its list says in which
   folders it stays, it can write there without a question, and the same goes for data from the websites in the list.
 - The drawer shows where it is from.
 - Its texts are [not from you](../agents/modes.md). An agent that looks at the app asks more, in every mode.

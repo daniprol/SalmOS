@@ -12,6 +12,10 @@ pub struct Line {
     /// Parts of the text that look different, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Mark>,
+    /// Which line it was, from 0, in a file that is no text, see [`super::FileFormat`]. It stays the same when its text
+    /// changes. `None` for a new line, and always in a text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<u64>,
 }
 
 /// What a line is on a page.
@@ -93,6 +97,8 @@ enum Written {
         kind: LineKind,
         #[serde(default)]
         marks: Vec<Mark>,
+        #[serde(default)]
+        origin: Option<u64>,
     },
 }
 
@@ -100,7 +106,7 @@ impl From<Written> for Line {
     fn from(written: Written) -> Self {
         match written {
             Written::Text(text) => Line::from(&*text),
-            Written::Line { text, kind, marks } => Line { text, kind, marks },
+            Written::Line { text, kind, marks, origin } => Line { text, kind, marks, origin },
         }
     }
 }

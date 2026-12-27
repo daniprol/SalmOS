@@ -14,6 +14,7 @@ use std::sync::atomic::Ordering;
 
 use super::{GoOnline, Runtime, RuntimeConfig};
 use crate::apps::{DRAWER_ID, PEOPLE_ID, drawer::Drawer, people::People};
+use crate::documents::toy_format;
 use crate::lua;
 use crate::registry::Registry;
 
@@ -326,6 +327,7 @@ impl TestDesk {
             brain,
             online,
             ambient: true,
+            formats: vec![toy_format()],
             ..RuntimeConfig::bare(folder.path(), store, registry)
         })
         .unwrap();

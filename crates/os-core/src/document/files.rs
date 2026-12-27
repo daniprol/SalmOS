@@ -1,0 +1,168 @@
+//! Files that are no text and still open as documents, such as those of other office programs.
+//!
+//! The lines are what people work with, and the bytes of the file are what they came from. A line knows which one
+//! it was in the file, see [`Line::origin`], so an adapter can change the file only where a line is
+//! different, and leave everything alone that it doesn't understand.
+
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+
+use super::{Line, LineKind, Step};
+use crate::error::OsError;
+
+/// The lines of a file, or why there are none.
+pub type FileReader = Arc<dyn Fn(&[u8]) -> Result<FileLines, OsError> + Send + Sync>;
+/// The new bytes of a file, made from those that it had when its lines were read, and from the lines as they
+/// are now. When something would get lost, it is an error that says what, and nothing is saved.
+pub type FileWriter = Arc<dyn Fn(&[u8], &[Line]) -> Result<Vec<u8>, OsError> + Send + Sync>;
+
+/// How one kind of file becomes lines, and lines that file. Both can take seconds, and the files come from
+/// anywhere, so they are called on a background thread, and nothing in a file may stop them for ever.
+#[derive(Clone)]
+pub struct FileFormat {
+    /// The endings of its names, in small letters: `docx`.
+    pub endings: &'static [&'static str],
+    pub read: FileReader,
+    pub write: FileWriter,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct FileLines {
+    /// Each one with its [`Line::origin`]: which line it is, from 0.
+    pub lines: Vec<Line>,
+    /// Why the file can only be looked at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_only: Option<String>,
+}
+
+impl Line {
+    /// Whether it says nothing about itself but its text, as when an agent writes a line.
+    pub fn is_bare(&self) -> bool {
+        self.origin.is_none() && self.marks.is_empty() && self.kind == LineKind::Plain
+    }
+
+    /// Whether somebody who wrote this line can mean `other`, which has more to say about itself.
+    pub fn can_mean(&self, other: &Line) -> bool {
+        let is_same = |other: &Line| self.kind == other.kind && self.marks == other.marks;
+        self.text == other.text
+            && (self.origin.is_none() || self.origin == other.origin)
+            && (self.is_bare() || is_same(other))
+    }
+}
+
+impl Step {
+    /// The same step for a document that knows more about its lines than whoever made the step. An old line
+    /// becomes the one that is really there. A new one takes the place of an old one where that is clear, so it
+    /// stays the same line for its file. `lines` is the whole document.
+    pub fn filled_in(mut self, lines: &[Line]) -> Self {
+        let Step::Lines { at, old, new } = &mut self;
+        let here = at.checked_add(old.len()).and_then(|end| lines.get(*at..end));
+        let is_meant = |here: &&[Line]| old.iter().zip(*here).all(|(old, here)| old.can_mean(here));
+        let Some(here) = here.filter(is_meant).filter(|here| here != old) else { return self };
+        let before = new.iter().zip(here).take_while(|(new, old)| new.text == old.text).count();
+        let rest = new[before..].iter().rev().zip(here[before..].iter().rev());
+        let after = rest.take_while(|(new, old)| new.text == old.text).count();
+        let (new_end, old_end) = (new.len() - after, here.len() - after);
+        for (index, line) in new.iter_mut().enumerate().filter(|(_, line)| line.origin.is_none()) {
+            let from = match index {
+                index if index >= new_end => Some(old_end + index - new_end),
+                index if index < old_end => Some(index),
+                _ => None,
+            };
+            let Some(was) = from.and_then(|from| here.get(from)) else { continue };
+            if line.is_bare() {
+                line.kind = was.kind;
+                // Nobody knows where the marks are in a new text.
+                line.marks = if line.text == was.text { was.marks.clone() } else { Vec::new() };
+            }
+            line.origin = was.origin;
+        }
+        *old = here.to_vec();
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Mark, MarkLook, Selection, Spot, put};
+    use super::*;
+
+    fn lines(texts: &[&str]) -> Vec<Line> {
+        let lines = texts.iter().enumerate();
+        lines.map(|(at, text)| Line { origin: Some(at as u64), ..Line::from(*text) }).collect()
+    }
+
+    fn origins(lines: &[Line]) -> Vec<(&str, Option<u64>)> {
+        lines.iter().map(|line| (line.text.as_str(), line.origin)).collect()
+    }
+
+    /// What is in the document after a step with nothing but texts.
+    fn after(at: usize, old: &[&str], new: &[&str]) -> Vec<(String, Option<u64>)> {
+        let bare = |texts: &[&str]| texts.iter().map(|text| Line::from(*text)).collect();
+        let mut all = lines(&["a", "b", "c", "d"]);
+        Step::Lines { at, old: bare(old), new: bare(new) }.filled_in(&all).apply(&mut all).unwrap();
+        origins(&all).into_iter().map(|(text, origin)| (text.into(), origin)).collect()
+    }
+
+    #[test]
+    fn new_texts_keep_the_origin_of_the_lines_that_they_replace() {
+        let expect = |found: Vec<(String, Option<u64>)>, wanted: &[(&str, Option<u64>)]| {
+            let found: Vec<_> = found.iter().map(|(text, at)| (text.as_str(), *at)).collect();
+            assert_eq!(found, wanted);
+        };
+        let (a, b, c, d) = (Some(0), Some(1), Some(2), Some(3));
+        expect(after(1, &["b"], &["B"]), &[("a", a), ("B", b), ("c", c), ("d", d)]);
+        expect(
+            after(1, &["b"], &["x", "b"]),
+            &[("a", a), ("x", None), ("b", b), ("c", c), ("d", d)],
+        );
+        expect(
+            after(1, &["b"], &["b", "x"]),
+            &[("a", a), ("b", b), ("x", None), ("c", c), ("d", d)],
+        );
+        expect(after(0, &["a", "b", "c"], &["a", "c"]), &[("a", a), ("c", c), ("d", d)]);
+        expect(after(2, &[], &["x"]), &[("a", a), ("b", b), ("x", None), ("c", c), ("d", d)]);
+    }
+
+    #[test]
+    fn a_step_from_before_the_file_was_read_again_finds_its_lines() {
+        let all = lines(&["a", "b"]);
+        let title = |text: &str| Line { kind: LineKind::Heading(1), ..Line::from(text) };
+        let step = Step::Lines { at: 0, old: vec![title("a")], new: vec![title("A")] };
+        assert_eq!(step.clone().filled_in(&all), step, "it is no title");
+        let step = Step::Lines { at: 1, old: vec!["b".into()], new: vec![title("b")] };
+        let Step::Lines { new, .. } = step.filled_in(&all);
+        assert_eq!(new, [Line { origin: Some(1), ..title("b") }]);
+    }
+
+    #[test]
+    fn a_line_with_the_same_text_keeps_its_marks() {
+        let mark = Mark { from: 0, to: 1, look: MarkLook::Bold };
+        let all = vec![Line { marks: vec![mark], ..Line::from("a") }];
+        let step = Step::Lines { at: 0, old: vec!["a".into()], new: vec!["a".into(), "b".into()] };
+        let Step::Lines { old, new, .. } = step.filled_in(&all);
+        assert_eq!((old, &new[0].marks), (all, &vec![mark]));
+        assert!(new[1].is_bare());
+    }
+
+    #[test]
+    fn a_paragraph_stays_itself_whatever_somebody_types_in_it() {
+        let spot = |line, letter| Spot { line, letter };
+        let typed = |from: (usize, usize), to: (usize, usize), text: &str| {
+            let mut all = lines(&["one", "two", "three"]);
+            let selection = Selection { from: spot(from.0, from.1), to: spot(to.0, to.1) };
+            let (step, _) = put(&all, 0, selection, text).unwrap();
+            step.apply(&mut all).unwrap();
+            all.iter().map(|line| line.origin).collect::<Vec<_>>()
+        };
+        let (one, two, three) = (Some(0), Some(1), Some(2));
+        assert_eq!(typed((1, 1), (1, 1), "x"), [one, two, three]);
+        assert_eq!(typed((1, 0), (1, 3), "x"), [one, two, three], "a new text for all of it");
+        assert_eq!(typed((1, 1), (1, 1), "\n"), [one, two, None, three], "the first half");
+        assert_eq!(typed((1, 0), (1, 0), "\n"), [one, None, two, three], "a line above it");
+        assert_eq!(typed((1, 3), (1, 3), "\n"), [one, two, None, three], "a line below it");
+        assert_eq!(typed((0, 3), (1, 0), ""), [one, three], "joined");
+        assert_eq!(typed((0, 0), (1, 0), ""), [two, three], "the whole line is gone");
+    }
+}

@@ -149,9 +149,16 @@ fn of_tool(tool: &str, services: &[ServiceInfo]) -> Permission {
         return line(what, tr("never, SalmOS doesn't know this").into());
     };
     let name = &info.service.name;
-    let limit = match info.is_connected {
-        true => tr("asks you each time").into(),
-        false => tr_with("after you connect {name}, and asks you each time", &[("name", &name)]),
+    let limit = match (info.is_connected, tool.only_reads) {
+        (true, true) => tr("asks you once for all that it reads there").into(),
+        (true, false) => tr("asks you each time").into(),
+        (false, true) => tr_with(
+            "after you connect {name}, and asks you once for all that it reads there",
+            &[("name", &name)],
+        ),
+        (false, false) => {
+            tr_with("after you connect {name}, and asks you each time", &[("name", &name)])
+        }
     };
     line(format!("{name}: {}", for_people(&tool.about)), limit)
 }

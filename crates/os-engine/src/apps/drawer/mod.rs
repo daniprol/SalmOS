@@ -93,6 +93,7 @@ impl App for Drawer {
             "open",
             "tags",
             "allow",
+            "ask_again",
             "pin",
             "share",
             "remove",
@@ -239,6 +240,7 @@ impl Drawer {
                 let index = msg.text("arg").and_then(|it| it.parse().ok());
                 return index.map(|index| self.allow(index, is_allowed)).unwrap_or_default();
             }
+            "ask_again" => return self.ask_again(msg.text("arg").unwrap_or_default()),
             "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();

@@ -265,3 +265,30 @@ fn a_package_opens_with_a_double_click_and_can_be_tried_first() {
     let whole = Package::read(&desk.file("apps/water.salmos").unwrap()).unwrap();
     assert_eq!(whole.data, Some(json!({ "glasses": [1, 2] })));
 }
+
+#[test]
+fn the_drawer_shows_what_the_person_said_yes_to_and_takes_it_back() {
+    let mut desk = desk(&[]);
+    connect_with(&mut desk.os, &["service.github"]);
+    let reader = "app = { title = 'Reader', services = { 'github.list_issues' } }
+        function update(m, msg)
+          if msg.type == 'go' then return m, { cmd.use_service('github.list_issues') } end
+        end
+        function view(m) return Window('Reader', { Button('go', 'Go') }) end";
+    desk.os.open_app_from_source(agent(), "reader", reader).unwrap();
+    desk.open("drawer");
+    desk.click("drawer", "save");
+    assert!(desk.text("drawer").contains("asks you once for all that it reads there"));
+    assert!(desk.window("drawer").find("ask_again:github").is_none());
+
+    desk.click("reader", "go");
+    let id = desk.os.desktop().questions[0].id().unwrap().to_string();
+    desk.os("os.permit", json!({ "arg": id, "always": true }));
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("without a question, because you said yes"));
+    desk.click("drawer", "ask_again:github");
+    assert!(desk.window("drawer").find("ask_again:github").is_none());
+    assert_eq!(desk.os.system_info().saved_apps[0].may.services, ["github.list_issues"]);
+    desk.click("reader", "go");
+    assert_eq!(desk.os.desktop().questions.len(), 1);
+}

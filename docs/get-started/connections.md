@@ -53,12 +53,25 @@ Each tool has a switch of its own.
 
 | | At the start | When it is used |
 | :-- | :-- | :-- |
-| **What it may read** | On | The agent and original apps use it without asking. Apps that an agent made ask, and you can answer **Always in this window** |
+| **What it may read** | On | The agent and original apps use it without asking. All other apps ask [once for each service](#one-question-for-an-app) |
 | **What it may change** | Off | It asks each time, in every [mode](../agents/modes.md), also in YOLO and also after your own click |
 
-The question shows everything that would be sent. Undo can't take back what happened at a service, and tells you so.
+The question before a change shows everything that would be sent. Undo can't take back what happened at a service, and tells you so.
 
 ![The question before a comment goes to GitHub, with all of its text](../images/service.png){ width="420" }
+
+### One question for an app
+
+An app that an agent made, or that you got from somebody else, asks once for everything that it reads at a service. The question
+has the whole list, in words.
+
+- **Allow in this window** lasts until you close the window.
+- **Always allow** is there for an app in your [app drawer](../apps/drawer.md). It lasts until you take it back: select the app in the
+  drawer and press **Ask me again about GitHub**, or whatever the service is. The list is there too.
+
+A yes counts only for the list that you saw. SalmOS asks again when an update wants to read something new, when an agent
+changed the app, and when something from elsewhere, such as a web page, is in the window. It stays when you enter another key for
+the same service, so take it back first if the app shouldn't see the other account. Changing something is never in the list and asks each time.
 
 SalmOS has [its own list](https://github.com/daniprol/salmos/tree/main/crates/os-engine/src/services/catalog) of the
 tools and of which ones only read. What a server says about its tools counts for nothing, and a tool that is
@@ -72,7 +85,7 @@ not on the list can't be used. Some are left out on purpose, such as filters tha
   counts as [not from you](../agents/modes.md#when-it-asks-in-every-mode): after it, the agent asks before it changes a
   file, sends something, or reads at *another* service. It can go on reading at the same one.
 - **Look at apps from others before you add them.** The drawer shows the tools that an app lists when you add it, but a
-  sly app can change its list later. It still asks you before each use.
+  sly app may read more there than you think. What it changes still asks you each time.
 - **Your key** is kept [like the key for your model](models.md#where-your-key-is-kept). No window, no app, no agent and
   no recording gets it.
 - **Remove** and **Sign out** make SalmOS forget the key. To make it useless everywhere, delete it at

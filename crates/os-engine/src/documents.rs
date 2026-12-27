@@ -9,6 +9,7 @@
 //! - [`document`]: one document, and steps by people who saw an older version.
 //! - [`editing`]: the commands and messages, and undo.
 //! - [`finding`]: finding words and replacing them.
+//! - [`formats`]: files that are no text, such as those of other office programs.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
@@ -24,6 +25,9 @@ mod comparing;
 mod document;
 mod editing;
 mod finding;
+#[cfg(test)]
+mod format_tests;
+mod formats;
 mod keeping;
 mod languages;
 mod markdown;
@@ -40,6 +44,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use os_core::{OsError, Selection, tr};
 
 use document::Document;
+#[cfg(test)]
+pub(crate) use format_tests::toy_format;
+pub(crate) use formats::{ReadFile, WrittenFile};
 pub(crate) use keeping::in_copy;
 
 /// This message tells an app about a document that it has open, whenever something about it changes:
@@ -87,6 +94,11 @@ fn plain(path: &str) -> String {
 impl Documents {
     fn may_use(&self, window_id: &str, path: &str) -> bool {
         self.opened.contains(&(window_id.into(), path.into()))
+    }
+
+    /// Whether it is here, or on its way.
+    fn can_show(&self, path: &str) -> bool {
+        self.loaded.get(path).is_some_and(|it| it.is_reading || it.problem.is_empty())
     }
 
     /// The document at a whole path, for a window that has it open.

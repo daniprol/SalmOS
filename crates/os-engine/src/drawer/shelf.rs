@@ -14,6 +14,7 @@ use crate::wasm::programs::MakeApp;
 
 const TAGS: &str = "-- tags:";
 const PACKAGE: &str = "-- package:";
+const READS: &str = "-- reads:";
 const MAX_TAGS: usize = 8;
 const MAX_TAG: usize = 24;
 
@@ -22,12 +23,15 @@ const MAX_TAG: usize = 24;
 /// ```lua
 /// -- tags: health, home
 /// -- package: { "id": "water", "version": "1.2", ... }
+/// -- reads: github.list_issues, github.issue_read
 /// ```
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Head {
     pub tags: Vec<String>,
     /// Set when the app came as a package.
     pub installed: Option<Installed>,
+    /// The tools that only read at a service, which the person let it use for always.
+    pub agreed: Vec<String>,
 }
 
 pub struct Shelf {
@@ -137,7 +141,7 @@ impl Shelf {
     }
 
     fn keep(&mut self, id: &str, text: String) {
-        let (Head { tags, installed }, code) = read(&text);
+        let (Head { tags, installed, agreed }, code) = read(&text);
         let app = (self.from_source)(id, code).ok();
         let info = AppInfo {
             id: id.into(),
@@ -154,6 +158,7 @@ impl Shelf {
                 tags,
                 may,
                 asks,
+                agreed,
                 installed,
                 update: String::new(),
                 holds: String::new(),
@@ -166,7 +171,8 @@ impl Shelf {
 }
 
 impl Head {
-    /// The file of an app with these lines at the top.
+    /// The file of an app with these lines at the top. Lines like them in the code itself are left out, because
+    /// whoever wrote it could say yes in the place of the person.
     pub fn above(&self, code: &str) -> String {
         let mut text = String::new();
         if !self.tags.is_empty() {
@@ -177,7 +183,10 @@ impl Head {
         {
             text += &format!("{PACKAGE} {package}\n");
         }
-        text + code
+        if !self.agreed.is_empty() {
+            text += &format!("{READS} {}\n", self.agreed.join(", "));
+        }
+        text + read(code).1
     }
 }
 
@@ -195,6 +204,11 @@ pub fn read(text: &str) -> (Head, &str) {
             }
         } else if let Some(package) = line.strip_prefix(PACKAGE) {
             head.installed = head.installed.or_else(|| serde_json::from_str(package).ok());
+        } else if let Some(tools) = line.strip_prefix(READS) {
+            if head.agreed.is_empty() {
+                let tools = tools.split(',').map(|tool| tool.trim().to_string());
+                head.agreed = tools.filter(|tool| !tool.is_empty()).collect();
+            }
         } else {
             return (head, code);
         }
@@ -278,12 +292,18 @@ mod tests {
             skipped: String::new(),
         };
         let tags = read_tags(" home ,health,, home");
-        let head = Head { tags, installed: Some(installed) };
+        let agreed = vec!["github.get_me".to_string(), "github.list_issues".into()];
+        let head = Head { tags, installed: Some(installed), agreed };
         let text = head.above("app = {}\n");
-        assert_eq!(text.lines().count(), 3);
+        assert_eq!(text.lines().count(), 4);
         assert!(text.starts_with("-- tags: home, health\n-- package: {"), "{text}");
         assert_eq!(read(&text), (head, "app = {}\n"));
         assert_eq!(Head::default().above("x"), "x");
+        assert_eq!(
+            Head::default().above("-- reads: github.get_me\nx"),
+            "x",
+            "nobody else says yes"
+        );
         let (head, code) = read("-- tags: a\n-- package: {}\n-- tags: b\nx");
         assert_eq!((head.tags, head.installed, code), (vec!["a".into()], None, "x"));
         assert_eq!(read_tags("a\nos.exit()"), ["a", "os.exit()"]);
