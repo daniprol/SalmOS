@@ -4,6 +4,7 @@
 //! The items are made from the latest desktop for each picture, so a choice is always about what the
 //! person sees.
 
+use os_core::ui::TITLE;
 use os_core::{Desktop, IconName, Keys, MenuItem, UiNode, WidgetMenu, tr};
 use os_look::widgets::Act;
 
@@ -44,6 +45,8 @@ pub enum Does {
     Pick(usize),
     /// The app hears of it by this id.
     App(String),
+    /// Of the window whose title it is, also in a dock, where the icon has items of its own.
+    Title(String),
     Cut,
     Copy,
     Paste,
@@ -95,6 +98,7 @@ pub fn entries(
             if let Some(icon) = icon {
                 parts.push(app_entries(desktop, "", icon));
             }
+            parts.push(items_of(desktop, id, TITLE, Does::Title));
             parts.push(window_entries(id, desktop, layout));
         }
     }
@@ -138,10 +142,14 @@ pub fn can_choose(item: &MenuItem) -> bool {
 }
 
 fn app_entries(desktop: &Desktop, window: &str, widget: &str) -> Vec<Entry> {
+    items_of(desktop, window, widget, Does::App)
+}
+
+fn items_of(desktop: &Desktop, window: &str, widget: &str, does: fn(String) -> Does) -> Vec<Entry> {
     let items = menu_of(desktop, window, widget).map_or(&[][..], |menu| &menu.items);
     let entry = |item: &MenuItem| {
         let keys = keys_of(item).next().map_or(String::new(), |keys| keys.for_people());
-        let does = Does::App(item.id.clone());
+        let does = does(item.id.clone());
         Entry::new(&item.label, item.icon, keys, does).enabled(can_choose(item))
     };
     items.iter().map(entry).collect()

@@ -109,7 +109,7 @@ impl Runtime {
                 // The person went back while it ran. A new step would end what they can redo.
                 let is_slow = is_slow_change(&request.command);
                 let is_too_late = self.history.keeps_future() && !is_slow;
-                self.copying -= usize::from(is_slow && request.actor == Actor::Human);
+                self.copying -= usize::from(is_slow && request.actor.is_owner());
                 let result = result.map(|mut outcome| {
                     let change = outcome.change.filter(|_| !is_too_late);
                     outcome.change = change.and_then(|it| copies::without(it, &touched));

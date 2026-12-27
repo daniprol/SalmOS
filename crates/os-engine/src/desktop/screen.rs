@@ -3,10 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use os_core::ui::{LineStyle, TerminalLine};
+use os_core::ui::{LineStyle, TITLE, TerminalLine};
 use os_core::{
     Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
-    TextStyle, UiNode, WindowInfo, tr, tr_with,
+    TextStyle, UiNode, WidgetMenu, WindowInfo, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -23,7 +23,6 @@ impl Runtime {
     /// The whole screen as it is now.
     pub fn desktop(&mut self) -> Desktop {
         self.observe();
-        let has_agent = self.has_agent();
         let icons = self.icons();
         Desktop {
             theme: self.theme.clone(),
@@ -31,12 +30,7 @@ impl Runtime {
             bar: self.bar_view(),
             menus: self.icon_menus(&icons),
             icons,
-            windows: self
-                .windows
-                .iter()
-                .filter(|w| !w.place.minimized)
-                .map(|w| window_view(w, has_agent))
-                .collect(),
+            windows: self.windows_on(None),
             trials: self.trials(),
             signs: BTreeMap::new(),
             news: self.windows.iter().filter_map(news_of).collect(),
@@ -44,7 +38,29 @@ impl Runtime {
             questions: self.question_views(),
             agent: self.agent_status(),
             shortcuts: self.shortcuts(),
+            second_screen: false,
+            device: String::new(),
         }
+    }
+
+    /// The windows that can be seen on this screen, or on that of a device.
+    pub(crate) fn windows_on(&self, screen: Option<&str>) -> Vec<UiNode> {
+        let has_agent = self.has_agent();
+        let is_shown = |it: &&Window| !it.place.minimized && it.screen.as_deref() == screen;
+        let view = |window: &Window| {
+            let mut view = window_view(window, has_agent);
+            if let UiNode::Window { menus, .. } = &mut view {
+                menus.extend(self.title_menu(window));
+            }
+            view
+        };
+        self.windows.iter().filter(is_shown).map(view).collect()
+    }
+
+    /// What a right click on the title offers besides what every window has.
+    fn title_menu(&self, window: &Window) -> Option<WidgetMenu> {
+        let items = self.screen_items(window);
+        (!items.is_empty()).then(|| WidgetMenu::new(TITLE, items))
     }
 
     pub(super) fn trials(&self) -> Vec<String> {
@@ -62,6 +78,7 @@ impl Runtime {
         for window in self.windows.iter_mut() {
             window.app.observe(&system);
         }
+        let system = self.system_on(None);
         if let Some(bar) = &mut self.bar {
             bar.observe(&system);
         }
@@ -90,6 +107,7 @@ impl Runtime {
             branches: self.branches.all(),
             windows: windows.collect(),
             invites: self.invites.clone(),
+            devices: self.device_info(),
             circle: self.circle.clone(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
@@ -114,6 +132,14 @@ impl Runtime {
         let mut known = self.registry.infos().into_iter();
         let known = known.find(|info| info.id == window.app_id && window.source.is_none());
         known.map_or(window.app.icon(), |info| info.icon)
+    }
+
+    /// The bar as it is with these windows. It keeps what it saw last.
+    pub(crate) fn bar_with(&mut self, system: &SystemInfo) -> Option<UiNode> {
+        if let Some(bar) = &mut self.bar {
+            bar.observe(system);
+        }
+        self.bar_view()
     }
 
     /// The first row in the bar app's window.

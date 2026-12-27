@@ -11,9 +11,10 @@ use os_core::{Display, Message, OsError};
 use os_engine::lua::wall_clock;
 use os_engine::runtime::{Runtime, now_ms};
 
+use crate::devices::Devices;
 use crate::options::Options;
 use crate::people::show_people;
-use crate::sharing::Sharing;
+use crate::sharing::{NEARBY, Sharing};
 use crate::{brains, start};
 
 pub fn run(options: &Options) -> Result<(), OsError> {
@@ -22,9 +23,11 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     let (_, answers) = std::sync::mpsc::channel();
     let agent = brains::connect(options, answers)?;
     let window = new_window("SalmOS".into())?;
-    let sharing = Sharing::new(options.server.as_deref(), window.waker())?;
     let _lock = start::lock_data(options)?;
-    let runtime = start::start_runtime(options, &themes, agent)?;
+    let mut runtime = start::start_runtime(options, &themes, agent)?;
+    let wake: Arc<dyn Fn() + Send + Sync> = Arc::from(window.waker());
+    let devices = start::open_devices(options, &mut runtime, wake.clone())?;
+    let sharing = Sharing::new(options.server.as_deref(), devices.identity(), NEARBY, wake)?;
 
     let files_changed = Arc::new(AtomicBool::new(false));
     start::watch_files(options, files_changed.clone(), window.waker());
@@ -36,11 +39,13 @@ pub fn run(options: &Options) -> Result<(), OsError> {
         clipboard,
         copied,
         sharing,
+        devices,
         shown: None,
         files_changed,
     };
     computer.runtime.on_wake(window.waker());
-    if let Some(invitation) = computer.sharing.invite_all(&mut computer.runtime) {
+    if let Some(invitation) = computer.sharing.invite_all(&mut computer.runtime, &computer.devices)
+    {
         println!("{invitation}");
     }
     let scale = computer.runtime.scale();
@@ -66,8 +71,9 @@ struct Computer {
     /// What is copied in any program. `None` while the person doesn't want us to look.
     copied: Option<Receiver<String>>,
     sharing: Sharing,
-    /// The version of the desktop that is on the screen, and the remote people there.
-    shown: Option<(u64, People)>,
+    devices: Devices,
+    /// The version of the desktop that is on the screen and of those on other devices, and the remote people there.
+    shown: Option<(u64, u64, Display, People)>,
     /// Another program changed something in the workspace.
     files_changed: Arc<AtomicBool>,
 }
@@ -77,7 +83,13 @@ impl Computer {
     fn step(&mut self, event: UiEvent) -> Result<News, OsError> {
         match event {
             UiEvent::Resized(display) => self.display = display,
-            UiEvent::Message(message) => self.dispatch(message),
+            UiEvent::Message(message) => {
+                if let Some(message) = self.devices.send(message) {
+                    self.dispatch(message);
+                }
+            }
+            // Nobody finds files on another computer from here.
+            UiEvent::Search(_) if self.devices.is_away() => {}
             UiEvent::Search(words) => self.runtime.search(&words),
             UiEvent::Tick => {
                 if self.files_changed.swap(false, Ordering::Relaxed) {
@@ -91,9 +103,10 @@ impl Computer {
         self.sharing.news().iter().for_each(|line| println!("{line}"));
         let messages = self.sharing.received();
         messages.into_iter().for_each(|message| self.dispatch(message));
-        self.sharing.follow(&mut self.runtime);
+        self.devices.step(&mut self.runtime, &mut self.sharing)?;
+        self.sharing.follow(&mut self.runtime, &self.devices);
         let people = self.sharing.people().clone();
-        let now = Some((self.runtime.version(), people));
+        let now = Some((self.runtime.version(), self.devices.version(), self.display, people));
         let (found, scale) = (self.runtime.new_found(), self.runtime.scale());
         if self.shown == now {
             return Ok(News { desktop: None, found, scale });
@@ -102,6 +115,7 @@ impl Computer {
         self.sharing.publish(&mut self.runtime)?;
         let mut desktop = self.runtime.desktop();
         show_people(&mut desktop, self.sharing.people());
+        let desktop = self.devices.shown(desktop, &self.runtime, &self.themes, self.display);
         Ok(News { desktop: Some(desktop), found, scale })
     }
 

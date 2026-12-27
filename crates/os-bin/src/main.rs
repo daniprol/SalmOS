@@ -5,7 +5,8 @@
 //! - [`folders`]: where the files are when no flag says it.
 //! - [`start`]: brings the OS up from the flags: themes, apps, memory, first start.
 //! - [`brains`]: the language model that was chosen.
-//! - [`sharing`]: `--server`, for the window and for the headless mode.
+//! - [`sharing`]: who can come to this desktop: `--server`, invitations, and the person's devices.
+//! - [`devices`]: the other computers of the person, and whose desktop is on this screen.
 //! - `local`: this computer's desktop in a window.
 //! - `viewer`: somebody else's desktop in a window, `--connect`.
 //! - `people`: who else is here, in the taskbar of both.
@@ -13,6 +14,7 @@
 //! - [`installer`]: `salmos update` and `salmos uninstall`.
 
 mod brains;
+mod devices;
 mod folders;
 mod headless;
 mod installer;

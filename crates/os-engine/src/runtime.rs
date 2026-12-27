@@ -12,9 +12,12 @@ mod activity;
 mod agent_api;
 mod bus;
 mod clipboard;
+pub(crate) mod devices;
+mod moving;
 mod private;
 mod queue;
 pub(crate) mod schedule;
+pub(crate) mod screens;
 mod settings;
 mod sharing;
 pub(crate) mod shortcuts;
@@ -53,6 +56,8 @@ use crate::services::Links;
 pub(crate) use bus::RECENT_EVENTS;
 use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
+pub use devices::DeviceWish;
+use devices::Devices;
 use queue::Queued;
 use schedule::Schedule;
 pub use start::{Agents, AppFromSource, Connect, GoOnline, RuntimeConfig, now_ms};
@@ -111,6 +116,8 @@ pub struct Runtime {
     pub(crate) schedule: Schedule,
     /// The open invitations to this desktop.
     pub(crate) invites: Vec<Invite>,
+    /// The person's other computers.
+    pub(crate) devices: Devices,
     pub(crate) guests: People,
     /// The name of the person on this computer.
     person: String,
@@ -172,7 +179,7 @@ impl Runtime {
     /// the window they belong to.
     pub fn dispatch(&mut self, message: Message) -> Result<(), OsError> {
         let uses_the_app = !message.msg_type.starts_with("os.") || is_personal(&message.msg_type);
-        if message.actor == Actor::Human && uses_the_app {
+        if message.actor.is_owner() && uses_the_app {
             self.refused.remove(&message.window_id);
         }
         let result = self.perform(message, None);

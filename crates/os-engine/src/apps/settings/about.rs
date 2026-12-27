@@ -2,7 +2,7 @@
 
 use os_core::{IconName, SystemInfo, TextStyle, UiNode, to_translate, tr, tr_with};
 
-use crate::apps::widgets::{column, dim, press_to_ask, row, table, text};
+use crate::apps::widgets::{button, column, dim, press_to_ask, row, section, table, text};
 
 const WHAT_IT_IS: &str = to_translate(
     "A desktop where every window is live data. You see widgets, and AI \
@@ -30,5 +30,20 @@ pub fn view(system: &SystemInfo) -> Vec<UiNode> {
         row(vec![logo, column(vec![text("SalmOS", TextStyle::Heading), dim(version)])]),
         text(format!("{} {ask}", tr(WHAT_IT_IS)), TextStyle::Normal),
         table("keys", &[tr("Keys"), tr("What they do")], rows, Vec::new(), None),
+        section(
+            tr("Take SalmOS to another computer"),
+            vec![
+                dim(tr(
+                    "Add it in the app People. Or save the look, the settings and the apps in the drawer as a file, and put it into the SalmOS folder there. Keys never go along.",
+                )),
+                UiNode::Flow {
+                    children: vec![
+                        button("os.save_settings", tr("Save my settings as a file"), true),
+                        button("os.use_settings", tr("Use settings.salmos"), true),
+                    ],
+                },
+                dim(&system.devices.note),
+            ],
+        ),
     ]
 }

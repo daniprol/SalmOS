@@ -176,6 +176,10 @@ impl Controller {
         match does {
             Does::Nothing | Does::Pick(_) => None,
             Does::App(id) => Some(message_of_item(&key.window, id)),
+            Does::Title(item) => match &about {
+                About::Window { id, .. } => Some(message_of_item(id, item)),
+                _ => None,
+            },
             Does::Cut | Does::Copy | Does::Paste | Does::SelectAll => {
                 self.edit_from_menu(does, &key, scene)
             }

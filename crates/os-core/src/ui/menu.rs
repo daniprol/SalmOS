@@ -7,13 +7,16 @@ use serde::{Deserialize, Serialize};
 
 use super::IconName;
 
+/// What [`WidgetMenu::of`] is for the title of a window. Only the OS adds such items.
+pub const TITLE: &str = "os.title";
+
 /// The actions for one widget. The keys of its items work too while the widget has the keyboard.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WidgetMenu {
     /// The `id` of the widget. For a list or table with a selection the items are about the selected rows: a
     /// right click selects the row under the mouse first, unless it is selected already.
     ///
-    /// Empty for the place where no widget is.
+    /// Empty for the place where no widget is, and [`TITLE`] for the title of the window.
     #[serde(default)]
     pub of: String,
     pub items: Vec<MenuItem>,

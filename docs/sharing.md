@@ -4,6 +4,8 @@ Another computer can show your desktop, or work on it with you. SalmOS doesn't s
 the widgets as data and then only what changed. The other computer draws them itself, so the picture is
 sharp and scrolling is immediate.
 
+For a second computer of your own, there is an [easier way](devices.md) that you set up once.
+
 ## Share yours
 
 ```bash
@@ -63,8 +65,8 @@ fingerprint of your certificate:
 salmos --connect 'quic://192.168.1.20:7070/?token=...#cert=...' --name Ana
 ```
 
-There is nothing to set up. SalmOS makes a new certificate each time you start to share, and the other
-SalmOS connects only to the computer that has it. Send the link in a way that only the other person can
+There is nothing to set up. SalmOS makes a new certificate each time you start to share, or keeps one if you
+have [devices](devices.md). The other SalmOS connects only to the computer that has it. Send the link in a way that only the other person can
 read, such as an encrypted chat.
 
 A firewall must let **UDP** through on that port. SalmOS doesn't open a way through your router: over

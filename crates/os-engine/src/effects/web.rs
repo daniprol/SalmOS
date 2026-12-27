@@ -1,7 +1,7 @@
 //! Web pages, and shared apps behind a link. What reads them is an adapter, and slow, so it works on a
 //! background thread.
 
-use os_core::{Actor, Browsed, LinkText, OsError, PageAction, tr};
+use os_core::{Browsed, LinkText, OsError, PageAction, tr};
 use serde_json::json;
 
 use super::{Outcome, Request};
@@ -23,7 +23,7 @@ impl Runtime {
         // A page can make a click on any link do something, such as buy. Nobody is asked about links,
         // so everybody but the person only gets to the address.
         if let PageAction::Follow { click, .. } = &mut action {
-            *click = request.acting_as() == Actor::Human;
+            *click = request.acting_as().is_owner();
         }
         // An agent can read a page without a window.
         let window_id = match request.ticket.and(request.run()) {

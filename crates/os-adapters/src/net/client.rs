@@ -43,7 +43,7 @@ impl NetworkTransport {
             .map_err(|error| network_error(error.to_string()))?;
         let connecting =
             async { timeout(CONNECT_TIMEOUT, wire::connect(link, MAX_PACKET_BYTES)).await };
-        let (sender, receiver) = runtime
+        let (sender, mut receiver) = runtime
             .block_on(connecting)
             .map_err(|_| network_error("no answer".into()))?
             .map_err(network_error)?;
@@ -56,8 +56,11 @@ impl NetworkTransport {
         let exchange = async move {
             tokio::select! {
                 () = send_packets(sender, to_send) => {}
-                () = receive_packets(receiver, received, waker) => {}
+                () = receive_packets(&mut receiver, received, waker) => return,
             }
+            // Closing TCP with unread packets would reset the connection, and the host would lose what we sent.
+            let until_closed = async { while receiver.next().await.is_ok() {} };
+            let _ = timeout(LEAVE_TIMEOUT, until_closed).await;
         };
         std::thread::Builder::new()
             .name("salmos-view".into())
@@ -125,7 +128,7 @@ async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>
 
 /// Runs until the connection closes.
 async fn receive_packets(
-    mut receiver: Receiver,
+    receiver: &mut Receiver,
     received: mpsc::Sender<Result<NetPacket, OsError>>,
     wake: WakeUp,
 ) {

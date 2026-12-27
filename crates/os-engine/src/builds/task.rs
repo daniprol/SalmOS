@@ -3,7 +3,7 @@
 //! record of the steps, copies of the files that they needed, and the files that came of them.
 
 use os_core::agent::FsOp;
-use os_core::{Actor, Command, JournalStep, Message, OsError, Run, ShellMode, ToolCall, tr_with};
+use os_core::{Command, JournalStep, Message, OsError, Run, ShellMode, ToolCall, tr_with};
 use serde_json::{Value, json};
 
 use super::code::{SAMPLES, STEPS, WROTE};
@@ -35,7 +35,7 @@ impl Runtime {
         id: &str,
         wish: Option<&str>,
     ) -> Result<(), OsError> {
-        if message.actor != Actor::Human {
+        if !message.actor.is_owner() {
             let problem = "only the person at this computer can make an app from a task";
             return Err(OsError::Denied(problem.into()));
         }
