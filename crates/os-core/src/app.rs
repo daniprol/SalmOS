@@ -15,6 +15,7 @@ use crate::event::{Actor, Command, EventRecord, Message};
 use crate::language::Language;
 use crate::mode::Source;
 use crate::package::{Installed, May};
+use crate::program::Computer;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
@@ -138,6 +139,11 @@ pub trait App {
     /// How many new things wait in the app, such as messages. The taskbar shows the number.
     fn news(&self) -> usize {
         0
+    }
+
+    /// What carries out a [`Command::Compute`] of this app. Only an app in WebAssembly has it.
+    fn computer(&self) -> Option<Computer> {
+        None
     }
 
     /// Why the code of the app crashed, until it gets a new state. Only the wall that the OS puts around

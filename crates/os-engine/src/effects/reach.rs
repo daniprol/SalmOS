@@ -58,6 +58,7 @@ impl Workspace {
             | Command::ExportDocument { path, new_path } => {
                 vec![path.clone(), new_path.clone()]
             }
+            Command::Compute { files, .. } => files.clone(),
             Command::RestorePath { item } => vec![self.place_of(item)],
             _ => Vec::new(),
         }
@@ -91,8 +92,7 @@ impl Runtime {
         if matches!(&request.command, Command::Chat { action: ChatAction::Say { .. } }) {
             return false;
         }
-        let path = private_read(&self.workspace, &request.command);
-        path.is_none_or(|path| {
+        private_reads(&self.workspace, &request.command).into_iter().all(|path| {
             self.opened_private.contains(&(request.window_id.clone(), path.to_string()))
         })
     }
@@ -101,14 +101,13 @@ impl Runtime {
     pub(super) fn remember_private(&mut self, request: &Request) {
         let private = match &request.command {
             _ if request.ticket.is_some() => return,
-            Command::RunShell { command, .. } if names_private(command) => command,
-            command => match private_read(&self.workspace, command) {
-                Some(path) => path,
-                None => return,
-            },
+            Command::RunShell { command, .. } if names_private(command) => vec![command.as_str()],
+            command => private_reads(&self.workspace, command),
         };
-        let is_new = self.opened_private.insert((request.window_id.clone(), private.into()));
-        if is_new {
+        let before = self.opened_private.len();
+        let private = private.into_iter().map(|it| (request.window_id.clone(), it.to_string()));
+        self.opened_private.extend(private);
+        if self.opened_private.len() > before {
             self.save_opened();
         }
     }
@@ -170,9 +169,16 @@ impl Runtime {
     }
 }
 
-/// The path of a private file or folder that a command reads.
-fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a str> {
+/// The paths of the private files and folders that a command reads.
+fn private_reads<'a>(workspace: &Workspace, command: &'a Command) -> Vec<&'a str> {
     match command {
+        Command::Compute { files, .. } => {
+            let is_private = |path: &&String| {
+                let read = Command::ReadFile { path: path.to_string(), lines: None };
+                workspace.reach(&read).is_private
+            };
+            files.iter().filter(is_private).map(String::as_str).collect()
+        }
         Command::ListDir { path }
         | Command::ReadFile { path, .. }
         | Command::OpenDocument { path }
@@ -182,9 +188,9 @@ fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a s
         | Command::OutlineDocument { path }
         | Command::OpenPicture { path, .. }
         | Command::FindFiles { path, .. } => {
-            workspace.reach(command).is_private.then_some(path.as_str())
+            workspace.reach(command).is_private.then_some(path.as_str()).into_iter().collect()
         }
-        _ => None,
+        _ => Vec::new(),
     }
 }
 

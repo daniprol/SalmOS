@@ -233,6 +233,7 @@ impl Runtime {
             running: Vec::new(),
             confines: confine::is_possible(),
             programs: Vec::new(),
+            computing: Vec::new(),
             hands: Hands::default(),
             results: VecDeque::new(),
             version: 1,

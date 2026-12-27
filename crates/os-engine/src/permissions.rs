@@ -483,6 +483,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::OutlineDocument { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
+        // Without files, it only thinks.
+        Command::Compute { files, .. } => (!files.is_empty()).then_some(Capability::FsRead),
         Command::WriteFile { .. }
         | Command::EditDocument { .. }
         | Command::RenamePath { .. }

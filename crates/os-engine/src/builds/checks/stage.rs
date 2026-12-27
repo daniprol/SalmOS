@@ -6,13 +6,13 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use os_core::{App, OsError};
+use os_core::OsError;
 
 use super::running::Running;
+use super::tested::Code;
 use crate::builds::code::{Files, REMEMBERED, in_parts, samples};
 use crate::builds::room::Room;
 use crate::desktop::check_view;
-use crate::lua::app::load_with_view;
 use crate::lua::sandbox::{Sandbox, readable};
 
 /// What `os.time()` says, in milliseconds.
@@ -22,7 +22,7 @@ pub type Clock = Rc<Cell<u64>>;
 pub struct Stage<'a> {
     pub id: &'a str,
     pub files: Rc<Files>,
-    pub code: String,
+    pub code: Code,
     pub folder: &'a Path,
 }
 
@@ -34,10 +34,10 @@ impl Stage<'_> {
     /// Loads the app. The caller goes on with [`Running::restart`].
     pub fn load(&self) -> Result<Running, String> {
         let explain = |error: OsError| in_words(&self.files, self.id, &error.to_string());
-        let (app, view) = load_with_view(self.id, &self.code).map_err(explain)?;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
         let clock = Rc::new(Cell::new(now.as_millis() as u64));
-        set_clock(app.sandbox(), &clock).map_err(explain)?;
+        let (tested, view) = self.code.load(self.id, &clock).map_err(explain)?;
+        let app = tested.app();
         let capabilities = app.capabilities();
         check_view(&view, self.id, &capabilities, true).map_err(explain)?;
         let model = app.state_json();
@@ -50,8 +50,9 @@ impl Stage<'_> {
             id: self.id.into(),
             files: self.files.clone(),
             capabilities,
-            listed: app.listed_messages(),
-            app,
+            listed: tested.listed_messages(),
+            app: tested,
+            code: self.code.clone(),
             room,
             clock,
             timers: Vec::new(),

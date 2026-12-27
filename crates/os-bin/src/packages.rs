@@ -14,7 +14,9 @@ use os_adapters::package::packed;
 use os_adapters::ui::fit_check;
 use os_core::package::{Address, CHANGES, ENDING, MANIFEST};
 use os_core::{May, OsError, Package, PackageKind};
-use os_engine::checks::{Files, MAIN, Report, SAMPLES, TESTS, check_app};
+use os_engine::checks::{
+    Files, MAIN, Report, SAMPLES, TESTS, check_app, check_program, program_in,
+};
 
 const NEW_APP: &str = include_str!("packages/app.lua");
 const NEW_TESTS: &str = include_str!("packages/tests.lua");
@@ -159,15 +161,22 @@ fn read(folder: &Path) -> Result<Package, OsError> {
 /// reaches nothing else. Then compares what it wants with what the package says.
 fn check(folder: &Path) -> Result<(Package, Report), OsError> {
     let package = read(folder)?;
-    let code = package.code().filter(|_| package.kind == PackageKind::App);
-    let code = code.ok_or_else(|| {
-        OsError::Invalid(format!("only apps in Lua can be checked, and {} is none", package.name))
-    })?;
+    if package.kind != PackageKind::App {
+        let text = format!("only apps can be checked, and {} is none", package.name);
+        return Err(OsError::Invalid(text));
+    }
     let tests = text(&folder.join(TESTS))?.unwrap_or_else(|| NO_TESTS.into());
-    let mut files = Files::from([(MAIN.to_string(), code.to_string()), (TESTS.to_string(), tests)]);
+    let mut files = Files::from([(TESTS.to_string(), tests)]);
     add_samples(folder, SAMPLES.trim_end_matches('/'), &mut files)?;
-    let room = tempfile::tempdir().map_err(|error| OsError::File(error.to_string()))?;
-    let mut report = check_app(&package.id, &files, &room.path().join("room"), Some(&fit_check()));
+    let place = tempfile::tempdir().map_err(|error| OsError::File(error.to_string()))?;
+    let (room, fits) = (place.path().join("room"), fit_check());
+    let mut report = match (program_in(&package), package.code()) {
+        (Some(program), _) => check_program(&package.id, &program?, &files, &room, Some(&fits)),
+        (None, code) => {
+            files.insert(MAIN.into(), code.unwrap_or_default().into());
+            check_app(&package.id, &files, &room, Some(&fits))
+        }
+    };
     let wants = report.about.as_ref().map(|about| about.may.clone()).unwrap_or_default();
     report.problems.extend(difference(&wants, &package.may));
     Ok((package, report))
@@ -336,6 +345,7 @@ mod tests {
         fs::write(folder.join("app.wasm"), b"\0asm\xff").unwrap();
         let package = read(&folder).unwrap();
         assert_eq!(package.files["app.wasm"], packed(b"\0asm\xff".into()));
-        assert!(check(&folder).unwrap_err().to_string().contains("only apps in Lua"));
+        let problems = check(&folder).unwrap().1.problems.join("\n");
+        assert!(problems.contains("the program of this app"), "{problems}");
     }
 }

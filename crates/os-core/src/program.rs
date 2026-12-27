@@ -9,14 +9,20 @@
 //! | `start` | [`ProgramStart`]: what the app is, and the model of a new window |
 //! | `update` | [`ProgramUpdate`]: the new model, and what the OS should do |
 //! | `view` | a [`crate::UiNode::Window`] |
+//! | `compute` | whatever the app wants to know, see [`Command::Compute`]. Only here it can read files |
 //!
 //! Nothing stays between two calls, so everything that the app has to know is in its model. A program that
 //! ends with an error code has a mistake, and what it wrote to its standard error says which one.
+
+use std::fs::File;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::app::MessageFields;
+use crate::error::OsError;
 use crate::event::{Command, Message};
 use crate::language::Language;
 use crate::package::May;
@@ -35,6 +41,20 @@ pub enum ProgramAsk<Model = Value> {
     Start,
     Update { model: Model, message: Message },
     View { model: Model },
+    Compute { input: Value },
+}
+
+/// Runs a program for a [`Command::Compute`], on any thread.
+pub type Computer = Arc<dyn Fn(Job) -> Result<Value, OsError> + Send + Sync>;
+
+/// What a program gets for a [`Command::Compute`].
+#[derive(Debug, Default)]
+pub struct Job {
+    pub input: Value,
+    /// Each with the name that the program knows it by. It can only read them.
+    pub files: Vec<(String, File)>,
+    /// Becomes true when nobody waits for the answer any more.
+    pub is_over: Arc<AtomicBool>,
 }
 
 /// What a program can't find out by itself.

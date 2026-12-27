@@ -48,6 +48,7 @@ impl Runtime {
             | Command::WriteFile { path, .. }
             | Command::DeletePath { path }
             | Command::MakeFolder { path } => whole(path),
+            Command::Compute { files, .. } => files.iter_mut().for_each(whole),
             Command::EditDocument { path, take_back, .. } => {
                 whole(path);
                 take_back.iter_mut().for_each(|it| whole(&mut it.against));

@@ -258,6 +258,9 @@ impl Question {
             | Command::OpenPicture { path, .. } => {
                 (tr_with("read {path}", &[("path", path)]), tr(PRIVATE).into())
             }
+            Command::Compute { files, .. } => {
+                (tr_with("read {path}", &[("path", &files.join(", "))]), tr(PRIVATE).into())
+            }
             Command::ListDir { path } => {
                 (tr_with("look into the folder {path}", &[("path", &path)]), tr(PRIVATE).into())
             }

@@ -1,5 +1,6 @@
-//! The part of WASI that a program needs to read a call, write its answer and look at the clock. For
-//! every other function of WASI, such as opening a file, the answer is that there is no such thing.
+//! The part of WASI that a program needs to read a call, write its answer and look at the clock, and in
+//! [`super::files`] the part for the files of a `compute`. For every other function of WASI, such as making a
+//! folder, the answer is that there is no such thing.
 //!
 //! A pointer of a program is only ever a place in its own memory, and one that is outside ends the run.
 
@@ -9,18 +10,21 @@ use std::hash::{BuildHasher, Hasher};
 use os_core::OsError;
 use wasmi::{Caller, Error, ExternType, Linker, Memory, Module, Val};
 
+use super::files;
 use super::program::{Run, problem};
 use crate::runtime::now_ms;
 
-const WASI: &str = "wasi_snapshot_preview1";
+pub(super) const WASI: &str = "wasi_snapshot_preview1";
 /// The numbers with which WASI says how it went.
-const DONE: i32 = 0;
-const NO_SUCH_FILE: i32 = 8;
+pub(super) const DONE: i32 = 0;
+pub(super) const NO_SUCH_FILE: i32 = 8;
 
 /// The most that a program can answer.
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 /// How much of what it says about a mistake is kept.
 const MAX_ERRORS: usize = 2000;
+/// The longest name of a file that is read.
+const MAX_NAME: usize = 4096;
 /// The most random bytes in one call.
 const MAX_RANDOM: usize = 64 * 1024;
 
@@ -42,13 +46,13 @@ impl Pipes {
 /// Gives a program all the functions that it asks for. One that wants something else can't start.
 pub(super) fn link(module: &Module) -> Result<Linker<Run>, OsError> {
     let mut linker = Linker::new(module.engine());
-    add_known(&mut linker).map_err(problem)?;
+    add_known(&mut linker).and_then(|()| files::add_known(&mut linker)).map_err(problem)?;
     for import in module.imports() {
         let (from, name) = (import.module(), import.name());
         let ExternType::Func(kind) = import.ty() else {
             return Err(problem(format!("it wants `{from}.{name}`, which SalmOS doesn't have")));
         };
-        let is_known = KNOWN.contains(&name);
+        let is_known = KNOWN.contains(&name) || files::KNOWN.contains(&name);
         match from {
             WASI if is_known => {}
             WASI => {
@@ -102,7 +106,7 @@ fn add_known(linker: &mut Linker<Run>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Puts the next part of the input into a list of places.
+/// Puts the next part of the input, or of a file, into a list of places.
 fn read(
     mut caller: Caller<'_, Run>,
     file: i32,
@@ -111,7 +115,7 @@ fn read(
     total: i32,
 ) -> Result<i32, Error> {
     if file != 0 {
-        return Ok(NO_SUCH_FILE);
+        return files::read(caller, file, None, places, count, total);
     }
     let mut sum = 0;
     for index in 0..count {
@@ -177,19 +181,34 @@ fn random(mut caller: Caller<'_, Run>, start: i32, length: i32) -> Result<i32, E
     put(&mut caller, start, &bytes)
 }
 
-fn memory(caller: &Caller<'_, Run>) -> Result<Memory, Error> {
+pub(super) fn memory(caller: &Caller<'_, Run>) -> Result<Memory, Error> {
     let memory = caller.get_export("memory").and_then(|export| export.into_memory());
     memory.ok_or_else(|| Error::new("it doesn't export its memory"))
 }
 
-fn put(caller: &mut Caller<'_, Run>, start: i32, bytes: &[u8]) -> Result<i32, Error> {
+pub(super) fn put(caller: &mut Caller<'_, Run>, start: i32, bytes: &[u8]) -> Result<i32, Error> {
     let start = start as u32 as usize;
     memory(caller)?.write(caller, start, bytes).map_err(|_| outside())?;
     Ok(DONE)
 }
 
+/// A part of the memory that is not longer than a name.
+pub(super) fn bytes_at(
+    caller: &Caller<'_, Run>,
+    start: i32,
+    length: i32,
+) -> Result<Vec<u8>, Error> {
+    let mut bytes = vec![0; (length as u32 as usize).min(MAX_NAME)];
+    memory(caller)?.read(caller, start as u32 as usize, &mut bytes).map_err(|_| outside())?;
+    Ok(bytes)
+}
+
 /// The start and the length of a place in a list of them.
-fn place(caller: &Caller<'_, Run>, places: i32, index: i32) -> Result<(usize, usize), Error> {
+pub(super) fn place(
+    caller: &Caller<'_, Run>,
+    places: i32,
+    index: i32,
+) -> Result<(usize, usize), Error> {
     let entry = (places as u32 as usize).saturating_add(index as usize * 8);
     let mut numbers = [0; 8];
     memory(caller)?.read(caller, entry, &mut numbers).map_err(|_| outside())?;
@@ -197,6 +216,6 @@ fn place(caller: &Caller<'_, Run>, places: i32, index: i32) -> Result<(usize, us
     Ok((u32::from_le_bytes([a, b, c, d]) as usize, u32::from_le_bytes([e, f, g, h]) as usize))
 }
 
-fn outside() -> Error {
+pub(super) fn outside() -> Error {
     Error::new("it uses a place outside of its memory")
 }

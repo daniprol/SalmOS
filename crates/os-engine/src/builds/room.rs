@@ -6,7 +6,7 @@ use std::path::Path;
 use os_core::{Actor, App, Command, Mode, OsError, tr, tr_with};
 
 use super::code::{Files, samples};
-use crate::effects::{Outcome, Workspace, files};
+use crate::effects::{Outcome, Workspace, compute_now, files};
 use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::search;
 
@@ -51,27 +51,11 @@ impl Room {
         command: &Command,
         app: &dyn App,
     ) -> Result<Outcome, OsError> {
-        let verdict = check(&Attempt {
-            actor: &Actor::Human,
-            window_id,
-            command,
-            capabilities: &app.capabilities(),
-            code_was_patched: true,
-            overwrites: false,
-            // Only what is refused counts here.
-            mode: Mode::Ask,
-            has_foreign: false,
-            is_for_person: true,
-            reach: Reach::default(),
-            limits: Limits::of(app, &self.workspace, command),
-            stays_on_copy: false,
-            is_expected: false,
-            access: Access::Reads,
-        });
-        if let Verdict::Deny(reason) = verdict {
-            return Err(OsError::Denied(reason));
-        }
+        self.allows(window_id, command, app)?;
         let what = match command {
+            Command::Compute { files, input } => {
+                return compute_now(app, &self.workspace, files, input.clone());
+            }
             Command::FindFiles { path, words, every_line } => {
                 self.workspace.folder(path)?;
                 let root = self.workspace.root();
@@ -111,5 +95,30 @@ impl Room {
             "an app can't {what} before it is installed",
             &[("what", &what)],
         )))
+    }
+
+    /// The same rules, without doing anything.
+    pub fn allows(&self, window_id: &str, command: &Command, app: &dyn App) -> Result<(), OsError> {
+        let verdict = check(&Attempt {
+            actor: &Actor::Human,
+            window_id,
+            command,
+            capabilities: &app.capabilities(),
+            code_was_patched: true,
+            overwrites: false,
+            // Only what is refused counts here.
+            mode: Mode::Ask,
+            has_foreign: false,
+            is_for_person: true,
+            reach: Reach::default(),
+            limits: Limits::of(app, &self.workspace, command),
+            stays_on_copy: false,
+            is_expected: false,
+            access: Access::Reads,
+        });
+        if let Verdict::Deny(reason) = verdict {
+            return Err(OsError::Denied(reason));
+        }
+        Ok(())
     }
 }
