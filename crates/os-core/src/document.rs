@@ -7,17 +7,22 @@
 //! directions, and it only works while the old lines are still there. That is all there is to undo, to two
 //! people in the same text, and to an agent that works in a file while the person does.
 //!
+//! - [`cells`]: the lines of a CSV file as the cells of a table.
+//! - [`block`]: how a block of cells is copied, and how others take its place.
 //! - [`mod@line`]: a line, its kind and its marks.
 //! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
 //! - [`typing`]: what a key does to the lines.
 //! - [`view`]: the part of a document that a widget shows.
 
+mod block;
+pub mod cells;
 mod line;
 mod step;
 mod typing;
 mod view;
 
+pub use block::{Block, Rows, as_copied, column_name};
 pub use line::{Line, LineKind, Mark, MarkLook, lines_of, text_of};
 pub use step::Step;
 pub use typing::{put, selected_text};
-pub use view::{DocumentLook, Seen, Selection, Spot};
+pub use view::{DocumentLook, Seen, Selection, Spot, TableShape};

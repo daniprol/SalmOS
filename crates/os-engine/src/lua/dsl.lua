@@ -260,11 +260,12 @@ define_widget("Feed", "feed", { "id", "rows" },
 
 -- A text file, for reading and writing. It must be open, see `cmd.open_document`. The OS shows its lines,
 -- takes what the person types, and saves it, so the app does nothing for that. "code" has numbers and
--- colors, and "page" is for prose. When `show` changes, it goes there, as in
--- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters
+-- colors, "page" is for prose, and "table" shows a CSV file as cells. When `show` changes, it goes there, as in
+-- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters.
+-- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`
 local spot = check.record({ line = position }, { letter = position })
 define_widget("Document", "document", { "id", "path", "look" }, { id = text, path = text },
-  { look = one_of { "code", "page" }, show = check.record({ from = spot }, { to = spot }) },
+  { look = one_of { "code", "page", "table" }, show = check.record({ from = spot }, { to = spot }) },
   function(document)
     local show = document.show
     if show then show.to = show.to or { line = show.from.line, letter = show.from.letter } end

@@ -91,7 +91,9 @@ impl App for TestApp {
             self.source.iter().chain(&self.patches).map(|json| serde_json::from_str(json).unwrap()),
         );
         if let Some(path) = self.model["shown"].as_str() {
-            let document = json!({ "type": "document", "id": "doc", "path": path });
+            let is_table = path.ends_with(".csv");
+            let look = if is_table { "table" } else { "code" };
+            let document = json!({ "type": "document", "id": "doc", "path": path, "look": look });
             children.push(serde_json::from_value(document).unwrap());
         }
         if self.id == super::BAR_ID {

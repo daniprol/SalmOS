@@ -182,7 +182,9 @@ end
 - The file has to be open: [`cmd.open_document`](commands.md#documents) asks for it. Without `fs_write` nobody can type in it.
 - When an agent wrote or changed the code of the app, SalmOS asks before the first letter. With **Always for this file** it asks only
   once, and otherwise before each letter.
-- `look` is `"code"`, with numbers and colors, or `"page"`, for prose. `"code"` without it.
+- `look` is `"code"`, with numbers and colors, `"page"`, for prose, or `"table"`, for the cells of a CSV file. `"code"` without it.
+- In a table, `letter` means the column: `show = { from = { line = 3, letter = 2 } }` goes to B3. A row has the number of its line in the
+  file. A cell that changes is written into its line, and all others stay as they were. There are no formulas.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
   changes. Without `to` it only places the caret. Lines and letters count from 1.
 - The same widget can show one file after the other. For each it remembers where the person was.

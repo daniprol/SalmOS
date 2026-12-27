@@ -182,8 +182,8 @@ impl Controller {
             }
             Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
             Hit::ChatLog { key, at } => self.press_in_chat_log(key, at, is_double, mods, scene),
-            Hit::Document { key, at, on_number } => {
-                self.press_in_document(key, (at, on_number), is_double, mods, scene);
+            Hit::Document { key, at, side } => {
+                self.press_in_document(key, (at, side), is_double, mods, scene);
             }
             Hit::Picture { key, at } => return Some(self.press_on_picture(key, at, is_double)),
             Hit::Slider(key) => {
@@ -339,9 +339,9 @@ impl Controller {
             Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
             Some(Hit::Terminal { key, .. }) => Some(Hit::Terminal { key: key.clone(), at: 0 }),
             Some(Hit::ChatLog { key, .. }) => Some(Hit::ChatLog { key: key.clone(), at: 0 }),
-            Some(Hit::Document { key, on_number, .. }) => {
-                let (key, on_number) = (key.clone(), *on_number);
-                Some(Hit::Document { key, at: Spot::default(), on_number })
+            Some(Hit::Document { key, side, .. }) => {
+                let (key, side) = (key.clone(), *side);
+                Some(Hit::Document { key, at: Spot::default(), side })
             }
             Some(Hit::Picture { key, .. }) => Some(Hit::Picture { key: key.clone(), at: (0, 0) }),
             other => other.clone(),

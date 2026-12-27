@@ -116,7 +116,7 @@ impl<'s> Editing<'s> {
             DocumentLook::Code => {
                 first.chars().take(from.letter).take_while(|ch| matches!(ch, ' ' | '\t')).collect()
             }
-            DocumentLook::Page => String::new(),
+            DocumentLook::Page | DocumentLook::Table => String::new(),
         };
         self.put(&format!("\n{indent}"))
     }

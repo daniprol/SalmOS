@@ -57,6 +57,31 @@ impl Paper<'_> {
         (rows, y + if index + 1 == self.seen.total { self.pad } else { 0 })
     }
 
+    /// The rows from a place on, where they are on the screen, down to the one below it. The first is the one
+    /// above that place.
+    pub fn rows_from(&self, place: DocumentPlace, view: Rect) -> Vec<DocumentRow> {
+        let mut rows = Vec::new();
+        let mut y = view.y - place.above;
+        let mut is_beyond = false;
+        for line in place.line.saturating_sub(1)..self.seen.total {
+            if is_beyond {
+                break;
+            }
+            let (mut of_line, h) = self.rows(line);
+            if line < place.line {
+                y -= h;
+            }
+            is_beyond = y >= view.bottom();
+            for row in &mut of_line {
+                (row.rect.x, row.rect.y) = (row.rect.x + view.x, row.rect.y + y);
+                row.rect.w = (view.right() - row.rect.x).max(0);
+            }
+            rows.append(&mut of_line);
+            y += h;
+        }
+        rows
+    }
+
     fn height(&self, line: usize) -> i32 {
         // Nothing wraps, so nothing has to be measured.
         if self.wrap_w.is_none() {

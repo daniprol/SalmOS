@@ -24,7 +24,7 @@ impl Painter<'_> {
         }
     }
 
-    fn text_area(&mut self, area: &TextArea, hint: &str, ink: Rgba) {
+    pub(super) fn text_area(&mut self, area: &TextArea, hint: &str, ink: Rgba) {
         let theme = self.ui.t;
         if area.text.is_empty() {
             // Behind the caret.

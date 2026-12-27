@@ -60,7 +60,9 @@ pub use agent_box::{BoxPart, TalkPart};
 pub use card::CARD_DETAIL;
 pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
-pub use document::{DocumentPart, DocumentPlace, DocumentRow, DocumentView};
+pub use document::{
+    DocumentPart, DocumentPlace, DocumentRow, DocumentState, DocumentView, Sheet, column_count,
+};
 pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;
 pub use icons::{CarriedPart, is_icon_of};

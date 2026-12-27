@@ -283,6 +283,7 @@ impl Controller {
         messages.extend(self.tell_size(scene));
         messages.extend(self.tell_page_size(scene));
         messages.extend(self.ask_for_rows(scene));
+        messages.extend(self.leave_cell(scene));
         messages.extend(self.tell_about_documents(scene));
         messages
     }

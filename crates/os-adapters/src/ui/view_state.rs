@@ -4,11 +4,11 @@
 
 use std::collections::HashMap;
 
-use os_core::Found;
+use os_core::{Found, Spot};
 use os_look::widgets::Act;
 
 use super::context_menu::ContextMenu;
-use super::layout::{DocumentView, FeedPlace, FeedSpot};
+use super::layout::{DocumentState, DocumentView, FeedPlace, FeedSpot};
 use super::mode::Choosing;
 use super::rect::Rect;
 
@@ -74,6 +74,16 @@ pub struct Selected {
     pub to: usize,
 }
 
+/// What somebody types into a cell of a table. It goes into the document when they leave the cell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedCell {
+    pub key: WidgetKey,
+    pub at: Spot,
+    pub text: String,
+    /// The person began with a letter and not by opening the cell, so an arrow key leaves it.
+    pub is_new: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ViewState {
     pub hovered: Option<WidgetKey>,
@@ -95,6 +105,8 @@ pub struct ViewState {
     /// The same for each feed, as a row.
     pub feeds: HashMap<WidgetKey, FeedPlace>,
     pub documents: HashMap<WidgetKey, DocumentView>,
+    /// The cell of a table in which the person types.
+    pub cell: Option<TypedCell>,
     /// The menu or select whose items are showing.
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
@@ -245,6 +257,15 @@ impl ViewState {
 
     pub fn document(&self, window: &str, widget: &str) -> DocumentView {
         self.documents.get(&WidgetKey::new(window, widget)).copied().unwrap_or_default()
+    }
+
+    pub fn document_state(&self, window: &str, widget: &str) -> DocumentState<'_> {
+        let cell = self.cell.as_ref().filter(|cell| cell.key.is(window, widget));
+        DocumentState {
+            view: self.document(window, widget),
+            is_focused: self.is_focused(window, widget),
+            typed: cell.map(|cell| (&*cell.text, self.caret)),
+        }
     }
 }
 

@@ -1,7 +1,6 @@
 //! What a widget shows of a document, and what its app hears.
 
-use os_core::document::selected_text;
-use os_core::{Actor, Message, Seen, UiNode, tr};
+use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
 use super::{DOCUMENT, Document, Look, Place, plain};
@@ -20,12 +19,12 @@ impl Runtime {
     pub(crate) fn fill_documents(&self, window_id: &str, view: &mut UiNode) {
         let is_trial = self.is_trial(window_id);
         view.each(&mut |node| {
-            let UiNode::Document { id, path, seen, .. } = node else { return };
+            let UiNode::Document { id, path, look, seen, .. } = node else { return };
             let whole_path = plain(&self.whole_path(window_id, path));
             let document = self.documents.loaded.get(&whole_path);
             let document = document.filter(|_| self.documents.may_use(window_id, &whole_path));
             *seen = Some(Box::new(match document {
-                Some(document) => self.seen(window_id, id, document),
+                Some(document) => self.seen(window_id, id, *look, document),
                 None if path.is_empty() => Seen::default(),
                 None if is_trial => problem(tr("Documents don't open while you try an app")),
                 None => problem(tr("This document is not open")),
@@ -33,14 +32,17 @@ impl Runtime {
         });
     }
 
-    fn seen(&self, window_id: &str, widget: &str, document: &Document) -> Seen {
+    fn seen(&self, window_id: &str, widget: &str, look: DocumentLook, document: &Document) -> Seen {
         let total = document.lines().len();
         let looks = self.documents.looks.iter();
         let looks = looks.filter(|(it, _)| it.window == window_id && it.widget == widget);
         let (first, end) =
             if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
+        let table = (look == DocumentLook::Table).then(|| document.table_shape());
+        let first = if table.is_some() { document.start_of_row(first) } else { first };
         Seen {
             first,
+            table,
             lines: document.lines()[first..end].to_vec(),
             colors: document.colors(first..end),
             total,
@@ -115,7 +117,12 @@ impl Runtime {
                 fields.insert("path".into(), json!(path));
                 fields.insert("line_count".into(), json!(document.lines().len()));
                 fields.insert("caret_line".into(), json!(selection.to.line + 1));
-                let selected = selected_text(document.lines(), 0, selection).unwrap_or_default();
+                let is_table = fields.get("look").is_some_and(|look| look == "table");
+                let look = if is_table { DocumentLook::Table } else { DocumentLook::Code };
+                let selected = document.selected(selection, look).unwrap_or_default();
+                if is_table {
+                    fields.insert("cells".into(), json!(selection.block().name()));
+                }
                 if !selected.is_empty() {
                     fields.insert(
                         "selected".into(),

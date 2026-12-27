@@ -8,10 +8,31 @@ use super::agent_box::ANSWER;
 use super::draw::picture_place;
 use super::events::find::selected_rows;
 use super::layout::{
-    ALLOW, ALWAYS, DENY, FeedSpot, Parts, Placed, ScreenLayout, ScrollArea, WindowPart,
+    ALLOW, ALWAYS, DENY, DocumentPart, FeedSpot, Parts, Placed, ScreenLayout, ScrollArea,
+    WindowPart,
 };
 use super::rect::Rect;
 use super::view_state::{DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
+
+/// Which part of a document the mouse is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocumentSide {
+    Inside,
+    /// The number of a line, which selects the whole line.
+    Numbers,
+    /// The name of a column.
+    Heads,
+}
+
+impl DocumentSide {
+    fn at(part: &DocumentPart, x: i32, y: i32) -> Self {
+        if part.numbers.contains(x, y) {
+            return DocumentSide::Numbers;
+        }
+        let is_head = part.sheet.as_ref().is_some_and(|sheet| sheet.heads.contains(x, y));
+        if is_head { DocumentSide::Heads } else { DocumentSide::Inside }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Hit {
@@ -73,12 +94,11 @@ pub enum Hit {
         key: WidgetKey,
         at: usize,
     },
-    /// A document, and the place in its text that is closest to the mouse. On the number of a line it is that
-    /// whole line.
+    /// A document, and the place in it that is closest to the mouse.
     Document {
         key: WidgetKey,
         at: Spot,
-        on_number: bool,
+        side: DocumentSide,
     },
     /// The picture of a web page, and the pixel of it that is under the mouse.
     Picture {
@@ -341,7 +361,7 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         (_, Parts::Document(part)) => Some(Hit::Document {
             key: key(placed),
             at: part.spot_at(x, y),
-            on_number: part.numbers.contains(x, y),
+            side: DocumentSide::at(part, x, y),
         }),
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
             let row = part.rows.iter().find(|(_, row)| row.contains(x, y));

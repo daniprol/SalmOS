@@ -13,6 +13,17 @@ pub enum DocumentLook {
     Code,
     /// A page to read and write on.
     Page,
+    /// The lines of a CSV file as rows of cells. The `letter` of a [`Spot`] is the column then.
+    Table,
+}
+
+/// What a widget has to know about the whole file to show a part of it as a table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TableShape {
+    /// The sign between two cells.
+    pub separator: char,
+    /// How wide each column is, in letters.
+    pub widths: Vec<usize>,
 }
 
 /// Where something is in a document. Both count from 0.
@@ -40,6 +51,9 @@ pub struct Seen {
     /// The colors of code, which are no part of the document: one list for each of `lines`, or none at all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<Vec<Mark>>,
+    /// Only for [`DocumentLook::Table`]. Then `lines` begin with a whole row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<TableShape>,
     /// How many lines the whole document has.
     pub total: usize,
     /// Grows with every change.

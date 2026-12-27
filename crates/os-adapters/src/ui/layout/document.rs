@@ -5,6 +5,7 @@ mod caret;
 mod letters;
 mod look;
 mod paper;
+mod sheet;
 
 use std::ops::Range;
 
@@ -15,11 +16,13 @@ use self::caret::row_of;
 pub use self::letters::Letters;
 use self::look::{LineLook, page_width};
 use self::paper::Paper;
+pub use self::sheet::{CELL_MARGIN, Sheet, column_count};
 use super::flush::{page_top, text_margin};
 use super::rows::list_edge;
 use super::scroll::ScrollArea;
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, px};
+use crate::ui::view_state::Caret;
 
 /// The most pixels that a scroll bar can count.
 const MOST_PIXELS: usize = (i32::MAX / 4) as usize;
@@ -48,11 +51,20 @@ pub struct DocumentView {
     pub shows_caret: bool,
 }
 
+/// The same, with what the person does in it now.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DocumentState<'v> {
+    pub view: DocumentView,
+    pub is_focused: bool,
+    /// What the person types into a cell of a table.
+    pub typed: Option<(&'v str, Caret)>,
+}
+
 /// A row on the screen. A line has several when it is wrapped.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocumentRow {
     pub line: usize,
-    /// `None` for a line that is not here yet.
+    /// `None` for a line that is not here yet, and in a table, which has [`Sheet::cells`].
     pub letters: Option<Letters>,
     /// The part of the letters that is in this row.
     pub range: Range<usize>,
@@ -72,7 +84,7 @@ pub struct DocumentPart {
     pub view: Rect,
     /// Those of the lines that show, and of one line above and one below them, for the arrow keys.
     pub rows: Vec<DocumentRow>,
-    /// Only with the keyboard in it.
+    /// Only with the keyboard in it. In a table it is the whole cell.
     pub caret: Option<Rect>,
     pub selection: Selection,
     /// Where it is scrolled to now.
@@ -83,6 +95,8 @@ pub struct DocumentPart {
     pub total: usize,
     /// The lines that are here. The others are still in the OS.
     pub known: Range<usize>,
+    /// Only for the look of a table.
+    pub sheet: Option<Box<Sheet>>,
 }
 
 impl DocumentPart {
@@ -90,12 +104,12 @@ impl DocumentPart {
     pub fn new(
         field: Rect,
         node: &UiNode,
-        view: DocumentView,
-        is_focused: bool,
+        state: DocumentState,
         is_on_page: bool,
         theme: &Theme,
     ) -> Self {
         let empty = Seen::default();
+        let view = state.view;
         let (look, seen) = match node {
             UiNode::Document { look, seen, .. } => (*look, seen.as_deref().unwrap_or(&empty)),
             _ => (DocumentLook::Code, &empty),
@@ -118,6 +132,14 @@ impl DocumentPart {
                 let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
                 (Rect { w: 0, ..room }, text, Some(w), page_top(theme) + row_h)
             }
+            DocumentLook::Table => {
+                let digits = seen.total.max(100).to_string();
+                let w = text_width(theme.small, &digits) + px(AROUND_NUMBER);
+                let numbers = Rect { w: w.min(room.w / 3), ..room };
+                let below = Rect { y: room.y + row_h, h: (room.h - row_h).max(0), ..numbers };
+                let cells = Rect { x: numbers.right(), w: room.w - numbers.w, ..below };
+                (below, cells, None, 0)
+            }
         };
         let paper = Paper { seen, look, theme, wrap_w, pad };
         let mut place = DocumentPlace::default();
@@ -133,24 +155,15 @@ impl DocumentPart {
             if is_at_end {
                 (place.line, place.above) = (end.line, end.above);
             }
-            let mut y = text.y - place.above;
-            let mut is_beyond = false;
-            for line in place.line.saturating_sub(1)..seen.total {
-                if is_beyond {
-                    break;
-                }
-                let (mut of_line, h) = paper.rows(line);
-                if line < place.line {
-                    y -= h;
-                }
-                is_beyond = y >= text.bottom();
-                for row in &mut of_line {
-                    (row.rect.x, row.rect.y) = (row.rect.x + text.x, row.rect.y + y);
-                    row.rect.w = (text.right() - row.rect.x).max(0);
-                }
-                rows.append(&mut of_line);
-                y += h;
-            }
+        }
+        let mut sheet = None;
+        if look == DocumentLook::Table {
+            let heads = Rect { y: text.y - row_h, h: row_h, ..text };
+            let mut it = Sheet::new(seen, &mut place, &state, (heads, text), theme);
+            rows = it.rows(seen, place, text, row_h, theme);
+            sheet = Some(Box::new(it));
+        } else if seen.total > 0 && text.h > 0 {
+            rows = paper.rows_from(place, text);
         }
         let clip = if look == DocumentLook::Page { room } else { text };
         let mut part = DocumentPart {
@@ -165,10 +178,18 @@ impl DocumentPart {
             row_h,
             total: seen.total,
             known: seen.first..seen.first + seen.lines.len(),
+            sheet,
         };
         part.scroll = part.scroll_area(field, bar, pad, is_at_end, theme);
+        if look == DocumentLook::Table {
+            part.caret = part.caret_cell().filter(|_| state.is_focused);
+            if let Some((cell, sheet)) = part.caret_cell().zip(part.sheet.as_mut()) {
+                sheet.type_in(cell, &state, text, row_h, theme);
+            }
+            return part;
+        }
         part.move_across(view.shows_caret);
-        part.caret = part.caret_rect().filter(|_| is_focused);
+        part.caret = part.caret_rect().filter(|_| state.is_focused);
         part
     }
 

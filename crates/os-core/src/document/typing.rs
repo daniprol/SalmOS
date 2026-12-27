@@ -1,7 +1,7 @@
 //! What a key does to the lines of a document. The screen uses it to show a letter at once, and the OS when
 //! only it has all lines that are selected.
 
-use super::{Line, LineKind, Mark, Seen, Selection, Spot, Step, text_of};
+use super::{Line, LineKind, Mark, Rows, Seen, Selection, Spot, Step, text_of};
 use crate::typing::Edit;
 
 impl Line {
@@ -98,6 +98,12 @@ pub fn selected_text(lines: &[Line], first: usize, selection: Selection) -> Opti
 }
 
 impl Seen {
+    /// The rows of a table that are here.
+    pub fn rows(&self) -> Option<Rows<'_>> {
+        let separator = self.table.as_ref()?.separator;
+        Some(Rows { lines: &self.lines, first: self.first, total: self.total, separator })
+    }
+
     pub fn line(&self, index: usize) -> Option<&Line> {
         self.lines.get(index.checked_sub(self.first)?)
     }

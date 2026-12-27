@@ -37,6 +37,7 @@ impl LineLook {
         let kind = line.map(|line| line.kind).unwrap_or_default();
         match (look, kind) {
             (DocumentLook::Code, _) => text(TextStyle::Mono, 1.0),
+            (DocumentLook::Table, _) => text(TextStyle::Normal, 1.35),
             (DocumentLook::Page, LineKind::Heading(level)) => {
                 let font = theme.heading;
                 let larger = [1.7, 1.35, 1.15].get(usize::from(level.max(1)) - 1).unwrap_or(&1.0);

@@ -73,7 +73,7 @@ impl Controller {
                 None
             }
             Hit::Document { key, at, .. } => {
-                self.place_caret_for_menu(key, *at);
+                self.place_caret_for_menu(key, *at, scene);
                 None
             }
             Hit::Terminal { key, .. } => {

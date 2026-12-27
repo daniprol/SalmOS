@@ -1,7 +1,8 @@
 //! How documents change: by the person's keys, by commands, and by undo.
 
 use os_core::{
-    ChangeKind, Command, Message, OsError, Selection, Step, UiNode, document, tr, tr_with,
+    ChangeKind, Command, DocumentLook, Message, OsError, Selection, Step, UiNode, document, tr,
+    tr_with,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -32,6 +33,9 @@ struct Typed {
 struct Put {
     selection: Selection,
     text: String,
+    /// How the widget shows the document, because a selection in a table is a block of cells.
+    #[serde(default)]
+    look: DocumentLook,
 }
 
 /// The payload of `os.copy_lines`.
@@ -39,6 +43,8 @@ struct Put {
 struct Copied {
     id: String,
     selection: Selection,
+    #[serde(default)]
+    look: DocumentLook,
 }
 
 /// The payload of `os.look`: where somebody is in a document.
@@ -58,15 +64,17 @@ impl Runtime {
             Typed::deserialize(&message.payload)?;
         let window_id = message.window_id.clone();
         let path = self.path_in_widget(&window_id, &id)?;
-        if let Some(Put { selection, text }) = put {
+        if let Some(Put { selection, text, look }) = put {
             let document = self.document_of(&window_id, &path)?;
             // The screen has not seen these lines, so nobody can say where they are now.
             if document.version != version {
                 let text = tr("somebody else has changed these lines. Look at them again");
                 return Err(OsError::File(text.into()));
             }
-            let step = document::put(document.lines(), 0, selection, &text);
-            steps.extend(step.map(|(step, _)| step));
+            steps.extend(match look {
+                DocumentLook::Table => document.rows().put(selection, &text).map(|(step, _)| step),
+                _ => document::put(document.lines(), 0, selection, &text).map(|(step, _)| step),
+            });
         }
         if let Some(selection) = selection {
             let place =
@@ -121,11 +129,10 @@ impl Runtime {
 
     /// `os.copy_lines`: puts lines on the clipboard that the screen doesn't have.
     pub(crate) fn copy_lines(&mut self, message: &Message) -> Result<(), OsError> {
-        let Copied { id, selection } = Copied::deserialize(&message.payload)?;
+        let Copied { id, selection, look } = Copied::deserialize(&message.payload)?;
         let path = self.path_in_widget(&message.window_id, &id)?;
         let document = self.document_of(&message.window_id, &path)?;
-        let text = document::selected_text(document.lines(), 0, selection);
-        self.to_copy = text;
+        self.to_copy = document.selected(selection, look);
         Ok(())
     }
 

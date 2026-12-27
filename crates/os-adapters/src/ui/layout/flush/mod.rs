@@ -191,9 +191,8 @@ impl<'a> Placer<'a, '_> {
                 self.add(node, rect, on_page, Parts::Feed(part));
             }
             UiNode::Document { id, .. } => {
-                let place = self.view.document(inside.window, id);
-                let is_focused = self.view.is_focused(inside.window, id);
-                let part = DocumentPart::new(rect, node, place, is_focused, true, theme);
+                let state = self.view.document_state(inside.window, id);
+                let part = DocumentPart::new(rect, node, state, true, theme);
                 self.add(node, rect, on_page, Parts::Document(part));
             }
             UiNode::Input { id, value, rows, plain: true, style, .. } => {

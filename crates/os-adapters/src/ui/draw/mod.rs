@@ -21,6 +21,7 @@ mod notices;
 mod overlay;
 mod photo;
 mod rows;
+mod sheet;
 mod shortcuts;
 mod steps;
 mod terminal;

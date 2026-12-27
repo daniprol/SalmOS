@@ -30,6 +30,13 @@ impl Painter<'_> {
             self.ui.c.label_cut(line.into(), &seen.problem, theme.body, theme.dim, 0.0);
             return;
         }
+        if let Some(sheet) = &part.sheet {
+            self.sheet(part, sheet);
+            if let Some(scroll) = &part.scroll {
+                self.scrollbar(scroll);
+            }
+            return;
+        }
         let around = part.numbers.union(part.view);
         self.ui.c.clip(around.into(), [0.0; 4]);
         for row in &part.rows {
@@ -164,7 +171,7 @@ impl Painter<'_> {
     }
 
     /// A bar where the text will be.
-    fn missing_line(&mut self, row: &DocumentRow) {
+    pub(super) fn missing_line(&mut self, row: &DocumentRow) {
         let w = (120 + row.line * 53 % 260) as i32;
         let h = row.rect.h / 3;
         let bar = Rect::new(row.rect.x, row.rect.y + row.rect.h / 3, w.min(row.rect.w), h);
