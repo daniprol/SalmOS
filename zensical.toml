@@ -24,7 +24,7 @@ nav = [
     { "Keys and mouse" = "get-started/keys.md" },
     { "The demo in a web page" = "get-started/demo.md" },
     { "Connect a model" = "get-started/models.md" },
-    { "Connect GitHub and Google" = "get-started/connections.md" },
+    { "Connect GitHub, Google and Cloudflare" = "get-started/connections.md" },
   ] },
   { "How it works" = [
     { "Why SalmOS" = "how-it-works/why.md" },

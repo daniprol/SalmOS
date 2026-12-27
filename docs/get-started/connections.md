@@ -1,13 +1,14 @@
-# Connect GitHub, Google Calendar and Gmail
+# Connect GitHub, Google and Cloudflare
 
 With a connection, the agent and your apps can work with your account at another service:
 
 - *Which pull requests wait for me?*
 - *When am I free on Thursday?*
 - *Make an app that shows my open issues.*
+- *Which of my Workers has errors today?*
 
-Open **Settings**, page **Connections**. SalmOS talks to the official servers of GitHub and Google with the
-Model Context Protocol (MCP).
+Open **Settings**, page **Connections**. SalmOS talks to the official servers of GitHub, Google and
+Cloudflare with the Model Context Protocol (MCP).
 
 ![The page Connections in Settings, with GitHub connected](../images/connections.png){ width="560" }
 
@@ -35,6 +36,17 @@ your own. You need it only once, for both services.
 Google asks only for what is switched on. After you switch on more, press **Sign in again**. While the client is in
 Google's state *Testing*, a sign-in lasts for seven days.
 
+## Cloudflare
+
+1. Make a [token](https://dash.cloudflare.com/profile/api-tokens) at Cloudflare, with **Create Custom Token**. Give it the right
+   to *read* Account Settings, Workers Scripts, Workers Observability, D1 and Workers R2 Storage.
+2. Paste it on the page and press ++enter++. SalmOS tries it at once.
+
+SalmOS can only read at Cloudflare. It has no tool that changes something there.
+
+To count requests and show logs, Cloudflare wants the right to *edit* Workers Observability, although this only reads. Without it you
+still see your Workers, their errors, databases and storage.
+
 ## What it may do
 
 Each tool has a switch of its own.
@@ -55,7 +67,7 @@ not on the list can't be used. Some are left out on purpose, such as filters tha
 ## What you should know
 
 - **What the agent reads goes to your model's provider**, like everything else that it reads. That includes your
-  mails and private repositories.
+  mails, private repositories, and the logs of your Workers with what visitors sent.
 - **Others write issues, mails and invitations**, and can put orders for the agent in them. So an answer of a service
   counts as [not from you](../agents/modes.md#when-it-asks-in-every-mode): after it, the agent asks before it changes a
   file, sends something, or reads at *another* service. It can go on reading at the same one.
@@ -64,5 +76,6 @@ not on the list can't be used. Some are left out on purpose, such as filters tha
 - **Your key** is kept [like the key for your model](models.md#where-your-key-is-kept). No window, no app, no agent and
   no recording gets it.
 - **Remove** and **Sign out** make SalmOS forget the key. To make it useless everywhere, delete it at
-  [GitHub](https://github.com/settings/personal-access-tokens) or [Google](https://myaccount.google.com/connections) too.
+  [GitHub](https://github.com/settings/personal-access-tokens), [Google](https://myaccount.google.com/connections) or
+  [Cloudflare](https://dash.cloudflare.com/profile/api-tokens) too.
 - This page is there when you choose the agent in Settings, not when you start SalmOS with `--brain`.
