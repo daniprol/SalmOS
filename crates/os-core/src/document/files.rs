@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Line, LineKind, Step};
+use super::{Line, LineKind, Seen, Step};
 use crate::error::OsError;
 
 /// The lines of a file, or why there are none.
@@ -35,6 +35,10 @@ pub struct FileLines {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_only: Option<String>,
 }
+
+/// Makes the bytes of a PDF from a document that is there as a whole. It takes a while, so it is called on a
+/// background thread.
+pub type Printer = Arc<dyn Fn(&Seen) -> Result<Vec<u8>, OsError> + Send + Sync>;
 
 impl Line {
     /// Whether it says nothing about itself but its text, as when an agent writes a line.

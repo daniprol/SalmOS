@@ -25,8 +25,9 @@
 --     cmd.write_file(path, content)        -> file_written { path }. With "" for a name with .xlsx it
 --                                             makes a new Excel file
 --     cmd.open_document(path)              -> document { path, lines, version, saved, problem,
---                                             selection }, for a `Document` widget. `lines` is how
---                                             many. With "document" in `app.messages` it comes again
+--                                             selection, style }, for a `Document` widget. `lines` is
+--                                             how many, `style` has the `kind` of the line and a list
+--                                             of `looks`. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
 --                                             else is selected. `read_only` and `refused` say why
 --                                             it can't be changed, or not be saved as it is now. For a
@@ -68,6 +69,17 @@
 --     cmd.edit_document { path = p, take_back = { against = other } }
 --                                             makes the text the same as in this other open document,
 --                                             or only the lines that are selected in `take_back.at`
+--     cmd.edit_document { path = p, style = { look = "bold" } } -> document_styled { path, selection }
+--                                             gives the selected words a style in a Markdown file: "bold",
+--                                             "italic", "struck" or "code", or takes it away when all of
+--                                             them have it. `style = { kind = "bullet" }` is for whole
+--                                             lines: "plain", "bullet", "numbered", "quote" or
+--                                             { heading = 1 }. Without `style.at` it is for what the person
+--                                             has selected. Give `selection` to `show`
+--     cmd.outline_document(path)           -> document_outline { path, version, words, letters, titles },
+--                                             each title with line, level and text
+--     cmd.export_document(path, new_path)  -> document_exported { path, new_path }, which makes a PDF of an
+--                                             open document. When the name is taken, it gets another one
 --     cmd.find_in_document(path, words, from, back) -> document_found { path, words, total, index,
 --                                             selection }: the next place after the selection
 --                                             `from`, or the one before it when `back` is true. Give
@@ -183,6 +195,7 @@ local icons = {
   "link",
   "cast",
   "table",
+  "feather", "bold", "italic", "struck", "bullets", "numbers", "quote", "contents",
   "salmos",
 }
 
@@ -324,6 +337,12 @@ define_widget("Feed", "feed", { "id", "rows" },
 -- `against = "old.txt"` shows what is different from this other open file
 local spot = check.record({ line = position }, { letter = position })
 local selection = check.record({ from = spot }, { to = spot })
+local level, simple_kind = check.whole(1), one_of { "plain", "bullet", "numbered", "quote" }
+local heading = check.record({ heading = level }, {})
+local function line_kind(value)
+  if type(value) == "table" then return heading(value) end
+  return simple_kind(value)
+end
 local plain_look = one_of { "bold", "italic", "underlined", "struck" }
 local one_look = check.record({}, { ink = text, ground = text, format = text,
   side = one_of { "left", "center", "right" } })
@@ -357,12 +376,18 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
       "unmerge", "add_sheet", "rename_sheet", "remove_sheet" } },
     { at = text, text = text, from = text, by = text, down = flag, look = cell_look, on = flag,
       letters = position, sheet = text, name = text })),
-  take_back = check.record({ against = text }, { at = selection }) },
+  take_back = check.record({ against = text }, { at = selection }),
+  style = check.record({}, { at = selection, look = one_of { "bold", "italic", "struck", "code" },
+    kind = line_kind }) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end
     if command.replace then with_end(command.replace.at) end
     if command.take_back then with_end(command.take_back.at) end
+    if command.style then with_end(command.style.at) end
   end)
+define_command("outline_document", "outline_document", { "path" }, { path = text }, {})
+define_command("export_document", "export_document", { "path", "new_path" },
+  { path = text, new_path = text }, {})
 define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },
   { path = text }, { words = text, against = text, from = selection, back = flag },
   function(command) with_end(command.from) end)

@@ -53,6 +53,10 @@ impl Runtime {
     /// Makes the steps of a command that replaces words, changes a table or takes changes back. It happens before the
     /// gate, so that a question shows the lines, and nothing else is changed than what somebody agreed to.
     pub(crate) fn with_steps(&self, request: &mut Request) -> Result<(), OsError> {
+        if let Command::EditDocument { path, style: Some(_), .. } = &request.command {
+            let path = plain(path);
+            return self.with_style(request, &path);
+        }
         let Command::EditDocument { path, steps, replace, table, take_back, .. } =
             &mut request.command
         else {

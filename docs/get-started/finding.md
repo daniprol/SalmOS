@@ -11,7 +11,7 @@ Press ++ctrl+k++ and type. The box that asks the agent also finds what you alrea
 | Files and folders | Their name, or a line of their text |
 | Steps in the [history](../how-it-works/history.md) | What the step says |
 
-Texts open in Notes, code in [Code](code.md), tables in [Sheets](sheets.md), photos and PDFs in the [Viewer](apps.md#viewer), and everything else in Files.
+Texts open in Notes, documents (`.md`) in [Write](write.md), code in [Code](code.md), tables in [Sheets](sheets.md), photos and PDFs in the [Viewer](apps.md#viewer), and everything else in Files.
 
 You can leave out letters: `calc` and `clc` both find Calculator. The text of files is searched from
 three letters on.

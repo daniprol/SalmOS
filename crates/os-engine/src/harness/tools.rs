@@ -115,6 +115,7 @@ impl Runtime {
                                     replace: None,
                                     table: Vec::new(),
                                     take_back: None,
+                                    style: None,
                                     seen: None,
                                 }
                             }

@@ -1,0 +1,567 @@
+-- Write: documents with titles, lists and styles, for letters, reports and plans.
+--
+-- A document is a Markdown file, so every other program and every agent can read it too. There is no code here
+-- for typing, styles, saving or undo: the widget `Document` and the OS do all of that. The app only says
+-- which document shows, and which style a button stands for.
+--
+-- `update` looks for a function in `on` with the name of the message. To change what one of them does, a
+-- live patch replaces it, such as `function on.find(m) ... end`.
+
+app = {
+  id = "write",
+  title = "Write",
+  icon = "feather",
+  capabilities = { "fs_read", "fs_write", "fs_delete" },
+  messages = { "files_changed", "document", "open_file", "new_document", "find" },
+  fields = {
+    open_file = { path = "a Markdown file, such as `documents/Plan.md`", line = "where to go, from 1" },
+    new_document = { title = "its name", text = "what is in it, in Markdown" },
+    find = { value = "words to find in the open document" },
+  },
+  -- The model says only what shows. So undo is about what is in the documents, and never closes one.
+  undo = false,
+  remember = { "path", "others", "contents" },
+}
+
+FOLDER = "documents"
+
+-- What a line can be, as the box in the toolbar has it.
+function kinds()
+  return {
+    { kind = "plain", label = tr("Text") },
+    { kind = { heading = 1 }, label = tr("Heading {number}", { number = 1 }) },
+    { kind = { heading = 2 }, label = tr("Heading {number}", { number = 2 }) },
+    { kind = { heading = 3 }, label = tr("Heading {number}", { number = 3 }) },
+    { kind = "bullet", label = tr("List") },
+    { kind = "numbered", label = tr("Numbered list") },
+    { kind = "quote", label = tr("Quote") },
+  }
+end
+
+function init()
+  return {
+    files = {},      -- the paths of the documents in the folder
+    loaded = false,  -- true when `files` is known
+    others = {},     -- the paths of documents elsewhere that were open before
+    picked = "",     -- the one that is selected in the list
+    path = "",       -- the open document, or "" for the list
+    about = nil,     -- what the OS says about it
+    contents = true, -- whether its titles show at the left
+    outline = nil,   -- { version, words, letters, titles }
+    looks = 0,       -- counts up, so that an old timer can be told apart
+    show = nil,      -- where to go in it: { from, to }
+    made = "",       -- the PDF that was just made
+    bar = nil,       -- the line above it: { does = "find" }, { does = "replace" } or { does = "rename" }
+    bars = 0,        -- counts them, so that each one gets the keyboard
+    words = "",      -- to find, and what replaces them
+    with = "",
+    found = nil,     -- { total, index, selection }
+  }
+end
+
+on = {}
+
+function update(m, msg)
+  local does = on[msg.type]
+  return m, does and does(m, msg) or {}
+end
+
+---------------------------------------------------------------------------------------------------
+-- The list of documents
+---------------------------------------------------------------------------------------------------
+
+function on.files_changed(m)
+  -- The folder may not exist yet, so look for it first.
+  local commands = { cmd.list_dir(".") }
+  -- A window that has just opened shows its document again.
+  if m.path ~= "" and not m.about then table.insert(commands, cmd.open_document(m.path)) end
+  return commands
+end
+
+function on.dir_listed(m, msg)
+  if msg.path == "." then
+    for _, entry in ipairs(msg.entries) do
+      if entry.name == FOLDER and entry.is_dir then return { cmd.list_dir(FOLDER) } end
+    end
+    m.files, m.loaded = {}, true
+    return
+  end
+  m.files, m.loaded = {}, true
+  for _, entry in ipairs(msg.entries) do
+    if not entry.is_dir and is_document(entry.name) then
+      table.insert(m.files, msg.path .. "/" .. entry.name)
+    end
+  end
+  table.sort(m.files, function(a, b) return a:lower() < b:lower() end)
+end
+
+function is_document(name) return name:lower():match("%.md$") ~= nil end
+
+-- "documents/Plan.md" becomes "Plan".
+function title_of(path) return (path:match("[^/]*$"):gsub("%.%w+$", "")) end
+
+function folder_of(path) return path:match("^(.*)/[^/]*$") or "" end
+
+-- All that the list has: first the folder, then what is elsewhere.
+function listed(m)
+  local all = {}
+  for _, path in ipairs(m.files) do table.insert(all, path) end
+  for _, path in ipairs(m.others) do table.insert(all, path) end
+  return all
+end
+
+function on.pick(m, msg)
+  local path = listed(m)[msg.index]
+  if not path then return end
+  m.picked = path
+  if msg.open then return open(m, path) end
+end
+
+function on.new_document(m, msg)
+  -- Which names are free? A window that just opened waits in line until it knows.
+  if not m.loaded then return { cmd.send("new_document", { title = msg.title, text = msg.text }) } end
+  local title = (msg.title or ""):gsub("[/\\%c]", " "):match("^[%s%.]*(.-)%s*$")
+  if title == "" then title = tr("Untitled") end
+  local name, number = title, 1
+  while is_taken(m, name) do
+    number = number + 1
+    name = title .. " " .. number
+  end
+  return { cmd.write_file(FOLDER .. "/" .. name .. ".md", msg.text or "") }
+end
+
+function is_taken(m, title)
+  for _, path in ipairs(m.files) do
+    if title_of(path):lower() == title:lower() then return true end
+  end
+  return false
+end
+
+function on.file_written(m, msg) return open(m, msg.path) end
+
+function on.delete(m)
+  local path = current(m)
+  if path ~= "" then return { cmd.delete(path) } end
+end
+
+-- The open document, or the one that is selected in the list.
+function current(m) return m.path ~= "" and m.path or m.picked end
+
+function on.path_deleted(m, msg)
+  if m.picked == msg.path then m.picked = "" end
+  forget(m, msg.path)
+  if m.path == msg.path then return on.all_documents(m) end
+end
+
+function on.path_renamed(m, msg)
+  forget(m, msg.path)
+  if m.picked == msg.path then m.picked = msg.new_path end
+  if m.path == msg.path then return open(m, msg.new_path) end
+end
+
+function forget(m, path)
+  for at, other in ipairs(m.others) do
+    if other == path then return table.remove(m.others, at) end
+  end
+end
+
+---------------------------------------------------------------------------------------------------
+-- The open document
+---------------------------------------------------------------------------------------------------
+
+function on.open_file(m, msg) return open(m, msg.path, msg.line) end
+
+function open(m, path, line)
+  local commands = path ~= m.path and leave(m) or {}
+  if path ~= m.path then m.about, m.outline, m.found, m.bar, m.made = nil, nil, nil, nil, "" end
+  m.path, m.picked = path, path
+  m.show = line and { from = { line = line, letter = 1 }, to = { line = line, letter = 1 } }
+  forget(m, path)
+  if folder_of(path) ~= FOLDER then
+    table.insert(m.others, 1, path)
+    m.others[11] = nil
+  end
+  table.insert(commands, cmd.open_document(path))
+  return commands
+end
+
+-- The OS holds only what a window shows.
+function leave(m) return m.path ~= "" and { cmd.close_document(m.path) } or {} end
+
+function on.all_documents(m)
+  local commands = leave(m)
+  m.path, m.about, m.outline, m.show, m.bar, m.found, m.made = "", nil, nil, nil, nil, nil, ""
+  return commands
+end
+
+function on.effect_failed(m, msg)
+  if msg.cmd == "open_document" and not m.about then return on.all_documents(m) end
+end
+
+function on.document(m, msg)
+  if msg.path ~= m.path then return end
+  local is_other = not m.about or m.about.version ~= msg.version
+  local is_first = not m.outline
+  m.about = { version = msg.version, saved = msg.saved, problem = msg.problem,
+    selection = msg.selection, style = msg.style }
+  -- The person went on from there, so the same place can be shown again.
+  if msg.selection and not is_same(m.show, msg.selection) then m.show = nil end
+  if not is_other then return end
+  m.looks, m.made = m.looks + 1, ""
+  -- Not after every letter: a document can be long.
+  return { cmd.schedule(is_first and 0 or 400, "look_again", { count = m.looks }) }
+end
+
+function on.look_again(m, msg)
+  if msg.count == m.looks and m.path ~= "" then return { cmd.outline_document(m.path) } end
+end
+
+function on.document_outline(m, msg)
+  if msg.path ~= m.path then return end
+  m.outline = { version = msg.version, words = msg.words, letters = msg.letters, titles = msg.titles }
+end
+
+function is_same(a, b)
+  if not a or not b then return false end
+  return a.from.line == b.from.line and a.from.letter == b.from.letter
+    and a.to.line == b.to.line and a.to.letter == b.to.letter
+end
+
+function selection(m)
+  local start = { line = 1, letter = 1 }
+  return m.show or m.about and m.about.selection or { from = start, to = start }
+end
+
+function on.contents(m) m.contents = not m.contents end
+
+function on.title(m, msg)
+  local title = m.outline and m.outline.titles[msg.index]
+  if not title then return end
+  local at = { line = title.line, letter = 1 }
+  m.show = { from = at, to = at }
+end
+
+function on.make_pdf(m)
+  if m.path == "" then return end
+  return { cmd.export_document(m.path, m.path:gsub("%.%w+$", "") .. ".pdf") }
+end
+
+function on.document_exported(m, msg) m.made = msg.new_path end
+
+function on.open_pdf(m) return { cmd.open(m.made) } end
+
+---------------------------------------------------------------------------------------------------
+-- Styles
+---------------------------------------------------------------------------------------------------
+
+function on.look(m, msg) return style(m, { look = msg.arg }) end
+
+function on.kind(m, msg)
+  local wanted = kinds()[msg.index]
+  if wanted and msg.index ~= kind_here(m) then return style(m, { kind = wanted.kind }) end
+end
+
+-- A button and a key take it away again when the line has it already.
+function on.line(m, msg) return style(m, { kind = kinds()[tonumber(msg.arg)].kind }) end
+
+function style(m, wanted)
+  if has_styles(m) then return { cmd.edit_document { path = m.path, style = wanted } } end
+end
+
+function on.document_styled(m, msg)
+  -- The keyboard goes back to the document, and what was selected still is.
+  if msg.path == m.path then m.show = msg.selection end
+end
+
+function has_styles(m) return m.about ~= nil and m.about.style ~= nil end
+
+-- Which of `kinds` the line of the person is.
+function kind_here(m)
+  local kind = has_styles(m) and m.about.style.kind
+  for index, one in ipairs(kinds()) do
+    if type(kind) == "table" and type(one.kind) == "table" then
+      if one.kind.heading == kind.heading then return index end
+    elseif one.kind == kind then
+      return index
+    end
+  end
+end
+
+function has_look(m, look)
+  for _, one in ipairs(has_styles(m) and m.about.style.looks or {}) do
+    if one == look then return true end
+  end
+  return false
+end
+
+---------------------------------------------------------------------------------------------------
+-- The line above the document: find, replace and rename
+---------------------------------------------------------------------------------------------------
+
+function start(m, does, value)
+  m.bars = m.bars + 1
+  m.bar = { does = does, value = value or "" }
+end
+
+function on.cancel(m) m.bar, m.found = nil, nil end
+
+function on.find(m, msg)
+  if m.path == "" then return end
+  start(m, "find")
+  if msg.value then m.words = msg.value end
+  return find_here(m)
+end
+
+function on.replace(m)
+  if m.path == "" then return end
+  start(m, "replace")
+  return find_here(m)
+end
+
+function on.words(m, msg)
+  m.words = msg.value
+  if msg.submit then return on.next(m) end
+  return find_here(m)
+end
+
+-- The next place can be the same one, now that there are more letters.
+function find_here(m)
+  local from = selection(m).from
+  return find(m, { from = from, to = from })
+end
+
+function on.next(m) return find(m, selection(m)) end
+function on.previous(m) return find(m, selection(m), true) end
+
+function find(m, from, back)
+  m.found = nil
+  if m.path == "" or m.words == "" then return end
+  return { cmd.find_in_document(m.path, m.words, from or selection(m), back) }
+end
+
+function on.document_found(m, msg)
+  if msg.path ~= m.path or msg.words ~= m.words then return end
+  m.found = { total = msg.total, index = msg.index, selection = msg.selection }
+  if msg.selection then m.show = msg.selection end
+end
+
+function on.with(m, msg)
+  m.with = msg.value
+  if msg.submit then return on.replace_one(m) end
+end
+
+function on.replace_one(m)
+  local at = m.found and m.found.selection
+  if not at or not is_same(at, selection(m)) then return on.next(m) end
+  local after = { line = at.from.line, letter = at.from.letter + utf8.len(m.with) }
+  return {
+    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with, at = at } },
+    cmd.find_in_document(m.path, m.words, { from = after, to = after }),
+  }
+end
+
+function on.replace_all(m)
+  return {
+    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with } },
+    cmd.find_in_document(m.path, m.words),
+  }
+end
+
+function on.rename(m)
+  local path = current(m)
+  if path ~= "" then start(m, "rename", title_of(path)) end
+end
+
+function on.value(m, msg)
+  if not m.bar then return end
+  m.bar.value = msg.value
+  if msg.submit then return on.done(m) end
+end
+
+function on.done(m)
+  local path, name = current(m), m.bar.value:match("^%s*(.-)%s*$")
+  if problem_with(m, name) then return end
+  m.bar = nil
+  if name == title_of(path) then return end
+  local folder, ending = path:match("^.*/") or "", path:match("%.%w+$") or ""
+  return { cmd.rename(path, folder .. name .. ending) }
+end
+
+-- Why a document can't have this name.
+function problem_with(m, name)
+  if name == "" or name:find("[/\\]") or name:match("^%.") then return tr("Not a name for a file") end
+  local path = current(m)
+  local is_itself = name:lower() == title_of(path):lower()
+  if not is_itself and folder_of(path) == FOLDER and is_taken(m, name) then
+    return tr("There is already something with this name")
+  end
+end
+
+---------------------------------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------------------------------
+
+function view(m)
+  if m.path == "" then
+    return Window(tr("Write"), { w = 900, h = 620, flush = true, documents(m), menus = menus(m) })
+  end
+  local text = Column { gap = 0, bar(m), page(m) }
+  local shows_contents = m.contents and m.outline and #m.outline.titles > 0
+  return Window(title_of(m.path), {
+    w = 900, h = 620, flush = true,
+    toolbar(m),
+    shows_contents and SplitPane { ratio = 0.24, contents(m), text } or text,
+    Text(status(m), "dim"),
+    menus = menus(m),
+  })
+end
+
+function documents(m)
+  local items, icons, notes, selected = {}, {}, {}, nil
+  for index, path in ipairs(listed(m)) do
+    local folder = folder_of(path)
+    items[index], icons[index] = title_of(path), "file"
+    notes[index] = folder ~= FOLDER and (folder == "" and path or folder) or ""
+    if path == m.picked then selected = index end
+  end
+  return Column {
+    Row {
+      gap = 2,
+      Button { id = "new_document", icon = "plus", label = tr("New document"), kind = "primary" },
+    },
+    bar(m),
+    #items > 0 and List { id = "pick", items = items, icons = icons, notes = notes, selected_index = selected }
+      or Text(tr("Your documents will be here."), "dim"),
+  }
+end
+
+function toolbar(m)
+  local labels = {}
+  for index, one in ipairs(kinds()) do labels[index] = one.label end
+  local off = not has_styles(m)
+  local here = kind_here(m)
+  local function look(name, icon, tip)
+    return Button { id = "look:" .. name, icon = icon, tip = tip, active = has_look(m, name), disabled = off }
+  end
+  local function line(index, icon)
+    return Button { id = "line:" .. index, icon = icon, tip = labels[index], active = here == index,
+      disabled = off }
+  end
+  return Row {
+    gap = 2,
+    Button { id = "all_documents", icon = "back", tip = tr("All documents") },
+    Select { id = "kind", options = labels, selected_index = here },
+    look("bold", "bold", tr("Bold")),
+    look("italic", "italic", tr("Italic")),
+    look("struck", "struck", tr("Struck through")),
+    line(5, "bullets"),
+    line(6, "numbers"),
+    line(7, "quote"),
+    Button { id = "find", icon = "search", tip = tr("Find") },
+    Button { id = "contents", icon = "contents", tip = tr("Contents"), active = m.contents },
+    Button { id = "make_pdf", icon = "export", label = "PDF", tip = tr("Save as PDF") },
+    m.made ~= "" and Button { id = "open_pdf", label = tr("Open") },
+  }
+end
+
+function contents(m)
+  local items, depths, selected = {}, {}, nil
+  local least = math.huge
+  for _, title in ipairs(m.outline.titles) do least = math.min(least, title.level) end
+  local line = selection(m).to.line
+  for index, title in ipairs(m.outline.titles) do
+    items[index], depths[index] = title.text, title.level - least
+    if title.line <= line then selected = index end
+  end
+  return List { id = "title", items = items, depths = depths, selected_index = selected }
+end
+
+function page(m)
+  local finds = m.bar and m.bar.does ~= "rename"
+  return Document { id = "text", path = m.path, look = "page", show = m.show, find = finds and m.words or nil }
+end
+
+function bar(m)
+  if not m.bar then return nil end
+  if m.bar.does == "rename" then
+    local problem = m.bar.value ~= "" and problem_with(m, m.bar.value) or nil
+    return Row {
+      Input { id = "value:" .. m.bars, value = m.bar.value, placeholder = tr("New name"), select_all = true },
+      problem and Text(problem, "dim"),
+      Button { id = "done", label = "OK", disabled = m.bar.value == "" or problem ~= nil },
+      Button { id = "cancel", icon = "close", tip = tr("Close") },
+    }
+  end
+  local none = not m.found or m.found.total == 0
+  return Column {
+    gap = 4,
+    Row {
+      Input { id = "words:" .. m.bars, value = m.words, placeholder = tr("Find"), select_all = true },
+      Text(count_text(m), "dim"),
+      Button { id = "previous", icon = "up", tip = tr("Previous"), disabled = none },
+      Button { id = "next", label = tr("Next"), disabled = none },
+      Button { id = "cancel", icon = "close", tip = tr("Close") },
+    },
+    m.bar.does == "replace" and Row {
+      Input { id = "with", value = m.with, placeholder = tr("Replace with"), select_all = true },
+      Button { id = "replace_one", label = tr("Replace"), disabled = none },
+      Button { id = "replace_all", label = tr("Replace all"), disabled = none },
+    },
+  }
+end
+
+function count_text(m)
+  if m.words == "" or not m.found then return "" end
+  if m.found.total == 0 then return tr("Nothing found") end
+  return tr("{number} of {total}", { number = m.found.index, total = m.found.total })
+end
+
+function status(m)
+  if m.made ~= "" then return tr("Saved as {path}", { path = m.made }) end
+  local parts = { m.path }
+  if m.outline then
+    table.insert(parts, m.outline.words == 1 and tr("1 word") or tr("{count} words", { count = m.outline.words }))
+  end
+  if m.about and not m.about.problem then
+    table.insert(parts, m.about.saved and tr("Saved") or tr("Not saved yet"))
+  end
+  return table.concat(parts, "  ·  ")
+end
+
+function menus(m)
+  local new = { id = "new_document", label = tr("New document"), icon = "plus", keys = "ctrl+n" }
+  local rename = { id = "rename", label = tr("Rename"), icon = "pencil", keys = "f2",
+    disabled = current(m) == "" }
+  local delete = { id = "delete", label = tr("Delete"), icon = "trash", disabled = current(m) == "" }
+  local cancel = m.bar and { id = "cancel", label = tr("Cancel"), keys = "escape" } or nil
+  if m.path == "" then
+    local in_list = { id = "delete", label = delete.label, icon = "trash", keys = "delete backspace",
+      disabled = delete.disabled }
+    return { { of = "pick", items = { new, rename, in_list } }, { items = { new, rename, cancel } } }
+  end
+  local off = not has_styles(m)
+  local in_text = {
+    { id = "look:bold", label = tr("Bold"), icon = "bold", disabled = off },
+    { id = "look:italic", label = tr("Italic"), icon = "italic", disabled = off },
+    { id = "look:struck", label = tr("Struck through"), icon = "struck", disabled = off },
+    { id = "look:code", label = tr("Code"), disabled = off },
+    { label = "-" },
+    { id = "line:2", label = tr("Heading {number}", { number = 1 }), keys = "ctrl+1", disabled = off },
+    { id = "line:3", label = tr("Heading {number}", { number = 2 }), keys = "ctrl+2", disabled = off },
+    { id = "line:4", label = tr("Heading {number}", { number = 3 }), keys = "ctrl+3", disabled = off },
+    { label = "-" },
+    { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f" },
+    { id = "next", label = tr("Next"), keys = "f3" },
+    { id = "previous", label = tr("Previous"), keys = "shift+f3" },
+    { id = "replace", label = tr("Replace…"), keys = "ctrl+h" },
+    cancel,
+  }
+  local for_window = {
+    new,
+    { id = "all_documents", label = tr("All documents"), icon = "back", keys = "alt+w" },
+    rename, delete, { label = "-" },
+    { id = "make_pdf", label = tr("Save as PDF"), icon = "export", keys = "ctrl+p" },
+  }
+  for _, item in ipairs(in_text) do table.insert(for_window, item) end
+  return { { of = "text", items = in_text }, { items = for_window } }
+end

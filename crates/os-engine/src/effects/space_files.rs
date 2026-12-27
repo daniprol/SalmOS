@@ -43,6 +43,7 @@ impl Runtime {
             | Command::CloseDocument { path }
             | Command::OpenPath { path, .. }
             | Command::ReadCells { path, .. }
+            | Command::OutlineDocument { path }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
             | Command::DeletePath { path }
@@ -62,6 +63,10 @@ impl Runtime {
                 if !is_copied(path) {
                     whole(path);
                 }
+                whole(new_path);
+            }
+            Command::ExportDocument { path, new_path } => {
+                whole(path);
                 whole(new_path);
             }
             Command::RenamePath { path, new_path } => {

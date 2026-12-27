@@ -14,6 +14,7 @@ nav = [
     { "Files, the bin and the desktop" = "get-started/files.md" },
     { "Code" = "get-started/code.md" },
     { "Sheets" = "get-started/sheets.md" },
+    { "Write" = "get-started/write.md" },
     { "Use the terminal" = "get-started/terminal.md" },
     { "Browse the web" = "get-started/browser.md" },
     { "Read and write mail" = "get-started/mail.md" },

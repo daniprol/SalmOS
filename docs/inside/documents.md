@@ -28,7 +28,7 @@ The results of formulas are never in the document. They are derived, like colors
 answers with what the cells show (`os-adapters/src/table/`). It has ten seconds and a limit for memory, because one formula can take minutes. Until it has
 answered, the old results stay on the screen beside their rows, and one that comes too late moves along with what was changed since then.
 
-A page of a Markdown file works the same way: `markdown.rs` reads which line is a title and which words are bold, and the file has only
+A page of a Markdown file works the same way: `os-core/src/document/markdown.rs` reads which line is a title and which words are bold, and the file has only
 the signs. The other look of the same file still shows every sign. `Line` can also hold a kind and marks itself, for files that
 have no signs, such as those of Word.
 
@@ -83,7 +83,10 @@ second kind of document. A widget shows the rows from one title to the next (`do
 | `os-core/src/document/words.rs`, `os-engine/src/documents/finding.rs` | Finding words and replacing them. The steps are made before the gate, so a question shows the lines |
 | `os-engine/src/documents/comparing.rs` | What is different from another document. It is found again for every picture: 1 ms with 10,000 lines, 23 ms with 150,000 and 50 changes |
 | `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
-| `os-engine/src/documents/markdown.rs` | What the signs of Markdown mean on a page |
+| `os-core/src/document/markdown.rs` | What the signs of Markdown mean on a page |
+| `os-core/src/document/style.rs`, `signs.rs` | Making words bold or a line a title. The answer is a step that writes the signs, so undo and everything else work as for a key |
+| `os-engine/src/documents/styling.rs`, `exporting.rs` | The commands for styles, for the titles of a document, and for a PDF of it |
+| `os-adapters/src/ui/print/` | The PDF. It has the same layout as the page on the screen, cut into sheets of paper |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
 | `os-adapters/src/ui/layout/document/` | Which lines show, and where. It starts from the first line that shows |
 | `os-adapters/src/ui/events/document/` | Keys and mouse, and what was typed but isn't in the desktop yet |
@@ -118,6 +121,8 @@ second kind of document. A widget shows the rows from one title to the next (`do
   document says that it is not open any more.
 - **Lines that are gone are not in the text.** The layout has them in a list of their own, `DocumentPart::gone`, so no key and no click
   has to know about them.
+- **A style goes one way.** A key, a button and an agent all send the same command, and `with_style` makes a step of it before the gate, so
+  a question shows the lines as they will be. It changes only the lines that are selected.
 - `os.look` says which lines a screen needs and what is selected. It isn't logged.
 
 ## Limits
@@ -128,3 +133,4 @@ as what is in them, up to 40 letters, until the person drags their edge. An Exce
 A copy of more rows than the screen has takes the results of formulas along, not the formulas.
 A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.
+A PDF has no pictures, and only links to web pages.

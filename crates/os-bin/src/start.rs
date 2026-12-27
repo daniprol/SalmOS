@@ -9,6 +9,7 @@ use std::thread;
 use os_adapters::net::{DeviceKeys, NetworkTransport};
 use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
+use os_adapters::ui::print::{self, Paper};
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, mail, online, package, picture, table};
@@ -84,6 +85,7 @@ pub fn start_runtime(
         fetcher: Some(Arc::new(package::fetch)),
         pictures: std::env::current_exe().ok().map(picture::connect),
         calculator: std::env::current_exe().ok().map(table::connect),
+        printer: Some(print::connect(paper())),
         formats: std::env::current_exe().ok().map(table::book::format).into_iter().collect(),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
@@ -108,6 +110,16 @@ pub fn start_runtime(
         runtime.set_scale(options.scale)?;
     }
     Ok(runtime)
+}
+
+/// The paper that people have where this computer is.
+fn paper() -> Paper {
+    #[cfg(feature = "gui")]
+    let locale = sys_locale::get_locale().unwrap_or_default();
+    // Without a window, the same call always makes the same file.
+    #[cfg(not(feature = "gui"))]
+    let locale = String::new();
+    Paper::usual_in(&locale)
 }
 
 /// The name with which the person signed in at this computer.

@@ -152,8 +152,11 @@ impl Runtime {
         if let Some(look) = &look {
             about["selection"] = json!(look.selection);
         }
+        let selection = look.as_ref().map(|look| look.selection).unwrap_or_default();
+        if let Some(style) = document.style_here(selection) {
+            about["style"] = json!(style);
+        }
         if is_table(path) {
-            let selection = look.as_ref().map(|look| look.selection).unwrap_or_default();
             for more in [document.about_sheets(sheet), document.about_selected(sheet, selection)] {
                 if let (Value::Object(about), Value::Object(more)) = (&mut about, more) {
                     about.extend(more);

@@ -49,6 +49,7 @@ mod themes;
 mod updates;
 mod usage;
 mod viewer;
+mod write;
 
 use std::cell::Cell;
 use std::path::Path;

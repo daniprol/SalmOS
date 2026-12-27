@@ -1,6 +1,7 @@
 //! What some keys do on a page whose file has signs, like Markdown: styles, and lists that go on by themselves.
 
-use os_core::{Selection, Spot, Step};
+use os_core::document::Page;
+use os_core::{MarkLook, Seen, Selection, Spot, Step, Style};
 
 use super::editing::{Done, Editing};
 
@@ -13,40 +14,15 @@ impl Editing<'_> {
         !self.seen.kinds.is_empty()
     }
 
-    /// Puts a sign such as `**` around the selected words, or takes it away. Without a selection it is for the
-    /// words that come next, or for those that just ended.
-    pub fn style(&self, sign: &str) -> Done {
-        let (from, to) = self.selection.ends();
-        let Some(line) = self.seen.line(from.line).filter(|_| from.line == to.line) else {
-            return Done::Moved(self.selection);
-        };
-        let letters: Vec<char> = line.text.chars().collect();
-        let width = sign.chars().count();
-        let is_sign = |at: usize| {
-            letters.get(at..at + width).is_some_and(|it| it.iter().copied().eq(sign.chars()))
-        };
-        let has_sign = |start: usize, end: usize| {
-            // `**` is not the sign of italics twice.
-            let first = sign.chars().next();
-            let is_longer = width == 1
-                && (start >= 1 && letters.get(start - 1).copied() == first
-                    || letters.get(end + 1).copied() == first);
-            is_sign(start) && is_sign(end) && !is_longer
-        };
-        let (start, end) = (from.letter, to.letter);
-        let spot = |letter| Spot { letter, ..from };
-        let choose = |from, to| Selection { from: spot(from), to: spot(to) };
-        let inside: String = letters.get(start..end).unwrap_or_default().iter().collect();
-        if start >= width && has_sign(start - width, end) {
-            let around = choose(start - width, end + width);
-            return self.replace(around, &inside, choose(start - width, end - width));
+    /// Gives the selected words a style, or takes it away.
+    pub fn style(&self, look: MarkLook) -> Done {
+        let Seen { lines, kinds, first, .. } = self.seen;
+        let style = Style { look: Some(look), ..Style::default() };
+        match (Page { lines, kinds, first: *first }).style(self.selection, &style) {
+            Some((Some(step), selection)) => Done::Changed(step, selection),
+            Some((None, selection)) => Done::Moved(selection),
+            None => Done::Moved(self.selection),
         }
-        if self.selection.is_empty() && is_sign(start) && start > 0 {
-            // They have written the words, and go on without the style.
-            return Done::Moved(Selection::caret(spot(start + width)));
-        }
-        let text = format!("{sign}{inside}{sign}");
-        self.replace(choose(start, end), &text, choose(start + width, end + width))
     }
 
     fn replace(&self, selection: Selection, text: &str, after: Selection) -> Done {
@@ -126,7 +102,7 @@ fn next_start(start: &str) -> String {
 #[cfg(test)]
 mod tests {
     use os_core::document::{lines_of, text_of};
-    use os_core::{DocumentLook, LineKind, Seen};
+    use os_core::{DocumentLook, LineKind};
 
     use super::*;
 
@@ -162,19 +138,6 @@ mod tests {
             lines[spot.line].text = text.into_iter().collect();
         }
         text_of(&lines)
-    }
-
-    #[test]
-    fn a_style_goes_around_words_and_away_again() {
-        let bold = |text| after(text, |it| Some(it.style("**")));
-        let italic = |text| after(text, |it| Some(it.style("*")));
-        assert_eq!(bold("a [ñu| c"), "a **[ñu|** c");
-        assert_eq!(bold("a **[ñu|** c"), "a [ñu| c");
-        assert_eq!(italic("a **[b|** c"), "a ***[b|*** c", "bold stays");
-        assert_eq!(bold("a |"), "a **|**");
-        assert_eq!(bold("a **b|** c"), "a **b**| c", "and the next words are plain");
-        assert_eq!(bold("a **|**"), "a |");
-        assert_eq!(bold("[a\nb|"), "[a\nb|", "not across lines");
     }
 
     #[test]

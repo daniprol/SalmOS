@@ -151,6 +151,7 @@ fn an_app_changes_only_what_it_has_open() {
         replace: None,
         table: Vec::new(),
         take_back: None,
+        style: None,
         seen: None,
     };
     desk.run("two", edit());
@@ -176,6 +177,7 @@ fn code_of_an_agent_asks_before_it_changes_a_document() {
             replace: None,
             table: Vec::new(),
             take_back: None,
+            style: None,
             seen: None,
         },
     );
@@ -352,6 +354,7 @@ fn an_app_finds_and_replaces_only_in_what_it_has_open() {
             replace: Some(replace),
             table: Vec::new(),
             take_back: None,
+            style: None,
             seen: None,
         }
     };
@@ -387,6 +390,7 @@ fn a_question_about_replaced_words_shows_the_lines() {
             replace: Some(replace),
             table: Vec::new(),
             take_back: None,
+            style: None,
             seen: None,
         },
     );
@@ -396,4 +400,19 @@ fn a_question_about_replaced_words_shows_the_lines() {
     let (id, ..) = desk.question().unwrap();
     desk.person("desktop", "os.permit", json!({ "arg": id }));
     assert_eq!(desk.read("a.txt").unwrap(), "c\nb\nc");
+}
+
+#[test]
+fn an_app_makes_a_pdf_only_of_what_it_has_open_and_only_among_the_files() {
+    let mut desk = TestDesk::with_document("a.md", "a");
+    desk.open("two");
+    let export =
+        |new_path: &str| Command::ExportDocument { path: "a.md".into(), new_path: new_path.into() };
+    desk.run("two", export("a.pdf"));
+    assert_eq!(desk.result("two").0, "effect_failed");
+    // Not as something that could be run, and not outside of the person's files.
+    for wrong in ["a.lua", "../a.pdf", "copy-1:/a.pdf"] {
+        desk.run("one", export(wrong));
+        assert_eq!(desk.result("one").0, "effect_failed", "{wrong}");
+    }
 }
