@@ -1,8 +1,9 @@
 //! Packets over QUIC: one line of text each, in one stream. QUIC is always encrypted with TLS.
 //!
-//! The host makes a new certificate each time it starts to share, and its fingerprint is in the
-//! links. A client accepts that certificate and no other, and sends its token only after that. So
-//! nobody on the way can read along or pretend to be the host, and no authority is needed.
+//! The host has a certificate of its own, and its fingerprint is in the links. It is a new one each time that
+//! it starts to share, unless the person has added devices: those know it for good, see `device_keys`. A client
+//! accepts that certificate and no other, and sends its token only after that. So nobody on the way can read along
+//! or pretend to be the host, and no authority is needed.
 //!
 //! QUIC could send the first packets before the handshake (0-RTT). It is off on both sides,
 //! because somebody could record such packets and repeat a click.
@@ -13,6 +14,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aws_lc_rs::digest::{SHA256, digest};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use futures_util::{SinkExt, StreamExt};
 use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
 use quinn::rustls::client::danger::{
@@ -28,6 +31,7 @@ use tokio_tungstenite::tungstenite::Utf8Bytes;
 use tokio_util::codec::{FramedRead, FramedWrite, LinesCodec};
 
 use super::connection::SHARING_STOPPED;
+use super::device_keys::Identity;
 use super::wire::Ended;
 
 #[cfg(test)]
@@ -61,11 +65,9 @@ pub(super) struct Receiver {
 }
 
 impl Listener {
-    pub fn bind(address: &str) -> io::Result<Self> {
-        let made = rcgen::generate_simple_self_signed([HOST_NAME.to_string()]);
-        let made = made.map_err(io::Error::other)?;
-        let key = PrivateKeyDer::Pkcs8(made.signing_key.serialize_der().into());
-        let certificate = made.cert.der().clone();
+    pub fn bind(address: &str, identity: &Identity) -> io::Result<Self> {
+        let key = PrivateKeyDer::Pkcs8(from_base64(&identity.key)?.into());
+        let certificate = CertificateDer::from(from_base64(&identity.certificate)?);
         let fingerprint = fingerprint(&certificate);
         let mut tls = rustls::ServerConfig::builder_with_provider(default_provider().into())
             .with_protocol_versions(&[&TLS13])
@@ -173,6 +175,13 @@ fn halves(
     (sender, Receiver { lines: FramedRead::new(receiver, lines), connection })
 }
 
+impl Receiver {
+    /// Where the other computer is.
+    pub fn place(&self) -> std::net::IpAddr {
+        self.connection.remote_address().ip()
+    }
+}
+
 impl Sender {
     /// A packet is one line: `serde_json` adds no line breaks, and writes those in a text as `\n`.
     pub async fn send(&mut self, packet: Utf8Bytes) -> Result<(), ()> {
@@ -205,6 +214,22 @@ impl Receiver {
             _ => problem,
         })
     }
+}
+
+/// A new certificate for a host.
+pub(super) fn new_identity() -> io::Result<Identity> {
+    let made = rcgen::generate_simple_self_signed([HOST_NAME.to_string()]);
+    let made = made.map_err(io::Error::other)?;
+    let key = BASE64.encode(made.signing_key.serialize_der());
+    Ok(Identity { certificate: BASE64.encode(made.cert.der()), key })
+}
+
+pub(super) fn fingerprint_of(identity: &Identity) -> io::Result<String> {
+    Ok(fingerprint(&from_base64(&identity.certificate)?.into()))
+}
+
+fn from_base64(text: &str) -> io::Result<Vec<u8>> {
+    BASE64.decode(text).map_err(io::Error::other)
 }
 
 /// The SHA-256 of the certificate.

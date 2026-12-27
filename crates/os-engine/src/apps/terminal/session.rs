@@ -71,7 +71,7 @@ impl Default for Session {
 
 impl Session {
     pub fn update(&mut self, msg: &Message, windows: &[WindowInfo]) -> Vec<Command> {
-        let is_person = msg.actor == Actor::Human;
+        let is_person = msg.actor.is_owner();
         match msg.msg_type.as_str() {
             // Only the OS brings results. Anybody else could put the person in another folder.
             "shell_output" | "shell_done" | "dir_listed" | "effect_failed" | "agent_done"

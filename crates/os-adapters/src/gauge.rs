@@ -10,6 +10,13 @@ use std::thread;
 use os_core::{Gauge, Reading};
 use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, System};
 
+/// The name that this computer has in its network. Empty when it has none.
+pub fn computer_name() -> String {
+    let name = sysinfo::System::host_name().unwrap_or_default();
+    // Macs say `Laptop.local`.
+    name.split('.').next().unwrap_or_default().to_string()
+}
+
 /// Measures the disk that has the folder `workspace`.
 pub fn connect(workspace: PathBuf) -> Gauge {
     let mut meter: Option<(SyncSender<()>, Receiver<Reading>)> = None;

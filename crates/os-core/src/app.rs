@@ -17,7 +17,7 @@ use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
-use crate::share::Invite;
+use crate::share::{DeviceInfo, Invite};
 use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
@@ -177,6 +177,9 @@ pub struct SystemInfo {
     /// The open invitations to this desktop, with their secret links.
     #[serde(default)]
     pub invites: Vec<Invite>,
+    /// The other computers of the person.
+    #[serde(default)]
+    pub devices: DeviceInfo,
     /// The people that the person knows. Their agents can ask each other.
     #[serde(default)]
     pub circle: Circle,

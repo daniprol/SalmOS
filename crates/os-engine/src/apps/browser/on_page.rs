@@ -1,7 +1,7 @@
 //! What somebody does with the widgets of a page: follows links, fills in forms, uses tools.
 
 use os_core::page::{FieldValue, Filled, PageLink, PageOption, Words};
-use os_core::{Actor, Command, Message, PageAction, PagePart};
+use os_core::{Command, Message, PageAction, PagePart};
 use serde_json::{Map, Value, json};
 
 use super::Model;
@@ -73,7 +73,7 @@ impl Model {
     /// One word of somebody else is enough for a question.
     pub fn note_writer(&mut self, msg: &Message) {
         let is_first = self.drafts.is_empty() && self.inputs.is_empty();
-        self.drafts_are_own = msg.actor == Actor::Human && (is_first || self.drafts_are_own);
+        self.drafts_are_own = msg.actor.is_owner() && (is_first || self.drafts_are_own);
     }
 
     /// A link that only runs a script can do what a button does, so it has the rules of one.

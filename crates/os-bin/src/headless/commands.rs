@@ -41,7 +41,7 @@ impl Headless {
 
             "open" => {
                 self.send(DESKTOP_ID, "os.open", json!({ "app": rest }))?;
-                Ok(format!("opened {}", self.runtime.desktop().focused.unwrap_or_default()))
+                Ok(format!("opened {}", self.desktop().focused.unwrap_or_default()))
             }
             "click" => self.click(rest),
             "type" => self.interact(rest, |node, text| match node {
@@ -107,7 +107,7 @@ impl Headless {
             "undo" | "redo" => self.send(DESKTOP_ID, &format!("os.{command}"), json!({})),
             "theme" => self.send(DESKTOP_ID, "os.theme", json!({ "id": rest })),
             "copy" => {
-                let known = news(&self.runtime.desktop());
+                let known = news(&self.desktop());
                 self.runtime.copied(&rest.replace("\\n", "\n")).map_err(text)?;
                 self.outcome(&known)
             }
@@ -118,7 +118,8 @@ impl Headless {
 
     /// The renderer with the desktop as it is now.
     pub(super) fn look(&mut self) -> Result<&mut super::HeadlessRenderer, String> {
-        self.renderer.render(&self.runtime.desktop()).map_err(text)?;
+        let desktop = self.desktop();
+        self.renderer.render(&desktop).map_err(text)?;
         Ok(&mut self.renderer)
     }
 
@@ -129,7 +130,7 @@ impl Headless {
         interaction: fn(&UiNode, &str) -> Result<Interaction, String>,
     ) -> Answer {
         let (window_id, rest) = first_word(rest);
-        let desktop = self.runtime.desktop();
+        let desktop = self.desktop();
         // The id of an icon can have spaces, when it is for a file.
         let (widget_id, value) = match find_widget(&desktop, window_id, rest) {
             Ok(_) => (rest, ""),
@@ -143,7 +144,7 @@ impl Headless {
     /// Presses a button and the like, or an item of a menu that a right click would open.
     fn click(&mut self, rest: &str) -> Answer {
         let (window_id, widget_id) = first_word(rest);
-        let desktop = self.runtime.desktop();
+        let desktop = self.desktop();
         if let Some(item) = menu_item(&desktop, window_id, widget_id) {
             if item.disabled {
                 return Err("this item is disabled".into());
@@ -168,15 +169,15 @@ impl Headless {
     }
 
     fn deliver(&mut self, message: Message) -> Answer {
-        let known = news(&self.runtime.desktop());
-        self.runtime.dispatch(message).map_err(text)?;
+        let known = news(&self.desktop());
+        self.dispatch(message).map_err(text)?;
         self.outcome(&known)
     }
 
     /// Waits, and then says what a person would notice at once: new errors, and a question.
     pub(super) fn outcome(&mut self, known: &[String]) -> Answer {
         self.settle().map_err(text)?;
-        let desktop = self.runtime.desktop();
+        let desktop = self.desktop();
         let mut lines = vec!["ok".to_string()];
         lines.extend(news(&desktop).into_iter().filter(|line| !known.contains(line)));
         lines.extend(self.runtime.text_to_copy().map(|text| format!("copied: {text}")));
@@ -195,7 +196,7 @@ impl Headless {
     }
 
     fn answer(&mut self, answer: &str, how: &str) -> Answer {
-        let questions = self.runtime.desktop().questions;
+        let questions = self.desktop().questions;
         let id = questions.first().and_then(UiNode::id).ok_or("there is no question")?;
         let payload = match (answer, how) {
             (_, "") => json!({ "arg": id }),
@@ -260,7 +261,7 @@ impl Headless {
 
     /// The ones that are not on the desktop are minimized.
     fn windows(&mut self) -> String {
-        let desktop = self.runtime.desktop();
+        let desktop = self.desktop();
         let lines = self.runtime.system_info().windows.into_iter().map(|window| {
             let WindowInfo { id, title, focused, .. } = window;
             let place = match desktop.windows.iter().find(|shown| shown.id() == Some(&id)) {

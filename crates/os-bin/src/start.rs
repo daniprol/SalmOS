@@ -6,13 +6,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use os_adapters::net::NetworkTransport;
+use os_adapters::net::{DeviceKeys, NetworkTransport};
 use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, mail, package, picture};
-use os_core::{Actor, Display, Heard, Mail, Message, OsError, Rect, Transport, tr, tr_with};
+use os_core::{Actor, Display, Heard, Mail, Message, OsError, Rect, Sizes, Transport, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -21,6 +21,7 @@ use os_engine::{apps, lua};
 use serde_json::json;
 
 use crate::brains::{AgentParts, keys_file};
+use crate::devices::Devices;
 use crate::folders::Folders;
 use crate::options::Options;
 
@@ -137,11 +138,26 @@ pub fn watch_files(options: &Options, changed: Arc<AtomicBool>, wake: impl Fn() 
 /// Tells the desktop how much space its windows have. The taskbar is not the same in every theme,
 /// so this is needed after a change of the theme or the sizes too.
 pub fn fit_to_screen(runtime: &mut Runtime, themes: &Themes, display: Display) {
-    let theme = themes.in_sizes(runtime.theme(), runtime.sizes());
-    let (width, height) = display.room();
-    let area = work_area(&theme, width, height);
     runtime.set_display(display);
-    runtime.set_area(Rect { x: area.x, y: area.y, w: area.w, h: area.h });
+    runtime.set_area(area_of(themes, runtime.theme(), runtime.sizes(), display));
+}
+
+/// The place for windows in this theme.
+pub fn area_of(themes: &Themes, theme: &str, sizes: Sizes, display: Display) -> Rect {
+    let (width, height) = display.room();
+    let area = work_area(&themes.in_sizes(theme, sizes), width, height);
+    Rect { x: area.x, y: area.y, w: area.w, h: area.h }
+}
+
+/// The certificate and the secrets for the person's other computers, in a file beside the data. A new computer
+/// gets the name that its network knows.
+pub fn open_devices(
+    options: &Options,
+    runtime: &mut Runtime,
+    wake: Arc<dyn Fn() + Send + Sync>,
+) -> Result<Devices, OsError> {
+    runtime.suggest_device_name(&gauge::computer_name())?;
+    Devices::new(DeviceKeys::open(&options.data.with_extension("devices.json"))?, wake)
 }
 
 /// Agents may create files in the workspace without a question. If the apps were in it, an agent

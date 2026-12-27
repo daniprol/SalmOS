@@ -127,7 +127,8 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
         }
     }
     let stop = UiNode::button(BOX_STOP, tr("Stop"), ButtonKind::Plain);
-    let stop = (!id.is_empty()).then_some(stop);
+    // Work on another computer can only be denied here.
+    let stop = (!id.is_empty() && from.is_some()).then_some(stop);
     let (title, detail, diff) = (action.clone(), detail.into(), diff.clone());
     let about = from.map_or(about, |run| &run.conversation).to_string();
     let sign = IconName::Question;

@@ -8,6 +8,7 @@
 //! - `person`: somebody whom the person knows. Messages: `person_`
 //! - `spaces`: what is shared now. Messages: `space_`
 
+mod adding;
 mod devices;
 mod person;
 mod spaces;

@@ -193,6 +193,8 @@ long: after a second in Lua, and after a billion steps in WebAssembly.
   private, and what it reads goes to your model's provider. Don't put secrets there.
 - **Sharing is encrypted only with `quic://`.** Without it, the connection is plain `ws://`. See
   [Share a desktop](../sharing.md).
+- **Your other computers count as you.** Whoever sits at one of your [devices](../devices.md) can use this desktop and
+  answer its questions. Remove a device that you lost.
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
   the text that you typed. What you type on a web page as it really looks is not there, and the text of the
   page isn't either. The addresses are.

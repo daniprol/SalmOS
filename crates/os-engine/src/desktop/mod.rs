@@ -27,6 +27,18 @@
 //! | `os.offer` | | Opens the dialog to share the window. This and the next two are only for [`Actor::Human`] |
 //! | `os.copy_link` | `role?` | Puts the link of an invitation to the window on the clipboard, as soon as there is one |
 //! | `os.join` | `link`, `title?` | Opens a window that somebody else shares. Without a link, a window from another computer connects again |
+//! | `os.add_device`, `os.join_device` | `words` | Shows words for a new device of the person, or uses those that another computer shows. The messages about devices are only for [`Actor::Human`] |
+//! | `os.answer_device` | `yes`, `look?`, `apps?`, `files?` | Whether the computer that knows the words belongs to the person, and what goes along to it |
+//! | `os.stop_pairing` | | The words are over |
+//! | `os.change_device` | `id?`, `name?`, `quiet?` | Another name for a device, or for this computer without `id`. With `quiet` its agent doesn't ask here |
+//! | `os.remove_device` | `id` or `arg` | The device can't come any more, and is forgotten |
+//! | `os.visit` | `id` or `arg` | Shows the desktop of a device in the place of this one |
+//! | `os.take_from` | `id`, `look?`, `apps?`, `files?` | Brings settings, apps or files from a device. Nothing here is replaced but the settings |
+//! | `os.second_screen` | `id` or `arg`, `on?` | A device shows windows of this desktop. Only the person, here or at another computer of their own. The same goes for the next two |
+//! | `os.end_screen` | `id` or `arg` | Its windows come back |
+//! | `os.to_screen` | `id` or `arg` | Moves the window to a second screen, or back when it is empty |
+//! | `os.save_settings` | | Writes the settings and the saved apps to a file in the workspace. Never a key. Only [`Actor::Human`], as the next one |
+//! | `os.use_settings` | `path` or `arg` | Uses such a file |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?`, `copies?` | Asks the agent something about the window. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
@@ -89,6 +101,7 @@ use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
 use crate::origin::{asked_by, carried};
 use crate::permissions::{HINT_NAME, may_send};
+use crate::runtime::devices::changes_devices;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
@@ -267,6 +280,12 @@ impl Runtime {
             "os.offer" => self.offer(message)?,
             "os.copy_link" => self.copy_link(message)?,
             "os.join" => self.join(message)?,
+            "os.second_screen" => self.change_screen(message, by)?,
+            "os.end_screen" => self.end_screen(text(message, "id")?),
+            "os.to_screen" => self.change_screen_of(message)?,
+            "os.save_settings" => self.save_settings_file(message)?,
+            "os.use_settings" => self.use_settings_file(message)?,
+            msg_type if changes_devices(msg_type) => self.change_devices(message)?,
             "os.accept_ghost" => {
                 let hint = self.windows.find_mut(id)?.hint.take();
                 let hint = hint.ok_or_else(|| OsError::Invalid("there is no hint".into()))?;
@@ -289,7 +308,7 @@ impl Runtime {
                 }
                 let target = message.text("target").map(String::from);
                 let foreign = asked_by(&message.actor, &prompt);
-                let copies = message.index("copies").filter(|_| message.actor == Actor::Human);
+                let copies = message.index("copies").filter(|_| message.actor.is_owner());
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
@@ -304,7 +323,7 @@ impl Runtime {
             }
             "os.fix" => {
                 let is_trial = self.is_trial(id);
-                if is_trial && message.actor != Actor::Human {
+                if is_trial && !message.actor.is_owner() {
                     self.refuse_trial(id)?;
                 }
                 let error = self.windows.find_mut(id)?.error.clone();
@@ -356,7 +375,7 @@ impl Runtime {
         Ok(())
     }
 
-    fn open(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
+    pub(crate) fn open(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
         let app_id = text(message, "app")?;
         let first_message = match message.payload.get("message") {
             None | Some(Value::Null) => None,
@@ -391,7 +410,9 @@ impl Runtime {
                 }
                 let is_saved = source.is_some();
                 let id = self.open_window(app_id, app, source);
-                self.windows.find_mut(&id)?.memory = memory;
+                let screen = self.screen_of(&message.actor);
+                let window = self.windows.find_mut(&id)?;
+                (window.memory, window.screen) = (memory, screen);
                 if is_saved {
                     self.mark_opened(app_id, &id);
                 }
