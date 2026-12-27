@@ -180,6 +180,8 @@ end
 ```
 
 - The file has to be open: [`cmd.open_document`](commands.md#documents) asks for it. Without `fs_write` nobody can type in it.
+- When an agent wrote or changed the code of the app, SalmOS asks before the first letter. With **Always for this file** it asks only
+  once, and otherwise before each letter.
 - `look` is `"code"`, with numbers and colors, or `"page"`, for prose. `"code"` without it.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
   changes. Without `to` it only places the caret. Lines and letters count from 1.
