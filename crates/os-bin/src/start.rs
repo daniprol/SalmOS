@@ -85,6 +85,7 @@ pub fn start_runtime(
         services: agent.services,
         mail: agent.keys.and_then(|keys| open_mail(options, keys)),
         chat: agent.chat,
+        person: person_name(),
         ..RuntimeConfig::bare(Path::new(""), store, find_apps(options))
     })?;
     if runtime.events().next().is_none() {
@@ -97,6 +98,12 @@ pub fn start_runtime(
         runtime.set_scale(options.scale)?;
     }
     Ok(runtime)
+}
+
+/// The name with which the person signed in at this computer.
+fn person_name() -> String {
+    let name = ["USER", "USERNAME"].into_iter().find_map(|name| std::env::var(name).ok());
+    name.unwrap_or_default()
 }
 
 /// The mail is in a file beside the other data. Without it, everything else works.

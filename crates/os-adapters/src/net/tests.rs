@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use os_core::{
     Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, Scope, TextAlign, TextStyle,
-    Transport, UiNode,
+    Transport, UiNode, Welcome,
 };
 use serde_json::json;
 
@@ -23,7 +23,7 @@ const VIEWER: &str = "viewer-token";
 const EDITOR: &str = "editor-token";
 
 fn access(token: &str, role: Role, scope: Scope) -> Access {
-    Access { token: token.into(), role, scope, name: None }
+    Access { token: token.into(), role, scope, title: String::new(), name: None }
 }
 
 /// Everybody may see the whole desktop.
@@ -100,6 +100,13 @@ impl Host {
         let transport = NetworkTransport::connect(&self.link(token), name).unwrap();
         let (wake, signal) = wake_signal();
         transport.on_wake(wake);
+        (transport, signal)
+    }
+
+    /// The same for somebody who may come in and was welcomed.
+    fn enter(&self, name: &str, token: &str) -> (NetworkTransport, Receiver<()>) {
+        let (mut transport, signal) = self.connect(name, token);
+        wait_until(&signal, || matches!(transport.try_recv(), Ok(Some(NetPacket::Welcome(_)))));
         (transport, signal)
     }
 
@@ -180,7 +187,7 @@ fn publishing_sends_a_patch_only_when_something_changed() {
     for address in BOTH {
         let mut host = Host::start(address);
         host.publish(&desktop("one")).unwrap();
-        let (mut transport, signal) = host.connect("ana", VIEWER);
+        let (mut transport, signal) = host.enter("ana", VIEWER);
         transport.send(&NetPacket::Subscribe).unwrap();
         let mut next = || {
             let mut packet = None;
@@ -253,7 +260,7 @@ fn hello_must_come_first() {
 fn packets_that_are_too_large_end_the_connection() {
     for address in BOTH {
         let mut host = Host::start(address);
-        let (mut transport, signal) = host.connect("ana", EDITOR);
+        let (mut transport, signal) = host.enter("ana", EDITOR);
         let message = Message { payload: json!("x".repeat(2_000_000)), ..click("save") };
         transport.send(&NetPacket::Dispatch { message }).unwrap();
         wait_for_goodbye(&mut transport, &signal);
@@ -374,7 +381,7 @@ fn clients_notice_when_sharing_stops_and_the_port_is_free_again() {
 fn a_client_that_falls_behind_gets_a_new_snapshot() {
     for address in BOTH {
         let mut host = Host::start(address);
-        let (mut transport, signal) = host.connect("slow", VIEWER);
+        let (mut transport, signal) = host.enter("slow", VIEWER);
         transport.send(&NetPacket::Subscribe).unwrap();
         // Far more than the queues and the network buffers hold, while the client reads nothing.
         let last = 600;

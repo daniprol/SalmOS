@@ -83,6 +83,8 @@ async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<(String, Ac
 
 impl Connection<'_> {
     async fn run(&mut self) -> Goodbye {
+        // Whoever is gone already may still have sent something.
+        let _ = self.greet().await;
         loop {
             let result = tokio::select! {
                 packet = self.receiver.next() => match packet {
@@ -102,10 +104,17 @@ impl Connection<'_> {
         }
     }
 
+    async fn greet(&mut self) -> Result<(), Goodbye> {
+        let welcome = self.hub.welcome(&self.access);
+        self.send(to_text(&NetPacket::Welcome(welcome))?).await
+    }
+
     /// The person can end an invitation while its guests are here.
     fn check_access(&self) -> Result<(), Goodbye> {
-        let is_same = self.hub.access(&self.access.token).as_ref() == Some(&self.access);
-        is_same.then_some(()).ok_or("the invitation is over")
+        let now = self.hub.access(&self.access.token);
+        now.is_some_and(|now| self.access.is_still(&now))
+            .then_some(())
+            .ok_or("the invitation is over")
     }
 
     /// What this client may see now.
@@ -253,8 +262,13 @@ mod tests {
     use super::*;
 
     fn sent(message: Message, role: Role) -> Option<Message> {
-        let (token, scope) = ("t".into(), Scope::Desktop);
-        checked(message, &Access { token, role, scope, name: None }, "ana", &Desktop::default())
+        let (token, scope, title) = ("t".into(), Scope::Desktop, String::new());
+        checked(
+            message,
+            &Access { token, role, scope, title, name: None },
+            "ana",
+            &Desktop::default(),
+        )
     }
 
     #[test]
