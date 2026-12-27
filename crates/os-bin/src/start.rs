@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
@@ -16,7 +15,7 @@ use os_core::{Actor, Display, Mail, Message, OsError, Rect, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
-use os_engine::runtime::{Runtime, RuntimeConfig};
+use os_engine::runtime::{Runtime, RuntimeConfig, now_ms};
 use os_engine::{apps, lua};
 use serde_json::json;
 
@@ -67,17 +66,14 @@ pub fn start_runtime(
     agent: AgentParts,
 ) -> Result<Runtime, OsError> {
     check_workspace(options)?;
+    let store = Box::new(SqliteEventStore::open(&options.data)?);
     let mut runtime = Runtime::new(RuntimeConfig {
-        store: Box::new(SqliteEventStore::open(&options.data)?),
         workspace: options.workspace.clone(),
         drawer: options.drawer.clone(),
         builds: options.builds.clone(),
         fits: Some(fit_check()),
-        registry: find_apps(options),
-        from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
         theme_shelf: Some(theme_shelf(themes, &options.themes)),
-        clock: Box::new(now_ms),
         brain: agent.brain,
         agents: agent.agents,
         ambient: !options.no_suggestions,
@@ -89,6 +85,7 @@ pub fn start_runtime(
         services: agent.services,
         mail: agent.keys.and_then(|keys| open_mail(options, keys)),
         chat: agent.chat,
+        ..RuntimeConfig::bare(Path::new(""), store, find_apps(options))
     })?;
     if runtime.events().next().is_none() {
         welcome(&mut runtime, options)?;
@@ -227,9 +224,4 @@ fn welcome_note(program: &str) -> String {
 
 fn desktop_message(msg_type: &str, payload: serde_json::Value) -> Message {
     Message::new(Actor::System, DESKTOP_ID, msg_type, payload)
-}
-
-pub fn now_ms() -> u64 {
-    // A clock before 1970 is broken, and then any time is as good as another.
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
 }

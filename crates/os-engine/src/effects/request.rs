@@ -38,7 +38,7 @@ impl Request {
         self.step.as_ref()?.run.as_deref()
     }
 
-    /// Whether the person did it, or an original app goes on with what the person did. The result of
+    /// Whether the person did it, at any of their computers, or an original app goes on with what the person did. The result of
     /// a command comes from the OS, whoever wanted it, so this looks at who began. `None` when the OS
     /// itself did, for example because a file changed.
     pub fn is_for_person(&self) -> Option<bool> {
@@ -48,7 +48,7 @@ impl Request {
             (Actor::System, None) => return None,
             (actor, _) => actor,
         };
-        Some(*began == Actor::Human)
+        Some(began.is_owner())
     }
 
     /// Whether the event with this number led to it, directly or through results.

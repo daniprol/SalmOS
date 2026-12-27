@@ -241,7 +241,7 @@ impl Runtime {
             Actor::Agent(name) => {
                 add_all(&mut sources, self.marks.of_window(name));
             }
-            Actor::Human | Actor::System => {}
+            Actor::Human | Actor::Device(_) | Actor::System => {}
         }
         self.mark_window(&message.window_id, &sources);
     }
@@ -253,7 +253,7 @@ pub(crate) fn asked_by(actor: &Actor, words: &str) -> Vec<Source> {
         Actor::Remote(name) => vec![Source::Guest { name: name.clone() }],
         // The person saw only the label of the suggestion.
         Actor::Agent(_) => vec![Source::suggestion(words)],
-        Actor::Human | Actor::System => Vec::new(),
+        Actor::Human | Actor::Device(_) | Actor::System => Vec::new(),
     }
 }
 

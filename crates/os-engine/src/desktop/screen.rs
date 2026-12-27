@@ -89,6 +89,7 @@ impl Runtime {
             builds: self.shown_builds(),
             branches: Vec::new(),
             windows: windows.collect(),
+            invites: self.invites.clone(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
             position: self.history.position(),

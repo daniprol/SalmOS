@@ -1,4 +1,4 @@
-//! This computer's desktop in a window, shared with others when `--server` is given.
+//! This computer's desktop in a window, shared with others when the person wants it.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +9,7 @@ use os_adapters::ui::Themes;
 use os_adapters::window::{Clipboard, DesktopWindow, News, UiEvent, WindowOptions};
 use os_core::{Display, Message, OsError};
 use os_engine::lua::wall_clock;
-use os_engine::runtime::Runtime;
+use os_engine::runtime::{Runtime, now_ms};
 
 use crate::options::Options;
 use crate::people::show_people;
@@ -21,8 +21,8 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     // Only the stdio brain listens to these answers, and it needs --headless.
     let (_, answers) = std::sync::mpsc::channel();
     let agent = brains::connect(options, answers)?;
-    let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
     let window = new_window("SalmOS".into())?;
+    let sharing = Sharing::new(options.server.as_deref(), window.waker())?;
     let _lock = start::lock_data(options)?;
     let runtime = start::start_runtime(options, &themes, agent)?;
 
@@ -40,9 +40,8 @@ pub fn run(options: &Options) -> Result<(), OsError> {
         files_changed,
     };
     computer.runtime.on_wake(window.waker());
-    if let Some(sharing) = &computer.sharing {
-        println!("{}", sharing.invitation());
-        sharing.on_wake(window.waker());
+    if let Some(invitation) = computer.sharing.invite_all(&mut computer.runtime) {
+        println!("{invitation}");
     }
     let scale = computer.runtime.scale();
     window.run(themes, scale, move |event| computer.step(event))
@@ -51,7 +50,7 @@ pub fn run(options: &Options) -> Result<(), OsError> {
 /// A window that is as large as the screen suggests.
 pub fn new_window(title: String) -> Result<DesktopWindow, OsError> {
     let (width, height) = start::DESKTOP_SIZE;
-    let clock = || wall_clock(start::now_ms());
+    let clock = || wall_clock(now_ms());
     DesktopWindow::new(WindowOptions { title, width, height, clock }).map_err(|error| {
         OsError::Screen(format!("can't open a window. Without a screen, use --headless. {error}"))
     })
@@ -66,7 +65,7 @@ struct Computer {
     clipboard: Clipboard,
     /// What is copied in any program. `None` while the person doesn't want us to look.
     copied: Option<Receiver<String>>,
-    sharing: Option<Sharing>,
+    sharing: Sharing,
     /// The version of the desktop that is on the screen, and the remote people there.
     shown: Option<(u64, People)>,
     /// Another program changed something in the workspace.
@@ -89,23 +88,20 @@ impl Computer {
         }
         self.look_at_clipboard()?;
         start::fit_to_screen(&mut self.runtime, &self.themes, self.display);
-        if let Some(sharing) = &mut self.sharing {
-            sharing.news().iter().for_each(|line| println!("{line}"));
-            let messages = sharing.received();
-            messages.into_iter().for_each(|message| self.dispatch(message));
-        }
-        let people = self.sharing.as_ref().map(|it| it.people().clone()).unwrap_or_default();
+        self.sharing.news().iter().for_each(|line| println!("{line}"));
+        let messages = self.sharing.received();
+        messages.into_iter().for_each(|message| self.dispatch(message));
+        self.sharing.follow(&mut self.runtime);
+        let people = self.sharing.people().clone();
         let now = Some((self.runtime.version(), people));
         let (found, scale) = (self.runtime.new_found(), self.runtime.scale());
         if self.shown == now {
             return Ok(News { desktop: None, found, scale });
         }
         self.shown = now;
+        self.sharing.publish(&mut self.runtime)?;
         let mut desktop = self.runtime.desktop();
-        if let Some(sharing) = &mut self.sharing {
-            sharing.publish(&desktop)?;
-            show_people(&mut desktop, sharing.people());
-        }
+        show_people(&mut desktop, self.sharing.people());
         Ok(News { desktop: Some(desktop), found, scale })
     }
 

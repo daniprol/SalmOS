@@ -233,12 +233,7 @@ impl TestDesk {
             registry.add(info, Box::new(|| Ok(Box::new(lua::load("pad", PAD)?))), true);
         }
         let os = Runtime::new(RuntimeConfig {
-            store,
             workspace: folder.path().join("home"),
-            drawer: folder.path().join("drawer"),
-            builds: folder.path().join("builds"),
-            fits: None,
-            registry,
             // JSON makes a TestApp, everything else is Lua.
             from_source: |id, source| {
                 if !source.starts_with('{') {
@@ -259,16 +254,7 @@ impl TestDesk {
             clock: Box::new(move || clock.get()),
             brain,
             ambient: true,
-            browser: None,
-            link_reader: None,
-            theme_shelf: None,
-            pictures: None,
-            secrets: None,
-            services: None,
-            mail: None,
-            chat: None,
-            gauge: None,
-            agents: None,
+            ..RuntimeConfig::bare(folder.path(), store, registry)
         })
         .unwrap();
         TestDesk { os, now, folder }

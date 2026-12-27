@@ -15,6 +15,7 @@ use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
+use crate::share::Invite;
 use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
@@ -55,6 +56,17 @@ pub trait App {
     /// The tools of outside services that it may use, such as `github.list_issues`, one by one. Lua
     /// patches can't add to them.
     fn services(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The only folders of the workspace that it can use, such as `trips`. Without any, it is the whole
+    /// workspace. Lua patches can't change them.
+    fn folders(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The websites that it can get data from, such as `api.weather.example`. Lua patches can't add to them.
+    fn sites(&self) -> Vec<String> {
         Vec::new()
     }
 
@@ -128,6 +140,16 @@ pub enum Capability {
     Desktop,
 }
 
+impl Capability {
+    /// The name used in Lua and JSON, such as `fs_read`.
+    pub fn name(self) -> String {
+        match serde_json::to_value(self) {
+            Ok(Value::String(name)) => name,
+            _ => format!("{self:?}"),
+        }
+    }
+}
+
 /// What system apps (taskbar, history, settings) can see of the OS.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SystemInfo {
@@ -150,6 +172,9 @@ pub struct SystemInfo {
     #[serde(default)]
     pub branches: Vec<Branch>,
     pub windows: Vec<WindowInfo>,
+    /// The open invitations to this desktop, with their secret links.
+    #[serde(default)]
+    pub invites: Vec<Invite>,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,
     /// Every change that can be undone or redone, oldest first.

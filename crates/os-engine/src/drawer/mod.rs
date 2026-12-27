@@ -12,14 +12,16 @@ mod shelf;
 #[cfg(test)]
 mod tests;
 
-use os_core::{Capability, ChangeKind, Command, Message, OsError, SavedApp, Source, tr, tr_with};
+use os_core::{
+    Capability, ChangeKind, Command, May, Message, OsError, SavedApp, Source, tr, tr_with,
+};
 
 use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::effects::Request;
+use crate::lua::pin::pin;
 use crate::origin::{add_all, carried};
 use crate::runtime::Runtime;
 pub use memory::Memory;
-pub(crate) use shelf::May;
 pub use shelf::Shelf;
 use shelf::one_file;
 pub(crate) use shelf::{is_safe, read, slug, with_tags};
@@ -83,7 +85,7 @@ impl Runtime {
         }
         let id = self.free_app_id(name);
         let (title, may) = self.check_app(&id, code)?;
-        let text = with_tags(&tags, &may.pin(code));
+        let text = with_tags(&tags, &pin(code, &may));
         self.put_in_drawer(
             message,
             &id,
@@ -129,7 +131,7 @@ impl Runtime {
         let (id, _) = self.saved_app(message)?;
         let (tags, code) = read(self.drawer.text(&id).unwrap_or_default());
         let content = match self.check_app(&id, code) {
-            Ok((_, may)) => with_tags(&tags, &may.pin(code)),
+            Ok((_, may)) => with_tags(&tags, &pin(code, &may)),
             // Somebody else may be able to repair it.
             Err(_) => with_tags(&tags, code),
         };

@@ -21,7 +21,9 @@
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
-//! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only [`Actor::Human`] |
+//! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only the person, here or at another computer of their own |
+//! | `os.share` | `role` or `arg`: `viewer` or `editor` | Invites others to the window, or to everything with the window id `desktop`. The link is in [`os_core::SystemInfo::invites`]. Only [`Actor::Human`] |
+//! | `os.unshare` | `id` or `arg` | Ends an invitation. Whoever came with it has to go. Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
@@ -247,6 +249,8 @@ impl Runtime {
                 result?;
             }
             "os.permit" | "os.deny" => self.answer(message)?,
+            "os.share" => self.invite(message)?,
+            "os.unshare" => self.end_invite(text(message, "id")?)?,
             "os.accept_ghost" => {
                 let hint = self.windows.find_mut(id)?.hint.take();
                 let hint = hint.ok_or_else(|| OsError::Invalid("there is no hint".into()))?;
@@ -274,7 +278,7 @@ impl Runtime {
                     prompt,
                     target,
                     with_copied: !is_guest,
-                    by_person: message.actor == Actor::Human,
+                    by_person: message.actor.is_owner(),
                     foreign,
                     ..AgentPrompt::default()
                 };
@@ -299,7 +303,7 @@ impl Runtime {
                     prompt: tr(FIX_PROMPT).to_string(),
                     input: Some(error),
                     with_copied: !is_guest,
-                    by_person: message.actor == Actor::Human,
+                    by_person: message.actor.is_owner(),
                     foreign: asked_by(&message.actor, tr(FIX_PROMPT)),
                     ..AgentPrompt::default()
                 };

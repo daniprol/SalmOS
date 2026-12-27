@@ -92,10 +92,12 @@ impl App for Chat {
             Actor::Agent(_) => self.model.take_from_agent(&msg),
             Actor::Human => self.model.take_from_person(&msg),
             // A guest can talk after the person agreed, and not change who the person is.
-            Actor::Remote(_) if self.model.is_for_owner(&msg) => vec![Command::ReportError {
-                error: os_core::tr("Only the person at this computer can do that").into(),
-            }],
-            Actor::Remote(_) => self.model.take_from_person(&msg),
+            Actor::Device(_) | Actor::Remote(_) if self.model.is_for_owner(&msg) => {
+                vec![Command::ReportError {
+                    error: os_core::tr("Only the person at this computer can do that").into(),
+                }]
+            }
+            Actor::Device(_) | Actor::Remote(_) => self.model.take_from_person(&msg),
         }
     }
 

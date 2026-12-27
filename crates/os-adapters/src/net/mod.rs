@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! viewer                                   host
-//! HELLO { name, token }            ──►     checks the token, which decides the role
+//! HELLO { name, token }            ──►     checks the token, which decides the role and the part
 //! SUBSCRIBE                        ──►
 //!                                  ◄──     SNAPSHOT { version: 7, desktop }
 //!                                  ◄──     PATCH { version: 8, ops }
@@ -42,7 +42,7 @@ mod tests;
 pub use client::{NetworkTransport, RemoteDesktop};
 pub use link::{Link, Protocol};
 pub use local::LocalChannelTransport;
-pub use server::DesktopServer;
+pub use server::{Access, DesktopServer};
 
 /// Called from the network thread when something arrived. It must return quickly.
 pub type Wake = Box<dyn Fn() + Send + Sync>;

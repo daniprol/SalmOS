@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
+use os_adapters::net::Wake;
 use os_adapters::ui::HeadlessRenderer;
 use os_core::display::suited_scale;
 use os_core::{Actor, Display, OsError};
@@ -57,12 +58,11 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     let (answers, brain_answers) = channel();
     let agent = brains::connect(options, brain_answers)?;
     let _lock = start::lock_data(options)?;
-    let mut headless = Headless::start(options, agent)?;
+    let mut headless = Headless::start(options, agent, input::waker(&sender))?;
     headless.runtime.on_wake(input::waker(&sender));
     let waking = sender.clone();
-    if let Some(sharing) = &headless.sharing {
-        headless.print(&sharing.invitation())?;
-        sharing.on_wake(input::waker(&sender));
+    if let Some(invitation) = headless.sharing.invite_all(&mut headless.runtime) {
+        headless.print(&invitation)?;
     }
     if !is_script || has_stdio_brain {
         input::read_stdin(sender, has_stdio_brain.then_some(answers));
@@ -95,7 +95,7 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
                 headless.prompt(is_person)?;
             }
             // A shared desktop without a terminal goes on until somebody stops the program.
-            Ok(Input::End) if headless.sharing.is_none() => break,
+            Ok(Input::End) if !headless.sharing.is_server() => break,
             Ok(Input::End | Input::Wake) | Err(RecvTimeoutError::Timeout) => {
                 if files_changed.swap(false, Ordering::Relaxed) {
                     headless.runtime.files_changed();
@@ -112,7 +112,7 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
 struct Headless {
     runtime: Runtime,
     renderer: HeadlessRenderer,
-    sharing: Option<Sharing>,
+    sharing: Sharing,
     /// Whose commands these are.
     actor: Actor,
     /// Where the commands of a guest can read and make files. The person's can do it everywhere.
@@ -128,9 +128,9 @@ struct Headless {
 }
 
 impl Headless {
-    fn start(options: &Options, agent: AgentParts) -> Result<Self, OsError> {
+    fn start(options: &Options, agent: AgentParts, wake: Wake) -> Result<Self, OsError> {
         let themes = start::load_themes(options)?;
-        let sharing = options.server.as_deref().map(Sharing::start).transpose()?;
+        let sharing = Sharing::new(options.server.as_deref(), wake)?;
         let mut runtime = start::start_runtime(options, &themes, agent)?;
         let size = options.size.unwrap_or(start::DESKTOP_SIZE);
         let display = display(size, &runtime);
@@ -212,15 +212,15 @@ impl Headless {
 
     /// Exchanges news with the remote people. Returns whether they did something.
     fn share(&mut self) -> Result<bool, OsError> {
-        let Some(sharing) = &mut self.sharing else { return Ok(false) };
-        let news = sharing.news();
-        let messages = sharing.received();
+        let mut news = self.sharing.news();
+        let messages = self.sharing.received();
         let got_messages = !messages.is_empty();
         for message in messages {
             // It is about what a remote person did, so it doesn't matter to our commands.
             let _ = self.runtime.dispatch(message);
         }
-        sharing.publish(&self.runtime.desktop())?;
+        news.extend(self.sharing.follow(&mut self.runtime));
+        self.sharing.publish(&mut self.runtime)?;
         news.iter().try_for_each(|line| self.print(line))?;
         Ok(got_messages)
     }

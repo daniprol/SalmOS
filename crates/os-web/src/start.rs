@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_adapters::ui::{Themes, fit_check};
 use os_core::{Actor, InMemoryEventStore, Message, OsError, Rect};
@@ -45,27 +44,10 @@ pub fn start(
         write(&apps.join(name), code)?;
     }
     let mut runtime = Runtime::new(RuntimeConfig {
-        store: Box::new(InMemoryEventStore::default()),
-        workspace,
-        drawer: folder.join("drawer"),
-        builds: folder.join("builds"),
-        registry: registry(&apps),
-        from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
-        clock: Box::new(now_ms),
         brain: Some(Box::new(RecordedBrain)),
-        agents: None,
-        ambient: false,
-        browser: None,
-        link_reader: None,
-        pictures: None,
-        secrets: None,
-        services: None,
-        mail: None,
-        chat: None,
         fits: Some(fit_check()),
-        gauge: None,
-        theme_shelf: None,
+        ..RuntimeConfig::bare(folder, Box::new(InMemoryEventStore::default()), registry(&apps))
     })?;
     runtime.set_area(Rect { x: 0, y: 0, w, h });
     match scene {
@@ -130,8 +112,4 @@ fn put(
 
 fn send(runtime: &mut Runtime, to: &str, msg_type: &str, payload: Value) -> Result<(), OsError> {
     runtime.dispatch(Message::new(Actor::System, to, msg_type, payload))
-}
-
-pub fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
 }

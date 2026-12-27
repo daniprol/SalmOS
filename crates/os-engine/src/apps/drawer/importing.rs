@@ -1,14 +1,15 @@
 //! An app or a theme from a file or a link: the person chooses it, sees what it may do or what it looks
 //! like, and only then adds it.
 
-use os_core::{Actor, Command, Message, Source};
+use os_core::{Actor, Command, May, Message, Source};
 use serde::Serialize;
 use serde_json::json;
 
 use super::Model;
 use crate::apps::widgets::send;
-use crate::drawer::{May, read};
+use crate::drawer::read;
 use crate::lua::load;
+use crate::lua::pin::pin;
 
 const ENDING: &str = ".lua";
 /// Every theme has a line with this word, and other JSON files rarely do.
@@ -192,7 +193,7 @@ impl Candidate {
         match load("app", code) {
             Ok(app) => {
                 let may = May::of(&app);
-                let code = crate::drawer::with_tags(&tags, &may.pin(code));
+                let code = crate::drawer::with_tags(&tags, &pin(code, &may));
                 Candidate { code, about: Ok(About::App(os_core::App::title(&app).into(), may)) }
             }
             Err(error) => Candidate { code: content.into(), about: Err(error.to_string()) },

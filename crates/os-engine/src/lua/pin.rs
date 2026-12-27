@@ -8,19 +8,17 @@
 //! more than this. So what the person saw before they kept the app stays true, and everybody who opens
 //! the file in an editor can read it.
 
-use os_core::Capability;
-use serde_json::json;
+use os_core::May;
 
 const MAY: &str = "-- may:";
 /// For an app that needs nothing. No capability and no service has this name.
 const NOTHING: &str = "nothing";
 
 /// The code with this line at the top, in the place of one that is there already.
-pub fn pin(code: &str, capabilities: &[Capability], services: &[String]) -> String {
-    let names = capabilities.iter().map(|it| name(*it)).chain(services.iter().cloned());
-    let names: Vec<String> = names.collect();
-    let names = if names.is_empty() { NOTHING.into() } else { names.join(", ") };
-    format!("{MAY} {names}\n{}", unpin(code))
+pub fn pin(code: &str, may: &May) -> String {
+    let words = may.words();
+    let words = if words.is_empty() { NOTHING.into() } else { words.join(", ") };
+    format!("{MAY} {words}\n{}", unpin(code))
 }
 
 /// The code without the line.
@@ -35,12 +33,12 @@ pub fn is_pinned(code: &str) -> bool {
     code.starts_with(MAY)
 }
 
-/// Leaves out what the line doesn't allow. Without the line, everything stays.
-pub fn limit(code: &str, capabilities: &mut Vec<Capability>, services: &mut Vec<String>) {
-    let (Some(names), _) = split(code) else { return };
-    let names: Vec<&str> = names.split(',').map(str::trim).collect();
-    capabilities.retain(|it| names.contains(&name(*it).as_str()));
-    services.retain(|it| names.contains(&it.as_str()));
+/// What is left of `may` with the line. Without the line, everything stays.
+pub fn limit(code: &str, may: May) -> May {
+    match split(code) {
+        (Some(words), _) => may.limited_to(&May::from_words(words.split(','))),
+        (None, _) => may,
+    }
 }
 
 /// The names in the line, and the rest of the code.
@@ -51,14 +49,9 @@ fn split(code: &str) -> (Option<&str>, &str) {
     }
 }
 
-/// The name used in Lua, such as `fs_read`.
-fn name(capability: Capability) -> String {
-    json!(capability).as_str().unwrap_or_default().into()
-}
-
 #[cfg(test)]
 mod tests {
-    use os_core::App;
+    use os_core::{App, Capability};
 
     use super::*;
     use crate::lua::load;
@@ -82,11 +75,11 @@ mod tests {
 
     #[test]
     fn there_is_one_line_and_it_can_be_taken_away() {
-        let services = ["github.get_me".to_string()];
-        let code = pin("-- may: shell\n-- may: web\nx = 1", &[Capability::FsRead], &services);
+        let may = May::from_words(["fs_read", "github.get_me"]);
+        let code = pin("-- may: shell\n-- may: web\nx = 1", &may);
         assert_eq!(code, "-- may: fs_read, github.get_me\nx = 1");
         assert!(is_pinned(&code) && !is_pinned(unpin(&code)));
-        assert_eq!(pin(&code, &[], &[]), "-- may: nothing\nx = 1");
+        assert_eq!(pin(&code, &May::default()), "-- may: nothing\nx = 1");
         assert_eq!(unpin("-- may: shell"), "");
     }
 }

@@ -21,6 +21,7 @@ mod history;
 mod mail;
 mod os_bar;
 mod output;
+mod people;
 mod plain_text;
 mod schedule;
 mod settings;
@@ -50,6 +51,7 @@ use history::History;
 use mail::Mail;
 use os_bar::OsBar;
 use output::Output;
+use people::People;
 use schedule::Scheduled;
 use settings::Settings;
 use terminal::Terminal;
@@ -69,6 +71,7 @@ pub(crate) const AGENTS_ID: &str = "agents";
 pub(crate) const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
 const BIN_ID: &str = "bin";
+const PEOPLE_ID: &str = "people";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
@@ -86,6 +89,7 @@ pub(crate) fn needs_one_window(app_id: &str) -> bool {
         USAGE_ID,
         SETTINGS_ID,
         BIN_ID,
+        PEOPLE_ID,
     ]
     .contains(&app_id)
 }
@@ -126,6 +130,9 @@ pub fn add_built_in(registry: &mut Registry) {
         Box::new(Settings::default())
     });
     add(registry, BIN_ID, to_translate("Bin"), IconName::Trash, || Box::new(Bin::default()));
+    add(registry, PEOPLE_ID, to_translate("People"), IconName::Users, || {
+        Box::new(People::default())
+    });
     add(registry, OUTPUT_ID, to_translate("Output"), IconName::Terminal, || {
         Box::new(Output::default())
     });
@@ -135,7 +142,7 @@ pub fn add_built_in(registry: &mut Registry) {
 }
 
 /// The taskbar has no icon, because it is always there. The output has none, because the terminal
-/// opens it.
+/// opens it, and People none, because it can't do much yet.
 fn add(
     registry: &mut Registry,
     id: &str,
@@ -144,7 +151,7 @@ fn add(
     make: fn() -> Box<dyn App>,
 ) {
     let info = AppInfo { id: id.into(), title: title.into(), icon };
-    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID].contains(&id));
+    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID, PEOPLE_ID].contains(&id));
 }
 
 /// What undo brings back of a built-in app: the patches, but not the model. The model that

@@ -393,6 +393,9 @@ pub enum UiNode {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         because: String,
         detail: String,
+        /// Its own words for yes and no, when `Allow once` and `Deny` don't fit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        words: Option<Box<AnswerWords>>,
         /// The third answer, such as `Always for this file`: `os.permit` with `"always": true`.
         /// Empty when a yes only counts once.
         #[serde(default)]
@@ -418,4 +421,11 @@ fn hundred() -> f64 {
 
 fn one_step() -> f64 {
     1.0
+}
+
+/// Such as `Answer once` and `Don't answer`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnswerWords {
+    pub allow: String,
+    pub deny: String,
 }

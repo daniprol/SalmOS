@@ -3,20 +3,34 @@
 //!
 //! Tests wait for the `on_wake` callbacks, never for time to pass.
 
+mod parts;
+
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use os_core::{
-    Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, TextAlign, TextStyle, Transport,
-    UiNode,
+    Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, Scope, TextAlign, TextStyle,
+    Transport, UiNode,
 };
 use serde_json::json;
 
 use super::wire::{self, Ended};
-use super::{DesktopServer, Link, LocalChannelTransport, NetworkTransport, RemoteDesktop, Wake};
+use super::{
+    Access, DesktopServer, Link, LocalChannelTransport, NetworkTransport, RemoteDesktop, Wake,
+};
 
 const VIEWER: &str = "viewer-token";
 const EDITOR: &str = "editor-token";
+
+fn access(token: &str, role: Role, scope: Scope) -> Access {
+    Access { token: token.into(), role, scope, name: None }
+}
+
+/// Everybody may see the whole desktop.
+fn accesses() -> Vec<Access> {
+    let everything = |token, role| access(token, role, Scope::Desktop);
+    vec![everything(VIEWER, Role::Viewer), everything(EDITOR, Role::Editor)]
+}
 
 /// A free port of this computer, with each protocol.
 const BOTH: [&str; 2] = ["127.0.0.1:0", "quic://127.0.0.1:0"];
@@ -67,14 +81,19 @@ impl Host {
     fn start(address: &str) -> Self {
         // Only shown when the test fails.
         println!("sharing on {address}");
-        let server = DesktopServer::start(address, VIEWER, EDITOR).unwrap();
+        let mut server = DesktopServer::start(address).unwrap();
+        server.let_in(accesses()).unwrap();
         let (wake, signal) = wake_signal();
         server.on_wake(wake);
         Host { server, signal }
     }
 
+    fn publish(&mut self, desktop: &Desktop) -> Result<(), OsError> {
+        self.server.publish(|scope| scope.part_of(desktop.clone(), &[]))
+    }
+
     fn link(&self, token: &str) -> Link {
-        Link { token: token.into(), ..self.server.link(Role::Viewer) }
+        self.server.link(token)
     }
 
     fn connect(&self, name: &str, token: &str) -> (NetworkTransport, Receiver<()>) {
@@ -142,11 +161,11 @@ fn wait_for_goodbye(transport: &mut NetworkTransport, signal: &Receiver<()>) -> 
 fn an_editor_sees_the_desktop_and_uses_it() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.server.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one")).unwrap();
         let mut guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop(), &desktop("one"));
 
-        host.server.publish(&desktop("two")).unwrap();
+        host.publish(&desktop("two")).unwrap();
         guest.wait_for(|remote| remote.desktop() == &desktop("two"));
 
         // The client claims to be the person at the host. The host knows better.
@@ -160,7 +179,7 @@ fn an_editor_sees_the_desktop_and_uses_it() {
 fn publishing_sends_a_patch_only_when_something_changed() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.server.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one")).unwrap();
         let (mut transport, signal) = host.connect("ana", VIEWER);
         transport.send(&NetPacket::Subscribe).unwrap();
         let mut next = || {
@@ -172,8 +191,8 @@ fn publishing_sends_a_patch_only_when_something_changed() {
             packet.unwrap()
         };
         assert_eq!(next(), NetPacket::Snapshot { version: 1, desktop: desktop("one").into() });
-        host.server.publish(&desktop("one")).unwrap();
-        host.server.publish(&desktop("two")).unwrap();
+        host.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("two")).unwrap();
         let path = "/windows/0/children/0/content".into();
         let ops = vec![PatchOp::Set { path, value: json!("two") }];
         assert_eq!(next(), NetPacket::Patch { version: 2, ops });
@@ -188,7 +207,7 @@ fn messages_that_are_not_allowed_never_arrive() {
         viewer.remote.send(click("save")).unwrap();
         viewer.remote.send(click("os.permit")).unwrap();
         // The host handles packets in order. When it knows the place, it has seen the messages.
-        host.server.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one")).unwrap();
         viewer.remote.look_at(Some("notes".into())).unwrap();
         host.wait_for_person("vic", Some("notes"));
         assert_eq!(host.server.poll(), []);
@@ -253,11 +272,12 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
             action: "The agent wants to delete a.txt".into(),
             because: String::new(),
             detail: String::new(),
+            words: None,
             lasting: String::new(),
             trust: String::new(),
             diff: Vec::new(),
         };
-        host.server.publish(&Desktop { questions: vec![question("7")], ..desktop("one") }).unwrap();
+        host.publish(&Desktop { questions: vec![question("7")], ..desktop("one") }).unwrap();
         let guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop().questions, [question("")]);
     }
@@ -283,7 +303,7 @@ fn guests_get_menus_and_selections_and_use_them() {
     };
     for address in BOTH {
         let mut host = Host::start(address);
-        host.server.publish(&shared(&[], true)).unwrap();
+        host.publish(&shared(&[], true)).unwrap();
         let mut guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop(), &shared(&[], true));
 
@@ -292,7 +312,7 @@ fn guests_get_menus_and_selections_and_use_them() {
         assert_eq!(host.next_messages(), [Message { actor, ..click("bin") }]);
 
         for next in [shared(&[0, 1], false), shared(&[1], false), Desktop::default()] {
-            host.server.publish(&next).unwrap();
+            host.publish(&next).unwrap();
             guest.wait_for(|remote| remote.desktop() == &next);
         }
     }
@@ -302,7 +322,7 @@ fn guests_get_menus_and_selections_and_use_them() {
 fn people_see_where_the_others_look() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.server.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one")).unwrap();
         let mut first = host.join("ana", VIEWER);
         let mut second = host.join("ana", EDITOR);
         first.remote.look_at(Some("notes".into())).unwrap();
@@ -325,14 +345,14 @@ fn people_see_where_the_others_look() {
 fn a_client_that_leaves_is_forgotten() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.server.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one")).unwrap();
         let mut stays = host.join("ana", VIEWER);
         let leaves = host.join("bob", VIEWER);
         assert_eq!(host.server.people().len(), 2);
 
         drop(leaves);
         wait_until(&host.signal, || !host.server.people().contains_key("bob"));
-        host.server.publish(&desktop("two")).unwrap();
+        host.publish(&desktop("two")).unwrap();
         stays.wait_for(|remote| remote.desktop() == &desktop("two"));
     }
 }
@@ -346,7 +366,7 @@ fn clients_notice_when_sharing_stops_and_the_port_is_free_again() {
         let mut guest = host.join("ana", VIEWER);
         drop(host);
         wait_until(&guest.signal, || guest.remote.poll().is_err());
-        DesktopServer::start(&same_port, VIEWER, EDITOR).unwrap();
+        DesktopServer::start(&same_port).unwrap();
     }
 }
 
@@ -359,7 +379,7 @@ fn a_client_that_falls_behind_gets_a_new_snapshot() {
         // Far more than the queues and the network buffers hold, while the client reads nothing.
         let last = 600;
         for number in 1..=last {
-            host.server.publish(&desktop(&format!("{number}{}", "x".repeat(50_000)))).unwrap();
+            host.publish(&desktop(&format!("{number}{}", "x".repeat(50_000)))).unwrap();
         }
 
         let mut version = 0;
@@ -416,9 +436,14 @@ fn a_missed_patch_leads_to_a_new_snapshot() {
 }
 
 #[test]
-fn sharing_needs_two_different_tokens() {
+fn everybody_needs_a_token_of_their_own() {
+    let mut host = Host::start(BOTH[0]);
     for (viewer, editor) in [("", "b"), ("a", ""), ("same", "same")] {
-        assert!(DesktopServer::start("127.0.0.1:0", viewer, editor).is_err());
+        let both = [
+            access(viewer, Role::Viewer, Scope::Desktop),
+            access(editor, Role::Editor, Scope::Desktop),
+        ];
+        assert!(host.server.let_in(both.into()).is_err());
     }
 }
 

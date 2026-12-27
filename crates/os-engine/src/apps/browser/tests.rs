@@ -13,7 +13,6 @@ use serde_json::{Value, json};
 
 use crate::apps::{BROWSER_ID, add_built_in};
 use crate::harness::{MockBrain, agent};
-use crate::lua::load;
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
 
@@ -121,26 +120,12 @@ fn desk_with(brain: MockBrain) -> Desk {
     let scale: Arc<AtomicU16> = Arc::default();
     let (seen, is_moving, seen_scale) = (actions.clone(), moves.clone(), scale.clone());
     let os = Runtime::new(RuntimeConfig {
-        store: Box::new(InMemoryEventStore::default()),
         workspace: home.path().join("home"),
         drawer: home.path().join(".drawer"),
-        builds: home.path().join("builds"),
-        fits: None,
-        registry,
-        from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: vec![("salmon".into(), "Salmon".into())],
         clock: Box::new(|| 1_000_000),
         brain: Some(Box::new(brain)),
         ambient: true,
-        pictures: None,
-        secrets: None,
-        services: None,
-        mail: None,
-        chat: None,
-        gauge: None,
-        agents: None,
-        link_reader: None,
-        theme_shelf: None,
         browser: Some(Arc::new(move |_, action, scale| {
             seen_scale.store(scale, Ordering::Relaxed);
             seen.lock().unwrap().push(action.clone());
@@ -151,6 +136,7 @@ fn desk_with(brain: MockBrain) -> Desk {
                 _ => answer(action),
             }
         })),
+        ..RuntimeConfig::bare(home.path(), Box::new(InMemoryEventStore::default()), registry)
     })
     .unwrap();
     let mut desk = Desk { os, actions, moves, scale, _home: home };

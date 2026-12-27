@@ -24,7 +24,11 @@
 //! 21. [`chat`]: chat with other people over IRC.
 //! 22. [`mail`]: letters, accounts, and what can be done with them.
 //! 23. [`display`]: how large everything is on the screen.
-//! 24. [`ports`]: the traits that connect the engine to the outside world.
+//! 24. [`share`]: who sees which part of the desktop, and as whom.
+//! 25. [`package`]: apps, themes and more on their way from one computer to another.
+//! 26. [`people`]: others who use SalmOS, and what goes between their agents.
+//! 27. [`online`]: the small server between them.
+//! 28. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -42,13 +46,17 @@ pub mod language;
 pub mod mail;
 pub mod memory_store;
 pub mod mode;
+pub mod online;
+pub mod package;
 pub mod page;
+pub mod people;
 pub mod picture;
 pub mod ports;
 pub mod run;
 pub mod schedule;
 pub mod service;
 pub mod settings;
+pub mod share;
 pub mod shortcut;
 pub mod terminal;
 pub mod ui;
@@ -77,19 +85,24 @@ pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
+pub use online::{Arrived, Listing, Online, Outgoing};
+pub use package::{May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
+pub use people::{AnswerRule, Card, Contact, PeerMessage};
 pub use picture::{OpenedPicture, Picture, PictureReader};
-pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, Role, ThemeShelf, Transport};
+pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
 pub use settings::{
-    AgentSettings, AgentSetup, Budget, Connection, Icons, KeepSecret, Provider, Secrets, Settings,
+    AgentSettings, AgentSetup, Budget, Connection, Icons, KeepSecret, OnlineSettings, Provider,
+    Secrets, Settings,
 };
+pub use share::{Device, Invite, Role, Scope, Space};
 pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use ui::{
-    AgentStatus, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction, MenuItem,
-    PictureFit, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,
+    AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction,
+    MenuItem, PictureFit, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

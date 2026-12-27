@@ -10,7 +10,7 @@ use crate::mail::MailAction;
 use crate::page::PageAction;
 use crate::terminal::ShellMode;
 
-/// Who caused something. Written as `human`, `system`, `agent:<name>` or `remote:<name>`.
+/// Who caused something. Written as `human`, `system`, `agent:<name>`, `device:<name>` or `remote:<name>`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum Actor {
@@ -18,10 +18,20 @@ pub enum Actor {
     Human,
     /// An AI agent, by name.
     Agent(String),
-    /// A person or program connected over the network.
+    /// The same person, at another computer of their own.
+    Device(String),
+    /// Another person or program connected over the network.
     Remote(String),
     /// The OS itself, for example when it reports the result of a command.
     System,
+}
+
+impl Actor {
+    /// Whether it is the person that this SalmOS belongs to, at any of their computers. What only counts at
+    /// this one, such as a key or a setting, asks for [`Actor::Human`] instead.
+    pub fn is_owner(&self) -> bool {
+        matches!(self, Actor::Human | Actor::Device(_))
+    }
 }
 
 impl fmt::Display for Actor {
@@ -30,6 +40,7 @@ impl fmt::Display for Actor {
             Actor::Human => write!(f, "human"),
             Actor::System => write!(f, "system"),
             Actor::Agent(name) => write!(f, "agent:{name}"),
+            Actor::Device(name) => write!(f, "device:{name}"),
             Actor::Remote(name) => write!(f, "remote:{name}"),
         }
     }
@@ -46,6 +57,7 @@ impl From<String> for Actor {
     fn from(text: String) -> Self {
         match text.split_once(':') {
             Some(("agent", name)) => Actor::Agent(name.into()),
+            Some(("device", name)) => Actor::Device(name.into()),
             Some(("remote", name)) => Actor::Remote(name.into()),
             None if text == "human" => Actor::Human,
             None if text == "system" => Actor::System,
@@ -300,6 +312,7 @@ mod tests {
             Actor::Human,
             Actor::System,
             Actor::Agent("claude".into()),
+            Actor::Device("laptop".into()),
             Actor::Remote("dani:laptop".into()),
         ] {
             assert_eq!(Actor::from(actor.to_string()), actor);

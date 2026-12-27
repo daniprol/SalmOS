@@ -97,6 +97,16 @@ person, agent, remote viewer, timer
   (`os-adapters/src/picture`), so that a bad file ends that process and not the desktop.
 - **Every connection has the same rules.** WebSocket and QUIC only carry packets, in `net/wire.rs`.
   Roles, names and limits are above that, and the tests run with both.
+- **Whoever is invited sees only their part.** An `Invite` is for the desktop, a workspace or a window. `Scope::part_of`
+  (`os-core/src/share.rs`) cuts a `Desktop` down to it, and names every field, so a new one needs a decision there. The
+  engine keeps the invitations (`runtime/sharing.rs`), `os-bin/src/sharing.rs` gives them secrets and links, and
+  `net/server.rs` checks each message against them. An invitation ends with its window.
+- **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only
+  `Actor::Human`, who sits here, changes settings, modes and keys, and shares. `Actor::is_owner` is both.
+- **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories and the
+  marketplace. What an app may do is one list of words, `May`, on every screen, in every manifest and in `lua/pin.rs`.
+- **The online server only makes things findable.** It keeps apps, cards of people and sealed letters
+  (`os-core/src/online.rs`). It never runs an app, never sees a desktop and never calls a model. SalmOS works without it.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
   each closed window is one entry in the history. So is what an agent arranges: new windows, their
   places and the theme (`desktop/arranging.rs`). A person's own arranging is not. A timer right after a change of its window

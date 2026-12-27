@@ -2,7 +2,9 @@
 //! input, and the person can go on with something else. All others cover the desktop, see
 //! `layout::permission`.
 
-use os_core::{ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode, tr, tr_with};
+use os_core::{
+    AnswerWords, ButtonKind, Desktop, DiffLine, IconName, Run, TextStyle, UiNode, tr, tr_with,
+};
 
 use super::at_work::place_of;
 use super::view_state::DESKTOP;
@@ -72,7 +74,9 @@ pub fn next_question<'d>(desktop: &'d Desktop, about: &str) -> Option<&'d UiNode
 /// The card for [`next_question`].
 pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
     let asked = next_question(desktop, about)?;
-    let UiNode::Permission { id, run, action, because, detail, lasting, trust, diff, .. } = asked
+    let UiNode::Permission {
+        id, run, action, because, detail, words, lasting, trust, diff, ..
+    } = asked
     else {
         return None;
     };
@@ -112,8 +116,9 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
         let note = tr("The person at that computer is being asked.");
         sentences.push((note.into(), TextStyle::Dim));
     } else {
-        answers.push(UiNode::button(BOX_DENY, tr("Deny"), ButtonKind::Primary));
-        answers.push(UiNode::button(BOX_ALLOW, tr("Allow once"), ButtonKind::Normal));
+        let (allow, deny) = yes_and_no(words);
+        answers.push(UiNode::button(BOX_DENY, deny, ButtonKind::Primary));
+        answers.push(UiNode::button(BOX_ALLOW, allow, ButtonKind::Normal));
         if !lasting.is_empty() {
             answers.push(UiNode::button(BOX_ALWAYS, lasting, ButtonKind::Normal));
         }
@@ -147,6 +152,12 @@ fn run_of(question: &UiNode) -> &str {
         UiNode::Permission { run, .. } => run,
         _ => "",
     }
+}
+
+/// The words of the two answers that every question has.
+pub fn yes_and_no(own: &Option<Box<AnswerWords>>) -> (&str, &str) {
+    let usual = (tr("Allow once"), tr("Deny"));
+    own.as_ref().map_or(usual, |own| (&own.allow, &own.deny))
 }
 
 /// The first line of a request, or its beginning.

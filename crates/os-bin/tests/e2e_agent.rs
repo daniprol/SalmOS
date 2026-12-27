@@ -60,28 +60,13 @@ impl Desk {
 
         let now = Rc::new(Cell::new(1_000_000));
         let clock = now.clone();
+        let store = Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap());
         let os = Runtime::new(RuntimeConfig {
-            store: Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap()),
-            workspace: folder.path().join("workspace"),
-            drawer: folder.path().join("drawer"),
-            builds: folder.path().join("builds"),
-            fits: None,
-            registry,
-            from_source: |id, source| Ok(Box::new(lua::load(id, source)?)),
             themes: vec![("salmon".into(), "Salmon".into())],
             clock: Box::new(move || clock.get()),
             brain: Some(Box::new(brain)),
             ambient: true,
-            pictures: None,
-            browser: None,
-            link_reader: None,
-            theme_shelf: None,
-            secrets: None,
-            services: None,
-            mail: None,
-            chat: None,
-            gauge: None,
-            agents: None,
+            ..RuntimeConfig::bare(folder.path(), store, registry)
         })
         .unwrap();
         Desk { os, now, folder }

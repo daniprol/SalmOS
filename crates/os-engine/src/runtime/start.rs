@@ -1,7 +1,8 @@
 //! What the OS needs from outside, and how it starts with it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
@@ -19,6 +20,7 @@ use crate::effects::{Chats, Hands, Workspace, confine};
 use crate::harness::Harness;
 use crate::history::History;
 use crate::jobs::Jobs;
+use crate::lua::load;
 use crate::origin::Marks;
 use crate::registry::Registry;
 use crate::search::Search;
@@ -71,6 +73,43 @@ pub struct RuntimeConfig {
     pub gauge: Option<Gauge>,
 }
 
+impl RuntimeConfig {
+    /// An OS with nothing around it but its files in `folder` and the clock of the computer: no agent, no
+    /// network, no keys. Whoever starts one says only what is different, so that a new field here changes
+    /// nothing for them.
+    pub fn bare(folder: &Path, store: Box<dyn EventStore>, registry: Registry) -> RuntimeConfig {
+        RuntimeConfig {
+            store,
+            workspace: folder.join("workspace"),
+            registry,
+            from_source: |id, source| Ok(Box::new(load(id, source)?)),
+            drawer: folder.join("drawer"),
+            builds: folder.join("builds"),
+            themes: Vec::new(),
+            theme_shelf: None,
+            clock: Box::new(now_ms),
+            brain: None,
+            agents: None,
+            ambient: false,
+            browser: None,
+            link_reader: None,
+            pictures: None,
+            secrets: None,
+            services: None,
+            mail: None,
+            chat: None,
+            fits: None,
+            gauge: None,
+        }
+    }
+}
+
+/// Milliseconds since 1970.
+pub fn now_ms() -> u64 {
+    let time = SystemTime::now().duration_since(UNIX_EPOCH);
+    time.map_or(0, |time| time.as_millis() as u64)
+}
+
 /// The agents that a person can choose.
 pub struct Agents {
     pub providers: Vec<Provider>,
@@ -118,6 +157,7 @@ impl Runtime {
             copying: 0,
             to_copy: None,
             schedule: Schedule::default(),
+            invites: Vec::new(),
             marks: Marks::default(),
             opened_private: BTreeSet::new(),
             windows: Windows::default(),
