@@ -329,3 +329,24 @@ fn a_test_can_add_websites_that_move() {
     let report = checked(&small(head, code, test));
     assert_eq!((report.passed, report.problems), (1, Vec::new()));
 }
+
+#[test]
+fn a_test_sees_what_opens_in_another_app() {
+    let code = "function update(m, msg)
+        if msg.type == 'go' then return m, { cmd.open('a.txt', 3) } end
+        if msg.type == 'away' then return m, { cmd.open('b.txt') } end
+        end
+        function view(m) return Window('Opener', { Button('go', 'Go'), Button('away', 'Away') }) end";
+    let test = "test('opens', function(app)
+        equals(app.opened, nil)
+        app:send('go')
+        equals(app.opened, { path = 'a.txt', line = 3 })
+        app:send('away')
+        equals(app.opened, { path = 'b.txt' })
+        assert(app.error:find('b.txt is not there'), app.error)
+    end)";
+    let mut files = small("capabilities = { 'fs_read' }", code, test);
+    files.insert("samples/a.txt".into(), "one\ntwo\nthree\n".into());
+    let report = checked(&files);
+    assert_eq!((report.passed, report.problems), (1, vec![]));
+}

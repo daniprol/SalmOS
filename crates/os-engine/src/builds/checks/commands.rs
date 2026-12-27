@@ -108,6 +108,14 @@ impl Running {
                 self.notified = Some((title, text));
                 Ok(Outcome::default())
             }
+            // Nothing else opens here. The test sees what the app wanted, and also when it isn't there.
+            Command::OpenPath { path, line } => {
+                self.opened = Some((path.clone(), *line));
+                match self.room.workspace().exists(path) {
+                    true => Ok(Outcome::default()),
+                    false => Err(OsError::File(format!("{path} is not there"))),
+                }
+            }
             Command::RunShell { command, .. } => {
                 let payload = self.shell_answers.get(command).cloned().ok_or_else(|| {
                     OsError::Invalid(format!(

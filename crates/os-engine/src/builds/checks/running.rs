@@ -53,6 +53,8 @@ pub struct Running {
     pub fetch_answers: BTreeMap<String, Value>,
     /// The title and the text of what the app told the person last.
     pub notified: Option<(String, String)>,
+    /// What it opened last in another app, and at which line.
+    pub opened: Option<(String, Option<usize>)>,
     pub troubles: Vec<Trouble>,
     pub view: UiNode,
     /// All views since the caller took them.
@@ -114,6 +116,7 @@ impl Running {
         self.queue.clear();
         self.troubles.clear();
         self.notified = None;
+        self.opened = None;
         self.show(view)?;
         self.announce_changed_files(0);
         if self.queue.is_empty() { Ok(()) } else { self.settle() }

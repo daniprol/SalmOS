@@ -73,6 +73,7 @@ Each test gets a new window and the practice data. `app` does what a person can 
 - `app:same_as_task("totals.csv")` compares a file of the app with the one that the finished task wrote, if the app is made from one.
 - `app.error` is the error that the last `send` or `wait` showed. An error fails the test, unless the test reads `app.error`.
 - `app.notified` is what the app told the person last with `cmd.notify`: a table with `title` and `text`, or nil.
+- `app.opened` is what the app opened last with `cmd.open`: a table with `path` and `line`, or nil.
 - `app:answer_shell("date", "Friday")` and `app:answer_agent("Rome")` prepare answers for commands that don't really run here. `app:answer_service("github.list_issues", { issues = {} })` does the same for a tool of an outside service, and `app:answer_fetch("https://api.example.com/today", { degrees = 21 })` for a website.
 - `assert(condition, "message")`, `equals(actual, expected)`, and `print(...)`, which you see in the result of `check_app`.
 
