@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::cells::CELL;
-use super::typing::moved;
+use super::kept_looks::kept_looks;
 use super::{Align, Line, LineKind, Seen, Step};
 use crate::error::OsError;
 use crate::picture::PictureInText;
@@ -108,7 +108,7 @@ impl Step {
             if line.is_bare() {
                 (line.kind, line.align) = (was.kind, was.align);
                 line.list.clone_from(&was.list);
-                line.marks = moved(&was.marks, &was.text, &line.text);
+                line.marks = kept_looks(&was.marks, &was.text, &line.text);
                 line.cells.clone_from(&was.cells);
             }
             line.origin = was.origin;

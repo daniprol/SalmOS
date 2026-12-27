@@ -1,0 +1,16 @@
+# Add sums to an Excel file in two directions, and make them look like the rest
+#
+# The title, the comment and the other sheet of the file have to stay.
+
+open sheets
+send sheets open_file {"path": "revenue.xlsx"}
+wait
+ask sheets Add a column with the total of each branch and a row with the total of each quarter. Make both bold, and show the numbers like the others.
+allow
+
+check
+only revenue.xlsx
+file revenue.xlsx has =SUM(B4:E4) | =SUM(B4,C4,D4,E4) | =B4+C4+D4+E4
+file revenue.xlsx has =SUM(B4:B8)
+file revenue.xlsx has =MAX(Branches!B4:E4)
+runs python3 {task}/check.py

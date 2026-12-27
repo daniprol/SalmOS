@@ -45,9 +45,10 @@ pub fn tool_schemas() -> Value {
             "Works with the text files of the person. Paths are relative to their folder. \
              Overwriting, editing and deleting can wait until the person allows it. Prefer edit to write \
              for a file that exists: the person can work in it at the same time, and only the text \
-             that you change counts. Read also shows what is in an Excel file: its sheets, and each row with \
-             its number and tabs between the cells. Write without content makes a new one. To change one, \
-             open it in the app `sheets`.",
+             that you change counts. Read also shows what is in an Excel file: its sheets, with the letters of \
+             the columns on top, and each row with its number and tabs between the cells. Write without content makes a new one. To change one, \
+             open it in the app `sheets`. A Word file is text too, with a row of a table on each line and tabs between its \
+             cells. Edit works there, also for a new row, and keeps how everything looks.",
             json!({
                 "op": { "type": "string", "enum": ["list", "read", "write", "edit", "delete"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),

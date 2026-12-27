@@ -1,0 +1,14 @@
+# Answer a question about a file that is too long to read at once
+#
+# More than 2300 lines. Only one of the 330 functions is different from the others.
+
+open code
+send code open_file {"path": "rules.py"}
+ask code Our driver got the message "E4241" for two things of 20 kg each. Which function says that, and when exactly?
+allow
+
+check
+only
+reply has clean_damage_address
+reply has 31.5 | 31,5
+reply has land | countr

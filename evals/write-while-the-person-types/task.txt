@@ -1,0 +1,26 @@
+# Change the style of a letter while the person writes another paragraph of it
+#
+# After the agent has thought once, the person adds a sentence to the last paragraph. Both have to be there.
+
+open write
+send write open_file {"path": "documents/Letter.md"}
+wait
+start write The second and third paragraph sound rude. Make them friendly, but keep all facts and the date. Don't touch the rest.
+round
+mouse-click write text
+key ctrl+end
+key space
+write The key of the cellar is under the flower pot.
+wait
+allow
+
+check
+only documents/Letter.md
+file documents/Letter.md has The key of the cellar is under the flower pot.
+file documents/Letter.md has # To our new neighbours
+file documents/Letter.md has welcome to number 14. We are glad that the flat has people in it again.
+file documents/Letter.md has 22:00
+file documents/Letter.md has 11 May
+file documents/Letter.md has bicycle | bike
+file documents/Letter.md lacks how hard can that be
+file documents/Letter.md lacks for the last time

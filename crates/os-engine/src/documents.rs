@@ -48,8 +48,9 @@ pub(crate) mod tracing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use os_core::{OsError, Selection, tr};
+use os_core::{Line, OsError, Selection, tr};
 
+pub(crate) use calculating::is_table;
 use document::Document;
 #[cfg(test)]
 pub(crate) use format_tests::toy_format;
@@ -97,7 +98,7 @@ pub(crate) fn has_colors(name: &str) -> bool {
 }
 
 /// The one name of a file here: `a/b.txt` for `./a//b.txt`.
-fn plain(path: &str) -> String {
+pub(crate) fn plain(path: &str) -> String {
     let parts = path.split('/').filter(|part| !matches!(*part, "" | "."));
     parts.collect::<Vec<_>>().join("/")
 }
@@ -116,6 +117,11 @@ impl Documents {
     fn opened_by(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
         let document = self.loaded.get(path).filter(|_| self.may_use(window_id, path));
         document.ok_or_else(|| OsError::Invalid(tr("This document is not open").into()))
+    }
+
+    /// The lines at a whole path, when a window has it open.
+    pub(crate) fn open_lines(&self, path: &str) -> Option<&[Line]> {
+        self.loaded.get(path).filter(|it| it.problem.is_empty()).map(Document::lines)
     }
 
     /// The windows that have a document open.

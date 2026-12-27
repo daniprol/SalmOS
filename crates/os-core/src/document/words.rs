@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Line, Selection, Spot, Step, lines_of};
+use super::{Line, Mark, Selection, Spot, Step};
 
 /// Words to look for. Without a capital letter in them, `Milk` is found for `milk` too.
 pub struct Words {
@@ -111,7 +111,7 @@ impl Replace {
             if places.is_empty() {
                 continue;
             }
-            let new = lines_of(&self.in_text(&lines[at].text, &places));
+            let new = self.in_line(&lines[at], &places);
             match steps.last_mut() {
                 Some(Step::Lines { at: start, old, new: news })
                     if *start + news.len() == at + added =>
@@ -128,6 +128,37 @@ impl Replace {
             }
         }
         steps
+    }
+
+    /// The line with the other words at these places, in the looks of those that were there. It is more lines when the
+    /// new words have some.
+    fn in_line(&self, line: &Line, places: &[Range<usize>]) -> Vec<Line> {
+        let mut done = line.clone();
+        for range in places.iter().rev() {
+            let (mut before, rest) = done.split_at(range.start);
+            let (old, after) = rest.split_at(range.len());
+            let end = self.with.chars().count();
+            let looks = old.marks.iter().filter(|mark| mark.from == 0);
+            before.append(Line {
+                text: self.with.clone(),
+                marks: looks.map(|mark| Mark { to: end, ..*mark }).filter(|it| it.to > 0).collect(),
+                ..Line::default()
+            });
+            before.append(after);
+            done = before;
+        }
+        let mut lines = Vec::new();
+        while let Some(end) = done.text.chars().position(|letter| letter == '\n') {
+            let (before, rest) = done.split_at(end);
+            lines.push(before);
+            done = rest.split_at(1).1;
+        }
+        lines.push(done);
+        lines[0].origin = line.origin;
+        if lines.len() == 1 {
+            lines[0].cells.clone_from(&line.cells);
+        }
+        lines
     }
 
     /// The text with the other words at these places.
@@ -148,6 +179,7 @@ impl Replace {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{LineKind, MarkLook, lines_of};
     use super::*;
 
     fn place(line: usize, from: usize, to: usize) -> Selection {
@@ -204,5 +236,33 @@ mod tests {
         assert_eq!(after("a a", &one(place(0, 2, 3))).0, "a x");
         assert_eq!(after("a a", &one(place(0, 1, 2))).1, 0);
         assert_eq!(after("a a", &one(place(7, 1, 2))).1, 0);
+    }
+
+    #[test]
+    fn other_words_have_the_looks_of_those_that_were_there() {
+        let bold = |from, to| Mark { from, to, look: MarkLook::Bold };
+        let line = Line {
+            kind: LineKind::Row,
+            marks: vec![bold(0, 4)],
+            origin: Some(7),
+            ..Line::from("[it] and [it]")
+        };
+        let replace = |with: &str| Replace { words: "[it]".into(), with: with.into(), at: None };
+        let new = |with: &str| {
+            let Step::Lines { new, .. } =
+                replace(with).steps(std::slice::from_ref(&line)).remove(0);
+            new
+        };
+        let expected = Line { marks: vec![bold(0, 3)], text: "tea and tea".into(), ..line.clone() };
+        assert_eq!(new("tea"), [expected]);
+        assert_eq!(new("")[0].marks, []);
+        let two: Vec<_> =
+            new("a\nb").into_iter().map(|it| (it.text, it.marks, it.origin)).collect();
+        let expected = [
+            ("a", vec![bold(0, 1)], Some(7)),
+            ("b and a", vec![bold(0, 1)], None),
+            ("b", vec![], None),
+        ];
+        assert_eq!(two, expected.map(|(text, marks, origin)| (text.to_string(), marks, origin)));
     }
 }

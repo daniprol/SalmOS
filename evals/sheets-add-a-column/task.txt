@@ -1,0 +1,22 @@
+# Add a column with a formula, and a sum, to a CSV file
+#
+# The sums have to be formulas, so that they are still right after the next change.
+
+open sheets
+send sheets open_file {"path": "products.csv"}
+ask sheets Add a column with the profit of each product, for all its units together, and the total of it at the bottom.
+allow
+
+check
+only products.csv
+file products.csv has "Cups, blue",40,3.25,8.00
+file products.csv has =SUM(
+open sheets
+send sheets open_file {"path": "products.csv"}
+wait
+assert E2 shows 288
+assert E7 shows 127.5
+assert shows 1184.6
+send sheets change {"changes": [{"change": "put", "at": "B2", "text": "220"}]}
+wait
+assert shows 1424.6

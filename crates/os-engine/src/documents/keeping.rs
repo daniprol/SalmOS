@@ -1,6 +1,7 @@
 //! Documents and their files: reading, saving, and noticing that somebody else wrote the file.
 
 use os_core::document::lines_of;
+use os_core::document::sheets::is_book;
 use os_core::{Actor, BranchState, ChangeKind, Line, Message, OsError, tr, tr_with};
 use serde_json::json;
 
@@ -71,6 +72,12 @@ impl Runtime {
             None if self.has_format(path) => Some(self.read_work(path).ok()?().result.ok()?.1),
             None => Some(lines_of(&self.read_document(path).ok()?.0)),
         }
+    }
+
+    /// The same for a file whose lines have no other words than their own, such as a Word file. An Excel file has formulas
+    /// that name its rows.
+    pub(crate) fn lines_to_edit(&self, path: &str) -> Option<Vec<Line>> {
+        self.lines_now(path).filter(|lines| !is_book(lines))
     }
 
     pub(super) fn load_document(&mut self, path: &str) -> Result<(), OsError> {

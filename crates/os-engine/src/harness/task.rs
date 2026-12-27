@@ -22,6 +22,7 @@ use super::connection::SharedBrain;
 use super::follow::Followed;
 use super::progress::Writing;
 use super::seen::SeenByRun;
+use super::seen_rows::SeenRows;
 use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::people::answer_of;
@@ -57,6 +58,7 @@ pub(crate) struct Task {
     pub(super) did: String,
     pub(super) writing: Writing,
     pub(super) seen: SeenByRun,
+    pub(super) seen_rows: SeenRows,
     /// The web page that it read last.
     pub(super) page: Option<Page>,
 }
@@ -130,6 +132,7 @@ impl Runtime {
             did: String::new(),
             writing: Writing::default(),
             seen: SeenByRun::default(),
+            seen_rows: SeenRows::default(),
             page: None,
         });
     }
@@ -156,8 +159,7 @@ impl Runtime {
     /// Does the next thing for a task. Returns false when there is nothing to do now.
     fn advance_task(&mut self, id: &str) -> bool {
         let may_go_on = self.may_go_on(id);
-        let is_thinking = |task: &&Task| matches!(task.waiting_for, Wait::Brain);
-        let brains = self.harness.tasks.iter().filter(is_thinking).count();
+        let brains = self.harness.thinking();
         let is_helper = self.harness.run(id).is_some_and(|run| run.parent.is_some());
         let Some(task) = self.harness.task(id) else { return false };
         match &task.waiting_for {

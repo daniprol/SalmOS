@@ -1,0 +1,2 @@
+{"tools":[{"op":"read","path":"cafe.xlsx","tool":"fs_ops"}]}
+{"tools":[{"msg_type":"show_chart","payload":{"at":"C2:C13","kind":"line"},"tool":"send_message","window_id":"sheets"},{"text":"Here is the revenue of the months as a line chart.","tool":"reply"}]}

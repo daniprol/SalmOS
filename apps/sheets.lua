@@ -17,9 +17,10 @@ app = {
     open_file = { path = "an Excel or CSV file, such as `budget.xlsx`" },
     change = {
       changes = "a list as in `cmd.edit_document`, such as `{ change = \"put\", at = \"B2\", text = \"=SUM(B3:B9)\" }`. "
-        .. "Without the name of a sheet, as in `Prices!B2`, it is about the one that shows",
+        .. "Without the name of a sheet, as in `Prices!B2`, it is about the one that shows. What follows from other cells is a formula, such as a "
+        .. "sum, so that it is right after the next change too",
     },
-    show_chart = { at = "the cells with the numbers, such as `B2:B9`" },
+    show_chart = { at = "the cells with the numbers, such as `B2:B9`", kind = "`bars` or `line`, else `bars`" },
     show_sheet = { name = "a sheet of the Excel file" },
     find = { value = "words to find in the cells of all sheets" },
   },
@@ -558,13 +559,13 @@ function on.chart(m)
 end
 
 function on.show_chart(m, msg)
-  if m.path ~= "" and msg.at then return start_chart(m, msg.at) end
+  if m.path ~= "" and msg.at then return start_chart(m, msg.at, msg.kind) end
 end
 
-function start_chart(m, at)
+function start_chart(m, at, kind)
   local sheet, cells = at:match("^(.*!)(.*)$")
   sheet, cells = sheet or here(m, "A1"):match("^.*!") or "", (cells or at):upper():gsub("%$", "")
-  m.chart = { sheet = sheet, at = cells, kind = "bars", columns = {}, labels = {} }
+  m.chart = { sheet = sheet, at = cells, kind = kind == "line" and "line" or "bars", columns = {}, labels = {} }
   return { read_chart(m) }
 end
 

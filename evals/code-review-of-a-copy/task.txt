@@ -1,0 +1,25 @@
+# Work on a copy, which the person then corrects in Code
+#
+# The person takes the first change in index.html back, which is the one with the days, and keeps the rest.
+
+ask desktop Work on a copy of my files. In the folder site, correct the spelling mistakes in the texts and give each picture an alt text.
+allow
+open agents
+click agents copies
+click agents review:site/index.html
+wait
+click code take_back
+wait
+click agents keep
+wait
+
+check
+only site/index.html | site/prices.html
+asked lacks overwrite
+file site/index.html has from tuesday to saturday
+file site/index.html has alt=
+file site/index.html lacks alt=""
+file site/prices.html has Croissant 1.60
+file site/prices.html has alt=
+file site/prices.html lacks Crossaint
+file site/style.css has #7a3b10

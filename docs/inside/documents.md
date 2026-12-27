@@ -75,6 +75,8 @@ second kind of document. A widget shows the rows from one title to the next (`do
 - **Pictures come after the lines** (`os-engine/src/documents/pictures.rs`). `FileFormat.pictures` finds them in a run of its own, so one that is broken or slow keeps no file from
   opening, and until then its name shows. `Seen.pictures` has those of its lines, shared and not copied. On the page, a picture is a letter that is as wide as the picture, and it makes
   its row higher. The PDF asks again, for more pixels.
+- **An agent writes only words.** `fs_ops edit` (`harness/edits.rs`) makes a step of lines without looks. `kept_looks.rs` gives each word its look back: one that
+  is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused.
 - **Numbers are never in the text.** `lists.rs` counts them again for each picture, from `Line.list`.
 - **A look that is chosen before its letters** is a mark without letters at the caret. It becomes a real one with the next key.
 - `os-adapters/src/office.rs` starts a second program, `salmos word`, to read, to write and to find pictures. The work is in [`os-docx`](outside.md#word-files).

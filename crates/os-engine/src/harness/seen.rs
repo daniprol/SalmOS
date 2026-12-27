@@ -16,6 +16,7 @@ use os_core::{Actor, AppState, Change, ChangeKind, JournalStep, ToolCall, ToolRe
 
 use super::calls::SKIPPED;
 use crate::desktop::BAR_ID;
+use crate::documents::plain;
 use crate::documents::tracing::before;
 use crate::runtime::Runtime;
 
@@ -107,6 +108,9 @@ impl Runtime {
         let id = &step.task_id;
         match &step.call {
             ToolCall::FsOps { op: FsOp::Read, path, lines, .. } => {
+                if result.ok {
+                    self.note_rows(id, &plain(path));
+                }
                 let text = result.output["content"].as_str().filter(|_| result.ok);
                 let target = Target::File(self.place(path));
                 // A part says nothing about the rest, so what the run knew of the whole file still counts.
@@ -122,6 +126,7 @@ impl Runtime {
                 }
             }
             ToolCall::FsOps { op: FsOp::Write, path, content, .. } if result.ok => {
+                self.forget_rows(id, &plain(path));
                 self.note(id, Target::File(self.place(path)), file_version(Some(content)));
             }
             ToolCall::FsOps { op: FsOp::Edit, path, .. } if result.ok => {
@@ -139,7 +144,12 @@ impl Runtime {
                     self.note(id, target, no_file());
                 }
             }
-            ToolCall::RunCommand { .. } if self.has_unknown_changes(id) => self.note_all_files(id),
+            ToolCall::RunCommand { .. } => {
+                self.forget_rows_after_command(id);
+                if self.has_unknown_changes(id) {
+                    self.note_all_files(id);
+                }
+            }
             ToolCall::InspectUi { window_id: Some(window_id) }
             | ToolCall::PatchWindow { window_id, .. }
                 if result.ok =>

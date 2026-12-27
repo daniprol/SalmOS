@@ -1,0 +1,20 @@
+# Fill the gaps of a report with the numbers of an Excel file
+#
+# Two apps and two files. The totals in the file are formulas.
+
+open code
+send code open_file {"path": "report.md"}
+ask code Fill in this report with the numbers from numbers/sales.xlsx: the gaps in brackets, and the table for all six months. Round percentages to whole numbers.
+allow
+
+check
+only report.md
+file report.md has 148,470 | 148470 | 148.470 | 148 470
+file report.md has 83,620 | 83620 | 83.620 | 83 620
+file report.md has 64,850 | 64850 | 64.850 | 64 850
+file report.md has month was June | month was **June**
+file report.md has from 40 % in January to 47 % in June | from **40 %** in January to **47 %** in June | from 40% in January to 47% in June
+file report.md has 24,150 | 24150 | 24.150 | 24 150
+file report.md has 30,120 | 30120 | 30.120 | 30 120
+file report.md lacks [
+file report.md has Kind regards, Rosa
