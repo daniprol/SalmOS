@@ -90,8 +90,8 @@ pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
 pub use online::{Arrived, Listing, Online, Outgoing, Search};
-pub use package::{May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
-pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
+pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
+pub use page::{Browsed, Browser, Page, PageAction, PagePart};
 pub use people::{
     Answer, AnswerRule, Card, Circle, Contact, Group, Lookup, PeerMessage, Talk, TalkKind,
 };
