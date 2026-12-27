@@ -43,6 +43,11 @@ The second page has the apps that the agent makes in the background: how far eac
 and what it may do. You can try an app with practice files, read its code, ask for a change, and install it. Nothing
 installs itself. See [Apps that the agent builds](../apps/builds.md).
 
+### Copies
+
+The third page has the changes that agents made on [copies of your files](../agents/copies.md). You look at them, and keep
+or discard them.
+
 ## Scheduled
 
 In **Scheduled** you write down what the agent should do later: once, every hour, every day, from Monday to
