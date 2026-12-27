@@ -41,6 +41,10 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
 - **A theme is data.** One [`Skin`](https://github.com/daniprol/salmos/blob/main/crates/os-look/src/skin.rs) for each kind of box in each state, colors, fonts and sizes. A
   JSON file names a theme that it is like, and what is different.
 
+- **An app can tell something, but not as somebody else.** `cmd.notify` becomes a `Notice` with the name and icon of the app, which only the OS writes. Because it needs
+  no permission, it is kept quiet: one for each window, three on the screen, and the computer is told again only after ten seconds
+  (`os-engine/src/desktop/notices.rs`). It is not stored, and a guest who sees only a part of the desktop doesn't get it.
+
 ## Themes from others
 
 A theme draws the questions of the OS too. So `ui/shared_themes.rs` refuses one from somebody else when a text or a button in it could not be read. The same

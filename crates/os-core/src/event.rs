@@ -298,6 +298,13 @@ pub enum Command {
         #[serde(default)]
         payload: Value,
     },
+    /// Tells the person something while they look at something else, such as that a timer is over. The OS
+    /// shows it with the name of the app, see [`crate::ui::Notice`]. A window has one at a time.
+    Notify {
+        title: String,
+        #[serde(default)]
+        text: String,
+    },
     /// Shows an error on the window, with a `[Fix]` button that calls the agent.
     ReportError { error: String },
 }

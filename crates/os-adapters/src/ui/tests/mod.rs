@@ -18,6 +18,7 @@ mod flush;
 mod found;
 mod menus;
 mod nasty;
+mod notices;
 mod photo;
 mod previews;
 mod scale;

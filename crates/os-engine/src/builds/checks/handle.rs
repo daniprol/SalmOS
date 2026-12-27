@@ -11,6 +11,7 @@
 //! | `app:same_as_task(path)` | Fails unless the file is what the task wrote that the app is made from |
 //! | `app.model` | A copy of the model as it is now |
 //! | `app.error` | The error that the last `send` or `wait` led to, or nil |
+//! | `app.notified` | What the app told the person last with `cmd.notify`: `{ title, text }`, or nil |
 //! | `app:answer_shell(command, answer)` | What a command will print |
 //! | `app:answer_service(tool, answer)` | What a tool of an outside service will answer |
 //! | `app:answer_fetch(address, data)` | What a website will give: a table for JSON, or a text |
@@ -98,6 +99,13 @@ impl UserData for Handle {
     fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
         fields.add_field_method_get("model", |lua, this| {
             to_lua(lua, &this.app.borrow().model()).map_err(mlua::Error::external)
+        });
+        fields.add_field_method_get("notified", |lua, this| {
+            let app = this.app.borrow();
+            let notice = app.notified.as_ref();
+            let notice =
+                notice.map_or(Value::Null, |(title, text)| json!({ "title": title, "text": text }));
+            to_lua(lua, &notice).map_err(mlua::Error::external)
         });
         fields.add_field_method_get("error", |_, this| {
             let app = this.app.borrow();

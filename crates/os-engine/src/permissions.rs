@@ -338,7 +338,7 @@ pub fn is_from_person(actor: &Actor) -> bool {
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.type" | "os.touch" => actor.is_owner(),
+        "os.permit" | "os.deny" | "os.type" | "os.touch" | "os.dismiss_notice" => actor.is_owner(),
         // Others would take it for the person's own words.
         _ if changes_people(msg_type) => actor.is_owner(),
         "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.send_link" | "os.join"
@@ -484,6 +484,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadTheme { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
         Command::UseService { .. }
+        // It only talks to the person, and the OS says which app it is.
+        | Command::Notify { .. }
         | Command::ReportError { .. }
         | Command::AskPeople { .. }
         | Command::AnswerPerson { .. } => None,

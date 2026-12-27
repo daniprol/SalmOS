@@ -201,6 +201,7 @@ impl Runtime {
             question.request.ticket.is_some() || question.request.window_id != id
         });
         self.forget_window(id);
+        self.forget_notice(id);
         self.forget_timer_words(id);
         self.store.remove_timers_of(id)
     }

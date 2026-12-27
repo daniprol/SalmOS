@@ -35,8 +35,8 @@ use std::time::{Duration, Instant};
 
 use os_core::{
     Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher, FitCheck,
-    Gauge, Invite, JoinDesktop, Language, Mail, Message, Online, OsError, PackageReader, People,
-    PictureReader, Reading, Secrets, Settings, Space, ThemeShelf, ToolResult,
+    Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online, OsError, PackageReader,
+    People, PictureReader, Reading, Secrets, Settings, Space, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -140,6 +140,8 @@ pub struct Runtime {
     /// The private files that the person opened, with the window. Its app may read them again.
     pub(crate) opened_private: BTreeSet<(String, String)>,
     pub(crate) windows: Windows,
+    /// What apps told the person, oldest first. Never stored.
+    pub(crate) notices: Vec<Notice>,
     /// The app that draws the taskbar. It gets messages, but has no window.
     pub(crate) bar: Option<Box<dyn App>>,
     pub(crate) history: History,
@@ -262,6 +264,7 @@ impl Runtime {
         self.take_reading();
         self.show_time();
         self.end_old_hints();
+        self.end_seen_notices();
         if let Err(error) = self.look_at_date() {
             self.show_error("", error.to_string());
         }

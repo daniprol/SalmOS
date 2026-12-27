@@ -29,6 +29,7 @@ pub fn ascii(layout: &ScreenLayout) -> String {
     layout.suggestion.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.bar.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.dock.iter().for_each(|placed| draw_widget(&mut grid, placed));
+    layout.notices.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.agent_box.iter().for_each(|placed| draw_widget(&mut grid, placed));
     draw_window(&mut grid, &layout.permission, None);
     if let Some(popup) = &layout.popup {
@@ -197,6 +198,13 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::Column { .. }, Parts::AgentBox(_)) => {
             grid.fill(rect, ' ');
             grid.frame(rect, '*');
+        }
+        (_, Parts::Notice(part)) => {
+            grid.fill(rect, ' ');
+            grid.frame(rect, '-');
+            for (line, words) in [&part.app, &part.title].into_iter().chain(&part.text) {
+                grid.text(line.x, middle(*line), words);
+            }
         }
         (UiNode::Window { .. } | UiNode::Column { .. } | UiNode::Permission { .. }, _) => {}
         (UiNode::Row { .. }, Parts::MenuBar | Parts::Dock) => grid.fill(rect, ' '),
