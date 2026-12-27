@@ -55,11 +55,12 @@ impl Sharing {
 
     /// Lets in whom the desktop invites now, and nobody else. Returns a line for each new link.
     pub fn follow(&mut self, runtime: &mut Runtime) -> Vec<String> {
+        runtime.set_guests(&self.people);
         let invites = runtime.invites().to_vec();
         if invites.iter().map(|it| &it.id).eq(self.tokens.keys()) {
             return Vec::new();
         }
-        match self.let_in(&invites) {
+        match self.let_in(&invites, runtime) {
             Ok(links) => {
                 let new = invites.iter().filter(|it| it.link.is_none()).zip(links);
                 new.map(|(invite, link)| {
@@ -77,7 +78,7 @@ impl Sharing {
     }
 
     /// Returns the links of the new ones.
-    fn let_in(&mut self, invites: &[Invite]) -> Result<Vec<Link>, OsError> {
+    fn let_in(&mut self, invites: &[Invite], runtime: &Runtime) -> Result<Vec<Link>, OsError> {
         self.tokens.retain(|id, _| invites.iter().any(|it| it.id == *id));
         if invites.is_empty() && !self.is_server {
             self.server = None;
@@ -87,6 +88,7 @@ impl Sharing {
             Some(server) => server,
             none => none.insert(start(&ADDRESSES, &self.wake)?),
         };
+        server.set_host(&runtime.person_name());
         let address = reachable(server.address()).to_string();
         let (mut accesses, mut links) = (Vec::new(), Vec::new());
         for Invite { id, scope, role, .. } in invites {
@@ -99,7 +101,8 @@ impl Sharing {
                     token
                 }
             };
-            accesses.push(Access { token, role: *role, scope: scope.clone(), name: None });
+            let (scope, title) = (scope.clone(), runtime.title_of_part(scope));
+            accesses.push(Access { token, role: *role, scope, title, name: None });
         }
         server.let_in(accesses)?;
         Ok(links)

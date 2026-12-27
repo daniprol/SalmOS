@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, OsError, Role, Scope, UiNode};
+use os_core::{Desktop, Message, NetPacket, OsError, Role, Scope, UiNode, Welcome};
 use serde_json::Value;
 use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
@@ -43,6 +43,8 @@ pub struct DesktopServer {
 
 /// What the main thread and all connections share.
 pub(super) struct Hub {
+    /// Whose computer this is.
+    host: Mutex<String>,
     accesses: Mutex<Vec<Access>>,
     published: Mutex<BTreeMap<Part, Published>>,
     people: Mutex<People>,
@@ -59,6 +61,8 @@ pub struct Access {
     pub role: Role,
     /// The part of the desktop that they get.
     pub scope: Scope,
+    /// The name of that part, such as `Trip plan`. Empty for the whole desktop.
+    pub title: String,
     /// The name that they have here. Without one, guests choose it themselves.
     pub name: Option<String>,
 }
@@ -70,6 +74,11 @@ pub(super) type Part = (Scope, bool);
 impl Access {
     pub(super) fn part(&self) -> Part {
         (self.scope.clone(), self.role == Role::Owner)
+    }
+
+    /// Whether whoever came with `self` can stay. The part may have another title by now.
+    pub(super) fn is_still(&self, now: &Access) -> bool {
+        Access { title: self.title.clone(), ..now.clone() } == *self
     }
 }
 
@@ -116,6 +125,7 @@ impl DesktopServer {
 
         let (message_sender, messages) = mpsc::channel(MESSAGE_QUEUE);
         let hub = Arc::new(Hub {
+            host: Mutex::default(),
             accesses: Mutex::default(),
             published: Mutex::default(),
             people: Mutex::default(),
@@ -152,6 +162,11 @@ impl DesktopServer {
 
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// Says whose computer this is, for the people who come from now on.
+    pub fn set_host(&self, name: &str) {
+        *lock(&self.hub.host) = name.into();
     }
 
     /// Decides who may come in. The token that a client sends says which of these it is. Whoever is here
@@ -289,6 +304,11 @@ impl Hub {
     /// Empty for a part that nobody published yet.
     pub fn published(&self, part: &Part) -> Published {
         lock(&self.published).get(part).cloned().unwrap_or_default()
+    }
+
+    pub fn welcome(&self, access: &Access) -> Welcome {
+        let host = lock(&self.host).clone();
+        Welcome { host, title: access.title.clone(), role: access.role }
     }
 
     pub fn people(&self) -> MutexGuard<'_, People> {

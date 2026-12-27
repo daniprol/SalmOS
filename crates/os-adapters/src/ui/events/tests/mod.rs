@@ -246,9 +246,13 @@ fn key(window: &str, widget: &str) -> WidgetKey {
     WidgetKey::new(window, widget)
 }
 
-/// `window type payload`, which is easy to compare.
+/// `window type payload`, which is easy to compare. Without the text that was there before.
 fn short(messages: &[Message]) -> Vec<String> {
-    let line = |m: &Message| format!("{} {} {}", m.window_id, m.msg_type, m.payload);
+    let line = |m: &Message| {
+        let mut payload = m.payload.clone();
+        payload.as_object_mut().map(|fields| fields.remove(os_core::WAS));
+        format!("{} {} {payload}", m.window_id, m.msg_type)
+    };
     messages.iter().map(line).collect()
 }
 

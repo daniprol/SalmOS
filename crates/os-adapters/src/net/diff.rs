@@ -1,9 +1,10 @@
-//! Finds what changed between two JSON values and applies it to a copy somewhere else.
+//! Finds what changed between two JSON values. [`apply`] makes the same change in a copy somewhere else.
 //!
 //! Paths are JSON pointers (RFC 6901), such as `/windows/0/title`. In a list, setting the
 //! position just after the end adds an item, and removing an item moves the next ones forward.
 
-use os_core::{OsError, PatchOp};
+use os_core::PatchOp;
+pub use os_core::remote::apply;
 use serde_json::{Map, Value};
 
 /// The changes that turn `old` into `new`. Empty when they are equal.
@@ -92,53 +93,6 @@ fn inside(path: &mut String, key: &str, action: impl FnOnce(&mut String)) {
     path.push_str(&key.replace('~', "~0").replace('/', "~1"));
     action(path);
     path.truncate(len);
-}
-
-/// Applies changes in order. When it fails, `value` may be half changed: ask for a new copy.
-pub fn apply(value: &mut Value, ops: &[PatchOp]) -> Result<(), OsError> {
-    for op in ops {
-        let (PatchOp::Set { path, .. } | PatchOp::Remove { path }) = op;
-        apply_one(value, op)
-            .ok_or_else(|| OsError::Invalid(format!("the change doesn't fit at `{path}`")))?;
-    }
-    Ok(())
-}
-
-/// `None` when the path leads nowhere.
-fn apply_one(root: &mut Value, op: &PatchOp) -> Option<()> {
-    match op {
-        PatchOp::Set { path, value } if path.is_empty() => *root = value.clone(),
-        PatchOp::Set { path, value } => match parent_and_key(root, path)? {
-            (Value::Object(map), key) => {
-                map.insert(key, value.clone());
-            }
-            (Value::Array(items), key) => {
-                let index: usize = key.parse().ok()?;
-                if index == items.len() {
-                    items.push(value.clone());
-                } else {
-                    *items.get_mut(index)? = value.clone();
-                }
-            }
-            _ => return None,
-        },
-        PatchOp::Remove { path } => match parent_and_key(root, path)? {
-            (Value::Object(map), key) => {
-                map.remove(&key)?;
-            }
-            (Value::Array(items), key) => {
-                let index = key.parse().ok().filter(|index| *index < items.len())?;
-                items.remove(index);
-            }
-            _ => return None,
-        },
-    }
-    Some(())
-}
-
-fn parent_and_key<'a>(root: &'a mut Value, path: &str) -> Option<(&'a mut Value, String)> {
-    let (parent, key) = path.rsplit_once('/')?;
-    Some((root.pointer_mut(parent)?, key.replace("~1", "/").replace("~0", "~")))
 }
 
 #[cfg(test)]

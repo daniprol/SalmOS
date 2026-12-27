@@ -27,6 +27,26 @@ fn host(address: &str) -> Host {
 }
 
 #[test]
+fn a_guest_learns_whose_window_it_is_and_what_they_may_do() {
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.server.set_host("Dani");
+        let window = access(WINDOW, Role::Viewer, Scope::window("notes"));
+        let named = |title: &str| Access { title: title.into(), ..window.clone() };
+        host.server.let_in(vec![named("Notes")]).unwrap();
+        host.publish(&two_windows()).unwrap();
+        let mut ana = host.join("ana", WINDOW);
+        let welcome = Welcome { host: "Dani".into(), title: "Notes".into(), role: Role::Viewer };
+        assert_eq!(ana.remote.welcome(), Some(&welcome));
+
+        // Another title is no reason to go.
+        host.server.let_in(vec![named("Shopping")]).unwrap();
+        host.publish(&desktop("two")).unwrap();
+        ana.wait_for(|remote| remote.desktop() == &desktop("two"));
+    }
+}
+
+#[test]
 fn a_guest_of_one_window_gets_and_uses_only_that() {
     for address in BOTH {
         let mut host = host(address);
@@ -86,7 +106,7 @@ fn who_is_not_invited_any_more_has_to_go() {
         // Invited again, she sees what there is now, and nothing from before.
         let window = access(WINDOW, Role::Editor, Scope::window("notes"));
         host.server.let_in(vec![editor, window]).unwrap();
-        let (mut transport, signal) = host.connect("ana", WINDOW);
+        let (mut transport, signal) = host.enter("ana", WINDOW);
         transport.send(&NetPacket::Subscribe).unwrap();
         let mut packet = None;
         wait_until(&signal, || {

@@ -7,8 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use os_core::language::spoken;
 use os_core::{
     AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, FitCheck, Gauge,
-    LinkReader, Mail, Online, OnlineSettings, OsError, PictureReader, Provider, Secrets, Services,
-    Settings, ThemeShelf,
+    LinkReader, Mail, Online, OnlineSettings, OsError, People, PictureReader, Provider, Secrets,
+    Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -75,6 +75,8 @@ pub struct RuntimeConfig {
     pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
     pub gauge: Option<Gauge>,
+    /// The name of the person on this computer. They can choose another one in the settings.
+    pub person: String,
 }
 
 impl RuntimeConfig {
@@ -105,6 +107,7 @@ impl RuntimeConfig {
             online: None,
             fits: None,
             gauge: None,
+            person: String::new(),
         }
     }
 }
@@ -172,6 +175,8 @@ impl Runtime {
             to_copy: None,
             schedule: Schedule::default(),
             invites: Vec::new(),
+            guests: People::new(),
+            person: config.person,
             marks: Marks::default(),
             opened_private: BTreeSet::new(),
             windows: Windows::default(),
