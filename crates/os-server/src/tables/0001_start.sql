@@ -1,4 +1,5 @@
--- The whole database of the server. It runs at each start, so it must change nothing that is there.
+-- The first tables of the server. Servers have run this file, so never change it: a change is a new file, see
+-- `TABLES` in lib.rs. "If not exists" is for databases from before SalmOS counted these files.
 
 create table if not exists apps (
     -- In small letters, because GitHub makes no difference.

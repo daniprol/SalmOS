@@ -1,0 +1,96 @@
+# Puts the online server on Cloudflare when it changes in `main`: first a preview with a database of its own, and only
+# if that one works, the real server. The environment `cloudflare` has the key, and lets only `main` use it.
+# Without the key, nothing happens here. How it works is in docs/reference/server.md.
+name: Server
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - server/**
+      - crates/os-server/**
+      - crates/os-core/**
+      - .github/workflows/server.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once, and never one that stops halfway.
+concurrency: server
+
+# With its name, bash also stops when the first part of `a | b` fails.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  key:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: cloudflare
+    outputs:
+      there: ${{ steps.look.outputs.there }}
+    steps:
+      - id: look
+        env:
+          THERE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          echo "there=$THERE" >> "$GITHUB_OUTPUT"
+          echo "The key of Cloudflare is there: $THERE" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: key
+    if: needs.key.outputs.there == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: cloudflare
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            server/cloudflare
+      # Before the steps that know the key, so that they have nothing left to compile.
+      - name: Build the server and its check
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install worker-build --version 0.10.0 --locked
+          cargo test -p os-adapters --no-default-features --lib --no-run
+          cd server/cloudflare
+          npm ci
+          worker-build --release
+
+      - name: Put the preview online
+        id: preview
+        env: &key
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          server/cloudflare/deploy.sh preview | tee "$RUNNER_TEMP/preview"
+          echo "address=$(tail -n 1 "$RUNNER_TEMP/preview")" >> "$GITHUB_OUTPUT"
+      - name: Check the preview
+        env:
+          SALMOS_SERVER: ${{ steps.preview.outputs.address }}
+        run: |
+          sleep 20 # Until the new version is everywhere.
+          curl --fail --silent --show-error --retry 20 --retry-delay 5 --retry-all-errors --output /dev/null "$SALMOS_SERVER/api/apps"
+          cargo test -p os-adapters --no-default-features --lib a_running_server -- --ignored
+
+      - name: Put the real server online
+        id: real
+        env: *key
+        run: |
+          server/cloudflare/deploy.sh real | tee "$RUNNER_TEMP/real"
+          echo "address=$(tail -n 1 "$RUNNER_TEMP/real")" >> "$GITHUB_OUTPUT"
+      # Only looks, because people see what is there.
+      - name: Check the real server
+        env:
+          SERVER: ${{ steps.real.outputs.address }}
+        run: |
+          sleep 20
+          for page in / /api/apps "/api/people?words=salmos"; do
+            curl --fail --silent --show-error --retry 20 --retry-delay 5 --retry-all-errors --output /dev/null "$SERVER$page"
+          done
+          echo "The server is at $SERVER" | tee -a "$GITHUB_STEP_SUMMARY"

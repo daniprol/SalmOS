@@ -49,19 +49,44 @@ GitHub allows 50 sign-ins an hour for each such app.
 
 ## Put one on Cloudflare
 
-You need a Cloudflare account, Rust and Node.js. The free plan is enough to start, and it asks for no credit card.
+You need a Cloudflare account, Rust, Node.js and `jq`. The free plan is enough to start, and it asks for no credit card.
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo install worker-build
+cargo install worker-build --version 0.10.0 --locked
 cd server/cloudflare
+npm ci
 npx wrangler login
-npx wrangler d1 create salmos            # Write the id that it says into wrangler.toml
-npx wrangler d1 execute salmos --remote --file ../../crates/os-server/src/schema.sql
-npx wrangler deploy                      # Says the address, such as https://salmos.<you>.workers.dev
+./deploy.sh preview      # A server to try things on. The last line is its address
+./deploy.sh real         # The real one, such as https://salmos.<you>.workers.dev
 ```
 
-To try it on your own computer first, use `--local` instead of `--remote`, and `npx wrangler dev` instead of the last line.
+Do the same after each change. `deploy.sh` makes the database the first time, and later it only adds what is new.
+
+To try it on your own computer first:
+
+```bash
+npx wrangler d1 migrations apply DB --local --env ""
+npx wrangler dev --env ""
+```
+
+### From GitHub, by itself
+
+[`server.yml`](https://github.com/daniprol/salmos/blob/main/.github/workflows/server.yml) does this whenever the server
+changes in `main`. It puts the preview online, uses it like two people would, and goes on to the real server only if that
+worked. In a repository of your own, it needs an environment called `cloudflare`:
+
+1. Allow only the branch `main` in it.
+2. Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token may do three things: **Workers: Admin**,
+   **D1: Edit** and **Account Settings: Read**.
+
+Without them, it does nothing.
+
+### Change the tables
+
+Add a file such as `0002_colors.sql` in `crates/os-server/src/tables`, and its name to `TABLES` in `lib.rs`. Never change a
+file that is there, because servers have run it. The tables change shortly before the program does, so add things, and take
+something away only when no server uses it any more.
 
 ### What it costs
 
@@ -79,7 +104,9 @@ npx wrangler d1 execute salmos --remote --command "delete from cards where handl
 # Take the sign-in with GitHub away from somebody
 npx wrangler d1 execute salmos --remote --command "delete from accounts where login = 'somebody'"
 # See errors while they happen
-npx wrangler tail
+npx wrangler tail --env ""
+# Go back to the version before. The tables stay as they are
+npx wrangler rollback --env ""
 ```
 
 ## What it answers

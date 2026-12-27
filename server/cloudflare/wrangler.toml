@@ -6,14 +6,28 @@ compatibility_date = "2026-12-01"
 [build]
 command = "worker-build --release"
 
+# Cloudflare finds the database by its name, so there is no id here. deploy.sh makes it.
 [[d1_databases]]
 binding = "DB"
 database_name = "salmos"
-# `wrangler d1 create salmos` says which one it is.
-database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../crates/os-server/src/tables"
 
 # Nobody needs more than this, and a program that goes in circles can't use up the free requests of a day.
 [[ratelimits]]
 name = "PACE"
 namespace_id = "1"
+simple = { limit = 120, period = 60 }
+
+# A second server with a database of its own, where each change runs first.
+[env.preview]
+name = "salmos-preview"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "salmos-preview"
+migrations_dir = "../../crates/os-server/src/tables"
+
+[[env.preview.ratelimits]]
+name = "PACE"
+namespace_id = "2"
 simple = { limit = 120, period = 60 }

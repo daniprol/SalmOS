@@ -37,8 +37,11 @@ use os_core::online::{MAX_BODY, Problem};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-/// The tables. Whoever starts the server runs this first.
-pub const SCHEMA: &str = include_str!("schema.sql");
+/// The tables, as the files that made them, in their order. Each runs once on every database.
+///
+/// A change is a new file at the end, such as `0002_colors.sql`. For a moment the last version of the server works
+/// with the new tables, so add things, and take something away only when no server uses it any more.
+pub const TABLES: &[&str] = &[include_str!("tables/0001_start.sql")];
 
 pub type Sql = dyn Fn(&'static str, Vec<Value>) -> Later<Vec<Value>> + Send + Sync;
 /// What comes when the storage or another computer has answered.
