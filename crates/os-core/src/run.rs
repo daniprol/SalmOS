@@ -77,6 +77,8 @@ pub struct Run {
     pub mode: Option<Mode>,
     /// What it has read that is not from the person.
     pub foreign: Vec<Source>,
+    /// The id of the [`crate::Build`] that was made from it.
+    pub build: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -210,6 +212,27 @@ impl Run {
         }
     }
 
+    /// Whether it is worth an app that does the same again. A question that was only answered is not.
+    /// When the agent made or changed an app, there is one already, and what is on a web page is out of
+    /// reach for an app.
+    pub fn can_be_app(&self) -> bool {
+        /// To look something up is only work when it takes a few steps.
+        const MANY_LOOKS: usize = 3;
+        let count = |kinds: &[StepKind]| {
+            let is_one =
+                |step: &&RunStep| step.state == StepState::Done && kinds.contains(&step.kind);
+            self.steps.iter().filter(is_one).count()
+        };
+        let is_request = self.parent.is_none() && !self.conversation.starts_with("build:");
+        let read_page = self.foreign.iter().any(|source| matches!(source, Source::Page { .. }));
+        let did = count(&[StepKind::File, StepKind::Command, StepKind::Send, StepKind::Agents]) > 0;
+        self.outcome == Outcome::Done
+            && is_request
+            && !read_page
+            && count(&[StepKind::Make]) == 0
+            && (did || count(&[StepKind::Look]) >= MANY_LOOKS)
+    }
+
     /// The number of the scheduled task, if that is what it is about.
     pub fn scheduled(&self) -> Option<u64> {
         self.conversation.strip_prefix("schedule:")?.parse().ok()
@@ -247,6 +270,31 @@ mod tests {
         assert_eq!(run.said(), "Done. Changed Notes, wrote b.txt, a, b, and 1 more.");
         run.reply = "Here it is.".into();
         assert_eq!(run.said(), "Here it is.");
+    }
+
+    #[test]
+    fn only_work_that_an_app_could_do_again_can_become_one() {
+        let run = |kinds: &[StepKind]| Run {
+            outcome: Outcome::Done,
+            steps: kinds.iter().map(|kind| step(*kind, "", StepState::Done)).collect(),
+            ..Run::default()
+        };
+        use StepKind::{Command, File, Look, Make, Plan, Say, Think, Use};
+        assert!(run(&[Look, File]).can_be_app());
+        assert!(run(&[Command]).can_be_app());
+        assert!(run(&[Look, Look, Look]).can_be_app());
+        assert!(!run(&[Think, Plan, Look, Look, Say]).can_be_app(), "it only answered");
+        assert!(!run(&[Use, Use, Use]).can_be_app(), "an app can't use other windows");
+        assert!(!run(&[File, Make]).can_be_app(), "it made one already");
+
+        let good = run(&[File]);
+        assert!(!Run { outcome: Outcome::Stopped, ..good.clone() }.can_be_app());
+        assert!(!Run { parent: Some("task-1".into()), ..good.clone() }.can_be_app());
+        assert!(!Run { conversation: "build:trips".into(), ..good.clone() }.can_be_app());
+        let page = Source::Page { site: "a.example".into() };
+        assert!(!Run { foreign: vec![page], ..good }.can_be_app());
+        let failed = vec![step(File, "", StepState::Failed)];
+        assert!(!Run { steps: failed, ..run(&[]) }.can_be_app());
     }
 
     #[test]

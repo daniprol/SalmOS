@@ -10,6 +10,7 @@ mod feed;
 mod finding;
 mod follow;
 mod keys;
+mod making;
 mod mouse;
 mod news;
 mod previews;

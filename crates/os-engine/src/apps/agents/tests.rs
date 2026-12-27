@@ -129,6 +129,38 @@ fn the_buttons_are_about_the_chosen_run() {
 }
 
 #[test]
+fn an_app_comes_from_a_run_that_did_something() {
+    let mut agents = agents();
+    let is_on = |agents: &Agents, button: &str| {
+        matches!(agents.view().find(button), Some(UiNode::Button { disabled: false, .. }))
+    };
+    agents.picks("app");
+    assert!(agents.view().find("make_app").is_none(), "it still works");
+    agents.picks("old");
+    assert!(agents.view().find("make_app").is_some() && !is_on(&agents, "make_app"));
+    agents.gets("make_app", json!({}));
+    assert!(agents.view().find("wish").is_none(), "it did nothing that an app could do again");
+
+    agents.runs[0].steps = vec![step("Wrote a.txt", StepState::Done)];
+    agents.gets("make_app", json!({}));
+    agents.gets("wish", json!({ "value": "the month" }));
+    let guest = Message::new(Actor::Remote("ana".into()), "agents", "make", json!({}));
+    assert_eq!(agents.update(guest), []);
+    // Another run in between has no question.
+    agents.picks("last");
+    assert!(agents.view().find("wish").is_none());
+    agents.picks("old");
+    let order = json!({ "run": "old", "goal": "the month" });
+    assert_eq!(agents.gets("make", json!({})), [send("os.build", order)]);
+    assert_eq!(agents.gets("make", json!({})), [], "only once");
+
+    agents.runs[0].build = Some("old-app".into());
+    assert!(agents.view().find("make_app").is_none() && is_on(&agents, "see_app"));
+    agents.gets("see_app", json!({}));
+    assert!(agents.shows_builds);
+}
+
+#[test]
 fn without_a_run_it_says_what_to_do() {
     let mut agents = Agents::default();
     assert!(agents.sees("Choose one in Settings"));

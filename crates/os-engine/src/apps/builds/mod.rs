@@ -8,7 +8,7 @@ mod code;
 mod code_view;
 mod view;
 
-pub use view::ALL_STEPS;
+pub use view::{ALL_STEPS, THE_TASK};
 
 use os_core::{Actor, AppInfo, Build, BuildState, Command, Message, SystemInfo, to_translate, tr};
 use serde::Serialize;
@@ -95,6 +95,11 @@ impl Builds {
     /// The run of the build on the page.
     pub fn run(&self) -> Option<String> {
         self.selected()?.run.clone()
+    }
+
+    /// The run that the build on the page was made from.
+    pub fn task(&self) -> Option<String> {
+        self.selected()?.from_run.clone()
     }
 
     pub fn observe(&mut self, system: &SystemInfo) {

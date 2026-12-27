@@ -26,7 +26,9 @@ impl Controller {
         // An earlier request that came back is not a search, and neither is a long text or an answer
         // in a conversation.
         let draft = self.view.agent_box.draft.trim();
-        let is_talk = self.is_recalling() || self.view.agent_box.is_grown || draft.contains('\n');
+        let it = &self.view.agent_box;
+        let is_answer = it.is_grown || it.making.is_some();
+        let is_talk = self.is_recalling() || is_answer || draft.contains('\n');
         let words = if is_talk { "" } else { draft };
         if self.finder.searched.as_deref() == Some(words) {
             return None;
