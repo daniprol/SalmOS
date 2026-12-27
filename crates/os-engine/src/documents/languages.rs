@@ -22,6 +22,9 @@ pub enum Shape {
     Markdown,
 }
 
+/// Around the lines of code in Markdown.
+pub const FENCE: &str = "```";
+
 pub struct Language {
     /// Endings of files, or whole names such as `Makefile`, with a space between them.
     pub files: &'static str,
@@ -236,7 +239,7 @@ pub const LANGUAGES: [Language; 21] = [
         files: "md markdown",
         shape: Shape::Markdown,
         comments: &[],
-        blocks: &[words("```", "```"), comment("<!--", "-->")],
+        blocks: &[words(FENCE, FENCE), comment("<!--", "-->")],
         quotes: "`",
         ..CODE
     },

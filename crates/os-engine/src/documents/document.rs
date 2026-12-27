@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::ops::Range;
 
 use os_core::document::{lines_of, text_of};
-use os_core::{Actor, Line, Mark, OsError, Step, tr};
+use os_core::{Actor, Line, LineKind, Mark, OsError, Step, tr};
 
 use super::colors::Colors;
 use crate::effects::Stamp;
@@ -64,6 +64,11 @@ impl Document {
     /// The colors of some lines. Nothing for a file that is no code.
     pub fn colors(&self, range: Range<usize>) -> Vec<Vec<Mark>> {
         self.colors.borrow_mut().of_lines(&self.lines, range)
+    }
+
+    /// The kinds of some lines on a page and the looks of their words, for a file that says it with signs.
+    pub fn page(&self, range: Range<usize>) -> Option<(Vec<LineKind>, Vec<Vec<Mark>>)> {
+        self.colors.borrow_mut().of_page(&self.lines, range)
     }
 
     /// Does some steps, one after the other. All of them happen, or none. `seen` is the version that

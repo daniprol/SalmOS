@@ -40,11 +40,14 @@ impl Runtime {
             if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
         let table = (look == DocumentLook::Table).then(|| document.table_shape());
         let first = if table.is_some() { document.start_of_row(first) } else { first };
+        let page = if look == DocumentLook::Page { document.page(first..end) } else { None };
+        let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(first..end)));
         Seen {
             first,
             table,
+            kinds,
             lines: document.lines()[first..end].to_vec(),
-            colors: document.colors(first..end),
+            colors,
             total,
             version: document.version,
             problem: document.problem.clone(),

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Line, Mark};
+use super::{Line, LineKind, Mark};
 
 /// How a document looks in its widget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -51,6 +51,9 @@ pub struct Seen {
     /// The colors of code, which are no part of the document: one list for each of `lines`, or none at all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<Vec<Mark>>,
+    /// What each of `lines` is on a page, when the file says it with signs, like Markdown. Otherwise empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kinds: Vec<LineKind>,
     /// Only for [`DocumentLook::Table`]. Then `lines` begin with a whole row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<TableShape>,

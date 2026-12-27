@@ -50,13 +50,20 @@ pub struct Font {
     /// Extra space between letters.
     #[serde(default)]
     pub track: f32,
+    /// Letters lean to the right, like in italics. No theme has a face for that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub leans: bool,
 }
 pub const fn font(face: Face, size: f32) -> Font {
-    Font { face, size, track: 0. }
+    Font { face, size, track: 0., leans: false }
 }
 impl Font {
     pub const fn track(mut self, t: f32) -> Font {
         self.track = t;
+        self
+    }
+    pub const fn leaning(mut self) -> Font {
+        self.leans = true;
         self
     }
     pub const fn size(mut self, s: f32) -> Font {

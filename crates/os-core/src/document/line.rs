@@ -54,6 +54,8 @@ pub enum MarkLook {
     Number,
     Comment,
     Name,
+    /// Such as `**` in a Markdown file. A page shows it only where the person writes.
+    Sign,
     // What the OS points at.
     Link,
     Found,

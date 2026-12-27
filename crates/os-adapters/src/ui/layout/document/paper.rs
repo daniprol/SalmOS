@@ -1,17 +1,19 @@
 //! The lines of a document as rows, and how far up they are. Only the lines around the view are looked at.
 
-use os_core::{DocumentLook, Line, Seen, Spot};
+use os_core::{DocumentLook, Line, LineKind, MarkLook, Seen, Spot};
 use os_look::Theme;
 
-use super::look::LineLook;
+use super::look::{LineLook, inset_of};
 use super::{DocumentPlace, DocumentRow, Letters, row_of};
-use crate::ui::rect::Rect;
+use crate::ui::rect::{Rect, px};
 
 /// What the rows are made of.
 pub(super) struct Paper<'a> {
     pub seen: &'a Seen,
     pub look: DocumentLook,
     pub theme: &'a Theme,
+    /// The line where the person writes. It shows its signs.
+    pub written: Option<usize>,
     /// Rows are not wider. `None` when lines don't wrap.
     pub wrap_w: Option<i32>,
     /// The space above the first line and below the last one, which scrolls with them.
@@ -26,13 +28,31 @@ impl Paper<'_> {
     /// The rows of a line, with `rect.y` from its top, and its height.
     pub fn rows(&self, index: usize) -> (Vec<DocumentRow>, i32) {
         let line = self.line(index);
-        let look = LineLook::of(line, self.look, self.theme);
+        let kind = self.seen.kind(index);
+        let mut look = LineLook::of(kind, self.look, self.theme);
+        if self.look == DocumentLook::Page {
+            look.indent += line.map_or(0, |line| inset_of(kind, &line.text));
+        }
         let colors = self.seen.colors.get(index.wrapping_sub(self.seen.first));
-        let letters = line.map(|line| {
-            Letters::new(line, colors.map_or(&[], Vec::as_slice), |looks| look.font_of(looks))
+        let colors = colors.map_or(&[][..], Vec::as_slice);
+        // In code all signs are part of the text.
+        let shows_signs = self.look != DocumentLook::Page || self.written == Some(index);
+        let letters =
+            line.map(|line| Letters::new(line, colors, shows_signs, |looks| look.font_of(looks)));
+        // What says that a line is a title hangs beside it, so that the words don't move when it shows.
+        let hangs = colors.first().filter(|mark| {
+            shows_signs
+                && self.look == DocumentLook::Page
+                && mark.look == MarkLook::Sign
+                && look.has_start
+        });
+        let hangs = letters.as_ref().zip(hangs).map_or(0.0, |(letters, sign)| {
+            letters.x_at(letters.byte_of(sign.to)) - letters.x_at(letters.byte_of(sign.from))
         });
         let ranges = match (&letters, self.wrap_w) {
-            (Some(letters), Some(width)) => letters.wrap((width - look.indent).max(1) as f32),
+            (Some(letters), Some(width)) => {
+                letters.wrap((width - look.indent).max(1) as f32, hangs)
+            }
             (letters, _) => {
                 let end = letters.as_ref().map_or(0, |letters| letters.text.len());
                 std::iter::once(0..end).collect()
@@ -41,7 +61,8 @@ impl Paper<'_> {
         let mut y = look.above + if index == 0 { self.pad } else { 0 };
         let count = ranges.len();
         let rows = ranges.into_iter().enumerate().map(|(at, range)| {
-            let rect = Rect::new(look.indent, y, 0, look.row_h);
+            let left = look.indent - if at == 0 { px(hangs) } else { 0 };
+            let rect = Rect::new(left, y, 0, look.row_h);
             y += look.row_h;
             let is_last = at + 1 == count;
             DocumentRow {
@@ -85,7 +106,7 @@ impl Paper<'_> {
     fn height(&self, line: usize) -> i32 {
         // Nothing wraps, so nothing has to be measured.
         if self.wrap_w.is_none() {
-            let look = LineLook::of(None, self.look, self.theme);
+            let look = LineLook::of(LineKind::Plain, self.look, self.theme);
             let ends = i32::from(line == 0) + i32::from(line + 1 == self.seen.total);
             return look.row_h + ends * self.pad;
         }
@@ -128,7 +149,7 @@ impl Paper<'_> {
         let line = spot.line.min(self.seen.total.saturating_sub(1));
         let (rows, _) = self.rows(line);
         let row = row_of(&rows, spot.letter).map_or(Rect::default(), |at| rows[at].rect);
-        let least_h = LineLook::of(None, self.look, self.theme).row_h;
+        let least_h = LineLook::of(LineKind::Plain, self.look, self.theme).row_h;
         let is_far = line.abs_diff(place.line) as i64 * i64::from(least_h) > i64::from(view_h) * 2;
         if is_far {
             let middle = self.height(line) - row.y - row.h / 2;

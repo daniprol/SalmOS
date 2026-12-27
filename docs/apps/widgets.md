@@ -183,6 +183,9 @@ end
 - When an agent wrote or changed the code of the app, SalmOS asks before the first letter. With **Always for this file** it asks only
   once, and otherwise before each letter.
 - `look` is `"code"`, with numbers and colors, `"page"`, for prose, or `"table"`, for the cells of a CSV file. `"code"` without it.
+- A page shows a Markdown file as it is meant: titles, lists, quotes, code, bold, italics and links. The signs, such as `**`, show only in
+  the line where the person writes. Ctrl+B and Ctrl+I style the selected words, Enter goes on with a list, and Tab moves a line of
+  a list in. The file stays plain Markdown.
 - In a table, `letter` means the column: `show = { from = { line = 3, letter = 2 } }` goes to B3. A row has the number of its line in the
   file. A cell that changes is written into its line, and all others stay as they were. There are no formulas.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it

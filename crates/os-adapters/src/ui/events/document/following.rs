@@ -214,6 +214,7 @@ fn without_colors(seen: &Seen) -> Seen {
     Seen {
         lines: seen.lines.clone(),
         colors: Vec::new(),
+        kinds: Vec::new(),
         problem: String::new(),
         table: seen.table.clone(),
         ..*seen

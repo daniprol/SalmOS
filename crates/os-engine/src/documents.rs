@@ -18,6 +18,7 @@ mod document;
 mod editing;
 mod keeping;
 mod languages;
+mod markdown;
 mod showing;
 mod table;
 #[cfg(test)]
