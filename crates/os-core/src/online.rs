@@ -1,5 +1,5 @@
-//! The small server of SalmOS, in `crates/os-server`. It lists apps, says who has which handle, keeps sealed
-//! messages until their receiver is there, and joins two computers that can't reach each other.
+//! The small server of SalmOS, in `crates/os-server`. It lists apps, says who has which handle, and keeps
+//! sealed messages until their receiver is there.
 //!
 //! It has no accounts and no passwords. Who may do something is proved with a signature, see [`Signed`].
 //! SalmOS works without it: only what is named above is missing then.
@@ -13,19 +13,8 @@
 //! | `PUT /api/people/<handle>` | [`Signed`] with a [`Card`] | Nothing. The first key gets the handle |
 //! | `POST /api/box` | [`Signed`] with an [`Envelope`] | Nothing |
 //! | `POST /api/box/open` | [`Signed`] with an [`OpenBox`] | `Vec<Signed>` with an [`Envelope`] each, oldest first |
-//! | `GET /api/relay/<room>` | | A WebSocket to the computer that waits in this room |
 //!
 //! Anything else than status 200 has [`Problem`] as its body.
-//!
-//! The host of a room is whoever knows its `secret`: `room` is the SHA-256 of it, in hex.
-//!
-//! 1. The host opens `/api/relay/<room>/host` and keeps it open. The secret is in the header
-//!    `Authorization: Bearer <secret>`, so that it is in no log.
-//! 2. When a guest comes, the server sends the host a text, the number of the guest.
-//! 3. The host opens `/api/relay/<room>/host/<number>` in the same way. From then on, the server passes
-//!    everything between this WebSocket and that of the guest, and closes one when the other one closes.
-//!
-//! So a relayed connection is a plain WebSocket at both ends, and `net/wire.rs` needs nothing new above it.
 
 use std::sync::Arc;
 
@@ -69,6 +58,18 @@ pub struct Search {
     pub kind: Option<PackageKind>,
     /// The newest first, instead of what most people use.
     pub newest: bool,
+}
+
+/// What the person does in the marketplace.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum MarketAction {
+    /// `=> apps_found { search, apps }`, with a [`Listing`] each, or with `problem`
+    Find { search: Search },
+    /// `=> app_published { repo, listing }`, or with `problem`
+    Publish { repo: String },
+    /// Says that the person got an app. Nothing comes back.
+    Got { repo: String },
 }
 
 /// Puts a repository into the marketplace, or tells it about a new version. Everybody may do it, because

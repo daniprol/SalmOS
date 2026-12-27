@@ -19,11 +19,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
 use crate::mode::Source;
+use crate::ui::IconName;
 pub use may::May;
 
 /// The name of the file in a repository.
@@ -50,6 +51,9 @@ pub struct Package {
     pub news: String,
     #[serde(default)]
     pub kind: PackageKind,
+    /// The picture beside its name in lists. An app says it itself too, but a list has only this.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "known_icon")]
+    pub icon: Option<IconName>,
     /// The file that it begins with: `app.lua` or `theme.json` when the author doesn't say it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub entry: String,
@@ -176,6 +180,11 @@ impl fmt::Display for PackageSource {
             PackageSource::Person { handle } => write!(f, "@{handle}"),
         }
     }
+}
+
+/// A newer SalmOS can have more icons. That is no reason to refuse the package.
+fn known_icon<'de, D: Deserializer<'de>>(icon: D) -> Result<Option<IconName>, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(icon)?).ok())
 }
 
 /// `ana/trips` for the ways in which people write the address of a repository on GitHub.

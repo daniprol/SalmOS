@@ -32,7 +32,8 @@ impl Drawer {
 }
 
 impl Sharing {
-    pub fn view(&self, app: &SavedApp) -> UiNode {
+    /// `has_market`: there is a server to publish it on.
+    pub fn view(&self, app: &SavedApp, has_market: bool) -> UiNode {
         let title = tr_with("Share {title}", &[("title", &app.info.title)]);
         let names = vec![
             text(title, TextStyle::Heading),
@@ -52,25 +53,30 @@ impl Sharing {
                               talks with your agent never go along.");
             parts.push(titled(tr("What goes along with the app"), vec![checkbox, dim(warning)]));
         }
-        parts.push(UiNode::Grid {
-            cols: 2,
-            gap: None,
-            children: vec![
-                way(
-                    IconName::Save,
-                    tr("A file"),
-                    tr("One file for a mail, a chat or a website. Others open it in SalmOS."),
-                    button("export", tr("Write the file"), true),
-                ),
-                way(
-                    IconName::Folder,
-                    tr("A repository on GitHub"),
-                    tr("A folder to put there, without your data. Others get the app and its \
+        let mut ways = vec![
+            way(
+                IconName::Save,
+                tr("A file"),
+                tr("One file for a mail, a chat or a website. Others open it in SalmOS."),
+                button("export", tr("Write the file"), true),
+            ),
+            way(
+                IconName::Folder,
+                tr("A repository on GitHub"),
+                tr("A folder to put there, without your data. Others get the app and its \
                         updates as owner/repo."),
-                    button("export_folder", tr("Write the folder"), true),
-                ),
-            ],
-        });
+                button("export_folder", tr("Write the folder"), true),
+            ),
+        ];
+        if has_market {
+            let about = match self.with_data {
+                true => tr("Discover never takes your data"),
+                false => tr("Everybody can find it there. Its code stays in your repository."),
+            };
+            let publish = button("publish", tr("Publish…"), !self.with_data);
+            ways.push(way(IconName::Store, tr("Discover"), about, publish));
+        }
+        parts.push(UiNode::Grid { cols: 2, gap: None, children: ways });
         scroll("sharing", parts)
     }
 }
