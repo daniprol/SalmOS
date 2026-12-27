@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
-use crate::{Ask, GITHUB_APP, Outside, SCHEMA, server};
+use crate::{Ask, GITHUB_APP, Outside, TABLES, server};
 
 /// Far more than a manifest or the code of an app has.
 const MAX_PAGE: u64 = os_core::package::MAX_BYTES;
@@ -38,11 +38,11 @@ pub fn serve(
 /// the end.
 pub fn outside(database: Option<&Path>) -> Result<Outside, String> {
     let open = || {
-        let database = match database {
+        let mut database = match database {
             Some(path) => Connection::open(path)?,
             None => Connection::open_in_memory()?,
         };
-        database.execute_batch(SCHEMA)?;
+        update_tables(&mut database)?;
         Ok(database)
     };
     let database = open().map_err(|error: rusqlite::Error| error.to_string())?;
@@ -65,6 +65,18 @@ pub fn outside(database: Option<&Path>) -> Result<Outside, String> {
             SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
         }),
     })
+}
+
+/// Runs the files of [`TABLES`] that this database hasn't seen. SQLite keeps their number as `user_version`.
+pub(crate) fn update_tables(database: &mut Connection) -> rusqlite::Result<()> {
+    let seen: i64 = database.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    for (number, change) in (1..).zip(TABLES).filter(|(number, _)| *number > seen) {
+        let transaction = database.transaction()?;
+        transaction.execute_batch(change)?;
+        transaction.pragma_update(None, "user_version", number)?;
+        transaction.commit()?;
+    }
+    Ok(())
 }
 
 fn run(database: &Connection, statement: &str, values: &[Value]) -> rusqlite::Result<Vec<Value>> {

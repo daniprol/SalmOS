@@ -4,6 +4,7 @@ mod apps;
 mod github;
 mod letters;
 mod people;
+mod tables;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};

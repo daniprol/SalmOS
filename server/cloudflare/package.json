@@ -1,0 +1,8 @@
+{
+  "name": "salmos-cloudflare",
+  "private": true,
+  "description": "The tool of Cloudflare that puts the server online",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

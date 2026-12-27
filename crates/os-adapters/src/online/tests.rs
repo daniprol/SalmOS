@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::thread;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
@@ -126,6 +127,37 @@ fn the_marketplace_answers() {
     let problem = publish();
     assert!(problem.contains("no public repository ana/trips"), "{problem}");
     assert_eq!((ana.got)("ana/trips".into()), Ok(()));
+}
+
+/// For a server that is running already, such as the preview on Cloudflare. It leaves two cards there.
+///
+/// `SALMOS_SERVER=http://127.0.0.1:8787 cargo test -p os-adapters a_running_server -- --ignored`
+#[test]
+#[ignore = "needs a running server"]
+fn a_running_server_does_its_work() {
+    let server = std::env::var("SALMOS_SERVER").unwrap();
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+    let clock = Arc::new(AtomicU64::new(now));
+    let (ana_handle, bob_handle) = (format!("ana-{now}"), format!("bob-{now}"));
+    let (ana, ana_card) = person(&server, &ana_handle, &clock);
+    let (bob, bob_card) = person(&server, &bob_handle, &clock);
+
+    let found = (ana.find_people)(bob_handle).unwrap();
+    assert_eq!(found, [Person { card: bob_card.clone(), github: None }]);
+    (ana.send)(Outgoing { to: bob_card, text: "When?".into() }).unwrap();
+    let letters = (bob.receive)().unwrap();
+    assert_eq!(letters.len(), 1);
+    assert_eq!((letters[0].from.as_str(), letters[0].text.as_str()), (&*ana_card.key, "When?"));
+
+    (ana.find_apps)(Search::default()).unwrap();
+    (ana.got)("nobody/nothing".into()).unwrap();
+    let problem = (ana.publish)("nobody/nothing".into()).unwrap_err().to_string();
+    assert!(problem.contains("sign in with GitHub first"), "{problem}");
+    // The server has to reach GitHub for this one.
+    if !os_server::GITHUB_APP.is_empty() {
+        let waits = (ana.github)(GitHubStep::Begin).unwrap();
+        assert!(matches!(waits, GitHubState::Waits { .. }), "{waits:?}");
+    }
 }
 
 #[test]
