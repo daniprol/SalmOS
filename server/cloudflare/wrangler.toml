@@ -1,0 +1,19 @@
+# How to put it online is in docs/reference/server.md.
+name = "salmos"
+main = "build/index.js"
+compatibility_date = "2026-12-01"
+
+[build]
+command = "worker-build --release"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "salmos"
+# `wrangler d1 create salmos` says which one it is.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Nobody needs more than this, and a program that goes in circles can't use up the free requests of a day.
+[[ratelimits]]
+name = "PACE"
+namespace_id = "1"
+simple = { limit = 120, period = 60 }

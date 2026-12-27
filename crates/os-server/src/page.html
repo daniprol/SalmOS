@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discover apps for SalmOS</title>
+<meta name="description" content="Apps, themes and workspaces that people made for SalmOS, the desktop where every window is live data.">
+<style>
+  :root {
+    --ink: #123a38; --dim: #4b6b68; --water: #1f5f5a; --soft: #eaf2ef; --line: #dfe9e6; --stone: #c5d6d2;
+    --salmon: #ff8066; --blush: #ffe3da; --on-blush: #4a160b; --paper: #fff;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: linear-gradient(170deg, #cfe7e2, #e9f3ef 34rem) no-repeat #e9f3ef;
+    font: 16px/1.5 "Instrument Sans", system-ui, "Segoe UI", sans-serif;
+  }
+  main, header, footer { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
+  a { color: #1c6a64; text-underline-offset: .2em; }
+  :focus-visible { outline: 3px solid var(--salmon); outline-offset: 2px; }
+  .river { position: absolute; inset: 0 0 auto; width: 100%; height: 26rem; z-index: -1; }
+  .river path { fill: none; stroke: #fff; stroke-width: 1.6; opacity: .7; }
+  header { padding: 3rem 0 2rem; }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 600; text-decoration: none; color: inherit; }
+  .brand svg { width: 2.2rem; }
+  h1 { margin: 2.2rem 0 .4rem; font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; }
+  header p { margin: 0; max-width: 38rem; color: var(--dim); font-size: 1.1rem; }
+  .bar { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+  .bar input { flex: 1 1 16rem; min-width: 0; }
+  input, select, button { font: inherit; color: inherit; height: 2.8rem; border-radius: .8rem; border: 1px solid var(--stone); background: var(--paper); padding: 0 1rem; }
+  button { cursor: pointer; }
+  .tabs { display: flex; gap: .25rem; padding: .25rem; border-radius: .95rem; background: #d9e8e4; overflow-x: auto; }
+  .tabs button { height: 2.3rem; border: 0; background: none; color: var(--dim); border-radius: .7rem; white-space: nowrap; }
+  .tabs [aria-pressed=true] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px #0f474026; }
+  .apps { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); padding: 0; margin: 0; list-style: none; }
+  .apps button { display: grid; grid-template-rows: auto 1fr auto; gap: .8rem; width: 100%; height: 100%; padding: 1.25rem; text-align: left; border: 1px solid #e3ecea; border-radius: 1.15rem; box-shadow: 0 1.2rem 2rem -1.4rem #0f474050; transition: transform .15s; }
+  .apps button:hover { transform: translateY(-3px); }
+  .head { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+  .pebble { flex: none; display: grid; place-items: center; width: 3rem; height: 2.9rem; border-radius: 48% 52% 46% 54% / 55% 48% 52% 45%; font-weight: 600; font-size: 1.25rem; }
+  .head strong { display: block; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .dim { color: var(--dim); font-size: .92rem; }
+  .note { padding: 3rem 1rem; text-align: center; color: var(--dim); }
+  dialog { width: min(36rem, 100% - 2rem); border: 0; border-radius: 1.4rem; padding: 1.75rem; color: var(--ink); box-shadow: 0 3rem 5rem -1rem #0f474070; }
+  dialog::backdrop { background: #0f323066; }
+  dialog table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  dialog td { padding: .6rem 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  dialog td + td { color: var(--dim); padding-left: 1rem; }
+  .get { display: flex; gap: .6rem; margin: 1rem 0 .4rem; }
+  .get code { flex: 1; min-width: 0; padding: .65rem .9rem; border-radius: .8rem; background: #0f3230; color: #e5f3ef; font: .95rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+  .primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .close { float: right; border: 0; width: 2.8rem; padding: 0; margin: -.6rem -.6rem 0 0; }
+  footer { padding: 3rem 0; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<svg class="river" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 60C200 10 380 130 620 70S1000 20 1200 90M0 95C220 40 400 160 640 100S1010 60 1200 125M0 200C260 140 420 260 700 190S1050 150 1200 220M0 230C250 180 440 290 710 222S1060 190 1200 252M0 330C280 280 500 380 760 320S1080 290 1200 345"/>
+</svg>
+
+<header>
+  <a class="brand" href="https://github.com/daniprol/salmos">
+    <svg viewBox="0 0 60 56" aria-hidden="true">
+      <path fill="#ff8066" d="M30 1c19 0 29 11 29 28S48 55 29 55 1 44 1 28 11 1 30 1z"/>
+      <g fill="#fff" transform="translate(9 5) scale(.9)">
+        <path d="M33 24l10.500-9.500c1.200 6 1.200 13 0 19zM17 13.500c3-5 8-6.500 13-5.500c-.5 3-1.500 5.500-3 7.500z"/>
+        <path d="M3 25c4.500-8 11.500-12.500 19-12.500c6.500 0 11.500 4.500 15 11.500c-3.500 7.500-8.500 12-15 12c-7.500 0-14.500-3.500-19-11z"/>
+      </g>
+      <circle cx="20.500" cy="24.500" r="2" fill="#123a38"/>
+    </svg>
+    SalmOS
+  </a>
+  <h1>Discover</h1>
+  <p>Apps, themes and workspaces that people made for SalmOS. Each one says what it may do, and SalmOS keeps it to that.</p>
+</header>
+
+<main>
+  <form class="bar" role="search">
+    <input id="words" type="search" placeholder="Find an app" aria-label="Find an app">
+    <div class="tabs" id="kinds">
+      <button type="button" data-search="" aria-pressed="true">Everything</button>
+      <button type="button" data-search="kind=app" aria-pressed="false">Apps</button>
+      <button type="button" data-search="kind=theme" aria-pressed="false">Themes</button>
+      <button type="button" data-search="kind=space" aria-pressed="false">Workspaces</button>
+    </div>
+    <select id="order" aria-label="Order">
+      <option value="false">Most used</option>
+      <option value="true">Newest</option>
+    </select>
+  </form>
+  <ul class="apps" id="apps"></ul>
+  <p class="note" id="note" role="status">Looking…</p>
+</main>
+
+<footer>
+  To add your own, put a <code>salmos.json</code> in its repository and choose Publish in the App drawer.
+  <a href="https://daniprol.github.io/SalmOS/reference/server/">How it works</a>
+</footer>
+
+<dialog id="app" aria-labelledby="name"></dialog>
+
+<script>
+  const find = (id) => document.getElementById(id);
+  // The words of an app are somebody else's. They only ever become text, never HTML.
+  const make = (tag, about = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), about);
+    node.append(...children);
+    return node;
+  };
+  const colors = ["#bfe0d6", "#a9cfe0", "#f7bfb0", "#d3e3a8", "#dccbe9", "#d5dedb"];
+  const used = (app) => (app.used === 1 ? "1 person uses it" : app.used ? `${app.used} use it` : "new");
+  const owner = (app) => `by ${app.repo.split("/")[0]}`;
+  const limits = {
+    fs_read: ["Read files", "in your SalmOS folder"], fs_write: ["Write files", "asks you first"],
+    fs_delete: ["Delete files", "asks you first"], shell: ["Run commands", "asks you each time"],
+    ask_agent: ["Ask the agent", "says that it is the app"], desktop: ["Open and move windows", ""],
+    web: ["Use the web", "asks you first"],
+  };
+
+  function head(app, tag) {
+    const name = app.package.name;
+    const pebble = make("span", { className: "pebble", ariaHidden: "true" }, [...name][0].toUpperCase());
+    pebble.style.background = colors[[...app.repo].reduce((sum, it) => (sum * 31 + it.codePointAt(0)) % 997, 7) % colors.length];
+    return make("span", { className: "head" }, pebble,
+      make("span", {}, make(tag, { id: tag === "strong" ? "" : "name" }, name), make("span", { className: "dim" }, owner(app))));
+  }
+
+  function rows(may = []) {
+    const folders = may.filter((it) => it.startsWith("folder:")).map((it) => `only in ${it.slice(7)}/`).join(", ");
+    const lines = may.filter((it) => !it.startsWith("folder:")).map((it) => {
+      if (it.startsWith("site:")) return ["Talk to a website", it.slice(5)];
+      const [what, where] = limits[it] ?? [`Use ${it}`, "asks you first"];
+      return [what, it.startsWith("fs_") && folders ? folders : where];
+    });
+    return lines.length ? lines : [["Nothing outside of its window", ""]];
+  }
+
+  function show(app) {
+    const { name, version, about, may } = app.package;
+    const copy = make("button", { className: "primary", type: "button" }, "Copy");
+    copy.onclick = async () => { await navigator.clipboard.writeText(app.repo); copy.textContent = "Copied"; };
+    const close = make("button", { className: "close", type: "button", ariaLabel: "Close" }, "✕");
+    close.onclick = () => find("app").close();
+    const table = make("table", {}, ...rows(may).map((row) => make("tr", {}, ...row.map((it) => make("td", {}, it)))));
+    const code = make("a", { href: `https://github.com/${app.repo}/tree/${app.commit}` }, "Read its code");
+    find("app").replaceChildren(close, head(app, "strong"), make("p", {}, about), make("strong", {}, "What it may do"), table,
+      make("div", { className: "get" }, make("code", {}, app.repo), copy),
+      make("p", { className: "dim" }, "To get it, paste this into the App drawer of SalmOS. "),
+      make("p", { className: "dim" }, `Version ${version} · ${used(app)} · `, code));
+    find("app").ariaLabel = name;
+    find("app").showModal();
+  }
+
+  let latest = 0;
+  async function look() {
+    const mine = ++latest;
+    const kind = document.querySelector("#kinds [aria-pressed=true]").dataset.search;
+    const search = new URLSearchParams(kind);
+    search.set("words", find("words").value);
+    search.set("newest", find("order").value);
+    let apps;
+    try {
+      const answer = await fetch(`/api/apps?${search}`);
+      if (!answer.ok) throw answer.status;
+      apps = await answer.json();
+    } catch {
+      apps = null;
+    }
+    if (mine !== latest) return;
+    find("apps").replaceChildren(...(apps ?? []).map((app) => {
+      const card = make("button", { type: "button" }, head(app, "strong"), make("span", {}, app.package.about),
+        make("span", { className: "dim" }, [...(app.package.tags ?? []).slice(0, 2), used(app)].join(" · ")));
+      card.onclick = () => show(app);
+      return make("li", {}, card);
+    }));
+    const nothing = find("words").value.trim() ? "Nothing has these words." : "Nothing is here yet. Yours could be the first.";
+    find("note").textContent = !apps ? "This can't be reached now. Try it again later." : apps.length ? "" : nothing;
+    find("note").hidden = !!apps?.length;
+  }
+
+  let typing;
+  find("words").oninput = () => { clearTimeout(typing); typing = setTimeout(look, 250); };
+  find("order").onchange = look;
+  document.querySelector("form").onsubmit = (event) => { event.preventDefault(); look(); };
+  find("kinds").onclick = ({ target }) => {
+    if (!target.dataset || target.dataset.search === undefined) return;
+    for (const it of find("kinds").children) it.ariaPressed = String(it === target);
+    look();
+  };
+  look();
+</script>
+</html>
