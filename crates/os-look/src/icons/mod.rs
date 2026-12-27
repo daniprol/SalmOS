@@ -12,10 +12,12 @@ use crate::skin::*;
 use crate::theme::{Icons, Theme};
 use shapes::{Ink, Layer, hue, layers};
 
+pub use logo::logo_mark;
 pub use pebble::{pebble_is_too_large, small_salmon};
 pub use shapes::glyph;
 
 mod inked;
+mod logo;
 mod pebble;
 mod shaded;
 mod shapes;
@@ -40,8 +42,8 @@ pub const APPS: [&str; 15] = [
 ];
 
 /// The other pictures.
-const THINGS: [&str; 8] =
-    ["salmon", "folder", "home", "document", "picture", "trash", "info", "warning"];
+const THINGS: [&str; 9] =
+    ["salmos", "salmon", "folder", "home", "document", "picture", "trash", "info", "warning"];
 
 /// True for the names that have a picture with colors, and not only lines.
 pub fn is_picture(name: &str) -> bool {
@@ -101,7 +103,7 @@ pub fn path(d: &'static str) -> BezPath {
     })
 }
 
-/// The salmon in one colour. `back` shows through its eye.
+/// The salmon of the agent in one colour. `back` shows through its eye.
 pub fn mark(c: &mut Canvas, x: f32, y: f32, size: f32, color: Rgba, back: Rgba) {
     let k = size / 48.;
     for (d, _, _) in &layers("salmon")[..3] {
@@ -166,6 +168,9 @@ fn plaque(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32) {
 pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32) {
     if !is_picture(name) {
         return plaque(c, t, name, x, y, size);
+    }
+    if name == "salmos" {
+        return logo::logo(c, t, x, y, size);
     }
     let (main, deep, spot) = hues(name);
     let icon = Icon { name, x, y, size, k: size / 48., main, deep, spot };

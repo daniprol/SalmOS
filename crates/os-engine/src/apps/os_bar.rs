@@ -172,7 +172,7 @@ impl OsBar {
         items.push(item(tr("Settings"), IconName::Gear, tab(SETTINGS_ID, 0)));
         items.push(item(tr("History"), IconName::Clock, tab(HISTORY_ID, 0)));
         items.push(item(tr("Keyboard shortcuts"), IconName::Keyboard, tab(SETTINGS_ID, SHORTCUTS)));
-        items.push(item(tr("About SalmOS"), IconName::Agent, tab(SETTINGS_ID, ABOUT)));
+        items.push(item(tr("About SalmOS"), IconName::Salmos, tab(SETTINGS_ID, ABOUT)));
         items
     }
 

@@ -13,7 +13,7 @@ const FIRST: [&str; 7] =
     ["ask", "switch", "open:drawer", "undo", "close", "full_screen", "shortcuts"];
 
 pub fn view(system: &SystemInfo) -> Vec<UiNode> {
-    let logo = UiNode::Icon { id: "logo".into(), name: IconName::Agent, label: String::new() };
+    let logo = UiNode::Icon { id: "logo".into(), name: IconName::Salmos, label: String::new() };
     let version = tr_with("Version {number}", &[("number", &env!("CARGO_PKG_VERSION"))]);
     let ask = tr_with(
         "{keys} and tell the agent what to change, in any window.",
