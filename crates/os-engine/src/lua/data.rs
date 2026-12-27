@@ -10,7 +10,7 @@
 //!
 //! Lua counts from 1 and the rest of the OS counts from 0. This file is the only place that
 //! converts: `selected_index`, `selected` and `drops` in widgets, `first` in a `Feed`, `show` in a `Document`,
-//! `at` in its steps, and `index`, `selected` and `selection` in the payload of messages, or `first` with a
+//! `at` in its steps, `from` and `at` for its words, and `index`, `selected` and `selection` in the payload of messages, or `first` with a
 //! `count`.
 
 use mlua::serde::SerializeOptions;
@@ -80,6 +80,11 @@ pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
     for command in commands.as_array_mut().into_iter().flatten() {
         for step in command.get_mut("steps").and_then(Value::as_array_mut).into_iter().flatten() {
             step.as_object_mut().into_iter().for_each(|step| shift(step, "at", -1));
+        }
+        if let Some(fields) = command.as_object_mut() {
+            shift_spots(fields, "from", -1);
+            let replace = fields.get_mut("replace").and_then(Value::as_object_mut);
+            replace.into_iter().for_each(|replace| shift_spots(replace, "at", -1));
         }
         let Some(payload) = command.get_mut("payload") else { continue };
         match payload {

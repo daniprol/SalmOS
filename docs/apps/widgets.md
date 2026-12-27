@@ -190,6 +190,7 @@ end
   file. A cell that changes is written into its line, and all others stay as they were. There are no formulas.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
   changes. Without `to` it only places the caret. Lines and letters count from 1.
+- `find = "milk"` marks these words wherever they are. A table doesn't mark them.
 - The same widget can show one file after the other. For each it remembers where the person was.
 - It sends nothing by itself. The message `document` says what is new about the file.
 
@@ -276,7 +277,7 @@ The picture is as wide as its space, and half as high. The arrow keys move from 
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line. `icons`: one name for each item, also for the lines | `msg.index`. Lines count too |
-| `List(id, items)` | `selected_index`. `selected` and `drops`: see [below](#several-rows). `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"` | `msg.index`. A double click adds `msg.open == true` |
+| `List(id, items)` | `selected_index`. `selected` and `drops`: see [below](#several-rows). `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"`. `depths`: see [below](#a-tree) | `msg.index`. A double click adds `msg.open == true` |
 | `ChatLog(id, lines)` | See [below](#a-conversation) | A click on a name sends `msg.who` |
 | `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
 
@@ -322,6 +323,17 @@ end
 - `drops` lists the rows that take something, such as folders. When a person drags the selected rows of a list in the
   same window onto one, `msg.dropped` is the id of that list, and `msg.index` the row that took them.
 
+## A tree
+
+`depths` has a number for each item of a `List`, from 0, and moves the item that far to the right. So a list can show folders with
+what is in them. The app leaves out what is in a closed folder.
+
+```lua
+List { id = "tree", items = { "src", "main.rs", "README.md" }, depths = { 0, 1, 0 } }
+```
+
+In such a list one click opens, and sends `msg.open == true`. The arrow keys only choose an item.
+
 ## Right click
 
 `menus` of the window says what a right click offers:
@@ -345,6 +357,7 @@ Window { title = "Mail",
   the row under the mouse first.
 - `keys` does the same without the menu, while the list has the keyboard. Several are possible, with spaces between them.
   Mac laptops have no ++delete++ key, so add `backspace`. The label `"-"` is a line.
+- While somebody writes in a text, only keys with ++ctrl++ or ++alt++, ++f1++ to ++f12++ and ++escape++ reach the items.
 - Texts have **Cut**, **Copy** and **Paste** without your help, and SalmOS adds **Ask the agent about this**.
 - Not everybody tries a right click. Give what is important a button too.
 

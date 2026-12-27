@@ -66,6 +66,7 @@ impl Model {
         });
         let is_talk = !matches!(self.page, Page::Setup(_));
         let list = UiNode::List {
+            depths: Vec::new(),
             selected: None,
             drops: Vec::new(),
             id: "pick".into(),
@@ -194,6 +195,7 @@ impl Model {
         });
         let picked = self.picked.as_deref();
         let list = UiNode::List {
+            depths: Vec::new(),
             selected: None,
             drops: Vec::new(),
             id: "people".into(),

@@ -71,6 +71,7 @@ pub fn slider(id: &str, value: f64, (min, max): (f64, f64), step: f64) -> UiNode
 /// Its message has the position of the chosen item in `index`.
 pub fn list(id: &str, items: Vec<String>, selected_index: Option<usize>) -> UiNode {
     UiNode::List {
+        depths: Vec::new(),
         id: id.into(),
         items,
         icons: Vec::new(),

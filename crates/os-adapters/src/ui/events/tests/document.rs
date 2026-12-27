@@ -263,3 +263,70 @@ fn each_document_in_a_widget_keeps_its_place() {
     show(&mut ana, "a.rs", None);
     assert_eq!(ana.page(), "one\n|two");
 }
+
+/// An editor with a tree at the left, a document, and a menu with keys.
+fn editor() -> Person {
+    let seen = Seen { lines: lines_of("one\ntwo"), total: 2, version: 1, ..Seen::default() };
+    let children = json!([
+        { "type": "input", "id": "words", "value": "", "select_all": true },
+        { "type": "list", "id": "tree", "items": ["src", "a.rs"], "depths": [0, 1] },
+        { "type": "document", "id": "doc", "path": "a.rs", "seen": seen },
+    ]);
+    let mut editor = window("code", [40, 40, 400, 400], children);
+    if let UiNode::Window { menus, .. } = &mut editor {
+        let items = json!([
+            { "id": "find", "label": "Find", "keys": "ctrl+f" },
+            { "id": "next", "label": "Next", "keys": "f3" },
+            { "id": "note", "label": "Note", "keys": "n" },
+        ]);
+        *menus = serde_json::from_value(json!([{ "of": "", "items": items }])).unwrap();
+    }
+    person(vec![editor])
+}
+
+#[test]
+fn keys_that_write_nothing_reach_the_menu_from_a_text() {
+    let mut ana = editor();
+    ana.types_text("");
+    assert_sent(&ana.presses_ctrl(Key::Char('f')), &["code find {}"]);
+    assert_sent(&ana.presses(Key::F(3)), &["code next {}"]);
+    assert_eq!(types_of(&ana.types_text("n")), ["os.edit"], "a letter is a letter");
+    // The same in an input.
+    ana.clicks("code", "words");
+    assert_sent(&ana.presses_ctrl(Key::Char('f')), &["code find {}"]);
+    assert_sent(&ana.types("n"), &[r#"code words {"value":"n"}"#]);
+}
+
+#[test]
+fn one_click_opens_an_item_of_a_tree_and_the_arrows_only_choose() {
+    let mut ana = editor();
+    let item = ana.see(|_, _, layout| {
+        let Parts::Rows(part) = &layout.find("code", "tree").unwrap().parts else { panic!() };
+        part.rows[1].1
+    });
+    let (x, y) = (item.x + item.w / 2, item.y + item.h / 2);
+    assert_sent(&ana.presses_mouse(x, y), &[r#"code tree {"index":1,"open":true}"#]);
+    ana.releases_mouse(x, y);
+    assert_sent(&ana.presses(Key::Down), &[r#"code tree {"index":0}"#]);
+}
+
+#[test]
+fn going_to_a_line_brings_the_keyboard_there_unless_somebody_writes_elsewhere() {
+    let mut ana = editor();
+    let show = |ana: &mut Person, line: usize| {
+        if let UiNode::Window { children, .. } = &mut ana.desktop.windows[0]
+            && let Some(UiNode::Document { show, .. }) = children.last_mut()
+        {
+            *show = Some(Selection::caret(Spot { line, letter: 0 }));
+        }
+    };
+    ana.clicks("code", "words");
+    show(&mut ana, 1);
+    assert_eq!(types_of(&ana.types("n")), ["words", "os.look"]);
+    // The input is closed.
+    if let UiNode::Window { children, .. } = &mut ana.desktop.windows[0] {
+        children.remove(0);
+    }
+    assert_eq!(types_of(&ana.presses(Key::Enter)), ["os.edit"]);
+    assert_eq!(ana.page(), "one\n\n|two");
+}

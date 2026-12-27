@@ -122,6 +122,7 @@ fn is_for_apps(command: &Command) -> bool {
             | Command::WriteFile { .. }
             | Command::OpenDocument { .. }
             | Command::EditDocument { seen: None, .. }
+            | Command::FindInDocument { .. }
             | Command::ListDir { .. }
             | Command::FindFiles { .. }
             | Command::DeletePath { .. }

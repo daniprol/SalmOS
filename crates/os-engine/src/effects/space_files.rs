@@ -41,6 +41,7 @@ impl Runtime {
             | Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
             | Command::EditDocument { path, .. }
+            | Command::FindInDocument { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
             | Command::DeletePath { path }

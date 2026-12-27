@@ -210,6 +210,7 @@ fn view_picker(picker: &FilePicker) -> Vec<UiNode> {
     if !picker.paths.is_empty() {
         let name = |path: &String| path.rsplit('/').next().unwrap_or(path).to_string();
         parts.push(UiNode::List {
+            depths: Vec::new(),
             id: "file".into(),
             items: picker.paths.iter().map(name).collect(),
             icons: picker.paths.iter().map(|path| file_icon(&name(path), false)).collect(),

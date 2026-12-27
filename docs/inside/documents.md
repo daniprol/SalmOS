@@ -14,8 +14,8 @@ lines that are there now. Everything else follows from that:
 | An agent in a file that you have open | It sends steps too, and a step works only while its old lines are still there |
 | A long file | The screen gets the lines around the view, never all of them |
 
-An app names a file and shows the widget. It never gets the text, and has no code for typing, saving or undo. This is why a text
-editor is an app of a few lines.
+An app names a file and shows the widget. It never gets the text, and has no code for typing, saving or undo. This is why the
+editor, `apps/code.lua`, is one file of Lua with folders, tabs and searching, and nothing about text.
 
 A table is the same document with another look. A row is a line of a CSV file, and a cell that changes becomes a step for that line. So a
 spreadsheet has undo, saving and work with others without any code of its own, and an editor can show the same file beside it.
@@ -35,6 +35,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
+| `os-core/src/document/words.rs`, `os-engine/src/documents/finding.rs` | Finding words and replacing them. The steps are made before the gate, so a question shows the lines |
 | `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
 | `os-engine/src/documents/markdown.rs` | What the signs of Markdown mean on a page |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |

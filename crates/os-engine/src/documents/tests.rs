@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use os_core::{Actor, Capability, Command, Line, Seen, Step, UiNode};
+use os_core::{Actor, Capability, Command, Line, Replace, Seen, Selection, Step, UiNode};
 use serde_json::{Value, json};
 
 use crate::runtime::test_app::{SharedStore, TestDesk};
@@ -145,7 +145,12 @@ fn an_app_changes_only_what_it_has_open() {
     let mut desk = TestDesk::with_document("a.txt", "a\nb");
     desk.open("two");
     let steps = vec![step(1, &["b"], &["B"])];
-    let edit = || Command::EditDocument { path: "a.txt".into(), steps: steps.clone(), seen: None };
+    let edit = || Command::EditDocument {
+        path: "a.txt".into(),
+        steps: steps.clone(),
+        replace: None,
+        seen: None,
+    };
     desk.run("two", edit());
     assert_eq!(desk.result("two").0, "effect_failed");
     assert_eq!(desk.read("a.txt").unwrap(), "a\nb");
@@ -161,7 +166,10 @@ fn code_of_an_agent_asks_before_it_changes_a_document() {
     let patch = json!({ "type": "text", "content": "patched" }).to_string();
     desk.os.patch_app(Actor::Agent("agent".into()), "one", &patch).unwrap();
     let steps = vec![step(0, &["a"], &["b"])];
-    desk.run("one", Command::EditDocument { path: "a.txt".into(), steps, seen: None });
+    desk.run(
+        "one",
+        Command::EditDocument { path: "a.txt".into(), steps, replace: None, seen: None },
+    );
     let (id, _, action) = desk.question().unwrap();
     assert!(action.contains("change a.txt"), "{action}");
     assert_eq!(desk.read("a.txt").unwrap(), "a");
@@ -303,4 +311,62 @@ fn capabilities_count_for_documents() {
     assert_eq!(desk.seen("weak").lines.len(), 0);
     assert!(!desk.seen("weak").problem.is_empty());
     assert!(!desk.os.app("weak").unwrap().capabilities().contains(&Capability::FsRead));
+}
+
+#[test]
+fn words_are_marked_only_where_somebody_looks_for_them() {
+    let mut desk = TestDesk::with_document("a.txt", "milk and Milk\nbread");
+    assert!(desk.seen("one").colors.is_empty(), "a text has no colors");
+    let mut seen = desk.seen("one");
+    super::finding::mark_found(&mut seen, "milk");
+    let places: Vec<_> = seen.colors.iter().map(Vec::len).collect();
+    assert_eq!(places, [2, 0]);
+}
+
+#[test]
+fn an_app_finds_and_replaces_only_in_what_it_has_open() {
+    let mut desk = TestDesk::with_document("a.txt", "a b\na");
+    desk.open("two");
+    let find = || Command::FindInDocument {
+        path: "a.txt".into(),
+        words: "a".into(),
+        from: Selection::default(),
+        back: true,
+    };
+    let replace = || {
+        let replace = Replace { words: "a".into(), with: "c".into(), at: None };
+        let path = "a.txt".into();
+        Command::EditDocument { path, steps: Vec::new(), replace: Some(replace), seen: None }
+    };
+    for command in [find(), replace()] {
+        desk.run("two", command);
+        assert_eq!(desk.result("two").0, "effect_failed");
+    }
+    desk.run("one", find());
+    let (name, found) = desk.result("one");
+    assert_eq!(
+        (name.as_str(), &found["total"], &found["index"]),
+        ("document_found", &json!(2), &json!(1))
+    );
+    desk.run("one", replace());
+    assert_eq!(desk.read("a.txt").unwrap(), "c b\nc");
+    desk.run("one", replace());
+    assert_eq!(desk.result("one").0, "effect_failed", "there is nothing left to replace");
+}
+
+#[test]
+fn a_question_about_replaced_words_shows_the_lines() {
+    let mut desk = TestDesk::with_document("a.txt", "a\nb\na");
+    let patch = json!({ "type": "text", "content": "patched" }).to_string();
+    desk.os.patch_app(Actor::Agent("agent".into()), "one", &patch).unwrap();
+    let replace = Replace { words: "a".into(), with: "c".into(), at: None };
+    let path = "a.txt".into();
+    let steps = Vec::new();
+    desk.run("one", Command::EditDocument { path, steps, replace: Some(replace), seen: None });
+    let questions = serde_json::to_string(&desk.os.desktop().questions).unwrap();
+    assert!(questions.contains("change a.txt"), "{questions}");
+    assert_eq!(desk.read("a.txt").unwrap(), "a\nb\na");
+    let (id, ..) = desk.question().unwrap();
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    assert_eq!(desk.read("a.txt").unwrap(), "c\nb\nc");
 }

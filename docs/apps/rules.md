@@ -23,6 +23,7 @@ app = {
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
 | `fields` | What belongs into those messages, for agents: `{ add = { value = "the text of the task" } }` |
 | `views` | The names of [other views](#other-views-of-the-same-data) of the same data, such as `{ "Table", "Board" }` |
+| `undo` | `false` for an app whose model says only what the person looks at, such as which file. Then undo is about its files and its code, and leaves the model alone |
 | `remember` | The fields of the model that a [new window starts with](#what-an-app-remembers) |
 
 SalmOS holds the app to `folders`: it can't read, list or write anything else, also not through a link. An app with

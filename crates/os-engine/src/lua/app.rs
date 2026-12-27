@@ -79,6 +79,8 @@ pub struct Manifest {
     fields: BTreeMap<String, Names>,
     /// Fields of the model that a new window starts with as the last one left them.
     pub remember: Vec<String>,
+    /// `false` for an app that shows files, see [`App::undoes_model`].
+    undo: Option<bool>,
     /// The views that `view(m, name)` knows, for a second window on the same data.
     views: Vec<String>,
 }
@@ -319,7 +321,11 @@ impl App for LuaApp {
             self.script = script;
             self.patches = state.patches.clone();
         }
-        self.model = state.model.clone();
+        // The history has only the code of some apps.
+        let has_model = state.model.as_object().is_none_or(|fields| !fields.is_empty());
+        if has_model || self.undoes_model() {
+            self.model = state.model.clone();
+        }
         add_missing(&mut self.model, &self.first, Value::clone);
         Ok(())
     }
@@ -343,6 +349,10 @@ impl App for LuaApp {
     /// The list `app.remember`.
     fn remembers(&self) -> Vec<String> {
         manifest(&self.script).map(|manifest| manifest.remember).unwrap_or_default()
+    }
+
+    fn undoes_model(&self) -> bool {
+        manifest(&self.script).map_or(true, |manifest| manifest.undo != Some(false))
     }
 
     /// The list `app.views`.

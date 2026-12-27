@@ -321,6 +321,9 @@ pub enum UiNode {
         /// item, or none at all.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         notes: Vec<String>,
+        /// How far each item is below another one, such as a file in a folder. One per item, or none at all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        depths: Vec<u8>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
         /// See `Table`.
@@ -388,6 +391,9 @@ pub enum UiNode {
         /// Goes there and selects this, whenever it changes.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         show: Option<Selection>,
+        /// Words that are marked wherever they are.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        find: String,
         /// Only the OS sets it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<Box<Seen>>,

@@ -99,7 +99,7 @@ impl Runtime {
         let request = Request {
             actor: message.actor.clone(),
             code_was_patched: self.runs_agent_code(&window_id),
-            command: Command::EditDocument { path, steps, seen: Some(version) },
+            command: Command::EditDocument { path, steps, replace: None, seen: Some(version) },
             window_id,
             step: Some(step),
             ticket: None,
@@ -138,11 +138,7 @@ impl Runtime {
 
     /// The document behind a path that a window has open.
     fn document_of(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
-        let path = plain(&self.whole_path(window_id, path));
-        let document = self.documents.loaded.get(&path);
-        document
-            .filter(|_| self.documents.may_use(window_id, &path))
-            .ok_or_else(|| OsError::Invalid(tr("This document is not open").into()))
+        self.documents.opened_by(window_id, &plain(&self.whole_path(window_id, path)))
     }
 
     /// The document that a widget shows, as its app calls it.
@@ -164,7 +160,7 @@ impl Runtime {
                 let payload = self.about_document(&request.window_id, &path);
                 Ok(Outcome { msg_type: DOCUMENT, payload, ..Outcome::default() })
             }
-            Command::EditDocument { path, steps, seen } => {
+            Command::EditDocument { path, steps, seen, .. } => {
                 let path = &plain(path);
                 let is_open = self.documents.may_use(&request.window_id, path);
                 if request.ticket.is_none() && !is_open {
@@ -184,6 +180,9 @@ impl Runtime {
                     change: Some(change),
                     ..Outcome::default()
                 })
+            }
+            Command::FindInDocument { path, words, from, back } => {
+                self.find_in_document(&request.window_id, &plain(path), words, *from, *back)
             }
             _ => Err(OsError::Invalid("this command is not about a document".into())),
         }

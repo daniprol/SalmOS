@@ -231,6 +231,7 @@ mod tests {
             };
             let items = (0..40).map(|n| format!("Note number {n}")).collect();
             let list = UiNode::List {
+                depths: Vec::new(),
                 selected: None,
                 drops: Vec::new(),
                 notes: Vec::new(),

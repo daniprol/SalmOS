@@ -301,6 +301,7 @@ impl People {
         let selected_index = places.iter().position(|(place, _)| *place == model.at);
         let id = format!("page:{}", selected_index.unwrap_or_default());
         let mut list = UiNode::List {
+            depths: Vec::new(),
             selected: None,
             drops: Vec::new(),
             id: "who".into(),

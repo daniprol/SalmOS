@@ -106,6 +106,7 @@ impl Finding {
     /// Below the line that the person writes in.
     pub fn view(&self, line: &str) -> Option<UiNode> {
         (self.line == line && !self.people.is_empty()).then(|| UiNode::List {
+            depths: Vec::new(),
             id: "people".into(),
             items: self.people.iter().map(|it| name_of(it).to_string()).collect(),
             icons: vec![IconName::Users; self.people.len()],

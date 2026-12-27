@@ -105,28 +105,37 @@ impl Controller {
 
     /// Others change a document too, and the caret and the lines on the screen stay where they are in the
     /// text. Another document in the same widget starts where the person left it.
-    pub(in crate::ui::events) fn follow_documents(&mut self, desktop: &Desktop) {
+    ///
+    /// `had_keyboard` is maybe gone now, such as the line for the words to find.
+    pub(in crate::ui::events) fn follow_documents(
+        &mut self,
+        desktop: &Desktop,
+        had_keyboard: Option<&WidgetKey>,
+    ) {
         self.known_documents.retain(|id, _| find::node(desktop, id).is_some());
         let mut found = Vec::new();
         for window in &desktop.windows {
             add_documents(window, window.id().unwrap_or_default(), &mut found);
         }
         let mut is_news = false;
+        let left_window = had_keyboard.filter(|_| self.view.focus.is_none());
         for (id, path, show, seen) in found {
-            is_news |= self.follow_document(id, path, show, seen, desktop);
+            let is_left = left_window.is_some_and(|key| key.window == id.window);
+            is_news |= self.follow_document(id, path, show, seen, is_left, desktop);
         }
         if is_news {
             self.goes_to_change = false;
         }
     }
 
-    /// Returns whether its text is another one now.
+    /// `is_left`: what had the keyboard in its window is gone. Returns whether its text is another one now.
     fn follow_document(
         &mut self,
         id: WidgetKey,
         path: &str,
         show: Option<Selection>,
         seen: &Seen,
+        is_left: bool,
         desktop: &Desktop,
     ) -> bool {
         let is_new = !self.known_documents.contains_key(&id);
@@ -163,15 +172,21 @@ impl Controller {
             }
             known.seen = without_colors(seen);
         }
-        if show != known.show {
-            known.show = show;
-            if let Some(show) = show {
-                (view.selection, view.shows_caret) = (show, true);
-            }
+        let goes_there = show != known.show && show.is_some();
+        known.show = show;
+        if let Some(show) = show.filter(|_| goes_there) {
+            (view.selection, view.shows_caret) = (show, true);
         }
-        // Whoever opens a file wants to work in it, unless they are busy with something else.
-        let is_free = self.question.is_none() && self.view.focus.is_none();
-        if is_new && is_free && desktop.focused.as_deref() == Some(&id.window) {
+        // Whoever opens a file or goes to a line wants to work there, unless they are busy with something else.
+        let is_free = match &self.view.focus {
+            None => is_new || goes_there || is_left,
+            Some(focus) => {
+                let writes_there =
+                    || matches!(find::node(desktop, focus), Some(UiNode::Input { .. }));
+                focus.window == id.window && goes_there && !writes_there()
+            }
+        };
+        if is_free && self.question.is_none() && desktop.focused.as_deref() == Some(&id.window) {
             self.view.focus = Some(id);
         }
         is_news

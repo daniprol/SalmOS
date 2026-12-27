@@ -1,0 +1,59 @@
+//! Finding words in an open document, and putting others in their place.
+
+use os_core::document::Words;
+use os_core::{Command, Mark, MarkLook, OsError, Seen, Selection, tr_with};
+use serde_json::json;
+
+use super::plain;
+use crate::effects::{Outcome, Request};
+use crate::runtime::Runtime;
+
+impl Runtime {
+    pub(super) fn find_in_document(
+        &self,
+        window_id: &str,
+        path: &str,
+        words: &str,
+        from: Selection,
+        back: bool,
+    ) -> Result<Outcome, OsError> {
+        let document = self.documents.opened_by(window_id, path)?;
+        let places = Words::new(words).places(document.lines(), from, back);
+        let mut payload = json!({ "path": path, "words": words, "total": places.total });
+        if let Some((index, selection)) = places.next {
+            payload["index"] = json!(index);
+            payload["selection"] = json!(selection);
+        }
+        Ok(Outcome { msg_type: "document_found", payload, ..Outcome::default() })
+    }
+
+    /// Makes the steps of a command that replaces words. It happens before the gate, so that a question shows the
+    /// lines, and nothing else is changed than what somebody agreed to.
+    pub(crate) fn with_steps(&self, request: &mut Request) -> Result<(), OsError> {
+        let Command::EditDocument { path, steps, replace, .. } = &mut request.command else {
+            return Ok(());
+        };
+        let Some(replace) = replace.take() else { return Ok(()) };
+        let document = self.documents.opened_by(&request.window_id, &plain(path))?;
+        *steps = replace.steps(document.lines());
+        if steps.is_empty() {
+            let words: [(&str, &dyn std::fmt::Display); 2] =
+                [("words", &replace.words), ("path", path)];
+            return Err(OsError::File(tr_with("“{words}” is not in {path}", &words)));
+        }
+        Ok(())
+    }
+}
+
+/// Marks the words in the lines that a widget gets.
+pub(super) fn mark_found(seen: &mut Seen, words: &str) {
+    if words.is_empty() {
+        return;
+    }
+    let words = Words::new(words);
+    seen.colors.resize(seen.lines.len(), Vec::new());
+    for (line, marks) in seen.lines.iter().zip(&mut seen.colors) {
+        let places = words.in_line(&line.text).into_iter();
+        marks.extend(places.map(|it| Mark { from: it.start, to: it.end, look: MarkLook::Found }));
+    }
+}

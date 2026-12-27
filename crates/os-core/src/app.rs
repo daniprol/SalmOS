@@ -83,6 +83,12 @@ pub trait App {
         Vec::new()
     }
 
+    /// Whether undo is about its model too. Not in an app like an editor, whose model only says which file
+    /// shows: undo is about what is in the files then, and never closes one.
+    fn undoes_model(&self) -> bool {
+        true
+    }
+
     /// The names of its views, such as `Board`, for a second window on the same data. `None` when there can't
     /// be a second one, because not everything that the app shows is in its model.
     fn views(&self) -> Option<Vec<String>> {

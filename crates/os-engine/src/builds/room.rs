@@ -4,15 +4,11 @@
 use std::path::Path;
 
 use os_core::{Actor, App, Command, Mode, OsError, tr, tr_with};
-use serde_json::json;
 
 use super::code::{Files, samples};
 use crate::effects::{Outcome, Workspace, files};
 use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::search;
-
-/// The most that one search finds, as on the desktop.
-const MAX_FOUND_FILES: usize = 200;
 
 /// The window of an app that is not installed. Its files are in the room, and nothing that happens in
 /// it is in the history or comes back after a restart.
@@ -76,13 +72,12 @@ impl Room {
             return Err(OsError::Denied(reason));
         }
         let what = match command {
-            Command::FindFiles { path, words } => {
+            Command::FindFiles { path, words, every_line } => {
                 self.workspace.folder(path)?;
                 let root = self.workspace.root();
-                let found = search::files::find(root, path, words, MAX_FOUND_FILES);
                 return Ok(Outcome {
                     msg_type: "files_found",
-                    payload: json!({ "path": path, "words": words, "found": found }),
+                    payload: search::files::answer(root, path, words, *every_line),
                     ..Outcome::default()
                 });
             }

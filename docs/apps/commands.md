@@ -18,7 +18,7 @@ that workspace instead, and can't run commands there.
 | :-- | :-- | :-- | :-- |
 | `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content` |
 | `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size, changed }`, where `changed` is a time such as `2026-12-25 19:30` |
-| `cmd.find_files(words, path)` | `fs_read` | `files_found` | `path`, `words`, and `found`: a list of `{ path, is_dir, line, text }` |
+| `cmd.find_files(words, path)` | `fs_read` | `files_found` | `path`, `words`, and `found`: a list of `{ path, is_dir, line, letter, text }` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |
 | `cmd.rename(path, new_path)` | `fs_write` | `path_renamed` | `path`, `new_path` |
 | `cmd.make_folder(path)` | `fs_write` | `folder_made` | `path` |
@@ -30,6 +30,8 @@ that workspace instead, and can't run commands there.
 - `find_files` looks below the folder `path`, which can be left out. It finds files with the words in their
   name, and in a line of their text. `line` is the number of that line and `text` what it says; both are
   missing when only the name fits. It skips hidden files and what a `.gitignore` names, and stops at 200.
+  With `every_line = true` it leaves out the names and finds all lines with exactly these words, up to 1000. `letter` is where
+  they begin.
 - `rename` never replaces another file. It fails when `new_path` exists.
 - `copy` copies folders too, and never replaces anything either: when `new_path` is taken, the copy gets another name, such
   as `plan (2).txt`. `make_folder` does the same.
@@ -129,12 +131,17 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | :-- | :-- | :-- | :-- |
 | `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `selection` |
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
+| `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
   `problem` is only there when the file can't be shown.
 - A step has the lines as they are and as they should be:
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
+- `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With
+  `at = msg.selection` it does so only in this place.
 - The steps of one command happen together or not at all, and one undo takes them back.
+- `find_in_document` starts at the end of the selection `from`, or at its start and goes up when `back` is true. After the last place
+  comes the first again. Give `msg.selection` to the field `show` of the widget to go there.
 - A document can have 10 MB.
 
 ## Notifications

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::chat::ChatAction;
-use crate::document::Step;
+use crate::document::{Replace, Selection, Step};
 use crate::mail::MailAction;
 use crate::online::MarketAction;
 use crate::page::PageAction;
@@ -160,11 +160,15 @@ pub enum Command {
     /// Looks in a folder and everything in it for files with these words, in the name or in one line
     /// of the text. What is hidden or named in a `.gitignore` is left out.
     ///
-    /// `=> files_found { path, words, found: [{ path, is_dir, line?, text }] }`
+    /// With `every_line` it leaves out the names, and finds all lines with exactly these words.
+    ///
+    /// `=> files_found { path, words, found: [{ path, is_dir, line?, letter?, text }] }`
     FindFiles {
         #[serde(default = "workspace")]
         path: String,
         words: String,
+        #[serde(default)]
+        every_line: bool,
     },
     /// `=> file_read { path, content }`
     ReadFile {
@@ -188,12 +192,29 @@ pub enum Command {
     /// `=> document { path, lines, version, saved, problem?, selection? }`, where `lines` is how many it has
     OpenDocument { path: String },
     /// Changes a document that is open in this window, all steps or none. `seen` is the version that
-    /// somebody had on the screen when they did it, and only the OS sets it.
+    /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, the OS makes the
+    /// steps, before it asks anybody.
     EditDocument {
         path: String,
+        #[serde(default)]
         steps: Vec<Step>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        replace: Option<Replace>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<u64>,
+    },
+    /// Looks for words in a document that is open in this window. Without a capital in them, both sizes of
+    /// letters are found.
+    ///
+    /// `=> document_found { path, words, total, index?, selection? }`, where the last two are the next place
+    /// after `from`, or the one before it with `back`
+    FindInDocument {
+        path: String,
+        words: String,
+        #[serde(default)]
+        from: Selection,
+        #[serde(default)]
+        back: bool,
     },
     /// `=> path_deleted { path }`
     DeletePath { path: String },

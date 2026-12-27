@@ -117,6 +117,9 @@ paste.
 Copy and paste also work between SalmOS and your other programs. The agent sees what you copy
 [only if you want it](models.md#the-clipboard).
 
+In [Code](code.md) there are more: ++ctrl+f++ finds words, ++f3++ goes to the next ones, ++ctrl+h++ replaces them, ++ctrl+g++ goes to a
+line, ++ctrl+n++ makes a file and ++alt+w++ closes one.
+
 ## In the terminal
 
 Type as soon as the window is in front. You don't have to click anywhere.

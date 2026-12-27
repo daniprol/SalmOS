@@ -104,7 +104,12 @@ impl Runtime {
                         // The person can have the same file open, so only the lines count that are new.
                         match Step::between(&lines_of(&text), &lines_of(&content)) {
                             Some(step) if self.branch_of(Some(id)).is_none() => {
-                                Command::EditDocument { path, steps: vec![step], seen: None }
+                                Command::EditDocument {
+                                    path,
+                                    steps: vec![step],
+                                    replace: None,
+                                    seen: None,
+                                }
                             }
                             _ => Command::WriteFile { path, content },
                         }

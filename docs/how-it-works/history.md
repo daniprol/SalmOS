@@ -27,8 +27,8 @@ The history keeps the last 1000 changes, more or less.
 - What your own commands in Terminal did, and whatever a command did outside the workspace.
 - Windows that you open or move yourself, a theme that you choose, and the icons on the desktop.
 - What you delete for good in the bin.
-- What you look at in the built-in apps Files, Terminal, History and Settings, such as the chosen
-  folder. Changes to their code are in the history.
+- What you look at in the built-in apps Files, Terminal, History, Settings and Code, such as the chosen
+  folder. Changes to their code are in the history. Your own apps can [do the same](../apps/rules.md#the-app-table).
 
 ## Go to any moment
 

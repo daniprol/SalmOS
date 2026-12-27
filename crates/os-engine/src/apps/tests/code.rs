@@ -1,0 +1,208 @@
+//! Code, the way a person uses it, with real files.
+
+use os_core::{Actor, Interaction, Message, UiNode};
+use serde_json::{Value, json};
+
+use super::{Desk, desk};
+
+const MAIN: &str = "fn main() {\n    let milk = 1;\n    buy(milk);\n}\n";
+
+/// Code with a folder that has two files in it.
+fn code() -> Desk {
+    let mut desk = desk(&[("shop/main.rs", MAIN), ("shop/list.csv", "milk,1\n"), ("a.txt", "a")]);
+    desk.open("code");
+    desk
+}
+
+/// Clicks on a row of the tree.
+#[track_caller]
+fn click(desk: &mut Desk, name: &str) {
+    let row = desk.items("code", "tree").iter().position(|item| item == name).unwrap();
+    desk.act("code", "tree", Interaction::Open(row));
+}
+
+/// Code with `shop/main.rs` on the screen.
+fn code_with_main() -> Desk {
+    let mut desk = code();
+    click(&mut desk, "shop");
+    click(&mut desk, "main.rs");
+    desk
+}
+
+fn say(desk: &mut Desk, msg_type: &str, payload: Value) {
+    desk.os.dispatch(Message::new(Actor::Human, "code", msg_type, payload)).unwrap();
+}
+
+/// The person selects something in the document.
+fn select(desk: &mut Desk, line: usize, from: usize, to: usize) {
+    let end = |letter| json!({ "line": line, "letter": letter });
+    let selection = json!({ "from": end(from), "to": end(to) });
+    let look = json!({ "id": "text", "first": 0, "count": 50, "selection": selection });
+    say(desk, "os.look", look);
+}
+
+/// Types in the document.
+fn replace_line(desk: &mut Desk, line: usize, old: &str, new: &str) {
+    let Some(UiNode::Document { seen: Some(seen), .. }) = desk.window("code").find("text").cloned()
+    else {
+        panic!("no document")
+    };
+    let step = json!({ "step": "lines", "at": line, "old": [old], "new": [new] });
+    say(desk, "os.edit", json!({ "id": "text", "version": seen.version, "steps": [step] }));
+}
+
+fn tabs(desk: &Desk) -> Value {
+    desk.model("code")["tabs"].clone()
+}
+
+#[test]
+fn folders_open_in_the_tree_and_files_in_tabs() {
+    let mut desk = code();
+    assert_eq!(desk.items("code", "tree"), ["shop", "a.txt"]);
+    // The arrow keys only choose a row.
+    desk.act("code", "tree", Interaction::Pick(0));
+    assert_eq!(desk.items("code", "tree").len(), 2);
+    click(&mut desk, "shop");
+    assert_eq!(desk.items("code", "tree"), ["shop", "list.csv", "main.rs", "a.txt"]);
+    click(&mut desk, "main.rs");
+    click(&mut desk, "list.csv");
+    assert!(desk.text("code").contains(r#""look":"table""#), "a CSV file is a table");
+    desk.act("code", "tab", Interaction::Pick(0));
+    assert!(desk.text("code").contains("buy(milk);"));
+    desk.click("code", "close_tab");
+    assert_eq!(tabs(&desk), json!(["shop/list.csv"]));
+    click(&mut desk, "shop");
+    assert_eq!(desk.items("code", "tree"), ["shop", "a.txt"]);
+}
+
+#[test]
+fn what_is_typed_is_saved_without_a_button() {
+    let mut desk = code_with_main();
+    replace_line(&mut desk, 1, "    let milk = 1;", "    let milk = 2;");
+    assert!(desk.text("code").contains("Not saved yet"));
+    desk.pause(1100);
+    assert!(desk.file("shop/main.rs").unwrap().contains("milk = 2"));
+    assert!(!desk.text("code").contains("Not saved yet"));
+}
+
+#[test]
+fn words_are_found_one_after_the_other() {
+    let mut desk = code_with_main();
+    say(&mut desk, "find", json!({}));
+    desk.write("code", "words:1", "milk");
+    let found = |desk: &Desk| {
+        let model = desk.model("code");
+        (model["found"]["index"].clone(), model["show"]["from"]["line"].clone())
+    };
+    assert!(desk.text("code").contains("1 of 2"));
+    // More letters stay at the same place.
+    assert_eq!(found(&desk), (json!(1), json!(2)));
+    desk.act("code", "words:1", Interaction::Submit("milk".into()));
+    assert_eq!(found(&desk), (json!(2), json!(3)));
+    desk.click("code", "next");
+    assert_eq!(found(&desk), (json!(1), json!(2)), "after the last one comes the first");
+    desk.click("code", "previous");
+    assert_eq!(found(&desk), (json!(2), json!(3)));
+    desk.write("code", "words:1", "Milk");
+    assert!(desk.text("code").contains("Nothing found"));
+    desk.click("code", "cancel");
+    assert!(desk.window("code").find("words:1").is_none());
+}
+
+#[test]
+fn words_are_replaced_and_one_undo_takes_all_of_them_back() {
+    let mut desk = code_with_main();
+    say(&mut desk, "replace", json!({}));
+    desk.write("code", "words:1", "milk");
+    desk.write("code", "with", "bread");
+    select(&mut desk, 1, 8, 12);
+    desk.click("code", "replace_one");
+    let once = MAIN.replacen("milk", "bread", 1);
+    assert_eq!(desk.file("shop/main.rs").unwrap(), once);
+    assert!(desk.text("code").contains("1 of 1"));
+
+    desk.write("code", "words:1", "u");
+    desk.write("code", "with", "uu");
+    desk.click("code", "replace_all");
+    assert_eq!(desk.file("shop/main.rs").unwrap(), once.replace('u', "uu"));
+    desk.os("os.undo", json!({}));
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.file("shop/main.rs").unwrap(), MAIN);
+}
+
+#[test]
+fn undo_is_about_the_files_and_the_code_of_the_app_and_never_closes_a_tab() {
+    let mut desk = code_with_main();
+    replace_line(&mut desk, 0, "fn main() {", "fn main() -> u8 {");
+    desk.pause(2000);
+    let patch = "local old = status; function status(m) return \"patched \" .. old(m) end";
+    desk.os.patch_app(Actor::Agent("agent".into()), "code", patch).unwrap();
+    click(&mut desk, "list.csv");
+    assert!(desk.text("code").contains("patched"));
+    desk.os("os.undo", json!({}));
+    assert!(!desk.text("code").contains("patched"));
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.file("shop/main.rs").unwrap(), MAIN);
+    assert_eq!(tabs(&desk), json!(["shop/main.rs", "shop/list.csv"]));
+    desk.os("os.redo", json!({}));
+    desk.os("os.redo", json!({}));
+    assert!(desk.text("code").contains("patched"));
+    assert_eq!(tabs(&desk), json!(["shop/main.rs", "shop/list.csv"]));
+}
+
+#[test]
+fn a_line_that_is_found_in_any_file_opens_there() {
+    let mut desk = code();
+    desk.act("code", "search", Interaction::Submit("milk".into()));
+    desk.pause(0);
+    assert!(desk.os.run_until_idle(std::time::Duration::from_secs(20)));
+    let expected =
+        ["shop/list.csv", "1  milk,1", "shop/main.rs", "2  let milk = 1;", "3  buy(milk);"];
+    assert_eq!(desk.items("code", "hit"), expected);
+    desk.act("code", "hit", Interaction::Open(4));
+    let model = desk.model("code");
+    assert_eq!(
+        (&model["path"], &model["show"]["from"]),
+        (&json!("shop/main.rs"), &json!({ "line": 3, "letter": 9 }))
+    );
+    desk.write("code", "search", "");
+    assert!(desk.window("code").find("tree").is_some());
+}
+
+#[test]
+fn a_new_file_never_takes_the_place_of_another_one() {
+    let mut desk = code();
+    click(&mut desk, "shop");
+    desk.click("code", "new_file");
+    for refused in ["", "main.rs", "Main.rs", "x/y", ".."] {
+        desk.act("code", "value:1", Interaction::Submit(refused.into()));
+        assert_eq!(tabs(&desk), json!([]), "{refused:?}");
+    }
+    assert_eq!(desk.file("shop/main.rs").unwrap(), MAIN);
+    desk.act("code", "value:1", Interaction::Submit("new.py".into()));
+    assert_eq!(desk.file("shop/new.py").unwrap(), "");
+    assert_eq!(tabs(&desk), json!(["shop/new.py"]));
+
+    say(&mut desk, "rename", json!({}));
+    desk.act("code", "value:2", Interaction::Submit("old.py".into()));
+    assert_eq!((desk.file("shop/new.py"), desk.file("shop/old.py")), (None, Some("".into())));
+    assert_eq!(tabs(&desk), json!(["shop/old.py"]));
+    say(&mut desk, "delete", json!({}));
+    assert_eq!((desk.file("shop/old.py"), tabs(&desk)), (None, json!([])));
+}
+
+#[test]
+fn a_file_opens_from_elsewhere_at_a_line_and_is_there_again_in_the_next_window() {
+    let mut desk = desk(&[("shop/main.rs", MAIN)]);
+    desk.os("os.open_path", json!({ "arg": "shop/main.rs", "line": 3 }));
+    let model = desk.model("code");
+    assert_eq!(
+        (&model["path"], &model["show"]["from"]["line"]),
+        (&json!("shop/main.rs"), &json!(3))
+    );
+    say(&mut desk, "os.close", json!({}));
+    desk.open("code");
+    let next = desk.os.desktop().focused.unwrap();
+    assert_eq!(desk.model(&next)["tabs"], json!(["shop/main.rs"]));
+    assert!(desk.text(&next).contains("buy(milk);"), "the file is open again");
+}

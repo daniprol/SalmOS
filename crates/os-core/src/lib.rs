@@ -88,7 +88,8 @@ pub use circle::{Answer, Circle, GitHubSignIn, Group, Lookup, Talk, TalkKind};
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use document::{
-    Block, DocumentLook, Line, LineKind, Mark, MarkLook, Seen, Selection, Spot, Step, TableShape,
+    Block, DocumentLook, Line, LineKind, Mark, MarkLook, Replace, Seen, Selection, Spot, Step,
+    TableShape,
 };
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};

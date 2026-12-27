@@ -162,7 +162,10 @@ impl Controller {
                     node,
                     Some(UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. })
                 );
-                let interaction = if is_double && can_open {
+                // In a tree one click opens, and the second one of a fast pair must not close it again.
+                let is_tree =
+                    matches!(node, Some(UiNode::List { depths, .. }) if !depths.is_empty());
+                let interaction = if is_double != is_tree && can_open {
                     Interaction::Open(index)
                 } else {
                     Interaction::Pick(index)
