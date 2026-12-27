@@ -38,7 +38,7 @@ use serde_json::json;
 use crate::branches::BRANCH_READ;
 use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
-use crate::documents::DOCUMENT;
+use crate::documents::{DOCUMENT, DOCUMENT_OUTLINE};
 use crate::drawer::updates::UPDATE_READ;
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, in_the_past};
@@ -75,8 +75,9 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 19] = [
+pub(crate) const UNLOGGED: [&str; 20] = [
     DOCUMENT,
+    DOCUMENT_OUTLINE,
     COMPUTED,
     SHELL_OUTPUT,
     CHANGES_READ,
@@ -122,7 +123,8 @@ fn looks_at_files(command: &Command) -> bool {
 
 /// Whether it changes the person's files on a background thread. Undo waits for that.
 pub(crate) fn is_slow_change(command: &Command) -> bool {
-    matches!(command, Command::CopyPath { .. } | Command::KeepBranch { .. })
+    use Command::{CopyPath, ExportDocument, KeepBranch};
+    matches!(command, CopyPath { .. } | ExportDocument { .. } | KeepBranch { .. })
 }
 
 impl Runtime {
@@ -312,17 +314,14 @@ impl Runtime {
                 })
             }
             Command::CopyPath { .. } => {
-                if request.actor.is_owner() {
-                    // It is something new, although the history gets it only at the end.
-                    if let Err(error) = self.history.end_future(self.store.as_mut()) {
-                        return self.finish(request, Err(error));
-                    }
-                    self.copying += 1;
-                }
                 let (workspace, command) = (self.workspace.clone(), request.command.clone());
                 return self
-                    .run_in_background(request, move || files::carry_out(&workspace, &command));
+                    .copy_in_background(request, move || files::carry_out(&workspace, &command));
             }
+            Command::ExportDocument { .. } => match self.export(&request) {
+                Ok(work) => return self.copy_in_background(request, work),
+                Err(error) => Err(error),
+            },
             Command::FindFiles { path, words, every_line } => {
                 let (path, words, every_line) = (path.clone(), words.clone(), *every_line);
                 match self.workspace.folder(&path) {
@@ -349,6 +348,7 @@ impl Runtime {
             | Command::CloseDocument { .. }
             | Command::EditDocument { .. }
             | Command::FindInDocument { .. }
+            | Command::OutlineDocument { .. }
             | Command::ReadCells { .. } => self.use_document(&request),
             Command::ReadFile { path, lines } if self.has_format(path) => {
                 match self.read_as_text(&request, path, *lines) {
@@ -403,6 +403,22 @@ impl Runtime {
             }),
         };
         self.finish(request, result);
+    }
+
+    /// The same as [`Runtime::run_in_background`] for work that makes files. Undo waits for it.
+    fn copy_in_background(
+        &mut self,
+        request: Request,
+        work: impl FnOnce() -> Result<Outcome, OsError> + Send + 'static,
+    ) {
+        if request.actor.is_owner() {
+            // It is something new, although the history gets it only at the end.
+            if let Err(error) = self.history.end_future(self.store.as_mut()) {
+                return self.finish(request, Err(error));
+            }
+            self.copying += 1;
+        }
+        self.run_in_background(request, work);
     }
 
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.

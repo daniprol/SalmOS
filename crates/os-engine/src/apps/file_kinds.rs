@@ -22,14 +22,14 @@ pub fn is_text(name: &str) -> bool {
     has_colors(name) || ending(name).is_none_or(|ending| TEXT_ENDINGS.contains(&ending.as_str()))
 }
 
-/// Texts to read, for Notes. All others are for Code.
-fn is_note(name: &str) -> bool {
-    ending(name).is_some_and(|ending| ["txt", "md"].contains(&ending.as_str()))
-}
-
-/// Tables, for Sheets.
-fn is_table(name: &str) -> bool {
-    ending(name).is_some_and(|ending| ["csv", "xlsx", "xlsm"].contains(&ending.as_str()))
+/// The app for a text: documents are for Write, notes for Notes, tables for Sheets, and all others for Code.
+fn app_for_text(name: &str) -> &'static str {
+    match ending(name).as_deref() {
+        Some("md") => "write",
+        Some("txt") => "notes",
+        Some("csv" | "xlsx" | "xlsm") => "sheets",
+        _ => "code",
+    }
 }
 
 pub fn is_viewable(name: &str) -> bool {
@@ -44,23 +44,21 @@ pub fn file_icon(name: &str, is_dir: bool) -> IconName {
         return IconName::Apps;
     }
     let is_picture = |ending: String| PICTURE_ENDINGS.contains(&ending.as_str());
-    if is_table(name) {
+    if app_for_text(name) == "sheets" {
         return IconName::Table;
     }
     if ending(name).is_some_and(is_picture) { IconName::Picture } else { IconName::File }
 }
 
-/// The payload of the `os.open` that opens something in the workspace: a text in Notes or Code, a table
-/// in Sheets, a picture or PDF in the Viewer, a package in the App drawer, and the rest in Files: a folder from the inside, a file selected.
+/// The payload of the `os.open` that opens something in the workspace: a text in the app for its kind, a
+/// picture or PDF in the Viewer, a package in the App drawer, and the rest in Files: a folder from the inside, a file selected.
 pub fn opens_path(path: &str, is_dir: bool) -> Value {
     let name = path.rsplit('/').next().unwrap_or_default();
     let (app, msg_type) = match name {
         _ if is_dir => (FILES_ID, "show"),
         name if name.ends_with(ENDING) => (DRAWER_ID, "look_at_file"),
         name if is_viewable(name) => (VIEWER_ID, "open_file"),
-        name if is_note(name) => ("notes", "open_file"),
-        name if is_table(name) => ("sheets", "open_file"),
-        name if is_text(name) => ("code", "open_file"),
+        name if is_text(name) => (app_for_text(name), "open_file"),
         _ => (FILES_ID, "show"),
     };
     let message = json!({ "msg_type": msg_type, "payload": { "path": path, "is_dir": is_dir } });

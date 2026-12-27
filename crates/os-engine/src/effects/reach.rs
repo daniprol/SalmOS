@@ -45,6 +45,7 @@ impl Workspace {
             | Command::OpenPath { path, .. }
             | Command::FindInDocument { path, .. }
             | Command::ReadCells { path, .. }
+            | Command::OutlineDocument { path }
             | Command::EditDocument { path, .. }
             | Command::FindFiles { path, .. }
             | Command::OpenPicture { path, .. }
@@ -52,7 +53,9 @@ impl Workspace {
             | Command::MakeFolder { path }
             | Command::DeletePath { path }
             | Command::Mail { action: MailAction::AttachFile { path, .. } } => vec![path.clone()],
-            Command::RenamePath { path, new_path } | Command::CopyPath { path, new_path } => {
+            Command::RenamePath { path, new_path }
+            | Command::CopyPath { path, new_path }
+            | Command::ExportDocument { path, new_path } => {
                 vec![path.clone(), new_path.clone()]
             }
             Command::Compute { files, .. } => files.clone(),
@@ -182,6 +185,7 @@ fn private_reads<'a>(workspace: &Workspace, command: &'a Command) -> Vec<&'a str
         | Command::OpenPath { path, .. }
         | Command::FindInDocument { path, .. }
         | Command::ReadCells { path, .. }
+        | Command::OutlineDocument { path }
         | Command::OpenPicture { path, .. }
         | Command::FindFiles { path, .. } => {
             workspace.reach(command).is_private.then_some(path.as_str()).into_iter().collect()

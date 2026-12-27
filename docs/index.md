@@ -22,7 +22,8 @@ An app's code is data as well. An agent can add a button to a program that is ru
 
 ## What is in it
 
-- A desktop with windows, menus and fifteen apps: Notes, Code, To-do, Calculator, Showcase, Files,
+- A desktop with windows, menus and seventeen apps: Notes, [Write](get-started/write.md),
+  [Sheets](get-started/sheets.md), [Code](get-started/code.md), To-do, Calculator, Showcase, Files,
   Terminal, [Browser](get-started/browser.md), [Mail](get-started/mail.md),
   [SalmIRC](get-started/chat.md), [Viewer](get-started/apps.md#viewer),
   [Scheduled](get-started/apps.md#scheduled), [Activity](get-started/apps.md#activity), History and Settings.

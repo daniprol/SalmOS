@@ -133,6 +133,11 @@ pub fn shorten(text: &str, font: Font, width: f32) -> Cow<'_, str> {
     Cow::Owned(format!("{}…", text[..end].trim_end()))
 }
 
+/// The file of a font, for documents that have it inside.
+pub fn bytes_of(source: Source) -> Option<Vec<u8>> {
+    loaded(source).map(|font| font.data.data.data().to_vec())
+}
+
 /// The font of a glyph, for the one who draws it.
 pub(crate) fn loaded(source: Source) -> Option<Rc<Loaded>> {
     FONTS.with_borrow_mut(|fonts| fonts.load(source))

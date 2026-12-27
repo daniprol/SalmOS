@@ -15,9 +15,12 @@
 //! - [`files`]: files that are no text and still open as documents.
 //! - [`mod@line`]: a line, its kind and its marks.
 //! - [`results`]: what formulas show.
+//! - [`markdown`]: what the signs of Markdown mean on a page.
+//! - [`signs`]: writing those signs around words.
 //! - [`mod@sheets`]: where each sheet of a book is.
 //! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
 //! - [`mod@table_change`]: what somebody wants from a table.
+//! - [`style`]: giving a style to words and lines.
 //! - [`typing`]: what a key does to the lines.
 //! - [`view`]: the part of a document that a widget shows.
 //! - [`words`]: finding words, and putting others in their place.
@@ -30,19 +33,25 @@ mod files;
 pub mod large;
 mod line;
 pub mod looks;
+pub mod markdown;
 pub mod results;
 pub mod sheets;
+mod signs;
 mod step;
+mod style;
+#[cfg(test)]
+mod style_tests;
 mod table_change;
 mod typing;
 mod view;
 mod words;
 
 pub use block::{Block, Named, Rows, as_copied, column_name};
-pub use files::{FileFormat, FileLines, FileReader, FileWriter};
+pub use files::{FileFormat, FileLines, FileReader, FileWriter, Printer};
 pub use line::{Line, LineKind, Mark, MarkLook, lines_of, rewritten, text_of};
 pub use results::Calculator;
 pub use step::Step;
+pub use style::{Page, Style, StyleHere};
 pub use table_change::TableChange;
 pub use typing::{put, selected_text};
 pub use view::{Changed, DocumentLook, Seen, Selection, Spot, TableShape, TakeBack};

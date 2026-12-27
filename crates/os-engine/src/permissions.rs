@@ -172,6 +172,7 @@ pub fn changes_file(command: &Command) -> bool {
             | Command::RenamePath { .. }
             | Command::MakeFolder { .. }
             | Command::CopyPath { .. }
+            | Command::ExportDocument { .. }
             | Command::RestorePath { .. }
             | Command::EmptyBin { .. }
     )
@@ -479,6 +480,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::OpenPath { .. }
         | Command::FindInDocument { .. }
         | Command::ReadCells { .. }
+        | Command::OutlineDocument { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
         // Without files, it only thinks.
@@ -487,7 +489,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EditDocument { .. }
         | Command::RenamePath { .. }
         | Command::MakeFolder { .. }
-        | Command::CopyPath { .. } => Some(Capability::FsWrite),
+        | Command::CopyPath { .. }
+        | Command::ExportDocument { .. } => Some(Capability::FsWrite),
         Command::DeletePath { .. }
         | Command::ListBin
         | Command::RestorePath { .. }

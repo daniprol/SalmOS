@@ -196,6 +196,14 @@ pub enum IconName {
     Link,
     Cast,
     Table,
+    Feather,
+    Bold,
+    Italic,
+    Struck,
+    Bullets,
+    Numbers,
+    Quote,
+    Contents,
     /// The logo of SalmOS.
     Salmos,
 }

@@ -8,12 +8,14 @@
 //!
 //! - [`document`]: one document, and steps by people who saw an older version.
 //! - [`editing`]: the commands and messages, and undo.
+//! - [`exporting`]: a document as a PDF.
 //! - [`finding`]: finding words and replacing them.
 //! - [`formats`]: files that are no text, such as those of other office programs.
 //! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
+//! - [`styling`]: styles from buttons, and what is in a document.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
 //! - [`colors`]: the colors of code.
 //! - [`table`]: what is different in a table, and [`calculating`] for its formulas.
@@ -26,14 +28,15 @@ mod colors;
 mod comparing;
 mod document;
 mod editing;
+mod exporting;
 mod finding;
 #[cfg(test)]
 mod format_tests;
 mod formats;
 mod keeping;
 mod languages;
-mod markdown;
 mod showing;
+mod styling;
 mod table;
 #[cfg(test)]
 mod table_tests;
@@ -54,6 +57,7 @@ pub(crate) use keeping::in_copy;
 /// This message tells an app about a document that it has open, whenever something about it changes:
 /// `{ path, lines, version, saved, problem?, selection? }`
 pub(crate) const DOCUMENT: &str = "document";
+pub(crate) const DOCUMENT_OUTLINE: &str = "document_outline";
 
 #[derive(Default)]
 pub(crate) struct Documents {

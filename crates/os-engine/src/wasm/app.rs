@@ -148,6 +148,7 @@ fn is_for_apps(command: &Command) -> bool {
             | Command::EditDocument { seen: None, .. }
             | Command::FindInDocument { .. }
             | Command::ReadCells { .. }
+            | Command::OutlineDocument { .. }
             | Command::ListDir { .. }
             | Command::FindFiles { .. }
             | Command::Compute { .. }
@@ -155,6 +156,7 @@ fn is_for_apps(command: &Command) -> bool {
             | Command::RenamePath { .. }
             | Command::MakeFolder { .. }
             | Command::CopyPath { .. }
+            | Command::ExportDocument { .. }
             | Command::RunShell { .. }
             | Command::AskAgent { .. }
             | Command::Send { .. }

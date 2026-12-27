@@ -72,7 +72,7 @@ fn all_bundled_apps_load() {
     let (apps, problems) = find_apps(folder());
     assert_eq!(problems, []);
     let ids: Vec<_> = apps.iter().map(|(info, _)| info.id.as_str()).collect();
-    assert_eq!(ids, ["calculator", "code", "notes", "poll", "sheets", "showcase", "todo"]);
+    assert_eq!(ids, ["calculator", "code", "notes", "poll", "sheets", "showcase", "todo", "write"]);
 }
 
 #[test]
