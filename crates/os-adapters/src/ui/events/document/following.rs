@@ -175,7 +175,7 @@ impl Controller {
         let goes_there = show != known.show && show.is_some();
         known.show = show;
         if let Some(show) = show.filter(|_| goes_there) {
-            (view.selection, view.shows_caret) = (show, true);
+            (view.selection, view.shows_caret, view.is_jump) = (show, true, true);
         }
         // Whoever opens a file or goes to a line wants to work there, unless they are busy with something else.
         let is_free = match &self.view.focus {
@@ -230,6 +230,7 @@ fn without_colors(seen: &Seen) -> Seen {
         lines: seen.lines.clone(),
         colors: Vec::new(),
         kinds: Vec::new(),
+        changes: Vec::new(),
         problem: String::new(),
         table: seen.table.clone(),
         ..*seen

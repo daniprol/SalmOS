@@ -6,7 +6,7 @@
 
 mod view;
 
-use os_core::{Actor, Branch, BranchFile, BranchState, Command, Message, SystemInfo};
+use os_core::{Actor, Branch, BranchChange, BranchFile, BranchState, Command, Message, SystemInfo};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -14,10 +14,11 @@ use super::widgets::send;
 
 /// `branch_read` has the files, and with `files_changed` they may be different now. All others come from
 /// the page.
-pub const MESSAGES: [&str; 9] = [
+pub const MESSAGES: [&str; 10] = [
     "copy",
     "attempt",
     "choose",
+    "review",
     "keep",
     "discard",
     "discard_all",
@@ -140,6 +141,11 @@ impl Copies {
                     self.choose(path, msg.payload["checked"] == true);
                 }
             }
+            // There the person can write in it too, and the copy has that when they keep it.
+            "review" => {
+                let file = self.files().find(|file| Some(&*file.path) == msg.text("arg"));
+                return file.map(|file| review(&id, file)).into_iter().collect();
+            }
             _ => {}
         }
         Vec::new()
@@ -231,6 +237,16 @@ impl Copies {
         let tasks = self.tasks();
         tasks.into_iter().find(|task| is_same_task(task[0], shown)).unwrap_or_default()
     }
+}
+
+/// Opens a file of a copy in Code, which shows what is different from the person's own file.
+fn review(copy: &str, file: &BranchFile) -> Command {
+    let mut payload = json!({ "path": format!("{copy}:/{}", file.path) });
+    if file.change != BranchChange::Added {
+        payload["against"] = json!(file.was.as_ref().unwrap_or(&file.path));
+    }
+    let message = json!({ "msg_type": "open_file", "payload": payload });
+    send("os.open", json!({ "app": "code", "reuse": true, "message": message }))
 }
 
 fn is_same_task(a: &Branch, b: &Branch) -> bool {

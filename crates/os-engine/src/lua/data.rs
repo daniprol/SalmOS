@@ -83,8 +83,10 @@ pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
         }
         if let Some(fields) = command.as_object_mut() {
             shift_spots(fields, "from", -1);
-            let replace = fields.get_mut("replace").and_then(Value::as_object_mut);
-            replace.into_iter().for_each(|replace| shift_spots(replace, "at", -1));
+            for name in ["replace", "take_back"] {
+                let inside = fields.get_mut(name).and_then(Value::as_object_mut);
+                inside.into_iter().for_each(|inside| shift_spots(inside, "at", -1));
+            }
         }
         let Some(payload) = command.get_mut("payload") else { continue };
         match payload {

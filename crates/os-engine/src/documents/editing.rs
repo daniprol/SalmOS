@@ -7,6 +7,7 @@ use os_core::{
 use serde::Deserialize;
 use serde_json::json;
 
+use super::finding::Wanted;
 use super::showing::WHOLE;
 use super::tracing::turned;
 use super::{DOCUMENT, Document, Look, Place, plain};
@@ -99,7 +100,13 @@ impl Runtime {
         let request = Request {
             actor: message.actor.clone(),
             code_was_patched: self.runs_agent_code(&window_id),
-            command: Command::EditDocument { path, steps, replace: None, seen: Some(version) },
+            command: Command::EditDocument {
+                path,
+                steps,
+                replace: None,
+                take_back: None,
+                seen: Some(version),
+            },
             window_id,
             step: Some(step),
             ticket: None,
@@ -181,8 +188,12 @@ impl Runtime {
                     ..Outcome::default()
                 })
             }
-            Command::FindInDocument { path, words, from, back } => {
-                self.find_in_document(&request.window_id, &plain(path), words, *from, *back)
+            Command::FindInDocument { path, words, against, from, back } => {
+                let what = match against.is_empty() {
+                    true => Wanted::Words(words),
+                    false => Wanted::ChangesFrom(against),
+                };
+                self.find_in_document(&request.window_id, &plain(path), what, *from, *back)
             }
             _ => Err(OsError::Invalid("this command is not about a document".into())),
         }
@@ -191,7 +202,7 @@ impl Runtime {
     /// The whole text of a document without and with some steps. `None` when they don't fit any more.
     pub(crate) fn texts_around(&self, path: &str, steps: &[Step]) -> Option<(String, String)> {
         let open = self.documents.loaded.get(&plain(path)).map(Document::text);
-        let old = open.or_else(|| Some(self.workspace.read_document(path).ok()?.0))?;
+        let old = open.or_else(|| Some(self.read_document(path).ok()?.0))?;
         let mut document = Document::new(path, &old, None);
         document.edit(&os_core::Actor::System, steps, None).ok()?;
         Some((old, document.text()))
@@ -228,6 +239,10 @@ impl Runtime {
         steps: &[Step],
         back: bool,
     ) -> Result<(), OsError> {
+        // What the person decided about a copy stays, and what they typed in it doesn't matter any more.
+        if self.place_of(path).is_err() {
+            return Ok(());
+        }
         let steps: Vec<Step> = match back {
             true => turned(steps),
             false => steps.to_vec(),

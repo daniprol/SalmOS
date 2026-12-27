@@ -1,9 +1,10 @@
 //! Documents and their files: reading, saving, and noticing that somebody else wrote the file.
 
-use os_core::{Actor, ChangeKind, Message, OsError, tr_with};
+use os_core::{Actor, BranchState, ChangeKind, Message, OsError, tr, tr_with};
 use serde_json::json;
 
 use super::{Document, Documents};
+use crate::effects::{Stamp, Workspace};
 use crate::history::Author;
 use crate::runtime::Runtime;
 
@@ -22,9 +23,28 @@ impl Runtime {
         Ok(())
     }
 
+    /// Where a document really is, and its path there: in the person's files, or for `copy-3:/src/main.rs` in a
+    /// copy that an agent made and that waits for the person.
+    pub(super) fn place_of<'p>(&self, path: &'p str) -> Result<(&Workspace, &'p str), OsError> {
+        let Some((copy, inside)) = in_copy(path) else { return Ok((&self.workspace, path)) };
+        let entry = self
+            .branches
+            .get(copy)
+            .filter(|it| matches!(it.branch.state, BranchState::Ready | BranchState::Working));
+        let workspace = entry.and_then(|it| it.workspace.as_ref());
+        let workspace =
+            workspace.ok_or_else(|| OsError::File(tr("this copy is not open any more").into()))?;
+        Ok((workspace, inside))
+    }
+
+    pub(super) fn read_document(&self, path: &str) -> Result<(String, Option<Stamp>), OsError> {
+        let (workspace, path) = self.place_of(path)?;
+        workspace.read_document(path)
+    }
+
     pub(super) fn load_document(&mut self, path: &str) -> Result<(), OsError> {
         if !self.documents.loaded.get(path).is_some_and(|it| it.problem.is_empty()) {
-            let (text, stamp) = self.workspace.read_document(path)?;
+            let (text, stamp) = self.read_document(path)?;
             self.documents.loaded.insert(path.into(), Document::new(path, &text, stamp));
         }
         Ok(())
@@ -39,7 +59,7 @@ impl Runtime {
         let missing: Vec<String> =
             opened.iter().filter(is_missing).map(|(_, path)| path.clone()).collect();
         for path in missing {
-            let document = match self.workspace.read_document(&path) {
+            let document = match self.read_document(&path) {
                 Ok((text, stamp)) => Document::new(&path, &text, stamp),
                 Err(error) => Document::with_problem(&path, in_words(error)),
             };
@@ -76,7 +96,12 @@ impl Runtime {
         // When it fails, it is tried again after the next key and before the next command.
         document.edited_ms = None;
         let text = document.text();
-        match self.workspace.save_document(path, &text) {
+        let saved = match self.place_of(path) {
+            Ok((workspace, path)) => workspace.save_document(path, &text),
+            Err(error) => Err(error),
+        };
+        let Some(document) = self.documents.loaded.get_mut(path) else { return };
+        match saved {
             Ok(stamp) => document.saved(stamp),
             Err(error) => {
                 for window_id in self.documents.windows_of(path) {
@@ -98,12 +123,12 @@ impl Runtime {
 
     fn renew_document(&mut self, path: &str) {
         let Some(document) = self.documents.loaded.get(path) else { return };
-        let stamp = self.workspace.stamp(path);
+        let stamp = self.place_of(path).ok().and_then(|(workspace, path)| workspace.stamp(path));
         if stamp == document.stamp && (stamp.is_some() || !document.problem.is_empty()) {
             return;
         }
         let version = document.version;
-        let read = self.workspace.read_document(path);
+        let read = self.read_document(path);
         let sources = self.foreign_file(path);
         let Some(document) = self.documents.loaded.get_mut(path) else { return };
         let kept = match read {
@@ -187,4 +212,26 @@ impl Runtime {
 /// `notes.txt does not exist`, without `file error`.
 fn in_words(error: OsError) -> String {
     if let OsError::File(text) = error { text } else { error.to_string() }
+}
+
+/// The copy and the path in it, for the path of a document in an agent's copy.
+pub(crate) fn in_copy(path: &str) -> Option<(&str, &str)> {
+    let (copy, inside) = path.split_once(":/")?;
+    let number = copy.strip_prefix("copy-")?;
+    let is_one = !number.is_empty() && number.bytes().all(|it| it.is_ascii_digit());
+    is_one.then_some((copy, inside))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_copy;
+
+    #[test]
+    fn only_a_whole_path_leads_into_a_copy() {
+        assert_eq!(in_copy("copy-3:/src/a.rs"), Some(("copy-3", "src/a.rs")));
+        // An app that may use one folder has it before all of its paths.
+        for path in ["shop/copy-3:/a.rs", "copy-3/a.rs", "copy-:/a.rs", "copy-x:/a.rs", "a.rs"] {
+            assert_eq!(in_copy(path), None, "{path}");
+        }
+    }
 }

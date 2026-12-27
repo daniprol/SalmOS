@@ -32,10 +32,22 @@ is different:
   you want. SalmOS doesn't mix the two.
 - **Keep** puts the files into your folder. This is one step in the [history](../how-it-works/history.md), so Undo takes all
   of it back.
+- **Open in Code** shows one file with what is different between its lines, and there you can [correct it](#correct-it-first).
 - **Discard** leaves everything as it is. For a week, **Bring it back** opens the copy again.
 
 There is no hurry: a copy waits for you, also after a restart. When you ask for something else in the same conversation, the
 agent goes on in the copy, and the box says *On the same copy*. Click on the ++x++ to ask about your real files.
+
+## Correct it first
+
+Often an agent is almost right. **Open in Code** opens the file of the copy in [Code](../get-started/code.md). New lines are green, and
+those that are gone stand in red where they were:
+
+![A file of the copy in Code. Seven red lines stand above two green ones. At the top: Change 2 of 3, Next, Take this change back](../images/review.png)
+
+- **Next** goes from change to change, and **Take this change back** brings back your own lines in one place.
+- Write over whatever you want, as in all files. It is still only the copy, and undo works there too.
+- **Keep** on the page Copies then takes the file as you left it.
 
 ## Three attempts
 

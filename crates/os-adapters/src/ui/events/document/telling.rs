@@ -57,7 +57,7 @@ impl Controller {
         for placed in scene.layout.windows.iter().flatten() {
             let Parts::Document(part) = &placed.parts else { continue };
             if let Some(view) = self.view.documents.get_mut(&find::placed_key(placed)) {
-                view.place = part.place;
+                (view.place, view.is_jump) = (part.place, false);
             }
         }
     }

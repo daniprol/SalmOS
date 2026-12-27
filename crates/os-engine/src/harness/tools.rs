@@ -108,6 +108,7 @@ impl Runtime {
                                     path,
                                     steps: vec![step],
                                     replace: None,
+                                    take_back: None,
                                     seen: None,
                                 }
                             }

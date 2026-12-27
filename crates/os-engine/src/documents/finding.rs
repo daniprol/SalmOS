@@ -1,25 +1,43 @@
 //! Finding words in an open document, and putting others in their place.
 
 use os_core::document::Words;
-use os_core::{Command, Mark, MarkLook, OsError, Seen, Selection, tr_with};
+use os_core::{Command, Mark, MarkLook, OsError, Seen, Selection, TakeBack, tr_with};
 use serde_json::json;
 
+use super::comparing::{places_of_changes, steps_back};
 use super::plain;
 use crate::effects::{Outcome, Request};
 use crate::runtime::Runtime;
+
+/// What to look for.
+pub(super) enum Wanted<'w> {
+    Words(&'w str),
+    /// Lines that are different from another document.
+    ChangesFrom(&'w str),
+}
 
 impl Runtime {
     pub(super) fn find_in_document(
         &self,
         window_id: &str,
         path: &str,
-        words: &str,
+        what: Wanted,
         from: Selection,
         back: bool,
     ) -> Result<Outcome, OsError> {
         let document = self.documents.opened_by(window_id, path)?;
-        let places = Words::new(words).places(document.lines(), from, back);
-        let mut payload = json!({ "path": path, "words": words, "total": places.total });
+        let (places, mut payload) = match what {
+            Wanted::Words(words) => {
+                let places = Words::new(words).places(document.lines(), from, back);
+                (places, json!({ "path": path, "words": words }))
+            }
+            Wanted::ChangesFrom(against) => {
+                let other = self.documents.opened_by(window_id, &plain(against))?;
+                let places = places_of_changes(other.lines(), document.lines(), from, back);
+                (places, json!({ "path": path, "against": against }))
+            }
+        };
+        payload["total"] = json!(places.total);
         if let Some((index, selection)) = places.next {
             payload["index"] = json!(index);
             payload["selection"] = json!(selection);
@@ -27,12 +45,19 @@ impl Runtime {
         Ok(Outcome { msg_type: "document_found", payload, ..Outcome::default() })
     }
 
-    /// Makes the steps of a command that replaces words. It happens before the gate, so that a question shows the
+    /// Makes the steps of a command that replaces words or takes changes back. It happens before the gate, so that a question shows the
     /// lines, and nothing else is changed than what somebody agreed to.
     pub(crate) fn with_steps(&self, request: &mut Request) -> Result<(), OsError> {
-        let Command::EditDocument { path, steps, replace, .. } = &mut request.command else {
+        let Command::EditDocument { path, steps, replace, take_back, .. } = &mut request.command
+        else {
             return Ok(());
         };
+        if let Some(TakeBack { against, at }) = take_back.take() {
+            let document = self.documents.opened_by(&request.window_id, &plain(path))?;
+            let other = self.documents.opened_by(&request.window_id, &plain(&against))?;
+            *steps = steps_back(other.lines(), document.lines(), at);
+            return Ok(());
+        }
         let Some(replace) = replace.take() else { return Ok(()) };
         let document = self.documents.opened_by(&request.window_id, &plain(path))?;
         *steps = replace.steps(document.lines());

@@ -36,6 +36,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
 | `os-core/src/document/words.rs`, `os-engine/src/documents/finding.rs` | Finding words and replacing them. The steps are made before the gate, so a question shows the lines |
+| `os-engine/src/documents/comparing.rs` | What is different from another document. It is found again for every picture: 1 ms with 10,000 lines, 23 ms with 150,000 and 50 changes |
 | `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
 | `os-engine/src/documents/markdown.rs` | What the signs of Markdown mean on a page |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
@@ -64,6 +65,11 @@ have no signs, such as those of Word. No such file can be opened yet.
   a table looks for quotes from the start, because a cell can have several lines. With 150,000 rows that takes about a millisecond.
 - **What is typed in a cell** is only on that screen until the person leaves the cell, in whatever way. One place knows this:
   `leave_cell` in `events/document/sheet.rs`.
+- **A document can be in an agent's copy.** Its path is then `copy-3:/src/main.rs`, and only `place_of` in `keeping.rs` knows where that is.
+  Everything else is the same, so there is no second editor for a review. When the person has decided about the copy, the
+  document says that it is not open any more.
+- **Lines that are gone are not in the text.** The layout has them in a list of their own, `DocumentPart::gone`, so no key and no click
+  has to know about them.
 - `os.look` says which lines a screen needs and what is selected. It isn't logged.
 
 ## Limits

@@ -190,6 +190,8 @@ end
   file. A cell that changes is written into its line, and all others stay as they were. There are no formulas.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
   changes. Without `to` it only places the caret. Lines and letters count from 1.
+- `against = "old.txt"` shows what is different from this other file: new lines are green, and those that are gone stand in red where
+  they were. Open both files. It is always about the text of now, also while somebody writes.
 - `find = "milk"` marks these words wherever they are. A table doesn't mark them.
 - The same widget can show one file after the other. For each it remembers where the person was.
 - It sends nothing by itself. The message `document` says what is new about the file.

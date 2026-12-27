@@ -142,6 +142,9 @@ impl Seen {
             let kinds = (0..new.len()).map(|at| before.get(at).copied().unwrap_or_default());
             self.kinds.splice(range.clone(), kinds);
         }
+        for change in self.changes.iter_mut().filter(|it| it.at >= at + old.len().max(1)) {
+            change.at = change.at - old.len() + new.len();
+        }
         self.lines.splice(range, new.iter().cloned());
         self.total = self.total + new.len() - old.len();
         true

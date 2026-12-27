@@ -3,6 +3,7 @@
 use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
+use super::comparing::changes_seen;
 use super::finding::mark_found;
 use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::runtime::{Origin, Runtime};
@@ -20,15 +21,22 @@ impl Runtime {
     pub(crate) fn fill_documents(&self, window_id: &str, view: &mut UiNode) {
         let is_trial = self.is_trial(window_id);
         view.each(&mut |node| {
-            let UiNode::Document { id, path, look, find, seen, .. } = node else { return };
-            let whole_path = plain(&self.whole_path(window_id, path));
-            let document = self.documents.loaded.get(&whole_path);
-            let document = document.filter(|_| self.documents.may_use(window_id, &whole_path));
+            let UiNode::Document { id, path, look, find, against, seen, .. } = node else {
+                return;
+            };
+            let opened = |path: &str| {
+                let path = plain(&self.whole_path(window_id, path));
+                self.documents.opened_by(window_id, &path).ok()
+            };
+            let document = opened(path);
             *seen = Some(Box::new(match document {
                 Some(document) => {
                     let mut seen = self.seen(window_id, id, *look, document);
                     if *look != DocumentLook::Table {
                         mark_found(&mut seen, find);
+                        if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
+                            seen.changes = changes_seen(other.lines(), document.lines(), &seen);
+                        }
                     }
                     seen
                 }
@@ -53,6 +61,7 @@ impl Runtime {
             first,
             table,
             kinds,
+            changes: Vec::new(),
             lines: document.lines()[first..end].to_vec(),
             colors,
             total,
