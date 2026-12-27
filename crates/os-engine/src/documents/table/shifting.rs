@@ -70,7 +70,8 @@ impl Work {
         } else {
             // New rows look like the one above them.
             let above = from.checked_sub(1).and_then(|above| table.lines.get(rows[above].start));
-            let looks = above.map(|above| above.cells.clone()).unwrap_or_default();
+            let mut looks = above.map(|above| above.cells.clone()).unwrap_or_default();
+            looks.retain(|mark| !matches!(mark.look, CellLook::Comment(_)));
             let empty = Line { cells: looks, ..self.empty_row(sheet) };
             (Vec::new(), vec![empty; count])
         };

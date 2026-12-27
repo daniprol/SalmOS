@@ -55,6 +55,26 @@ fn a_new_window_has_what_the_app_remembers_and_nobody_is_asked() {
 }
 
 #[test]
+fn what_the_app_has_dropped_does_not_come_back() {
+    let code = r#"
+app = { title = "Pick", remember = { "picked", "note" } }
+function init() return { picked = nil, note = "none" } end
+function update(m, msg) if msg.type == "pick" then m.picked = msg.value end return m end
+function view(m) return Window("Pick", { Input("pick", m.picked or "") }) end
+"#;
+    let mut desk = TestDesk::new();
+    let window = desk.os.open_app_from_source(agent(), "trips", code).unwrap();
+    desk.person(&window, "os.save_app", json!({}));
+    desk.person("trips", "pick", json!({ "value": "Rome" }));
+    assert_eq!(desk.memory(), Some(json!({ "picked": "Rome", "note": "none" })));
+    desk.person("trips", "pick", json!({}));
+    assert_eq!(desk.memory(), Some(json!({ "note": "none" })));
+    desk.close("trips");
+    desk.open("trips");
+    assert_eq!(desk.front(), json!({ "note": "none" }));
+}
+
+#[test]
 fn an_app_with_a_memory_has_only_one_window() {
     let mut desk = TestDesk::with_trips(&["Rome"]);
     desk.open("trips");

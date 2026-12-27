@@ -1,4 +1,4 @@
-//! Takes everything along when rows or columns come and go, or a sheet has a new name. References are in many
+//! Takes everything along when rows or columns come and go, or a sheet has a new name or is gone. References are in many
 //! parts: in cells, rules, names, tables, comments, drawings, charts and pivot tables.
 //!
 //! - this file: looks first whether all of it can be done, then goes through the parts.
@@ -30,6 +30,11 @@ pub enum Change {
     Rename {
         from: String,
         to: String,
+    },
+    /// A sheet is gone, with the tables on it.
+    Remove {
+        sheet: String,
+        tables: Vec<String>,
     },
 }
 
@@ -79,7 +84,7 @@ pub fn apply(book: &mut Book, change: &Change) -> Result<(), Refused> {
 
 fn is_about(change: &Change, name: &str) -> bool {
     match change {
-        Change::Shift { sheet, .. } => same_sheet(sheet, name),
+        Change::Shift { sheet, .. } | Change::Remove { sheet, .. } => same_sheet(sheet, name),
         Change::Rename { from, .. } => same_sheet(from, name),
     }
 }
@@ -150,6 +155,7 @@ pub fn follow(change: &Change, sheet: &str, at: Place) -> Option<(String, Place)
             Some((sheet.into(), shift.place(at)?))
         }
         Change::Rename { to, .. } if is_about(change, sheet) => Some((to.clone(), at)),
+        Change::Remove { .. } if is_about(change, sheet) => None,
         _ => Some((sheet.into(), at)),
     }
 }

@@ -3,10 +3,10 @@
 //! Only the rows on the screen are taken apart into cells, so a long file is as fast as a short one.
 
 use os_core::document::cells::{cells_of, rows_of};
-use os_core::document::looks::{CellLook, CellStyle, style_of};
+use os_core::document::looks::{CellLook, CellStyle, comment_on, style_of};
 use os_core::document::results::ShownKind;
 use os_core::document::text_of;
-use os_core::{Block, DocumentLook, Seen, TextStyle};
+use os_core::{Block, DocumentLook, MarkLook, Seen, TextStyle};
 use os_look::Theme;
 
 use super::{DocumentPart, DocumentPlace, DocumentRow, DocumentState};
@@ -58,6 +58,10 @@ pub struct CellText {
     pub kind: Option<ShownKind>,
     /// Only in a book.
     pub style: CellStyle,
+    /// It has the words that somebody looks for.
+    pub is_found: bool,
+    /// People have written something about it.
+    pub has_comment: bool,
 }
 
 /// How many columns somebody can go to.
@@ -181,6 +185,14 @@ impl Sheet {
                 cells.resize(cells.len().max(end.min(self.columns.len())), CellText::default());
                 for (column, cell) in cells.iter_mut().enumerate() {
                     cell.style = style_of(marks, column);
+                    cell.has_comment = comment_on(marks, column).is_some();
+                }
+            }
+            for mark in seen.colors.get(lines.start).into_iter().flatten() {
+                if let Some(cell) =
+                    cells.get_mut(mark.from).filter(|_| mark.look == MarkLook::Found)
+                {
+                    cell.is_found = true;
                 }
             }
             self.cells.push(Some(cells));

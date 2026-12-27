@@ -111,6 +111,41 @@ fn a_chart_follows_its_cells() {
 }
 
 #[test]
+fn words_are_found_and_replaced() {
+    let mut desk = sheets();
+    say(&mut desk, "replace", json!({}));
+    desk.act("sheets", "words:1", Interaction::Type("f".into()));
+    assert!(desk.text("sheets").contains("1 of 2"));
+    desk.act("sheets", "with", Interaction::Type("F".into()));
+    desk.click("sheets", "replace_one");
+    assert_eq!(table(&mut desk), BUDGET.replace("food", "Food"));
+    desk.click("sheets", "replace_all");
+    assert_eq!(table(&mut desk), BUDGET.replace("food", "Food").replace("fun", "Fun"));
+    desk.click("sheets", "close_bar");
+    assert!(desk.window("sheets").find("with").is_none());
+}
+
+#[test]
+fn a_slider_changes_the_number_in_its_cell() {
+    let mut desk = sheets();
+    select(&mut desk, (1, 1), (1, 1));
+    desk.click("sheets", "slider");
+    let ends = |desk: &mut Desk| match desk.window("sheets").find("number") {
+        Some(UiNode::Slider { value, min, max, step, .. }) => Some((*value, *min, *max, *step)),
+        _ => None,
+    };
+    assert_eq!(ends(&mut desk), Some((700.0, 0.0, 1400.0, 10.0)));
+    desk.act("sheets", "number", Interaction::Slide(910.0));
+    assert_eq!(table(&mut desk), BUDGET.replace("700", "910"));
+    assert_eq!(ends(&mut desk), Some((910.0, 0.0, 1400.0, 10.0)));
+    select(&mut desk, (2, 1), (2, 1));
+    assert_eq!(ends(&mut desk), None, "it belongs to the other cell");
+    select(&mut desk, (0, 0), (0, 0));
+    say(&mut desk, "slider", json!({}));
+    assert_eq!(ends(&mut desk), None, "there is no number");
+}
+
+#[test]
 fn a_new_table_never_replaces_a_file() {
     let mut desk = sheets();
     desk.click("sheets", "all_files");

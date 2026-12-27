@@ -3,6 +3,7 @@
 //! what came and what went.
 
 use os_core::document::cells::{CELL, with_cell};
+use os_core::document::charts::{self, Chart, Series};
 use os_core::document::content::{self, words_for};
 use os_core::document::looks::{self, CellLook, CellMark, CellStyle, MOST_COLUMNS};
 use os_core::{FileLines, Line, LineKind, OsError, tr, tr_with};
@@ -37,6 +38,19 @@ pub(super) fn lines_of(opened: &Opened) -> Result<Vec<Line>, OsError> {
             ..Line::from(&*text.replace('\n', " "))
         });
     }
+    for sheet in &opened.sheets {
+        for chart in &sheet.charts {
+            let series = chart.series.iter().map(|series| Series {
+                has_bars: series.has_bars,
+                name: series.name.clone(),
+                labels: series.labels.clone(),
+                values: series.values.clone(),
+            });
+            let series = series.collect();
+            let chart = Chart { name: chart.name.clone(), series };
+            lines.extend(charts::lines_for(&chart, &sheet.name));
+        }
+    }
     for (index, sheet) in (0..).zip(&opened.sheets) {
         lines.push(Line {
             kind: LineKind::Sheet,
@@ -59,6 +73,7 @@ pub(super) fn in_words(refused: Refused) -> OsError {
         Refused::Signed => tr("the file has a signature, which every change would break").into(),
         Refused::NoSheet(name) => tr_with("there is no sheet called “{name}”", &[("name", &name)]),
         Refused::SheetName(name) => tr_with("a sheet can't be called “{name}”", &[("name", &name)]),
+        Refused::LastSheet => tr("a file needs a sheet that isn't hidden").into(),
         Refused::Cuts(whole) => tr(match whole {
             Whole::Table => "this change would cut through a table",
             Whole::Filter => "this change would cut through a filter",
@@ -104,7 +119,7 @@ fn columns_of(sheet: &OpenSheet) -> Vec<CellMark> {
 
 fn rows_of(sheet: &OpenSheet, styles: &[Look]) -> Result<Vec<Line>, OsError> {
     let with_words = sheet.cells.iter().filter(|cell| cell.content != Content::Empty);
-    let ends = with_words.map(|cell| cell.at.row);
+    let ends = with_words.map(|cell| cell.at.row).chain(sheet.comments.keys().map(|at| at.row));
     let end = ends.chain(sheet.merged.iter().map(|area| area.last.row)).max().unwrap_or(0);
     let last = sheet.cells.last().map_or(0, |cell| cell.at.row);
     let end = end.max(last.min(end + ROWS_WITH_LOOKS)) as usize;
@@ -134,6 +149,12 @@ fn rows_of(sheet: &OpenSheet, styles: &[Look]) -> Result<Vec<Line>, OsError> {
     for area in &sheet.merged {
         if let Some(line) = lines.get_mut(area.first.row as usize) {
             line.cells.push(merged(area));
+        }
+    }
+    for (at, text) in &sheet.comments {
+        if let Some(line) = lines.get_mut(at.row as usize) {
+            let (from, look) = (at.column as usize, CellLook::Comment(text.clone()));
+            line.cells.push(CellMark { from, to: from + 1, look });
         }
     }
     lines.iter_mut().for_each(|line| looks::tidy(&mut line.cells));

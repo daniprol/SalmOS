@@ -130,7 +130,8 @@ impl Replace {
         steps
     }
 
-    fn in_text(&self, text: &str, places: &[Range<usize>]) -> String {
+    /// The text with the other words at these places.
+    pub fn in_text(&self, text: &str, places: &[Range<usize>]) -> String {
         let mut letters = text.chars();
         let mut done = String::with_capacity(text.len());
         let mut at = 0;

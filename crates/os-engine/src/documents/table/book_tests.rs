@@ -1,6 +1,7 @@
 //! What each change does to the lines of a book with several sheets.
 
 use os_core::document::cells::CELL;
+use os_core::document::charts::{Chart, Series, lines_for};
 use os_core::document::looks::{CellLook, CellMark, origin_of};
 use os_core::{Line, LineKind};
 use serde_json::{Value, json};
@@ -76,6 +77,18 @@ fn new_rows_and_columns_look_like_those_before_them() {
 }
 
 #[test]
+fn a_new_row_has_no_comments() {
+    let mut lines = book(PRICES);
+    let look = CellLook::Comment("Why?".into());
+    lines[2].cells.push(CellMark { from: 1, to: 2, look });
+    let changes: Vec<_> =
+        serde_json::from_value(json!([{ "change": "insert", "at": "2" }])).unwrap();
+    let steps = steps_for(&lines, "", &Vec::new(), &changes).unwrap();
+    steps.iter().for_each(|step| step.apply(&mut lines).unwrap());
+    assert_eq!((lines[2].cells.len(), marks(&lines[3])), (2, vec![(0, 1, CellLook::Bold)]));
+}
+
+#[test]
 fn cells_can_look_different() {
     let lines = done(json!([
         { "change": "look", "at": "B1:C1", "look": "bold" },
@@ -141,4 +154,53 @@ fn looks_move_with_filled_and_sorted_cells() {
 fn a_csv_file_has_no_looks() {
     let change = serde_json::from_value(json!({ "change": "add_sheet", "name": "x" })).unwrap();
     assert!(steps_for(&[Line::from("a,b")], "", &Vec::new(), &[change]).is_err());
+}
+
+#[test]
+fn a_sheet_goes_with_its_names_and_formulas_say_so() {
+    let mut lines = book(
+        "@Rate|=Sum!$A$1|\n@Here|=2|Prices\n@T|=Prices!$A$1:$A$2|\n@T[#All]|=Prices!$A$1:$B$2|\n@T[a]|=Prices!$A$1|\n@Tea|=Prices!$A$1|\n#Prices\n1|2\n#Sum\n=Prices!B2+A2+T[a]\n1",
+    );
+    let steps = |lines: &[Line], sheet: &str| {
+        let change = json!([{ "change": "remove_sheet", "sheet": sheet }]);
+        steps_for(lines, "", &Vec::new(), &serde_json::from_value::<Vec<_>>(change).unwrap())
+    };
+    let old = lines.clone();
+    let gone = steps(&lines, "prices").unwrap();
+    gone.iter().for_each(|step| step.apply(&mut lines).unwrap());
+    let texts: Vec<String> = lines.iter().map(|line| line.text.replace(CELL, "|")).collect();
+    assert_eq!(texts, ["Rate|=Sum!$A$1|", "Tea|=#REF!|", "Sum", "=#REF!+A2+#REF!", "1"]);
+    assert!(steps(&lines, "Sum").is_err(), "one has to stay");
+    gone.iter().rev().for_each(|step| step.turned().apply(&mut lines).unwrap());
+    assert_eq!(lines, old);
+}
+
+#[test]
+fn charts_follow_their_cells_and_sheets() {
+    let mut lines = book(PRICES);
+    let chart = |name: &str, last: u32, home: &str| {
+        let series = Series {
+            has_bars: true,
+            name: "\"Tea\"".into(),
+            labels: String::new(),
+            values: format!("{name}!$B$1:$B${last}"),
+        };
+        lines_for(&Chart { name: "Tea".into(), series: vec![series] }, home)
+    };
+    lines.splice(1..1, chart("Prices", 2, "Sum"));
+    let after = |change: Value| {
+        let mut lines = lines.clone();
+        let changes: Vec<_> = serde_json::from_value(json!([change])).unwrap();
+        let steps = steps_for(&lines, "", &Vec::new(), &changes).unwrap();
+        steps.iter().for_each(|step| step.apply(&mut lines).unwrap());
+        lines
+    };
+    let lines_after = after(json!({ "change": "insert", "at": "2" }));
+    assert_eq!(lines_after[1..2], chart("Prices", 3, "Sum"));
+    let lines_after = after(json!({ "change": "rename_sheet", "sheet": "Prices", "name": "All" }));
+    assert_eq!(lines_after[1..2], chart("All", 2, "Sum"));
+    let lines_after = after(json!({ "change": "rename_sheet", "sheet": "Sum", "name": "Total" }));
+    assert_eq!(lines_after[1..2], chart("Prices", 2, "Total"));
+    let lines_after = after(json!({ "change": "remove_sheet", "sheet": "Sum" }));
+    assert_eq!(lines_after[1].kind, LineKind::Sheet, "the chart is gone with its sheet");
 }

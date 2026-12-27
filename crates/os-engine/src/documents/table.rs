@@ -1,6 +1,8 @@
 //! A document as a table: what a widget has to know about the whole file, and what is selected in it.
 //!
 //! - [`changes`]: the steps for new rows, for columns that go away, and so on.
+//! - [`finding`]: words in cells.
+//! - [`charts`]: the charts of an Excel file.
 //! - [`filling`]: going on with some cells in others.
 //! - [`reading`]: what is in cells that somebody names.
 //! - [`shifting`]: rows and columns that come and go.
@@ -12,7 +14,9 @@ mod book_tests;
 mod changes;
 #[cfg(test)]
 mod changes_tests;
+mod charts;
 mod filling;
+mod finding;
 mod reading;
 mod shifting;
 mod sorting;
@@ -20,14 +24,15 @@ mod styling;
 
 use os_core::document::cells::{cells_of, rows_of};
 use os_core::document::content::{Content, has_comma, meaning};
-use os_core::document::looks::{CellLook, style_of};
+use os_core::document::looks::{CellLook, comment_on, style_of};
 use os_core::document::results::shown_in;
 use os_core::document::sheets::{Sheet, is_book, sheet_named, sheets_of, split_sheet};
 use os_core::document::{Block, Rows, TableShape, selected_text, text_of};
-use os_core::{DocumentLook, OsError, Selection, Spot, Step, TableChange};
+use os_core::{DocumentLook, Line, OsError, Selection, Spot, Step, TableChange};
 use serde_json::{Value, json};
 
 use self::changes::steps_for;
+pub(super) use self::finding::{mark_cells, places_in, replace_in};
 use self::reading::{Part, value_of};
 pub(super) use self::reading::{Table, sheet_in};
 pub(super) use self::styling::check_large_cells;
@@ -115,17 +120,17 @@ impl Document {
             return json!({});
         }
         let sheets = sheets_of(self.lines());
-        let title = |sheet: &Sheet| sheet.title.and_then(|title| self.lines().get(title));
-        let is_hidden = |sheet: &Sheet| {
-            let marks = title(sheet).map(|title| &title.cells);
-            marks.into_iter().flatten().any(|it| it.look == CellLook::Hidden && it.is_all())
-        };
-        let about = sheets
-            .iter()
-            .map(|sheet| json!({ "name": sheet.name(self.lines()), "hidden": is_hidden(sheet) }));
+        let about = sheets.iter().map(|sheet| {
+            json!({ "name": sheet.name(self.lines()), "hidden": is_hidden(self.lines(), sheet) })
+        });
         let shown = sheet_named(self.lines(), Some(shown)).or(sheets.first().cloned());
         let shown = shown.map_or("", |sheet| sheet.name(self.lines()));
-        json!({ "sheets": about.collect::<Vec<_>>(), "sheet": shown })
+        let mut about = json!({ "sheets": about.collect::<Vec<_>>(), "sheet": shown });
+        let charts = self.about_charts(shown);
+        if !charts.is_empty() {
+            about["charts"] = charts.into();
+        }
+        about
     }
 
     /// What an app wants to know about the selected cells: `cells` is their name, `cell` the one with the
@@ -151,6 +156,9 @@ impl Document {
             let looks = style_of(&table.lines[lines.start].cells, caret.letter).looks();
             if !looks.is_empty() {
                 about["cell"]["looks"] = json!(looks);
+            }
+            if let Some(comment) = comment_on(&table.lines[lines.start].cells, caret.letter) {
+                about["cell"]["comment"] = json!(comment);
             }
         }
         let part = Part { rows: block.top..block.bottom + 1, columns: block.left..block.right + 1 };
@@ -203,4 +211,10 @@ impl Document {
         };
         self.rows(sheet).ok()?.copy(selection, shown)
     }
+}
+
+fn is_hidden(lines: &[Line], sheet: &Sheet) -> bool {
+    let title = sheet.title.and_then(|title| lines.get(title));
+    let marks = title.map(|title| &title.cells);
+    marks.into_iter().flatten().any(|it| it.look == CellLook::Hidden && it.is_all())
 }

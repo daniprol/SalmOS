@@ -137,6 +137,7 @@ PDF.
 | ++ctrl+c++, ++ctrl+x++, ++ctrl+v++ | Also work with cells of other spreadsheets. Formulas move along |
 | ++ctrl+b++, ++ctrl+i++, ++ctrl+u++ | Bold, italic and underlined, in an Excel file |
 | ++alt+equal++ | In [Sheets](sheets.md): the sum of what is selected |
+| ++ctrl+f++, ++f3++, ++ctrl+h++ | In Sheets: find words, go to the next ones, and replace them |
 
 ## In the terminal
 

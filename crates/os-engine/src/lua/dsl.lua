@@ -32,11 +32,13 @@
 --                                             else is selected. `read_only` and `refused` say why
 --                                             it can't be changed, or not be saved as it is now. For a
 --                                             table it also has `cells`, the name of what is selected,
---                                             `cell` { name, text, shown, looks }, the one with the
---                                             keyboard, and `numbers` { count, sum, average, min, max }
+--                                             `cell` { name, text, shown, looks, comment }, the one with
+--                                             the keyboard, and `numbers` { count, sum, average, min, max }
 --                                             of those that are selected. For an Excel file it has
---                                             `sheets`, each { name, hidden }, and `sheet`, the name of
---                                             the one that shows
+--                                             `sheets`, each { name, hidden }, `sheet`, the name of the
+--                                             one that shows, and `charts`, those on it, each { name,
+--                                             series }, with a `Chart` { kind, name, labels, values }
+--                                             for each of `series`
 --     cmd.close_document(path)             when no widget shows it any more. What was typed is saved
 --     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
 --                                             the line 3 is "b" and becomes "c". It fails when the old
@@ -57,7 +59,8 @@
 --                                             { ground = "#ffeeaa" }, { side = "center" } and
 --                                             { format = "0.00%" }, and `on = false` takes it away, width
 --                                             { at, letters } for columns, merge { at }, unmerge { at },
---                                             add_sheet { name } and rename_sheet { sheet, name }. There
+--                                             add_sheet { name }, rename_sheet { sheet, name } and
+--                                             remove_sheet { sheet }, which leaves #REF! in formulas. There
 --                                             `at`, `from` and `by` name the first sheet, or another one as
 --                                             in "Prices!B2" and "'My prices'!B2"
 --     cmd.read_cells(path, at)             -> cells_read { path, at, rows }, the numbers and texts in
@@ -83,7 +86,9 @@
 --                                             `selection` to `show`. Without a capital letter in the
 --                                             words, large and small letters are the same. With
 --                                             `against = other` and no words: the next lines that are
---                                             different from this other open document
+--                                             different from this other open document. In an Excel file
+--                                             it looks in all sheets, and `sheet` is the one of the
+--                                             place
 --     cmd.open(path, line)                 opens a file or folder in the app for it, such as a text in
 --                                             Code at this line. Only after somebody clicked. Fails when
 --                                             it isn't there
@@ -368,7 +373,7 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
   replace = check.record({ words = text, with = text }, { at = selection }),
   table = list_of(check.record(
     { change = one_of { "put", "insert", "remove", "fill", "sort", "look", "width", "merge",
-      "unmerge", "add_sheet", "rename_sheet" } },
+      "unmerge", "add_sheet", "rename_sheet", "remove_sheet" } },
     { at = text, text = text, from = text, by = text, down = flag, look = cell_look, on = flag,
       letters = position, sheet = text, name = text })),
   take_back = check.record({ against = text }, { at = selection }),

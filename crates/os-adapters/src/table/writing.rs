@@ -70,12 +70,20 @@ fn sheets_of(lines: &[Line]) -> Vec<Sheet<'_>> {
 /// The steps for rows, columns and sheets that came or went.
 fn shape_steps(was: &[Sheet], now: &[Sheet]) -> Result<Vec<Step>, OsError> {
     let mut steps = Vec::new();
-    for (index, old) in was.iter().enumerate() {
-        // New sheets are the last ones, and all others keep their places.
-        let new = now.get(index).filter(|new| new.title.origin == old.title.origin);
-        let Some(new) = new else {
-            return Err(OsError::File(tr("a sheet can't be deleted or moved yet").into()));
-        };
+    // Some can be gone. New sheets are the last ones, and all others keep their order.
+    let mut kept = now.iter().peekable();
+    let mut pairs = Vec::new();
+    for old in was {
+        match kept.next_if(|new| new.title.origin == old.title.origin) {
+            Some(new) => pairs.push((old, new)),
+            None => steps.push(Step::RemoveSheet { name: old.title.text.clone() }),
+        }
+    }
+    let new: Vec<&Sheet> = kept.collect();
+    if new.iter().any(|new| new.title.origin.is_some()) {
+        return Err(OsError::File(tr("a sheet can't be moved yet").into()));
+    }
+    for (old, new) in &pairs {
         let sheet = &old.title.text;
         let rows = new.rows.iter().map(|row| row.origin.map(|row| row as usize)).collect();
         let columns = (0..MOST_COLUMNS).map(|it| origin_of(&new.title.cells, it)).collect();
@@ -86,12 +94,11 @@ fn shape_steps(was: &[Sheet], now: &[Sheet]) -> Result<Vec<Step>, OsError> {
             steps.extend(shifts.map(|shift| Step::Shift { sheet: sheet.clone(), shift }));
         }
     }
-    for (old, new) in was.iter().zip(now).filter(|(old, new)| old.title.text != new.title.text) {
+    for (old, new) in pairs.iter().filter(|(old, new)| old.title.text != new.title.text) {
         let (from, to) = (old.title.text.clone(), new.title.text.clone());
         steps.push(Step::RenameSheet { from, to });
     }
-    let new = now.iter().skip(was.len());
-    steps.extend(new.map(|sheet| Step::AddSheet { name: sheet.title.text.clone() }));
+    steps.extend(new.iter().map(|sheet| Step::AddSheet { name: sheet.title.text.clone() }));
     Ok(steps)
 }
 

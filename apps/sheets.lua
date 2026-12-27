@@ -12,7 +12,7 @@ app = {
   title = "Sheets",
   icon = "table",
   capabilities = { "fs_read", "fs_write" },
-  messages = { "files_changed", "document", "open_file", "change", "show_chart", "show_sheet" },
+  messages = { "files_changed", "document", "open_file", "change", "show_chart", "show_sheet", "find" },
   fields = {
     open_file = { path = "an Excel or CSV file, such as `budget.xlsx`" },
     change = {
@@ -21,6 +21,7 @@ app = {
     },
     show_chart = { at = "the cells with the numbers, such as `B2:B9`" },
     show_sheet = { name = "a sheet of the Excel file" },
+    find = { value = "words to find in the cells of all sheets" },
   },
   -- The model says only which file and sheet show. So undo is about what is in it.
   undo = false,
@@ -32,13 +33,21 @@ function init()
   return {
     path = "",      -- the file that shows, or "" for the list of files
     files = {},     -- the paths of all tables
-    found = {},     -- the same for each ending that was looked for
+    hits = {},      -- the same for each ending that was looked for
     sheet = 1,      -- the number of the sheet that shows
     about = nil,    -- what the OS says about the file: saved, problem, cells, cell, numbers, sheets
     chart = nil,    -- { at, kind, columns, labels }, each column with a name and its values
+    slides = nil,   -- { at, sheet, min, max, step, sign }, the cell whose number a slider changes
+    no_charts = nil, -- true when the person has closed the charts of the file
     bars = 0,       -- counts up, so that the line for a name gets the keyboard
     name = nil,     -- the name of a new table, while the person types it
     renames = nil,  -- the new name of the sheet, while the person types it
+    bar = nil,      -- "find" or "replace", while the line for it is open
+    words = "",     -- to find, and what replaces them
+    with = "",
+    found = nil,    -- { total, index, selection }, how many cells have the words
+    starts = nil,   -- what was selected before the first letter to find
+    show = nil,     -- the cell to go to
   }
 end
 
@@ -76,15 +85,15 @@ function on.files_changed(m)
 end
 
 function on.files_found(m, msg)
-  m.found[msg.words] = {}
+  m.hits[msg.words] = {}
   for _, hit in ipairs(msg.found) do
     -- A name such as `a.csv.xlsx` is found twice.
     if not hit.is_dir and not hit.line and hit.path:lower():sub(-#msg.words) == msg.words then
-      table.insert(m.found[msg.words], hit.path)
+      table.insert(m.hits[msg.words], hit.path)
     end
   end
   m.files = {}
-  for _, paths in pairs(m.found) do
+  for _, paths in pairs(m.hits) do
     for _, path in ipairs(paths) do table.insert(m.files, path) end
   end
   table.sort(m.files)
@@ -95,6 +104,7 @@ function on.open_file(m, msg) return open(m, msg.path) end
 function open(m, path)
   local old = m.path
   m.path, m.about, m.chart, m.name, m.sheet, m.renames = path, nil, nil, nil, 1, nil
+  m.bar, m.found, m.show, m.no_charts, m.slides = nil, nil, nil, nil, nil
   local commands = { cmd.open_document(path) }
   if old ~= "" and old ~= path then table.insert(commands, cmd.close_document(old)) end
   return commands
@@ -170,9 +180,11 @@ function on.document(m, msg)
   if msg.path ~= m.path then return end
   m.about = {
     saved = msg.saved, problem = msg.problem, cells = msg.cells, cell = msg.cell or { name = "A1" },
-    numbers = msg.numbers, sheets = msg.sheets, stuck = msg.read_only or msg.refused,
+    numbers = msg.numbers, sheets = msg.sheets, charts = msg.charts, selection = msg.selection, stuck = msg.read_only or msg.refused,
     read_only = msg.read_only ~= nil,
   }
+  -- The person went on from there, so the same cell can be shown again.
+  if msg.selection and not is_same(m.show, msg.selection) then m.show = nil end
   if msg.sheets then m.sheet = math.max(1, math.min(m.sheet, #msg.sheets)) end
   if m.chart and not msg.problem then return { read_chart(m) } end
 end
@@ -188,6 +200,41 @@ end
 function on.formula(m, msg)
   if not m.about or msg.value == (m.about.cell.text or "") then return end
   return change(m, { { change = "put", at = m.about.cell.name, text = quoted(msg.value) } })
+end
+
+-- To try numbers, and all formulas and charts follow. It goes from nothing to twice the number.
+function on.slider(m)
+  local number, sign = number_in(m)
+  if slides(m) or not number then
+    m.slides = nil
+    return
+  end
+  local far = number == 0 and 100 or number * 2
+  -- Two digits, and whole numbers stay whole.
+  local step = 10 ^ (math.floor(math.log(math.abs(far), 10)) - 2)
+  if number % 1 == 0 then step = math.max(1, step) end
+  m.slides = { at = m.about.cell.name, sheet = m.sheet, min = math.min(0, far), max = math.max(0, far),
+    step = step, sign = sign }
+end
+
+function on.number(m, msg)
+  if not slides(m) then return end
+  local text = string.format("%.10g", msg.value) .. m.slides.sign
+  if text ~= m.about.cell.text then
+    return change(m, { { change = "put", at = m.slides.at, text = text } })
+  end
+end
+
+-- The number that is typed in the cell, and "%" if that is behind it. A formula has none.
+function number_in(m)
+  local text = m.about and m.about.cell.text or ""
+  local number, sign = text:match("^(%-?[%d.]+)(%%?)$")
+  return number and tonumber(number), sign
+end
+
+-- Another cell has no slider, until the person wants one.
+function slides(m)
+  return m.slides ~= nil and number_in(m) ~= nil and m.slides.at == m.about.cell.name and m.slides.sheet == m.sheet
 end
 
 -- The first and the last row and column of what is selected, as in "B" and 2.
@@ -325,6 +372,13 @@ function on.new_sheet(m)
   return change(m, { { change = "add_sheet", name = tr("Sheet") .. number } })
 end
 
+-- Undo brings it back.
+function on.delete_sheet(m)
+  local name = sheet_name(m)
+  m.sheet = math.max(1, m.sheet - 1)
+  return change(m, { { change = "remove_sheet", sheet = name } })
+end
+
 function on.rename_sheet(m) m.bars, m.renames = m.bars + 1, sheet_name(m) end
 function on.keep_name(m) m.renames = nil end
 
@@ -382,6 +436,109 @@ function on.cells(m, msg)
   if side then return give_look(m, { side = side }, true) end
   local does = msg.index == 5 and "merge" or "unmerge"
   return change(m, { { change = does, at = m.about.cells } })
+end
+
+---------------------------------------------------------------------------------------------------
+-- Finding words in cells, and putting others in their place
+---------------------------------------------------------------------------------------------------
+
+function is_same(a, b)
+  if not a or not b then return false end
+  return a.from.line == b.from.line and a.from.letter == b.from.letter
+    and a.to.line == b.to.line and a.to.letter == b.to.letter
+end
+
+function on.find(m, msg)
+  open_bar(m, "find")
+  if msg.value then
+    m.words = msg.value
+    return find(m, m.starts)
+  end
+end
+
+function on.replace(m) open_bar(m, "replace") end
+
+function open_bar(m, does)
+  m.bars, m.bar, m.found, m.starts = m.bars + 1, does, nil, selection(m)
+end
+
+function on.close_bar(m) m.bar, m.found = nil, nil end
+
+function selection(m)
+  local start = { line = 1, letter = 1 }
+  return m.show or m.about and m.about.selection or { from = start, to = start }
+end
+
+function on.words(m, msg)
+  m.words = msg.value
+  -- With each letter it looks again from where the person was.
+  return find(m, msg.submit and selection(m) or m.starts)
+end
+
+function on.next(m) return find(m, selection(m)) end
+function on.previous(m) return find(m, selection(m), true) end
+
+function find(m, from, back)
+  m.found = nil
+  if m.path == "" or m.words == "" then return end
+  return { cmd.find_in_document(m.path, m.words, from, back) }
+end
+
+function on.document_found(m, msg)
+  if msg.path ~= m.path or msg.words ~= m.words then return end
+  m.found = { total = msg.total, index = msg.index, selection = msg.selection }
+  if not msg.selection then return end
+  m.show = msg.selection
+  for i, sheet in ipairs(m.about and m.about.sheets or {}) do
+    if sheet.name == msg.sheet then m.sheet = i end
+  end
+end
+
+function on.with(m, msg)
+  m.with = msg.value
+  if msg.submit then return on.replace_one(m) end
+end
+
+-- What a formula shows can be found, but only what is typed in a cell can be replaced.
+function on.replace_one(m)
+  local at = selection(m)
+  if not m.found or not is_same(m.found.selection, at) then return on.next(m) end
+  return {
+    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with, at = at } },
+    cmd.find_in_document(m.path, m.words, at),
+  }
+end
+
+function on.replace_all(m)
+  return {
+    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with } },
+    cmd.find_in_document(m.path, m.words, selection(m)),
+  }
+end
+
+function find_bar(m)
+  if not m.bar then return nil end
+  local none = not m.found or m.found.total == 0
+  local count = ""
+  if m.words ~= "" and m.found then
+    count = none and tr("Nothing found")
+      or tr("{number} of {total}", { number = m.found.index, total = m.found.total })
+  end
+  return Column {
+    gap = 4,
+    Row {
+      Input { id = "words:" .. m.bars, value = m.words, placeholder = tr("Find"), select_all = true },
+      Text(count, "dim"),
+      Button { id = "previous", icon = "up", tip = tr("Previous"), disabled = none },
+      Button { id = "next", label = tr("Next"), disabled = none },
+      Button { id = "close_bar", icon = "close", tip = tr("Close") },
+    },
+    m.bar == "replace" and Row {
+      Input { id = "with", value = m.with, placeholder = tr("Replace with"), select_all = true },
+      Button { id = "replace_one", label = tr("Replace"), disabled = none or not can_change(m) },
+      Button { id = "replace_all", label = tr("Replace all"), disabled = none or not can_change(m) },
+    },
+  }
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -463,14 +620,17 @@ end
 
 function view(m)
   if m.path == "" then return start(m) end
-  local document = Document { id = "table", path = m.path, look = "table", sheet = sheet_name(m) }
+  local document = Document { id = "table", path = m.path, look = "table", sheet = sheet_name(m),
+    show = m.show, find = m.bar and m.words or nil }
   local names, numbers = tabs(m)
   return Window(m.path:match("[^/]*$"), {
     w = 900, h = 560, flush = true,
     toolbar(m),
+    find_bar(m),
     m.renames and rename_line(m) or formula_line(m),
     #names > 1 and Tabs { id = "sheets", labels = names, selected_index = place_of(numbers, m.sheet) },
-    m.chart and SplitPane { ratio = 0.62, document, chart(m) } or document,
+    (m.chart or shows_charts(m)) and SplitPane { ratio = 0.62, document, charts(m) } or document,
+    m.about and m.about.cell.comment and Text(tr("Comment") .. ": " .. m.about.cell.comment),
     Text(status(m), "dim"),
     menus = menus(m),
   })
@@ -509,6 +669,8 @@ function toolbar(m)
     tr("Row above"), tr("Row below"), tr("Column on the left"), tr("Column on the right"),
   }
   if is_book(m) then table.insert(insert, tr("Sheet")) end
+  local delete = { tr("Rows"), tr("Columns") }
+  if is_book(m) then table.insert(delete, tr("Sheet")) end
   local bar = Row {
     gap = 2,
     Button { id = "all_files", icon = "back", tip = tr("All tables") },
@@ -516,9 +678,10 @@ function toolbar(m)
     Button { id = "sort_up", label = "A→Z", tip = tr("Sort, the smallest first"), disabled = not has },
     Button { id = "sort_down", label = "Z→A", tip = tr("Sort, the largest first"), disabled = not has },
     Menu { id = "insert", label = tr("Insert"), items = insert },
-    Menu { id = "remove", label = tr("Delete"), items = { tr("Rows"), tr("Columns") } },
+    Menu { id = "remove", label = tr("Delete"), items = delete },
     Button { id = "chart", icon = "chart", tip = tr("Chart of what is selected"), disabled = not has,
       active = m.chart ~= nil },
+    Button { id = "find", icon = "search", tip = tr("Find in this file") },
   }
   if is_book(m) then add_looks(m, bar.children) end
   table.insert(bar.children, Text { content = m.about and m.about.cells or "", style = "dim", align = "right" })
@@ -568,18 +731,54 @@ end
 
 function on.remove(m, msg)
   if msg.index == 1 then return on.delete_rows(m) end
-  return on.delete_columns(m)
+  if msg.index == 2 then return on.delete_columns(m) end
+  return on.delete_sheet(m)
 end
 
 function formula_line(m)
   local cell = m.about and m.about.cell or {}
+  local number, about = number_in(m), slides(m) and m.slides
   return Row {
     Input { id = "formula", value = cell.text or "",
       placeholder = tr("A number, a text, or a formula such as =SUM(A1:A9)") },
+    about and Slider { id = "number", value = math.max(about.min, math.min(number, about.max)),
+      min = about.min, max = about.max, step = about.step },
+    Button { id = "slider", icon = "target", tip = tr("Try numbers with a slider"), active = about and true,
+      disabled = not number or not can_change(m) },
   }
 end
 
-function chart(m)
+-- The charts that an Excel file has come with what the OS says about it, with the numbers of now.
+function shows_charts(m)
+  return m.about ~= nil and m.about.charts ~= nil and not m.no_charts
+end
+
+function on.file_charts(m) m.no_charts = not m.no_charts or nil end
+
+function charts(m)
+  local parts = m.chart and own_chart(m) or {}
+  if shows_charts(m) then
+    table.insert(parts, Row {
+      Text(tr("Charts in this file"), "dim"),
+      Button { id = "file_charts", icon = "close", tip = tr("Close") },
+    })
+    for _, it in ipairs(m.about.charts) do add_chart(parts, it) end
+  end
+  return Scroll { id = "charts", Column(parts) }
+end
+
+-- All series of a chart have the same scale, so that they can be compared below each other.
+function add_chart(parts, it)
+  local most = 0
+  for _, series in ipairs(it.series) do most = math.max(most, table.unpack(series.values)) end
+  table.insert(parts, Text(it.name, "strong"))
+  for _, series in ipairs(it.series) do
+    if series.name ~= "" and series.name ~= it.name then table.insert(parts, Text(series.name, "dim")) end
+    table.insert(parts, Chart { series.kind, series.values, labels = series.labels, max = most > 0 and most or nil })
+  end
+end
+
+function own_chart(m)
   local about = m.chart
   local parts = { Select { id = "kind", options = { tr("Bar chart"), tr("Line chart") },
     selected_index = about.kind == "line" and 2 or 1 } }
@@ -590,7 +789,7 @@ function chart(m)
   if #about.columns == 0 then
     table.insert(parts, Text(tr("Select cells with numbers for a chart."), "dim"))
   end
-  return Scroll { id = "charts", Column(parts) }
+  return parts
 end
 
 function status(m)
@@ -635,7 +834,20 @@ function menus(m)
   local for_sheets = {
     { id = "rename_sheet", label = tr("Rename"), icon = "pencil", disabled = not has },
     { id = "new_sheet", label = tr("New sheet"), icon = "plus", disabled = not has },
+    { id = "delete_sheet", label = tr("Delete sheet"), icon = "trash", disabled = not has or #tabs(m) < 2 },
   }
+  for _, item in ipairs {
+    { label = "-" },
+    { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f" },
+    { id = "next", label = tr("Next"), keys = "f3", disabled = m.words == "" },
+    { id = "previous", label = tr("Previous"), keys = "shift+f3", disabled = m.words == "" },
+    { id = "replace", label = tr("Replace…"), keys = "ctrl+h", disabled = not has },
+    m.bar and { id = "close_bar", label = tr("Cancel"), keys = "escape" } or nil,
+  } do table.insert(for_table, item) end
+  if m.about and m.about.charts then
+    table.insert(for_table, { id = "file_charts", icon = "chart",
+      label = m.no_charts and tr("Show the charts in this file") or tr("Hide the charts in this file") })
+  end
   if is_book(m) then
     table.insert(for_table, { label = "-" })
     for _, item in ipairs(for_sheets) do table.insert(for_table, item) end
