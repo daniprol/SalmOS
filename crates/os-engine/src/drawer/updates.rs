@@ -115,28 +115,36 @@ impl Runtime {
     }
 
     /// `os.update_app`: puts another version of a saved app in its place, the one that the person looked at.
-    /// Its data and tags stay. It may do what its author asks for now, but for what the person took away.
     pub(crate) fn update_app(&mut self, message: &Message) -> Result<(), OsError> {
-        let (id, title) = self.saved_app(message)?;
+        let (id, _) = self.saved_app(message)?;
+        let source: PackageSource = part(message, "source")?;
+        let address = self.drawer.source(&id).and_then(PackageSource::address);
+        if address.is_none() || address != source.address() {
+            return Err(OsError::Invalid(tr("that is another app").into()));
+        }
+        self.take_version(message, &id)
+    }
+
+    /// Puts the package of a message in the place of a saved app that was a package before. Its data and tags
+    /// stay. It may do what its author asks for now, but for what the person took away.
+    pub(super) fn take_version(&mut self, message: &Message, id: &str) -> Result<(), OsError> {
         let package: Package = part(message, "package")?;
         let source: PackageSource = part(message, "source")?;
-        let (head, old) = self.drawer.text(&id).map(read).unwrap_or_default();
+        let (head, old) = self.drawer.text(id).map(read).unwrap_or_default();
         let old = old.to_string();
         let known = self.drawer.apps().find(|app| app.info.id == id);
         let known = known.and_then(|app| Some((app.installed.clone()?, app)));
         let Some((installed, app)) = known else {
             return Err(OsError::Invalid(tr("this app can't be updated").into()));
         };
-        if installed.source.address().is_none() || installed.source.address() != source.address() {
-            return Err(OsError::Invalid(tr("that is another app").into()));
-        }
+        let title = app.info.title.clone();
         let (may, asks) = (app.may.clone(), app.asks.clone());
         let code = self.code_in(&package)?;
         let (_, code) = read(&code);
-        let wants = limited(&package, self.check_app(&id, code)?.1);
+        let wants = limited(&package, self.check_app(id, code)?.1);
         let new = pin(code, &allowed_after(&wants, &may, &asks));
         // It has to start with what the person took away before too.
-        self.check_app(&id, &new)?;
+        self.check_app(id, &new)?;
         let installed = Installed {
             version: package.version.clone(),
             about: package.about.clone(),
@@ -150,8 +158,8 @@ impl Runtime {
         let names: [(&str, &dyn std::fmt::Display); 2] =
             [("title", &title), ("number", &package.version)];
         let label = tr_with("Updated {title} to version {number}", &names);
-        self.put_in_drawer(message, &id, Some(head.above(&new)), label)?;
-        self.mark_shared_app(&id, &source);
+        self.put_in_drawer(message, id, Some(head.above(&new)), label)?;
+        self.mark_shared_app(id, &source);
         self.renew_windows(&old, &new);
         Ok(())
     }

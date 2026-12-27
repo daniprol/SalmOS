@@ -84,3 +84,22 @@ fn only_an_app_gets_into_the_drawer() {
         assert!(error.to_string().contains("no app in it"), "{error}");
     }
 }
+
+#[test]
+fn an_app_from_a_friend_gets_its_updates_after_getting_it_from_its_repository() {
+    let mut desk = TestDesk::new();
+    let get = |source: &PackageSource| json!({ "package": trips(), "source": source });
+    let friend = PackageSource::Person { handle: "ana".into() };
+    desk.person("desktop", "os.import_app", get(&friend));
+    desk.person("desktop", "os.tag_app", json!({ "app": "city-trips", "tags": "home" }));
+    desk.person("desktop", "os.import_app", get(&repo()));
+    assert_eq!(desk.saved(), saved(&[("city-trips", "home")]), "it is still the same app");
+    let source = |desk: &mut TestDesk| desk.info().saved_apps.remove(0).installed.unwrap().source;
+    assert_eq!(source(&mut desk), repo());
+    // Neither another place nor the same one a second time.
+    let other = PackageSource::Repo { repo: "eve/trips".into(), commit: "0123".into() };
+    for again in [friend, other, repo()] {
+        desk.refuses(Actor::Human, "os.import_app", get(&again));
+    }
+    assert_eq!(source(&mut desk), repo());
+}

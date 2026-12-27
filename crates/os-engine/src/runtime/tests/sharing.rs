@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use os_core::{Actor, Command, OsError, Role, Scope, UiNode};
+use os_core::{Actor, Command, Message, OsError, Role, Scope, UiNode};
 use serde_json::json;
 
 use super::{BUTTON, claude, delete, write};
@@ -44,6 +44,18 @@ fn only_the_person_here_invites_and_ends_it() {
     desk.person("desktop", "os.unshare", first.clone());
     assert_eq!(desk.os.invites(), &invites[1..]);
     assert!(desk.send(Actor::Human, "desktop", "os.unshare", first).is_err());
+}
+
+#[test]
+fn what_is_refused_is_said_on_the_window() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let send = |desk: &mut TestDesk, msg_type: &str| {
+        desk.os.act(Message::new(laptop(), "one", msg_type, json!({ "arg": "editor" })));
+        json!(desk.window("one")).to_string()
+    };
+    assert!(!send(&mut desk, "os.redo").contains("os.dismiss_error"), "there is nothing to redo");
+    assert!(send(&mut desk, "os.share").contains("can't send `os.share`"));
 }
 
 #[test]

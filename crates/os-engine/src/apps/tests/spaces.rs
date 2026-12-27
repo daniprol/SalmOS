@@ -327,8 +327,11 @@ fn a_compiled_app_goes_with_its_workspace() {
     make_trip(&mut desk);
     desk.open("count");
     desk.click("count", "add:1");
+    desk.os.act(Message::new(marta(), "count", "os.share", json!({ "arg": "editor" })));
+    assert!(desk.text("count").contains("can't send"));
     desk.os("os.save_space", json!({ "id": TRIP }));
     let file = desk.file("Trip.salmos").unwrap();
+    assert!(!file.contains("can't send"), "old problems stay here");
 
     let mut other = desk_from(&[("Trip.salmos", &file)], |_| {});
     let page = look_at(&mut other, "Trip.salmos");

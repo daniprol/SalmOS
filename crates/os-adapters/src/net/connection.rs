@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, Package, Role};
+use os_core::{Desktop, Message, NetPacket, Package, Role, clean_name};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
@@ -24,7 +24,6 @@ const PACKAGE_TIMEOUT: Duration = Duration::from_secs(300);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Enough for the text of a long note.
 const MAX_PACKET_BYTES: usize = 1024 * 1024;
-const MAX_NAME_CHARS: usize = 32;
 
 /// Messages that only the person may send, here or at another computer of theirs: they answer the questions
 /// of the OS.
@@ -113,7 +112,7 @@ async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<Hello, Good
         return Err("the first packet must be HELLO");
     };
     let access = hub.access(&token).ok_or(WRONG_TOKEN)?;
-    Ok(Hello::Access(clean_name(access.name.as_ref().unwrap_or(&name)), access))
+    Ok(Hello::Access(guest_name(access.name.as_ref().unwrap_or(&name)), access))
 }
 
 async fn pair(
@@ -300,17 +299,9 @@ fn has_window(desktop: &Desktop, id: &str) -> bool {
     desktop.windows.iter().any(|window| window.id() == Some(id))
 }
 
-/// Keeps letters, digits and a few signs, so that a name can't pretend to be something else.
-pub(super) fn clean_name(wanted: &str) -> String {
-    let kept: String = wanted
-        .chars()
-        .filter(|c| c.is_alphanumeric() || " -_.".contains(*c))
-        .take(MAX_NAME_CHARS)
-        .collect();
-    match kept.trim() {
-        "" => "guest".into(),
-        name => name.into(),
-    }
+/// The name that somebody gave, or `guest`.
+pub(super) fn guest_name(wanted: &str) -> String {
+    clean_name(wanted).unwrap_or_else(|| "guest".into())
 }
 
 /// Adds a person. When the name is taken they get a number, so nobody can act as another.
@@ -398,13 +389,5 @@ mod tests {
             let arrived = sent(message(msg_type), Role::Owner).unwrap();
             assert_eq!(arrived.actor, Actor::Device("ana".into()));
         }
-    }
-
-    #[test]
-    fn names_are_short_and_harmless() {
-        assert_eq!(clean_name("José 2"), "José 2");
-        assert_eq!(clean_name(" \u{202e}ana:\n\u{1b}[31m "), "ana31m");
-        assert_eq!(clean_name("\u{200b}\t"), "guest");
-        assert_eq!(clean_name(&"x".repeat(1_000)).len(), MAX_NAME_CHARS);
     }
 }

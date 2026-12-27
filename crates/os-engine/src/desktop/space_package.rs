@@ -83,7 +83,9 @@ impl Runtime {
         let windows = space.windows.iter().filter_map(|id| self.windows.get(id));
         for window in windows.filter(|it| it.app_id != TALK_ID || message.payload["talk"] == true) {
             packed.foreign.insert(window.id.clone(), self.marks.of_window(&window.id));
-            packed.windows.push(PackedWindow { title: window.title(), saved: window.save() });
+            // What went wrong here helps nobody else.
+            let saved = SavedWindow { error: None, ..window.save() };
+            packed.windows.push(PackedWindow { title: window.title(), saved });
         }
         let mut files = BTreeMap::new();
         if message.payload["files"] == true {

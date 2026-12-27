@@ -5,7 +5,9 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use os_core::{Baggage, Device, DeviceInfo, DeviceNow, Message, OsError, Pairing, Scope, tr};
+use os_core::{
+    Baggage, Device, DeviceInfo, DeviceNow, Message, OsError, Pairing, Scope, clean_name, tr,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -14,7 +16,6 @@ use crate::desktop::text;
 
 /// The name of the list among the store's values.
 const DEVICES: &str = "devices";
-const MAX_NAME: usize = 32;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -242,11 +243,4 @@ impl Runtime {
 fn baggage(message: &Message) -> Baggage {
     let has = |key: &str| message.payload[key] == true;
     Baggage { look: has("look"), apps: has("apps"), files: has("files") }
-}
-
-/// Letters, digits and a few signs, as the network allows them. `None` when nothing is left.
-fn clean_name(name: &str) -> Option<String> {
-    let kept = name.chars().filter(|c| c.is_alphanumeric() || " -_.".contains(*c));
-    let kept: String = kept.take(MAX_NAME).collect();
-    Some(kept.trim().to_string()).filter(|name| !name.is_empty())
 }

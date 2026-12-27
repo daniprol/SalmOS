@@ -202,6 +202,16 @@ impl Runtime {
         result
     }
 
+    /// [`Runtime::dispatch`] for somebody at a screen, here or at another computer. A message that makes no sense
+    /// at this moment, such as an undo with an empty history, does nothing. Real problems are shown on the window.
+    pub fn act(&mut self, message: Message) {
+        let window_id = message.window_id.clone();
+        match self.dispatch(message) {
+            Ok(()) | Err(OsError::Invalid(_) | OsError::UnknownWindow(_)) => {}
+            Err(error) => self.show_error(&window_id, error.to_string()),
+        }
+    }
+
     /// [`Runtime::dispatch`] for the agent itself, which goes on when the message is done. `run` is
     /// what it does this for.
     pub(crate) fn perform(&mut self, message: Message, run: Option<String>) -> Result<(), OsError> {

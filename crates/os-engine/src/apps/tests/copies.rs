@@ -191,3 +191,17 @@ fn only_the_person_chooses_and_only_what_is_on_the_screen() {
     assert!(is_same(&mut desk, &Actor::Human, "branch_read", made_up));
     assert_eq!(desk.file("b.txt").as_deref(), Some("b"));
 }
+
+#[test]
+fn another_computer_of_the_person_keeps_a_copy_too() {
+    let mut desk = tidied(1);
+    let does = |desk: &mut Desk, actor: Actor, msg_type: &str| {
+        let _ = desk.os.dispatch(Message::new(actor, "agents", msg_type, json!({})));
+        desk.wait();
+    };
+    desk.use_page("copies");
+    does(&mut desk, Actor::Remote("ana".into()), "keep");
+    assert_eq!(desk.file("a.txt").as_deref(), Some("one\ntwo\n"), "a guest decides nothing");
+    does(&mut desk, Actor::Device("Laptop".into()), "keep");
+    assert_eq!(desk.file("a.txt").as_deref(), Some("one\nagent\n"));
+}

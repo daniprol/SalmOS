@@ -100,7 +100,7 @@ output is data for the agent, and what the agent then wants to do passes the sam
 An address or a form in the Browser works like the line in Terminal: one word of somebody else in it is
 enough for a question, which shows all that would be sent.
 
-Only the person at this computer can answer. A remote guest sees the question without buttons. No app,
+Only you can answer, here or on [another computer of yours](../devices.md). A remote guest sees the question without buttons. No app,
 agent or remote guest can send that answer, and the OS rejects an app that tries to create the question
 itself.
 
@@ -109,7 +109,7 @@ buttons. So no app can wear you down.
 
 ## Apps from somebody else
 
-An app that you [import](../apps/drawer.md#share-an-app) is Lua code that a stranger may have written.
+An app that you [import](../apps/drawer.md#share-an-app) is code that a stranger may have written, in Lua or [compiled](../apps/webassembly.md).
 SalmOS treats it like an app of the agent, from the first time you open it and for ever: the same sandbox,
 and the same questions as for "everybody else". Before it is in your drawer, you see its code and what it
 may do, and it never gets more than that. For an agent, the texts in such an app are

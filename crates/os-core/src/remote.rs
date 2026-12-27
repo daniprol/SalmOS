@@ -19,6 +19,16 @@ use crate::ui::Desktop;
 /// The name of each person, and the id of the window they are looking at.
 pub type People = BTreeMap<String, Option<String>>;
 
+const MAX_NAME: usize = 32;
+
+/// The name of a person or a device as others see it. It keeps letters, digits and a few signs, so that a name
+/// can't pretend to be something else. `None` when nothing is left.
+pub fn clean_name(wanted: &str) -> Option<String> {
+    let kept = wanted.chars().filter(|c| c.is_alphanumeric() || " -_.".contains(*c));
+    let kept: String = kept.take(MAX_NAME).collect();
+    Some(kept.trim().to_string()).filter(|name| !name.is_empty())
+}
+
 /// Goes to the desktop of a link, with the name that others see there. It calls the function when something
 /// arrived. Waits for the connection, so it belongs on a background thread.
 pub type JoinDesktop =
@@ -199,4 +209,17 @@ fn apply_one(root: &mut Value, op: &PatchOp) -> Option<()> {
 fn parent_and_key<'a>(root: &'a mut Value, path: &str) -> Option<(&'a mut Value, String)> {
     let (parent, key) = path.rsplit_once('/')?;
     Some((root.pointer_mut(parent)?, key.replace("~1", "/").replace("~0", "~")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_short_and_harmless() {
+        assert_eq!(clean_name("José 2").as_deref(), Some("José 2"));
+        assert_eq!(clean_name(" \u{202e}ana:\n\u{1b}[31m ").as_deref(), Some("ana31m"));
+        assert_eq!(clean_name("\u{200b}\t"), None);
+        assert_eq!(clean_name(&"x".repeat(1_000)).unwrap().len(), MAX_NAME);
+    }
 }

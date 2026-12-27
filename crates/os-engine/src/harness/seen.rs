@@ -188,7 +188,7 @@ impl Runtime {
         match (&change.run, &change.actor) {
             (Some(run), _) if run == id => None,
             (Some(_), _) | (None, Actor::Agent(_)) => Some("another agent"),
-            (None, Actor::Human) => Some("the person"),
+            (None, Actor::Human | Actor::Device(_)) => Some("the person"),
             _ => Some(UNKNOWN),
         }
     }

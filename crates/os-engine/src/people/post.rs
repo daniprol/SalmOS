@@ -155,7 +155,8 @@ impl Runtime {
                 };
             }
             PeopleNews::Kept(Ok(card)) => {
-                self.settings.online.handle = card.handle.clone();
+                let online = &mut self.settings.online;
+                (online.handle, online.name) = (card.handle.clone(), card.name.clone());
                 let saved = self.save_settings();
                 self.circle.me = Some(card);
                 self.save_people();

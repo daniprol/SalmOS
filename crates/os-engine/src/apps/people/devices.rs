@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use super::adding;
+use crate::apps::file_manager::day_text;
 use crate::apps::widgets::{button, checkbox, dim, input, row, send_to, spaced, table, text};
 use crate::desktop::DESKTOP_ID;
 use crate::lua::local_times;
@@ -226,7 +227,7 @@ fn how_it_is(device: &Device, now: &DeviceNow) -> String {
         };
     }
     let seen = device.seen_ms.and_then(|at| local_times(&[at]).ok()?.pop());
-    seen.map_or(tr("off").into(), |time| tr_with("off since {time}", &[("time", &time)]))
+    seen.map_or(tr("off").into(), |time| tr_with("off since {time}", &[("time", &day_text(&time))]))
 }
 
 fn what_it_does(now: &DeviceNow) -> String {

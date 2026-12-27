@@ -62,7 +62,13 @@ impl Runtime {
         let source: PackageSource = part(message, "source")?;
         let code = self.code_in(&package)?;
         let (head, code) = read(&code);
-        if let Some(id) = self.drawer.with_shared_code(code) {
+        if let Some(id) = self.drawer.with_shared_code(code).map(String::from) {
+            // It came from a friend or in a file, and now from where its next versions will be.
+            let is_new_place = source.address().is_some()
+                && self.drawer.source(&id).is_some_and(|known| known.address().is_none());
+            if is_new_place && package.has_manifest() {
+                return self.take_version(message, &id);
+            }
             return Err(OsError::Invalid(tr_with(
                 "the drawer has this app already, as `{id}`",
                 &[("id", &id)],

@@ -46,7 +46,9 @@ open **Updates** at the left. Nothing updates itself. For each app you see:
 open go on with the new code, and what you took away from the app stays away. ++ctrl+z++ brings the old version back.
 **Skip this version** waits for the next one.
 
-An app from a file has no address, so it has no updates. The same goes for a plain Lua file, which has no version.
+An app from a file or from somebody you know has no address, so it has no updates. When you get the same app from Discover or
+from its repository too, it has them from then on, and its data and tags stay. A plain Lua file has no version, so it never has
+updates.
 
 ## Share an app
 

@@ -24,8 +24,7 @@ mod view;
 
 use os_core::package::repo_of;
 use os_core::{
-    Actor, App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode, tr,
-    tr_with,
+    App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -194,7 +193,7 @@ impl Drawer {
                     self.model.close_pages();
                 } else if !is_address(words) {
                     return self.open();
-                } else if msg.actor == Actor::Human {
+                } else if msg.actor.is_owner() {
                     let address = std::mem::take(&mut self.model.words);
                     return self.model.look_at(address.trim());
                 }

@@ -37,7 +37,7 @@ impl Drawer {
         }
         let is_there = self.shelf() == Shelf::Discover && self.model.importing.is_none();
         match msg.msg_type.as_str() {
-            "publish" if self.has_market() && msg.actor == Actor::Human => {
+            "publish" if self.has_market() && msg.actor.is_owner() => {
                 let page = match self.selected() {
                     Some(Item::App(app)) => Some(Publish::new(app)),
                     _ => None,
@@ -49,7 +49,7 @@ impl Drawer {
                 let words = msg.text("value").unwrap_or_default();
                 (!is_address(words)).then(|| self.model.discover.find(words))
             }
-            LOOK if msg.actor == Actor::Human => {
+            LOOK if msg.actor.is_owner() => {
                 let repo = msg.text("arg").unwrap_or_default().to_string();
                 let commands = self.model.look_at(&repo);
                 self.model.discover.chosen = Some(repo);

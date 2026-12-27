@@ -12,8 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::{Actor, Message};
 use crate::remote::People;
-use crate::run::Run;
-use crate::ui::{AgentStatus, Desktop, TITLE_MENU, UiNode};
+use crate::ui::{Desktop, TITLE_MENU, UiNode};
 
 /// A part of the desktop.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
@@ -183,7 +182,8 @@ impl Scope {
             news,
             focused,
             questions: _,
-            agent,
+            // What the person and the agent say to each other can be about anything, also about private files.
+            agent: _,
             shortcuts: _,
             second_screen: _,
             device: _,
@@ -198,7 +198,6 @@ impl Scope {
                 .collect(),
             news: news.into_iter().filter(|(id, _)| is_in(id)).collect(),
             focused: focused.filter(|id| is_in(id)),
-            agent: about(agent, is_in),
             ..Desktop::default()
         }
     }
@@ -234,21 +233,6 @@ fn for_a_guest(mut window: UiNode) -> UiNode {
         }
     });
     window
-}
-
-/// The conversations about these windows.
-fn about(agent: AgentStatus, is_in: impl Fn(&str) -> bool) -> AgentStatus {
-    let AgentStatus { connected, confined, paused, conversations, runs, branches: _ } = agent;
-    let is_run = |run: &Run| is_in(&run.window_id) && is_in(&run.conversation);
-    AgentStatus {
-        connected,
-        confined,
-        paused,
-        conversations: conversations.into_iter().filter(|it| is_in(&it.id)).collect(),
-        runs: runs.into_iter().filter(is_run).collect(),
-        // The person decides about these, with files that a guest doesn't see.
-        branches: Vec::new(),
-    }
 }
 
 impl Role {
@@ -304,14 +288,8 @@ mod tests {
         assert_eq!(ids(&part), ["notes"]);
         assert_eq!((part.theme.as_str(), &part.focused), ("win95", &None));
         assert_eq!(part.news, [("notes".to_string(), 1)].into());
-        assert_eq!((part.agent.runs.len(), part.agent.conversations.len()), (1, 1));
-        let rest = Desktop {
-            windows: Vec::new(),
-            agent: AgentStatus::default(),
-            news: Default::default(),
-            theme: String::new(),
-            ..part
-        };
+        let rest =
+            Desktop { windows: Vec::new(), news: Default::default(), theme: String::new(), ..part };
         assert_eq!(rest, Desktop::default());
         assert_eq!(Scope::Desktop.part_of(desktop(), &[]), desktop());
     }
