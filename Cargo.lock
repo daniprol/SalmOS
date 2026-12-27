@@ -3083,6 +3083,7 @@ dependencies = [
 name = "os-engine"
 version = "0.3.0"
 dependencies = [
+ "base64",
  "ignore",
  "landlock",
  "libc",

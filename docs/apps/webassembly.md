@@ -71,7 +71,7 @@ salmos --apps target/wasm32-wasip1/release
 ```
 
 Counter has an icon on the desktop now. To keep it, copy `counter.wasm` to the folder `apps`, beside your
-[Lua apps](tutorial.md#1-a-window).
+[Lua apps](tutorial.md#1-a-window), or [make a package](#share-it) and get it in the app drawer.
 
 !!! tip "Without opening a window"
     `salmos --headless --apps target/wasm32-wasip1/release --run 'open counter' --run 'click counter add' --run tree` shows
@@ -89,6 +89,24 @@ Counter has an icon on the desktop now. To keep it, copy `counter.wasm` to the f
 | `UiNode` | All [widgets](widgets.md), also those that `ui` has no function for |
 
 Positions count from 0 here, and from 1 in Lua.
+
+## Share it
+
+A compiled app is a [package](packages.md) like every other one, and its `entry` is the program. Put both files into a
+public repository on GitHub:
+
+```text
+counter/
+  salmos.json
+  counter.wasm
+```
+
+```json
+{ "id": "counter", "name": "Counter", "version": "1.0", "about": "Counts", "entry": "counter.wasm" }
+```
+
+Others write `owner/repo` into the [app drawer](drawer.md#get-an-app-from-somebody-else). They see what the app may do, and can
+try it first. From the drawer, everybody can share it again, also as one `.salmos` file.
 
 ## In another language
 

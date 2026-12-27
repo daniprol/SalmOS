@@ -84,7 +84,7 @@ impl Candidate {
             ]),
             Err(problem) => parts.push(text(visible(problem), TextStyle::Error)),
         }
-        if !self.code.is_empty() {
+        if !self.code.is_empty() || self.is_compiled {
             parts.push(UiNode::Separator);
             parts.push(self.about_code());
         }
@@ -112,15 +112,19 @@ impl Candidate {
 
     /// Its size as a link to all of it, and where it is.
     fn about_code(&self) -> UiNode {
-        let lines = tr_with("{count} lines", &[("count", &self.code.lines().count())]);
         let link = |id: &str, label: String| UiNode::Link {
             id: id.into(),
             label,
             style: TextStyle::Normal,
         };
         let normal = |words: String| text(words, TextStyle::Normal);
-        let mut words =
-            vec![normal(tr("What is in the file:").to_string() + " "), link("code", lines)];
+        let content = if self.is_compiled {
+            normal(tr("a compiled program, which nobody can read").into())
+        } else {
+            let lines = self.code.lines().count();
+            link("code", tr_with("{count} lines", &[("count", &lines)]))
+        };
+        let mut words = vec![normal(tr("What is in the file:").to_string() + " "), content];
         if let Some(page) = self.source.page() {
             words.push(normal(" · ".into()));
             words.push(link("source", page.trim_start_matches("https://").into()));

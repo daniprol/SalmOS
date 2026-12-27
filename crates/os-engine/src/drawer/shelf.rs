@@ -54,6 +54,11 @@ impl Shelf {
         shelf
     }
 
+    /// The programs of the compiled apps in here.
+    pub fn programs(&self) -> Programs {
+        Programs::open(&self.folder)
+    }
+
     pub fn apps(&self) -> impl Iterator<Item = &SavedApp> {
         self.apps.iter().map(|(app, _)| app)
     }

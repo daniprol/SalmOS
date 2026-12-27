@@ -32,6 +32,8 @@ pub const MANIFEST: &str = "salmos.json";
 pub const ENDING: &str = ".salmos";
 /// The file beside the manifest with what is new, when [`Package::news`] doesn't say it.
 pub const CHANGES: &str = "CHANGES.md";
+/// The most that a file of a package may have. A compiled app needs far more than one in Lua.
+pub const MAX_BYTES: u64 = 12 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Package {

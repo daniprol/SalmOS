@@ -1,9 +1,10 @@
 //! Apps in WebAssembly from the outside. The programs are written by hand, in the text form of
 //! WebAssembly, so that the tests need no other compiler.
 
-use os_core::{Actor, App, AppState, Capability, Command, May, Message, UiNode};
+use os_core::{Actor, App, AppState, Capability, Command, May, Message, Package, UiNode};
 use serde_json::{Value, json};
 
+use super::packages::{packed, program_in};
 use super::{Program, Programs, look};
 use crate::harness::agent;
 use crate::lua::find_apps;
@@ -72,12 +73,20 @@ fn window(children: Value) -> Value {
     json!({ "type": "window", "title": "Counter", "children": children })
 }
 
-fn counter(may: Value, commands: Value) -> Vec<u8> {
+/// An app that counts to one, and asks for these commands when it does.
+pub(crate) fn counter(may: Value, commands: Value) -> Vec<u8> {
     let start = json!({ "title": "Counter", "icon": "clock", "may": may, "remember": ["count"],
         "messages": ["reset"], "model": { "count": 0, "step": 1 } });
     let update = json!({ "model": { "count": 1, "step": 1 }, "commands": commands });
     let button = json!({ "type": "button", "id": "add:1", "label": "Add" });
     program(&start, &update, &window(json!([button])))
+}
+
+/// The text of a package with this program, which may only write files.
+pub(crate) fn in_package(program: &[u8]) -> String {
+    let package = json!({ "id": "count", "name": "Counter", "version": "1.0", "entry": "my.wasm",
+        "may": ["fs_write"], "files": { "my.wasm": packed(program) } });
+    package.to_string()
 }
 
 fn message(msg_type: &str) -> Message {
@@ -198,21 +207,42 @@ fn the_line_of_a_program_names_exactly_what_was_kept() {
 #[test]
 fn a_program_in_the_drawer_opens_runs_and_can_be_undone() {
     let mut desk = TestDesk::new();
-    let programs = Programs::open(&desk.folder.path().join("drawer"));
-    let code = programs.keep(&counter(json!(["fs_write"]), json!([]))).unwrap();
-    desk.person("desktop", "os.import_app", json!({ "name": "counter", "source": code }));
+    let program = counter(json!(["fs_write", "shell"]), json!([]));
+    let package = |text: &str| {
+        let source = json!({ "from": "file", "path": "got/count.salmos" });
+        json!({ "package": Package::read(text).unwrap(), "source": source })
+    };
+    desk.person("desktop", "os.import_app", package(&in_package(&program)));
     let saved = desk.os.system_info().saved_apps.remove(0);
-    assert_eq!((saved.info.id.as_str(), saved.info.title.as_str()), ("counter", "Counter"));
-    assert_eq!(saved.capabilities, [Capability::FsWrite]);
+    assert_eq!((saved.info.id.as_str(), saved.info.title.as_str()), ("count", "Counter"));
+    assert_eq!(saved.may.capabilities, [Capability::FsWrite]);
 
-    desk.open("counter");
-    desk.person("counter", "add", json!({}));
-    assert_eq!(desk.model("counter")["count"], 1);
+    desk.open("count");
+    desk.person("count", "add", json!({}));
+    assert_eq!(desk.model("count")["count"], 1);
     assert!(!desk.os.system_info().windows[0].unsaved, "the drawer has it like this");
-    let patched = desk.os.patch_app(agent(), "counter", "x = 1").unwrap_err();
+    let patched = desk.os.patch_app(agent(), "count", "x = 1").unwrap_err();
     assert!(patched.to_string().contains("compiled program"));
     desk.person("desktop", "os.undo", json!({}));
-    assert_eq!(desk.model("counter")["count"], 0);
+    assert_eq!(desk.model("count")["count"], 0);
+
+    desk.person("desktop", "os.redo", json!({}));
+    desk.open("one");
+    // It leaves as the same program, and the limit that it has here goes with it.
+    for (as_folder, path) in [(false, "apps/count.salmos"), (true, "apps/count/salmos.json")] {
+        let export = json!({ "app": "count", "as_folder": as_folder });
+        desk.person("one", "os.export_app", export);
+        let exported = Package::read(&desk.read(path).unwrap()).unwrap();
+        assert_eq!(program_in(&exported).unwrap().unwrap(), program);
+        assert_eq!(
+            (exported.id.as_str(), exported.may.words()),
+            ("count", vec!["fs_write".into()])
+        );
+    }
+    let again = desk.send(Actor::Human, "desktop", "os.import_app", package(&in_package(&program)));
+    assert!(again.unwrap_err().to_string().contains("already, as `count`"));
+    let broken = package(&in_package(b"no program"));
+    assert!(desk.send(Actor::Human, "desktop", "os.import_app", broken).is_err());
 }
 
 #[test]

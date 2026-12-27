@@ -4,6 +4,7 @@ use super::*;
 use crate::harness::agent;
 use crate::runtime::test_app::lua_file;
 use crate::services::tests::connect_with;
+use crate::wasm::tests::{counter, in_package};
 
 const WATER: &str = "app = { title = 'Water', icon = 'todo', capabilities = { 'fs_read' } }
 function update(m) end
@@ -84,6 +85,33 @@ fn a_file_is_shown_before_it_becomes_an_app() {
     assert_eq!(desk.items("drawer", "pick"), ["Water"]);
     desk.act("drawer", "pick", Interaction::Open(0));
     assert!(desk.text("water").contains("glasses"));
+}
+
+#[test]
+fn a_compiled_app_is_shown_tried_and_added_too() {
+    let program = counter(json!(["fs_write", "shell"]), json!([]));
+    let (good, bad) = (in_package(&program), in_package(b"no program"));
+    let mut desk = desk(&[("bad.salmos", &bad), ("good.salmos", &good)]);
+    desk.open("drawer");
+    desk.click("drawer", "import");
+    settle(&mut desk);
+    desk.act("drawer", "file", Interaction::Pick(0));
+    let shown = desk.text("drawer");
+    assert!(
+        shown.contains("This is no app") && shown.contains("the program of this app"),
+        "{shown}"
+    );
+    desk.click("drawer", "back");
+    desk.act("drawer", "file", Interaction::Pick(1));
+    let shown = desk.text("drawer");
+    for part in ["Counter", "version 1.0", "Write files", "a compiled program"] {
+        assert!(shown.contains(part), "{part} in {shown}");
+    }
+    assert!(!shown.contains("Run commands") && desk.window("drawer").find("code").is_none());
+    desk.click("drawer", "try");
+    desk.click("trial-app", "add:1");
+    desk.click("drawer", "get");
+    assert_eq!(desk.items("drawer", "pick"), ["Counter"]);
 }
 
 #[test]
