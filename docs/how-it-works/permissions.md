@@ -167,10 +167,11 @@ at the start, it doesn't run.
 All commands but your own in Terminal stop after 30 seconds. None sees the environment variables of SalmOS, such
 as an API key.
 
-## Lua code
+## The code of apps
 
-App code runs in a sandbox. It has no access to files or the network. It can read the clock and nothing
-else of the system. One call may use 64 MB of memory and run for at most one second.
+App code runs in a sandbox, in Lua and in [WebAssembly](../apps/webassembly.md). It has no access to files or the network.
+It can read the clock and nothing else of the system. One call may use 64 MB of memory, and is stopped when it takes too
+long: after a second in Lua, and after a billion steps in WebAssembly.
 
 ## The limits, honestly
 

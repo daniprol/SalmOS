@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-server", "crates/os-web"]
+members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-server", "crates/os-web", "crates/os-sdk", "examples/earth"]
 default-members = ["crates/os-bin"]
 
 [workspace.package]
@@ -13,6 +13,7 @@ os-core = { path = "crates/os-core" }
 os-look = { path = "crates/os-look" }
 os-engine = { path = "crates/os-engine" }
 os-adapters = { path = "crates/os-adapters" }
+os-sdk = { path = "crates/os-sdk" }
 os-server = { path = "crates/os-server" }
 
 serde = { version = "1", features = ["derive"] }
@@ -28,6 +29,8 @@ portable-pty = "0.9"
 win32job = "2.1"
 vt100 = "0.18"
 similar = "3"
+wasmi = { version = "2", default-features = false, features = ["std", "validate", "auto-dispatch"] }
+sha2 = "0.11"
 # Only on Linux: they confine the commands of agents.
 landlock = "0.4"
 libc = "0.2"
@@ -87,9 +90,18 @@ emscripten-functions = "0.3"
 
 # os-adapters, and tests everywhere
 tempfile = "3"
+wat = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# For apps in WebAssembly: `cargo build --profile app --target wasm32-wasip1`.
+[profile.app]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

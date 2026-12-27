@@ -18,6 +18,11 @@ jobs:
         run: pipx run prek run --all-files
       - name: Tests
         run: cargo test --workspace --no-default-features
+      - name: Build an app in WebAssembly and open it
+        run: |
+          rustup target add wasm32-wasip1
+          cargo build --profile app --target wasm32-wasip1 -p earth
+          cargo run --no-default-features -- --headless --apps target/wasm32-wasip1/app --run "open earth" --run "click earth meet" --run "assert Everybody is awake"
 
   desktop:
     runs-on: ubuntu-latest

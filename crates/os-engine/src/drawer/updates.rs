@@ -3,9 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use os_core::{
-    Installed, May, Message, OsError, Package, PackageKind, PackageSource, SavedApp, tr, tr_with,
-};
+use os_core::{Installed, May, Message, OsError, Package, PackageSource, SavedApp, tr, tr_with};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -107,8 +105,9 @@ impl Runtime {
         let old = self.drawer.code(&app).map(unpin).unwrap_or_default().to_string();
         self.run_in_background(request, move || {
             let (package, source) = reader(&address)?;
-            let new = package.code().map(|code| unpin(read(code).1)).unwrap_or_default();
-            let lines = shorten(compare(&old, new));
+            // A compiled app has no code that anybody could compare.
+            let new = package.code().map(|code| unpin(read(code).1));
+            let lines = new.map(|new| shorten(compare(&old, new))).unwrap_or_default();
             let payload =
                 json!({ "app": app, "package": package, "source": source, "lines": lines });
             Ok(Outcome { msg_type: UPDATE_READ, payload, ..Outcome::default() })
@@ -125,15 +124,15 @@ impl Runtime {
         let old = old.to_string();
         let known = self.drawer.apps().find(|app| app.info.id == id);
         let known = known.and_then(|app| Some((app.installed.clone()?, app)));
-        let code = package.code().filter(|_| package.kind == PackageKind::App);
-        let (Some((installed, app)), Some(code)) = (known, code) else {
+        let Some((installed, app)) = known else {
             return Err(OsError::Invalid(tr("this app can't be updated").into()));
         };
         if installed.source.address().is_none() || installed.source.address() != source.address() {
             return Err(OsError::Invalid(tr("that is another app").into()));
         }
         let (may, asks) = (app.may.clone(), app.asks.clone());
-        let (_, code) = read(code);
+        let code = self.code_in(&package)?;
+        let (_, code) = read(&code);
         let wants = limited(&package, self.check_app(&id, code)?.1);
         let new = pin(code, &allowed_after(&wants, &may, &asks));
         // It has to start with what the person took away before too.

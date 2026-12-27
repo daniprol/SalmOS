@@ -1,0 +1,14 @@
+[package]
+name = "os-sdk"
+description = "For SalmOS apps in Rust that become one WebAssembly program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+os-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

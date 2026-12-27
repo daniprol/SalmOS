@@ -57,7 +57,7 @@ trips/
 | `version` | Any text. Each new version needs another one |
 | `about` | What it is good for, in one line |
 | `kind` | `app`, which is what you get without this field, or `theme` |
-| `entry` | The file that it begins with. Without this field it is `app.lua` or `theme.json` |
+| `entry` | The file that it begins with. Without this field it is `app.lua` or `theme.json`. For a [compiled app](webassembly.md#share-it) it is the program, such as `trips.wasm` |
 | `may` | The most that the app may ever do: [capabilities](rules.md#the-app-table), tools of services such as `github.list_issues`, folders as `folder:Trips` and websites as `site:api.open-meteo.com` |
 | `tags` | For the shelves of the drawer, such as `["travel"]` |
 | `news` | What is new in this version. Without it, SalmOS reads the first part of `CHANGES.md`, below the first line that begins with `## ` |
@@ -87,4 +87,6 @@ It is the same JSON, with the code in `files`:
 ```
 
 The [app drawer](drawer.md#share-an-app) makes such a file. A file in it that is no text is written as
-`{ "base64": "..." }`.
+`{ "base64": "..." }`, such as the program of a [compiled app](webassembly.md).
+
+A package can have up to 12 MB.

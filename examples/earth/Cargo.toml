@@ -1,0 +1,16 @@
+[package]
+name = "earth"
+description = "A SalmOS app in Rust: the globe with day and night, and the time in your cities"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+os-sdk.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -6,6 +6,7 @@ use os_core::Package;
 
 use super::*;
 use crate::harness::agent;
+use crate::wasm::tests::{counter, in_package};
 
 const REPO: &str = "ana/water";
 
@@ -118,6 +119,24 @@ fn a_skipped_version_does_not_come_again_but_the_next_one_does() {
     assert!(desk.open_updates().is_empty());
     *published.lock().unwrap() = water("1.2", &may, "mugs");
     assert_eq!(desk.open_updates(), ["Water, 1.0 → 1.2"]);
+}
+
+#[test]
+fn a_new_version_can_be_a_compiled_program() {
+    let (mut desk, published) = desk_with_water();
+    for (now, version) in [("1.0", "2.0"), ("2.0", "3.0")] {
+        // The two programs are different ones.
+        let program = counter(json!(["fs_write", version]), json!([]));
+        let package = Package::read(&in_package(&program)).unwrap();
+        *published.lock().unwrap() = Package { version: version.into(), ..package };
+        assert!(desk.open_updates()[0].ends_with(&format!("{now} → {version}")));
+        let shown = desk.text("drawer");
+        assert!(shown.contains("nobody can see what changed in it"), "{shown}");
+        assert_eq!(shown.contains("Until now: not at all"), version == "2.0", "{shown}");
+        desk.click("drawer", "update");
+        assert_eq!(desk.may(), ["fs_write"]);
+        assert!(desk.window("water").find("add:1").is_some(), "the open window goes on");
+    }
 }
 
 #[test]

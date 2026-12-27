@@ -1,0 +1,9 @@
+{
+  "id": "earth",
+  "name": "Earth",
+  "version": "1.0.0",
+  "about": "The globe with day and night, and the hours in which everybody in your cities is awake",
+  "kind": "app",
+  "entry": "earth.wasm",
+  "tags": ["time", "travel"]
+}

@@ -1,13 +1,14 @@
 //! What the agent needs to make an app: start a build, change its files, check them, and say how
 //! far it is. None of this installs anything, and none of it is in the history.
 
-use os_core::{Build, BuildState, IconName, OsError};
+use os_core::{Build, BuildState, IconName, OsError, tr_with};
 
 use super::checks::{Report, check_app};
 use super::code::{Files, STEPS, split};
 use crate::jobs::JobResult;
 use crate::lua::pin::unpin;
 use crate::runtime::Runtime;
+use crate::wasm::programs::is_program;
 
 impl Runtime {
     /// Starts a build and returns its id. With `replaces`, the id of an app in the drawer, it begins
@@ -45,12 +46,19 @@ impl Runtime {
             let saved = saved.ok_or_else(|| {
                 OsError::Invalid(format!("only an app in the drawer can be changed, not `{app}`"))
             })?;
+            let code = self.drawer.code(app).unwrap_or_default();
+            if is_program(code) {
+                return Err(OsError::Invalid(tr_with(
+                    "{title} is a compiled program, so the agent can't change it",
+                    &[("title", &saved.info.title)],
+                )));
+            }
             (build.icon, build.replaces) = (saved.info.icon, Some(app.into()));
             if build.title.is_empty() {
                 build.title = saved.info.title.clone();
             }
             build.foreign = self.marks.of_app(app);
-            files = split(unpin(self.drawer.code(app).unwrap_or_default()));
+            files = split(unpin(code));
         }
         self.builds.add(build, files)
     }
