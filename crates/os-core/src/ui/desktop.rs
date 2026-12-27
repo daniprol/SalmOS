@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{IconName, UiNode, WidgetMenu};
+use crate::branch::Branch;
 use crate::display::Sizes;
 use crate::run::{Conversation, Outcome, Run};
 use crate::shortcut::Shortcuts;
@@ -75,6 +76,9 @@ pub struct AgentStatus {
     pub conversations: Vec<Conversation>,
     /// The latest of each conversation, oldest first.
     pub runs: Vec<Run>,
+    /// The copies that these runs work on or that wait for the person.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub branches: Vec<Branch>,
 }
 
 impl AgentStatus {

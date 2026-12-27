@@ -192,9 +192,10 @@ fn input_of(call: &ToolCall) -> String {
         }
         ToolCall::ReadPage { url, .. } => url.clone().unwrap_or_default(),
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
-        ToolCall::InspectUi { .. } | ToolCall::CheckApp {} | ToolCall::Reply { .. } => {
-            String::new()
-        }
+        ToolCall::InspectUi { .. }
+        | ToolCall::CheckApp {}
+        | ToolCall::WorkOnCopy { .. }
+        | ToolCall::Reply { .. } => String::new(),
     }
 }
 

@@ -121,6 +121,7 @@ impl Runtime {
                 Ok(Ran::Now(json!("the person can see it")))
             }
             ToolCall::StartAgents { agents } => self.start_helpers(id, agents).map(Ran::Helpers),
+            ToolCall::WorkOnCopy { .. } => Err("there are no copies in this SalmOS".into()),
             // The step itself says it to the person.
             ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),
