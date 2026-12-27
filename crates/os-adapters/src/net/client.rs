@@ -8,6 +8,7 @@ use os_core::{NetPacket, OsError, Transport};
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
 
+use super::connection::NOT_INVITED;
 use super::link::Link;
 use super::wire::{self, Ended, Receiver, Sender};
 use super::{Wake, WakeUp};
@@ -34,7 +35,7 @@ pub struct NetworkTransport {
 
 impl NetworkTransport {
     /// Connects to the host of a link and says HELLO. Waits up to ten seconds for the
-    /// connection. A wrong token is reported later, by `try_recv`.
+    /// connection. `try_recv` says later that the host doesn't let us in, with [`OsError::Denied`].
     pub fn connect(link: &Link, name: &str) -> Result<Self, OsError> {
         let network_error = |error: String| OsError::Network(format!("{}: {error}", link.address));
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -134,6 +135,9 @@ async fn receive_packets(
             Ok(text) => serde_json::from_str(&text).map_err(OsError::from),
             Err(Ended::Closed(reason)) if reason.is_empty() => {
                 Err(OsError::Network("the host closed the connection".into()))
+            }
+            Err(Ended::Closed(reason)) if NOT_INVITED.contains(&reason.as_str()) => {
+                Err(OsError::Denied(reason))
             }
             Err(Ended::Closed(reason)) => {
                 Err(OsError::Network(format!("the host closed the connection: {reason}")))

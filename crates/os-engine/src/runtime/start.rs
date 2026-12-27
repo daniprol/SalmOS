@@ -7,8 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use os_core::language::spoken;
 use os_core::{
     AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, FitCheck, Gauge,
-    LinkReader, Mail, Online, OnlineSettings, OsError, People, PictureReader, Provider, Secrets,
-    Services, Settings, ThemeShelf,
+    JoinDesktop, LinkReader, Mail, Online, OnlineSettings, OsError, People, PictureReader,
+    Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -77,6 +77,8 @@ pub struct RuntimeConfig {
     pub gauge: Option<Gauge>,
     /// The name of the person on this computer. They can choose another one in the settings.
     pub person: String,
+    /// Goes to the desktop of somebody who shares a window. Without it, nothing can be shared here either.
+    pub join: Option<JoinDesktop>,
 }
 
 impl RuntimeConfig {
@@ -108,6 +110,7 @@ impl RuntimeConfig {
             fits: None,
             gauge: None,
             person: String::new(),
+            join: None,
         }
     }
 }
@@ -177,6 +180,9 @@ impl Runtime {
             invites: Vec::new(),
             guests: People::new(),
             person: config.person,
+            join: config.join,
+            visits: Vec::new(),
+            wanted_link: None,
             marks: Marks::default(),
             opened_private: BTreeSet::new(),
             windows: Windows::default(),

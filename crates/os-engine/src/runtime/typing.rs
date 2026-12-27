@@ -9,6 +9,10 @@ impl Runtime {
     /// Puts what somebody typed into the text that the input has now. Somebody else may have changed it
     /// since the first one saw it.
     pub(super) fn merge_typing(&self, message: &mut Message) {
+        // The host puts it together, and needs to know what the text was.
+        if self.is_visit(&message.window_id) {
+            return;
+        }
         let Some(fields) = message.payload.as_object_mut() else { return };
         let Some(Value::String(was)) = fields.remove(WAS) else { return };
         let Some(typed) = message.text("value") else { return };
