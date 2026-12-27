@@ -71,6 +71,35 @@ end
 - `a.example` in the list is not `www.a.example`.
 - An app that nobody installed asks before it does this. After that, its window has something that is
   [not from you](../how-it-works/permissions.md).
+- When a website gives nothing, the window shows the error. An app with `effect_failed` in `app.messages` says it in
+  its own way instead.
+
+### Websites that the person adds
+
+A feed reader can't know its websites. It writes a `*`, which allows nothing by itself:
+
+```lua
+app = { title = "Reader", sites = { "*" }, messages = { "effect_failed" } }
+
+function update(m, msg)
+  if msg.type == "add" then
+    return m, { cmd.fetch(msg.value) }
+  elseif msg.type == "fetched" and msg.moved then
+    return m, { cmd.fetch(msg.moved) }
+  elseif msg.type == "fetched" then
+    m.text = msg.text
+  end
+  return m
+end
+```
+
+- For a website that is new, SalmOS asks the person, and sends nothing before the answer. **Always from this website** adds
+  it to the app, and **Allow once** is only for this address and this moment.
+- It asks only right after somebody did something in the app. When a timer goes off, a new website is refused.
+- When a website leads to another one that the person has not added, the answer has `moved` with the new address,
+  instead of `text` or `data`. The app can fetch that, and the person is asked again.
+- The websites are on the page of the app in the [app drawer](drawer.md#what-an-app-may-do), each with a box. An app that is not in
+  the drawer keeps them only until its window closes.
 
 ## Services
 

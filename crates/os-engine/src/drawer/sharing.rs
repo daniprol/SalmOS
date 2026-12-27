@@ -208,7 +208,10 @@ impl Runtime {
         // One that doesn't start is written too, because somebody else may be able to repair it. But it
         // isn't for everybody.
         let is_published = message.text("about").is_some();
-        let may = if is_published { checked?.1 } else { checked.unwrap_or_default().1 };
+        let mut may = if is_published { checked?.1 } else { checked.unwrap_or_default().1 };
+        // Which websites the person added is their own business.
+        let asks = self.drawer.apps().find(|app| app.info.id == id).map(|app| &app.asks);
+        may.sites.retain(|site| asks.is_some_and(|asks| asks.sites.contains(site)));
         let code = unpin(code).to_string();
         let program = self.drawer.programs().read(&code).transpose()?;
         let (entry, file) = match &program {

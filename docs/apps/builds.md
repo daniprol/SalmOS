@@ -144,7 +144,8 @@ Each test has a new window with the practice data.
 | `app:same_as_task(path)` | Fails if the app didn't write the same text into this file as the task that it is made from. Spaces at the ends of lines don't count |
 | `app:answer_shell(command, text)`, `app:answer_agent(text)` | What a command prints and what the agent says. Neither really runs in a test |
 | `app:answer_service(tool, answer)` | What a tool of a [connected service](commands.md#services) answers. Nothing goes to the service in a test, and not while you try the app |
-| `app:answer_fetch(address, data)` | What a [website](commands.md#data-from-a-website) gives: a table for JSON, or a text. A test never uses the network. When you try the app, it does get data from its websites |
+| `app:answer_fetch(address, data)` | What a [website](commands.md#data-from-a-website) gives: a table for JSON, or a text. A test never uses the network. When you try the app, it does get data from its websites, but not from new ones |
+| `app:answer_moved(address, new)` | That a website leads to this address on [another one](commands.md#websites-that-the-person-adds) |
 | `assert(condition, text)`, `equals(actual, expected)`, `print(...)` | |
 
 Before the tests, SalmOS uses every widget of the first screens once by itself, of a list or table only the first

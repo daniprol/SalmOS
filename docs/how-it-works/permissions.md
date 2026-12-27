@@ -22,7 +22,8 @@ The tools of [services that you connected](../get-started/connections.md) are no
 tool that it uses in `services`, and it works only when you switched it on.
 
 An app can also say which folders it uses, and which websites it gets data from: see
-[`folders` and `sites`](../apps/rules.md#the-app-table). Everything else is refused, whoever asked for it.
+[`folders` and `sites`](../apps/rules.md#the-app-table). Everything else is refused, whoever asked for it. An app such as a feed reader can let you
+[add websites](../apps/commands.md#websites-that-the-person-adds): each new one is a question, and nothing is sent before your answer.
 
 A live patch can't add to these lists. An agent can write a *new* app with any capabilities, but that
 app is agent code, so the second part applies.
@@ -38,6 +39,7 @@ app is agent code, so the second part applies.
 | Follow a link, go back, reload, open or choose a tab, look at a page | Runs | Runs |
 | Open an address or a link to an app, send a form, press a button of a page or a link that only runs a script | Runs | Asks |
 | Get data from a website that the app lists | Runs | Asks |
+| Get data from a new website, with an app that lets you add some | Asks | Asks, in every mode |
 | Close a tab of the Browser | Runs | Never |
 | Open a page in your own browser, where your logins are | Runs | Never |
 | Delete a file or folder, which goes to the bin | Runs | Asks |

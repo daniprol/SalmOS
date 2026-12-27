@@ -176,6 +176,9 @@ pub fn limits(may: &May) -> Vec<Limit> {
             "desktop" => line("Open and move windows", ""),
             "web" => line("Open web pages", "Asks you first"),
             other => match other.strip_prefix("site:") {
+                Some("*") => {
+                    line("Get data from websites that you add", "Asks you about each new one")
+                }
                 Some(site) => line("Get data from a website", site),
                 None => line(&format!("Use {other}"), "Asks you first"),
             },
@@ -218,8 +221,12 @@ mod tests {
             may(words).into_iter().map(|it| format!("{}: {}", it.what, it.how)).collect::<Vec<_>>()
         };
         assert_eq!(
-            lines(json!(["fs_write", "folder:trips", "site:api.example"])),
-            ["Write files: Only in trips", "Get data from a website: api.example"]
+            lines(json!(["fs_write", "folder:trips", "site:api.example", "site:*"])),
+            [
+                "Write files: Only in trips",
+                "Get data from a website: api.example",
+                "Get data from websites that you add: Asks you about each new one"
+            ]
         );
         assert_eq!(lines(json!([])), ["Nothing outside of its own window: "]);
     }

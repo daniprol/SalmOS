@@ -6,6 +6,7 @@ mod one_memory;
 mod packages;
 mod places;
 mod shared;
+mod sites;
 
 use os_core::{Actor, OsError, Package, SystemInfo};
 use serde_json::{Value, json};

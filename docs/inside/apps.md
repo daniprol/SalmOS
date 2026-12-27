@@ -100,6 +100,9 @@ and `examples/earth` an example. Nobody can patch such an app.
 - **An app stays in the folders and websites that it names.** `effects/limits.rs` compares each command with them, after following
   links, and `permissions.rs` refuses the rest. `cmd.fetch` is the only network of an app without `shell`. It only reads, over
   https, and `os-adapters/src/package/fetch.rs` checks every redirect again.
+- **Only an answer to a question adds a website.** `site:*` allows nothing. It only turns the no for an unknown website into a question,
+  and a yes writes this one name into the line `-- may:` (`Runtime::add_site`), where every other rule already looks. So there is no second
+  list. `os.limit_app` can take a website away but never add one, and a package for others leaves them out.
 - **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only the person takes one: the version that they saw,
   from the place that the app came from. What they took away from the app stays away.
 - **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories, Agora, workspaces

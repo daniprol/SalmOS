@@ -52,7 +52,7 @@ impl Runtime {
                 }
             }
             Err(error) => {
-                if request.ticket.is_none() {
+                if request.ticket.is_none() && !self.shows_problem(&request) {
                     self.set_error(&request.window_id, Some(error.to_string()));
                 }
                 self.report_failure(&request, &error);
@@ -62,6 +62,14 @@ impl Runtime {
                 }
             }
         }
+    }
+
+    /// Whether the app says itself that a website gave nothing. An app with many websites always has one
+    /// that doesn't answer, and that is no mistake of the app.
+    fn shows_problem(&self, request: &Request) -> bool {
+        let window = self.windows.get(&request.window_id);
+        matches!(request.command, Command::Fetch { .. })
+            && window.is_some_and(|window| window.wants("effect_failed"))
     }
 
     /// Tells the app or the agent that its command did not happen.

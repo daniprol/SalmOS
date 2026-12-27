@@ -17,8 +17,12 @@ impl Runtime {
         let words = message.payload["may"].as_array();
         let words = words.ok_or_else(|| OsError::Invalid("the message needs `may`".into()))?;
         let app = self.drawer.apps().find(|app| app.info.id == id);
-        let asks = app.map(|app| app.asks.clone()).unwrap_or_default();
-        let may = May::from_words(words.iter().filter_map(Value::as_str)).limited_to(&asks);
+        let (asks, now) = app.map(|app| (app.asks.clone(), app.may.clone())).unwrap_or_default();
+        let wanted = May::from_words(words.iter().filter_map(Value::as_str));
+        let mut may = wanted.limited_to(&asks);
+        // Those that the person added stay until they take them away. A new one needs its own question.
+        let added = now.sites_beyond(&asks).into_iter();
+        may.sites.extend(added.filter(|site| wanted.sites.contains(site)));
         let (head, code) = self.drawer.text(&id).map(read).unwrap_or_default();
         let (old, new) = (code.to_string(), pin(code, &may));
         if old == new {

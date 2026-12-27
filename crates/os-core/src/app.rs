@@ -73,7 +73,8 @@ pub trait App {
         Vec::new()
     }
 
-    /// The websites that it can get data from, such as `api.weather.example`. Lua patches can't add to them.
+    /// The websites that it can get data from, such as `api.weather.example`. Lua patches can't add to them. With
+    /// a `*`, the person can.
     fn sites(&self) -> Vec<String> {
         Vec::new()
     }

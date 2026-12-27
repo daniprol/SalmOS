@@ -14,7 +14,7 @@ answers `Allow`, `Ask` or `Deny`. It looks nothing up, so every rule can be read
 1. The tools of [services](outside.md#services), the [chat](outside.md#chat) and the [agents of other people](together.md#people-and-letters) have rules of
    their own, which are the same in every mode.
 2. `usual` has the rules of the mode Ask. It refuses what the app has no capability for, what is outside of its folders and websites, and what only a
-   person can do.
+   person can do. A new website of an app that takes some asks everybody, in every mode.
 3. What the person does in an app with its original code ends here.
 4. An app whose folders and websites the person accepted may use them.
 5. What an agent does on a copy, and what certainly stays there, is allowed. A private file isn't.

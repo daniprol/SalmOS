@@ -57,7 +57,11 @@
 --                                             cmd.shell { command = "curl ...", network = true }
 --     cmd.fetch(address)                   -> fetched { address, data }. Reads from a website over https
 --                                             that is in `app.sites`. `data` is a table when the answer
---                                             is JSON. Otherwise there is `text` and no `data`
+--                                             is JSON. Otherwise there is `text` and no `data`.
+--                                             With `sites = { "*" }` the person adds the websites: they
+--                                             are asked about each new one, but only right after they did
+--                                             something. Then there can be `moved` instead, the address
+--                                             on another website where the answer is
 --     cmd.ask(prompt, input)               asks the AI agent for help with this window. `input` is
 --                                             text that it is about. An app with "agent_done" in
 --                                             `app.messages` gets { request, reply, problem }

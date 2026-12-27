@@ -87,6 +87,8 @@ pub struct Limits {
     pub in_folder: Option<bool>,
     /// It gets data from a website of the app.
     pub from_site: bool,
+    /// It gets data from a website that the person can add to the app, and has not added yet.
+    pub from_new_site: bool,
     /// The person saw the limits and kept the app, and nobody has changed it since.
     pub is_agreed: bool,
 }
@@ -193,7 +195,8 @@ fn mode_allows(attempt: &Attempt) -> bool {
         (Mode::Auto, Command::RunShell { .. }) => attempt.reach.only_reads,
         (Mode::Yolo, Command::RunShell { .. }) => true,
         (Mode::Yolo, Command::DeletePath { .. } | Command::Browse { .. }) => true,
-        (Mode::Yolo, Command::Fetch { .. }) => true,
+        // Only the person adds a website to an app.
+        (Mode::Yolo, Command::Fetch { .. }) => !attempt.limits.from_new_site,
         // Such as scheduled tasks, settings and the app drawer, which last longer than the mode.
         _ => false,
     }
@@ -217,6 +220,8 @@ fn usual(attempt: &Attempt) -> Verdict {
     }
     let trusted = actor.is_owner() && !code_was_patched;
     match attempt.command {
+        // The address alone can carry something away, so nothing is sent before the answer.
+        Command::Fetch { .. } if attempt.limits.from_new_site => Verdict::Ask,
         Command::Fetch { .. } if !attempt.limits.from_site => Verdict::Deny(format!(
             "`{window_id}` may get data only over https from the websites in `sites` in its `app` table"
         )),

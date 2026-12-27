@@ -18,9 +18,19 @@ use crate::shortcut::Keys;
 /// the page are as sharp as the screen. It can take seconds, so it is called on a background thread.
 pub type Browser = Arc<dyn Fn(&str, &PageAction, u16) -> Result<Browsed, OsError> + Send + Sync>;
 
-/// Gets the text at an address, for an app that lists these websites and no others. It can take
+/// Gets the text at an address, for an app that may use these websites and no others. It can take
 /// seconds, so it is called on a background thread.
-pub type Fetcher = Arc<dyn Fn(&str, &[String]) -> Result<String, OsError> + Send + Sync>;
+pub type Fetcher = Arc<dyn Fn(&str, &[String]) -> Result<Fetched, OsError> + Send + Sync>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fetched {
+    Text(String),
+    /// The answer is at this address, where the app may not get it. Nobody went there.
+    Moved {
+        address: String,
+        site: String,
+    },
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

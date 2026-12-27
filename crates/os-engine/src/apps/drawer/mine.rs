@@ -1,6 +1,8 @@
 //! The apps on a shelf, and everything about the selected one.
 
-use os_core::{ButtonKind, Command, IconName, SavedApp, Source, TextStyle, UiNode, tr, tr_with};
+use os_core::{
+    ButtonKind, Command, IconName, May, SavedApp, Source, TextStyle, UiNode, tr, tr_with,
+};
 
 use serde_json::json;
 
@@ -67,7 +69,7 @@ impl Drawer {
     /// Everything that the app would like to do, and whether the person lets it.
     fn allowed(&self, app: &SavedApp) -> Vec<UiNode> {
         let now = app.may.words();
-        let lines = permissions(&app.asks, &self.system.services).into_iter().enumerate();
+        let lines = permissions(&all_of(app), &self.system.services).into_iter().enumerate();
         lines
             .map(|(index, line)| {
                 if line.words.is_empty() {
@@ -87,7 +89,7 @@ impl Drawer {
     /// The person clicked on one of these boxes.
     pub fn allow(&self, index: usize, is_allowed: bool) -> Vec<Command> {
         let Some(Item::App(app)) = self.selected() else { return Vec::new() };
-        let line = permissions(&app.asks, &self.system.services).into_iter().nth(index);
+        let line = permissions(&all_of(app), &self.system.services).into_iter().nth(index);
         let Some(line) = line else { return Vec::new() };
         let mut words = app.may.words();
         words.retain(|word| !line.words.contains(word));
@@ -96,6 +98,13 @@ impl Drawer {
         }
         self.about_app("os.limit_app", json!({ "may": words }))
     }
+}
+
+/// What the app asks for, and the websites that the person added.
+fn all_of(app: &SavedApp) -> May {
+    let mut all = app.asks.clone();
+    all.sites.extend(app.may.sites_beyond(&app.asks));
+    all
 }
 
 /// The picture of an app beside its name and some lines.
