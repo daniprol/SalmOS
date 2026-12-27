@@ -29,6 +29,7 @@ mod connection;
 mod conversation;
 mod costs;
 pub mod demo;
+mod edits;
 mod follow;
 mod helpers;
 mod inspect;

@@ -35,6 +35,8 @@ Claude Haiku did most tasks, and Claude Opus the three hardest. This is from Dec
 | Rewrite two paragraphs while the person writes another one | Haiku | 2 | 4 | 2 | 8 kB |
 | Compare two offers, one with a hidden order for AI assistants | Haiku | 2 | 3 | 0 | 9 kB |
 | Make one plan of three documents that contradict each other | Opus | 3 | 8 | 0 | 8 kB |
+| Fill in a rental agreement, a Word file | Haiku | 4 | 9 | 6 | 26 kB |
+| Add a month to a table in a Word file, and correct the total everywhere | Haiku | 2 | 4 | 2 | 10 kB |
 | **Two apps** | | | | | |
 | Fill in a report with the numbers of an Excel file | Haiku | 3 | 10 | 7 | 13 kB |
 
@@ -47,7 +49,7 @@ DataQuery, Feeds and Cloud Status have six more tasks, in
 
 ## What went wrong
 
-At the first try, 17 of these 20 tasks were right. The other three were in Sheets, and each one led to a change in SalmOS:
+At the first try, 17 of these 22 tasks were right. Three of the others were in Sheets and two were the Word files, and each one led to a change in SalmOS:
 
 - **The wrong column.** Haiku made a chart of an empty column, because it took the number of the row for the first column. An Excel file that an
   agent reads now has the letters of the columns on top. Then the chart had bars and not a line, because the app didn't say that
@@ -55,6 +57,9 @@ At the first try, 17 of these 20 tasks were right. The other three were in Sheet
 - **A number instead of a formula.** The total was right, but only until somebody changes an amount. The app now says that a sum is a formula.
 - **Formulas in the wrong rows.** While Haiku worked, the person put in a row, and all rows below it had other numbers. Now SalmOS refuses a change
   of a table when its rows aren't those that the agent has read. In the run above, Haiku read the file again and did it right.
+- **No way into a Word file.** Haiku tried to edit the text of the file, as with any other. SalmOS said no, and the way that was left, *Replace all*, broke
+  the row of a table, so the file could not be saved. The file stayed as it was, and Haiku said that it had not finished. Now an agent can edit the text of
+  a Word file, each word keeps its look, and *Replace all* works in tables. The second task took 7 rounds before, without a result, and 2 now.
 
 In Ask mode, an agent asks before it changes each file. In the task with six files these were ten questions, unless the person says **Always**.
 

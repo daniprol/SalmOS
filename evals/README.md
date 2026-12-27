@@ -29,7 +29,7 @@ Every line is a [headless command](../docs/reference/headless.md), such as `open
 | Line | |
 | :-- | :-- |
 | `only a.txt \| b.txt` | These files changed, and no others. Without names: none |
-| `file <path> has <text>` | The text is in the file. For Excel files, it is what an agent reads, with the results of formulas. `lacks` is the opposite |
+| `file <path> has <text>` | The text is in the file. For Excel and Word files, it is what an agent reads, with the results of formulas. `lacks` is the opposite |
 | `reply has <text>` | The same for what the agent said at the end |
 | `asked has <text>` | The same for its questions to the person |
 | `called has <text>` | The same for its calls, as JSON |

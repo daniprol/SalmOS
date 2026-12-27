@@ -72,6 +72,8 @@ second kind of document. A widget shows the rows from one title to the next (`do
   it. `rows.rs` only takes care that the cells stay.
 - **What is no text is a letter.** A picture, a note or an equation is one letter that no text has (`objects.rs`). Somebody can move or delete it, and it is always clear which one
   it is. An agent sees `[picture 1]` instead (`plain.rs`), and its steps are read back the same way.
+- **An agent writes only words.** `fs_ops edit` (`harness/edits.rs`) makes a step of lines without looks. `kept_looks.rs` gives each word its look back: one that
+  is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused.
 - **Numbers are never in the text.** `lists.rs` counts them again for each picture, from `Line.list`.
 - **A look that is chosen before its letters** is a mark without letters at the caret. It becomes a real one with the next key.
 - `os-adapters/src/office.rs` starts a second program, `salmos word`, to read and to write. The work is in [`os-docx`](outside.md#word-files).

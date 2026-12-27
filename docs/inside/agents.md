@@ -13,6 +13,7 @@ everybody else.
 | `task.rs` | Leads a request from its first question to its end. Start here |
 | `think.rs`, `prompt.rs` | What the model sees, and the call on a background thread |
 | `calls.rs`, `tools.rs` | Carry out the calls that it answers with |
+| `edits.rs` | `fs_ops edit`, also for Word files |
 | `follow.rs` | Waits until everything is done that an app does because of a call |
 | `queue.rs`, `pause.rs` | Whose turn it is, stop, pause |
 | `helpers.rs` | Agents that an agent starts |

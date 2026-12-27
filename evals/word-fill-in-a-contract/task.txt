@@ -1,0 +1,19 @@
+# Fill in a Word file, and leave everything else in it as it is
+#
+# A name is there four times, once in bold, and one number has to be worked out.
+
+open write
+send write open_file {"path": "documents/Agreement flat 3B.docx"}
+wait
+ask write Fill in this agreement. The tenant is Nadia Ferrer, the flat is 3B, it starts on 1 June 2026, and the rent is 840 euros a month.
+allow
+
+check
+only documents/Agreement flat 3B.docx
+file documents/Agreement flat 3B.docx has flat 3B in Canal Street 8 to Nadia Ferrer.
+file documents/Agreement flat 3B.docx has starts on 1 June 2026 and has no end
+file documents/Agreement flat 3B.docx has 840
+file documents/Agreement flat 3B.docx has 1,680
+file documents/Agreement flat 3B.docx has Signed by the owner and Nadia Ferrer:
+file documents/Agreement flat 3B.docx lacks [NAME] | [FLAT] | [START] | [RENT] | [DEPOSIT]
+runs python3 {task}/check.py
