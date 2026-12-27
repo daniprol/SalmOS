@@ -1,0 +1,15 @@
+[package]
+name = "os-xlsx"
+description = "Changes Excel files in place, so that nothing in them gets lost"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ironcalc.workspace = true
+quick-xml.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true
