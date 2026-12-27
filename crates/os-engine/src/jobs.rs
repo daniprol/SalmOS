@@ -4,9 +4,7 @@
 //! A program in a web page has no threads. There a job waits until the runtime looks for results, and
 //! runs then.
 
-use std::any::Any;
 use std::collections::VecDeque;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, OnceLock};
 #[cfg(not(target_family = "wasm"))]
@@ -14,7 +12,7 @@ use std::thread;
 use std::time::Duration;
 
 use os_core::language::{speak, spoken};
-use os_core::{BouncerDecision, Heard, OsError, ToolCall, Transport, Usage, tr, tr_with};
+use os_core::{BouncerDecision, Heard, OsError, ToolCall, Transport, Usage};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -23,6 +21,7 @@ use crate::effects::{Latest, Outcome, Request};
 use crate::harness::News;
 use crate::people::PeopleNews;
 use crate::search::files::{FileHit, FileName};
+use crate::wall::{crashed, guard};
 
 /// What a job hands to the runtime when it has finished.
 pub enum JobResult {
@@ -112,8 +111,7 @@ impl Jobs {
         let language = spoken();
         self.begin(Box::new(move || {
             speak(language);
-            let result = catch_unwind(AssertUnwindSafe(work));
-            let result = report(result.map_err(|panic| crash_report(panic.as_ref())));
+            let result = report(guard(work).map_err(|reason| crashed(&reason)));
             // Fails only when the runtime is gone, and then nobody needs the result.
             let _ = sender.send(result);
             if let Some(wake) = wake.get() {
@@ -187,12 +185,6 @@ impl Jobs {
         let result = self.next_result().or_else(|| self.receiver.recv_timeout(timeout).ok())?;
         Some(self.count(result))
     }
-}
-
-fn crash_report(panic: &(dyn Any + Send)) -> String {
-    let text = panic.downcast_ref::<String>().map(String::as_str);
-    let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-    tr_with("it crashed: {reason}", &[("reason", &text.unwrap_or(tr("nobody knows why")))])
 }
 
 #[cfg(test)]

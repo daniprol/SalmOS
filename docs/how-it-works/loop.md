@@ -45,5 +45,6 @@ the mouse.
 - A slow command, such as a shell command or a question to a model, runs in the background.
 - If two apps keep answering each other, SalmOS stops them after 100 messages. The other windows go on.
 - A window can wait for at most 100 timers.
+- When the code of an app crashes, that one message never happened. The desktop goes on.
 - The desktop is saved after every message. After a crash it comes back as it was.
 - Hover, scrolling, the text cursor and open menus are not messages. They belong to each screen.
