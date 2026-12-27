@@ -413,7 +413,8 @@ impl Hub {
 
     pub fn welcome(&self, access: &Access) -> Welcome {
         let host = lock(&self.host).clone();
-        Welcome { host, title: access.title.clone(), role: access.role }
+        let is_space = matches!(access.scope, Scope::Space { .. });
+        Welcome { host, title: access.title.clone(), role: access.role, is_space }
     }
 
     pub fn people(&self) -> MutexGuard<'_, People> {

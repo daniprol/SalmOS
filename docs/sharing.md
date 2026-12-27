@@ -37,6 +37,40 @@ their router lets through.
 
 When you both type in the same text at the same time, SalmOS puts both changes together.
 
+## Share a workspace
+
+A workspace is a second desktop for one thing that you do, such as a trip. It has windows and files of its own, and you
+can share all of it with one link.
+
+1. Open **People** and choose **Shared**. Below **New workspace**, type a name and click **Create**.
+2. SalmOS goes there. Open the apps that you need, as always.
+3. In **People**, choose the workspace and click **Share…**, as for one window.
+
+The taskbar now has a list with **My desktop** and your workspaces. Choose one to go there. A number behind a name says
+that somebody wrote there while you were away.
+
+- Others see all windows of the workspace, also those that you minimized, and nothing of your other desktops.
+- An app in a workspace has only the files in its folder, such as `Workspaces/Lisbon trip`. To put something in, copy it
+  in Files and paste it there. Commands don't run in a workspace, because they could reach all your files.
+- Settings, Mail, the browser, the terminal and other windows about your whole computer are on every desktop. The others
+  never see them.
+- An app remembers different things in each workspace. Its To-do list is not your own To-do list.
+- **Remove** closes its windows and ends its links. The folder stays.
+
+### Join a workspace
+
+Paste the link in the same place as for a window. The workspace appears in your taskbar with the windows of the other
+person. Arrange them as you like: only you see it that way. When you close one of them, it is only minimized for you.
+What you open yourself goes to your own desktop. **Leave** in People ends the visit.
+
+The taskbar says who is there and what they look at, such as `With Marta (Notes)`.
+
+### Talk
+
+Every workspace has the window **Talk**, where everybody writes to each other. It has nothing to do with SalmIRC: the
+lines stay on the computer that has the workspace, the last 500 of them. Nobody sees what you type until you press
+++enter++. Undo doesn't take back what somebody said.
+
 ## Share the whole desktop
 
 ```bash

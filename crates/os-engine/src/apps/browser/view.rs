@@ -229,6 +229,7 @@ impl Model {
                     secret: false,
                     select_all: false,
                     keys: false,
+                    own: false,
                 };
                 labeled(label, field)
             }

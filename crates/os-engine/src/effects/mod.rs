@@ -21,6 +21,7 @@ mod request;
 mod results;
 pub(crate) mod safe_write;
 mod shell;
+pub(crate) mod space_files;
 #[cfg(test)]
 pub(crate) mod test_shell;
 mod text_file;
@@ -98,6 +99,11 @@ impl Runtime {
             return self.run_in_trial(request, capabilities);
         }
         chat::sign(&mut request);
+        if request.ticket.is_none()
+            && let Err(error) = self.with_whole_paths(&mut request)
+        {
+            return self.finish(request, Err(error));
+        }
         let workspace = match self.workspace_of(&request) {
             Ok(workspace) => workspace,
             Err(error) => return self.finish(request, Err(error)),

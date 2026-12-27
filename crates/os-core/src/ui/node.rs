@@ -58,6 +58,7 @@ impl UiNode {
             secret: false,
             select_all: false,
             keys: false,
+            own: false,
         }
     }
 
@@ -74,6 +75,28 @@ impl UiNode {
             | UiNode::Tabs { children, .. } => children.iter().collect(),
             UiNode::SplitPane { left, right, .. } => vec![left, right],
             _ => Vec::new(),
+        }
+    }
+
+    /// Changes this widget and every one below it.
+    pub fn each(&mut self, change: &mut impl FnMut(&mut UiNode)) {
+        change(self);
+        match self {
+            UiNode::Window { children, .. }
+            | UiNode::Row { children, .. }
+            | UiNode::Column { children, .. }
+            | UiNode::Grid { children, .. }
+            | UiNode::Flow { children }
+            | UiNode::Group { children, .. }
+            | UiNode::Scroll { children, .. }
+            | UiNode::Tabs { children, .. } => {
+                children.iter_mut().for_each(|child| child.each(change));
+            }
+            UiNode::SplitPane { left, right, .. } => {
+                left.each(change);
+                right.each(change);
+            }
+            _ => {}
         }
     }
 

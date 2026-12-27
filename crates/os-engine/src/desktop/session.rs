@@ -1,7 +1,7 @@
 //! Saves the desktop after every step and brings it back at the next start. A closed window is
 //! saved in the same way, so that undo can bring it back.
 
-use os_core::{Actor, AppState, ChangeKind, Message, OsError, SavedWindow, Timer};
+use os_core::{Actor, AppState, ChangeKind, Message, OsError, SavedWindow, Space, Timer};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -33,6 +33,11 @@ struct Session {
     /// The windows with a trial, which are over at the next start.
     #[serde(default)]
     trials: Vec<String>,
+    /// Without those on other computers.
+    #[serde(default)]
+    spaces: Vec<Space>,
+    #[serde(default)]
+    in_space: Option<String>,
 }
 
 /// The default theme before SalmOS had one of its own.
@@ -54,6 +59,8 @@ impl Runtime {
                 .map(Window::save)
                 .collect(),
             trials: self.trials(),
+            spaces: self.spaces.iter().filter(|space| space.host.is_none()).cloned().collect(),
+            in_space: self.current_space().filter(|it| it.host.is_none()).map(|it| it.id.clone()),
         };
         self.store.set_value(SESSION, &serde_json::to_value(session)?)?;
         self.save_memories();
@@ -86,6 +93,8 @@ impl Runtime {
             let window = self.restore_window(saved);
             self.windows.add(window);
         }
+        self.spaces = session.spaces;
+        self.go_to(session.in_space);
         Ok(())
     }
 
@@ -112,6 +121,11 @@ impl Runtime {
         }
         let has_to_know = window.wants(CLOSING) && !window.is_closing;
         if has_to_know && !self.is_ready_to_close(id, actor)? {
+            return Ok(());
+        }
+        if self.visit(id).is_some_and(|visit| visit.is_space()) {
+            // The host decides what is in a workspace.
+            self.windows.find_mut(id)?.place.minimized = true;
             return Ok(());
         }
         if is_trial || self.is_visit(id) {
@@ -198,6 +212,7 @@ impl Runtime {
         window.memory = window.memory.filter(|app| self.window_with_memory(app).is_none());
         let id = window.id.clone();
         self.windows.add(window);
+        self.place_in_spaces();
         self.announce_opened_window(&id);
         // The desktop may be smaller than it was then.
         self.windows.set_area(self.windows.area());
@@ -237,6 +252,7 @@ impl Runtime {
             view_of: saved.view_of,
             screen: None,
             home: None,
+            is_away: false,
         }
     }
 }

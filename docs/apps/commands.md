@@ -11,7 +11,8 @@ runs the commands, and sends the result to your window as a message.
 
 ## Files and the shell
 
-Paths are relative to the workspace.
+Paths are relative to your SalmOS folder. An app in a [workspace](../sharing.md#share-a-workspace) has the folder of
+that workspace instead, and can't run commands there.
 
 | Command | Needs | Answer | Fields of the answer |
 | :-- | :-- | :-- | :-- |

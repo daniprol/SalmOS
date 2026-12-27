@@ -19,7 +19,7 @@ impl Runtime {
         if *scope != Scope::Desktop {
             desktop.windows = self.all_windows();
         }
-        scope.part_of(desktop, &[])
+        scope.part_of(desktop, &self.spaces)
     }
 
     /// How others see the person, such as `Dani`.
@@ -33,7 +33,8 @@ impl Runtime {
     pub fn title_of_part(&self, scope: &Scope) -> String {
         match scope {
             Scope::Desktop => String::new(),
-            Scope::Space { id } | Scope::Window { id } => self.title_of(id),
+            Scope::Space { id } => self.space(id).map(|it| it.name.clone()).unwrap_or_default(),
+            Scope::Window { id } => self.title_of(id),
         }
     }
 
@@ -85,8 +86,8 @@ impl Runtime {
             OsError::Invalid("the message needs `role`, which is viewer or editor".into())
         })?;
         let id = &message.window_id;
-        let scope = scope_of(id);
-        if scope != Scope::Desktop {
+        let scope = self.scope_of(id);
+        if matches!(scope, Scope::Window { .. }) {
             self.windows.find_mut(id)?;
             if let Some(why) = self.windows.get(id).and_then(|it| self.why_not_shared(it)) {
                 return Err(OsError::Denied(why.into()));
@@ -99,7 +100,7 @@ impl Runtime {
     /// `os.unshare`. Without an id, nobody has the window any more.
     pub(crate) fn unshare(&mut self, message: &Message) -> Result<(), OsError> {
         let id = message.text("id").or_else(|| message.text("arg"));
-        let scope = scope_of(&message.window_id);
+        let scope = self.scope_of(&message.window_id);
         let count = self.invites.len();
         self.invites.retain(|it| id.map_or(it.scope != scope, |id| it.id != id));
         if self.invites.len() == count {
@@ -124,7 +125,7 @@ impl Runtime {
     pub(crate) fn copy_link(&mut self, message: &Message) -> Result<(), OsError> {
         let role = message.payload.get("role").cloned();
         let role: Option<Role> = role.and_then(|role| serde_json::from_value(role).ok());
-        let scope = scope_of(&message.window_id);
+        let scope = self.scope_of(&message.window_id);
         let is_it = |it: &&Invite| it.scope == scope && role.is_none_or(|role| it.role == role);
         let invite = self.invites.iter().rev().find(is_it);
         let invite = invite.ok_or_else(|| OsError::Invalid("this is not shared".into()))?;
@@ -135,13 +136,21 @@ impl Runtime {
         Ok(())
     }
 
-    /// The window is gone. Another one can get its id, and nobody was invited to that.
-    pub(crate) fn end_invites_of(&mut self, window_id: &str) {
-        self.invites.retain(|it| it.scope != Scope::window(window_id));
+    /// The window or workspace is gone. Another one can get its id, and nobody was invited to that.
+    pub(crate) fn end_invites_of(&mut self, id: &str) {
+        let is_it = |scope: &Scope| match scope {
+            Scope::Desktop => false,
+            Scope::Space { id: other } | Scope::Window { id: other } => other == id,
+        };
+        self.invites.retain(|it| !is_it(&it.scope));
     }
-}
 
-/// What a message to this window is about.
-fn scope_of(window_id: &str) -> Scope {
-    if window_id == DESKTOP_ID { Scope::Desktop } else { Scope::window(window_id) }
+    /// What a message about sharing means: a window, a workspace or the whole desktop.
+    fn scope_of(&self, id: &str) -> Scope {
+        match id {
+            DESKTOP_ID => Scope::Desktop,
+            space if self.space(space).is_some() => Scope::Space { id: space.into() },
+            window => Scope::window(window),
+        }
+    }
 }

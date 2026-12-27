@@ -26,7 +26,7 @@ pub struct Share {
 
 #[derive(Default, Serialize)]
 struct Model {
-    /// The window that it is about.
+    /// The window or workspace that it is about.
     window: String,
     /// Whether others may use it. Watching is the first choice.
     can_use: bool,
@@ -114,7 +114,10 @@ impl App for Share {
 impl Share {
     fn default_view(&self) -> UiNode {
         let Model { window: id, can_use, is_copied } = &self.model;
-        let Some(about) = self.system.windows.iter().find(|window| window.id == *id) else {
+        let space = self.system.spaces.iter().find(|space| space.id == *id);
+        let title = self.system.windows.iter().find(|window| window.id == *id);
+        let title = space.map(|it| &it.name).or(title.map(|it| &it.title));
+        let Some(title) = title else {
             let gone = dim(tr("The window is closed."));
             return window(self.title(), W, H, vec![gone]);
         };
@@ -128,13 +131,20 @@ impl Share {
             *icon = Some(IconName::Link);
         }
         let mut buttons = vec![copy];
-        let scope = Scope::window(id);
+        let scope = match space {
+            Some(_) => Scope::Space { id: id.clone() },
+            None => Scope::window(id),
+        };
         if self.system.invites.iter().any(|invite| invite.scope == scope) {
             buttons.push(button("stop", tr("Stop sharing"), true));
         }
         let how = if *is_copied {
             tr(
-                "The link is copied. Send it to whoever should have this window: they open it in People, with Join. It works in the same network, until you stop sharing.",
+                "The link is copied. Send it to whoever you want here: they open it in People, with Join. It works in the same network, until you stop sharing.",
+            )
+        } else if space.is_some() {
+            tr(
+                "They see all windows of this workspace, and its files through them. They see nothing else of your computer.",
             )
         } else if *can_use {
             tr(
@@ -143,7 +153,7 @@ impl Share {
         } else {
             tr("They see this window and nothing else of your desktop.")
         };
-        let title = tr_with("Share {name}", &[("name", &about.title)]);
+        let title = tr_with("Share {name}", &[("name", title)]);
         window(title, W, H, vec![section(tr("They may"), vec![may]), dim(how), row(buttons)])
     }
 }

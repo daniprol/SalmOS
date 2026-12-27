@@ -17,7 +17,7 @@ use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
-use crate::share::{DeviceInfo, Invite};
+use crate::share::{DeviceInfo, Invite, Space};
 use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
@@ -191,6 +191,15 @@ pub struct SystemInfo {
     /// The other computers of the person.
     #[serde(default)]
     pub devices: DeviceInfo,
+    /// The workspaces. A window can be in one of them.
+    #[serde(default)]
+    pub spaces: Vec<Space>,
+    /// The id of the one on the screen. `None` for the person's own desktop.
+    #[serde(default)]
+    pub space: Option<String>,
+    /// How others see the person, such as `Dani`.
+    #[serde(default)]
+    pub person: String,
     /// The people that the person knows. Their agents can ask each other.
     #[serde(default)]
     pub circle: Circle,
@@ -289,6 +298,9 @@ pub struct WindowInfo {
     pub icon: IconName,
     pub focused: bool,
     pub minimized: bool,
+    /// It is in a workspace that is not on the screen, or the other way round.
+    #[serde(default)]
+    pub away: bool,
     /// An agent made the app, and the drawer doesn't have it like this.
     pub unsaved: bool,
     /// See [`App::news`].

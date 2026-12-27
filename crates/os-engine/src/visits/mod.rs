@@ -1,9 +1,11 @@
-//! Windows of somebody else's computer on this desktop. The person opens one with a link (`os.join`).
+//! Windows of somebody else's computer on this desktop. The person opens one with a link (`os.join`). When
+//! it is the link of a workspace, that becomes a workspace here, see [`space`].
 //!
 //! The app runs over there. Here, [`JoinedApp`] shows the tree that arrives and sends back what the person
 //! does. A [`Visit`] is the connection behind it. Who may do what is up to the host.
 
 mod app;
+mod space;
 #[cfg(test)]
 mod tests;
 
@@ -19,19 +21,28 @@ use crate::jobs::JobResult;
 use crate::runtime::Runtime;
 
 /// What the ids of these windows begin with.
-const JOINED: &str = "joined";
+pub(crate) const JOINED: &str = "joined";
 
-/// A connection to somebody else's desktop, and the window here that shows it.
+/// A connection to somebody else's desktop, and the windows here that show it.
 pub(crate) struct Visit {
     /// The jobs name it, because the window can be gone when they are done.
     number: u64,
     /// Whoever has it can come in, so nobody can read it here.
     link: String,
-    window: String,
-    shown: Rc<RefCell<Shown>>,
+    windows: Vec<Joined>,
+    /// The id of the workspace here, once the host has said that it is one.
+    space: Option<String>,
+    /// The window over there that the person looks at.
+    looks_at: Option<String>,
     state: State,
     host: String,
     role: Option<Role>,
+}
+
+struct Joined {
+    /// The id of the window here.
+    id: String,
+    shown: Rc<RefCell<Shown>>,
 }
 
 enum State {
@@ -62,43 +73,53 @@ impl Visit {
         self.role.map(|role| role != Role::Viewer)
     }
 
-    fn ended(&mut self, error: &OsError) {
-        self.state = if matches!(error, OsError::Denied(_)) { State::Over } else { State::Gone };
-        self.shown.borrow_mut().problem = Some(error.to_string());
+    pub fn is_space(&self) -> bool {
+        self.space.is_some()
     }
 
-    /// Sends what the person did and takes in what changed over there. Returns whether there is something
-    /// new to see.
-    fn follow(&mut self) -> bool {
-        let done: Vec<Message> = std::mem::take(&mut self.shown.borrow_mut().outbox);
+    fn has_window(&self, id: &str) -> bool {
+        self.windows.iter().any(|window| window.id == id)
+    }
+
+    fn ended(&mut self, error: &OsError) {
+        self.state = if matches!(error, OsError::Denied(_)) { State::Over } else { State::Gone };
+        for window in &self.windows {
+            window.shown.borrow_mut().problem = Some(error.to_string());
+        }
+    }
+
+    /// Sends what the person did and takes in what changed over there. `front` is the window that the person
+    /// looks at. Returns whether there is something new to see.
+    fn follow(&mut self, front: Option<&str>) -> bool {
         let State::Here(remote) = &mut self.state else { return false };
-        let sent = done.into_iter().try_for_each(|message| remote.send(message));
+        let mut outboxes =
+            self.windows.iter().map(|it| std::mem::take(&mut it.shown.borrow_mut().outbox));
+        let sent = outboxes
+            .try_for_each(|done| done.into_iter().try_for_each(|message| remote.send(message)));
         let result = sent.and_then(|()| remote.poll());
-        let has_news = matches!(result, Ok(true));
         if let Some(welcome) = remote.welcome() {
             self.host = welcome.host.clone();
             self.role = Some(welcome.role);
         }
-        if has_news && let Some(window) = remote.desktop().windows.first().cloned() {
-            let mut shown = self.shown.borrow_mut();
-            if shown.tree.is_none() {
-                let id = window.id().map(String::from);
-                shown.window = id.clone().unwrap_or_default();
-                // It fails when the connection has just broken, and the next look says so.
-                let _ = remote.look_at(id);
-            }
-            shown.show(window);
+        let looks_at = self.windows.iter().find(|it| Some(it.id.as_str()) == front);
+        let looks_at = looks_at.map(|it| it.shown.borrow().window.clone());
+        if let Some(window) = looks_at.filter(|id| !id.is_empty())
+            && self.looks_at.as_ref() != Some(&window)
+        {
+            // It fails when the connection has just broken, and the next look says so.
+            let _ = remote.look_at(Some(window.clone()));
+            self.looks_at = Some(window);
         }
         if let Err(error) = &result {
             self.ended(error);
         }
-        has_news || result.is_err()
+        !matches!(result, Ok(false))
     }
 }
 
 impl Runtime {
     pub(crate) fn visit(&self, window_id: &str) -> Option<&Visit> {
-        self.visits.iter().find(|visit| visit.window == window_id)
+        self.visits.iter().find(|visit| visit.has_window(window_id))
     }
 
     pub(crate) fn is_visit(&self, window_id: &str) -> bool {
@@ -108,25 +129,30 @@ impl Runtime {
     /// `os.join`: opens the window behind a link, or connects one of them again that has lost its host.
     pub(crate) fn join(&mut self, message: &Message) -> Result<(), OsError> {
         let Some(link) = message.text("link").or_else(|| message.text("arg")).map(str::trim) else {
-            let again = self.visits.iter().find(|visit| visit.window == message.window_id);
+            let again = self.visit(&message.window_id);
             let number = again.map(|visit| visit.number);
             let missing = || OsError::Invalid("the message needs `link`".into());
             return self.connect(number.ok_or_else(missing)?);
         };
         if let Some(open) = self.visits.iter().find(|visit| visit.link == link) {
-            let id = open.window.clone();
+            if let Some(space) = open.space.clone() {
+                self.go_to(Some(space));
+                return Ok(());
+            }
+            let id = open.windows.first().map(|window| window.id.clone()).unwrap_or_default();
             return self.windows.focus(&id);
         }
         let title = message.text("title").filter(|title| !title.is_empty());
         let shown = Rc::new(RefCell::new(Shown::default()));
         let app = JoinedApp::new(title.unwrap_or(tr("Shared window")), shown.clone());
-        let window = self.open_window(JOINED, Box::new(app), None);
+        let id = self.open_window(JOINED, Box::new(app), None);
         let number = self.next_id();
         self.visits.push(Visit {
             number,
             link: link.into(),
-            window,
-            shown,
+            windows: vec![Joined { id, shown }],
+            space: None,
+            looks_at: None,
             state: State::Connecting,
             host: String::new(),
             role: None,
@@ -163,7 +189,10 @@ impl Runtime {
         match result.and_then(RemoteDesktop::new) {
             Ok(remote) => {
                 visit.state = State::Here(Box::new(remote));
-                visit.shown.borrow_mut().problem = None;
+                visit.looks_at = None;
+                for window in &visit.windows {
+                    window.shown.borrow_mut().problem = None;
+                }
             }
             Err(error) => visit.ended(&error),
         }
@@ -173,8 +202,9 @@ impl Runtime {
 
     /// Exchanges news with the other computers.
     pub(crate) fn follow_visits(&mut self) {
+        let front = self.windows.front().map(|window| window.id.clone());
         for index in 0..self.visits.len() {
-            if self.visits[index].follow() {
+            if self.visits[index].follow(front.as_deref()) {
                 self.version += 1;
                 self.show_visit(index);
             }
@@ -182,27 +212,45 @@ impl Runtime {
     }
 
     fn show_visit(&mut self, index: usize) {
-        let Visit { window: id, shown, host, .. } = &self.visits[index];
-        let (id, shown, host) = (id.clone(), shown.clone(), host.clone());
+        let visit = &self.visits[index];
+        let State::Here(remote) = &visit.state else { return };
+        if remote.welcome().is_some_and(|welcome| welcome.is_space) {
+            return self.show_space(index);
+        }
+        let Some(tree) = remote.desktop().windows.first().cloned() else { return };
+        visit.windows[0].shown.borrow_mut().show(tree);
+        self.show_joined(&visit.windows[0].id.clone(), &visit.windows[0].shown.clone(), index);
+    }
+
+    /// The window has something new.
+    fn show_joined(&mut self, id: &str, shown: &Rc<RefCell<Shown>>, index: usize) {
         let title = shown.borrow().title();
-        let Some(window) = self.windows.get_mut(&id) else { return };
+        let Some(window) = self.windows.get_mut(id) else { return };
         let (Some(title), patches) = (title, window.app.snapshot()) else { return };
         if window.app.title() != title {
-            let mut app = JoinedApp::new(&title, shown);
+            let mut app = JoinedApp::new(&title, shown.clone());
             // They were fine a moment ago, and without them the window is still right.
             let _ = app.restore_patches(&patches);
             window.app = Box::new(app);
-            self.windows.grow(&id);
+            self.windows.grow(id);
         }
         // An agent that looks at it reads somebody else's words.
-        self.mark_window(&id, &[Source::Guest { name: host }]);
+        let host = self.visits[index].host.clone();
+        self.mark_window(id, &[Source::Guest { name: host }]);
     }
 
-    /// The window is closed, so the person leaves.
+    /// The window is closed, so the person leaves. In a workspace, only this window is gone.
     pub(crate) fn end_visit(&mut self, window_id: &str) {
-        let Some(index) = self.visits.iter().position(|visit| visit.window == window_id) else {
-            return;
-        };
+        let index = self.visits.iter().position(|visit| visit.has_window(window_id));
+        let Some(index) = index else { return };
+        if self.visits[index].is_space() {
+            self.visits[index].windows.retain(|window| window.id != window_id);
+        } else {
+            self.leave(index);
+        }
+    }
+
+    fn leave(&mut self, index: usize) {
         if let State::Here(remote) = self.visits.remove(index).state {
             // The goodbye can take a moment.
             self.jobs.spawn(move || drop(remote), |_| JobResult::Deleted);

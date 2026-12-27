@@ -64,6 +64,8 @@ pub struct Window {
     pub screen: Option<String>,
     /// Where it was here before it went to another screen.
     pub home: Option<Place>,
+    /// It is in a workspace that is not on the screen, or the other way round, see [`super::spaces`].
+    pub is_away: bool,
 }
 
 impl Window {
@@ -75,6 +77,22 @@ impl Window {
     /// main window has it already.
     pub fn wants(&self, msg_type: &str) -> bool {
         self.view_of.is_none() && self.app.available_messages().iter().any(|name| name == msg_type)
+    }
+
+    /// Whether it is on the screen of this computer now.
+    pub fn is_visible(&self) -> bool {
+        self.is_on(None)
+    }
+
+    /// The same for the screen of a device. That one is not in a workspace: it keeps what it has.
+    pub fn is_on(&self, screen: Option<&str>) -> bool {
+        let is_away = self.is_away && screen.is_none();
+        !self.place.minimized && !is_away && self.screen.as_deref() == screen
+    }
+
+    /// Whether anybody can see it, here or on the screen of a device.
+    pub fn is_seen(&self) -> bool {
+        self.is_on(self.screen.as_deref())
     }
 
     /// Whether an agent wrote the app or a part of it.
@@ -138,15 +156,14 @@ impl Windows {
 
     /// The same on the screen of a device.
     pub fn front_on(&self, screen: Option<&str>) -> Option<&Window> {
-        let is_shown = |it: &&Window| !it.place.minimized && it.screen.as_deref() == screen;
-        self.list.iter().rfind(is_shown)
+        self.list.iter().rfind(|window| window.is_on(screen))
     }
 
     /// The window of an app that was in front last. A saved app has a `source`.
     pub fn latest_of(&self, app_id: &str, source: Option<&str>) -> Option<String> {
         let is_open = |window: &&Window| {
             let is_it = window.app_id == app_id && window.source.as_deref() == source;
-            is_it && window.view_of.is_none()
+            is_it && window.view_of.is_none() && !window.is_away
         };
         self.list.iter().rfind(is_open).map(|window| window.id.clone())
     }
@@ -195,6 +212,7 @@ impl Windows {
             view_of: None,
             screen: None,
             home: None,
+            is_away: false,
         })
     }
 
@@ -216,7 +234,7 @@ impl Windows {
             Rect { x, y, w, h }
         };
         let distance = |rect: &Rect| {
-            let visible = self.list.iter().filter(|window| !window.place.minimized);
+            let visible = self.list.iter().filter(|window| window.is_visible());
             let distances = visible.map(|window| {
                 let other = window.place.rect;
                 (other.x - rect.x).abs().max((other.y - rect.y).abs())

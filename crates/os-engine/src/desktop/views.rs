@@ -79,7 +79,11 @@ impl Runtime {
         if let Some(name) = name {
             app.view_as(name)?;
         }
+        // It belongs to where the main window is.
+        let here = self.in_space.clone();
+        self.go_to(self.space_of(&main).map(|space| space.id.clone()));
         let id = self.open_window(&app_id, app, source);
+        self.go_to(here);
         self.windows.find_mut(&id)?.view_of =
             Some(ViewOf { window: main, name: name.map(String::from), patches: state.patches });
         Ok(())

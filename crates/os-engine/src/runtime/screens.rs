@@ -150,6 +150,7 @@ impl Runtime {
         });
         for info in &mut system.windows {
             info.focused = front.as_ref() == Some(&info.id);
+            info.away &= screen.is_none();
         }
         system
     }

@@ -39,9 +39,16 @@ impl Host {
     }
 
     fn shows(&mut self, title: &str, children: Value) {
-        let window = json!({ "type": "window", "id": "trip", "title": title, "w": 700, "h": 500,
-            "children": children });
-        let windows = vec![serde_json::from_value(window).unwrap()];
+        self.shows_all(&[("trip", title, children)]);
+    }
+
+    fn shows_all(&mut self, windows: &[(&str, &str, Value)]) {
+        let window = |(id, title, children): &(&str, &str, Value)| {
+            let window = json!({ "type": "window", "id": id, "title": title, "w": 700, "h": 500,
+                "children": children });
+            serde_json::from_value(window).unwrap()
+        };
+        let windows = windows.iter().map(window).collect();
         self.version += 1;
         let desktop = Box::new(Desktop { windows, ..Desktop::default() });
         self.says(NetPacket::Snapshot { version: self.version, desktop });
@@ -67,12 +74,16 @@ fn marta() -> (TestDesk, Arc<Mutex<Vec<Line>>>) {
 }
 
 fn answers(lines: &Arc<Mutex<Vec<Line>>>) -> Host {
+    answers_with(lines, false)
+}
+
+fn answers_with(lines: &Arc<Mutex<Vec<Line>>>, is_space: bool) -> Host {
     let (to_host, from_guest) = channel();
     let (to_guest, from_host) = channel();
     lines.lock().unwrap().push(Line { to_host, from_host });
     let host = Host { to_guest, from_guest, version: 0 };
     let (host_name, title) = ("Dani".into(), "Trip plan".into());
-    host.says(NetPacket::Welcome(Welcome { host: host_name, title, role: Role::Editor }));
+    host.says(NetPacket::Welcome(Welcome { host: host_name, title, role: Role::Editor, is_space }));
     host
 }
 
@@ -178,4 +189,86 @@ fn a_joined_window_is_gone_when_it_closes() {
     assert!(desk.os.run_until_idle(Duration::from_secs(10)));
     assert!(host.to_guest.send(Ok(NetPacket::Subscribe)).is_err(), "nobody listens");
     assert!(desk.os.visits.is_empty() && desk.os.system_info().changes.is_empty());
+}
+
+/// The titles on the screen.
+fn on_screen(desk: &mut TestDesk) -> Vec<String> {
+    let windows = desk.os.desktop().windows.into_iter().filter_map(|window| match window {
+        UiNode::Window { title, .. } => Some(title),
+        _ => None,
+    });
+    let mut titles: Vec<_> = windows.collect();
+    titles.sort();
+    titles
+}
+
+#[test]
+fn a_joined_workspace_has_the_windows_of_the_host() {
+    let (mut desk, lines) = marta();
+    desk.open("one");
+    let mut host = answers_with(&lines, true);
+    let write = json!([{ "type": "input", "id": "draft", "value": "", "own": true }]);
+    host.shows_all(&[("trip", "Tasks", plan("Train")), ("talk", "Talk", write.clone())]);
+    joins(&mut desk);
+    assert_eq!(on_screen(&mut desk), ["Talk", "Tasks"]);
+    let info = desk.os.system_info();
+    let space = info.spaces[0].clone();
+    assert_eq!((space.name.as_str(), space.host.as_deref()), ("Trip plan", Some("Dani")));
+    assert_eq!(info.space, Some(space.id.clone()));
+    assert!(desk.os.desktop().signs.is_empty(), "the taskbar says whose it is");
+
+    let window = |desk: &mut TestDesk, title: &str| {
+        let info = desk.os.system_info();
+        info.windows.iter().find(|window| window.title == title).unwrap().id.clone()
+    };
+    let talk = window(&mut desk, "Talk");
+    host.heard();
+    desk.person(&talk, "draft", json!({ "value": "Hel" }));
+    assert!(host.heard().is_empty(), "nobody sees a message before it is sent");
+    assert!(format!("{:?}", desk.window(&talk)).contains("Hel"));
+    desk.person(&talk, "draft", json!({ "value": "Hello", "submit": true }));
+    let heard = host.heard();
+    assert!(matches!(&heard[..], [NetPacket::Dispatch { message }] if message.window_id == "talk"));
+    assert!(!format!("{:?}", desk.window(&talk)).contains("Hel"));
+
+    // Only the host closes a window for everybody.
+    desk.person(&talk, "os.close", json!({}));
+    assert_eq!(on_screen(&mut desk), ["Tasks"]);
+    desk.person(&talk, "os.focus", json!({}));
+    host.shows_all(&[("talk", "Talk", write), ("map", "Map", json!([]))]);
+    desk.os.tick();
+    assert_eq!(on_screen(&mut desk), ["Map", "Talk"]);
+
+    // What the person opens is on their own desktop.
+    desk.open("two");
+    assert_eq!(on_screen(&mut desk), ["Test", "Test"]);
+    desk.person("desktop", "os.go_space", json!({ "id": space.id }));
+    assert_eq!(on_screen(&mut desk), ["Map", "Talk"]);
+
+    desk.person("desktop", "os.remove_space", json!({ "id": space.id }));
+    assert!(desk.os.run_until_idle(Duration::from_secs(10)));
+    assert_eq!(on_screen(&mut desk), ["Test", "Test"]);
+    assert!(desk.os.visits.is_empty() && desk.os.system_info().spaces.is_empty());
+}
+
+#[test]
+fn a_workspace_whose_host_is_gone_can_be_tried_again() {
+    let (mut desk, lines) = marta();
+    let mut host = answers_with(&lines, true);
+    host.shows("Tasks", plan("Train"));
+    joins(&mut desk);
+    let id = desk.os.system_info().windows[0].id.clone();
+    let space = desk.os.system_info().spaces[0].id.clone();
+    host.to_guest.send(Err(OsError::Network("closed".into()))).unwrap();
+    desk.os.tick();
+    let sign = desk.os.desktop().signs.remove(&id).unwrap();
+    let links: Vec<_> = sign.links.iter().filter_map(|link| link.id()).collect();
+    assert_eq!(links, ["os.join", &format!("os.remove_space:{space}")]);
+
+    let mut host = answers_with(&lines, true);
+    host.shows("Tasks 2", plan("Train"));
+    desk.person(&id, "os.join", json!({}));
+    assert!(desk.os.run_until_idle(Duration::from_secs(10)));
+    assert_eq!(on_screen(&mut desk), ["Tasks 2"]);
+    assert_eq!(desk.os.system_info().spaces.len(), 1);
 }

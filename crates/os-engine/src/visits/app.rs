@@ -1,7 +1,7 @@
 //! The app in a window from another computer. It has no model: the host does.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use os_core::{Actor, App, AppState, Command, IconName, Message, OsError, TextStyle, UiNode, tr};
@@ -22,11 +22,39 @@ pub struct Shown {
     /// Why nothing arrives.
     pub problem: Option<String>,
     pub outbox: Vec<Message>,
+    /// What the person types into an input of their own, by its id. The host hears it with Enter.
+    pub drafts: BTreeMap<String, String>,
 }
 
 impl Shown {
     pub fn show(&mut self, window: UiNode) {
+        self.window = window.id().unwrap_or_default().into();
         self.tree = Some(harmless(window));
+    }
+
+    /// Whether the message is only a letter more in an input of the person's own.
+    fn keep_draft(&mut self, message: &Message) -> bool {
+        let id = match message.text("arg") {
+            Some(arg) => format!("{}:{arg}", message.msg_type),
+            None => message.msg_type.clone(),
+        };
+        let input = self.tree.as_ref().and_then(|tree| tree.find(&id));
+        let is_own = matches!(input, Some(UiNode::Input { own: true, .. }));
+        let is_letter = is_own && message.payload["submit"] != true;
+        match message.text("value") {
+            Some(value) if is_letter => drop(self.drafts.insert(id, value.into())),
+            _ => drop(self.drafts.remove(&id)),
+        }
+        is_letter
+    }
+
+    fn with_drafts(&self, mut tree: UiNode) -> UiNode {
+        tree.each(&mut |node| {
+            if let UiNode::Input { id, value, own: true, .. } = node {
+                *value = self.drafts.get(id).cloned().unwrap_or_default();
+            }
+        });
+        tree
     }
 
     pub fn title(&self) -> Option<String> {
@@ -56,7 +84,7 @@ impl JoinedApp {
     fn default_view(&self) -> UiNode {
         let shown = self.shown.borrow();
         if let Some(tree) = &shown.tree {
-            return tree.clone();
+            return shown.with_drafts(tree.clone());
         }
         let line = match &shown.problem {
             Some(problem) => text(problem, TextStyle::Error),
@@ -94,6 +122,9 @@ impl App for JoinedApp {
             return commands;
         }
         let mut shown = self.shown.borrow_mut();
+        if shown.keep_draft(&msg) {
+            return Vec::new();
+        }
         // The results of commands are for the patch that wanted them.
         if msg.actor != Actor::System && shown.tree.is_some() && shown.problem.is_none() {
             let window_id = shown.window.clone();

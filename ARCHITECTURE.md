@@ -112,6 +112,10 @@ person, agent, remote viewer, timer
 - **A window from another computer runs over there.** `visits/` shows the tree that arrives and sends back what the
   person does. The host's rules decide. No widget of it can send an `os.` message here, and it is neither in the session
   nor in the history.
+- **A workspace is a list of windows and a folder.** `desktop/spaces.rs` says which windows are on the screen, and
+  `Space::windows` is the only place that says where one belongs. The commands of its apps get the path of its folder
+  before anybody checks them (`effects/space_files.rs`), so guests can't reach other files. A joined workspace is one
+  too, with a `host` and without a folder (`visits/space.rs`).
 - **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only
   `Actor::Human`, who sits here, changes settings, modes and keys, and shares. `Actor::is_owner` is both.
 - **The engine doesn't know the network of the devices.** It keeps their names and says what the person wants

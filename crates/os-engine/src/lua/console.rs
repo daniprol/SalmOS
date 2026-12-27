@@ -75,6 +75,7 @@ mod tests {
             icon: IconName::Notes,
             focused: id == "notes",
             minimized: false,
+            away: false,
             unsaved: false,
             news: 0,
         };

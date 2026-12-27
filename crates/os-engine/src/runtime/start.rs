@@ -178,6 +178,8 @@ impl Runtime {
             copying: 0,
             to_copy: None,
             schedule: Schedule::default(),
+            spaces: Vec::new(),
+            in_space: None,
             invites: Vec::new(),
             devices: Devices::default(),
             guests: People::new(),

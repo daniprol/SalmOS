@@ -99,7 +99,7 @@ impl Runtime {
     fn is_with_guest(&self, request: &Request) -> bool {
         let mut windows = self.views_of(&request.window_id);
         windows.push(request.window_id.clone());
-        let is_shared = |scope: &Scope| windows.iter().any(|id| scope.has_window(id, &[]));
+        let is_shared = |scope: &Scope| windows.iter().any(|id| scope.has_window(id, &self.spaces));
         let may_use = |it: &Invite| {
             it.role == Role::Editor && it.scope != Scope::Desktop && is_shared(&it.scope)
         };

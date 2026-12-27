@@ -42,7 +42,12 @@ impl Runtime {
     /// Where the window is from, when it is from another computer.
     fn visit_sign(&self, id: &str) -> Option<WindowSign> {
         let visit = self.visit(id)?;
-        let leave = || link("os.close", tr("Leave"));
+        let space = self.space_of(id).map(|space| format!("os.remove_space:{}", space.id));
+        // In a workspace, the taskbar says whose it is.
+        if space.is_some() && !visit.is_gone() && !visit.is_over() {
+            return None;
+        }
+        let leave = || link(space.as_deref().unwrap_or("os.close"), tr("Leave"));
         let again = || link("os.join", tr("Try again"));
         let host = visit.host();
         let say = |text| fill(text, &[("name", &host)]);

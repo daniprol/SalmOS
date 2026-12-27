@@ -181,9 +181,11 @@ define_widget("Button", "button", { "id", "label" }, { id = text },
   end) -- only an icon makes a toolbar button. Say what it does in `tip`
 define_widget("Input", "input", { "id", "value" }, { id = text },
   { value = text, placeholder = text, rows = position,
-    plain = flag, style = one_of { "normal", "heading" }, select_all = flag, keys = flag })
+    plain = flag, style = one_of { "normal", "heading" }, select_all = flag, keys = flag,
+    own = flag })
 -- `plain` has no box, and with `select_all` a click selects the whole text, such as an address. With
--- `keys`, for the line below a ChatLog, `msg.key` is "up", "down" or "tab"
+-- `keys`, for the line below a ChatLog, `msg.key` is "up", "down" or "tab". With `own`, guests type
+-- their own text and you only hear it with `msg.submit`. Then `msg.actor` says who it was
 define_widget("Terminal", "terminal", { "id" }, { id = text },
   { lines = check.list, prompt = text, value = text, busy = flag,
     program = flag, cursor = fields, fix = flag }) -- fills a `flush` window. A line is

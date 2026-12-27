@@ -234,6 +234,10 @@ pub enum UiNode {
         /// and Tab, Up and Down go to the app as [`Interaction::Key`].
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         keys: bool,
+        /// Whoever uses the window from another computer has a text of their own here, and the app only
+        /// hears what they enter. For words that somebody else must not see or change halfway.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        own: bool,
     },
     /// A command line with its output above it. It fills its window.
     ///

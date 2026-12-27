@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use os_core::{
     Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge,
     Invite, JoinDesktop, Language, Mail, Message, Online, OsError, PackageReader, People,
-    PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    PictureReader, Reading, Secrets, Settings, Space, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -116,6 +116,9 @@ pub struct Runtime {
     pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,
     /// The open invitations to this desktop.
+    /// The workspaces, see [`crate::desktop`], and the id of the one on the screen.
+    pub(crate) spaces: Vec<Space>,
+    pub(crate) in_space: Option<String>,
     pub(crate) invites: Vec<Invite>,
     /// The person's other computers.
     pub(crate) devices: Devices,
