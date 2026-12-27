@@ -3,14 +3,14 @@
 
 use os_core::package::ENDING;
 use os_core::{
-    Actor, Command, May, Message, OsError, Package, PackageKind, PackageSource, PackedFile, Source,
-    tr,
+    Actor, Command, IconName, May, Message, OsError, Package, PackageKind, PackageSource,
+    PackedFile, Source, tr,
 };
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Model;
-use crate::apps::widgets::send;
+use crate::apps::widgets::{browse, send};
 use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
@@ -23,12 +23,13 @@ const LOOK_FOR: [(&str, &str); 3] = [(ENDING, ENDING), (LUA, LUA), (IN_THEMES, "
 
 #[derive(Default, Serialize)]
 pub struct Importing {
+    /// The person chooses a file, and did not write an address.
+    pub from_files: bool,
     /// The apps and themes in the workspace. `None` until the OS has looked.
     pub files: Option<Vec<String>>,
-    /// What is in the field for a link.
-    pub link: String,
     pub chosen: Option<Chosen>,
     pub app: Option<Candidate>,
+    pub shows_code: bool,
     /// Where `app` is from. The OS reads this too: until the person decides, somebody else's words are
     /// in the window.
     pub foreign: Vec<Source>,
@@ -46,10 +47,11 @@ pub enum Chosen {
 #[derive(Serialize)]
 pub struct Candidate {
     pub code: String,
+    pub icon: IconName,
     #[serde(skip)]
-    package: Package,
+    pub package: Package,
     #[serde(skip)]
-    source: PackageSource,
+    pub source: PackageSource,
     /// Or why it is nothing that can be added.
     #[serde(skip)]
     pub about: Result<About, String>,
@@ -71,6 +73,17 @@ pub fn is_answer(msg_type: &str) -> bool {
 }
 
 impl Model {
+    /// Opens the page of an app: `address` is `owner/repo` or a link. Only for a click or a key of the
+    /// person, see [`Model::import`].
+    pub fn look_at(&mut self, address: &str) -> Vec<Command> {
+        let mut importing = Importing::default();
+        importing.choose(Some(Chosen::Link(address.into())));
+        (self.importing, self.sharing) = (Some(importing), None);
+        // The last link may have been a wrong one.
+        let forget = send("os.dismiss_error", json!({}));
+        vec![forget, Command::ReadPackage { address: address.into() }]
+    }
+
     /// What is on the screen is what gets added. So only the person chooses, and only the OS
     /// says what is in it: another app could otherwise change it just before the click.
     pub fn import(&mut self, msg: &Message) -> Vec<Command> {
@@ -79,25 +92,40 @@ impl Model {
             return Vec::new();
         }
         if msg.msg_type == "import" {
-            let starts = self.importing.is_none();
-            if !starts && msg.payload["open"] == true {
-                return Vec::new();
-            }
-            self.importing = starts.then(Importing::default);
+            self.importing = Some(Importing { from_files: true, ..Importing::default() });
             let look = |(words, _): (&str, _)| Command::FindFiles {
                 path: ".".into(),
                 words: words.into(),
             };
-            return LOOK_FOR.into_iter().filter(|_| starts).map(look).collect();
+            return LOOK_FOR.into_iter().map(look).collect();
+        }
+        if msg.msg_type == "look_at_file" {
+            let path = msg.text("path").unwrap_or_default().to_string();
+            let mut importing = Importing::default();
+            importing.choose(Some(Chosen::File(path.clone())));
+            (self.importing, self.sharing) = (Some(importing), None);
+            return vec![Command::ReadFile { path }];
         }
         let Some(importing) = &mut self.importing else { return Vec::new() };
-        if msg.msg_type == "add" {
-            let Some(add) = importing.add() else { return Vec::new() };
-            self.expects_app = matches!(importing.about(), Some(About::App(..)));
-            self.importing = None;
-            return vec![add];
+        match msg.msg_type.as_str() {
+            // From an app out of the list of files, it goes back to the list.
+            "back" if importing.from_files && importing.chosen.is_some() => importing.choose(None),
+            "back" => self.importing = None,
+            "get" => {
+                let Some(get) = importing.get() else { return Vec::new() };
+                self.expects_app = matches!(importing.about(), Some(About::App(..)));
+                self.importing = None;
+                return vec![get];
+            }
+            // The window shows the error, and the person can correct the address.
+            "effect_failed" if importing.app.is_none() => match importing.chosen.take() {
+                Some(Chosen::Link(address)) => (self.importing, self.words) = (None, address),
+                _ if importing.from_files => {}
+                _ => self.importing = None,
+            },
+            _ => return importing.change(msg),
         }
-        importing.change(msg)
+        Vec::new()
     }
 }
 
@@ -120,15 +148,16 @@ impl Importing {
                 self.choose(path.clone().map(Chosen::File));
                 return path.map(|path| Command::ReadFile { path }).into_iter().collect();
             }
-            "link" => {
-                self.link = msg.text("value").unwrap_or_default().into();
-                let address = self.link.trim().to_string();
-                if msg.payload.get("submit").is_some() && !address.is_empty() {
-                    self.choose(Some(Chosen::Link(address.clone())));
-                    // The last link may have been a wrong one.
-                    let forget = send("os.dismiss_error", json!({}));
-                    return vec![forget, Command::ReadPackage { address }];
-                }
+            "code" => self.shows_code = !self.shows_code,
+            "try" => {
+                let app =
+                    self.app.as_ref().filter(|_| matches!(self.about(), Some(About::App(..))));
+                return app.map(|app| send("os.try_app", app.payload())).into_iter().collect();
+            }
+            "source" => {
+                let source = self.app.as_ref().map(|app| &app.source);
+                let page = source.and_then(PackageSource::page);
+                return page.map(|page| browse(&page)).into_iter().collect();
             }
             "file_read" => {
                 let path = msg.text("path").unwrap_or_default().to_string();
@@ -156,8 +185,6 @@ impl Importing {
                     };
                 }
             }
-            // The window shows the error.
-            "effect_failed" if self.app.is_none() => self.chosen = None,
             _ => {}
         }
         Vec::new()
@@ -165,6 +192,7 @@ impl Importing {
 
     fn choose(&mut self, chosen: Option<Chosen>) {
         (self.chosen, self.app, self.foreign) = (chosen, None, Vec::new());
+        self.shows_code = false;
     }
 
     fn show(&mut self, package: Result<Package, OsError>, source: PackageSource) -> Vec<Command> {
@@ -182,20 +210,22 @@ impl Importing {
         self.app.as_ref()?.about.as_ref().ok()
     }
 
-    /// The message that adds the app or the theme, if there is one.
-    fn add(&self) -> Option<Command> {
+    /// The message that keeps the app or the theme, if there is one.
+    fn get(&self) -> Option<Command> {
         let app = self.app.as_ref()?;
         Some(match self.about()? {
-            About::App(..) => {
-                let payload = json!({ "package": app.package, "source": app.source });
-                send("os.import_app", payload)
-            }
+            About::App(..) => send("os.import_app", app.payload()),
             About::Theme(..) => send("os.import_theme", json!({ "source": app.code })),
         })
     }
 }
 
 impl Candidate {
+    /// For the OS: the package that the person sees, and where it is from.
+    fn payload(&self) -> Value {
+        json!({ "package": self.package, "source": self.source })
+    }
+
     /// Starts the app in its sandbox, where it can do nothing but describe itself. An app can say
     /// something else each time, so from here on it is limited to what it says now.
     fn new(package: Result<Package, OsError>, source: PackageSource) -> Self {
@@ -203,12 +233,14 @@ impl Candidate {
             Ok(package) => (package, None),
             Err(error) => (Package::default(), Some(error.to_string())),
         };
+        let mut icon = IconName::File;
         let mut code = package.code().unwrap_or_default().to_string();
         let about = match (package.kind, problem) {
             (_, Some(problem)) => Err(problem),
             (PackageKind::Theme, None) => Err(String::new()),
             (PackageKind::App, None) => match load(&package.name, &code) {
                 Ok(app) => {
+                    icon = os_core::App::icon(&app);
                     let may = limited(&package, May::of(&app));
                     let (head, rest) = read(&code);
                     code = head.above(&pin(rest, &may));
@@ -219,6 +251,6 @@ impl Candidate {
             },
             _ => Err(tr("this SalmOS can't add this kind of package").into()),
         };
-        Candidate { code, package, source, about }
+        Candidate { code, icon, package, source, about }
     }
 }

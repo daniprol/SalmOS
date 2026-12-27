@@ -18,18 +18,20 @@ fn an_app_is_saved_tagged_found_and_exported() {
     let mut desk = desk(&[]);
     desk.os.open_app_from_source(agent(), "water", WATER).unwrap();
     desk.open("drawer");
-    assert!(desk.text("drawer").contains("0 apps, and 1 not saved"));
+    assert!(desk.text("drawer").contains("0 apps"));
     desk.click("drawer", "save");
-    assert!(desk.text("drawer").contains("1 app") && !desk.text("drawer").contains(", and"));
+    assert!(desk.text("drawer").contains("1 app"));
     assert_eq!(desk.items("drawer", "pick"), ["Water"]);
     assert!(desk.text("drawer").contains("read files"));
 
     desk.act("drawer", "tags", Interaction::Submit("health, home".into()));
-    assert_eq!(desk.items("drawer", "shelf"), ["All apps", "Not saved", "health", "home"]);
+    assert_eq!(desk.items("drawer", "shelf"), ["Your apps", "Not saved", "health", "home"]);
+    desk.click("drawer", "share");
     desk.click("drawer", "export");
     let package = Package::read(&desk.file("apps/water.salmos").unwrap()).unwrap();
     assert_eq!((package.code(), package.tags.join(" ")), (Some(WATER), "health home".into()));
     assert!(desk.text("drawer").contains("Written to apps/water.salmos"));
+    desk.click("drawer", "back");
 
     desk.os.dispatch(Message::new(Actor::Human, "water", "os.close", json!({}))).unwrap();
     desk.os.search("wat");
@@ -56,19 +58,15 @@ fn a_file_is_shown_before_it_becomes_an_app() {
     assert_eq!(desk.items("drawer", "file"), ["broken.lua", "shared/water.lua"]);
     desk.act("drawer", "file", Interaction::Pick(0));
     assert!(desk.text("drawer").contains("This is no app"));
-    let add = |desk: &mut Desk| match desk.window("drawer").find("add") {
-        Some(UiNode::Button { disabled, .. }) => !disabled,
-        _ => false,
-    };
-    assert!(!add(&mut desk));
+    assert!(desk.window("drawer").find("get").is_none());
+    desk.click("drawer", "back");
 
     desk.act("drawer", "file", Interaction::Pick(1));
     let shown = desk.text("drawer");
-    assert!(
-        shown.contains("Read the files in your SalmOS folder") && shown.contains("glasses"),
-        "{shown}"
-    );
-    assert!(add(&mut desk));
+    assert!(shown.contains("Read files") && shown.contains("all of your SalmOS folder"), "{shown}");
+    assert!(!shown.contains("glasses"));
+    desk.click("drawer", "code");
+    assert!(desk.text("drawer").contains("glasses"));
     // Another app can't change what the person is looking at.
     let other = WATER.replace("glasses", "something else");
     let lie = json!({ "path": "shared/water.lua", "content": other });
@@ -82,7 +80,7 @@ fn a_file_is_shown_before_it_becomes_an_app() {
     }
     // What counts is what the person saw, not what is in the file now.
     std::fs::write(desk.home.join("shared/water.lua"), "app = {}").unwrap();
-    desk.click("drawer", "add");
+    desk.click("drawer", "get");
     assert_eq!(desk.items("drawer", "pick"), ["Water"]);
     desk.act("drawer", "pick", Interaction::Open(0));
     assert!(desk.text("water").contains("glasses"));
@@ -125,8 +123,6 @@ fn desk_with_link(app: &'static str) -> Desk {
         _ => Err(OsError::Web("no such file".into())),
     }));
     desk.open("drawer");
-    desk.click("drawer", "import");
-    settle(&mut desk);
     desk
 }
 
@@ -137,19 +133,20 @@ fn a_link_shows_what_the_app_may_do_before_it_is_added() {
         function update(m) end
         function view(m) return Window('Water', { Text('glasses') }) end",
     );
-    desk.act("drawer", "link", Interaction::Submit("a.example/other.lua".into()));
+    desk.act("drawer", "find", Interaction::Submit("a.example/other.lua".into()));
     settle(&mut desk);
     assert!(desk.text("drawer").contains("no such file"));
 
-    desk.act("drawer", "link", Interaction::Submit(" a.example/water.lua ".into()));
-    assert!(desk.text("drawer").contains("Reading the link"));
+    desk.act("drawer", "find", Interaction::Submit(" a.example/water.lua ".into()));
+    assert!(desk.text("drawer").contains("Looking at a.example/water.lua"));
     settle(&mut desk);
+    desk.click("drawer", "code");
     let shown = desk.text("drawer");
     for part in [
-        "From real.example",
+        "from real.example",
         "Run commands on this computer",
         "GitHub: ",
-        "Only after you connect GitHub",
+        "after you connect GitHub",
         "Use x.y",
         "SalmOS doesn't know this",
         "-- may: shell, github.get_me, x.y",
@@ -160,9 +157,9 @@ fn a_link_shows_what_the_app_may_do_before_it_is_added() {
     assert!(!shown.contains("no such file"), "the old error is gone");
     // An agent that looks at the drawer reads the words of a stranger, before and after.
     assert_eq!(desk.os.foreign_in("drawer").len(), 1);
-    desk.click("drawer", "add");
+    desk.click("drawer", "get");
     assert_eq!(desk.items("drawer", "pick"), ["Water"]);
-    assert!(desk.text("drawer").contains("With content from real.example"));
+    assert!(desk.text("drawer").contains("from real.example"));
     assert_eq!(desk.os.foreign_in("drawer").len(), 1);
 
     // The person's own apps stay their own, although the drawer has the other one too.
@@ -171,7 +168,9 @@ fn a_link_shows_what_the_app_may_do_before_it_is_added() {
     desk.os.dispatch(Message::new(Actor::Human, &id, "os.save_app", json!({}))).unwrap();
     for (index, marks) in [(0, 0), (1, 1)] {
         desk.act("drawer", "pick", Interaction::Pick(index));
+        desk.click("drawer", "share");
         desk.click("drawer", "export");
+        desk.click("drawer", "back");
         let path = ["apps/mine.salmos", "apps/water.salmos"][index];
         assert_eq!(desk.os.foreign_file(path).len(), marks, "{path}");
     }
@@ -184,11 +183,51 @@ fn only_the_person_opens_a_link_and_only_the_os_answers() {
     let mut lie = lua_file("water", WATER);
     lie["address"] = json!("a.example/water.lua");
     for actor in [agent(), Actor::Remote("ana".into())] {
-        for (name, payload) in [("link", &submit), ("package_read", &lie)] {
+        for (name, payload) in [("find", &submit), ("package_read", &lie)] {
             let message = Message::new(actor.clone(), "drawer", name, payload.clone());
             let _ = desk.os.dispatch(message);
             settle(&mut desk);
-            assert!(!desk.text("drawer").contains("glasses"), "{actor} {name}");
+            assert!(desk.window("drawer").find("get").is_none(), "{actor} {name}");
         }
     }
+}
+
+#[test]
+fn a_package_opens_with_a_double_click_and_can_be_tried_first() {
+    let package = json!({
+        "id": "water", "name": "Water", "version": "1.2", "about": "How much you drink",
+        "may": ["fs_write"], "data": { "glasses": [1, 2] },
+        "files": { "app.lua": "app = { title = 'Water', capabilities = { 'fs_write' }, remember = { 'glasses' } }
+            function init() return { glasses = {} } end
+            function update(m, msg) if msg.type == 'go' then return m, { cmd.write_file('own.txt', 'x') } end end
+            function view(m) return Window('Water', { Text(#m.glasses .. ' glasses'), Button('go', 'Go') }) end" },
+    });
+    let mut desk = desk(&[("got/water.salmos", &package.to_string())]);
+    desk.os("os.open_path", json!({ "path": "got/water.salmos" }));
+    settle(&mut desk);
+    let shown = desk.text("drawer");
+    for part in ["version 1.2", "How much you drink", "Write files", "It comes with data"] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    desk.click("drawer", "try");
+    assert!(desk.text("trial-app").contains("2 glasses"));
+    desk.click("trial-app", "go");
+    settle(&mut desk);
+    assert_eq!(desk.file("own.txt"), None, "only a practice file");
+    assert!(desk.os.saved_apps().is_empty());
+    // The next trial takes the place of this one.
+    desk.click("drawer", "try");
+    assert_eq!(desk.os.windows.iter().filter(|window| window.trial.is_some()).count(), 1);
+
+    desk.click("drawer", "get");
+    assert!(desk.text("drawer").contains("glasses: 2"));
+    desk.click("drawer", "share");
+    desk.click("drawer", "export_folder");
+    let manifest = Package::read(&desk.file("apps/water/salmos.json").unwrap()).unwrap();
+    assert!(manifest.data.is_none() && manifest.files.is_empty());
+    assert!(desk.file("apps/water/app.lua").unwrap().starts_with("app = {"));
+    desk.act("drawer", "with_data", Interaction::Toggle(true));
+    desk.click("drawer", "export");
+    let whole = Package::read(&desk.file("apps/water.salmos").unwrap()).unwrap();
+    assert_eq!(whole.data, Some(json!({ "glasses": [1, 2] })));
 }

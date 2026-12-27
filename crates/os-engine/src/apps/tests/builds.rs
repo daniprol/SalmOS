@@ -55,6 +55,7 @@ fn window(builds: Vec<Build>) -> Window {
         tags: Vec::new(),
         may: May::default(),
         installed: None,
+        holds: String::new(),
         foreign: Vec::new(),
     };
     let system = SystemInfo {

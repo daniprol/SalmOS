@@ -307,6 +307,7 @@ fn changes_drawer(msg_type: &str) -> bool {
             | "os.tag_app"
             | "os.export_app"
             | "os.import_app"
+            | "os.try_app"
             | "os.remove_app"
             | "os.import_theme"
             | "os.remove_theme"

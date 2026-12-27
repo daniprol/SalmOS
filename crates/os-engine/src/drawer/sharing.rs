@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use os_core::package::ENDING;
+use os_core::package::{ENDING, MANIFEST};
 use os_core::{
     Capability, Command, Installed, May, Message, OsError, Package, PackageKind, PackageSource,
-    PackedFile, tr, tr_with,
+    PackedFile, Source, tr, tr_with,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -76,26 +76,42 @@ impl Runtime {
         }
     }
 
+    /// `os.try_app`: opens the app of a package without keeping it. It has practice files and the data of the
+    /// package, see [`crate::builds::trial`].
+    pub(crate) fn try_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let package: Package = part(message, "package")?;
+        let source: PackageSource = part(message, "source")?;
+        let code = package.code().filter(|_| package.kind == PackageKind::App);
+        let code = code.ok_or_else(|| OsError::Invalid(tr("there is no app in it").into()))?;
+        let sources = self.marks_of_package(&source);
+        self.open_trial(read(code).1, package.data.as_ref(), &sources)
+    }
+
     /// Everything in the app is from there, for an agent.
-    fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
+    fn marks_of_package(&self, source: &PackageSource) -> Vec<Source> {
         let mut sources = vec![source.mark()];
         if let PackageSource::File { path } = source {
             // It may have come from a website before.
             add_all(&mut sources, self.foreign_file(path));
         }
-        self.mark_app(id, &sources);
+        sources
+    }
+
+    fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
+        self.mark_app(id, &self.marks_of_package(source));
         // The history has its code from now on.
         self.mark_reports();
     }
 
     /// `os.export_app`: writes a package with a saved app to the workspace, as if the window had done it.
-    /// With `with_data`, what the app remembers goes with it.
+    /// With `with_data`, what the app remembers goes with it. With `as_folder`, it is a folder for a
+    /// repository, and never has data.
     pub(crate) fn export_app(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, title) = self.saved_app(message)?;
         let (head, code) = read(self.drawer.text(&id).unwrap_or_default());
         // One that doesn't start is written too: somebody else may be able to repair it.
         let may = self.check_app(&id, code).map(|(_, may)| may).unwrap_or_default();
-        let code = PackedFile::Text(unpin(code).into());
+        let code = unpin(code).to_string();
         let entry = PackageKind::App.usual_entry().to_string();
         let known = head.installed;
         let mut package = Package {
@@ -105,23 +121,39 @@ impl Runtime {
             about: known.map(|it| it.about).unwrap_or_default(),
             may,
             tags: head.tags,
-            files: BTreeMap::from([(entry.clone(), code)]),
-            entry,
+            files: BTreeMap::from([(entry.clone(), PackedFile::Text(code.clone()))]),
+            entry: entry.clone(),
             ..Package::default()
         };
+        if message.payload["as_folder"] == true {
+            package.files.clear();
+            let folder = format!("{EXPORTS}/{id}");
+            self.write_export(message, &id, format!("{folder}/{entry}"), code)?;
+            let manifest = format!("{folder}/{MANIFEST}");
+            return self.write_export(message, &id, manifest, package.to_file()?);
+        }
         if message.payload["with_data"] == true {
             if let Some(window) = self.window_with_memory(&id) {
                 self.save_memory(&window)?;
             }
             package.data = self.memory.read(&id)?;
         }
-        let path = format!("{EXPORTS}/{id}{ENDING}");
-        self.mark_exported(&id, &path);
+        self.write_export(message, &id, format!("{EXPORTS}/{id}{ENDING}"), package.to_file()?)
+    }
+
+    fn write_export(
+        &mut self,
+        message: &Message,
+        app: &str,
+        path: String,
+        content: String,
+    ) -> Result<(), OsError> {
+        self.mark_exported(app, &path);
         self.submit(
             Request {
                 actor: message.actor.clone(),
                 window_id: message.window_id.clone(),
-                command: Command::WriteFile { path, content: package.to_file()? },
+                command: Command::WriteFile { path, content },
                 code_was_patched: false,
                 step: None,
                 ticket: None,

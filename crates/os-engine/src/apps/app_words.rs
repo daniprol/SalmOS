@@ -1,6 +1,6 @@
 //! How the person learns what an agent's app may do and what is in its code, before they keep it.
 
-use os_core::{Capability, ServiceInfo, tr, tr_with, translation};
+use os_core::{Capability, IconName, May, ServiceInfo, tr, tr_with, translation};
 
 /// What an app may do, in words that go on after "It can".
 pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
@@ -22,63 +22,88 @@ pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
     if words.is_empty() { tr("only show things").into() } else { words.join(", ") }
 }
 
-/// Everything that a shared app may do, one by one, each with what SalmOS does about it.
-pub fn permissions(
-    capabilities: &[Capability],
-    tools: &[String],
-    services: &[ServiceInfo],
-) -> Vec<(String, String)> {
-    let known = capabilities.iter().map(|capability| match capability {
-        Capability::FsRead => (
-            tr("Read the files in your SalmOS folder"),
-            tr("You are asked only before a private file"),
+/// One line of the table "What it may do | Where": the second text is always the limit.
+pub type Permission = (IconName, String, String);
+
+/// Everything that an app from somebody else may do, one by one.
+pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
+    let mut lines: Vec<Permission> = Vec::new();
+    let mut add = |icon, what: &str, limit: &str| lines.push((icon, what.into(), limit.into()));
+    let has = |capability| may.capabilities.contains(&capability);
+    let files = match (has(Capability::FsRead), has(Capability::FsWrite)) {
+        (true, true) => tr("Read and write files"),
+        (true, false) => tr("Read files"),
+        (false, true) => tr("Write files"),
+        (false, false) => "",
+    };
+    let place = place_of(may);
+    if !files.is_empty() {
+        add(IconName::Folder, files, &place);
+    }
+    if has(Capability::FsDelete) {
+        add(IconName::Trash, tr("Delete files"), &format!("{place}, {}", tr("asks you each time")));
+    }
+    let asks = tr("asks you each time");
+    for (capability, icon, what, limit) in [
+        (Capability::Shell, IconName::Terminal, tr("Run commands on this computer"), asks),
+        (Capability::Web, IconName::Globe, tr("Use the web"), asks),
+        (
+            Capability::AskAgent,
+            IconName::Agent,
+            tr("Ask the agent for something"),
+            tr("the agent is told that it is not from you"),
         ),
-        Capability::FsWrite => (
-            tr("Write files in your SalmOS folder"),
-            tr("You are asked, because the app is not from you or your agent"),
-        ),
-        Capability::FsDelete => {
-            (tr("Delete files in your SalmOS folder"), tr("You are asked first"))
-        }
-        Capability::Shell => (tr("Run commands on this computer"), tr("You are asked first")),
-        Capability::AskAgent => {
-            (tr("Ask the agent for something"), tr("The agent is told that it is not from you"))
-        }
-        Capability::Web => (tr("Use the web"), tr("You are asked first")),
-        Capability::Mail => (tr("Read and change your mail"), tr("Only the app Mail can")),
-        Capability::Chat => {
-            (tr("Chat with other people"), tr("This is refused, because only SalmIRC can do it"))
-        }
-        Capability::Desktop => (
+        (
+            Capability::Desktop,
+            IconName::Apps,
             tr("Open windows, move them and send them messages"),
-            tr("You are asked before it closes one or changes a task"),
+            tr("asks you before it closes one or changes a task"),
         ),
-    });
-    let mut lines: Vec<(String, String)> =
-        known.map(|(what, rule)| (what.into(), rule.into())).collect();
-    lines.extend(tools.iter().map(|tool| {
+        (
+            Capability::Mail,
+            IconName::Mail,
+            tr("Read and change your mail"),
+            tr("never, only the app Mail can"),
+        ),
+        (
+            Capability::Chat,
+            IconName::Chat,
+            tr("Chat with other people"),
+            tr("never, only SalmIRC can"),
+        ),
+    ] {
+        if has(capability) {
+            add(icon, what, limit);
+        }
+    }
+    lines.extend(may.services.iter().map(|tool| {
         let found = services.iter().find_map(|it| Some((it, it.service.tool(tool)?)));
         let Some((info, tool)) = found else {
-            return (
-                tr_with("Use {tool}", &[("tool", &tool)]),
-                tr("SalmOS doesn't know this, so it is refused").into(),
-            );
+            let what = tr_with("Use {tool}", &[("tool", &tool)]);
+            return (IconName::Link, what, tr("never, SalmOS doesn't know this").into());
         };
         let name = &info.service.name;
-        let rule = match info.is_connected {
-            true => tr("You are asked first").into(),
-            false => tr_with(
-                "Only after you connect {name} in Settings, and you are asked first",
-                &[("name", &name)],
-            ),
+        let limit = match info.is_connected {
+            true => asks.into(),
+            false => {
+                tr_with("after you connect {name}, and asks you each time", &[("name", &name)])
+            }
         };
-        (format!("{name}: {}", for_people(&tool.about)), rule)
+        (IconName::Link, format!("{name}: {}", for_people(&tool.about)), limit)
     }));
     if lines.is_empty() {
-        let rule = tr("It reaches no file, no other window and no website");
-        lines.push((tr("Only show things").into(), rule.into()));
+        let limit = tr("no file, no other window and no website");
+        lines.push((IconName::Check, tr("Nothing outside of its window").into(), limit.into()));
     }
     lines
+}
+
+/// Where an app may use files.
+fn place_of(may: &May) -> String {
+    match may.folders.as_slice() {
+        [] => tr("all of your SalmOS folder").into(),
+        folders => tr_with("only in {folders}", &[("folders", &folders.join(", "))]),
+    }
 }
 
 /// What a tool does, without the examples and hints for models.

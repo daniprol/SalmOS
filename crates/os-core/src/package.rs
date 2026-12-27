@@ -144,6 +144,16 @@ impl PackageSource {
         }
     }
 
+    /// A web page about it, for the Browser.
+    pub fn page(&self) -> Option<String> {
+        match self {
+            PackageSource::Repo { repo, .. } => Some(format!("https://github.com/{repo}")),
+            PackageSource::Link { address, .. } if address.contains("://") => Some(address.clone()),
+            PackageSource::Link { address, .. } => Some(format!("https://{address}")),
+            PackageSource::File { .. } | PackageSource::Person { .. } => None,
+        }
+    }
+
     /// What a [`PackageReader`] takes to look there again. Files and friends don't have news by themselves.
     pub fn address(&self) -> Option<&str> {
         match self {

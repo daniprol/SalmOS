@@ -125,7 +125,10 @@ impl Shelf {
         };
         let may = app.map(|app| May::of(app.as_ref())).unwrap_or_default();
         self.apps.retain(|(known, _)| known.info.id != id);
-        self.apps.push((SavedApp { info, tags, may, installed, foreign: Vec::new() }, text));
+        self.apps.push((
+            SavedApp { info, tags, may, installed, holds: String::new(), foreign: Vec::new() },
+            text,
+        ));
         self.apps.sort_by(|(a, _), (b, _)| a.info.id.cmp(&b.info.id));
     }
 }

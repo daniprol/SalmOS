@@ -255,6 +255,9 @@ pub struct SavedApp {
     /// Set when it came as a package.
     #[serde(default)]
     pub installed: Option<Installed>,
+    /// How much it remembers, such as `trips: 3, 12 KB`. Empty when that is nothing.
+    #[serde(default)]
+    pub holds: String,
     /// Where it has something from that is not from the person or their agent, such as the website
     /// that it was imported from.
     #[serde(default)]

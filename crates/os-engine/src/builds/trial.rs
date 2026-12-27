@@ -6,17 +6,22 @@
 //! [`Runtime::run_in_trial`], whoever caused it. A widget with an `os.` id would send its message in
 //! the name of the person without a command, so a window that has one is not shown.
 
-use os_core::{App, AppState, Capability, Command, Message, OsError, TextStyle, UiNode, tr};
+use os_core::{
+    App, AppState, Capability, Command, Message, OsError, Source, TextStyle, UiNode, tr,
+};
 use serde_json::Value;
 
 use super::Trial;
-use super::code::{in_parts, remembered};
+use super::code::{Files, in_parts, remembered};
 use super::room::Room;
 use crate::desktop::{check_view, text};
 use crate::drawer::memory::recall;
 use crate::effects::{Outcome, Request, files_changed};
 use crate::origin::add_all;
 use crate::runtime::{Origin, Runtime};
+
+/// Instead of the id of a build, for an app from somebody else.
+const NO_BUILD: &str = "-";
 
 impl Runtime {
     /// `os.try_build`: opens the app with fresh practice files. When it is open already, that window
@@ -46,6 +51,29 @@ impl Runtime {
         );
         self.mark_window(&window_id, &sources);
         // The next start has to know which timers belong to a trial, also after a crash.
+        self.save_session()
+    }
+
+    /// The same for an app that is no build. There is one such window at a time, and its name in
+    /// [`Trial::build`] is one that no build has.
+    pub(crate) fn open_trial(
+        &mut self,
+        code: &str,
+        data: Option<&Value>,
+        sources: &[Source],
+    ) -> Result<(), OsError> {
+        let mut app = (self.from_source)("app", code)?;
+        check_trial_view(&app.view(), "app", &app.capabilities())?;
+        if let Some(data) = data {
+            recall(app.as_mut(), data)?;
+        }
+        if let Some(window_id) = self.trial_of(NO_BUILD) {
+            self.remove_window(&window_id)?;
+        }
+        let room = Room::fresh(&self.builds.trial_folder(NO_BUILD), &Files::new())?;
+        let window_id = self.open_window("trial-app", app, Some(code.into()));
+        self.windows.find_mut(&window_id)?.trial = Some(Trial { build: NO_BUILD.into(), room });
+        self.mark_window(&window_id, sources);
         self.save_session()
     }
 

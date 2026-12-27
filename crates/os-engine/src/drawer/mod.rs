@@ -102,7 +102,12 @@ impl Runtime {
 
     pub(crate) fn saved_apps(&self) -> Vec<SavedApp> {
         let apps = self.drawer.apps().cloned();
-        apps.map(|app| SavedApp { foreign: self.marks.of_app(&app.info.id), ..app }).collect()
+        let complete = |app: SavedApp| SavedApp {
+            foreign: self.marks.of_app(&app.info.id),
+            holds: self.memory.in_words(&app.info.id),
+            ..app
+        };
+        apps.map(complete).collect()
     }
 
     /// Everything that `os.open` can open, for the agent.

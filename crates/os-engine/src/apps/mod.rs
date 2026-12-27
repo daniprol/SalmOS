@@ -48,6 +48,7 @@ use chat::Chat;
 use drawer::Drawer;
 pub(crate) use file_kinds::{file_icon, opens_path};
 use file_manager::FileManager;
+pub(crate) use file_manager::size_text;
 use history::History;
 use mail::Mail;
 use os_bar::OsBar;
