@@ -50,7 +50,7 @@
 //! | `os.open_path` | `path` or `arg` | Opens a file or folder in the app for it. Only a person, here or remote |
 //! | `os.copy_files` | `paths`, `cut?` | What to paste next in Files. Not for the agent itself |
 //! | `os.remove_theme` | `id` or `arg` | Removes a theme that was added. Only [`Actor::Human`] |
-//! | `os.build` | `goal` or `value`, `name?`, `app?` | An agent makes a whole app in the background, or a new version of a saved one |
+//! | `os.build` | `goal` or `value`, `name?`, `app?`, `run?` | An agent makes a whole app in the background, or a new version of a saved one. With the id of a finished run, the app does the same as that run, and `goal` only says what is different each time. That is only for [`Actor::Human`] |
 //! | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on. `os.ask` and `os.fix` of a trial window do the same |
 //! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
 //! | `os.install_build` | `build`, `version` | Puts this version of a finished build in the drawer |

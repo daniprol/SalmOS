@@ -121,6 +121,9 @@ fn buttons(rows: &mut Rows, buttons: &[UiNode], left: i32, inner: i32, theme: &T
     let h = px(theme.control_h.min(theme.tall(28.0)));
     for button in buttons {
         let button_w = natural_size(button, inner, theme).w;
+        if x > left && x + button_w > inner {
+            (x, rows.y) = (left, rows.y + h + GAP);
+        }
         rows.put(button.clone(), Rect::new(x, rows.y, button_w, h));
         x += button_w + GAP;
     }

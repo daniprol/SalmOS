@@ -223,6 +223,16 @@ pub(crate) fn brief(value: &Value) -> Value {
     shorten(value, BRIEF)
 }
 
+/// The start of every text that is longer than `max` characters, and all the rest.
+pub(crate) fn shorten_texts(value: &Value, max: usize) -> Value {
+    shorten(value, Limits { text: max, ..OUTPUT })
+}
+
+/// Whether the end of a text is missing in the result of a tool.
+pub(crate) fn is_cut(text: &str) -> bool {
+    text.chars().count() > OUTPUT.text
+}
+
 fn shorten(value: &Value, limits: Limits) -> Value {
     match value {
         Value::String(text) => cut(text, limits.text).into(),

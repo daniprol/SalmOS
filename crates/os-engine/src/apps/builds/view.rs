@@ -2,7 +2,8 @@
 
 use os_core::ui::{Stage, StepItem};
 use os_core::{
-    Build, BuildState, ButtonKind, IconName, Run, TextStyle, UiNode, to_translate, tr, tr_with,
+    Build, BuildState, ButtonKind, Capability, IconName, Run, TextStyle, UiNode, to_translate, tr,
+    tr_with,
 };
 
 use super::code_view::{code_page, code_status, code_tools};
@@ -23,6 +24,8 @@ const STILL_ASKS: &str = to_translate(
 const HINT: &str = to_translate("Nothing installs itself: you try an app, and then you decide");
 /// Shows the run of a build on the other page.
 pub const ALL_STEPS: &str = "all_steps";
+/// Shows the finished task that a build was made from, on the other page.
+pub const THE_TASK: &str = "the_task";
 const HOW_TO_START: &str = to_translate(
     "Press Ctrl+K and say what you need, for example “Build me an app for my \
                             trips”. The agent makes it in the background. It appears here, and you \
@@ -60,7 +63,9 @@ impl Builds {
                     Some(Question::Remove { .. }) => self.remove(build),
                     None => {
                         let run = runs.iter().find(|run| Some(&run.id) == build.run.as_ref());
-                        self.about(build, run)
+                        let is_known = |id: &String| runs.iter().any(|run| run.id == *id);
+                        let task = build.from_run.as_ref().map(is_known);
+                        self.about(build, run, task)
                     }
                 };
                 vec![split(0.32, self.list(build), content), dim(tr(HINT))]
@@ -94,8 +99,9 @@ impl Builds {
         }
     }
 
-    /// The chosen build and what can be done with it.
-    fn about(&self, build: &Build, run: Option<&Run>) -> UiNode {
+    /// The chosen build and what can be done with it. `task` says whether the task that it was made from
+    /// is still there to look at.
+    fn about(&self, build: &Build, run: Option<&Run>, task: Option<bool>) -> UiNode {
         let icon = UiNode::Icon { id: "picture".into(), name: build.icon, label: String::new() };
         let names = vec![text(title(build), TextStyle::Heading), dim(self.state(build))];
         let mut children = vec![row(vec![icon, spaced(2, names)])];
@@ -123,6 +129,11 @@ impl Builds {
             children.push(part(tr("What the agent says"), vec![said(&build.summary)]));
         }
         children.push(part(tr("You asked for"), vec![said(&build.goal)]));
+        if let Some(is_there) = task {
+            let look = button(THE_TASK, tr("Look at the task"), is_there);
+            let about = said(tr("It does again what the agent did once."));
+            children.push(part(tr("Made from a task"), vec![about, row(vec![look])]));
+        }
         children.push(part(tr("Checks"), checks(build)));
         if is_known(build) {
             children.push(part(tr("What it may do"), vec![said(may_do(build))]));
@@ -316,8 +327,22 @@ fn checks(build: &Build) -> Vec<UiNode> {
             line(Stage::Done, count(passed, one, many))
         }
     };
+    let mut lines = Vec::new();
+    if build.from_run.is_some() && checks.problems.is_empty() {
+        if !checks.same_as_task.is_empty() {
+            let files = checks.same_as_task.join(", ");
+            let same = tr_with("Writes the same as the task: {files}", &[("files", &files)]);
+            lines.push(line(Stage::Done, same));
+        }
+        let asks = build.capabilities.contains(&Capability::AskAgent);
+        let who =
+            if asks { tr("Asks the agent when you use it") } else { tr("Runs without the agent") };
+        lines.push(line(Stage::Done, who.into()));
+    }
+    lines.push(passed);
     let problems = checks.problems.iter().map(|problem| line(Stage::Failed, problem.clone()));
-    vec![steps("checks", [passed].into_iter().chain(problems).collect())]
+    lines.extend(problems);
+    vec![steps("checks", lines)]
 }
 
 fn parts(build: &Build) -> UiNode {

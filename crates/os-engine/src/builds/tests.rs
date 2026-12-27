@@ -1,11 +1,12 @@
 //! Builds from the first file to the drawer, with real Lua apps. `agent` is about the agent that writes
 //! them, `projects` about the folder,
 //! `trials` about what an app does in a trial, `escapes` about what it must not reach, and `installing`
-//! about the way into the drawer.
+//! about the way into the drawer. `from_task` is about builds from something that the agent did.
 
 mod agent;
 mod agent_limits;
 mod escapes;
+mod from_task;
 mod installing;
 mod projects;
 mod trials;
@@ -80,7 +81,7 @@ fn passed() -> Report {
         services: vec!["github.list_issues".into()],
         view: os_core::UiNode::window("Diary", Vec::new()),
     };
-    Report { passed: 2, problems: Vec::new(), printed: Vec::new(), about: Some(about) }
+    Report { passed: 2, about: Some(about), ..Report::default() }
 }
 
 impl TestDesk {

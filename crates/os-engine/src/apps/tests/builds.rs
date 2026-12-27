@@ -23,7 +23,7 @@ fn trips(state: BuildState) -> Build {
         goal: "An app for my trips".into(),
         state,
         parts: vec![part("days.lua", 0), part("main.lua", 120)],
-        checks: Some(Checks { passed: 12, problems: Vec::new() }),
+        checks: Some(Checks { passed: 12, ..Checks::default() }),
         capabilities: vec![Capability::FsRead, Capability::FsWrite],
         services: vec!["github.list_issues".into()],
         summary: "Plans each day".into(),
@@ -31,6 +31,7 @@ fn trips(state: BuildState) -> Build {
         version: 7,
         finished: None,
         foreign: Vec::new(),
+        from_run: None,
         run: Some("task-3".into()),
         at_ms: 1,
     }
@@ -331,6 +332,27 @@ fn the_plan_shows_how_far_it_is_and_the_other_page_has_every_step() {
     assert!(!window.has("try"));
     assert_eq!(window.app.state_json()["picked"], "task-3");
     window.assert_shows(&["request of task-3"]);
+}
+
+#[test]
+fn an_app_from_a_task_says_so_and_leads_to_the_task() {
+    let mut window = window(vec![trips(BuildState::Ready)]);
+    assert!(!window.has("the_task") && !window.text().contains("without the agent"));
+    window.become_now(|builds| {
+        builds[0].from_run = Some("task-1".into());
+        builds[0].checks.as_mut().unwrap().same_as_task = vec!["totals.csv".into()];
+    });
+    window.assert_shows(&["Made from a task", "Writes the same as the task: totals.csv"]);
+    window.assert_shows(&["Runs without the agent"]);
+    assert!(!window.has("the_task"), "that run is forgotten");
+    window.become_now(|builds| builds[0].capabilities.push(Capability::AskAgent));
+    window.assert_shows(&["Asks the agent when you use it"]);
+
+    window.system.runs = vec![Run { id: "task-1".into(), ..Run::default() }];
+    window.become_now(|_| {});
+    window.click("the_task");
+    assert_eq!(window.app.state_json()["picked"], "task-1");
+    assert!(!window.has("try"));
 }
 
 #[test]

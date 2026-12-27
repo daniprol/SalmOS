@@ -45,6 +45,9 @@ pub struct Build {
     /// What its agents read that is not from the person.
     #[serde(default)]
     pub foreign: Vec<Source>,
+    /// The [`crate::Run`] that the app does again. `None` when somebody only asked for the app.
+    #[serde(default)]
+    pub from_run: Option<String>,
     /// The latest run of the agent for it. Its plan and its steps say how far the build is.
     pub run: Option<String>,
     /// When it last changed.
@@ -81,4 +84,7 @@ pub struct Checks {
     pub passed: usize,
     /// What went wrong, one entry for each problem. Empty when the app is fine.
     pub problems: Vec<String>,
+    /// The files that the app writes just as the task did that it is made from.
+    #[serde(default)]
+    pub same_as_task: Vec<String>,
 }

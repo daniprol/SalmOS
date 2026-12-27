@@ -298,7 +298,7 @@ impl Workspace {
     }
 
     /// The same for a file that may be in the trash.
-    pub(super) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
+    pub(crate) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
         let full = self.inside(path)?;
         if !is_present(&full) {
             return Ok(None);

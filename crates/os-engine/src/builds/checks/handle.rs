@@ -8,6 +8,7 @@
 //! | `app:shows(text)` | Whether the view has this text |
 //! | `app:tree()` | The view as text |
 //! | `app:file(path)` | The text of a file, or nil |
+//! | `app:same_as_task(path)` | Fails unless the file is what the task wrote that the app is made from |
 //! | `app.model` | A copy of the model as it is now |
 //! | `app.error` | The error that the last `send` or `wait` led to, or nil |
 //! | `app:answer_shell(command, answer)` | What a command will print |
@@ -24,9 +25,12 @@ use mlua::{Lua, UserData, UserDataFields, UserDataMethods, Value as LuaValue};
 use os_core::{Actor, Message, UiNode};
 use serde_json::{Map, Value, json};
 
+use super::problems::short;
 use super::running::Running;
 use super::stage::Stage;
+use super::vocabulary::Notebook;
 use super::widgets::{complete, nodes, outline, shows};
+use crate::builds::code::WROTE;
 use crate::lua::data::{from_lua, shift_positions, to_lua};
 use crate::lua::error_at_call;
 use crate::lua::meter::Meter;
@@ -35,6 +39,8 @@ use crate::lua::meter::Meter;
 const MAX_NAMES: usize = 30;
 /// How many bytes all prepared answers of a test have.
 const MAX_ANSWERS: usize = 1024 * 1024;
+/// How much of a line that is different is shown.
+const MAX_LINE: usize = 200;
 
 #[derive(Clone)]
 pub struct Handle {
@@ -42,12 +48,13 @@ pub struct Handle {
     /// Of the sandbox of the tests. What the app does has limits of its own.
     meter: Rc<Meter>,
     error_was_read: Rc<Cell<bool>>,
+    notebook: Rc<RefCell<Notebook>>,
 }
 
 impl Handle {
-    pub fn new(app: Running, meter: Rc<Meter>) -> Handle {
+    pub fn new(app: Running, meter: Rc<Meter>, notebook: Rc<RefCell<Notebook>>) -> Handle {
         let app = Rc::new(RefCell::new(app));
-        Handle { app, meter, error_was_read: Rc::new(Cell::new(false)) }
+        Handle { app, meter, error_was_read: Rc::new(Cell::new(false)), notebook }
     }
 
     /// Opens a new window for the next test.
@@ -117,6 +124,12 @@ impl UserData for Handle {
         methods.add_method("file", |lua, this, path: String| {
             this.app.borrow().file(&path).map_err(|error| error_at_call(lua, &error))
         });
+        methods.add_method("same_as_task", |lua, this, path: String| {
+            let same = same_as_task(&this.app.borrow(), &path);
+            same.map_err(|error| error_at_call(lua, &error))?;
+            this.notebook.borrow_mut().same_as_task.insert(path);
+            Ok(())
+        });
         methods.add_method("answer_shell", |lua, this, (command, answer): (String, LuaValue)| {
             let answer = from_lua(answer, "answer");
             let answer = answer.map_err(|error| error_at_call(lua, &error.to_string()))?;
@@ -150,6 +163,38 @@ impl UserData for Handle {
             Ok(())
         });
     }
+}
+
+/// Compares a file of the app with the one that the task wrote. Spaces at the end of a line and empty
+/// lines at the end of the file don't count.
+fn same_as_task(app: &Running, path: &str) -> Result<(), String> {
+    let Some(expected) = app.files.get(&format!("{WROTE}{path}")) else {
+        let known: Vec<&str> =
+            app.files.keys().filter_map(|known| known.strip_prefix(WROTE)).collect();
+        let known = if known.is_empty() { "nothing".into() } else { known.join(", ") };
+        return Err(format!("the task wrote no `{path}`. It wrote {known}"));
+    };
+    let Some(actual) = app.file(path)? else {
+        return Err(format!("the app has not written `{path}`"));
+    };
+    let mut lines = (expected.trim_end().lines().map(str::trim_end), actual.trim_end().lines());
+    for number in 1.. {
+        match (lines.0.next(), lines.1.next().map(str::trim_end)) {
+            (None, None) => break,
+            (expected, actual) if expected == actual => {}
+            (expected, actual) => {
+                let show = |line: Option<&str>| match line {
+                    Some(line) => format!("{:?}", short(line, MAX_LINE)),
+                    None => "nothing".into(),
+                };
+                let (expected, actual) = (show(expected), show(actual));
+                return Err(format!(
+                    "`{path}` is not what the task wrote. Line {number} is {actual}, and was {expected}"
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The prepared answers are outside of the sandbox, so its limit doesn't count them.

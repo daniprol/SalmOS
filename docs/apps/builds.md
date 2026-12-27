@@ -19,6 +19,32 @@ When the agent is done, the agent box says so. **See the app** opens the page wi
 
 ![The agent box says that the Trip planner is done, with the buttons See the app and Steps](../images/ready.png){ width="420" }
 
+## Make an app from a task
+
+When the agent has done something that you will need again, such as adding up the invoices of a month, press
+**Make an app** below its answer, or on the page of the task in **Agents**. The box asks what should be
+different each time. Write it, for example *the month*, or leave it empty, and press ++enter++. An agent then
+builds an app that does the same without asking the agent every time. Nothing starts before you say so.
+
+![The agent box asks what should be different each time, with the task that the app is made from above it](../images/make-app.png){ width="580" }
+
+That agent gets:
+
+- your request, the steps that the agent took, and what came back
+- copies of the files that it read, as they were then, for practice
+- what it wrote, to compare the app with
+
+Private files, files over 80 KB and everything after the first 40 files stay out, and the agent hears which ones. A
+test checks that the app writes the same files as the task did, and the page of the build says so: *Writes the
+same as the task: total.txt*. If that line is not there, the agent didn't compare them, so look closer when you
+try the app. The page also says whether the app still asks the agent when you use it, and **Look at the task**
+opens the task.
+
+The button is there when a finished task worked with files, commands or services. It isn't there for an answer in words, for a
+task that made or changed an app, or for one that read web pages, because an app couldn't do that again.
+
+## The states of a build
+
 | State | What it means | What you can do |
 | :-- | :-- | :-- |
 | Working | The agent works on it | Press **Watch it grow**, or stop the agent |
@@ -84,6 +110,7 @@ that you installed stays in the drawer.
 | Other `.lua` files | More functions, such as `views.lua`. Small apps don't need them |
 | `tests.lua` | The tests. They are not a part of the installed app |
 | `samples/remembered.json` | Practice data: what [`app.remember`](rules.md#what-an-app-remembers) has at the start |
+| `task/steps.json`, `task/wrote/` | Only for an app from a task: what the agent did, and the files that it wrote. They are not a part of the installed app |
 | `samples/` | Practice files. They are in the workspace of the app while it is tested or tried |
 
 All files with code become one, in the order of their names and with `main.lua` at the end. So a function in
@@ -113,6 +140,7 @@ Each test has a new window with the practice data.
 | `app:shows(text)`, `app:tree()` | Whether a text is on the screen, and all widgets as text |
 | `app.model`, `app.error` | A copy of the model, and the error that the window shows |
 | `app:file(path)` | The text of a file, or `nil` |
+| `app:same_as_task(path)` | Fails if the app didn't write the same text into this file as the task that it is made from. Spaces at the ends of lines don't count |
 | `app:answer_shell(command, text)`, `app:answer_agent(text)` | What a command prints and what the agent says. Neither really runs in a test |
 | `app:answer_service(tool, answer)` | What a tool of a [connected service](commands.md#services) answers. Nothing goes to the service in a test, and not while you try the app |
 | `assert(condition, text)`, `equals(actual, expected)`, `print(...)` | |

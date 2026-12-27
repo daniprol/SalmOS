@@ -55,7 +55,7 @@ use os_core::{Actor, Brain, Capability, Connection, Conversation, EventRecord, R
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
-pub(crate) use inspect::{brief, brief_widgets};
+pub(crate) use inspect::{brief, brief_widgets, is_cut, shorten_texts};
 pub(crate) use pause::BY_PERSON;
 pub use think::News;
 
@@ -156,7 +156,7 @@ impl Harness {
         self.tasks.iter_mut().find(|task| task.id == id)
     }
 
-    fn run(&self, id: &str) -> Option<&Run> {
+    pub(crate) fn run(&self, id: &str) -> Option<&Run> {
         self.runs.iter().find(|run| run.id == id)
     }
 }

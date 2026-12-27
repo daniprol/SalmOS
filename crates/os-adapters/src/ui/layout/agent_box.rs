@@ -147,7 +147,7 @@ pub fn agent_box<'a>(
 /// What the agent does now, its question, and the input.
 fn rows_below(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view: &ViewState) {
     if let Some((stage, line)) = &content.work {
-        work_row(rows, *stage, line, inner, theme);
+        work_row(rows, *stage, line, content.see_work, inner, theme);
     }
     if let Some(card) = &content.card {
         card_rows(rows, card, inner, theme);
@@ -166,12 +166,12 @@ fn rows_below(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, 
     }
 }
 
-fn work_row(rows: &mut Rows, stage: Stage, line: &str, inner: i32, theme: &Theme) {
+fn work_row(rows: &mut Rows, stage: Stage, line: &str, see_work: &str, inner: i32, theme: &Theme) {
     let is_paused = stage == Stage::Paused;
     let (id, label) = if is_paused { (RESUME, tr("Continue")) } else { (STOP, tr("Stop")) };
     let mut buttons = vec![UiNode::button(id, label, ButtonKind::Plain)];
     if !is_paused {
-        buttons.push(UiNode::button(WORK_STEPS, tr("Steps"), ButtonKind::Plain));
+        buttons.push(UiNode::button(WORK_STEPS, see_work, ButtonKind::Plain));
     }
     let sizes = buttons.iter().map(|button| natural_size(button, inner, theme));
     let sizes: Vec<Size> = sizes.collect();
@@ -229,6 +229,12 @@ pub(super) fn line_from_edge_to_edge(y: i32, inner: i32, theme: &Theme) -> Rect 
 
 /// What the request is about, and the input.
 fn ask_rows(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view: &ViewState) {
+    if let Some(note) = &content.note {
+        let lines = text_lines(theme, note, TextStyle::Dim, inner).len() as i32;
+        let h = lines * line_height(theme, TextStyle::Dim);
+        rows.put(UiNode::text(note, TextStyle::Dim), Rect::new(0, rows.y, inner, h));
+        rows.y += h + GAP;
+    }
     if !content.chips.is_empty() {
         chips(rows, content, inner, theme, view);
     }
@@ -282,6 +288,10 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         let chip_w = (text_width(theme.small, label) + ends).min(most);
         rows.put(chip.clone(), Rect::new(x, rows.y, chip_w, chip_h));
         x += chip_w + 6;
+    }
+    if content.note.is_some() {
+        rows.y += chip_h + GAP;
+        return;
     }
     let point = UiNode::Button {
         id: POINT.into(),

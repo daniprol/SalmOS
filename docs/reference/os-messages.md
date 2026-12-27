@@ -60,7 +60,7 @@ at this computer can send these, except for `os.build`. No code from an agent ca
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.build` | `goal`, `name?`, `app?` | An agent makes a whole app in the background. `app` is a saved app that gets a new version. People on other computers can send this too |
+| `os.build` | `goal`, `name?`, `app?`, `run?` | An agent makes a whole app in the background. `app` is a saved app that gets a new version. People on other computers can send this too, but not with `run`: that is the id of a finished task of the agent, which the app then does again. `goal` can be empty there, or say what should be different each time |
 | `os.change_build` | `build`, `prompt` | The agent goes on with a build that nobody works on |
 | `os.try_build` | `build` | Opens the app in a window of its own, with fresh practice data. If it is open already, it comes to the front with the current code |
 | `os.install_build` | `build`, `version` | Puts the app in the [app drawer](../apps/drawer.md). `version` is the one that the person saw, and it must still be the current one. Undo takes the app out again |

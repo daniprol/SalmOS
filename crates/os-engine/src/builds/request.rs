@@ -6,14 +6,25 @@ use serde_json::{Value, json};
 
 use super::agent::MAX_TURNS;
 use super::code::{Files, SAMPLES, in_parts};
+use super::task::first_words;
 use crate::harness::AgentPrompt;
 use crate::origin::{add_all, asked_by};
 use crate::runtime::Runtime;
 
 /// The conversation about the build `trips` is `build:trips`.
 const CONVERSATION: &str = "build:";
-/// How many words of a goal are the name of an app that has none yet.
-const NAME_WORDS: usize = 4;
+
+/// What a build begins with.
+pub(super) struct Order {
+    pub name: String,
+    pub goal: String,
+    /// The saved app that it makes a new version of.
+    pub app: Option<String>,
+    pub files: Files,
+    /// The finished task that the app does again.
+    pub from_run: Option<String>,
+    pub foreign: Vec<Source>,
+}
 
 /// The build that a conversation is about.
 pub(crate) fn build_of(conversation: &str) -> Option<&str> {
@@ -21,18 +32,22 @@ pub(crate) fn build_of(conversation: &str) -> Option<&str> {
 }
 
 impl Runtime {
-    /// `os.build`: the person wants a new app, or a new version of a saved one.
+    /// `os.build`: the person wants a new app, or a new version of a saved one. With `run` it does again
+    /// what that finished task did, and `goal` is only what they add to it.
     pub(crate) fn request_build(&mut self, message: &Message) -> Result<(), OsError> {
         let goal = message.text("goal").or_else(|| message.text("value")).map(str::trim);
         let goal = goal.filter(|goal| !goal.is_empty());
+        if let Some(run) = message.text("run") {
+            return self.build_from_task(message, run, goal);
+        }
         let goal = goal.ok_or_else(|| OsError::Invalid("the message needs `goal`".into()))?;
-        let app = message.text("app");
-        let words: Vec<&str> = goal.split_whitespace().take(NAME_WORDS).collect();
+        let app = message.text("app").map(String::from);
         // Without a name, a new version has that of its app.
-        let usual = if app.is_some() { String::new() } else { words.join(" ") };
+        let usual = if app.is_some() { String::new() } else { first_words(goal) };
         let name = message.text("name").map_or(usual, String::from);
         let foreign = asked_by(&message.actor, goal);
-        self.begin_build(&name, goal, app, Files::new(), foreign).map(drop)
+        let (goal, files) = (goal.into(), Files::new());
+        self.begin_build(Order { name, goal, app, files, from_run: None, foreign }).map(drop)
     }
 
     /// The tool `start_build`. The agent that calls it doesn't wait for the app. What it has read may
@@ -57,7 +72,14 @@ impl Runtime {
             copies.insert(format!("{SAMPLES}{path}"), self.workspace.read(path)?);
             add_all(&mut foreign, self.foreign_file(path));
         }
-        let id = self.begin_build(name, goal, app.as_deref(), copies, foreign)?;
+        let id = self.begin_build(Order {
+            name: name.clone(),
+            goal: goal.clone(),
+            app: app.clone(),
+            files: copies,
+            from_run: None,
+            foreign,
+        })?;
         Ok(json!({
             "build": id,
             "note": "an agent works on it now, in the background. The person sees it in the app \
@@ -65,24 +87,17 @@ impl Runtime {
         }))
     }
 
-    fn begin_build(
-        &mut self,
-        name: &str,
-        goal: &str,
-        app: Option<&str>,
-        samples: Files,
-        foreign: Vec<Source>,
-    ) -> Result<String, OsError> {
+    pub(super) fn begin_build(&mut self, order: Order) -> Result<String, OsError> {
         if !self.has_agent() {
             return Err(OsError::Invalid(
                 "no agent is connected. Choose one in Settings, on the page Agent".into(),
             ));
         }
-        let id = self.start_build(name, goal, app)?;
-        let mut samples = samples.iter();
-        let started = samples
-            .try_for_each(|(path, text)| self.write_build_file(&id, path, text))
-            .and_then(|()| self.ask_builder(&id, goal, None, foreign));
+        let Order { name, goal, app, files, from_run, foreign } = order;
+        let id = self.start_build(&name, &goal, app.as_deref())?;
+        let started = self
+            .give_build_files(&id, &files, from_run)
+            .and_then(|()| self.ask_builder(&id, &goal, None, foreign));
         if started.is_err() {
             // Nobody works on it, and nobody could tell it to go on.
             self.builds.remove(&id)?;
