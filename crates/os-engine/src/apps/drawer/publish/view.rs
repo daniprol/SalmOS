@@ -1,0 +1,148 @@
+//! What the page Publish shows: the form, how others will see the app, and what is done.
+
+use os_core::ui::{Stage, StepItem};
+use os_core::{ButtonKind, IconName, Listing, Package, TextStyle, UiNode, tr, tr_with};
+
+use super::super::discover::{TAGS, card};
+use super::{Doing, Publish};
+use crate::apps::app_words::abilities;
+use crate::apps::widgets::{button, column, dim, input, row, scroll, spaced, split, text};
+use crate::drawer::package_folder;
+
+impl Publish {
+    /// The button for the next step.
+    fn next(&self) -> UiNode {
+        let has_repo = self.repo().is_some();
+        let publish = tr_with("Publish {version}", &[("version", &self.version.trim())]);
+        let (id, label, is_ready) = match (self.is_written, self.is_there) {
+            (false, _) => ("publish_write", tr("Write its files"), self.is_complete()),
+            (true, false) => ("publish_check", tr("Check the repository"), has_repo),
+            (true, true) => ("publish_go", publish.as_str(), true),
+        };
+        action(id, label, is_ready && self.doing == Doing::Nothing, true)
+    }
+
+    pub fn view(&self) -> UiNode {
+        let back = UiNode::icon_button("back", IconName::Back, tr("Back"), true);
+        let names = spaced(
+            2,
+            vec![
+                text(tr_with("Publish {title}", &[("title", &self.title)]), TextStyle::Heading),
+                dim(tr("In Discover, for everybody")),
+            ],
+        );
+        scroll(
+            "publish",
+            vec![row(vec![back, names]), split(0.56, column(self.form()), column(self.preview()))],
+        )
+    }
+
+    fn form(&self) -> Vec<UiNode> {
+        let mut news = input("publish_news", &self.news, tr("The first version."));
+        if let UiNode::Input { rows, .. } = &mut news {
+            *rows = 2;
+        }
+        let tags = TAGS.iter().map(|(name, _)| tr(name).to_string());
+        let can_ask = self.is_written && !self.is_there && self.repo().is_some();
+        let mut fields = vec![
+            field(
+                tr("One line about it"),
+                input("publish_about", &self.about, tr("What it is good for")),
+            ),
+            row(vec![
+                field(tr("Version"), input("publish_version", &self.version, "1.0")),
+                field(
+                    tr("Kind"),
+                    UiNode::Select {
+                        id: "publish_tag".into(),
+                        options: tags.collect(),
+                        selected_index: self.tag,
+                    },
+                ),
+            ]),
+            field(tr("What is new in this version"), news),
+            field(
+                tr("Where the code is on GitHub"),
+                input("publish_repo", &self.repo, tr("your-name/repository")),
+            ),
+            row(vec![
+                self.next(),
+                action("publish_ask", tr("Let the agent put them there"), can_ask, false),
+            ]),
+        ];
+        fields.extend(self.problem.as_ref().map(|problem| text(problem, TextStyle::Error)));
+        if self.is_gone {
+            fields.push(row(vec![button("publish_go", tr("Take it out of Discover"), true)]));
+        }
+        fields
+    }
+
+    fn preview(&self) -> Vec<UiNode> {
+        let package = Package {
+            name: self.title.clone(),
+            about: self.about.clone(),
+            icon: self.icon,
+            tags: vec![TAGS[self.tag].1.into()],
+            ..Package::default()
+        };
+        let repo = self.repo().unwrap_or_else(|| tr("your-name/repository").into());
+        let listing = Listing { repo, package, commit: String::new(), at_ms: 0, used: 0 };
+        vec![
+            dim(tr("How others will see it")),
+            card(&listing),
+            UiNode::Steps {
+                id: "publish_steps".into(),
+                items: self.steps(),
+                selected_index: None,
+                follow: false,
+            },
+        ]
+    }
+
+    fn steps(&self) -> Vec<StepItem> {
+        let stage = |is_done: bool, works: bool| match (is_done, works) {
+            (true, _) => Stage::Done,
+            (_, true) => Stage::Working,
+            _ => Stage::Waiting,
+        };
+        let is_done = self.doing == Doing::Done;
+        let abilities = abilities(&self.may.capabilities, &self.may.services);
+        let folder = package_folder(&self.app);
+        [
+            (Stage::Done, tr_with("It can {abilities}", &[("abilities", &abilities)])),
+            (Stage::Done, tr("None of your data is in it").into()),
+            (
+                stage(self.is_written, false),
+                tr_with("Its files are in {folder}", &[("folder", &folder)]),
+            ),
+            (
+                stage(self.is_there, self.doing == Doing::Comparing),
+                tr("The same files are in the repository").into(),
+            ),
+            (stage(is_done, self.doing == Doing::Publishing), tr("Everybody can find it").into()),
+        ]
+        .map(|(stage, label)| StepItem { stage, label, ..StepItem::default() })
+        .to_vec()
+    }
+
+    pub fn status(&self) -> String {
+        match self.doing {
+            Doing::Done => tr("It is in Discover now").into(),
+            _ => tr("To take it out again, remove salmos.json from the repository and check it")
+                .into(),
+        }
+    }
+}
+
+fn field(name: &str, field: UiNode) -> UiNode {
+    spaced(4, vec![dim(name), field])
+}
+
+fn action(id: &str, label: &str, is_enabled: bool, is_primary: bool) -> UiNode {
+    let kind = if is_primary { ButtonKind::Primary } else { ButtonKind::Normal };
+    let mut button = UiNode::button(id, label, kind);
+    if let UiNode::Button { disabled, .. } = &mut button {
+        *disabled = !is_enabled;
+    }
+    button
+}

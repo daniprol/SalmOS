@@ -31,6 +31,24 @@ fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError
     Ok(serde_json::from_value(message.payload[name].clone())?)
 }
 
+/// Where the files of an app go that belong into a repository.
+pub(crate) fn package_folder(id: &str) -> String {
+    format!("{EXPORTS}/{id}")
+}
+
+/// What the person wrote about an app that they publish.
+fn describe(package: &mut Package, message: &Message) {
+    let Package { version, about, news, tags, .. } = package;
+    for (name, field) in [("version", version), ("about", about), ("news", news)] {
+        if let Some(words) = message.text(name) {
+            *field = words.into();
+        }
+    }
+    if let Some(tag) = message.text("tag").filter(|tag| !tags.iter().any(|known| known == tag)) {
+        tags.insert(0, tag.into());
+    }
+}
+
 impl Runtime {
     /// `os.import_app`: keeps an app that the person has looked at. The message carries the package
     /// itself, because there could be another one by now. It never gets more abilities than it has now,
@@ -109,8 +127,11 @@ impl Runtime {
     pub(crate) fn export_app(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, title) = self.saved_app(message)?;
         let (head, code) = read(self.drawer.text(&id).unwrap_or_default());
-        // One that doesn't start is written too: somebody else may be able to repair it.
-        let may = self.check_app(&id, code).map(|(_, may)| may).unwrap_or_default();
+        let checked = self.check_app(&id, code);
+        // One that doesn't start is written too, because somebody else may be able to repair it. But it
+        // isn't for everybody.
+        let is_published = message.text("about").is_some();
+        let may = if is_published { checked?.1 } else { checked.unwrap_or_default().1 };
         let code = unpin(code).to_string();
         let entry = PackageKind::App.usual_entry().to_string();
         let known = head.installed;
@@ -119,6 +140,7 @@ impl Runtime {
             name: title,
             version: known.as_ref().map_or_else(|| FIRST_VERSION.into(), |it| it.version.clone()),
             about: known.map(|it| it.about).unwrap_or_default(),
+            icon: self.drawer.apps().find(|app| app.info.id == id).map(|app| app.info.icon),
             may,
             tags: head.tags,
             files: BTreeMap::from([(entry.clone(), PackedFile::Text(code.clone()))]),
@@ -127,7 +149,8 @@ impl Runtime {
         };
         if message.payload["as_folder"] == true {
             package.files.clear();
-            let folder = format!("{EXPORTS}/{id}");
+            describe(&mut package, message);
+            let folder = package_folder(&id);
             self.write_export(message, &id, format!("{folder}/{entry}"), code)?;
             let manifest = format!("{folder}/{MANIFEST}");
             return self.write_export(message, &id, manifest, package.to_file()?);

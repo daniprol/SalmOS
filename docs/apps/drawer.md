@@ -29,9 +29,9 @@ them. They appear at the left, and a click on one shows only those apps. ++ctrl+
 
 ## Share an app
 
-Choose an app and press the share button. There are two ways, and each writes to `apps/` in your workspace:
+Choose an app and press the share button. There are two ways without a SalmOS server, and each writes to `apps/` in your workspace:
 
-- **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. No SalmOS server is needed: any
+- **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. Any
   place with an `https` link to a plain file works, such as a gist on GitHub or your own website.
 - **A repository on GitHub**: a folder with the code and a file `salmos.json`. Put it into a
   [public repository](packages.md#a-package-in-a-repository), and others get your app as `owner/repo`.
@@ -67,6 +67,32 @@ The app stays somebody else's work:
     reaches no file, no network and no other window.
 
 A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in the same way.
+
+## Discover
+
+Discover is a list of apps, themes and workspaces that people published. It is at the left of the drawer when SalmOS knows
+an [online server](../reference/server.md). There is no public one yet, but you can run one on your own computer.
+
+![Discover: one large card, the kinds of apps, and a card for each app](../images/discover.png)
+
+Choose a kind, or write some words into the field at the top and press ++enter++. A click on a name opens the same page as
+above: what the app may do, **Try it first** and **Get it**. The number says how many people use an app. The server counts
+you once for each app, and can't tell who you are or what else you use.
+
+### Publish your app
+
+Press the share button of an app, then **Publish…** on the card Discover. The code stays in your own public repository on
+GitHub, and one button leads you there:
+
+1. **Write its files** puts `salmos.json` and `app.lua` into `apps/<app>` in your workspace. Your data is not in them.
+2. Put both files at the top of the repository. The agent can do that with git, if git is signed in on your computer.
+3. **Check the repository** looks if the same files are there.
+4. **Publish** tells the server. From now on, everybody can find the app.
+
+For a new version, do the same with another number. To take the app out again, remove `salmos.json` from the repository,
+press **Check the repository**, and then **Take it out of Discover**.
+
+![Publishing an app: the form, how others will see it, and what is done](../images/publish.png)
 
 ## Where the files are
 

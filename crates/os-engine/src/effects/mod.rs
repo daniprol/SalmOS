@@ -13,6 +13,7 @@ pub(crate) mod files;
 pub(crate) mod links;
 mod mail;
 mod mail_hints;
+mod market;
 mod pass_on;
 mod picture;
 mod programs;
@@ -46,6 +47,7 @@ use crate::services::ANSWERED;
 pub(crate) use chat::{CHAT_SAID, Chats};
 pub(crate) use copies::paths as changed_paths;
 pub(crate) use mail::MAIL_ANSWERED;
+use market::{APP_PUBLISHED, APPS_FOUND};
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
@@ -63,7 +65,7 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 13] = [
+pub(crate) const UNLOGGED: [&str; 15] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -77,6 +79,8 @@ pub(crate) const UNLOGGED: [&str; 13] = [
     NEWS,
     MAIL_ANSWERED,
     CHAT_SAID,
+    APPS_FOUND,
+    APP_PUBLISHED,
 ];
 /// See [`JobResult::News`].
 const NEWS: &str = "news";
@@ -206,6 +210,10 @@ impl Runtime {
             Command::ReadPackage { address } => {
                 let address = address.clone();
                 return self.read_package(request, address);
+            }
+            Command::Market { action } => {
+                let action = action.clone();
+                return self.use_market(request, action);
             }
             Command::Mail { action } => {
                 let action = action.clone();

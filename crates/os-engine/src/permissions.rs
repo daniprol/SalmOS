@@ -17,7 +17,7 @@ pub mod paths;
 mod services;
 mod shell_line;
 
-use os_core::{Actor, Capability, Command, Mode, PageAction};
+use os_core::{Actor, Capability, Command, MarketAction, Mode, PageAction};
 use serde_json::Value;
 
 use crate::harness::agent;
@@ -107,7 +107,7 @@ fn must_ask(attempt: &Attempt) -> bool {
     let does_more = match attempt.command {
         Command::RunShell { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
-        Command::ReadPackage { .. } => true,
+        Command::ReadPackage { .. } | Command::Market { .. } => true,
         _ => changes_file,
     };
     reach.is_private
@@ -205,6 +205,11 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
         Command::ReadPackage { .. } if !trusted => Verdict::Ask,
+        Command::Market { action: MarketAction::Find { .. } } if !trusted => Verdict::Ask,
+        // Everybody can see it then, or it says something about the person.
+        Command::Market { .. } if !trusted => {
+            Verdict::Deny("only the person can publish an app".into())
+        }
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
@@ -359,7 +364,9 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
-        Command::Browse { .. } | Command::ReadPackage { .. } => Some(Capability::Web),
+        Command::Browse { .. } | Command::ReadPackage { .. } | Command::Market { .. } => {
+            Some(Capability::Web)
+        }
         Command::Chat { .. } => Some(Capability::Chat),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);

@@ -6,13 +6,17 @@
 //! - `mine`: the apps on a shelf, and everything about the selected one.
 //! - `importing` and `page`: an app or theme from somebody else, before the person gets it.
 //! - `sharing`: the ways in which an app leaves this computer.
+//! - `market`, `discover` and `publish`: the marketplace.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
 mod choosing;
+mod discover;
 mod importing;
+mod market;
 mod mine;
 mod page;
+mod publish;
 mod sharing;
 mod view;
 
@@ -28,7 +32,9 @@ use super::widgets::{send, send_to};
 use super::{DRAWER_ID, patches_only};
 use crate::lua::LuaHooks;
 use choosing::{Item, Shelf};
+use discover::Discover;
 use importing::{Importing, is_answer};
+use publish::Publish;
 use sharing::Sharing;
 
 #[derive(Default)]
@@ -57,6 +63,9 @@ struct Model {
     importing: Option<Importing>,
     /// The person chooses how the selected app goes to somebody else.
     sharing: Option<Sharing>,
+    /// The person puts the selected app into the marketplace.
+    publishing: Option<Publish>,
+    discover: Discover,
 }
 
 impl App for Drawer {
@@ -92,6 +101,7 @@ impl App for Drawer {
             "try",
             "code",
             "source",
+            "publish",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -117,9 +127,9 @@ impl App for Drawer {
         self.hooks.restore(&state.patches)
     }
 
-    /// `FsRead` and `Web` are for the apps that can be imported.
+    /// `FsRead` and `Web` are for the apps that can be imported, and the agent helps to publish one.
     fn capabilities(&self) -> Vec<Capability> {
-        vec![Capability::Desktop, Capability::FsRead, Capability::Web]
+        vec![Capability::Desktop, Capability::FsRead, Capability::Web, Capability::AskAgent]
     }
 
     fn observe(&mut self, system: &SystemInfo) {
@@ -144,19 +154,25 @@ impl Drawer {
         if !is_answer {
             self.model.news.clear();
         }
+        if let Some(commands) = self.use_market(msg) {
+            return commands;
+        }
         match msg.msg_type.as_str() {
             "shelf" => {
                 self.model.new_tags = None;
-                (self.model.importing, self.model.sharing) = (None, None);
+                self.model.close_pages();
                 self.model.shelf = index.and_then(|index| self.shelves().into_iter().nth(index));
                 self.model.selected = None;
+                if self.shelf() == Shelf::Discover {
+                    return self.model.discover.open();
+                }
             }
             "find" => {
                 let words = msg.text("value").unwrap_or_default();
                 self.model.words = words.into();
                 if msg.payload.get("submit").is_none() {
                     // What is found is on the shelves.
-                    (self.model.importing, self.model.sharing) = (None, None);
+                    self.model.close_pages();
                 } else if !is_address(words) {
                     return self.open();
                 } else if msg.actor == Actor::Human {
@@ -220,6 +236,12 @@ impl Drawer {
         let Some(Item::App(app)) = self.selected() else { return Vec::new() };
         payload["app"] = json!(app.info.id);
         vec![send(msg_type, payload)]
+    }
+}
+
+impl Model {
+    fn close_pages(&mut self) {
+        (self.importing, self.sharing, self.publishing) = (None, None, None);
     }
 }
 

@@ -86,7 +86,9 @@ impl Room {
             }
             Command::RunShell { .. } => tr("run commands"),
             Command::AskAgent { .. } => tr("ask the agent"),
-            Command::Browse { .. } | Command::ReadPackage { .. } => tr("use the web"),
+            Command::Browse { .. } | Command::ReadPackage { .. } | Command::Market { .. } => {
+                tr("use the web")
+            }
             Command::UseService { .. } => tr("use outside services"),
             Command::Mail { .. } | Command::Copy { .. } => tr("use your mail"),
             Command::Chat { .. } => tr("chat with other people"),

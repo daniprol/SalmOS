@@ -12,6 +12,8 @@ pub enum Shelf {
     All,
     /// Open windows with an app that the agent made and nobody saved.
     Unsaved,
+    /// What other people published.
+    Discover,
     Tag(String),
 }
 
@@ -62,7 +64,9 @@ impl Drawer {
         let mut tags: Vec<String> = apps.flat_map(|app| app.tags.clone()).collect();
         tags.sort_by_key(|tag| tag.to_lowercase());
         tags.dedup();
-        [Shelf::All, Shelf::Unsaved].into_iter().chain(tags.into_iter().map(Shelf::Tag)).collect()
+        let discover = self.has_market().then_some(Shelf::Discover);
+        let shelves = [Shelf::All].into_iter().chain(discover).chain([Shelf::Unsaved]);
+        shelves.chain(tags.into_iter().map(Shelf::Tag)).collect()
     }
 
     /// The chosen one. When the drawer is empty, what could be saved is of more use.
@@ -83,6 +87,7 @@ impl Drawer {
         let items: Vec<Item> = match self.shelf() {
             Shelf::All => apps.map(Item::App).collect(),
             Shelf::Unsaved => self.unsaved().map(Item::Window).collect(),
+            Shelf::Discover => Vec::new(),
             Shelf::Tag(tag) => apps.filter(|app| app.tags.contains(&tag)).map(Item::App).collect(),
         };
         let words = self.model.words.trim().to_lowercase();

@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::chat::ChatAction;
 use crate::mail::MailAction;
+use crate::online::MarketAction;
 use crate::page::PageAction;
 use crate::terminal::ShellMode;
 
@@ -246,6 +247,9 @@ pub enum Command {
     ///
     /// `=> package_read { address, package, source }`, see [`crate::PackageReader`]
     ReadPackage { address: String },
+    /// Looks for apps in the marketplace, or puts one there. Lua has no word for it: only the app drawer
+    /// uses it. The answers are in [`MarketAction`].
+    Market { action: MarketAction },
     /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
     ///
     /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or

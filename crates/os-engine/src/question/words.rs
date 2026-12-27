@@ -3,8 +3,8 @@
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, ChatAction, Command, Display, PageAction, Settings, Shortcuts, Source, UiNode, fill,
-    to_translate, tr, tr_with,
+    Actor, ChatAction, Command, Display, MarketAction, PageAction, Settings, Shortcuts, Source,
+    UiNode, fill, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -244,6 +244,15 @@ impl Question {
             }
             Command::Browse { action, .. } => web_question(action),
             Command::Mail { action } => mail_question(action, self.is_private),
+            // Nobody can ask for the other two.
+            Command::Market { action } => match action {
+                MarketAction::Find { search } => {
+                    (tr("look for apps in Discover").into(), search.words.clone())
+                }
+                MarketAction::Publish { repo } | MarketAction::Got { repo } => {
+                    (tr("publish an app").into(), repo.clone())
+                }
+            },
             Command::ReadPackage { address } => {
                 (tr("read something on the web").into(), address.clone())
             }
