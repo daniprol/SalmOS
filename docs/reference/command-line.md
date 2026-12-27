@@ -16,6 +16,16 @@ Only [an installed SalmOS](../get-started/install.md#update-it) knows how to do 
 | `salmos uninstall --keep-files` | Remove only the program, without a question |
 | `salmos uninstall --delete-files` | Remove the program and delete your files, without a question |
 
+## Apps for others
+
+For people who write [an app that others can install](../apps/packages.md#make-one).
+
+| Command | |
+| :-- | :-- |
+| `salmos app new coffee-list` | Make a folder with a small app, its tests and its `salmos.json` |
+| `salmos app check` | Run the app and its tests, and compare what it may do with its `salmos.json`. Without a folder it is the current one. It ends with code 1 when something is wrong, so it works in a GitHub action too |
+| `salmos app pack` | Write the package to one file here, such as `coffee-list.salmos` |
+
 ## The desktop
 
 | Flag | Default | |

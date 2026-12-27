@@ -70,7 +70,7 @@ Each test gets a new window and the practice data. `app` does what a person can 
 - `app.model` is a copy of the model. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off, and `app:reopen()` closes the window and opens a new one, where only the files and what the app remembers are left.
 - `app:same_as_task("totals.csv")` compares a file of the app with the one that the finished task wrote, if the app is made from one.
 - `app.error` is the error that the last `send` or `wait` showed. An error fails the test, unless the test reads `app.error`.
-- `app:answer_shell("date", "Friday")` and `app:answer_agent("Rome")` prepare answers for commands that don't really run here. `app:answer_service("github.list_issues", { issues = {} })` does the same for a tool of an outside service.
+- `app:answer_shell("date", "Friday")` and `app:answer_agent("Rome")` prepare answers for commands that don't really run here. `app:answer_service("github.list_issues", { issues = {} })` does the same for a tool of an outside service, and `app:answer_fetch("https://api.example.com/today", { degrees = 21 })` for a website.
 - `assert(condition, "message")`, `equals(actual, expected)`, and `print(...)`, which you see in the result of `check_app`.
 
 Test what the person asked for, one test for each thing the app can do, and what happens with empty and wrong input, and that saved data is back after `app:reopen()`. When a test fails, find out whether the app or the test is wrong. Never remove a test only because it fails.
@@ -85,4 +85,8 @@ Test what the person asked for, one test for each thing the app can do, and what
 
 An app can use a tool of an outside service, such as GitHub, when the goal names the tool and says what is in its answer. List it, as in `services = { "github.list_issues" }`, and return `cmd.use_service("github.list_issues", { owner = "a", repo = "b" })`. The answer comes as the message `service_answered` with `msg.answer`. Without that in the goal, `reply` that you need it.
 
-If the app can't be made here at all, for example because it needs the web, say so with `reply` before you write code, with what would be possible instead.
+An app can get public data from a website that you know well, without a key: list only its name, as in `sites = { "api.open-meteo.com" }`, and return `cmd.fetch("https://api.open-meteo.com/v1/forecast?latitude=42.2&longitude=-8.7&current=rain")`. The answer comes as the message `fetched`, with the table `msg.data` when it is JSON, and otherwise `msg.text`. It only reads. You can't try the website here, so handle fields that are missing, and say in your `reply` that you didn't try it.
+
+An app that keeps its files in one place lists that folder, as in `folders = { "Trips" }`. Then it can use no other folder and no shell, and the person is not asked each time that it writes there.
+
+If the app can't be made here at all, for example because it needs to show web pages or to send something to a website, say so with `reply` before you write code, with what would be possible instead.
