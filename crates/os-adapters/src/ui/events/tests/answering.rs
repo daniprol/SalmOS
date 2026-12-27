@@ -88,8 +88,13 @@ fn a_question_can_have_its_own_words_for_yes_and_no() {
         *words = Some(Box::new(AnswerWords { allow, deny }));
     }
     person.desktop.questions = vec![asked];
-    assert!(person.finds("Answer once").is_some() && person.finds("Don't answer").is_some());
-    assert!(person.finds("Allow once").is_none() && person.finds("Deny").is_none());
+    let labels = [BOX_DENY, BOX_ALLOW].map(|id| {
+        person.see(|_, _, layout| match layout.find(DESKTOP, id).unwrap().node.as_ref() {
+            UiNode::Button { label, .. } => label.clone(),
+            other => panic!("{other:?}"),
+        })
+    });
+    assert_eq!(labels, ["Don't answer", "Answer once"]);
     person.waits();
     let sent = person.clicks(DESKTOP, BOX_ALLOW);
     assert_sent(&sent, &[r#"desktop os.permit {"arg":"7"}"#]);
