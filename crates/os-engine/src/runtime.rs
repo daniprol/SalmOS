@@ -31,8 +31,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge,
-    Invite, Language, Mail, Message, Online, OsError, PackageReader, People, PictureReader,
+    Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher, FitCheck,
+    Gauge, Invite, Language, Mail, Message, Online, OsError, PackageReader, People, PictureReader,
     Reading, Secrets, Settings, ThemeShelf, ToolResult,
 };
 
@@ -82,6 +82,7 @@ pub struct Runtime {
     pub(crate) browser: Option<Browser>,
     pub(crate) theme_shelf: Option<ThemeShelf>,
     pub(crate) package_reader: Option<PackageReader>,
+    pub(crate) fetcher: Option<Fetcher>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,

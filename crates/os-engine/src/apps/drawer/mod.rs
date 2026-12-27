@@ -79,6 +79,7 @@ impl App for Drawer {
             "pick",
             "open",
             "tags",
+            "allow",
             "pin",
             "share",
             "remove",
@@ -197,6 +198,11 @@ impl Drawer {
             "share" => self.model.sharing = Some(Sharing::default()),
             "back" if self.model.sharing.is_some() => self.model.sharing = None,
             "with_data" | "export" | "export_folder" => return self.share(msg),
+            "allow" => {
+                let is_allowed = msg.payload["checked"] == true;
+                let index = msg.text("arg").and_then(|it| it.parse().ok());
+                return index.map(|index| self.allow(index, is_allowed)).unwrap_or_default();
+            }
             "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();

@@ -8,7 +8,7 @@ use base64::prelude::BASE64_STANDARD;
 use os_core::package::{CHANGES, MANIFEST};
 use os_core::{OsError, Package, PackageSource, PackedFile, tr_with};
 
-use super::{ask, beginning, content};
+use super::{MAX_BYTES, ask, beginning, content};
 
 /// How much of the list of all branches is needed. The newest commit comes first.
 const BEGINNING: u64 = 4096;
@@ -36,7 +36,11 @@ pub fn read(repo: &str, places: &Places) -> Result<(Package, PackageSource), OsE
     // All files are from the same moment, also when the author changes them right now.
     let file = |path: &str| -> Result<Option<Vec<u8>>, OsError> {
         let answer = ask(&format!("{}/{repo}/{commit}/{path}", places.files))?;
-        if answer.status().as_u16() == 404 { Ok(None) } else { content(answer).map(Some) }
+        if answer.status().as_u16() == 404 {
+            Ok(None)
+        } else {
+            content(answer, MAX_BYTES).map(Some)
+        }
     };
     let manifest = file(MANIFEST)?.ok_or_else(|| {
         OsError::Web(tr_with(

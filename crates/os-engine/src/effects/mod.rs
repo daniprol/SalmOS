@@ -9,6 +9,7 @@ mod chat;
 pub(crate) mod confine;
 pub(crate) mod copies;
 pub(crate) mod files;
+mod limits;
 #[cfg(test)]
 pub(crate) mod links;
 mod mail;
@@ -45,6 +46,8 @@ use crate::services::ANSWERED;
 
 pub(crate) use chat::{CHAT_SAID, Chats};
 pub(crate) use copies::paths as changed_paths;
+use limits::FETCHED;
+pub(crate) use limits::site_in;
 pub(crate) use mail::MAIL_ANSWERED;
 pub use programs::Latest;
 pub(crate) use programs::Program;
@@ -63,7 +66,7 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 13] = [
+pub(crate) const UNLOGGED: [&str; 14] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -71,6 +74,7 @@ pub(crate) const UNLOGGED: [&str; 13] = [
     BRANCH_READ,
     ANSWERED,
     PACKAGE_READ,
+    FETCHED,
     THEME_READ,
     PAGE_LOADED,
     PAGE_PICTURE,
@@ -95,7 +99,7 @@ impl Runtime {
     pub(crate) fn submit(&mut self, mut request: Request, capabilities: &[Capability]) {
         // The agent's own tools have a ticket. All others are commands of the window's app.
         if request.ticket.is_none() && self.is_trial(&request.window_id) {
-            return self.run_in_trial(request, capabilities);
+            return self.run_in_trial(request);
         }
         chat::sign(&mut request);
         let workspace = match self.workspace_of(&request) {
@@ -105,6 +109,7 @@ impl Runtime {
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if workspace.exists(path));
         let reach = workspace.reach(&request.command);
+        let limits = self.limits(&request);
         let foreign = self.foreign_for_agent(&request);
         let attempt = Attempt {
             actor: &request.actor,
@@ -118,6 +123,7 @@ impl Runtime {
             has_foreign: !foreign.is_empty(),
             is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
             reach,
+            limits,
             stays_on_copy: self.is_on_copy(&request) && self.stays_in_folder(&request.command),
             access: self.access(&request),
         };
@@ -202,6 +208,10 @@ impl Runtime {
             Command::Browse { action, .. } => {
                 let action = action.clone();
                 return self.browse(request, action);
+            }
+            Command::Fetch { address } => {
+                let address = address.clone();
+                return self.fetch(request, address);
             }
             Command::ReadPackage { address } => {
                 let address = address.clone();

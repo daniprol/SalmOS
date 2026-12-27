@@ -79,6 +79,18 @@ impl May {
         }
     }
 
+    /// The same with these folders and websites, or why one of them can't be right.
+    pub fn with_places(mut self, folders: &[String], sites: &[String]) -> Result<May, String> {
+        folders.iter().try_for_each(|folder| self.add(&format!("{FOLDER}{folder}")))?;
+        sites.iter().try_for_each(|site| self.add(&format!("{SITE}{site}")))?;
+        Ok(self)
+    }
+
+    /// Whether it says where the app keeps to, and not only what it can do.
+    pub fn has_places(&self) -> bool {
+        !self.folders.is_empty() || !self.sites.is_empty()
+    }
+
     /// The words that SalmOS doesn't know are left out, because they allow nothing.
     pub fn from_words<'a>(words: impl IntoIterator<Item = &'a str>) -> May {
         let mut may = May::default();

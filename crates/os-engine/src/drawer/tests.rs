@@ -3,6 +3,7 @@
 mod memory;
 mod one_memory;
 mod packages;
+mod places;
 mod shared;
 
 use os_core::{Actor, OsError, Package, SystemInfo};

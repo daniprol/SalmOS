@@ -7,6 +7,7 @@
 //!
 //! The files are outside of the workspace, where no app and no agent can reach them.
 
+mod limiting;
 pub(crate) mod memory;
 mod sharing;
 mod shelf;
@@ -20,8 +21,8 @@ use crate::runtime::Runtime;
 pub use memory::Memory;
 pub(crate) use sharing::limited;
 pub use shelf::Shelf;
-pub(crate) use shelf::{Head, is_safe, read, slug};
-use shelf::{one_file, read_tags};
+use shelf::read_tags;
+pub(crate) use shelf::{Head, is_safe, one_file, read, slug};
 
 /// How many letters the id of an app has, at most.
 pub(crate) const MAX_ID: usize = 40;
@@ -124,7 +125,7 @@ impl Runtime {
     }
 
     /// The app in the drawer that is exactly the one of the window, with everything that was changed.
-    fn saved_as(&self, source: &str, window: &Window) -> Option<&str> {
+    pub(crate) fn saved_as(&self, source: &str, window: &Window) -> Option<&str> {
         let patches = window.app.snapshot().patches;
         self.drawer.with_code(&one_file(read(source).1, &patches, &May::of(window.app.as_ref())))
     }

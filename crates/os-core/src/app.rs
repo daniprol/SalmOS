@@ -256,6 +256,9 @@ pub struct SavedApp {
     pub info: AppInfo,
     pub tags: Vec<String>,
     pub may: May,
+    /// What it would like to do. The person can have allowed less.
+    #[serde(default)]
+    pub asks: May,
     /// Set when it came as a package.
     #[serde(default)]
     pub installed: Option<Installed>,

@@ -41,6 +41,7 @@
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
+//! | `os.limit_app` | `app`, `may`: a list of words | Lets a saved app do only this, and never more than it asks for |
 //! | `os.try_app` | `package`, `source` | Opens an app that the drawer doesn't have, with practice files |
 //! | `os.export_app` | `app`, `with_data`, `as_folder` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
@@ -223,6 +224,7 @@ impl Runtime {
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,
             "os.tag_app" => self.tag_app(message)?,
+            "os.limit_app" => self.limit_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,
             "os.import_theme" => self.import_theme(message)?,

@@ -241,6 +241,11 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
+    /// Gets data from a website that the app lists in `sites`, over https. It only reads: nothing but the
+    /// address goes there.
+    ///
+    /// `=> fetched { address, data | text }`, with `data` when the answer is JSON
+    Fetch { address: String },
     /// Reads a package that somebody shares, from `owner/repo` on GitHub or from a link. Lua has no word for
     /// it: only the app drawer uses it.
     ///

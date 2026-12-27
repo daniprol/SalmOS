@@ -26,6 +26,8 @@ fn trips(state: BuildState) -> Build {
         checks: Some(Checks { passed: 12, ..Checks::default() }),
         capabilities: vec![Capability::FsRead, Capability::FsWrite],
         services: vec!["github.list_issues".into()],
+        folders: vec!["Trips".into()],
+        sites: vec!["api.weather.example".into()],
         summary: "Plans each day".into(),
         replaces: None,
         version: 7,
@@ -54,6 +56,7 @@ fn window(builds: Vec<Build>) -> Window {
         info,
         tags: Vec::new(),
         may: May::default(),
+        asks: May::default(),
         installed: None,
         holds: String::new(),
         foreign: Vec::new(),
@@ -196,10 +199,10 @@ fn installing_shows_what_it_means_and_names_the_version() {
         builds[0].services = vec!["gmail.get_thread".into()];
     });
     window.click("install");
-    window.assert_shows(&["It can use gmail.get_thread."]);
+    window.assert_shows(&["It can use gmail.get_thread, get data from api.weather.example. It uses only the files in Trips."]);
     window.click("back");
     window.become_now(|builds| {
-        builds[0].services.clear();
+        builds[0].set_may(May::default());
         builds[0].replaces = Some("trip-planner".into());
     });
     window.assert_shows(&["a new version of My trips"]);

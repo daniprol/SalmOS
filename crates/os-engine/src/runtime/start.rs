@@ -6,9 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, FitCheck, Gauge,
-    Mail, Online, OnlineSettings, OsError, PackageReader, People, PictureReader, Provider, Secrets,
-    Services, Settings, ThemeShelf,
+    AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, Fetcher,
+    FitCheck, Gauge, Mail, Online, OnlineSettings, OsError, PackageReader, People, PictureReader,
+    Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -59,6 +59,8 @@ pub struct RuntimeConfig {
     pub browser: Option<Browser>,
     /// Reads an app that somebody shares as a link.
     pub package_reader: Option<PackageReader>,
+    /// Gets the data of websites for apps that list them.
+    pub fetcher: Option<Fetcher>,
     /// Opens photos and PDFs.
     pub pictures: Option<PictureReader>,
     /// Keeps the keys that the person enters.
@@ -99,6 +101,7 @@ impl RuntimeConfig {
             ambient: false,
             browser: None,
             package_reader: None,
+            fetcher: None,
             pictures: None,
             secrets: None,
             services: None,
@@ -152,6 +155,7 @@ impl Runtime {
             clock: config.clock,
             browser: config.browser,
             package_reader: config.package_reader,
+            fetcher: config.fetcher,
             pictures: config.pictures,
             secrets: config.secrets,
             links: Links::new(config.services),
