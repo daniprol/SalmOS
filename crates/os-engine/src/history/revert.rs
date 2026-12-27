@@ -81,7 +81,7 @@ fn happened_by_itself(change: &Change) -> bool {
     let is_by_itself = match &change.actor {
         Actor::System => true,
         Actor::Agent(name) => *name == change.window_id,
-        Actor::Human | Actor::Remote(_) => false,
+        Actor::Human | Actor::Device(_) | Actor::Remote(_) => false,
     };
     is_by_itself && change.run.is_none() && matches!(change.kind, ChangeKind::App { .. })
 }

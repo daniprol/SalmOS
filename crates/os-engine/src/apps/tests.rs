@@ -31,6 +31,7 @@ mod mail_saving;
 mod mail_setup;
 mod mail_writing;
 mod notes;
+mod people;
 mod pipes;
 mod private;
 mod programs;
@@ -57,7 +58,7 @@ use serde_json::{Value, json};
 use super::add_built_in;
 use crate::desktop::BAR_ID;
 use crate::effects::test_shell::{Sleeper, by_system, wait_for_the_end};
-use crate::lua::{find_apps, load};
+use crate::lua::find_apps;
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
 
@@ -113,27 +114,12 @@ fn desk_from(files: &[(&str, &str)], change: impl FnOnce(&mut RuntimeConfig)) ->
     let clock = now.clone();
     let themes = [("salmon", "Salmon"), ("studio", "Studio"), ("win95", "Windows 95")];
     let mut config = RuntimeConfig {
-        store: Box::new(InMemoryEventStore::default()),
         workspace: home.clone(),
-        drawer: folder.path().join("drawer"),
-        builds: folder.path().join("builds"),
-        fits: None,
-        registry,
-        from_source: |id, source| Ok(Box::new(load(id, source)?)),
         themes: themes.map(|(id, name)| (id.into(), name.into())).to_vec(),
         clock: Box::new(move || clock.get()),
-        brain: None,
-        ambient: false,
-        browser: None,
-        link_reader: None,
-        theme_shelf: None,
         pictures: Some(Arc::new(open_picture)),
-        secrets: None,
-        services: None,
-        mail: None,
-        chat: None,
         gauge: Some(Box::new(|| Some(BUSY))),
-        agents: None,
+        ..RuntimeConfig::bare(folder.path(), Box::new(InMemoryEventStore::default()), registry)
     };
     change(&mut config);
     let os = Runtime::new(config).unwrap();

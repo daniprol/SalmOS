@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use os_core::{App, AppInfo, Capability, IconName, OsError, SavedApp};
+use os_core::{AppInfo, IconName, May, OsError, SavedApp};
 
 use crate::lua::pin::{is_pinned, pin, unpin};
 use crate::runtime::AppFromSource;
@@ -156,31 +156,6 @@ pub fn read(text: &str) -> (String, &str) {
 /// The last line of an app with patches that uses no services.
 const NO_SERVICES: &str = "app.services = {}\n";
 
-/// What an app may do, which no patch can change.
-#[derive(Debug, PartialEq)]
-pub struct May {
-    pub capabilities: Vec<Capability>,
-    /// The tools of outside services.
-    pub services: Vec<String>,
-}
-
-impl May {
-    /// The code with a line that limits it to this, see [`crate::lua::pin`].
-    pub fn pin(&self, code: &str) -> String {
-        pin(code, &self.capabilities, &self.services)
-    }
-
-    pub fn of(app: &dyn App) -> Self {
-        May { capabilities: app.capabilities(), services: app.services() }
-    }
-
-    /// Whether all of it is in `other` too.
-    pub fn is_in(&self, other: &May) -> bool {
-        self.capabilities.iter().all(|it| other.capabilities.contains(it))
-            && self.services.iter().all(|it| other.services.contains(it))
-    }
-}
-
 /// An app with its patches as one file. Each part has a scope of its own, as when they run one after
 /// the other, so a `local` of the app stays hidden from its patches. The last lines
 /// keep the capabilities and services as they were: a patch can't add to them, and must not after
@@ -205,7 +180,7 @@ pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
         .chain(changes)
         .chain([last])
         .collect();
-    if is_pinned(source) { may.pin(&code) } else { code }
+    if is_pinned(source) { pin(&code, may) } else { code }
 }
 
 /// A name that is safe for a file: `My Timer!` becomes `my-timer`.
@@ -241,7 +216,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut shelf =
             Shelf::open(folder.path().into(), |_, _| Err(OsError::Invalid("no app".into())));
-        let may = May { capabilities: Vec::new(), services: Vec::new() };
+        let may = May::default();
         let now = one_file("app = {}", &["x = 1".into()], &may);
         assert!(now.ends_with(NO_SERVICES));
         shelf.put("old", Some(now.strip_suffix(NO_SERVICES).unwrap())).unwrap();

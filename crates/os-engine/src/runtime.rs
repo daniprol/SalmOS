@@ -16,6 +16,7 @@ mod private;
 mod queue;
 pub(crate) mod schedule;
 mod settings;
+mod sharing;
 pub(crate) mod shortcuts;
 pub(crate) mod sizes;
 mod start;
@@ -29,9 +30,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge, Language,
-    LinkReader, Mail, Message, OsError, PictureReader, Reading, Secrets, Settings, ThemeShelf,
-    ToolResult,
+    Actor, App, Browser, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge, Invite,
+    Language, LinkReader, Mail, Message, OsError, PictureReader, Reading, Secrets, Settings,
+    ThemeShelf, ToolResult,
 };
 
 use crate::builds::Projects;
@@ -52,7 +53,7 @@ use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
 use queue::Queued;
 use schedule::Schedule;
-pub use start::{Agents, AppFromSource, Connect, RuntimeConfig};
+pub use start::{Agents, AppFromSource, Connect, RuntimeConfig, now_ms};
 
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
@@ -102,6 +103,8 @@ pub struct Runtime {
     /// What an app wants on the clipboard, see [`Runtime::text_to_copy`].
     pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,
+    /// The open invitations to this desktop.
+    pub(crate) invites: Vec<Invite>,
     pub(crate) marks: Marks,
     /// The private files that the person opened, with the window. Its app may read them again.
     pub(crate) opened_private: BTreeSet<(String, String)>,

@@ -162,6 +162,7 @@ mod tests {
             because: String::new(),
             detail: String::new(),
             trust: String::new(),
+            words: None,
             lasting: String::new(),
             diff: Vec::new(),
         };

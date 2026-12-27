@@ -154,7 +154,7 @@ fn usual(attempt: &Attempt) -> Verdict {
     {
         return Verdict::Deny(format!(
             "`{window_id}` needs the `{}` capability for this",
-            capability_name(needed)
+            needed.name()
         ));
     }
     let trusted = *actor == Actor::Human && !code_was_patched;
@@ -225,6 +225,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.mode" => Verdict::Deny("only the person can change a mode".into()),
+                "os.share" | "os.unshare" => {
+                    Verdict::Deny("only the person can share this desktop".into())
+                }
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
@@ -253,19 +256,20 @@ fn usual(attempt: &Attempt) -> Verdict {
 /// Whether a person did it: here, as a guest, or by accepting a suggestion of the agent.
 pub fn is_from_person(actor: &Actor) -> bool {
     match actor {
-        Actor::Human | Actor::Remote(_) => true,
+        Actor::Human | Actor::Device(_) | Actor::Remote(_) => true,
         Actor::Agent(name) => name == HINT_NAME,
         Actor::System => false,
     }
 }
 
-/// Who may send an `os.` message. Only the person at this computer answers permission
-/// questions, changes settings and modes, makes scheduled tasks, enters keys, types into a running
+/// Who may send an `os.` message. Only the person answers permission questions, here or at another
+/// computer of their own. Only the person at this computer shares it, changes settings and modes, makes scheduled tasks, enters keys, types into a running
 /// program and uses the picture of a page. Agents and apps can't move through the history: undoing a person's work and then
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" | "os.setting" | "os.scale" | "os.mode" | "os.secret"
+        "os.permit" | "os.deny" => actor.is_owner(),
+        "os.share" | "os.unshare" | "os.setting" | "os.scale" | "os.mode" | "os.secret"
         | "os.type" | "os.touch" | "os.sign_in" => *actor == Actor::Human,
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
@@ -274,10 +278,9 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         }
         // What the person pastes is what they copied, and nobody else says what that is.
         "os.copy_files" => *actor == Actor::Human,
-        "os.open_path" => matches!(actor, Actor::Human | Actor::Remote(_)),
-        "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo" | "os.travel"
-        | "os.pause_agent" | "os.resume_agent" => {
-            matches!(actor, Actor::Human | Actor::Remote(_))
+        "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo"
+        | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
+            matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
         }
         "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
             is_from_person(actor)
@@ -357,14 +360,6 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadTheme { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
         Command::UseService { .. } | Command::ReportError { .. } => None,
-    }
-}
-
-/// The name used in Lua and JSON, such as `fs_read`.
-fn capability_name(capability: Capability) -> String {
-    match serde_json::to_value(capability) {
-        Ok(Value::String(name)) => name,
-        _ => format!("{capability:?}"),
     }
 }
 

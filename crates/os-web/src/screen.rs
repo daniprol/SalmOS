@@ -8,10 +8,10 @@ use os_adapters::ui::events::{Controller, Input};
 use os_adapters::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint, work_area};
 use os_core::{Desktop, Display, Message, OsError, Rect};
 use os_engine::lua::wall_clock;
-use os_engine::runtime::Runtime;
+use os_engine::runtime::{Runtime, now_ms};
 
 use crate::scenes::Scene;
-use crate::start::{now_ms, start};
+use crate::start::start;
 use crate::typist::Typist;
 
 /// How often the OS looks at its timers.

@@ -10,6 +10,7 @@ mod guests;
 mod limits;
 mod private;
 mod settings;
+mod sharing;
 mod shortcuts;
 mod sizes;
 mod undo;

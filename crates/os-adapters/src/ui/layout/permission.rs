@@ -9,6 +9,7 @@ use super::size::{line_height, natural_size, text_lines};
 use super::text_area::{Lettering, editor_text_width};
 use super::window::WindowPart;
 use super::{Parts, Placed, Surface, owned};
+use crate::ui::card::yes_and_no;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::ViewState;
 
@@ -42,7 +43,8 @@ pub fn permission<'a>(
     view: &ViewState,
     screen: Rect,
 ) -> Vec<Placed<'a>> {
-    let UiNode::Permission { id, action, because, detail, lasting, diff, .. } = question else {
+    let UiNode::Permission { id, action, because, detail, words, lasting, diff, .. } = question
+    else {
         return Vec::new();
     };
     // What is in the window, with places that count from the corner of its content.
@@ -106,9 +108,10 @@ pub fn permission<'a>(
         y += h;
     }
     if !id.is_empty() {
+        let (allow, deny) = yes_and_no(words);
         let mut buttons = vec![
-            UiNode::button(DENY, tr("Deny"), ButtonKind::Primary),
-            UiNode::button(ALLOW, tr("Allow once"), ButtonKind::Normal),
+            UiNode::button(DENY, deny, ButtonKind::Primary),
+            UiNode::button(ALLOW, allow, ButtonKind::Normal),
         ];
         if !lasting.is_empty() {
             buttons.push(UiNode::button(ALWAYS, lasting, ButtonKind::Normal));

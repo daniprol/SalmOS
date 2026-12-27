@@ -13,6 +13,7 @@ pub fn who(actor: &Actor) -> String {
     match actor {
         Actor::Human => tr(YOU).into(),
         Actor::Agent(_) => tr("Agent").into(),
+        Actor::Device(name) => tr_with("You at {computer}", &[("computer", name)]),
         Actor::Remote(name) => name.clone(),
         Actor::System => "SalmOS".into(),
     }

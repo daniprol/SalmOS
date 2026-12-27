@@ -166,6 +166,7 @@ impl Runtime {
             self.show_error("", error.to_string());
         }
         self.windows.close(id)?;
+        self.end_invites_of(id);
         self.close_page(id);
         self.close_chats(id);
         self.stop_programs(id);

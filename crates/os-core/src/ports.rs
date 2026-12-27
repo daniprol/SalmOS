@@ -152,13 +152,3 @@ pub enum PatchOp {
     Set { path: String, value: Value },
     Remove { path: String },
 }
-
-/// What a remote person may do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    /// Can watch.
-    Viewer,
-    /// Can use apps. Never answers permission questions.
-    Editor,
-}

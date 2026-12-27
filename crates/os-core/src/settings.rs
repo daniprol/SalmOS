@@ -46,6 +46,17 @@ pub struct Settings {
     /// The addresses of web pages that the person keeps, in the order in which they came. Without the
     /// titles, because websites write those and agents read this.
     pub bookmarks: Vec<String>,
+    pub online: OnlineSettings,
+}
+
+/// How the person meets others who use SalmOS, see [`crate::online`].
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OnlineSettings {
+    /// The address of the server, such as `https://salmos.example`. Without one, SalmOS talks to none.
+    pub server: String,
+    /// The person's own handle, without the `@`. Empty until they choose one.
+    pub handle: String,
 }
 
 /// The icons on the desktop, by the ids of their widgets: `os.open:files` for an app, and
@@ -177,6 +188,7 @@ impl Default for Settings {
             tools: BTreeMap::new(),
             icons: Icons::default(),
             bookmarks: Vec::new(),
+            online: OnlineSettings::default(),
         }
     }
 }

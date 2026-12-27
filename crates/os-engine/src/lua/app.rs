@@ -29,8 +29,8 @@
 use std::collections::BTreeSet;
 
 use os_core::{
-    App, AppInfo, AppState, Capability, Command, IconName, Message, OsError, TextStyle, UiNode,
-    translation,
+    App, AppInfo, AppState, Capability, Command, IconName, May, Message, OsError, TextStyle,
+    UiNode, translation,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -41,8 +41,7 @@ use super::script::Script;
 
 pub struct LuaApp {
     info: AppInfo,
-    capabilities: Vec<Capability>,
-    services: Vec<String>,
+    may: May,
     source: String,
     patches: Vec<String>,
     script: Script,
@@ -81,7 +80,11 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
     if manifest.capabilities.contains(&Capability::Mail) {
         return Err(OsError::Invalid("only the app Mail has the capability `mail`".into()));
     }
-    limit(source, &mut manifest.capabilities, &mut manifest.services);
+    let may = May {
+        capabilities: std::mem::take(&mut manifest.capabilities),
+        services: std::mem::take(&mut manifest.services),
+        ..May::default()
+    };
     let model = script.init()?;
     let view = script.view(&model, None)?;
     let app = LuaApp {
@@ -90,8 +93,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
             title: manifest.title.unwrap_or_else(|| id.into()),
             icon: manifest.icon.unwrap_or(IconName::File),
         },
-        capabilities: manifest.capabilities,
-        services: manifest.services,
+        may: limit(source, may),
         source: source.into(),
         patches: Vec::new(),
         script,
@@ -258,11 +260,19 @@ impl App for LuaApp {
     }
 
     fn capabilities(&self) -> Vec<Capability> {
-        self.capabilities.clone()
+        self.may.capabilities.clone()
     }
 
     fn services(&self) -> Vec<String> {
-        self.services.clone()
+        self.may.services.clone()
+    }
+
+    fn folders(&self) -> Vec<String> {
+        self.may.folders.clone()
+    }
+
+    fn sites(&self) -> Vec<String> {
+        self.may.sites.clone()
     }
 
     /// The list `app.remember`.

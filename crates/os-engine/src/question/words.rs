@@ -71,7 +71,18 @@ impl Question {
         }
         // A yes to everything from there is more than one to this file.
         let lasting = if trust.is_empty() { lasting.into() } else { String::new() };
-        UiNode::Permission { id, actor, run, action, because, detail, lasting, trust, diff }
+        UiNode::Permission {
+            id,
+            actor,
+            run,
+            action,
+            because,
+            detail,
+            words: None,
+            lasting,
+            trust,
+            diff,
+        }
     }
 
     /// Whether it changes or sends something at an outside service, or says something to others.
@@ -117,6 +128,7 @@ impl Question {
             Actor::Human => return None,
             // An app went on by itself when it got a result.
             Actor::System => tr_with("The app {title}", &[("title", &title(windows, window_id))]),
+            Actor::Device(name) => tr_with("You at {computer}", &[("computer", name)]),
             Actor::Remote(name) => tr_with("{name} (remote)", &[("name", name)]),
             Actor::Agent(_) if *actor == agent() => tr("The agent").into(),
             Actor::Agent(name) if name == HINT_NAME => {

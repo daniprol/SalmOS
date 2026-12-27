@@ -1,6 +1,6 @@
 //! Questions of the agent in the agent box.
 
-use os_core::{Outcome, Run};
+use os_core::{AnswerWords, Outcome, Run};
 
 use super::asking::run;
 use super::*;
@@ -77,6 +77,22 @@ fn trust_is_the_last_answer_and_never_the_first_one() {
     }
     let sent = person.clicks(DESKTOP, BOX_TRUST);
     assert_sent(&sent, &[r#"desktop os.permit {"arg":"7","trust":true}"#]);
+}
+
+#[test]
+fn a_question_can_have_its_own_words_for_yes_and_no() {
+    let mut person = writing_while_it_asks();
+    let mut asked = question("7");
+    if let UiNode::Permission { words, .. } = &mut asked {
+        let (allow, deny) = ("Answer once".into(), "Don't answer".into());
+        *words = Some(Box::new(AnswerWords { allow, deny }));
+    }
+    person.desktop.questions = vec![asked];
+    assert!(person.finds("Answer once").is_some() && person.finds("Don't answer").is_some());
+    assert!(person.finds("Allow once").is_none() && person.finds("Deny").is_none());
+    person.waits();
+    let sent = person.clicks(DESKTOP, BOX_ALLOW);
+    assert_sent(&sent, &[r#"desktop os.permit {"arg":"7"}"#]);
 }
 
 #[test]

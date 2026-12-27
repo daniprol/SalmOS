@@ -4,12 +4,13 @@
 //! may have changed and [`DesktopServer::poll`] to get what remote people did. Neither ever
 //! waits for the network.
 
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, OsError, Role, UiNode};
+use os_core::{Desktop, Message, NetPacket, OsError, Role, Scope, UiNode};
 use serde_json::Value;
 use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
@@ -32,8 +33,8 @@ pub struct DesktopServer {
     protocol: Protocol,
     address: SocketAddr,
     certificate: String,
-    /// The published desktop as JSON, to compare the next one with.
-    state: Value,
+    /// What was published last as JSON, to compare the next one with.
+    states: BTreeMap<Part, Value>,
     hub: Arc<Hub>,
     messages: mpsc::Receiver<Message>,
     stop: Option<oneshot::Sender<()>>,
@@ -42,13 +43,34 @@ pub struct DesktopServer {
 
 /// What the main thread and all connections share.
 pub(super) struct Hub {
-    viewer_token: String,
-    editor_token: String,
-    published: Mutex<Published>,
+    accesses: Mutex<Vec<Access>>,
+    published: Mutex<BTreeMap<Part, Published>>,
     people: Mutex<People>,
     pub updates: broadcast::Sender<Update>,
     pub messages: mpsc::Sender<Message>,
     pub wake: WakeUp,
+}
+
+/// Somebody who may come in.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Access {
+    /// The secret in their link.
+    pub token: String,
+    pub role: Role,
+    /// The part of the desktop that they get.
+    pub scope: Scope,
+    /// The name that they have here. Without one, guests choose it themselves.
+    pub name: Option<String>,
+}
+
+/// What several people see in the same way. The flag is for the person's own computers, which can answer
+/// questions.
+pub(super) type Part = (Scope, bool);
+
+impl Access {
+    pub(super) fn part(&self) -> Part {
+        (self.scope.clone(), self.role == Role::Owner)
+    }
 }
 
 /// The latest desktop.
@@ -61,18 +83,24 @@ pub(super) struct Published {
 /// Something to send to all subscribed clients, already written as JSON.
 #[derive(Clone)]
 pub(super) enum Update {
-    Patch { version: u64, text: Utf8Bytes },
-    Presence { name: String, text: Utf8Bytes },
+    Patch {
+        part: Part,
+        version: u64,
+        text: Utf8Bytes,
+    },
+    Presence {
+        name: String,
+        window_id: Option<String>,
+    },
+    /// Some links don't count any more.
+    Access,
 }
 
 impl DesktopServer {
     /// Starts listening on `addr`, such as `0.0.0.0:7070` for WebSocket or
     /// `quic://0.0.0.0:7070` for QUIC. Port 0 picks a free one.
-    /// The token that a client sends decides whether it is a viewer or an editor.
-    pub fn start(addr: &str, viewer_token: &str, editor_token: &str) -> Result<Self, OsError> {
-        if viewer_token.is_empty() || editor_token.is_empty() || viewer_token == editor_token {
-            return Err(OsError::Invalid("sharing needs two different tokens".into()));
-        }
+    /// Nobody can come in before [`DesktopServer::let_in`].
+    pub fn start(addr: &str) -> Result<Self, OsError> {
         let network_error = |error| OsError::Network(format!("can't share on {addr}: {error}"));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -88,8 +116,7 @@ impl DesktopServer {
 
         let (message_sender, messages) = mpsc::channel(MESSAGE_QUEUE);
         let hub = Arc::new(Hub {
-            viewer_token: viewer_token.into(),
-            editor_token: editor_token.into(),
+            accesses: Mutex::default(),
             published: Mutex::default(),
             people: Mutex::default(),
             updates: broadcast::Sender::new(UPDATE_QUEUE),
@@ -111,12 +138,11 @@ impl DesktopServer {
             .spawn(move || runtime.block_on(serve))
             .map_err(network_error)?;
 
-        let state = serde_json::to_value(Desktop::default())?;
         Ok(DesktopServer {
             protocol,
             address,
             certificate,
-            state,
+            states: BTreeMap::new(),
             hub,
             messages,
             stop: Some(stop),
@@ -128,16 +154,26 @@ impl DesktopServer {
         self.address
     }
 
-    /// The secret link that gives a role.
-    pub fn link(&self, role: Role) -> Link {
-        let token = match role {
-            Role::Viewer => &self.hub.viewer_token,
-            Role::Editor => &self.hub.editor_token,
+    /// Decides who may come in. The token that a client sends says which of these it is. Whoever is here
+    /// without being one of them has to go.
+    pub fn let_in(&mut self, accesses: Vec<Access>) -> Result<(), OsError> {
+        let is_known = |(index, it): (usize, &Access)| {
+            it.token.is_empty() || accesses[..index].iter().any(|other| other.token == it.token)
         };
+        if accesses.iter().enumerate().any(is_known) {
+            return Err(OsError::Invalid("everybody needs a token of their own".into()));
+        }
+        *lock(&self.hub.accesses) = accesses;
+        self.hub.broadcast(Update::Access);
+        Ok(())
+    }
+
+    /// The secret link with this token.
+    pub fn link(&self, token: &str) -> Link {
         Link {
             protocol: self.protocol,
             address: self.address.to_string(),
-            token: token.clone(),
+            token: token.into(),
             certificate: self.certificate.clone(),
         }
     }
@@ -148,29 +184,53 @@ impl DesktopServer {
         self.hub.wake.set(wake);
     }
 
-    /// Sends what changed to everybody. Does nothing when nothing changed.
-    pub fn publish(&mut self, desktop: &Desktop) -> Result<(), OsError> {
-        let desktop = &for_guests(desktop);
-        if *self.hub.published().desktop == *desktop {
+    /// Sends everybody what changed in their part. `desktop_of` makes the desktop of a part. Does nothing
+    /// when nothing changed.
+    pub fn publish(
+        &mut self,
+        mut desktop_of: impl FnMut(&Scope) -> Desktop,
+    ) -> Result<(), OsError> {
+        let mut parts: Vec<Part> = lock(&self.hub.accesses).iter().map(Access::part).collect();
+        parts.sort();
+        parts.dedup();
+        for part in &parts {
+            let (scope, is_owner) = part;
+            let desktop = desktop_of(scope);
+            self.publish_part(part, if *is_owner { desktop } else { for_guests(desktop) })?;
+        }
+        // Nobody gets to see what a part was the last time that somebody had it.
+        let ended: Vec<Part> =
+            self.states.keys().filter(|part| !parts.contains(part)).cloned().collect();
+        ended.iter().try_for_each(|part| self.publish_part(part, Desktop::default()))
+    }
+
+    fn publish_part(&mut self, part: &Part, desktop: Desktop) -> Result<(), OsError> {
+        let before = self.hub.published(part);
+        if *before.desktop == desktop {
             return Ok(());
         }
-        let state = serde_json::to_value(desktop)?;
-        let ops = diff(&self.state, &state);
+        let state = serde_json::to_value(&desktop)?;
+        let old = match self.states.remove(part) {
+            Some(old) => old,
+            None => serde_json::to_value(Desktop::default())?,
+        };
+        let ops = diff(&old, &state);
+        self.states.insert(part.clone(), state);
         if ops.is_empty() {
             return Ok(());
         }
-        let version = self.hub.published().version + 1;
+        let version = before.version + 1;
         let text = serde_json::to_string(&NetPacket::Patch { version, ops })?.into();
-        self.state = state;
+        let published = Published { version, desktop: Arc::new(desktop) };
         // First the desktop, then the patch. A client that subscribes in between skips the patch
         // because of its version. The other way round it would miss it.
-        *self.hub.published_mut() = Published { version, desktop: Arc::new(desktop.clone()) };
-        self.hub.broadcast(Update::Patch { version, text });
+        lock(&self.hub.published).insert(part.clone(), published);
+        self.hub.broadcast(Update::Patch { part: part.clone(), version, text });
         Ok(())
     }
 
     /// The messages that remote people sent since the last time. They are allowed to send them,
-    /// and the actor of each is `Actor::Remote` with their name.
+    /// and the actor of each says who they are, see [`Role::actor`].
     pub fn poll(&mut self) -> Vec<Message> {
         let waiting = self.messages.len();
         (0..waiting).filter_map(|_| self.messages.try_recv().ok()).collect()
@@ -195,8 +255,7 @@ impl Drop for DesktopServer {
 
 /// Guests see the permission questions, but only the person at this computer can answer. Without
 /// its id, a question has no buttons. The requests that the person saved are their own business.
-fn for_guests(desktop: &Desktop) -> Desktop {
-    let mut desktop = desktop.clone();
+fn for_guests(mut desktop: Desktop) -> Desktop {
     for question in &mut desktop.questions {
         if let UiNode::Permission { id, .. } = question {
             id.clear();
@@ -227,16 +286,13 @@ async fn accept_clients(listener: &Listener, hub: Arc<Hub>) {
 }
 
 impl Hub {
-    pub fn published(&self) -> Published {
-        self.published_mut().clone()
-    }
-
-    fn published_mut(&self) -> MutexGuard<'_, Published> {
-        self.published.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Empty for a part that nobody published yet.
+    pub fn published(&self, part: &Part) -> Published {
+        lock(&self.published).get(part).cloned().unwrap_or_default()
     }
 
     pub fn people(&self) -> MutexGuard<'_, People> {
-        self.people.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.people)
     }
 
     pub fn broadcast(&self, update: Update) {
@@ -244,12 +300,20 @@ impl Hub {
         let _ = self.updates.send(update);
     }
 
-    /// The role that a token gives. Always compares both.
-    pub fn role(&self, token: &str) -> Option<Role> {
-        let editor = same_secret(token, &self.editor_token);
-        let viewer = same_secret(token, &self.viewer_token);
-        if editor { Some(Role::Editor) } else { viewer.then_some(Role::Viewer) }
+    /// Whom a token belongs to. Always compares all of them.
+    pub fn access(&self, token: &str) -> Option<Access> {
+        let mut found = None;
+        for access in lock(&self.accesses).iter() {
+            if same_secret(token, &access.token) {
+                found = Some(access.clone());
+            }
+        }
+        found
     }
+}
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Compares every byte, so that the time it takes doesn't tell how many were right.

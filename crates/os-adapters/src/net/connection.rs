@@ -1,14 +1,15 @@
 //! The host's side of one client: checks who it is, forwards its messages and keeps its copy of
 //! the desktop up to date. Nothing that a client says is trusted.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Actor, Message, NetPacket, Role};
+use os_core::{Desktop, Message, NetPacket, Role};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
-use super::server::{Hub, Update};
+use super::server::{Access, Hub, Update};
 use super::wire::{self, Caller, Ended, Receiver, Sender};
 
 /// A new client must say HELLO within this time.
@@ -21,7 +22,8 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_PACKET_BYTES: usize = 1024 * 1024;
 const MAX_NAME_CHARS: usize = 32;
 
-/// Messages that only the person at this computer may send: they answer the questions of the OS.
+/// Messages that only the person may send, here or at another computer of theirs: they answer the questions
+/// of the OS.
 const HUMAN_ONLY: [&str; 3] = ["os.permit", "os.deny", "os.accept_ghost"];
 
 /// Why a connection ends. The client gets this text.
@@ -32,7 +34,7 @@ struct Connection<'a> {
     sender: &'a mut Sender,
     receiver: &'a mut Receiver,
     name: String,
-    role: Role,
+    access: Access,
     /// The version of the desktop that the client has. `None` until it subscribes.
     version: Option<u64>,
     updates: broadcast::Receiver<Update>,
@@ -45,7 +47,7 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
 
     let hello = timeout(HELLO_TIMEOUT, receive_hello(&mut receiver, hub)).await;
     let goodbye = match hello.unwrap_or(Err("HELLO took too long")) {
-        Ok((wanted_name, role)) => {
+        Ok((wanted_name, access)) => {
             let name = join(hub, &wanted_name);
             let updates = hub.updates.subscribe();
             let mut connection = Connection {
@@ -53,7 +55,7 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
                 sender: &mut sender,
                 receiver: &mut receiver,
                 name: name.clone(),
-                role,
+                access,
                 version: None,
                 updates,
             };
@@ -68,15 +70,15 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
 }
 
 /// The first packet must be HELLO with a valid token.
-async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<(String, Role), Goodbye> {
+async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<(String, Access), Goodbye> {
     let Ok(text) = receiver.next().await else {
         return Err("the first packet must be HELLO");
     };
     let Ok(NetPacket::Hello { name, token }) = serde_json::from_str(&text) else {
         return Err("the first packet must be HELLO");
     };
-    let role = hub.role(&token).ok_or("wrong token")?;
-    Ok((clean_name(&name), role))
+    let access = hub.access(&token).ok_or("wrong token")?;
+    Ok((clean_name(access.name.as_ref().unwrap_or(&name)), access))
 }
 
 impl Connection<'_> {
@@ -100,20 +102,30 @@ impl Connection<'_> {
         }
     }
 
+    /// The person can end an invitation while its guests are here.
+    fn check_access(&self) -> Result<(), Goodbye> {
+        let is_same = self.hub.access(&self.access.token).as_ref() == Some(&self.access);
+        is_same.then_some(()).ok_or("the invitation is over")
+    }
+
+    /// What this client may see now.
+    fn desktop(&self) -> Arc<Desktop> {
+        self.hub.published(&self.access.part()).desktop
+    }
+
     async fn receive(&mut self, text: &str) -> Result<(), Goodbye> {
+        self.check_access()?;
         match serde_json::from_str(text) {
             Ok(NetPacket::Subscribe) => self.send_everything().await,
             Ok(NetPacket::Dispatch { message }) => {
-                if let Some(message) = checked(message, self.role, &self.name) {
+                if let Some(message) = checked(message, &self.access, &self.name, &self.desktop()) {
                     self.hub.messages.send(message).await.map_err(|_| "sharing stopped")?;
                     self.hub.wake.call();
                 }
                 Ok(())
             }
             Ok(NetPacket::Presence { window_id, .. }) => {
-                let desktop = self.hub.published().desktop;
-                let exists = |id: &String| desktop.windows.iter().any(|w| w.id() == Some(id));
-                let window_id = window_id.filter(exists);
+                let window_id = window_id.filter(|id| has_window(&self.desktop(), id));
                 self.hub.people().insert(self.name.clone(), window_id.clone());
                 announce(self.hub, &self.name, window_id);
                 Ok(())
@@ -125,11 +137,18 @@ impl Connection<'_> {
 
     async fn forward(&mut self, update: Result<Update, RecvError>) -> Result<(), Goodbye> {
         match update {
-            Ok(Update::Patch { version, text }) if self.version < Some(version) => {
+            Ok(Update::Access) => self.check_access(),
+            Ok(Update::Patch { part, version, text })
+                if part == self.access.part() && self.version < Some(version) =>
+            {
                 self.version = Some(version);
                 self.send(text).await
             }
-            Ok(Update::Presence { name, text }) if name != self.name => self.send(text).await,
+            Ok(Update::Presence { name, window_id }) if name != self.name => {
+                // A window that this client doesn't have is none of its business.
+                let window_id = window_id.filter(|id| has_window(&self.desktop(), id));
+                self.send(to_text(&NetPacket::Presence { name, window_id })?).await
+            }
             Ok(_) => Ok(()),
             Err(RecvError::Lagged(_)) => self.send_everything().await,
             Err(RecvError::Closed) => Err("sharing stopped"),
@@ -139,7 +158,7 @@ impl Connection<'_> {
     /// Sends the whole desktop and where everybody is. Later updates continue from there.
     async fn send_everything(&mut self) -> Result<(), Goodbye> {
         self.updates = self.hub.updates.subscribe();
-        let published = self.hub.published();
+        let published = self.hub.published(&self.access.part());
         let others = self.hub.people().clone();
         self.version = Some(published.version);
         let desktop = published.desktop.as_ref().clone();
@@ -149,6 +168,7 @@ impl Connection<'_> {
         })?)
         .await?;
         for (name, window_id) in others {
+            let window_id = window_id.filter(|id| has_window(&published.desktop, id));
             if name != self.name && window_id.is_some() {
                 self.send(to_text(&NetPacket::Presence { name, window_id })?).await?;
             }
@@ -166,9 +186,18 @@ impl Connection<'_> {
 }
 
 /// The message as the OS may see it, or `None` when this client may not send it.
-fn checked(message: Message, role: Role, name: &str) -> Option<Message> {
-    let allowed = role == Role::Editor && !HUMAN_ONLY.contains(&message.msg_type.as_str());
-    allowed.then(|| Message { actor: Actor::Remote(name.into()), ..message })
+fn checked(message: Message, access: &Access, name: &str, part: &Desktop) -> Option<Message> {
+    let may_send = match access.role {
+        Role::Viewer => false,
+        Role::Editor => !HUMAN_ONLY.contains(&message.msg_type.as_str()),
+        Role::Owner => true,
+    };
+    let is_allowed = may_send && access.scope.allows(&message, part);
+    is_allowed.then(|| Message { actor: access.role.actor(name), ..message })
+}
+
+fn has_window(desktop: &Desktop, id: &str) -> bool {
+    desktop.windows.iter().any(|window| window.id() == Some(id))
 }
 
 /// Keeps letters, digits and a few signs, so that a name can't pretend to be something else.
@@ -206,10 +235,7 @@ fn leave(hub: &Hub, name: &str) {
 
 /// Tells the host and the other clients where somebody is looking now.
 fn announce(hub: &Hub, name: &str, window_id: Option<String>) {
-    let packet = NetPacket::Presence { name: name.into(), window_id };
-    if let Ok(text) = to_text(&packet) {
-        hub.broadcast(Update::Presence { name: name.into(), text });
-    }
+    hub.broadcast(Update::Presence { name: name.into(), window_id });
     hub.wake.call();
 }
 
@@ -221,25 +247,34 @@ fn to_text(packet: &NetPacket) -> Result<Utf8Bytes, Goodbye> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use os_core::{Actor, Scope};
     use serde_json::{Value, json};
+
+    use super::*;
+
+    fn sent(message: Message, role: Role) -> Option<Message> {
+        let (token, scope) = ("t".into(), Scope::Desktop);
+        checked(message, &Access { token, role, scope, name: None }, "ana", &Desktop::default())
+    }
 
     #[test]
     fn the_host_decides_the_actor() {
         for forged in [Actor::Human, Actor::System, Actor::Agent("claude".into())] {
-            let sent = Message::new(forged, "notes", "save", json!({ "arg": "1" }));
+            let forged = Message::new(forged, "notes", "save", json!({ "arg": "1" }));
             let expected =
-                Message::new(Actor::Remote("ana".into()), "notes", "save", sent.payload.clone());
-            assert_eq!(checked(sent, Role::Editor, "ana"), Some(expected));
+                Message::new(Actor::Remote("ana".into()), "notes", "save", forged.payload.clone());
+            assert_eq!(sent(forged, Role::Editor), Some(expected));
         }
     }
 
     #[test]
-    fn viewers_only_watch_and_nobody_remote_answers_questions() {
+    fn viewers_only_watch_and_only_the_person_answers_questions() {
         let message = |msg_type| Message::new(Actor::Human, "notes", msg_type, Value::Null);
-        assert_eq!(checked(message("save"), Role::Viewer, "ana"), None);
+        assert_eq!(sent(message("save"), Role::Viewer), None);
         for msg_type in HUMAN_ONLY {
-            assert_eq!(checked(message(msg_type), Role::Editor, "ana"), None);
+            assert_eq!(sent(message(msg_type), Role::Editor), None);
+            let arrived = sent(message(msg_type), Role::Owner).unwrap();
+            assert_eq!(arrived.actor, Actor::Device("ana".into()));
         }
     }
 
