@@ -2,15 +2,34 @@
 //!
 //! The links are not here, because agents and guests can see this window too.
 
-use os_core::{Invite, Role, Scope, SystemInfo, UiNode, tr};
+use os_core::{Command, IconName, Invite, Message, Role, Scope, SystemInfo, TextStyle, UiNode, tr};
+use serde::Serialize;
 
+use super::Row;
 use crate::apps::widgets::{button, column, dim, row, text};
 
-pub fn view(system: &SystemInfo) -> Vec<UiNode> {
-    if system.invites.is_empty() {
-        return vec![dim(tr("Nothing is shared now."))];
+#[derive(Default, Serialize)]
+pub struct Model {}
+
+impl Model {
+    /// The rows for the list of pages.
+    pub fn rows(&self, _system: &SystemInfo) -> Vec<Row> {
+        vec![Row::new(IconName::Share, tr("Shared"))]
     }
-    system.invites.iter().map(|invite| shared(invite, system)).collect()
+
+    /// The page of the row `index`.
+    pub fn view(&self, _index: usize, system: &SystemInfo) -> Vec<UiNode> {
+        let mut page = vec![text(tr("Shared"), TextStyle::Heading)];
+        if system.invites.is_empty() {
+            page.push(dim(tr("Nothing is shared now.")));
+        }
+        page.extend(system.invites.iter().map(|invite| shared(invite, system)));
+        page
+    }
+
+    pub fn update(&mut self, _msg: &Message, _system: &SystemInfo) -> Vec<Command> {
+        Vec::new()
+    }
 }
 
 fn shared(invite: &Invite, system: &SystemInfo) -> UiNode {
