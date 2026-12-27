@@ -267,3 +267,17 @@ fn an_address_leads_nowhere_else() {
     let (status, _) = world.publish_as(&ana, "eve/apps/ana/x");
     assert_eq!(status, 403);
 }
+
+#[test]
+fn salmos_0_4_hears_nothing_of_an_app_whose_words_it_does_not_know() {
+    let world = World::new();
+    world.push("ana/trips", 'a', trips());
+    let mut reader = app("Reader");
+    reader["may"] = json!(["site:*"]);
+    world.push("ana/reader", 'a', reader);
+    for repo in ["ana/trips", "ana/reader"] {
+        assert_eq!(world.publish(repo).0, 200);
+    }
+    assert_eq!(world.found("").len(), 2);
+    assert_eq!(world.found_by_old(""), ["Trip planner"]);
+}

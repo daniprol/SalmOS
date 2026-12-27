@@ -33,6 +33,9 @@ The page of a saved app lists everything that it wants to do, with a box for eac
 more, also in windows that are open. An app that isn't prepared for it shows an error then. Set the box again to give it back. You can never
 give an app more than it asks for, and its folders are in its code, so you can't choose others here.
 
+Some apps, such as a feed reader, **get data from websites that you add**. SalmOS asks you about each new one, and after your yes it is
+in this list. Clear its box, and the app forgets the website. When you share the app, your websites are not in it.
+
 ## Updates
 
 SalmOS looks once a day if the apps that you got from a repository or a link have a new version, and also when you

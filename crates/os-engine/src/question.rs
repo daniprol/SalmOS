@@ -79,6 +79,11 @@ impl Runtime {
                 self.questions.push_front(question);
                 return Ok(());
             }
+            if message.payload["always"] == true
+                && let Some((app, site)) = self.site_to_add(&question.request)
+            {
+                self.add_site(message, &app, &site)?;
+            }
             let grants: Vec<Grant> = if message.payload["always"] == true {
                 question.requests().filter_map(|it| self.lasting_grant(it)).collect()
             } else {
@@ -210,7 +215,11 @@ impl Runtime {
         };
         let is_tool = |it: &Request| matches!(it.command, Command::UseService { .. });
         let view = |question: &Question| {
+            let from_site = tr("Always from this website");
+            let is_fetch = matches!(question.request.command, Command::Fetch { .. });
             let lasting = match self.lasting_grant(&question.request).map(|grant| grant.until) {
+                _ if self.site_to_add(&question.request).is_some() => from_site,
+                Some(Until::OtherCode(_)) if is_fetch => from_site,
                 Some(Until::OtherCode(_)) if is_tool(&question.request) => {
                     tr("Always in this window")
                 }

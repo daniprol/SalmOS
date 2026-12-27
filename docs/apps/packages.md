@@ -60,7 +60,7 @@ trips/
 | `about` | What it is good for, in one line |
 | `kind` | `app`, which is what you get without this field, or `theme` |
 | `entry` | The file that it begins with. Without this field it is `app.lua` or `theme.json`. For a [compiled app](webassembly.md#share-it) it is the program, such as `trips.wasm` |
-| `may` | The most that the app may ever do: [capabilities](rules.md#the-app-table), tools of services such as `github.list_issues`, folders as `folder:Trips` and websites as `site:api.open-meteo.com` |
+| `may` | The most that the app may ever do: [capabilities](rules.md#the-app-table), tools of services such as `github.list_issues`, folders as `folder:Trips` and websites as `site:api.open-meteo.com`, or `site:*` for those that the [person adds](commands.md#websites-that-the-person-adds) |
 | `tags` | For the shelves of the drawer, such as `["travel"]` |
 | `news` | What is new in this version. Without it, SalmOS reads the first part of `CHANGES.md`, below the first line that begins with `## ` |
 | `data` | What the app [remembers](rules.md) at first: some fields of its model |

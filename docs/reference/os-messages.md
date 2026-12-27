@@ -55,7 +55,7 @@ Only the person, here or at [another computer of theirs](../devices.md), can sen
 | `os.export_app` | `app`, `with_data?`, `as_folder?` | Writes the app as a [package](../apps/packages.md) to `apps/<app>.salmos` in the workspace. `with_data` puts what it remembers into it. `as_folder` writes the folder `apps/<app>/` for a repository, without data, and can say more about it in `version`, `about`, `news` and `tag` |
 | `os.import_app` | `package`, `source` | Keeps the app of a [package](../apps/packages.md). It never gets more abilities than it has at this moment. Another version of an app from the same [address](../apps/packages.md#addresses) takes its place, unless somebody changed its code. `source` says where it is from, such as `{ "from": "link", "address": "a.example/water.lua", "site": "a.example" }` |
 | `os.try_app` | `package`, `source` | Opens the app of a package with practice files, without keeping it |
-| `os.limit_app` | `app`, `may` | Lets the app do only what is in the list `may`, such as `["fs_read", "site:a.example"]`, and never more than it asks for |
+| `os.limit_app` | `app`, `may` | Lets the app do only what is in the list `may`, such as `["fs_read", "site:a.example"]`, and never more than it asks for. It can take away a website that the person added, but not add one |
 | `os.look_for_updates` | | Finds out which apps have a new version, but not for those from a tag or a commit. SalmOS does it by itself once a day |
 | `os.update_app` | `app`, `package`, `source` | Puts this version in the place of the app. It has to come from where the app came from |
 | `os.skip_update` | `app`, `version` | Doesn't offer this version again |

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Package, PackageSource};
+use os_core::{Fetched, Package, PackageSource};
 
 use super::*;
 use crate::effects::links::link_folder;
@@ -27,7 +27,8 @@ impl TestDesk {
         let mut desk = TestDesk::new();
         desk.os.fetcher = Some(Arc::new(|address, sites| {
             assert_eq!(sites, ["a.example"]);
-            Ok(if address.ends_with("/today") { r#"{ "degrees": 21 }"# } else { "warm" }.into())
+            let text = if address.ends_with("/today") { r#"{ "degrees": 21 }"# } else { "warm" };
+            Ok(Fetched::Text(text.into()))
         }));
         std::fs::create_dir_all(desk.folder.path().join("home/Trips")).unwrap();
         desk

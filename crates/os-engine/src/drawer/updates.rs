@@ -47,7 +47,12 @@ impl Updates {
 pub(crate) fn allowed_after(new: &May, old: &May, asked: &May) -> May {
     let taken: Vec<String> = asked.words().into_iter().filter(|it| !old.has(it)).collect();
     let words = new.words();
-    May::from_words(words.iter().filter(|it| !taken.contains(it)).map(String::as_str))
+    let mut may =
+        May::from_words(words.iter().filter(|it| !taken.contains(it)).map(String::as_str));
+    if new.takes_sites() {
+        may.sites.extend(old.sites_beyond(asked).into_iter().filter(|it| !new.sites.contains(it)));
+    }
+    may
 }
 
 impl Runtime {

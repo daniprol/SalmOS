@@ -79,7 +79,8 @@ memory has a limit too, but not on Windows.
 - `package/` gets an app from a repository on GitHub or from a link. It is only data there: nothing in it runs, and the person sees it before they keep it.
 - `package/github.rs` finds the commit of a branch or a tag as `git` does. For any other commit it asks GitHub whether the main branch has it,
   because GitHub also gives out the commits of copies.
-- `package/fetch.rs` gets the data for `cmd.fetch`: only https, only the websites of the app, no keys, and it checks every redirect again.
+- `package/fetch.rs` gets the data for `cmd.fetch`: only https, only the websites of the app, no keys, and it checks every redirect again. When one leads elsewhere, it
+  doesn't go there and only says where that is.
 
 ## The computer around
 

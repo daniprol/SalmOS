@@ -20,8 +20,13 @@ pub fn abilities(may: &May) -> String {
     if !may.services.is_empty() {
         words.push(tr_with("use {services}", &[("services", &may.services.join(", "))]));
     }
-    if !may.sites.is_empty() {
-        words.push(tr_with("get data from {site}", &[("site", &may.sites.join(", "))]));
+    let sites: Vec<&str> =
+        may.sites.iter().map(|site| site.as_str()).filter(|it| *it != "*").collect();
+    if !sites.is_empty() {
+        words.push(tr_with("get data from {site}", &[("site", &sites.join(", "))]));
+    }
+    if may.takes_sites() {
+        words.push(tr("get data from websites that you add").into());
     }
     if words.is_empty() { tr("only show things").into() } else { words.join(", ") }
 }
@@ -105,11 +110,19 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
             add(icon, what, limit, &[capability]);
         }
     }
-    lines.extend(may.sites.iter().map(|site| Permission {
-        icon: IconName::Globe,
-        what: tr("Get data from a website").into(),
-        limit: format!("{}, {free}", tr_with("only from {site}", &[("site", &site)])),
-        words: May { sites: vec![site.clone()], ..May::default() }.words(),
+    lines.extend(may.sites.iter().map(|site| {
+        let one = May { sites: vec![site.clone()], ..May::default() };
+        let (what, limit) = match one.takes_sites() {
+            true => (
+                tr("Get data from websites that you add"),
+                tr("asks you about each new one").into(),
+            ),
+            false => {
+                let only = tr_with("only from {site}", &[("site", &site)]);
+                (tr("Get data from a website"), format!("{only}, {free}"))
+            }
+        };
+        Permission { icon: IconName::Globe, what: what.into(), limit, words: one.words() }
     }));
     lines.extend(may.services.iter().map(|tool| of_tool(tool, services)));
     if lines.is_empty() {

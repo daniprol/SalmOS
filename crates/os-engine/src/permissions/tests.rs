@@ -360,6 +360,20 @@ fn a_mode_gives_no_capability() {
 }
 
 #[test]
+fn a_new_website_asks_everybody_in_every_mode() {
+    let command = Command::Fetch { address: "https://a.example/".into() };
+    let limits = Limits { from_new_site: true, is_agreed: true, ..Limits::default() };
+    for actor in [Actor::Human, agent(), Actor::System, Actor::Remote("ana".into())] {
+        for mode in [Mode::Ask, Mode::Auto, Mode::Yolo] {
+            let attempt = Attempt { mode, limits, ..attempt(&actor, &command) };
+            assert_eq!(check(&attempt), Verdict::Ask, "{actor} {mode:?}");
+        }
+        let listed = Attempt { limits: Limits::default(), ..attempt(&actor, &command) };
+        assert!(matches!(check(&listed), Verdict::Deny(_)), "{actor}");
+    }
+}
+
+#[test]
 fn the_persons_own_hands_are_free() {
     let reach = Reach { is_private: true, is_hidden: true, ..Reach::default() };
     for command in [read(), write(), rename(), shell()] {

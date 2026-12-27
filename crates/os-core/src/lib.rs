@@ -105,7 +105,7 @@ pub use online::{
     Arrived, GitHubState, GitHubStep, Listing, MarketAction, Online, Outgoing, Search,
 };
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
-pub use page::{Browsed, Browser, Fetcher, Page, PageAction, PagePart};
+pub use page::{Browsed, Browser, Fetched, Fetcher, Page, PageAction, PagePart};
 pub use people::{AnswerRule, Card, Contact, PeerMessage, Person};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};

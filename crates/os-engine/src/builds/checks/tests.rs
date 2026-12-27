@@ -308,3 +308,24 @@ fn a_test_prepares_what_a_website_gives() {
     let report = checked(&small(head, &elsewhere, "test('x', function(app) app:send('load') end)"));
     assert!(report.problems.iter().any(|it| it.contains("only over https")), "{report:?}");
 }
+
+#[test]
+fn a_test_can_add_websites_that_move() {
+    let head = "capabilities = {}, sites = { '*' }";
+    let code = "function init() return { text = '' } end
+        function update(m, msg)
+          if msg.type == 'load' then return m, { cmd.fetch('https://old.example/') } end
+          if msg.moved then return m, { cmd.fetch(msg.moved) } end
+          m.text = msg.text or ''
+          return m
+        end
+        function view(m) return Window('Small', { Button('load', 'Load'), Text(m.text) }) end";
+    let test = "test('follows', function(app)
+          app:answer_moved('https://old.example/', 'https://new.example/')
+          app:answer_fetch('https://new.example/', 'news')
+          app:send('load')
+          assert(app:shows('news'))
+        end)";
+    let report = checked(&small(head, code, test));
+    assert_eq!((report.passed, report.problems), (1, Vec::new()));
+}

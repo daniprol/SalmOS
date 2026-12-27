@@ -15,6 +15,7 @@
 //! | `app:answer_shell(command, answer)` | What a command will print |
 //! | `app:answer_service(tool, answer)` | What a tool of an outside service will answer |
 //! | `app:answer_fetch(address, data)` | What a website will give: a table for JSON, or a text |
+//! | `app:answer_moved(address, new)` | That a website sends whoever asks to this address, on another one |
 //! | `app:answer_agent(text)` | What the agent will say to the next question |
 //!
 //! An error that the person would see makes the test fail, unless the test reads `app.error`.
@@ -164,6 +165,13 @@ impl UserData for Handle {
             has_room(&app, address.len() + data.to_string().len())
                 .map_err(|error| error_at_call(lua, error))?;
             app.fetch_answers.insert(address, json!({ name: data }));
+            Ok(())
+        });
+        methods.add_method("answer_moved", |lua, this, (address, moved): (String, String)| {
+            let mut app = this.app.borrow_mut();
+            has_room(&app, address.len() + moved.len())
+                .map_err(|error| error_at_call(lua, error))?;
+            app.fetch_answers.insert(address, json!({ "moved": moved }));
             Ok(())
         });
         methods.add_method("answer_service", |lua, this, (tool, answer): (String, LuaValue)| {

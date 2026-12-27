@@ -8,6 +8,8 @@ use crate::app::{App, Capability};
 
 const FOLDER: &str = "folder:";
 const SITE: &str = "site:";
+/// In the place of a website: those that the person adds.
+const ADDED: &str = "*";
 
 /// What an app may do. No code of the app and no patch can add to it.
 ///
@@ -21,7 +23,8 @@ pub struct May {
     pub services: Vec<String>,
     /// The only folders of the workspace that it can use. Without any, it is the whole workspace.
     pub folders: Vec<String>,
-    /// The websites that it can get data from, such as `api.weather.example`. Without any, it is none.
+    /// The websites that it can get data from, such as `api.weather.example`. Without any, it is none. A `*` is
+    /// no website and allows nothing. With it, the person can add websites, and each of them is here too.
     pub sites: Vec<String>,
 }
 
@@ -52,7 +55,18 @@ impl May {
             && are_folders_in
     }
 
-    /// What is in both of them.
+    /// Whether the person can add websites.
+    pub fn takes_sites(&self) -> bool {
+        self.sites.iter().any(|it| it == ADDED)
+    }
+
+    /// The websites that the person added to what the app asks for.
+    pub fn sites_beyond(&self, asks: &May) -> Vec<String> {
+        self.sites.iter().filter(|it| !asks.sites.contains(it)).cloned().collect()
+    }
+
+    /// What is in both of them. An app with a `*` has the websites of `most` too: they are there because the
+    /// person added them, or saw them before they got the app.
     pub fn limited_to(&self, most: &May) -> May {
         let both = |own: &[String], others: &[String]| -> Vec<String> {
             own.iter().filter(|it| others.contains(it)).cloned().collect()
@@ -70,12 +84,16 @@ impl May {
                 if inside.is_empty() { others.to_vec() } else { inside }
             }
         };
+        let mut sites = both(&self.sites, &most.sites);
+        if self.takes_sites() {
+            sites.extend(most.sites_beyond(self));
+        }
         let capabilities = self.capabilities.iter().copied();
         May {
             capabilities: capabilities.filter(|it| most.capabilities.contains(it)).collect(),
             services: both(&self.services, &most.services),
             folders,
-            sites: both(&self.sites, &most.sites),
+            sites,
         }
     }
 
@@ -122,7 +140,7 @@ impl May {
             self.folders.push(folder.into());
         } else if let Some(site) = word.strip_prefix(SITE) {
             let site = site.to_lowercase();
-            if !is_site(&site) {
+            if site != ADDED && !is_site(&site) {
                 return Err(format!(
                     "`{site}` is no website. Write only its name, such as `a.example`"
                 ));
@@ -139,7 +157,8 @@ impl May {
     }
 }
 
-/// Only a name, so that the person sees all of it: no path, no port, and no `*`.
+/// Only a name, so that the person sees all of it: no path, no port, and no
+/// part that stands for many names.
 fn is_site(name: &str) -> bool {
     let is_part = |part: &str| {
         !part.is_empty() && part.chars().all(|it| it.is_ascii_alphanumeric() || it == '-')
@@ -194,7 +213,7 @@ mod tests {
             "folder:C:",
             "site:",
             "site:a.b/c",
-            "site:*",
+            "site:*.example",
         ] {
             assert!(serde_json::from_value::<May>(json!([wrong])).is_err(), "{wrong}");
             assert!(May::from_words([wrong]).is_nothing(), "{wrong}");
@@ -207,6 +226,11 @@ mod tests {
             ("fs_read, shell, a.b", "fs_read, web, a.b, c.d", "fs_read, a.b"),
             ("site:a.example, site:b.example", "site:b.example", "site:b.example"),
             ("fs_read", "nothing", ""),
+            // What the person adds goes into the limit. What only the code names doesn't count.
+            ("site:*", "site:*, site:a.example", "site:*, site:a.example"),
+            ("site:*", "site:a.example", "site:a.example"),
+            ("site:*, site:b.example", "site:*", "site:*"),
+            ("site:b.example", "site:*", ""),
             // Without a folder it is all of them.
             ("folder:notes", "", "folder:notes"),
             ("", "folder:notes", "folder:notes"),

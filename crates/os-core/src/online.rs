@@ -63,8 +63,8 @@ pub struct Search {
     pub kind: Option<PackageKind>,
     /// The newest first, instead of what most people use.
     pub newest: bool,
-    /// Whoever asks can get an app from a folder or a version of a repository. SalmOS 0.4.0 can't, so it doesn't
-    /// say so, and the server leaves these apps out.
+    /// Whoever asks can get an app from a folder or a version of a repository, and knows the word `site:*`. SalmOS
+    /// 0.4.0 can't, so it doesn't say so, and the server leaves these apps out.
     pub folders: bool,
 }
 
