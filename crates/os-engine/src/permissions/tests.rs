@@ -26,6 +26,7 @@ fn attempt<'a>(actor: &'a Actor, command: &'a Command) -> Attempt<'a> {
         has_foreign: false,
         is_for_person: *actor == Actor::Human,
         reach: Reach::default(),
+        stays_on_copy: false,
         access: Access::default(),
     }
 }
@@ -572,4 +573,37 @@ fn icons_and_copied_files_belong_to_the_person() {
         assert!(!may_send(&actor, "os.copy_files"), "{actor:?}");
     }
     assert!(may_send(&Actor::Human, "os.copy_files"));
+}
+
+#[test]
+fn on_a_copy_only_private_files_ask() {
+    let salmos = agent();
+    let write = Command::WriteFile { path: "a.txt".into(), content: String::new() };
+    let delete = Command::DeletePath { path: "a.txt".into() };
+    for command in [&write, &delete] {
+        let it = Attempt { overwrites: true, has_foreign: true, ..attempt(&salmos, command) };
+        assert_eq!(check(&it), Verdict::Ask);
+        let on_copy = Attempt { stays_on_copy: true, ..it };
+        assert_eq!(check(&on_copy), Verdict::Allow);
+        let reach = Reach { is_private: true, ..Reach::default() };
+        assert_eq!(check(&Attempt { reach, ..on_copy }), Verdict::Ask);
+        assert!(matches!(check(&Attempt { capabilities: &[], ..on_copy }), Verdict::Deny(_)));
+    }
+}
+
+#[test]
+fn only_the_person_decides_about_a_copy() {
+    let keep = Command::KeepBranch { branch: "copy-1".into(), leave: vec![], replace: vec![] };
+    assert_eq!(check(&attempt(&Actor::Human, &keep)), Verdict::Allow);
+    let patched = Attempt { code_was_patched: true, ..attempt(&Actor::Human, &keep) };
+    for it in [patched, attempt(&agent(), &keep), attempt(&Actor::System, &keep)] {
+        assert!(matches!(check(&it), Verdict::Deny(_)));
+    }
+    for msg_type in ["os.keep_branch", "os.discard_branch", "os.reopen_branch"] {
+        assert!(may_send(&Actor::Human, msg_type) && !may_send(&agent(), msg_type));
+        assert!(!may_send(&Actor::Remote("ana".into()), msg_type));
+        let send = send(None, msg_type);
+        let patched = Attempt { code_was_patched: true, ..attempt(&Actor::Human, &send) };
+        assert!(matches!(check(&patched), Verdict::Deny(_)), "{msg_type}");
+    }
 }

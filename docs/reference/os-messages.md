@@ -69,6 +69,17 @@ at this computer can send these, except for `os.build`. No code from an agent ca
 While you try an app, it can change only its practice files. It can't run commands, ask the agent, or control
 the desktop. A trial is not in the history, and it is over after a restart.
 
+## Work on a copy
+
+An agent can work on a copy of your files. Only the person at this computer can send these three. `branch` is the
+id of the copy.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.keep_branch` | `branch`, `leave?`, `replace?` | Puts what the agent changed into your files, as one step that Undo takes back. `leave` lists the paths of files and folders that stay as they are. A file that you changed too, since the copy was made, has to be in `leave` or in `replace` |
+| `os.discard_branch` | `branch` | Decides against it |
+| `os.reopen_branch` | `branch` | Brings back a copy that was discarded in the last seven days |
+
 ## History
 
 | Message | Fields | |
@@ -90,7 +101,7 @@ the desktop. A trial is not in the history, and it is over after a restart.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.ask` | `prompt`, `target?` | Asks the agent. `target` is the id of a widget. Neither an agent nor its code can send this |
+| `os.ask` | `prompt`, `target?`, `copies?` | Asks the agent. `target` is the id of a widget. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person at this computer can choose that. Neither an agent nor its code can send this |
 | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 | `os.mode` | `id`, `mode`, `understood?` | Sets the mode `ask`, `auto` or `yolo` of a conversation, or of the one run with this id. `yolo` needs `understood`, which says that the person read the warning. Only the person at this computer. See [Ask, Auto and YOLO](../agents/modes.md) |

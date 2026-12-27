@@ -80,19 +80,22 @@ impl Runtime {
     /// What the helpers said. `None` while one of them still works.
     pub(super) fn result_of_helpers(&self, ids: &[String]) -> Option<ToolResult> {
         let runs: Vec<Run> = ids.iter().filter_map(|id| self.harness.run(id)).cloned().collect();
-        if runs.iter().any(|run| run.outcome.is_open()) {
+        if runs.iter().any(|run| run.outcome.is_open() || self.is_being_compared(run)) {
             return None;
         }
-        Some(ToolResult::ok(runs.iter().map(report).collect::<Vec<Value>>()))
+        Some(ToolResult::ok(runs.iter().map(|run| self.report(run)).collect::<Vec<Value>>()))
     }
-}
 
-fn report(run: &Run) -> Value {
-    let mut report = json!({ "name": run.name, "reply": run.reply, "did": run.deeds() });
-    match &run.outcome {
-        Outcome::Failed(problem) => report["problem"] = json!(problem),
-        Outcome::Stopped => report["problem"] = json!("the person stopped this agent"),
-        _ => {}
+    fn report(&self, run: &Run) -> Value {
+        let mut report = json!({ "name": run.name, "reply": run.reply, "did": run.deeds() });
+        if let Some(brief) = self.brief_of(run) {
+            report["changed"] = json!(brief);
+        }
+        match &run.outcome {
+            Outcome::Failed(problem) => report["problem"] = json!(problem),
+            Outcome::Stopped => report["problem"] = json!("the person stopped this agent"),
+            _ => {}
+        }
+        report
     }
-    report
 }

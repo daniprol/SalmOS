@@ -4,7 +4,8 @@
 //! 1. An app can do only what its capabilities list.
 //! 2. `usual` decides who has to ask. That is all there is in the mode Ask.
 //! 3. Private files, hidden files and content from somebody else make more commands ask.
-//! 4. The modes Auto and YOLO let the agent do some of the rest without a question.
+//! 4. What an agent does on a copy of the files asks nothing. Only the person can keep it.
+//! 5. The modes Auto and YOLO let the agent do some of the rest without a question.
 //!
 //! The tools of outside services and the chat networks have their own rules, in
 //! `permissions/services.rs` and `permissions/chat.rs`.
@@ -49,6 +50,9 @@ pub struct Attempt<'a> {
     /// The person did it, or an original app goes on with what the person did.
     pub is_for_person: bool,
     pub reach: Reach,
+    /// The agent works on a copy, and this certainly changes nothing else. The person decides later what
+    /// they keep of it.
+    pub stays_on_copy: bool,
     /// Only for a tool of an outside service.
     pub access: Access,
 }
@@ -89,6 +93,7 @@ pub fn check(attempt: &Attempt) -> Verdict {
     match usual {
         Verdict::Deny(_) => usual,
         _ if attempt.is_for_person => usual,
+        _ if attempt.stays_on_copy && !attempt.reach.is_private => Verdict::Allow,
         _ if must_ask(attempt) => Verdict::Ask,
         Verdict::Ask if mode_allows(attempt) => Verdict::Allow,
         _ => usual,
@@ -236,6 +241,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 changes if changes_builds(changes) => Verdict::Deny(
                     "only the person decides about an app that is not installed".into(),
                 ),
+                copies if decides_about_copies(copies) => {
+                    Verdict::Deny("only the person can keep what is in a copy".into())
+                }
                 "os.close" if elsewhere => Verdict::Ask,
                 _ => Verdict::Allow,
             }
@@ -272,6 +280,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {
             *actor == Actor::Human
         }
+        _ if decides_about_copies(msg_type) => *actor == Actor::Human,
         // What the person pastes is what they copied, and nobody else says what that is.
         "os.copy_files" => *actor == Actor::Human,
         "os.open_path" => matches!(actor, Actor::Human | Actor::Remote(_)),
@@ -310,6 +319,11 @@ fn changes_icons(msg_type: &str) -> bool {
 fn switches_tools(payload: &Value) -> bool {
     let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
     key.is_some_and(|key| key.starts_with("tools"))
+}
+
+/// An agent changes a copy, but whether that gets into the person's files is up to them.
+fn decides_about_copies(msg_type: &str) -> bool {
+    matches!(msg_type, "os.keep_branch" | "os.discard_branch" | "os.reopen_branch")
 }
 
 /// An agent makes an app, but whether to try, change, install or remove it is up to the person.

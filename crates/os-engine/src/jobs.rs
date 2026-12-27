@@ -17,6 +17,7 @@ use os_core::language::{speak, spoken};
 use os_core::{BouncerDecision, OsError, ToolCall, Usage, tr, tr_with};
 use serde_json::Value;
 
+use crate::branches::{Compared, Made};
 use crate::builds::Report;
 use crate::effects::{Latest, Outcome, Request};
 use crate::harness::News;
@@ -43,6 +44,12 @@ pub enum JobResult {
     Costs { window_id: String, usage: Vec<Usage> },
     /// What the checks say about version `version` of a build.
     BuildChecked { build: String, version: u64, report: Report, ticket: Option<u64> },
+    /// The copy for a run is ready, or can't be made.
+    BranchMade { branch: String, ticket: u64, result: Result<Made, OsError> },
+    /// What the agents changed in a copy.
+    BranchCompared { branch: String, result: Result<Compared, OsError> },
+    /// Nobody needed it any more.
+    Deleted,
     /// Whether the agent of this number can be reached.
     Checked { agent: u64, result: Result<(), OsError> },
     /// A key was kept, or forgotten when `is_there` is false.

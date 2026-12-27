@@ -7,7 +7,7 @@
 
 mod chat;
 pub(crate) mod confine;
-mod copies;
+pub(crate) mod copies;
 pub(crate) mod files;
 #[cfg(test)]
 pub(crate) mod links;
@@ -31,6 +31,7 @@ mod workspace;
 use os_core::{Actor, Capability, Change, Command, OsError};
 use serde_json::json;
 
+use crate::branches::BRANCH_READ;
 use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
 use crate::history::revert::is_work_of;
@@ -57,15 +58,17 @@ use web::{LINK_READ, PAGE_LOADED, PAGE_PICTURE};
 pub use workspace::Workspace;
 pub(crate) use workspace::bin::{few_of, names_of};
 pub(crate) use workspace::making::next_name;
-pub(crate) use workspace::names::are_ordinary;
+pub(crate) use workspace::names::{are_ordinary, with_slashes};
+pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 12] = [
+pub(crate) const UNLOGGED: [&str; 13] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
     BUILD_READ,
+    BRANCH_READ,
     ANSWERED,
     LINK_READ,
     THEME_READ,
@@ -82,6 +85,11 @@ const CHANGES_READ: &str = "changes_read";
 /// How many files one search of an app can find.
 const MAX_FOUND_FILES: usize = 200;
 
+/// Whether it changes the person's files on a background thread. Undo waits for that.
+pub(crate) fn is_slow_change(command: &Command) -> bool {
+    matches!(command, Command::CopyPath { .. } | Command::KeepBranch { .. })
+}
+
 impl Runtime {
     /// The gate: runs the request, puts it before a person, or refuses it.
     pub(crate) fn submit(&mut self, mut request: Request, capabilities: &[Capability]) {
@@ -90,9 +98,13 @@ impl Runtime {
             return self.run_in_trial(request, capabilities);
         }
         chat::sign(&mut request);
+        let workspace = match self.workspace_of(&request) {
+            Ok(workspace) => workspace,
+            Err(error) => return self.finish(request, Err(error)),
+        };
         let overwrites = matches!(&request.command,
-            Command::WriteFile { path, .. } if self.workspace.exists(path));
-        let reach = self.workspace.reach(&request.command);
+            Command::WriteFile { path, .. } if workspace.exists(path));
+        let reach = workspace.reach(&request.command);
         let foreign = self.foreign_for_agent(&request);
         let attempt = Attempt {
             actor: &request.actor,
@@ -106,6 +118,7 @@ impl Runtime {
             has_foreign: !foreign.is_empty(),
             is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
             reach,
+            stays_on_copy: self.is_on_copy(&request) && self.stays_in_folder(&request.command),
             access: self.access(&request),
         };
         let verdict = check(&attempt);
@@ -131,8 +144,8 @@ impl Runtime {
                 self.report_failure(&request, &refusal());
             }
             Verdict::Ask => match self
-                .workspace
-                .check(&request.command)
+                .workspace_of(&request)
+                .and_then(|workspace| workspace.check(&request.command))
                 .and_then(|()| self.check_schedule(&request.command))
                 .and_then(|()| self.check_shortcuts(&request.command))
                 .and_then(|()| self.check_size_change(&request.command))
@@ -146,9 +159,21 @@ impl Runtime {
         }
     }
 
+    /// Whether a command certainly changes nothing but files in the folder where it runs.
+    fn stays_in_folder(&self, command: &Command) -> bool {
+        match command {
+            Command::RunShell { network, .. } => self.confines && !network,
+            _ => changes_file(command),
+        }
+    }
+
     /// Whether a file would change although no person did anything new, while they look at the
     /// past.
     fn would_end_future(&self, request: &Request) -> bool {
+        // A copy has no history.
+        if self.is_on_copy(request) {
+            return false;
+        }
         let changes_file = changes_file(&request.command);
         // An agent's command can change any file.
         let is_command = matches!(request.command, Command::RunShell { .. });
@@ -249,7 +274,10 @@ impl Runtime {
             | Command::MakeFolder { .. }
             | Command::ListBin
             | Command::RestorePath { .. }
-            | Command::EmptyBin { .. } => files::carry_out(&self.workspace, &request.command),
+            | Command::EmptyBin { .. } => {
+                let workspace = self.workspace_of(&request);
+                workspace.and_then(|workspace| files::carry_out(workspace, &request.command))
+            }
             Command::Chat { action } => {
                 let action = action.clone();
                 self.chat(&request, action)
@@ -259,8 +287,14 @@ impl Runtime {
                 Ok(Outcome::default())
             }
             Command::ReadBuild { build } => self.read_build(build),
-            Command::ReadBranch { branch } | Command::KeepBranch { branch, .. } => {
-                Err(OsError::Invalid(format!("there is no copy `{branch}`")))
+            Command::ReadBranch { .. } | Command::KeepBranch { .. } => {
+                match self.branch_work(&request.command) {
+                    Ok(work) => {
+                        self.copying += usize::from(is_slow_change(&request.command));
+                        return self.run_in_background(request, work);
+                    }
+                    Err(error) => Err(error),
+                }
             }
             Command::ReadTheme { source } => Ok(Outcome {
                 msg_type: THEME_READ,

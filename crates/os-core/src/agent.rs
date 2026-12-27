@@ -50,6 +50,9 @@ pub struct AgentRequest {
     /// What will wait for the person's yes.
     #[serde(default)]
     pub mode: Mode,
+    /// The agent works on a copy of the person's files. This is what it has to know about that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_copy: Option<String>,
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,

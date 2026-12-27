@@ -87,6 +87,10 @@ person, agent, remote viewer, timer
 - **No agent overwrites what it didn't see.** Nothing is locked. A run remembers the files and the code of
   windows as it saw them last. If somebody else changed one since, its write, delete or patch fails, and it
   looks again (`harness/seen.rs`). The data in a window doesn't count.
+- **Work on a copy never touches the real files.** An agent on a copy (`branches/`) reads and changes only the folder
+  of that copy, next to the workspace, so there it asks nothing. `Runtime::workspace_of` decides which files a request
+  means, and without the copy it is an error. Only `Actor::Human` can keep the changes, as one step in the history.
+  Windows and services have no copy, so the agent can't change them meanwhile.
 - **A paused agent starts nothing.** The check is at one place, in `harness/task.rs`, before the next
   model call or tool.
 - **A web page is data.** Chromium reads it on a background thread, and the Browser app gets it as an

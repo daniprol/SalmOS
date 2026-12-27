@@ -24,7 +24,7 @@
 //! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only [`Actor::Human`] |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
-//! | `os.ask` | `prompt` or `value`, `target?` | Asks the agent something about the window |
+//! | `os.ask` | `prompt` or `value`, `target?`, `copies?` | Asks the agent something about the window. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 //! | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
@@ -53,6 +53,8 @@
 //! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
 //! | `os.install_build` | `build`, `version` | Puts this version of a finished build in the drawer |
 //! | `os.remove_build` | `build` | Deletes a build. Undo doesn't bring it back |
+//! | `os.keep_branch` | `branch`, `leave?`, `replace?`: lists of paths | Puts what an agent did in a copy into the person's files, but for `leave`. Files that the person changed too have to be in one of the lists. The three messages about copies are only for [`Actor::Human`] |
+//! | `os.discard_branch`, `os.reopen_branch` | `branch` | Decides against a copy, or takes that back for some days |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.build`, `os.fix` and `os.cancel` are not for agents. The four
@@ -72,6 +74,7 @@ use os_core::{Actor, App, Message, OsError, to_translate, tr};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
+use crate::branches::MAX_ATTEMPTS;
 use crate::drawer::memory::recall;
 use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
@@ -231,6 +234,9 @@ impl Runtime {
             "os.try_build" => self.try_build(message)?,
             "os.install_build" => self.install_build(message)?,
             "os.remove_build" => self.remove_build(message)?,
+            "os.keep_branch" | "os.discard_branch" | "os.reopen_branch" => {
+                self.decide_about_branch(message)?;
+            }
             "os.setting" => self.change_setting(message)?,
             "os.scale" => self.step_scale(message)?,
             "os.undo" => self.undo()?,
@@ -269,10 +275,12 @@ impl Runtime {
                 }
                 let target = message.text("target").map(String::from);
                 let foreign = asked_by(&message.actor, &prompt);
+                let copies = message.index("copies").filter(|_| message.actor == Actor::Human);
                 let prompt = AgentPrompt {
                     window_id: id.clone(),
                     prompt,
                     target,
+                    copies: copies.map(|copies| copies.min(MAX_ATTEMPTS)),
                     with_copied: !is_guest,
                     by_person: message.actor == Actor::Human,
                     foreign,

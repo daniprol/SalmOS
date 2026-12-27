@@ -24,6 +24,8 @@ pub struct Branch {
     pub state: BranchState,
     /// What is different from the person's files, as it was when the agent ended.
     pub changed: BranchChanges,
+    /// How many of those files the person kept.
+    pub kept: Option<usize>,
     /// Files that were not copied, because they are private or very large.
     pub left_out: Vec<String>,
     /// What its agents read that is not from the person.
@@ -83,7 +85,7 @@ pub struct BranchFile {
     /// The path that it had before, when it only got another one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub was: Option<String>,
-    /// How many files it stands for. More than one for such a folder.
+    /// How many files it stands for: more than one for such a folder, and 0 for a folder without files.
     pub files: usize,
     /// The person changed it too, since the copy was made.
     #[serde(default)]

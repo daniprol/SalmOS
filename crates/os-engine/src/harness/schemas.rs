@@ -152,6 +152,14 @@ pub fn tool_schemas() -> Value {
             &["agents"],
         ),
         tool(
+            "work_on_copy",
+            "Makes a copy of the person's files, and from then on `fs_ops` and `run_command` work there \
+             without questions. At the end the person looks at the changes and keeps what they want. \
+             For a change of many files, or one that can go wrong. Not when you work on a copy already.",
+            json!({}),
+            &[],
+        ),
+        tool(
             "reply",
             "Says something to the person: the answer to a question, or in one sentence what you \
              changed. Put it last, because it ends the request.",
@@ -217,6 +225,7 @@ mod tests {
             json!({ "url": "a.example", "link": 12, "part": 2 }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
+            json!({}),
             json!({ "text": "Done." }),
             json!({ "name": "Trips", "goal": "Plan trips", "app": "trips", "samples": ["a.txt"] }),
             json!({}),

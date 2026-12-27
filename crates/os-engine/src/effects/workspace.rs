@@ -27,7 +27,7 @@ use super::{safe_write, text_file};
 use crate::lua::local_times;
 
 /// The name of the trash in paths, also in the history. The folder itself is somewhere else.
-pub(super) const TRASH: &str = ".trash";
+pub(crate) const TRASH: &str = ".trash";
 /// Why most things are in there: `.trash/deleted-1-plan.txt`.
 const DELETED: &str = "deleted";
 /// In bytes. There has to be room for more in a file name.
@@ -38,7 +38,7 @@ const MAX_FILE_BYTES: u64 = 1024 * 1024;
 const HINT: &str =
     to_translate("Write it from the workspace and with `/`, such as `notes/ideas.txt`");
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Workspace {
     root: PathBuf,
     trash: PathBuf,
@@ -268,7 +268,7 @@ impl Workspace {
     }
 
     /// Renames inside the workspace. Never replaces anything.
-    pub(super) fn move_to(&self, from: &str, to: &str) -> Result<(), OsError> {
+    pub(crate) fn move_to(&self, from: &str, to: &str) -> Result<(), OsError> {
         let (source, target) = (self.inside(from)?, self.inside(to)?);
         // A Mac says that `Plan.txt` is there when only `plan.txt` is. That is the file itself.
         let is_same = !source.is_symlink()
@@ -298,7 +298,7 @@ impl Workspace {
     }
 
     /// The same for a file that may be in the trash.
-    pub(super) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
+    pub(crate) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
         let full = self.inside(path)?;
         if !is_present(&full) {
             return Ok(None);
@@ -394,7 +394,7 @@ impl Workspace {
     }
 
     /// The full path of something in the workspace or the trash, which may not exist yet.
-    pub(super) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
+    pub(crate) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
         let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));
         if cfg!(windows) && !names::are_ordinary(path) {
             return Err(OsError::Denied(format!(
@@ -430,7 +430,7 @@ fn deepest_real_path(path: &Path) -> Option<PathBuf> {
 }
 
 /// Unlike `Path::exists`, this is also true for a link that points nowhere.
-pub(super) fn is_present(path: &Path) -> bool {
+pub(crate) fn is_present(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
 }
 

@@ -43,7 +43,14 @@ impl Runtime {
         }
         let paused = self.harness.paused.clone();
         let (connected, confined) = (self.has_agent(), self.confines);
-        AgentStatus { connected, confined, paused, conversations, runs, branches: Vec::new() }
+        AgentStatus {
+            connected,
+            confined,
+            paused,
+            conversations,
+            runs,
+            branches: self.branches.all(),
+        }
     }
 
     /// A conversation with everything that the person chose for it.
@@ -105,7 +112,7 @@ impl Runtime {
     }
 
     /// A run that nobody works on yet.
-    pub(super) fn new_run(&mut self, prompt: &AgentPrompt, by_app: bool) -> Run {
+    pub(crate) fn new_run(&mut self, prompt: &AgentPrompt, by_app: bool) -> Run {
         let id = format!("task-{}-{}", self.last_seq(), self.next_id());
         let window = self.windows.get(&prompt.window_id);
         let conversation = prompt.conversation.clone();
@@ -123,7 +130,7 @@ impl Runtime {
         }
     }
 
-    pub(super) fn add_run(&mut self, run: Run) {
+    pub(crate) fn add_run(&mut self, run: Run) {
         let id = run.id.clone();
         self.harness.runs.push_back(run);
         self.version += 1;
@@ -131,7 +138,7 @@ impl Runtime {
         self.store_run(&id);
     }
 
-    pub(super) fn change_run(&mut self, id: &str, change: impl FnOnce(&mut Run)) {
+    pub(crate) fn change_run(&mut self, id: &str, change: impl FnOnce(&mut Run)) {
         if let Some(run) = self.harness.runs.iter_mut().find(|run| run.id == id) {
             change(run);
             self.version += 1;
@@ -157,6 +164,7 @@ impl Runtime {
             let sources = self.harness.foreign_of(id);
             self.learn(&parent, sources);
         }
+        self.leave_branch(id);
         self.scheduled_task_ended(scheduled, outcome.clone(), answer);
         let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
         if let Some(build) = of_build.map(String::from) {
@@ -200,7 +208,7 @@ fn shorten(mut run: Run) -> Run {
 }
 
 /// The start of the first line.
-pub(super) fn cut_line(text: &str, max: usize) -> String {
+pub(crate) fn cut_line(text: &str, max: usize) -> String {
     let line = text.lines().next().unwrap_or_default();
     let short: String = line.chars().take(max).collect();
     if short.len() < text.len() { format!("{short}…") } else { short }
