@@ -4,7 +4,7 @@ use os_core::{Actor, Change, ChangeKind, Command, Message, OsError, SavedWindow,
 use serde_json::json;
 
 use super::{Author, file_label};
-use crate::effects::Request;
+use crate::effects::{Request, is_slow_change};
 use crate::permissions::is_from_person;
 use crate::runtime::{Origin, Runtime};
 
@@ -221,14 +221,17 @@ impl Runtime {
         kind: ChangeKind,
     ) -> Result<(), OsError> {
         let seq = request.step.as_ref().map_or(self.last_seq(), |step| step.seq);
-        let label = file_label(&kind);
+        let label = match (&request.command, &request.step) {
+            (Command::KeepBranch { .. }, Some(step)) => step.label.clone(),
+            _ => file_label(&kind),
+        };
         self.touch(&kind);
         // The person allowed it, but it is still the agent's work.
         let agent = request.step.as_ref().filter(|_| request.ticket.is_some());
         let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
         let run = request.run().or_else(|| self.history.run_of_latest(seq)).map(String::from);
         let by = Author { actor, run };
-        if matches!(request.command, Command::CopyPath { .. }) {
+        if is_slow_change(&request.command) {
             let change = self.change(seq, &by, &request.window_id, label, kind);
             return self.history.insert(self.store.as_mut(), change);
         }

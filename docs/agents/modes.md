@@ -21,6 +21,8 @@ scheduled task and no web page can. A new conversation begins with Ask.
 What a guest, an app or a [scheduled task](../get-started/apps.md#scheduled) asks the agent is always done in
 the mode Ask, also in a conversation that has another one.
 
+In every mode, the agent can also [work on a copy](copies.md) of your files, and you decide at the end what you keep.
+
 [Helpers](overview.md#helpers) that the agent starts have its mode. You can give each of them another one.
 
 ## What Auto does without asking

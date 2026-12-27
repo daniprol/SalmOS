@@ -8,6 +8,7 @@ mod builds;
 mod chat;
 mod chat_rules;
 mod connections_page;
+mod copies;
 mod display_page;
 mod drawer;
 mod everyday;

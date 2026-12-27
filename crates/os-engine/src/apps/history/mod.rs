@@ -18,7 +18,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-pub use self::moments::{Moment, current, moments};
+pub use self::moments::{Moment, ago, current, moments};
 use super::widgets::send;
 use super::{HISTORY_ID, patches_only};
 use crate::history::TOOK_BACK;

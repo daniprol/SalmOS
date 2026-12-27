@@ -58,7 +58,7 @@ impl Runtime {
     }
 
     /// Remembers how far a run is.
-    pub(super) fn store_run(&mut self, id: &str) {
+    pub(crate) fn store_run(&mut self, id: &str) {
         let Some(run) = self.harness.runs.iter().find(|run| run.id == id) else { return };
         if let Err(error) = self.store.put_run(run) {
             self.show_error("", error.to_string());
@@ -69,8 +69,10 @@ impl Runtime {
         self.store.set_value(CONVERSATIONS, &json!(self.harness.conversations))
     }
 
-    /// Forgets what the person chose for a conversation, such as its mode.
+    /// Forgets what the person chose for a conversation, such as its mode, and the copy that it works on.
     pub(super) fn forget_choices(&mut self, id: &str) {
+        let left = self.branches.leave_conversation(id);
+        self.show_problem(left);
         if self.harness.conversations.iter().any(|known| known.id == id) {
             self.harness.conversations.retain(|known| known.id != id);
             if let Err(error) = self.store_conversations() {

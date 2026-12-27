@@ -72,7 +72,12 @@ impl Runtime {
         else {
             return;
         };
-        let workspace = self.workspace.clone();
+        let workspace = match self.workspace_of(&request) {
+            Ok(workspace) => workspace.clone(),
+            Err(error) => return self.finish(request, Err(error)),
+        };
+        // Undo has nothing to do there.
+        let needs_copies = ask_first && !self.is_on_copy(&request);
         let shell = Shell::new();
         let (id, since_ms) = (self.next_id(), (self.clock)());
         self.programs.push(Program {
@@ -102,7 +107,7 @@ impl Runtime {
                     &[("error", &error)],
                 ))
             })?;
-            let copies = ask_first.then(|| Copies::new(&workspace));
+            let copies = needs_copies.then(|| Copies::new(&workspace));
             let done = match mode {
                 ShellMode::Quick | ShellMode::Piped => {
                     shell.run(&command, folder, limits.as_ref(), limit)
@@ -165,6 +170,7 @@ impl Runtime {
                 return false;
             };
             changed.is_some_and(|at| at + LATE >= it.began)
+                && !self.is_on_copy(&it.request)
                 && !it.touched.iter().any(|touched| touched == path)
         });
         programs.map(|program| &program.request)

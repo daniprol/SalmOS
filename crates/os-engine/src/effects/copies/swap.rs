@@ -10,7 +10,7 @@ use crate::effects::workspace::{Workspace, is_present};
 impl Workspace {
     /// Exchanges what a command left for what was there before, or the other way round. Does
     /// nothing at all when something else has changed one of the files since.
-    pub(in crate::effects) fn swap(&self, change: &ChangeKind, back: bool) -> Result<(), OsError> {
+    pub(crate) fn swap(&self, change: &ChangeKind, back: bool) -> Result<(), OsError> {
         let ChangeKind::FilesChanged { files, missed, made_folders, gone_folders } = change else {
             return Ok(());
         };

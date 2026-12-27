@@ -87,7 +87,7 @@ impl Runtime {
             apps: self.registry.infos(),
             saved_apps: self.saved_apps(),
             builds: self.shown_builds(),
-            branches: Vec::new(),
+            branches: self.branches.all(),
             windows: windows.collect(),
             invites: self.invites.clone(),
             events: self.events.iter().cloned().collect(),
@@ -167,6 +167,7 @@ pub(crate) fn check_view(
             has_foreign: false,
             is_for_person: false,
             reach: Reach::default(),
+            stays_on_copy: false,
             access: Access::default(),
         });
         match verdict {

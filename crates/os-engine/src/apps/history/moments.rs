@@ -62,7 +62,7 @@ impl Moment {
     }
 }
 
-fn ago(ms: u64) -> String {
+pub fn ago(ms: u64) -> String {
     let minutes = ms / 60_000;
     let (count, text) = match minutes {
         0 => return tr("just now").into(),

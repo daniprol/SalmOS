@@ -10,6 +10,7 @@ use os_core::{Outcome, Run};
 use super::at_work::{place_of, work_line, working};
 use super::card::{Card, covering, question, short};
 use super::mode::{mode, mode_button, mode_rows, warning};
+use super::on_copy::{self, DROP_COPY};
 use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, ViewState};
 
@@ -167,6 +168,9 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         },
         ..BoxContent::default()
     };
+    if is_grown && let Some(run) = conversation(desktop, view).next_back() {
+        content.talk.extend(on_copy::line(run, desktop).map(Said::Did));
+    }
     if covering(desktop).is_some() {
         content.notice = Some((tr("Waiting for your answer").into(), None));
         return content;
@@ -224,6 +228,9 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     if let Some(widget) = pointed {
         content.chips.push(chip(WIDGET, &name_of(widget), None));
     }
+    if let Some((label, icon)) = on_copy::chip_label(desktop, view, about) {
+        content.chips.push(chip(DROP_COPY, label, Some(icon)));
+    }
     let choosing = view.agent_box.choosing.as_ref();
     if let Some(now) = mode(desktop, view) {
         content.mode = Some(mode_button(now, choosing.is_some()));
@@ -232,11 +239,12 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
                 content.answer = None;
                 content.card = Some(warning(now, desktop, about));
             }
-            Some(it) => content.rows = mode_rows(now, desktop, it),
+            Some(it) => content.rows = mode_rows(now, desktop, view, it),
             None => {}
         }
     }
     content.hint = match title {
+        _ if on_copy::goes_on(desktop, view, about) => tr("Ask for a change on the copy").into(),
         Some(title) => tr_with("Ask about {title}, or change it", &[("title", &title)]),
         None => tr("Ask anything, or say what to make").into(),
     };
@@ -337,20 +345,27 @@ fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Option
     if run.can_undo {
         buttons.push(UiNode::button(UNDO, tr("Undo"), ButtonKind::Normal));
     }
+    let on_copy = on_copy::line(run, desktop);
+    // Only the person at this computer decides about a copy.
+    if view.agent_box.can_search {
+        buttons.extend(on_copy::buttons(run, desktop));
+    }
     let has_helpers = desktop.agent.runs.iter().any(|it| it.parent.as_ref() == Some(&run.id));
-    if has_helpers || run.steps.len() > MANY_STEPS {
+    // The page with the copy has a button for them.
+    if on_copy.is_none() && (has_helpers || run.steps.len() > MANY_STEPS) {
         buttons.push(UiNode::button(STEPS, tr("Steps"), ButtonKind::Normal));
     }
     if run.build.is_some() {
         buttons.push(UiNode::button(SEE_BUILD, tr("See the app"), ButtonKind::Normal));
-    } else if run.can_be_app() && view.agent_box.can_search {
+    } else if run.can_be_app() && view.agent_box.can_search && on_copy.is_none() {
         // Not on a guest's screen: the app gets copies of the person's files.
         buttons.push(UiNode::button(MAKE_APP, tr("Make an app"), ButtonKind::Normal));
     }
     let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
     let about = (run.conversation != about)
         .then(|| format!("{}: “{}”", place_of(run, desktop), short(&run.request)));
-    let text = text.trim_end().into();
+    let text = [Some(text.trim_end().to_string()), on_copy];
+    let text = text.into_iter().flatten().collect::<Vec<_>>().join("\n\n");
     Some(Answer { about, text, is_growing: false, failed, buttons, save })
 }
 

@@ -31,7 +31,11 @@ impl Runtime {
             return self.end_task(id, Some(error.to_string()));
         }
         self.show_call(id, &kept);
-        let is_current = self.check_seen(id, &step.call);
+        // Nobody else changes the files of a copy.
+        let is_current = match self.edits_in_copy(id, &step.call) {
+            true => Ok(()),
+            false => self.check_seen(id, &step.call),
+        };
         match is_current.and_then(|()| self.run_tool(id, &window_id, &step.call)) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
             Err(problem) => self.finish_step(step, ToolResult::error(problem)),
@@ -67,13 +71,15 @@ impl Runtime {
         let run = self.harness.run(&id);
         // Its files are not the person's, whatever their names are.
         let is_of_build = run.is_some_and(|run| build_of(&run.window_id).is_some());
-        if !is_of_build {
+        if !is_of_build && !self.edits_in_copy(&id, &call) {
             self.note_seen(&step, &result);
         }
         let read = match call {
             _ if is_of_build => Vec::new(),
             // By now it has everything that its helpers have read.
-            ToolCall::StartAgents { .. } => self.harness.foreign_of(&id),
+            ToolCall::StartAgents { .. } | ToolCall::WorkOnCopy { .. } => {
+                self.harness.foreign_of(&id)
+            }
             _ => self.foreign_from(&call, &mut result),
         };
         if read.iter().any(|source| !self.harness.trusts(Some(&id), source)) {
