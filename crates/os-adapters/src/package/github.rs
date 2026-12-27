@@ -5,7 +5,7 @@
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use os_core::package::{CHANGES, MANIFEST};
+use os_core::package::{CHANGES, MANIFEST, newest};
 use os_core::{OsError, Package, PackageSource, PackedFile, tr_with};
 
 use super::{MAX_BYTES, ask, beginning, content};
@@ -92,20 +92,6 @@ fn packed(bytes: Vec<u8>) -> PackedFile {
         Ok(text) => PackedFile::Text(text),
         Err(error) => PackedFile::Bytes { base64: BASE64_STANDARD.encode(error.as_bytes()) },
     }
-}
-
-/// The part about the newest version, which is below the first `## `. Without such titles, it is all of it.
-fn newest(changes: &str) -> String {
-    let lines: Vec<&str> = changes.lines().collect();
-    let is_title = |line: &&str| line.starts_with("## ");
-    let news = match lines.iter().position(is_title) {
-        Some(title) => {
-            let rest = &lines[title + 1..];
-            &rest[..rest.iter().position(is_title).unwrap_or(rest.len())]
-        }
-        None => &lines[..],
-    };
-    news.join("\n").trim().into()
 }
 
 #[cfg(test)]

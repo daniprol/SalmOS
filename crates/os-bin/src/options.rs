@@ -16,6 +16,7 @@ Examples:
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
   salmos --headless --run 'open notes' --run tree
+  salmos app new coffee-list                Start an app that you can share
   salmos update                             Look for a new version, and install it after a yes
   salmos uninstall                          Remove SalmOS. It asks if your files should stay
 
@@ -171,9 +172,36 @@ pub enum Job {
         delete_files: bool,
     },
 
+    /// Make an app for others: start a package, check it, and put it in one file
+    #[command(subcommand)]
+    App(AppJob),
+
     /// For the install script: removes the keys from the keyring
     #[command(hide = true)]
     ForgetKeys,
+}
+
+#[derive(Debug, Clone, PartialEq, Subcommand)]
+pub enum AppJob {
+    /// Make a folder with a small app, its tests and its salmos.json
+    New {
+        /// Its last part becomes the id of the package, such as coffee-list
+        folder: PathBuf,
+    },
+
+    /// Run the app and its tests, and compare what it may do with salmos.json
+    Check {
+        /// The folder with salmos.json
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+    },
+
+    /// Write the package to one file here, such as coffee-list.salmos
+    Pack {
+        /// The folder with salmos.json
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+    },
 }
 
 /// `1.5` is 150 percent.

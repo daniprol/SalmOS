@@ -44,7 +44,7 @@ impl Updates {
 
 /// What the author changed about what the app may do, on top of what the person decided.
 pub(crate) fn allowed_after(new: &May, old: &May, asked: &May) -> May {
-    let taken: Vec<String> = asked.words().into_iter().filter(|it| !old.is_word(it)).collect();
+    let taken: Vec<String> = asked.words().into_iter().filter(|it| !old.has(it)).collect();
     let words = new.words();
     May::from_words(words.iter().filter(|it| !taken.contains(it)).map(String::as_str))
 }

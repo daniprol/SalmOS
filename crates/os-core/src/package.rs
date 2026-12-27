@@ -271,6 +271,20 @@ impl Package {
     }
 }
 
+/// The part of [`CHANGES`] about the newest version, which is below the first `## `. Without such titles, it is all of it.
+pub fn newest(changes: &str) -> String {
+    let lines: Vec<&str> = changes.lines().collect();
+    let is_title = |line: &&str| line.starts_with("## ");
+    let news = match lines.iter().position(is_title) {
+        Some(title) => {
+            let rest = &lines[title + 1..];
+            &rest[..rest.iter().position(is_title).unwrap_or(rest.len())]
+        }
+        None => &lines[..],
+    };
+    news.join("\n").trim().into()
+}
+
 /// Whether a path stays in its folder, on every system.
 fn is_inside(path: &str) -> bool {
     let is_name = |part: &str| !part.is_empty() && part != "." && part != "..";

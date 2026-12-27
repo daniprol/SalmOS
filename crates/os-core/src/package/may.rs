@@ -87,7 +87,7 @@ impl May {
     }
 
     /// Whether it has this word.
-    pub fn is_word(&self, word: &str) -> bool {
+    pub fn has(&self, word: &str) -> bool {
         self.words().iter().any(|it| it == word)
     }
 

@@ -10,6 +10,7 @@
 //! - `viewer`: somebody else's desktop in a window, `--connect`.
 //! - `people`: who else is here, in the taskbar of both.
 //! - [`headless`]: the desktop as text, driven by commands.
+//! - [`packages`]: `salmos app`, for people who write apps.
 //! - [`installer`]: `salmos update` and `salmos uninstall`.
 
 mod brains;
@@ -21,6 +22,7 @@ mod language_tests;
 #[cfg(feature = "gui")]
 mod local;
 mod options;
+mod packages;
 #[cfg(feature = "gui")]
 mod people;
 mod sharing;
@@ -54,6 +56,7 @@ fn main() -> ExitCode {
     let options = Options::from_command_line();
     let result = match &options.job {
         Some(Job::ForgetKeys) => installer::forget_keys(&options),
+        Some(Job::App(job)) => packages::run(job),
         Some(job) => installer::run(job),
         None if options.headless => headless::run(&options),
         None => open_window(&options),
