@@ -107,7 +107,7 @@ impl App for Agents {
         }
         if let Some(page) = opened_page(&msg) {
             // Only the person turns the page, because a click of theirs may already be on its way.
-            if msg.actor == Actor::Human {
+            if msg.actor.is_owner() {
                 match (msg.msg_type.as_str(), self.page) {
                     (builds::ALL_STEPS, Page::Copies) => {
                         (self.picked, self.step) = (self.copies.run(), None);
@@ -179,9 +179,7 @@ impl Agents {
                 self.step = step.filter(|_| step != self.step);
                 None
             }
-            "make" | "make_app" | "see_app" | "wish" if msg.actor == Actor::Human => {
-                self.make_app(msg)
-            }
+            "make" | "make_app" | "see_app" | "wish" if msg.actor.is_owner() => self.make_app(msg),
             "stop" => to_run("os.cancel"),
             "undo" => to_run("os.undo_run"),
             "pause" if self.is_paused() => to_run("os.resume_agent"),

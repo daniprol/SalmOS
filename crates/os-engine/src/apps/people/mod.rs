@@ -13,6 +13,7 @@
 //! `talks` shows what went between people, and `folders` is where the person chooses what their agent may read
 //! for others. What people say to each other is private, so agents see only who is there.
 
+mod adding;
 mod devices;
 mod folders;
 mod group;

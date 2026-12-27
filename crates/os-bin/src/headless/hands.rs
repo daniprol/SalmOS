@@ -42,7 +42,7 @@ impl Headless {
 
     pub(super) fn mouse_double_click(&mut self, place: &str) -> Answer {
         let (x, y) = self.find_place(place)?;
-        let known = news(&self.runtime.desktop());
+        let known = news(&self.desktop());
         self.use_hands([Input::MouseMove { x, y }])?;
         for input in [
             Input::MouseDown { x, y, mods: Mods::default() },
@@ -79,7 +79,7 @@ impl Headless {
                     continue;
                 }
             };
-            let known = news(&self.runtime.desktop());
+            let known = news(&self.desktop());
             let mods = Mods::default();
             self.use_hands([Input::MouseMove { x, y }, Input::MouseDown { x, y, mods }])?;
             // A long list may have to scroll now, as with the wheel during a drag.
@@ -92,7 +92,7 @@ impl Headless {
 
     /// Each input sees what the ones before it did.
     fn use_hands(&mut self, inputs: impl IntoIterator<Item = Input>) -> Answer {
-        let known = news(&self.runtime.desktop());
+        let known = news(&self.desktop());
         for input in inputs {
             let messages = self.look()?.input(input);
             self.dispatch_all(messages)?;
@@ -107,7 +107,7 @@ impl Headless {
     fn dispatch_all(&mut self, messages: Vec<Message>) -> Result<(), String> {
         for mut message in messages {
             message.actor = self.actor.clone();
-            match self.runtime.dispatch(message) {
+            match self.dispatch(message) {
                 // As in the window: an undo with an empty history does nothing.
                 Ok(()) | Err(OsError::Invalid(_) | OsError::UnknownWindow(_)) => {}
                 Err(error) => return Err(text(error)),
@@ -127,7 +127,7 @@ impl Headless {
         }
         // On the screen the taskbar and the icons have no window.
         let is_icon = |icon: &UiNode| icon.id() == Some(second);
-        let desktop = self.runtime.desktop();
+        let desktop = self.desktop();
         let window = if first == BAR_ID || desktop.icons.iter().any(is_icon) { "" } else { first };
         let screen = self.look()?;
         let mut place = screen.place_of(window, second);

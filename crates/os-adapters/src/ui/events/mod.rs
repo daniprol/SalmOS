@@ -154,6 +154,8 @@ impl Input {
 #[derive(Default)]
 pub struct Controller {
     pub view: ViewState,
+    /// Whose desktop we looked at last, see [`Desktop::device`].
+    device: String,
     mouse: (i32, i32),
     /// Set while the mouse button is down.
     press: Option<Press>,

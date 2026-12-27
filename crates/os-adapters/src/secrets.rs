@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
@@ -133,25 +133,28 @@ impl Keys {
         }
     }
 
-    /// Writes a new file and then puts it in the place of the old one, so that a crash loses no key.
     fn save(&self, contents: &Contents) -> Result<(), OsError> {
-        let new = self.path.with_extension("new");
-        let write = || {
-            if let Some(folder) = self.path.parent() {
-                fs::create_dir_all(folder)?;
-            }
-            // An older file could have other permissions, and would keep them.
-            fs::remove_file(&new).or_else(|error| match error.kind() {
-                ErrorKind::NotFound => Ok(()),
-                _ => Err(error),
-            })?;
-            let mut file = only_for_owner().write(true).create_new(true).open(&new)?;
-            file.write_all(&serde_json::to_vec_pretty(contents)?)?;
-            file.sync_all()?;
-            fs::rename(&new, &self.path)
-        };
+        let write = || write_private(&self.path, &serde_json::to_vec_pretty(contents)?);
         write().map_err(|error| file_error(&self.path, error))
     }
+}
+
+/// Writes a new file that only the person's account can read, and then puts it in the place of the old one, so
+/// that a crash loses nothing.
+pub(crate) fn write_private(path: &Path, content: &[u8]) -> io::Result<()> {
+    let new = path.with_extension("new");
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    // An older file could have other permissions, and would keep them.
+    fs::remove_file(&new).or_else(|error| match error.kind() {
+        ErrorKind::NotFound => Ok(()),
+        _ => Err(error),
+    })?;
+    let mut file = only_for_owner().write(true).create_new(true).open(&new)?;
+    file.write_all(content)?;
+    file.sync_all()?;
+    fs::rename(&new, path)
 }
 
 /// On Windows, the folder for the settings of a person belongs to that person already.
