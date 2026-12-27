@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use os_core::{AppInfo, IconName, Installed, May, OsError, SavedApp};
+use os_core::{AppInfo, IconName, Installed, May, OsError, PackageSource, SavedApp};
 
 use crate::lua::pin::{is_pinned, pin, unpin};
 use crate::runtime::AppFromSource;
@@ -97,6 +97,12 @@ impl Shelf {
         let mut apps = self.apps.iter();
         apps.find(|(_, text)| unpin(read(text).1) == unpin(code))
             .map(|(app, _)| app.info.id.as_str())
+    }
+
+    /// Where an app is from. `None` for the person's own.
+    pub fn source(&self, id: &str) -> Option<&PackageSource> {
+        let app = self.apps().find(|app| app.info.id == id)?;
+        app.installed.as_ref().map(|installed| &installed.source)
     }
 
     /// Writes the file of an app, or removes it without a `text`.

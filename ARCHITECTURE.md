@@ -56,17 +56,17 @@ person, agent, remote viewer, timer
   a timer or a result, its commands come from `agent:<window>`.
 - **A build never installs itself.** The agent of a build works on files in a folder of its own, and has no tool
   that reaches the desktop (`builds/agent.rs`). A trial runs in a room without the person's files
-  (`builds/room.rs`). Only `Actor::Human` can install, and only the version that they saw.
+  (`builds/room.rs`). Only the person can install, and only the version that they saw.
 - **A saved app stays an agent's code.** What the person keeps in the app drawer, or imports from
   somebody else, opens with the same sandbox and the same questions (`drawer/mod.rs`). Only
-  `Actor::Human` can change what is in the drawer, and its files are outside of the workspace.
+  the person can change what is in the drawer, and its files are outside of the workspace.
 - **A shared app never gets more than the person saw.** The line `-- may:` at the top of its file is a limit, which
   `lua/pin.rs` keeps on every start. The drawer writes it before the person sees the app. It comes from
   a repository or the address of a file (`os-adapters/src/package/`), and has the mark of where it is from for ever.
 - **An app stays in the folders and websites that it names.** `effects/limits.rs` compares each command with them, after
   following links, and `permissions.rs` refuses the rest. `cmd.fetch` is the only network of an app without `shell`. It only
   reads, over https, and `os-adapters/src/package/fetch.rs` checks every redirect again.
-- **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only `Actor::Human` takes one: the
+- **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only the person takes one: the
   version that they saw, from the place that the app came from. What they took away from the app stays away.
 - **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.
 - **A compiled app is a program without a world.** It has the target WASI, but SalmOS gives it only an input, an output
@@ -80,7 +80,7 @@ person, agent, remote viewer, timer
 - **Agents ask first.** Deleting files and shell commands ask, unless a person did it in an app whose
   code was not patched. What a person deletes goes to the bin, and only emptying that asks them too.
   All that sends something to a website asks in the same way: an address, a form, a function of the site.
-  Only `Actor::Human` can answer. After a no, the window can't ask again until the person uses it.
+  Only the person can answer. After a no, the window can't ask again until the person uses it.
   Guests see the question without its id and buttons.
 - **Only the person's own commands are free.** Every other shell command, also after a yes, runs in
   `effects/confine`: Linux keeps it in the workspace, and without the network unless the command asked for it. What
@@ -100,7 +100,7 @@ person, agent, remote viewer, timer
   looks again (`harness/seen.rs`). The data in a window doesn't count.
 - **Work on a copy never touches the real files.** An agent on a copy (`branches/`) reads and changes only the folder
   of that copy, next to the workspace, so there it asks nothing. `Runtime::workspace_of` decides which files a request
-  means, and without the copy it is an error. Only `Actor::Human` can keep the changes, as one step in the history.
+  means, and without the copy it is an error. Only the person can keep the changes, as one step in the history.
   Windows and services have no copy, so the agent can't change them meanwhile.
 - **A paused agent starts nothing.** The check is at one place, in `harness/task.rs`, before the next
   model call or tool.
@@ -131,7 +131,7 @@ person, agent, remote viewer, timer
 - **A card is a view of an ordinary window.** `desktop/cards.rs` draws the view `Card` of an app, and `apps/talk.rs` sends
   what people do in it to the window. So undo, permissions and the agent know nothing about cards.
 - **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only
-  `Actor::Human`, who sits here, changes settings, modes and keys, and shares. `Actor::is_owner` is both.
+  `Actor::Human`, who sits here, changes settings, modes and keys, and shares. `Actor::is_owner` is both, and "the person" in these rules.
 - **The engine doesn't know the network of the devices.** It keeps their names and says what the person wants
   (`DeviceWish` in `runtime/devices.rs`). `os-bin/src/devices` does it with `net/pairing.rs` and `net/stay.rs`, and is the
   only one that sees the desktop of another computer: it shows it in place of the own one, or adds its questions to it. A
@@ -160,7 +160,7 @@ person, agent, remote viewer, timer
   the history gets new changes of the kind `Reverted`, which the person can undo like any other.
   `history/revert.rs` decides what is in the way, and `harness/undo.rs` names it for the person.
 - **A program gets the keys and nobody else.** Each command in the terminal has a PTY of its own
-  (`effects/shell`). `os.type` goes from the keyboard to the program, only for `Actor::Human`, and
+  (`effects/shell`). `os.type` goes from the keyboard to the program, only for the person, and
   never on the event bus. The live output is not stored either, only what `shell_done` has.
 - **Piped output is data.** `| ?` gives it to the agent in `AgentRequest.input`, apart from the request.
 - **A key is never written down.** It goes from an input with stars to the function in `Secrets`
@@ -182,7 +182,7 @@ person, agent, remote viewer, timer
 - **A selection belongs to the app, an open menu to the renderer.** `List` and `Table` have `selected` and `drops`, and
   `Window.menus` has what a right click offers (`os-core/src/ui/menu.rs`). An item sends its id like a button.
 - **The bin is what Undo keeps.** A deleted file moves to the trash next to the workspace, and the app Bin shows
-  that folder (`effects/workspace/bin.rs`). What undo keeps there for itself is not shown. Only `Actor::Human` can empty it.
+  that folder (`effects/workspace/bin.rs`). What undo keeps there for itself is not shown. Only the person can empty it.
 - **Files that belong together are one command each and one step in the history.** Their deletions are one question
   (`question.rs`). What a person copied is in `Runtime.copied_files`, only in memory.
 - **Icons are settings.** `desktop/icons.rs` keeps their order in `Settings.icons`, by the id of the message that a click

@@ -103,7 +103,7 @@ pub use people::{AnswerRule, Card, Contact, PeerMessage};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use program::{Around, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};
-pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome};
+pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome, clean_name};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};

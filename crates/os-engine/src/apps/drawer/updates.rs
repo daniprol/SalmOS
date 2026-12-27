@@ -118,7 +118,7 @@ impl Drawer {
                 }
             }
         }
-        scroll("update", parts)
+        scroll("new_version", parts)
     }
 }
 

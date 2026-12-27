@@ -23,7 +23,7 @@ A message about one window goes to that window. For the others, use `desktop` as
 
 ## Icons and copied files
 
-Only the person at this computer can change the icons. In a window whose code an agent changed, SalmOS asks.
+Only the person, here or at [another computer of theirs](../devices.md), can change the icons. In a window whose code an agent changed, SalmOS asks.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
@@ -35,7 +35,7 @@ Only the person at this computer can change the icons. In a window whose code an
 
 ## The app drawer
 
-Only the person at this computer can send these. In a window whose code an agent changed, SalmOS asks.
+Only the person, here or at [another computer of theirs](../devices.md), can send these. In a window whose code an agent changed, SalmOS asks.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
@@ -77,7 +77,7 @@ the desktop. A trial is not in the history, and it is over after a restart.
 
 ## Work on a copy
 
-An agent can work on a copy of your files. Only the person at this computer can send these three. `branch` is the
+An agent can work on a copy of your files. Only the person, here or at [another computer of theirs](../devices.md), can send these three. `branch` is the
 id of the copy.
 
 | Message | Fields | |
@@ -100,14 +100,14 @@ id of the copy.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.stop` | `id?` | Ends the shell commands that the window runs, or the one with this id. Agents can't send it |
-| `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window. A key is a name such as `enter`, `up` or `ctrl+c`. `cols` and `rows` are the size of the terminal. Only the person at this computer. It is never stored, because it can be a password |
-| `os.touch` | `touch` | A click, a turn of the wheel or a key on the picture of a web page. Only the person at this computer. It is never stored either |
+| `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window. A key is a name such as `enter`, `up` or `ctrl+c`. `cols` and `rows` are the size of the terminal. Only the person, here or at another computer of theirs. It is never stored, because it can be a password |
+| `os.touch` | `touch` | A click, a turn of the wheel or a key on the picture of a web page. Only the person, here or at another computer of theirs. It is never stored either |
 
 ## The agent
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.ask` | `prompt`, `target?`, `copies?` | Asks the agent. `target` is the id of a widget. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person at this computer can choose that. Neither an agent nor its code can send this |
+| `os.ask` | `prompt`, `target?`, `copies?` | Asks the agent. `target` is the id of a widget. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person, here or at [another computer of theirs](../devices.md), can choose that. Neither an agent nor its code can send this |
 | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 | `os.mode` | `id`, `mode`, `understood?` | Sets the mode `ask`, `auto` or `yolo` of a conversation, or of the one run with this id. `yolo` needs `understood`, which says that the person read the warning. Only the person at this computer. See [Ask, Auto and YOLO](../agents/modes.md) |
@@ -184,9 +184,9 @@ The person can also send these from another device:
 | `os.copy_link` | `role?` | Copies the link of an invitation to this window. Only the person at this computer |
 | `os.send_link` | `person`, `role?` | Sends the link of an invitation to this window to a contact. Only the person at this computer |
 | `os.join` | `link`, `title?` | Opens a window or a workspace that somebody else shares. Sent without a link to such a window, it connects again. Only the person at this computer |
-| `os.new_space` | `name` | Makes [a workspace](../sharing.md#share-a-workspace) with a folder, and goes there. Only the person at this computer |
-| `os.go_space` | `id?` | Shows a workspace, or the person's own desktop. Only the person at this computer |
-| `os.remove_space` | `id` | Closes the windows of a workspace and ends its links, or leaves one on another computer. Only the person at this computer |
+| `os.new_space` | `name` | Makes [a workspace](../sharing.md#share-a-workspace) with a folder, and goes there. Only the person, here or at another computer of theirs |
+| `os.go_space` | `id?` | Shows a workspace, or the person's own desktop. Only the person, here or at another computer of theirs |
+| `os.remove_space` | `id` | Closes the windows of a workspace and ends its links, or leaves one on another computer. Only the person, here or at another computer of theirs |
 | `os.save_space` | `id`, `files?`, `talk?` | Writes [a workspace into one file](../sharing.md#a-workspace-as-one-file). `files` and `talk` say what goes along. Only the person |
 | `os.open_space` | `package`, `source` | Makes a workspace out of such a file. Only the App drawer sends it |
 | `os.put_card` | `app` | To the window Talk of a workspace: opens an app that has [a card](../apps/rules.md#a-card-in-a-talk), and shows the card between the messages |

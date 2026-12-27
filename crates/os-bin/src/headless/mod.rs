@@ -237,8 +237,7 @@ impl Headless {
         let messages = self.sharing.received();
         let got_messages = !messages.is_empty();
         for message in messages {
-            // It is about what a remote person did, so it doesn't matter to our commands.
-            let _ = self.runtime.dispatch(message);
+            self.runtime.act(message);
         }
         let has_news = self.devices.step(&mut self.runtime, &mut self.sharing)?;
         news.extend(self.sharing.follow(&mut self.runtime, &self.devices));

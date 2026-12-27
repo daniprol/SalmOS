@@ -7,7 +7,7 @@ use std::sync::mpsc::Receiver;
 use os_adapters::net::People;
 use os_adapters::ui::Themes;
 use os_adapters::window::{Clipboard, DesktopWindow, News, UiEvent, WindowOptions};
-use os_core::{Display, Message, OsError};
+use os_core::{Display, OsError};
 use os_engine::lua::wall_clock;
 use os_engine::runtime::{Runtime, now_ms};
 
@@ -85,7 +85,7 @@ impl Computer {
             UiEvent::Resized(display) => self.display = display,
             UiEvent::Message(message) => {
                 if let Some(message) = self.devices.send(message) {
-                    self.dispatch(message);
+                    self.runtime.act(message);
                 }
             }
             // Nobody finds files on another computer from here.
@@ -101,7 +101,7 @@ impl Computer {
         start::fit_to_screen(&mut self.runtime, &self.themes, self.display);
         self.sharing.news().iter().for_each(|line| println!("{line}"));
         let messages = self.sharing.received();
-        messages.into_iter().for_each(|message| self.dispatch(message));
+        messages.into_iter().for_each(|message| self.runtime.act(message));
         self.devices.step(&mut self.runtime, &mut self.sharing)?;
         self.sharing.follow(&mut self.runtime, &self.devices);
         // The link of a new invitation is there only now.
@@ -135,20 +135,5 @@ impl Computer {
         }
         let latest = self.copied.as_ref().and_then(|copied| copied.try_iter().last());
         latest.map_or(Ok(()), |text| self.runtime.copied(&text))
-    }
-
-    /// A message that makes no sense at this moment, such as an undo with an empty history, does
-    /// nothing. Real problems are shown on the window.
-    fn dispatch(&mut self, message: Message) {
-        let window_id = message.window_id.clone();
-        match self.runtime.dispatch(message) {
-            Ok(()) | Err(OsError::Invalid(_) | OsError::UnknownWindow(_)) => {}
-            Err(error) => {
-                let is_window = self.runtime.app(&window_id).is_some();
-                let front = self.runtime.desktop().focused.unwrap_or_default();
-                let place = if is_window { window_id } else { front };
-                self.runtime.set_error(&place, Some(error.to_string()));
-            }
-        }
     }
 }

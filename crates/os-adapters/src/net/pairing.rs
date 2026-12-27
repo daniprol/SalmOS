@@ -174,7 +174,7 @@ pub(super) async fn host(
     if !is_signed(&key, "guest", id, &proof) {
         return Err(WRONG_WORDS);
     }
-    let who = Introduction { name: super::connection::clean_name(&who.name), ..who };
+    let who = Introduction { name: super::connection::guest_name(&who.name), ..who };
     if !is_id(&who.id) || who.id == id {
         return Err("that computer has no id of its own");
     }
@@ -263,7 +263,7 @@ async fn guest(words: &str, me: &Introduction, id: &str, at: SocketAddr) -> Resu
     let Some(Packet::You { who, brings }) = read(&answer) else { return Err(NOT_WAITING.into()) };
     sender.leave().await;
     // The certificate says who it is, and the rest is only for the eyes.
-    let who = Introduction { id: id.into(), name: super::connection::clean_name(&who.name), ..who };
+    let who = Introduction { id: id.into(), name: super::connection::guest_name(&who.name), ..who };
     Ok(Paired { who, address, token: sign(&key, "token", ""), brings })
 }
 

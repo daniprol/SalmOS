@@ -10,6 +10,7 @@ use crate::runtime::test_app::SharedStore;
 fn people_write_only_after_both_said_yes() {
     let hub = Hub::default();
     let (mut ana, mut ben) = (Someone::new(&hub, "ana", vec![]), Someone::new(&hub, "ben", vec![]));
+    assert_eq!(ana.desk.os.person_name(), "Ana", "guests see this name");
     ana.does("os.find_person", json!({ "value": "@Nobody" }));
     ana.rest();
     assert_eq!(ana.desk.os.circle.lookup, Lookup::Nobody("nobody".into()));

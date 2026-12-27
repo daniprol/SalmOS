@@ -75,9 +75,9 @@ impl Publish {
 
     /// Only the person publishes, and only the OS says what came of it.
     pub fn change(&mut self, msg: &Message) -> Vec<Command> {
-        let expected =
-            if msg.msg_type.starts_with("publish_") { Actor::Human } else { Actor::System };
-        if msg.actor != expected {
+        let is_wish = msg.msg_type.starts_with("publish_");
+        let is_right = if is_wish { msg.actor.is_owner() } else { msg.actor == Actor::System };
+        if !is_right {
             return Vec::new();
         }
         let value = || msg.text("value").unwrap_or_default().to_string();

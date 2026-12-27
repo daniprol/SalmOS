@@ -226,7 +226,9 @@ impl Way {
             let problem = serde_json::from_slice(&body).map(|it: Problem| it.problem);
             let words = match status.as_u16() {
                 409 => Some(tr("somebody else has this handle")),
+                413 => Some(tr("it is too large for the server. Send it as a file")),
                 429 => Some(tr("too many requests. Wait a minute")),
+                502 => Some(tr("GitHub doesn't answer now. Try it later")),
                 507 => Some(tr("the box of this person is full")),
                 _ => None,
             };

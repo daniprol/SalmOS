@@ -85,7 +85,8 @@ impl Copies {
     /// `show` and `copies` open the page.
     pub fn change(&mut self, msg: &Message) -> Vec<Command> {
         let is_from_os = matches!(msg.msg_type.as_str(), "branch_read" | "files_changed");
-        if msg.actor != (if is_from_os { Actor::System } else { Actor::Human }) {
+        let is_right = if is_from_os { msg.actor == Actor::System } else { msg.actor.is_owner() };
+        if !is_right {
             return Vec::new();
         }
         let index = msg.index("index");

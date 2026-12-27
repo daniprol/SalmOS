@@ -109,6 +109,22 @@ fn an_app_is_found_looked_at_and_kept() {
 }
 
 #[test]
+fn another_computer_of_the_person_looks_too_and_a_guest_does_not() {
+    let (mut desk, _) = market(Arc::new(Mutex::new(trips(TRIPS))));
+    desk.open("drawer");
+    desk.choose("drawer", "shelf", "Discover");
+    settle(&mut desk);
+    for (actor, is_owner) in
+        [(Actor::Remote("eve".into()), false), (Actor::Device("Laptop".into()), true)]
+    {
+        let look = json!({ "arg": "ana/trips" });
+        let _ = desk.os.dispatch(Message::new(actor, "drawer", "look_at", look));
+        settle(&mut desk);
+        assert_eq!(desk.text("drawer").contains("github.com/ana/trips"), is_owner);
+    }
+}
+
+#[test]
 fn without_a_way_to_the_server_the_page_says_so() {
     let (mut desk, asked) = market(Arc::default());
     desk.open("drawer");

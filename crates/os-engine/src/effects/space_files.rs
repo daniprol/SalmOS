@@ -4,7 +4,7 @@
 //!
 //! Agents have the whole folder of the person everywhere, and use whole paths.
 
-use os_core::{Actor, Command, OsError, tr};
+use os_core::{Command, OsError, tr};
 use serde_json::Value;
 
 use super::Request;
@@ -29,7 +29,7 @@ impl Runtime {
     pub(super) fn with_whole_paths(&self, request: &mut Request) -> Result<(), OsError> {
         let Some(folder) = self.folder_of_window(&request.window_id) else { return Ok(()) };
         // What the person has copied elsewhere can be pasted here. Nobody else can do that.
-        let is_owner = request.actor == Actor::Human;
+        let is_owner = request.actor.is_owner();
         let is_copied = |path: &String| is_owner && self.copied_files.paths.contains(path);
         let is_moved = |path: &String, new: &str| {
             self.copied_files.cut && is_copied(path) && name_of(path) == name_of(new)

@@ -5,6 +5,7 @@ use std::fmt::Display;
 
 use os_core::{Answer, Circle, Talk, TalkKind, TextStyle, UiNode, tr, tr_with};
 
+use crate::apps::file_manager::day_text;
 use crate::apps::widgets::{button, dim, row, spaced, text};
 use crate::lua::local_times;
 
@@ -20,7 +21,8 @@ impl Times {
         let new: Vec<u64> =
             talks.iter().map(|it| it.at_ms).filter(|it| !self.0.contains_key(it)).collect();
         if !new.is_empty() {
-            self.0.extend(new.iter().copied().zip(local_times(&new).unwrap_or_default()));
+            let times = local_times(&new).unwrap_or_default();
+            self.0.extend(new.into_iter().zip(times.iter().map(|time| day_text(time))));
         }
     }
 

@@ -83,7 +83,7 @@
 //! | `os.try_build` | `build` | Opens an app that is not installed in a window of its own, with practice data. The messages about builds are only for [`Actor::Human`], but remote people can send `os.build` |
 //! | `os.install_build` | `build`, `version` | Puts this version of a finished build in the drawer |
 //! | `os.remove_build` | `build` | Deletes a build. Undo doesn't bring it back |
-//! | `os.keep_branch` | `branch`, `leave?`, `replace?`: lists of paths | Puts what an agent did in a copy into the person's files, but for `leave`. Files that the person changed too have to be in one of the lists. The three messages about copies are only for [`Actor::Human`] |
+//! | `os.keep_branch` | `branch`, `leave?`, `replace?`: lists of paths | Puts what an agent did in a copy into the person's files, but for `leave`. Files that the person changed too have to be in one of the lists. The three messages about copies are only for the person, see [`Actor::is_owner`] |
 //! | `os.discard_branch`, `os.reopen_branch` | `branch` | Decides against a copy, or takes that back for some days |
 //! | `os.introduce` | `handle`, `name?`, `about?` | Puts the person's card on the server, so that others find them. The messages about people are only for the person, here or at another computer of their own. `person` is the key of a card |
 //! | `os.find_person` | `value`: a handle | Looks for somebody on the server. The answer is in [`os_core::Circle::lookup`] |
