@@ -54,6 +54,7 @@ nav = [
     { "Command line" = "reference/command-line.md" },
     { "Headless commands" = "reference/headless.md" },
     { "OS messages" = "reference/os-messages.md" },
+    { "The online server" = "reference/server.md" },
   ] },
   { "Design notes" = [
     { "What was built, and why" = "design/index.md" },

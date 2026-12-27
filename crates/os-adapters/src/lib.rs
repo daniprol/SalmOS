@@ -7,6 +7,7 @@
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`chat`]: connections to IRC networks.
 //! - [`link`]: apps that somebody shares as a link.
+//! - [`online`]: the small server of SalmOS, for the marketplace and letters between people.
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
 //! - [`gauge`]: how busy the computer is.
@@ -34,6 +35,8 @@ pub mod link;
 pub mod mail;
 #[cfg(not(target_family = "wasm"))]
 pub mod net;
+#[cfg(not(target_family = "wasm"))]
+pub mod online;
 #[cfg(not(target_family = "wasm"))]
 pub mod picture;
 #[cfg(not(target_family = "wasm"))]

@@ -1,0 +1,122 @@
+//! The whole server, asked like from outside. GitHub is a list of pages here, and the clock stands still.
+
+mod apps;
+mod letters;
+mod people;
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use ed25519_dalek::{Signer, SigningKey};
+use os_core::Card;
+use os_core::online::Signed;
+use serde::Serialize;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+use crate::{Outside, local, server};
+
+const NOW: u64 = 1_800_000_000_000;
+
+struct World {
+    server: Router,
+    pages: Arc<Mutex<BTreeMap<String, String>>>,
+    clock: Arc<AtomicU64>,
+}
+
+impl World {
+    fn new() -> Self {
+        let pages: Arc<Mutex<BTreeMap<String, String>>> = Arc::default();
+        let clock = Arc::new(AtomicU64::new(NOW));
+        let (web, now) = (pages.clone(), clock.clone());
+        let outside = Outside {
+            web: Arc::new(move |address| {
+                let page = web.lock().unwrap().get(&address).cloned();
+                Box::pin(async move { Ok(page) })
+            }),
+            clock: Arc::new(move || now.load(Ordering::Relaxed)),
+            ..local::outside(None).unwrap()
+        };
+        World { server: server(outside), pages, clock }
+    }
+
+    fn wait(&self, ms: u64) {
+        self.clock.fetch_add(ms, Ordering::Relaxed);
+    }
+
+    /// A repository with one app, whose newest commit is `commit` 40 times.
+    fn push(&self, repo: &str, commit: char, manifest: Value) {
+        let commit = commit.to_string().repeat(40);
+        let mut pages = self.pages.lock().unwrap();
+        let refs = format!("https://github.com/{repo}.git/info/refs?service=git-upload-pack");
+        pages.insert(
+            refs,
+            format!("001e# service=git-upload-pack\n00000155{commit} HEAD\0ofs-delta\n"),
+        );
+        let folder = format!("https://raw.githubusercontent.com/{repo}/{commit}");
+        pages.insert(format!("{folder}/salmos.json"), manifest.to_string());
+        pages.insert(format!("{folder}/app.lua"), "app = {}".into());
+    }
+
+    fn ask(&self, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
+        let request = Request::builder().method(method).uri(path);
+        let body = if body.is_null() { Body::empty() } else { Body::from(body.to_string()) };
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        runtime.block_on(async {
+            let answer = self.server.clone().oneshot(request.body(body).unwrap()).await.unwrap();
+            let status = answer.status();
+            let bytes = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+            (status, serde_json::from_slice(&bytes).unwrap_or_default())
+        })
+    }
+
+    /// What the server says when it refuses something.
+    fn problem(&self, method: &str, path: &str, body: Value) -> (u16, String) {
+        let (status, answer) = self.ask(method, path, body);
+        (status.as_u16(), answer["problem"].as_str().unwrap_or_default().into())
+    }
+}
+
+struct Person(SigningKey);
+
+impl Person {
+    fn new(number: u8) -> Self {
+        Person(SigningKey::from_bytes(&[number; 32]))
+    }
+
+    fn key(&self) -> String {
+        STANDARD.encode(self.0.verifying_key().as_bytes())
+    }
+
+    fn sign(&self, content: impl Serialize) -> Value {
+        let text = json!(content).to_string();
+        let signature = STANDARD.encode(self.0.sign(text.as_bytes()).to_bytes());
+        json!(Signed { text, key: self.key(), signature })
+    }
+
+    fn card(&self, handle: &str) -> Card {
+        let (key, seal_key) = (self.key(), STANDARD.encode([7; 32]));
+        Card {
+            handle: handle.into(),
+            name: "Ana".into(),
+            about: String::new(),
+            key,
+            seal_key,
+            at_ms: NOW,
+        }
+    }
+}
+
+#[test]
+fn what_is_not_there_is_an_error_with_words() {
+    let world = World::new();
+    assert_eq!(world.problem("GET", "/api/x", Value::Null), (404, "there is nothing here".into()));
+    assert_eq!(world.problem("POST", "/api/apps", json!({ "x": 1 })).0, 400);
+    assert_eq!(world.problem("POST", "/api/apps", json!("x".repeat(1024 * 1024))).0, 413);
+}

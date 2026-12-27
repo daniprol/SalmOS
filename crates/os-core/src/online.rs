@@ -6,8 +6,9 @@
 //!
 //! | Request | Body | Answer |
 //! | :-- | :-- | :-- |
-//! | `GET /api/apps?words=trip` | | `Vec<Listing>`, the best first. Without words, the newest |
+//! | `GET /api/apps?words=trip` | [`Search`], in the address | `Vec<Listing>`, the best first |
 //! | `POST /api/apps` | [`Publish`] | [`Listing`]. The server reads `salmos.json` from the repository itself |
+//! | `POST /api/apps/got` | [`Got`] | Nothing |
 //! | `GET /api/people/<handle>` | | [`Signed`] with a [`Card`] |
 //! | `PUT /api/people/<handle>` | [`Signed`] with a [`Card`] | Nothing. The first key gets the handle |
 //! | `POST /api/box` | [`Signed`] with an [`Envelope`] | Nothing |
@@ -31,7 +32,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
-use crate::package::Package;
+use crate::package::{Package, PackageKind};
 use crate::people::Card;
 
 /// How old the time in an [`OpenBox`] or a [`Card`] may be, so that nobody can send an old one again.
@@ -50,14 +51,41 @@ pub struct Listing {
     pub package: Package,
     /// The commit that the server saw.
     pub commit: String,
+    /// When the repository last had something new.
     pub at_ms: u64,
+    /// How many people got it.
+    #[serde(default)]
+    pub used: u64,
+}
+
+/// What to look for in the marketplace. Empty fields leave nothing out.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Search {
+    /// All of them have to be in the name, the line about it, the tags or the repository.
+    pub words: String,
+    pub tag: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<PackageKind>,
+    /// The newest first, instead of what most people use.
+    pub newest: bool,
 }
 
 /// Puts a repository into the marketplace, or tells it about a new version. Everybody may do it, because
-/// `salmos.json` in the repository already says that its owner wants it.
+/// `salmos.json` in the repository already says that its owner wants it. When that file is gone, or has the
+/// tag `unlisted`, the same request takes the app out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Publish {
     pub repo: String,
+}
+
+/// Somebody got an app, so that others see how many people use it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Got {
+    pub repo: String,
+    /// The SHA-256, in hex, of something that only this person knows and of the repository. So each person
+    /// counts once, and the server can't tell which apps the same person has.
+    pub who: String,
 }
 
 /// A text that somebody signed. The signature is about exactly these bytes, so nobody has to agree on how
@@ -123,10 +151,11 @@ pub type Call<In, Out> = Arc<dyn Fn(In) -> Result<Out, OsError> + Send + Sync>;
 /// private keys never leave it.
 #[derive(Clone)]
 pub struct Online {
-    /// Looks for apps with these words.
-    pub find_apps: Call<String, Vec<Listing>>,
+    pub find_apps: Call<Search, Vec<Listing>>,
     /// Takes `owner/repo`.
     pub publish: Call<String, Listing>,
+    /// Says that the person got the app from this `owner/repo`.
+    pub got: Call<String, ()>,
     /// Takes a handle. `None` when nobody has it.
     pub find_card: Call<String, Option<Card>>,
     /// Puts the person's own card there, and returns it with their keys.

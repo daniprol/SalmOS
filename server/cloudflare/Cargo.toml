@@ -1,0 +1,25 @@
+# On its own, because only this part needs the tools of Cloudflare. All that it does is in crates/os-server.
+[workspace]
+
+[package]
+name = "salmos-cloudflare"
+description = "The small server of SalmOS on Cloudflare"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+os-server = { path = "../../crates/os-server" }
+axum = { version = "0.8", default-features = false }
+serde_json = "1"
+tower-service = "0.3"
+worker = { version = "0.10", features = ["axum", "d1", "http"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

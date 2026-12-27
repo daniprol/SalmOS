@@ -55,5 +55,9 @@ rustix.workspace = true
 [target.'cfg(windows)'.dependencies]
 sysinfo = { workspace = true, features = ["disk"] }
 
+# The other end of `online`.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+os-server.workspace = true
+
 [lints]
 workspace = true
