@@ -149,7 +149,7 @@ mod tests {
             |around| Model { words: vec![around.language.code().into()] },
             |model: &mut Model, message, _| {
                 model.words.extend(message.text("value").map(String::from));
-                vec![Command::ReadFile { path: "a.txt".into() }]
+                vec![Command::ReadFile { path: "a.txt".into(), lines: None }]
             },
             |model, around| ui::window(&around.now_ms.to_string(), vec![ui::text(&model.words[0])]),
         )?;

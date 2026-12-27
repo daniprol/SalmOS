@@ -1,10 +1,12 @@
 //! The desktop as an indented outline. It has everything an agent needs to use an app, in few
 //! tokens. Rows and columns are left out, because they only matter to the eye.
 
+mod document;
 mod feed;
 
 use std::fmt::Write;
 
+use document::{describe_document, write_document};
 pub use feed::with_visible_rows;
 use feed::write_feed;
 use os_core::ui::{ChatLine, StepItem};
@@ -66,6 +68,7 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
         UiNode::Steps { items, .. } => {
             write_rows(out, &indent, &chosen_rows(node), items.iter().map(step));
         }
+        UiNode::Document { seen: Some(seen), .. } => write_document(out, &indent, seen),
         UiNode::Feed { rows, first, selected_index, .. } => {
             write_feed(out, &indent, *first, rows, *selected_index);
         }
@@ -269,6 +272,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             format!("table #{id} {} rows{}", rows.len(), selected_count(selected.as_ref()))
         }
         UiNode::Steps { id, items, .. } => format!("steps #{id} {} items", items.len()),
+        UiNode::Document { id, path, seen, .. } => describe_document(id, path, seen.as_deref()),
         UiNode::Feed { id, first, rows, total, .. } => {
             format!("feed #{id} {} rows", feed_total(*first, rows, *total))
         }

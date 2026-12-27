@@ -39,7 +39,9 @@ impl Workspace {
     pub(super) fn paths_of(&self, command: &Command) -> Vec<String> {
         match command {
             Command::ListDir { path }
-            | Command::ReadFile { path }
+            | Command::ReadFile { path, .. }
+            | Command::OpenDocument { path }
+            | Command::EditDocument { path, .. }
             | Command::FindFiles { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
@@ -165,7 +167,8 @@ impl Runtime {
 fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a str> {
     match command {
         Command::ListDir { path }
-        | Command::ReadFile { path }
+        | Command::ReadFile { path, .. }
+        | Command::OpenDocument { path }
         | Command::OpenPicture { path, .. }
         | Command::FindFiles { path, .. } => {
             workspace.reach(command).is_private.then_some(path.as_str())
@@ -192,7 +195,8 @@ mod tests {
         fs::write(workspace.root().join("a.txt"), "a").unwrap();
         link_file(".env", workspace.root().join("b.txt")).unwrap();
         link_folder(TempDir::new().unwrap().path(), workspace.root().join("c")).unwrap();
-        let read = |path: &str| workspace.reach(&Command::ReadFile { path: path.into() });
+        let read =
+            |path: &str| workspace.reach(&Command::ReadFile { path: path.into(), lines: None });
         assert_eq!(read("a.txt"), Reach::default());
         assert!(read("b.txt").is_private && read(".env").is_private);
         if cfg!(windows) {

@@ -1,0 +1,234 @@
+//! How documents change: by the person's keys, by commands, and by undo.
+
+use os_core::{
+    ChangeKind, Command, Message, OsError, Selection, Step, UiNode, document, tr, tr_with,
+};
+use serde::Deserialize;
+use serde_json::json;
+
+use super::showing::WHOLE;
+use super::tracing::turned;
+use super::{DOCUMENT, Document, Look, Place, plain};
+use crate::effects::{Outcome, Request};
+use crate::runtime::Runtime;
+
+/// The most lines that a widget can ask for.
+const MOST_LINES: usize = 5000;
+
+/// The payload of `os.edit`: what somebody typed in a widget.
+#[derive(Deserialize)]
+struct Typed {
+    id: String,
+    /// The version that was on the screen.
+    version: u64,
+    steps: Vec<Step>,
+    /// What is selected now, after the steps.
+    selection: Option<Selection>,
+    /// Text in the place of a selection that goes beyond the lines on the screen.
+    put: Option<Put>,
+}
+
+#[derive(Deserialize)]
+struct Put {
+    selection: Selection,
+    text: String,
+}
+
+/// The payload of `os.copy_lines`.
+#[derive(Deserialize)]
+struct Copied {
+    id: String,
+    selection: Selection,
+}
+
+/// The payload of `os.look`: where somebody is in a document.
+#[derive(Deserialize)]
+struct Looked {
+    id: String,
+    first: usize,
+    count: usize,
+    selection: Selection,
+}
+
+impl Runtime {
+    /// `os.edit`. It becomes a command of the window, so the gate has the same rules for it as for an app that
+    /// saves a file.
+    pub(crate) fn type_in_document(&mut self, message: &Message) -> Result<(), OsError> {
+        let Typed { id, version, mut steps, selection, put } =
+            Typed::deserialize(&message.payload)?;
+        let window_id = message.window_id.clone();
+        let path = self.path_in_widget(&window_id, &id)?;
+        if let Some(Put { selection, text }) = put {
+            let document = self.document_of(&window_id, &path)?;
+            // The screen has not seen these lines, so nobody can say where they are now.
+            if document.version != version {
+                let text = tr("somebody else has changed these lines. Look at them again");
+                return Err(OsError::File(text.into()));
+            }
+            let step = document::put(document.lines(), 0, selection, &text);
+            steps.extend(step.map(|(step, _)| step));
+        }
+        if let Some(selection) = selection {
+            let place =
+                Place { window: window_id.clone(), widget: id, who: message.actor.to_string() };
+            let whole_path = plain(&self.whole_path(&window_id, &path));
+            let look = self.documents.looks.entry(place).or_insert_with(|| Look {
+                path: whole_path,
+                first: 0,
+                count: WHOLE,
+                selection,
+            });
+            look.selection = selection;
+        }
+        let step = crate::history::Step {
+            seq: self.last_seq(),
+            actor: message.actor.clone(),
+            label: tr_with("Edited {path}", &[("path", &path)]),
+            why: None,
+            run: None,
+            from_timer: false,
+        };
+        let request = Request {
+            actor: message.actor.clone(),
+            code_was_patched: self.runs_agent_code(&window_id),
+            command: Command::EditDocument { path, steps, seen: Some(version) },
+            window_id,
+            step: Some(step),
+            ticket: None,
+        };
+        let app = self.app(&request.window_id);
+        let capabilities = app.map(|app| app.capabilities()).unwrap_or_default();
+        self.submit(request, &capabilities);
+        Ok(())
+    }
+
+    /// `os.look`: which lines somebody needs, and what they have selected. Nothing remembers it.
+    pub(crate) fn look_at_document(&mut self, message: &Message) -> Result<(), OsError> {
+        let Looked { id, first, count, selection } = Looked::deserialize(&message.payload)?;
+        let window = message.window_id.clone();
+        let path = self.path_in_widget(&window, &id)?;
+        let path = plain(&self.whole_path(&window, &path));
+        let place = Place { window, widget: id, who: message.actor.to_string() };
+        let count = count.min(MOST_LINES);
+        let look = Look { path: path.clone(), first, count, selection };
+        let old = self.documents.looks.insert(place, look);
+        self.version += 1;
+        if old.is_none_or(|old| old.selection != selection) {
+            self.tell_about_document(&message.window_id, &path);
+        }
+        Ok(())
+    }
+
+    /// `os.copy_lines`: puts lines on the clipboard that the screen doesn't have.
+    pub(crate) fn copy_lines(&mut self, message: &Message) -> Result<(), OsError> {
+        let Copied { id, selection } = Copied::deserialize(&message.payload)?;
+        let path = self.path_in_widget(&message.window_id, &id)?;
+        let document = self.document_of(&message.window_id, &path)?;
+        let text = document::selected_text(document.lines(), 0, selection);
+        self.to_copy = text;
+        Ok(())
+    }
+
+    /// The document behind a path that a window has open.
+    fn document_of(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
+        let path = plain(&self.whole_path(window_id, path));
+        let document = self.documents.loaded.get(&path);
+        document
+            .filter(|_| self.documents.may_use(window_id, &path))
+            .ok_or_else(|| OsError::Invalid(tr("This document is not open").into()))
+    }
+
+    /// The document that a widget shows, as its app calls it.
+    fn path_in_widget(&self, window_id: &str, widget: &str) -> Result<String, OsError> {
+        let view = self.app(window_id).map(|app| app.view());
+        let Some(view) = view else { return Err(OsError::UnknownWindow(window_id.into())) };
+        match view.find(widget) {
+            Some(UiNode::Document { path, .. }) => Ok(path.clone()),
+            _ => Err(OsError::Invalid(format!("`{window_id}` has no document `{widget}`"))),
+        }
+    }
+
+    /// Carries out the two commands about documents.
+    pub(crate) fn use_document(&mut self, request: &Request) -> Result<Outcome, OsError> {
+        match &request.command {
+            Command::OpenDocument { path } => {
+                let path = plain(path);
+                self.open_for(&request.window_id, &path)?;
+                let payload = self.about_document(&request.window_id, &path);
+                Ok(Outcome { msg_type: DOCUMENT, payload, ..Outcome::default() })
+            }
+            Command::EditDocument { path, steps, seen } => {
+                let path = &plain(path);
+                let is_open = self.documents.may_use(&request.window_id, path);
+                if request.ticket.is_none() && !is_open {
+                    let text = format!("open `{path}` with `open_document` first");
+                    return Err(OsError::Denied(text));
+                }
+                let steps = self.edit_document(path, &request.acting_as(), steps, *seen)?;
+                // Only what a person types is saved a moment later.
+                let is_typed = seen.is_some();
+                if !is_typed {
+                    self.save_documents();
+                    self.drop_unused_documents();
+                }
+                let change = ChangeKind::Edited { path: path.clone(), steps };
+                Ok(Outcome {
+                    payload: json!({ "path": path }),
+                    change: Some(change),
+                    ..Outcome::default()
+                })
+            }
+            _ => Err(OsError::Invalid("this command is not about a document".into())),
+        }
+    }
+
+    /// The whole text of a document without and with some steps. `None` when they don't fit any more.
+    pub(crate) fn texts_around(&self, path: &str, steps: &[Step]) -> Option<(String, String)> {
+        let open = self.documents.loaded.get(&plain(path)).map(Document::text);
+        let old = open.or_else(|| Some(self.workspace.read_document(path).ok()?.0))?;
+        let mut document = Document::new(path, &old, None);
+        document.edit(&os_core::Actor::System, steps, None).ok()?;
+        Some((old, document.text()))
+    }
+
+    fn edit_document(
+        &mut self,
+        path: &str,
+        by: &os_core::Actor,
+        steps: &[Step],
+        seen: Option<u64>,
+    ) -> Result<Vec<Step>, OsError> {
+        self.load_document(path)?;
+        let now = (self.clock)();
+        let Some(document) = self.documents.loaded.get_mut(path) else { return Ok(Vec::new()) };
+        let done = document.edit(by, steps, seen)?;
+        document.edited_ms = Some(now);
+        for Step::Lines { at, old, new } in &done {
+            // Whoever looks at lines further down keeps them.
+            let looks = self.documents.looks.values_mut();
+            for look in looks.filter(|look| look.path == path && at + old.len() <= look.first) {
+                look.first = look.first - old.len() + new.len();
+            }
+        }
+        self.announce_document(path);
+        Ok(done)
+    }
+
+    /// Undo and redo of [`ChangeKind::Edited`]. Refuses when the lines have changed since, so that undo never
+    /// destroys newer work.
+    pub(crate) fn move_document(
+        &mut self,
+        path: &str,
+        steps: &[Step],
+        back: bool,
+    ) -> Result<(), OsError> {
+        let steps: Vec<Step> = match back {
+            true => turned(steps),
+            false => steps.to_vec(),
+        };
+        self.edit_document(path, &os_core::Actor::System, &steps, None)?;
+        self.save_documents();
+        self.drop_unused_documents();
+        Ok(())
+    }
+}

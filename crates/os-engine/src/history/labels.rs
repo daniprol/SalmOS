@@ -64,6 +64,7 @@ pub fn file_label(kind: &ChangeKind) -> String {
             tr_with("Created {path}", &[("path", &path)])
         }
         ChangeKind::FileWritten { path, .. } => tr_with("Saved {path}", &[("path", &path)]),
+        ChangeKind::Edited { path, .. } => tr_with("Edited {path}", &[("path", &path)]),
         ChangeKind::FileTrashed { path, .. } => tr_with("Deleted {path}", &[("path", &path)]),
         ChangeKind::PathMade { path, .. } => tr_with("Made {path}", &[("path", &path)]),
         ChangeKind::FileRenamed { path, new_path } if path.starts_with(IN_TRASH) => {

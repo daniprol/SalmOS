@@ -128,6 +128,9 @@ pub enum ToolCall {
         /// The text that `content` takes the place of, for [`FsOp::Edit`].
         #[serde(default, skip_serializing_if = "String::is_empty")]
         old: String,
+        /// The first and the last line to read, from 1. All of them without it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lines: Option<[usize; 2]>,
     },
     RunCommand {
         command: String,

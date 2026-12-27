@@ -249,9 +249,10 @@ impl Runtime {
     }
 }
 
-/// Nothing goes on after SalmOS ends.
+/// Nothing goes on after SalmOS ends, and what was typed is in the files.
 impl Drop for Runtime {
     fn drop(&mut self) {
+        self.save_documents();
         self.programs.iter().for_each(|program| program.handle.kill());
     }
 }

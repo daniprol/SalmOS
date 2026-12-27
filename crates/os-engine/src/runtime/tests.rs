@@ -223,7 +223,7 @@ fn one_undo_takes_back_everything_that_one_click_did() {
     desk.open("one");
     desk.write("a.txt", "from the file");
     desk.person("one", "type", json!({ "value": "my words" }));
-    desk.run("one", Command::ReadFile { path: "a.txt".into() });
+    desk.run("one", Command::ReadFile { path: "a.txt".into(), lines: None });
     assert_eq!(desk.result("one").0, "file_read");
 
     desk.person("desktop", "os.undo", json!({}));
@@ -236,7 +236,7 @@ fn results_come_back_as_documented() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.write("a.txt", "text");
-    desk.run("one", Command::ReadFile { path: "a.txt".into() });
+    desk.run("one", Command::ReadFile { path: "a.txt".into(), lines: None });
     let expected = json!({ "path": "a.txt", "content": "text" });
     assert_eq!(desk.result("one"), ("file_read".into(), expected));
 
@@ -250,7 +250,7 @@ fn results_come_back_as_documented() {
         ("dir_listed", &json!({ "path": ".", "entries": entries }))
     );
 
-    desk.run("one", Command::ReadFile { path: "../a.txt".into() });
+    desk.run("one", Command::ReadFile { path: "../a.txt".into(), lines: None });
     let (name, payload) = desk.result("one");
     assert_eq!((name.as_str(), &payload["cmd"]), ("effect_failed", &json!("read_file")));
     assert!(desk.window("one").find("os.dismiss_error").is_some(), "the window shows the error");

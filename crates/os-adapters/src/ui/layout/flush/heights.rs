@@ -95,7 +95,8 @@ pub fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -
         UiNode::Scroll { .. }
         | UiNode::Terminal { .. }
         | UiNode::ChatLog { .. }
-        | UiNode::Feed { .. } => natural_size(node, width, theme).h,
+        | UiNode::Feed { .. }
+        | UiNode::Document { .. } => natural_size(node, width, theme).h,
         _ => natural_size(node, text_w, theme).h + px(theme.gap),
     }
 }

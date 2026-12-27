@@ -9,8 +9,9 @@
 //! - A whole number is saved without a fraction, so `10 / 2` is shown as `5` and not as `5.0`.
 //!
 //! Lua counts from 1 and the rest of the OS counts from 0. This file is the only place that
-//! converts: `selected_index`, `selected` and `drops` in widgets, `first` in a `Feed`, and `index` and
-//! `selected` in the payload of messages, or `first` with a `count`.
+//! converts: `selected_index`, `selected` and `drops` in widgets, `first` in a `Feed`, `show` in a `Document`,
+//! `at` in its steps, and `index`, `selected` and `selection` in the payload of messages, or `first` with a
+//! `count`.
 
 use mlua::serde::SerializeOptions;
 use mlua::{Lua, LuaSerdeExt, Table, Value as LuaValue};
@@ -77,6 +78,9 @@ pub fn view_from_lua(tree: LuaValue) -> Result<UiNode, OsError> {
 pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
     let mut commands = from_lua(commands, "commands")?;
     for command in commands.as_array_mut().into_iter().flatten() {
+        for step in command.get_mut("steps").and_then(Value::as_array_mut).into_iter().flatten() {
+            step.as_object_mut().into_iter().for_each(|step| shift(step, "at", -1));
+        }
         let Some(payload) = command.get_mut("payload") else { continue };
         match payload {
             Value::Object(fields) => shift_positions(fields, -1),
@@ -94,6 +98,7 @@ fn shift_selections(node: &mut Value, by: i64) {
     if fields.get("type").is_some_and(|name| name == "feed") {
         shift(fields, "first", by);
     }
+    shift_spots(fields, "show", by);
     for side in ["left", "right"] {
         if let Some(child) = fields.get_mut(side) {
             shift_selections(child, by);
@@ -108,8 +113,21 @@ fn shift_selections(node: &mut Value, by: i64) {
 pub fn shift_positions(payload: &mut Map<String, Value>, by: i64) {
     shift(payload, "index", by);
     shift_all(payload, "selected", by);
+    shift_spots(payload, "selection", by);
     if payload.contains_key("count") {
         shift(payload, "first", by);
+    }
+}
+
+/// The two ends of what is selected in a document.
+fn shift_spots(fields: &mut Map<String, Value>, key: &str, by: i64) {
+    for end in ["from", "to"] {
+        let spot =
+            fields.get_mut(key).and_then(|it| it.get_mut(end)).and_then(Value::as_object_mut);
+        if let Some(spot) = spot {
+            shift(spot, "line", by);
+            shift(spot, "letter", by);
+        }
     }
 }
 

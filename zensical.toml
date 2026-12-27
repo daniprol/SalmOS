@@ -71,6 +71,7 @@ nav = [
     { "The agents" = "inside/agents.md" },
     { "Permissions and safety" = "inside/safety.md" },
     { "History and memory" = "inside/state.md" },
+    { "Open documents" = "inside/documents.md" },
     { "From widgets to pixels" = "inside/screen.md" },
     { "Other computers and people" = "inside/together.md" },
     { "The outside world" = "inside/outside.md" },

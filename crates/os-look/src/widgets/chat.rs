@@ -30,7 +30,7 @@ impl Theme {
     }
 
     /// The same color, or as much closer to the one of texts as it needs.
-    fn readable(&self, color: Rgba) -> Rgba {
+    pub(super) fn readable(&self, color: Rgba) -> Rgba {
         let paper = self.paper();
         let steps = (0..=10).map(|step| color.mix(self.text, step as f32 / 10.0));
         steps.into_iter().find(|ink| contrast(*ink, paper) >= LEAST).unwrap_or(self.text)

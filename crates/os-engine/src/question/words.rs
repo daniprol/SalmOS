@@ -230,12 +230,18 @@ impl Question {
                 tr_with("overwrite {path}", &[("path", path)]),
                 tr("Undo brings the old version back.").into(),
             ),
+            Command::EditDocument { path, .. } => (
+                tr_with("change {path}", &[("path", path)]),
+                tr("Undo brings the old version back.").into(),
+            ),
             Command::RenamePath { path, new_path } => (
                 tr_with("rename {path} to {new_path}", &[("path", &path), ("new_path", &new_path)]),
                 tr("Undo brings the old name back.").into(),
             ),
             // Only for what looks private.
-            Command::ReadFile { path } | Command::OpenPicture { path, .. } => {
+            Command::ReadFile { path, .. }
+            | Command::OpenDocument { path }
+            | Command::OpenPicture { path, .. } => {
                 (tr_with("read {path}", &[("path", path)]), tr(PRIVATE).into())
             }
             Command::ListDir { path } => {

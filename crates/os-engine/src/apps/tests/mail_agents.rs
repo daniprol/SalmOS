@@ -20,7 +20,7 @@ fn look() -> ToolCall {
 }
 
 fn file(op: FsOp, path: &str) -> ToolCall {
-    ToolCall::FsOps { op, path: path.into(), content: "x".into(), old: String::new() }
+    ToolCall::FsOps { op, path: path.into(), content: "x".into(), old: String::new(), lines: None }
 }
 
 /// A desk with an agent that does this, one after the other, and all that it was told.

@@ -174,7 +174,13 @@ struct Text {
 }
 
 pub fn is_text(node: &UiNode) -> bool {
-    matches!(node, UiNode::Input { .. } | UiNode::Terminal { .. } | UiNode::ChatLog { .. })
+    matches!(
+        node,
+        UiNode::Input { .. }
+            | UiNode::Terminal { .. }
+            | UiNode::ChatLog { .. }
+            | UiNode::Document { .. }
+    )
 }
 
 fn text_of(
@@ -204,6 +210,12 @@ fn text_of(
     };
     match (find::node(desktop, key)?, placed.map(|placed| &placed.parts)) {
         (UiNode::Input { value, secret, .. }, _) => Some(typed(value, *secret)),
+        (UiNode::Document { id, .. }, Some(Parts::Document(part))) => Some(Text {
+            has_selection: !view.document(&key.window, id).selection.is_empty(),
+            is_empty: part.total == 0,
+            can_type: part.total > 0,
+            is_secret: false,
+        }),
         (UiNode::Terminal { .. }, Some(Parts::Terminal(part))) => {
             Some(shown(&part.text, &part.selection, true))
         }
@@ -224,7 +236,8 @@ fn text_entries(
     let placed = layout.find(&key.window, &key.widget);
     let Some(text) = text_of(key, desktop, view, placed) else { return Vec::new() };
     let node = find::node(desktop, key);
-    let is_input = node.is_none_or(|node| matches!(node, UiNode::Input { .. }));
+    let is_input =
+        node.is_none_or(|it| matches!(it, UiNode::Input { .. } | UiNode::Document { .. }));
     let is_terminal = matches!(node, Some(UiNode::Terminal { .. }));
     let keys = |keys: &str| keys.parse::<Keys>().map_or(String::new(), |keys| keys.for_people());
     let entry = |label, icon, with: &str, does| Entry::new(label, icon, keys(with), does);

@@ -23,6 +23,14 @@
 --   `update` returns the model and a list of these. Results come back as messages.
 --     cmd.read_file(path)                  -> file_read { path, content }
 --     cmd.write_file(path, content)        -> file_written { path }
+--     cmd.open_document(path)              -> document { path, lines, version, saved, problem,
+--                                             selection }, for a `Document` widget. `lines` is how
+--                                             many. With "document" in `app.messages` it comes again
+--                                             whenever the text has changed, was saved, or something
+--                                             else is selected
+--     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
+--                                             the line 3 is "b" and becomes "c". It fails when the old
+--                                             lines are not there. Undo takes it back
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir, size and changed, a time such as
 --                                             "2026-12-25 19:30"
@@ -75,10 +83,10 @@ local function define_widget(name, tag, order, needs, may, finish)
 end
 
 cmd = {}
-local function define_command(name, tag, order, needs, may)
+local function define_command(name, tag, order, needs, may, finish)
   local definition = {
     name = "cmd." .. name, tag_field = "cmd", tag = tag,
-    order = order, needs = needs, may = may,
+    order = order, needs = needs, may = may, finish = finish,
   }
   command_definitions[tag] = definition
   cmd[name] = check.define(definition)
@@ -250,10 +258,29 @@ define_widget("Feed", "feed", { "id", "rows" },
     feed.total = feed.total or feed.first - 1 + #(feed.rows or {})
   end)
 
+-- A text file, for reading and writing. It must be open, see `cmd.open_document`. The OS shows its lines,
+-- takes what the person types, and saves it, so the app does nothing for that. "code" has numbers and
+-- colors, and "page" is for prose. When `show` changes, it goes there, as in
+-- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters
+local spot = check.record({ line = position }, { letter = position })
+define_widget("Document", "document", { "id", "path", "look" }, { id = text, path = text },
+  { look = one_of { "code", "page" }, show = check.record({ from = spot }, { to = spot }) },
+  function(document)
+    local show = document.show
+    if show then show.to = show.to or { line = show.from.line, letter = show.from.letter } end
+  end)
+
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})
 define_command("write_file", "write_file", { "path", "content" },
   { path = text, content = text }, {})
+define_command("open_document", "open_document", { "path" }, { path = text }, {})
+define_command("edit_document", "edit_document", { "path", "steps" }, { path = text,
+  steps = list_of(check.record({ at = position },
+    { old = texts, new = texts, step = one_of { "lines" } })) }, {},
+  function(command)
+    for _, step in ipairs(command.steps or {}) do step.step = "lines" end
+  end)
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
 define_command("find_files", "find_files", { "words", "path" }, { words = text }, { path = text })
 define_command("delete", "delete_path", { "path" }, { path = text }, {})

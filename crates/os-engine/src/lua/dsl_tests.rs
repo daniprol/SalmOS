@@ -151,6 +151,11 @@ fn every_widget_can_be_built() {
         "Feed('f', { { title = 'Anna' } })",
         json!({ "type": "feed", "id": "f", "first": 0, "total": 1, "rows": [{ "title": "Anna" }] }),
     );
+    assert_widget(
+        "Document { id = 'd', path = 'a.rs', show = { from = { line = 3, letter = 2 } } }",
+        json!({ "type": "document", "id": "d", "path": "a.rs", "look": "code",
+            "show": { "from": { "line": 2, "letter": 1 }, "to": { "line": 2, "letter": 1 } } }),
+    );
 }
 
 #[test]
@@ -306,7 +311,7 @@ fn every_command_can_be_built() {
     assert_eq!(
         built.unwrap(),
         vec![
-            Command::ReadFile { path: path() },
+            Command::ReadFile { path: path(), lines: None },
             Command::WriteFile { path: path(), content: "b".into() },
             Command::ListDir { path: ".".into() },
             Command::RenamePath { path: path(), new_path: "b".into() },

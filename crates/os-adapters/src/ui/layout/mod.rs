@@ -23,6 +23,7 @@ mod card;
 pub mod chat_log;
 mod content;
 pub mod diff;
+pub mod document;
 pub mod feed;
 mod fit;
 pub mod flow;
@@ -59,6 +60,7 @@ pub use agent_box::{BoxPart, TalkPart};
 pub use card::CARD_DETAIL;
 pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
+pub use document::{DocumentPart, DocumentPlace, DocumentRow, DocumentView};
 pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;
 pub use icons::{CarriedPart, is_icon_of};
@@ -147,6 +149,7 @@ pub enum Parts {
     /// `List` and `Table`.
     Rows(RowsPart),
     Feed(FeedPart),
+    Document(DocumentPart),
     /// One box per tab or radio option.
     Options(Vec<Rect>),
     TextArea(TextArea),
@@ -194,6 +197,7 @@ impl Placed<'_> {
             Parts::Scroll(area) => Some(area),
             Parts::Rows(rows) => rows.scroll.as_ref(),
             Parts::Feed(feed) => feed.scroll.as_ref(),
+            Parts::Document(part) => part.scroll.as_ref(),
             Parts::TextArea(text) => text.scroll.as_ref(),
             Parts::Terminal(part) => part.scroll.as_ref(),
             Parts::ChatLog(part) => part.scroll.as_ref(),

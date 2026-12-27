@@ -7,11 +7,13 @@
 //! - [`bin`]: what people see of it.
 //! - [`making`]: new folders and copies.
 //! - [`names`]: what else a path can mean on Windows.
+//! - [`open_files`]: texts that are open as documents.
 //! - [`whole_files`]: files that are not text.
 
 pub mod bin;
 pub(super) mod making;
 pub mod names;
+mod open_files;
 mod trash;
 mod whole_files;
 
@@ -26,6 +28,8 @@ use serde_json::{Value, json};
 
 use super::{safe_write, text_file};
 use crate::lua::local_times;
+
+pub(crate) use open_files::Stamp;
 
 /// The name of the trash in paths, also in the history. The folder itself is somewhere else.
 pub(crate) const TRASH: &str = ".trash";
@@ -52,8 +56,8 @@ fn most_bytes(path: &str) -> u64 {
     if is_package { MAX_BYTES } else { MAX_FILE_BYTES }
 }
 
-fn too_large(problem: &str, path: &str) -> OsError {
-    let size = most_bytes(path) / MEGABYTE;
+fn too_large(problem: &str, path: &str, most: u64) -> OsError {
+    let size = most / MEGABYTE;
     OsError::File(fill(problem, &[("path", &path), ("size", &size)]))
 }
 
@@ -166,7 +170,8 @@ impl Workspace {
             return Ok(None);
         }
         if content.len() as u64 > most_bytes(path) {
-            return Err(too_large(tr("`{path}` would be larger than {size} MB"), path));
+            let problem = tr("`{path}` would be larger than {size} MB");
+            return Err(too_large(problem, path, most_bytes(path)));
         }
         let made_folder = self.save(path, content)?;
         let after = content.into();
@@ -303,12 +308,21 @@ impl Workspace {
     /// The text in a file, or `None` when there is no file. Fails for anything that is not a
     /// text file of a sensible size.
     fn current_text(&self, path: &str) -> Result<Option<String>, OsError> {
+        self.text_within(path, most_bytes(path))
+    }
+
+    /// The same with another limit.
+    fn text_within(&self, path: &str, most: u64) -> Result<Option<String>, OsError> {
         self.resolve(path)?;
-        self.text_at(path)
+        self.text_up_to(path, most)
     }
 
     /// The same for a file that may be in the trash.
     pub(crate) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
+        self.text_up_to(path, most_bytes(path))
+    }
+
+    fn text_up_to(&self, path: &str, most: u64) -> Result<Option<String>, OsError> {
         let full = self.inside(path)?;
         if !is_present(&full) {
             return Ok(None);
@@ -318,8 +332,8 @@ impl Workspace {
         if !details.is_file() {
             return Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)])));
         }
-        if details.len() > most_bytes(path) {
-            return Err(too_large(tr("`{path}` is larger than {size} MB"), path));
+        if details.len() > most {
+            return Err(too_large(tr("`{path}` is larger than {size} MB"), path, most));
         }
         let bytes = fs::read(&full)
             .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error))?;

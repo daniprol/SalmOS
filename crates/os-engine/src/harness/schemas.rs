@@ -43,12 +43,20 @@ pub fn tool_schemas() -> Value {
         tool(
             "fs_ops",
             "Works with the text files of the person. Paths are relative to their folder. \
-             Overwriting, editing and deleting can wait until the person allows it.",
+             Overwriting, editing and deleting can wait until the person allows it. Prefer edit to write \
+             for a file that exists: the person can work in it at the same time, and only the text \
+             that you change counts.",
             json!({
                 "op": { "type": "string", "enum": ["list", "read", "write", "edit", "delete"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),
                 "content": text("For write the whole new text, for edit what takes the place of `old`"),
                 "old": text("Only for edit: a text that is in the file exactly once"),
+                "lines": {
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1 },
+                    "description": "Only for read: the first and the last line, such as [120, 180], also \
+                                    of a file that is too long to read at once",
+                },
             }),
             &["op", "path"],
         ),
@@ -233,7 +241,7 @@ mod tests {
             json!({ "window_id": "notes" }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {} }),
             json!({ "window_id": "notes", "lua": "", "new_window": true }),
-            json!({ "op": "edit", "path": "a.txt", "content": "", "old": "" }),
+            json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2], "old": "" }),
             json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "name": "github.get_me", "arguments": {} }),

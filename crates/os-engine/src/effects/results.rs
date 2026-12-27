@@ -80,6 +80,7 @@ impl Runtime {
     /// Tells every window that shows files to look again. Those windows understand
     /// `files_changed`, and answer it with a new `ListDir`. A trial has other files.
     pub(crate) fn announce_changed_files(&mut self) {
+        self.renew_documents();
         self.forget_files();
         let windows = self.windows.iter().filter(|window| window.trial.is_none());
         let windows = windows.filter(|window| window.wants_files_changed());

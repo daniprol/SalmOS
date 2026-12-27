@@ -43,6 +43,7 @@ use os_core::{
 use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
+use crate::documents::Documents;
 use crate::drawer::updates::Updates;
 use crate::drawer::{Memory, Shelf};
 use crate::effects::{Chats, Hands, Program, Request, UNLOGGED, Workspace};
@@ -141,6 +142,7 @@ pub struct Runtime {
     pub(crate) marks: Marks,
     /// The private files that the person opened, with the window. Its app may read them again.
     pub(crate) opened_private: BTreeSet<(String, String)>,
+    pub(crate) documents: Documents,
     pub(crate) windows: Windows,
     /// What apps told the person, oldest first. Never stored.
     pub(crate) notices: Vec<Notice>,
@@ -201,6 +203,10 @@ impl Runtime {
         if message.actor.is_owner() && uses_the_app {
             self.refused.remove(&message.window_id);
         }
+        // A document is saved when its person does something else.
+        if !matches!(message.msg_type.as_str(), "os.edit" | "os.look") {
+            self.save_documents();
+        }
         let result = self.perform(message, None);
         self.drive_agent();
         result
@@ -248,6 +254,7 @@ impl Runtime {
         if has_news {
             self.settle_and_show_errors();
         }
+        self.save_documents_soon();
         // All timers share one limit for what follows from them.
         let due = self.store.take_due_timers((self.clock)(), MAX_TIMERS).unwrap_or_default();
         if !due.is_empty() {
@@ -361,7 +368,8 @@ impl Runtime {
             message.window_id = self.who_hears(&message.window_id);
         }
         let picture = take_pixels(&mut message);
-        let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
+        let is_logged = message.msg_type != "os.look"
+            && (message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type));
         let is_private = self.is_private_window(&message.window_id);
         let event = match is_logged {
             true => self.log_without_words(message)?,

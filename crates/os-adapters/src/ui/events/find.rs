@@ -1,7 +1,7 @@
 //! Finds widgets by their key: in the desktop, to know what they are, and in the layout, to know
 //! where they are.
 
-use os_core::{Desktop, UiNode};
+use os_core::{Desktop, Seen, UiNode};
 
 use crate::ui::agent_box::ANSWER;
 use crate::ui::hit::Hit;
@@ -52,6 +52,25 @@ pub fn feed(node: &UiNode) -> Option<&str> {
     match node {
         UiNode::Feed { id, .. } => Some(id),
         _ => node.children().into_iter().find_map(feed),
+    }
+}
+
+/// The first document in a window.
+pub fn document(node: &UiNode) -> Option<&str> {
+    match node {
+        UiNode::Document { id, .. } => Some(id),
+        _ => node.children().into_iter().find_map(document),
+    }
+}
+
+/// A document inside `node`, for writing.
+pub fn document_mut<'n>(node: &'n mut UiNode, id: &str) -> Option<&'n mut Seen> {
+    if !matches!(node, UiNode::Document { id: found, .. } if found == id) {
+        return children_mut(node).into_iter().find_map(|child| document_mut(child, id));
+    }
+    match node {
+        UiNode::Document { seen, .. } => seen.as_deref_mut(),
+        _ => None,
     }
 }
 
@@ -194,6 +213,7 @@ pub fn key_of(hit: &Hit) -> Option<&WidgetKey> {
         | Hit::Input { key, .. }
         | Hit::Terminal { key, .. }
         | Hit::ChatLog { key, .. }
+        | Hit::Document { key, .. }
         | Hit::Picture { key, .. } => Some(key),
         _ => None,
     }

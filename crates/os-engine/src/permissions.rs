@@ -132,7 +132,10 @@ fn was_agreed(attempt: &Attempt) -> bool {
         && *attempt.actor != agent()
         && match attempt.command {
             Command::Fetch { .. } => limits.from_site,
-            Command::WriteFile { .. } | Command::MakeFolder { .. } | Command::RenamePath { .. } => {
+            Command::WriteFile { .. }
+            | Command::EditDocument { .. }
+            | Command::MakeFolder { .. }
+            | Command::RenamePath { .. } => {
                 limits.in_folder == Some(true) && !reach.is_private && !reach.is_hidden
             }
             _ => false,
@@ -162,6 +165,7 @@ pub fn changes_file(command: &Command) -> bool {
     matches!(
         command,
         Command::WriteFile { .. }
+            | Command::EditDocument { .. }
             | Command::DeletePath { .. }
             | Command::RenamePath { .. }
             | Command::MakeFolder { .. }
@@ -182,7 +186,10 @@ fn mode_allows(attempt: &Attempt) -> bool {
     }
     match (attempt.mode, attempt.command) {
         (Mode::Ask, _) => false,
-        (Mode::Auto | Mode::Yolo, Command::WriteFile { .. } | Command::RenamePath { .. }) => true,
+        (
+            Mode::Auto | Mode::Yolo,
+            Command::WriteFile { .. } | Command::EditDocument { .. } | Command::RenamePath { .. },
+        ) => true,
         (Mode::Auto, Command::RunShell { .. }) => attempt.reach.only_reads,
         (Mode::Yolo, Command::RunShell { .. }) => true,
         (Mode::Yolo, Command::DeletePath { .. } | Command::Browse { .. }) => true,
@@ -263,6 +270,7 @@ fn usual(attempt: &Attempt) -> Verdict {
         // It goes only where the person got the app from.
         Command::ReadUpdate { .. } if code_was_patched => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
+        Command::EditDocument { .. } if !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // A task runs when nobody is there, so nobody but the person decides about it.
@@ -354,9 +362,9 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         }
         _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
-        "os.copy_files" => actor.is_owner(),
-        "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo"
-        | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
+        "os.copy_files" | "os.copy_lines" => actor.is_owner(),
+        "os.edit" | "os.look" | "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run"
+        | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
         }
         "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
@@ -444,16 +452,28 @@ pub fn changes_people(msg_type: &str) -> bool {
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
 /// that does.
 pub fn is_personal(msg_type: &str) -> bool {
-    matches!(msg_type, "os.permit" | "os.deny" | "os.type" | "os.touch" | "os.accept_ghost")
+    matches!(
+        msg_type,
+        "os.permit"
+            | "os.deny"
+            | "os.type"
+            | "os.touch"
+            | "os.edit"
+            | "os.look"
+            | "os.copy_lines"
+            | "os.accept_ghost"
+    )
 }
 
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {
     match attempt.command {
         Command::ListDir { .. }
         | Command::ReadFile { .. }
+        | Command::OpenDocument { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
         Command::WriteFile { .. }
+        | Command::EditDocument { .. }
         | Command::RenamePath { .. }
         | Command::MakeFolder { .. }
         | Command::CopyPath { .. } => Some(Capability::FsWrite),

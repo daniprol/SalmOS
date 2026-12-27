@@ -14,6 +14,7 @@ mod chat_log;
 mod containers;
 mod controls;
 mod diff;
+mod document;
 mod feed;
 mod inputs;
 mod notices;
@@ -318,6 +319,7 @@ impl Painter<'_> {
                 self.steps(placed, part, items, *selected_index);
             }
             (UiNode::Feed { .. }, Parts::Feed(part)) => self.feed(placed, part),
+            (UiNode::Document { .. }, Parts::Document(part)) => self.document(placed, part),
             (UiNode::Terminal { .. }, Parts::Terminal(part)) => self.terminal(placed, part),
             (UiNode::ChatLog { lines, .. }, Parts::ChatLog(part)) => {
                 self.chat_log(placed, part, lines);

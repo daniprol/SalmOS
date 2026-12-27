@@ -14,7 +14,21 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
             payload,
             ..Outcome::default()
         }),
-        Command::ReadFile { path } => workspace.read(path).map(|content| Outcome {
+        Command::ReadFile { path, lines: Some([first, last]) } => {
+            let (text, _) = workspace.read_document(path)?;
+            let lines: Vec<&str> = text.split('\n').collect();
+            let end = (*last).min(lines.len());
+            let start = first.saturating_sub(1).min(end);
+            let content = lines[start..end].join("\n");
+            Ok(Outcome {
+                msg_type: "file_read",
+                payload: json!({
+                    "path": path, "content": content, "lines": [start + 1, end], "total": lines.len(),
+                }),
+                ..Outcome::default()
+            })
+        }
+        Command::ReadFile { path, lines: None } => workspace.read(path).map(|content| Outcome {
             msg_type: "file_read",
             payload: json!({ "path": path, "content": content }),
             ..Outcome::default()

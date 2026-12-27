@@ -168,7 +168,7 @@ mod tests {
              end",
         );
         let model = json!({ "path": "file" });
-        let read = Command::ReadFile { path: "file2".into() };
+        let read = Command::ReadFile { path: "file2".into(), lines: None };
         assert_eq!(hooks.update(&model, &click("pick")), Some(vec![read]));
         assert_eq!(hooks.update(&model, &click("ignore")), Some(vec![]));
         assert_eq!(hooks.update(&model, &click("other")), None);

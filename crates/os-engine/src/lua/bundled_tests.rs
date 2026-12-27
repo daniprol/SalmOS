@@ -56,7 +56,7 @@ pub(super) fn list(path: &str) -> Command {
 }
 
 pub(super) fn read(path: &str) -> Command {
-    Command::ReadFile { path: path.into() }
+    Command::ReadFile { path: path.into(), lines: None }
 }
 
 pub(super) fn write(path: &str, content: &str) -> Command {

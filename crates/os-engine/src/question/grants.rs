@@ -19,7 +19,7 @@ pub struct Grant {
 
 #[derive(Debug, PartialEq)]
 enum What {
-    /// Overwrite the file with this path.
+    /// Overwrite the file with this path, or change it.
     File(String),
     /// Read with this tool of an outside service.
     Tool(String),
@@ -47,7 +47,9 @@ impl Runtime {
     /// What "always" would mean for this request. Most requests are too dangerous for it.
     pub(super) fn lasting_grant(&self, request: &Request) -> Option<Grant> {
         let what = match &request.command {
-            Command::WriteFile { path, .. } => What::File(path.clone()),
+            Command::WriteFile { path, .. } | Command::EditDocument { path, .. } => {
+                What::File(path.clone())
+            }
             // What changes something at a service asks each time. And an agent chooses what it asks
             // for as it goes, so nobody could know what they agree to.
             Command::UseService { tool, .. }
@@ -112,7 +114,7 @@ impl Runtime {
         };
         let reach = self.workspace.reach(&request.command);
         matches!(request.actor, Actor::Remote(_))
-            && matches!(request.command, Command::WriteFile { .. })
+            && matches!(request.command, Command::WriteFile { .. } | Command::EditDocument { .. })
             && request.ticket.is_none()
             && request.run().is_none()
             && !request.code_was_patched

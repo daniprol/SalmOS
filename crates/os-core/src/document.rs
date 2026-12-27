@@ -1,0 +1,23 @@
+//! An open document: plain data that the OS holds for the apps, and the steps that change it.
+//!
+//! A document is a list of [`Line`]s. A line is a line of code, and also a paragraph of a letter. Everything
+//! else, such as colors, comes from the lines and is never stored.
+//!
+//! A [`Step`] takes some lines out and puts others in their place. It holds both, so it works in both
+//! directions, and it only works while the old lines are still there. That is all there is to undo, to two
+//! people in the same text, and to an agent that works in a file while the person does.
+//!
+//! - [`mod@line`]: a line, its kind and its marks.
+//! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
+//! - [`typing`]: what a key does to the lines.
+//! - [`view`]: the part of a document that a widget shows.
+
+mod line;
+mod step;
+mod typing;
+mod view;
+
+pub use line::{Line, LineKind, Mark, MarkLook, lines_of, text_of};
+pub use step::Step;
+pub use typing::{put, selected_text};
+pub use view::{DocumentLook, Seen, Selection, Spot};

@@ -54,12 +54,20 @@ impl App for TestApp {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["add", "type", "run", "echo", "files_changed"].map(String::from).to_vec()
+        ["add", "type", "run", "echo", "show", "document", "files_changed"]
+            .map(String::from)
+            .to_vec()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         match msg.msg_type.as_str() {
             "add" => self.model["count"] = json!(self.model["count"].as_i64().unwrap() + 1),
+            // Opens a file and shows it in the widget `doc`.
+            "show" => {
+                self.model["shown"] = msg.payload["path"].clone();
+                let path = msg.text("path").unwrap_or_default().into();
+                return vec![Command::OpenDocument { path }];
+            }
             "type" => self.model["text"] = msg.payload["value"].clone(),
             "run" => return serde_json::from_value(msg.payload["commands"].clone()).unwrap(),
             "echo" => {
@@ -82,6 +90,10 @@ impl App for TestApp {
         children.extend(
             self.source.iter().chain(&self.patches).map(|json| serde_json::from_str(json).unwrap()),
         );
+        if let Some(path) = self.model["shown"].as_str() {
+            let document = json!({ "type": "document", "id": "doc", "path": path });
+            children.push(serde_json::from_value(document).unwrap());
+        }
         if self.id == super::BAR_ID {
             children = vec![UiNode::Row { gap: None, children }];
         }

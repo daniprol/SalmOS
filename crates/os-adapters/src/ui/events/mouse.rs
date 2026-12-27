@@ -1,6 +1,6 @@
 //! Clicks and drags: on widgets, menus, windows and text.
 
-use os_core::{Interaction, Message, UiNode};
+use os_core::{Interaction, Message, Spot, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
@@ -48,6 +48,8 @@ pub enum Grab {
     Text(WidgetKey),
     /// Selecting what was said in a conversation.
     ChatLog(WidgetKey),
+    /// Selecting in a document.
+    Document(WidgetKey),
     /// The picture of a web page.
     Picture(WidgetKey),
     Menu {
@@ -180,6 +182,9 @@ impl Controller {
             }
             Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
             Hit::ChatLog { key, at } => self.press_in_chat_log(key, at, is_double, mods, scene),
+            Hit::Document { key, at, on_number } => {
+                self.press_in_document(key, (at, on_number), is_double, mods, scene);
+            }
             Hit::Picture { key, at } => return Some(self.press_on_picture(key, at, is_double)),
             Hit::Slider(key) => {
                 self.view.focus = Some(key.clone());
@@ -240,6 +245,7 @@ impl Controller {
             Some((Grab::Picture(key), _, true)) => {
                 return self.drag_on_picture(&key, scene).into_iter().collect();
             }
+            Some((Grab::Document(key), _, true)) => self.drag_in_document(&key, (x, y), scene),
             Some((Grab::ChatLog(key), _, true)) => {
                 let part = super::chat_log::part_of(scene, &key);
                 if let (Some(part), Some(selected)) = (part, &mut self.view.selected) {
@@ -333,6 +339,10 @@ impl Controller {
             Some(Hit::Input { key, .. }) => Some(Hit::Input { key: key.clone(), position: 0 }),
             Some(Hit::Terminal { key, .. }) => Some(Hit::Terminal { key: key.clone(), at: 0 }),
             Some(Hit::ChatLog { key, .. }) => Some(Hit::ChatLog { key: key.clone(), at: 0 }),
+            Some(Hit::Document { key, on_number, .. }) => {
+                let (key, on_number) = (key.clone(), *on_number);
+                Some(Hit::Document { key, at: Spot::default(), on_number })
+            }
             Some(Hit::Picture { key, .. }) => Some(Hit::Picture { key: key.clone(), at: (0, 0) }),
             other => other.clone(),
         };

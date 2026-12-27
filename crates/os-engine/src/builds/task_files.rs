@@ -8,6 +8,7 @@ use os_core::{ChangeKind, Command, JournalStep, ToolCall};
 
 use super::code::{Files, SAMPLES, WROTE};
 use super::paths::check_path;
+use crate::documents::tracing::before;
 use crate::harness::is_cut;
 use crate::history::revert::deeds;
 use crate::runtime::Runtime;
@@ -55,7 +56,7 @@ impl Runtime {
     }
 
     pub(super) fn is_private_file(&self, path: &str) -> bool {
-        self.workspace.reach(&Command::ReadFile { path: path.into() }).is_private
+        self.workspace.reach(&Command::ReadFile { path: path.into(), lines: None }).is_private
     }
 
     fn keep(
@@ -107,6 +108,10 @@ impl Runtime {
         match change {
             ChangeKind::FileWritten { path, before, after, .. } => {
                 vec![(path.clone(), before.clone(), Some(after.clone()))]
+            }
+            ChangeKind::Edited { path, steps } => {
+                let after = now(path);
+                vec![(path.clone(), after.as_deref().and_then(|it| before(it, steps)), after)]
             }
             ChangeKind::FileTrashed { path, trash_path } => {
                 vec![(path.clone(), old(trash_path), None)]

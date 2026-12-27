@@ -1,0 +1,44 @@
+//! The lines of a document in the outline, with their numbers. A document can be very long, so there are only
+//! those that the person sees.
+
+use std::fmt::Write;
+
+use os_core::{Seen, UiNode};
+
+use super::{MAX_ROWS, one_line};
+use crate::ui::layout::{Parts, ScreenLayout};
+use crate::ui::view_state::WidgetKey;
+
+/// Such as `document #text src/main.rs 420 lines`.
+pub(super) fn describe_document(id: &str, path: &str, seen: Option<&Seen>) -> String {
+    let what = match seen {
+        Some(seen) if seen.problem.is_empty() => format!("{} lines", seen.total),
+        Some(seen) => seen.problem.clone(),
+        None => "0 lines".into(),
+    };
+    format!("document #{id} {path} {what}")
+}
+
+pub(super) fn write_document(out: &mut String, indent: &str, seen: &Seen) {
+    for (line, number) in seen.lines.iter().take(MAX_ROWS).zip(seen.first + 1..) {
+        // Writing to a String can't fail.
+        let _ = writeln!(out, "{indent}  {number:>4} {}", one_line(&line.text));
+    }
+}
+
+/// Leaves only the lines that are on the screen.
+pub(super) fn keep_visible(node: &mut UiNode, window: &str, layout: &ScreenLayout) {
+    let UiNode::Document { id, seen: Some(seen), .. } = node else { return };
+    let key = WidgetKey::new(window, id.as_str());
+    let mut placed = layout.windows.iter().flatten();
+    let shown = placed.find_map(|placed| match &placed.parts {
+        Parts::Document(part) if key.is(placed.window, placed.id()?) => Some(part.lines()),
+        _ => None,
+    });
+    let shown = shown.unwrap_or(0..0);
+    let known = seen.first..seen.first + seen.lines.len();
+    let (start, end) = (shown.start.max(known.start), shown.end.min(known.end));
+    let kept = if start < end { start - known.start..end - known.start } else { 0..0 };
+    seen.lines = seen.lines[kept].to_vec();
+    (seen.first, seen.colors) = (start, Vec::new());
+}

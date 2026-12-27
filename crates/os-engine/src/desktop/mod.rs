@@ -55,6 +55,9 @@
 //! | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 //! | `os.stop` | `id?` | Stops the shell commands that the window runs, or the one with this number. Only a person, here or remote |
 //! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
+//! | `os.copy_lines` | `id` of a widget, `selection` | Copies lines of a long document that the screen doesn't have. Only the person here |
+//! | `os.edit` | `id` of a widget, `version`, `steps`, `selection?`, `put?` | What somebody typed in a document. It goes through the gate as a command of the window. Only a person, here or remote |
+//! | `os.look` | `id` of a widget, `first`, `count`, `selection` | Which lines of a document somebody needs, and what they have selected. It is not stored. Only a person, here or remote |
 //! | `os.touch` | `touch`, an [`os_core::page::Touch`] | A click, a turn of the wheel or a key on the picture of a web page. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
 //! | `os.schedule` | `prompt`, `repeat`, `time`, `day?`, `id?` | Gives the agent a task for a certain time, or changes one. The fields are those of [`os_core::Plan`] |
@@ -257,6 +260,9 @@ impl Runtime {
                 // The page of a window that was minimized goes on.
                 self.move_hand(id);
             }
+            "os.edit" => self.type_in_document(message)?,
+            "os.copy_lines" => self.copy_lines(message)?,
+            "os.look" => self.look_at_document(message)?,
             "os.minimize" => self.windows.find_mut(id)?.place.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,
             "os.snap" => {
@@ -497,6 +503,7 @@ impl Runtime {
         // An older window may have had this id.
         self.forget_conversation(&id);
         self.forget_opened(&id);
+        self.forget_documents(&id);
         if wants_files_changed {
             self.enqueue(files_changed(&id), Origin::PartOf(None));
         }

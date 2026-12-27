@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::{ToolCall, ToolResult};
 use crate::app::AppState;
+use crate::document::Step;
 use crate::event::{Actor, Message};
 
 /// One undoable step. It holds both sides, so it works in either direction.
@@ -40,6 +41,8 @@ pub enum ChangeKind {
         #[serde(default)]
         made_folder: Option<String>,
     },
+    /// Some lines of a text file changed, while it was open or because an agent worked in it.
+    Edited { path: String, steps: Vec<Step> },
     /// A file or folder was moved to the trash.
     FileTrashed { path: String, trash_path: String },
     /// A file or folder got another path.

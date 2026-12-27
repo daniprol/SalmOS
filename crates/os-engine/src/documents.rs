@@ -1,0 +1,79 @@
+//! The documents that windows have open. The OS holds them, and not the apps: an app only names a path, and
+//! gets the part that is on the screen, see [`showing`]. Every change is a [`os_core::Step`], from the
+//! person's keys, from an app or from an agent, and goes through the gate as [`os_core::Command::EditDocument`].
+//!
+//! **The disk is the truth.** What somebody types is saved by itself a moment later, and always before
+//! anything else happens: before another message, and before a command that looks at files or changes
+//! them. After a file has changed, the document is read again. So nobody can work with an old text.
+//!
+//! - [`document`]: one document, and steps by people who saw an older version.
+//! - [`editing`]: the commands and messages, and undo.
+//! - [`keeping`]: reading, saving, and what happens when another program changes a file.
+//! - [`showing`]: what a widget gets, and what an app hears.
+//! - [`tracing`]: what a change did, and how to take it back, after others came.
+//! - [`colors`]: the colors of code.
+
+mod colors;
+mod document;
+mod editing;
+mod keeping;
+mod languages;
+mod showing;
+#[cfg(test)]
+mod tests;
+pub(crate) mod tracing;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use os_core::Selection;
+
+use document::Document;
+
+/// This message tells an app about a document that it has open, whenever something about it changes:
+/// `{ path, lines, version, saved, problem?, selection? }`
+pub(crate) const DOCUMENT: &str = "document";
+
+#[derive(Default)]
+pub(crate) struct Documents {
+    /// Which window may show and change which file, by its path from the workspace folder.
+    opened: BTreeSet<(String, String)>,
+    /// By path.
+    loaded: BTreeMap<String, Document>,
+    /// What people look at. There is one for each person, because two can look at different parts.
+    looks: BTreeMap<Place, Look>,
+}
+
+/// A widget on a window, and who looks at it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Place {
+    window: String,
+    widget: String,
+    who: String,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Look {
+    path: String,
+    /// The lines on the screen, and some around them.
+    first: usize,
+    count: usize,
+    selection: Selection,
+}
+
+/// The one name of a file here: `a/b.txt` for `./a//b.txt`.
+fn plain(path: &str) -> String {
+    let parts = path.split('/').filter(|part| !matches!(*part, "" | "."));
+    parts.collect::<Vec<_>>().join("/")
+}
+
+impl Documents {
+    fn may_use(&self, window_id: &str, path: &str) -> bool {
+        self.opened.contains(&(window_id.into(), path.into()))
+    }
+
+    /// The windows that have a document open.
+    fn windows_of(&self, path: &str) -> Vec<String> {
+        let opened = self.opened.iter().filter(|(_, it)| it == path);
+        opened.map(|(window, _)| window.clone()).collect()
+    }
+}

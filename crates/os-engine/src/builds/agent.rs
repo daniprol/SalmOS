@@ -31,7 +31,7 @@ impl Runtime {
         call: &ToolCall,
     ) -> Result<Answer, String> {
         match call {
-            ToolCall::FsOps { op, path, content, old } => {
+            ToolCall::FsOps { op, path, content, old, .. } => {
                 self.build_file(build, *op, path, (old, content)).map(Answer::Now)
             }
             ToolCall::CheckApp {} => {

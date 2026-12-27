@@ -120,14 +120,14 @@ impl Publish {
             // The last one that is written.
             "file_written" if msg.text("path") == Some(&self.file(MANIFEST)) => {
                 (self.is_written, self.doing) = (true, Doing::Nothing);
-                return vec![Command::ReadFile { path: self.file(MANIFEST) }];
+                return vec![Command::ReadFile { path: self.file(MANIFEST), lines: None }];
             }
             "file_read" if msg.text("path") == Some(&self.file(MANIFEST)) => {
                 // A program is in the manifest itself, because only text can be a file of its own.
                 let package = msg.text("content").and_then(|text| Package::read(text).ok());
                 self.code = package.and_then(|package| package.files.get(&package.entry).cloned());
                 if self.code.is_none() {
-                    return vec![Command::ReadFile { path: self.file(CODE) }];
+                    return vec![Command::ReadFile { path: self.file(CODE), lines: None }];
                 }
             }
             "file_read" if msg.text("path") == Some(&self.file(CODE)) => {

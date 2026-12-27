@@ -66,6 +66,9 @@ impl Controller {
         if self.move_in_choice(key, scene) {
             return Vec::new();
         }
+        if let Some(messages) = self.document_key(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.text_key(key, mods, scene) {
             return messages;
         }
@@ -109,6 +112,9 @@ impl Controller {
             return messages;
         }
         if let Some(messages) = self.text_for_picture(text, scene) {
+            return messages;
+        }
+        if let Some(messages) = self.text_for_document(text, scene) {
             return messages;
         }
         if let Some(messages) = self.insert_text(text, scene) {

@@ -108,7 +108,7 @@ fn a_program_is_an_app_like_every_other() {
     assert_eq!(app.remembers(), ["count"]);
 
     let commands = app.update(message("add"));
-    assert_eq!(commands, [Command::ReadFile { path: "a.txt".into() }]);
+    assert_eq!(commands, [Command::ReadFile { path: "a.txt".into(), lines: None }]);
     assert_eq!(app.state_json()["count"], 1);
     assert!(app.apply_lua_patch("x = 1").unwrap_err().to_string().contains("compiled program"));
 }

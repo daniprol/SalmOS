@@ -1,7 +1,7 @@
 //! What is under the mouse. It looks only at the boxes from the layout, so it always agrees
 //! with what is drawn.
 
-use os_core::{ButtonKind, UiNode};
+use os_core::{ButtonKind, Spot, UiNode};
 use os_look::widgets::Act;
 
 use super::agent_box::ANSWER;
@@ -72,6 +72,13 @@ pub enum Hit {
     ChatLog {
         key: WidgetKey,
         at: usize,
+    },
+    /// A document, and the place in its text that is closest to the mouse. On the number of a line it is that
+    /// whole line.
+    Document {
+        key: WidgetKey,
+        at: Spot,
+        on_number: bool,
     },
     /// The picture of a web page, and the pixel of it that is under the mouse.
     Picture {
@@ -166,7 +173,8 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
             | Hit::FeedRow { key, .. }
             | Hit::Input { key, .. }
             | Hit::Terminal { key, .. }
-            | Hit::ChatLog { key, .. },
+            | Hit::ChatLog { key, .. }
+            | Hit::Document { key, .. },
         ) => Some(key.clone()),
         Some(Hit::Answer(answer)) => {
             layout.permission.first().map(|frame| WidgetKey::new(frame.window, *answer))
@@ -330,6 +338,11 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         (_, Parts::ChatLog(part)) => {
             Some(Hit::ChatLog { key: key(placed), at: part.position_at(x, y) })
         }
+        (_, Parts::Document(part)) => Some(Hit::Document {
+            key: key(placed),
+            at: part.spot_at(x, y),
+            on_number: part.numbers.contains(x, y),
+        }),
         (_, Parts::Rows(part)) if part.view.contains(x, y) => {
             let row = part.rows.iter().find(|(_, row)| row.contains(x, y));
             row.map(|(index, _)| item(*index)).or_else(|| beside_rows(placed))

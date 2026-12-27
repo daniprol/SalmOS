@@ -186,7 +186,7 @@ pub(crate) fn cut_middle(text: &str, max: usize) -> String {
 }
 
 /// The first `max` characters of a text, with a note about the rest.
-fn cut(text: &str, max: usize) -> String {
+pub(crate) fn cut(text: &str, max: usize) -> String {
     match text.char_indices().nth(max) {
         Some((end, _)) => {
             format!("{}... ({} more characters)", &text[..end], text[end..].chars().count())

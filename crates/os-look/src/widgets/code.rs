@@ -1,0 +1,73 @@
+//! The colors of code, and the ground of the lines that somebody works in.
+//!
+//! No theme lists these colors. Each is made from one hue and from the paper of the theme, so that code can be
+//! read in all of them, also in those that people make.
+
+use super::*;
+use crate::skin::*;
+use crate::theme::*;
+
+/// What letters are in a program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Token {
+    Keyword,
+    Type,
+    Function,
+    Words,
+    Number,
+    Name,
+}
+
+impl Theme {
+    pub fn token_ink(&self, token: Token) -> Rgba {
+        self.readable(match token {
+            Token::Keyword => hex(0xa02fc4),
+            Token::Type => hex(0x0b7f8c),
+            Token::Function => hex(0x2563d8),
+            Token::Words => hex(0x2c8237),
+            Token::Number => hex(0xb8580b),
+            Token::Name => hex(0xb0304e),
+        })
+    }
+
+    /// Behind words that a search found.
+    pub fn found_ground(&self) -> Rgba {
+        self.paper().mix(hex(0xf5b400), 0.45)
+    }
+
+    /// Behind the line with the caret.
+    pub fn line_ground(&self) -> Rgba {
+        self.paper().mix(self.dim, 0.09)
+    }
+}
+
+impl Ui<'_> {
+    /// A thin line below letters: a link, or something wrong.
+    pub fn under_letters(&mut self, r: Rect, ink: Rgba) {
+        let h = self.c.hair(self.t.line_w());
+        self.c.rect(rect(r.x, r.bottom() - 3.0, r.w, h), ink);
+    }
+
+    /// A thin line through letters.
+    pub fn through_letters(&mut self, r: Rect, ink: Rgba) {
+        let h = self.c.hair(self.t.line_w());
+        self.c.rect(rect(r.x, r.y + r.h * 0.55, r.w, h), ink);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn code_can_be_read_in_every_theme() {
+        use Token::*;
+        for theme in crate::theme::all() {
+            for token in [Keyword, Type, Function, Words, Number, Name] {
+                let ink = theme.token_ink(token);
+                let contrast = contrast(ink, theme.paper());
+                assert!(contrast >= 4.5, "{token:?} in {}: {contrast}", theme.id);
+            }
+        }
+    }
+}
