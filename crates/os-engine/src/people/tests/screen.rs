@@ -1,6 +1,6 @@
 //! The app People, used with its widgets.
 
-use os_core::{Actor, AnswerRule, TalkKind, ToolCall};
+use os_core::{Actor, AnswerRule, Role, TalkKind, ToolCall};
 use serde_json::json;
 
 use super::hub::{Hub, Someone, befriend};
@@ -169,4 +169,35 @@ fn an_invitation_opens_with_a_button_and_its_link_is_nowhere() {
     assert!(shown.contains("Ana invited you to") && !shown.contains("quic:"), "{shown}");
     ben.acts("person_join", json!({ "arg": talk }));
     assert!(ben.desk.os.windows.iter().any(|window| window.app.title() == "Trip plan"));
+}
+
+#[test]
+fn a_workspace_is_shared_with_somebody_by_their_name() {
+    let (hub, mut ana, mut ben) = ana_and_ben();
+    befriend(&mut ana, &mut ben);
+    crate::apps::add_built_in(&mut ana.desk.os.registry);
+    ana.does("os.new_space", json!({ "name": "Lisbon trip" }));
+    ana.desk.person("space:Lisbon trip", "os.offer", json!({}));
+    let shown = json!(ana.desk.window("share")).to_string();
+    assert!(shown.contains("Whoever has the link") && shown.contains("Ben"), "{shown}");
+    ana.desk.person("share", "may", json!({ "index": 1 }));
+    ana.desk.person("share", "who", json!({ "index": 1 }));
+    assert!(json!(ana.desk.window("share")).to_string().contains("Invite Ben"));
+    ana.desk.person("share", "send", json!({}));
+    ana.rest();
+    assert!(hub.letters_for("ben").is_empty(), "there is no link yet");
+    let invite = ana.desk.os.invites()[0].clone();
+    assert_eq!(invite.role, Role::Editor);
+    ana.desk.os.set_link(&invite.id, "quic://secret".into());
+    ana.rest();
+    let shown = json!(ana.desk.os.desktop()).to_string();
+    assert!(shown.contains("Ben finds the invitation in People") && !shown.contains("quic:"));
+    ben.later();
+    let invited = TalkKind::Invited { title: "Lisbon trip".into(), link: "quic://secret".into() };
+    assert_eq!(ben.desk.os.circle.talks[0].what, invited);
+
+    let send = json!({ "person": "key-ben" });
+    for actor in [Actor::Agent("salmos".into()), Actor::Remote("Ben".into())] {
+        assert!(ana.desk.send(actor, "space:Lisbon trip", "os.send_link", send.clone()).is_err());
+    }
 }

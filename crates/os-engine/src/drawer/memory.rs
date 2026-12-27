@@ -151,6 +151,15 @@ impl Runtime {
         self.memory.write(&app, fields)
     }
 
+    /// The name of the memory that a new window of an app gets. In each workspace the app remembers something
+    /// else. No app has an `@` in its id.
+    pub(crate) fn memory_name(&self, app_id: &str) -> String {
+        match self.current_space() {
+            Some(space) => format!("{app_id}@{}", space.name),
+            None => app_id.into(),
+        }
+    }
+
     /// The window that keeps the memory of an app. There is only one, because a second one would not
     /// know what the first one remembers.
     pub(crate) fn window_with_memory(&self, app_id: &str) -> Option<String> {

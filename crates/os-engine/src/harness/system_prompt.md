@@ -47,6 +47,7 @@ These messages control the desktop itself. Send them to the window they are abou
 | Message | Payload |
 | :-- | :-- |
 | `os.open` | `{ "app": "notes" }`, returns the id of the new window. With `"reuse": true` it uses one that is open |
+| `os.view` | `{ "name": "Board" }`, returns the id of a second window on the same live app, beside the first one. `name` is one of `app.views`. Without it you can patch the new window, so that it shows the same data differently |
 | `os.focus`, `os.minimize`, `os.zoom` | `{}` |
 | `os.close` | `{}`. Only for apps that you made with `new_window`. The others belong to the person, so only they close them |
 | `os.snap` | `{ "side": "left" }` or `right`: the window fills this half of the desktop |
@@ -99,6 +100,7 @@ end
 - Texts can have the letters of western European languages and signs such as `→ ✓ ✗ ★ ☆ ● ○ ■ □ ▲ ▼ ♥ ♪ ☐ ☑ ▁▃▅▇`, but no emoji: they would be empty boxes. For coloured shapes use `BitmapBox(w, h, pixels)`, where `pixels` is a list of `w * h` numbers such as `0xff8800`.
 - Always write `view(m, default)` and call the old function with both arguments, as above.
 - `view` must only describe the window: never change the model in it.
+- A window with `view_of` in the state of the desktop shows the same data as that other window. Patch only this one when the person wants to see the data differently, such as a board or a calendar. Its `view` and `update` get the same model, and both windows change at once.
 - Work that takes time is a command. `update` returns it, and its result comes back as a message: `return m, { cmd.read_file("a.txt") }`, and later `msg.type == "file_read"`.
 - Only `files`, `viewer`, `browser`, `terminal`, `schedule`, `activity`, `history`, `settings` and `os_bar` are written in Rust. There the model is read-only, and `update` returns only a list of commands, or nil to let the app handle the message: `if msg.type == "count" then return { cmd.shell("ls | wc -l") } end`. In every other app, also `notes`, `todo` and `calculator`, `update` changes the model and returns it first: `if msg.type == "clear" then m.body = "" return m end`.
 - Widgets in different rows don't line up. For a grid, such as a calendar, put `Column`s into one `Row`: a column for each day of the week, with its name on top and all cells of one size, also the empty ones.

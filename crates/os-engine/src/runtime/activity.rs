@@ -40,9 +40,9 @@ impl Runtime {
 
     /// Whether the window of a built-in app is there and not minimized.
     pub(crate) fn is_on_screen(&self, app_id: &str) -> bool {
-        self.windows.iter().any(|window| {
-            window.app_id == app_id && window.source.is_none() && !window.place.minimized
-        })
+        self.windows
+            .iter()
+            .any(|window| window.app_id == app_id && window.source.is_none() && window.is_seen())
     }
 
     /// What the agent and the shell do now.

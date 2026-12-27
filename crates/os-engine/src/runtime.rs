@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use os_core::{
     Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher, FitCheck,
     Gauge, Invite, JoinDesktop, Language, Mail, Message, Online, OsError, PackageReader, People,
-    PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    PictureReader, Reading, Secrets, Settings, Space, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -122,6 +122,9 @@ pub struct Runtime {
     pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,
     /// The open invitations to this desktop.
+    /// The workspaces, see [`crate::desktop`], and the id of the one on the screen.
+    pub(crate) spaces: Vec<Space>,
+    pub(crate) in_space: Option<String>,
     pub(crate) invites: Vec<Invite>,
     /// The person's other computers.
     pub(crate) devices: Devices,
@@ -129,8 +132,8 @@ pub struct Runtime {
     /// Goes to somebody else's desktop. `None` where there is no network.
     pub(crate) join: Option<JoinDesktop>,
     pub(crate) visits: Vec<Visit>,
-    /// The invitation whose link the person wants to copy, once it has one.
-    pub(crate) wanted_link: Option<String>,
+    /// Whoever gets the link of an invitation, once it has one.
+    pub(crate) wanted_links: Vec<sharing::WantedLink>,
     /// The name of the person on this computer.
     person: String,
     pub(crate) marks: Marks,
@@ -319,7 +322,7 @@ impl Runtime {
     /// person agrees with what the code does.
     pub(crate) fn runs_agent_code(&self, window_id: &str) -> bool {
         match self.windows.get(window_id) {
-            Some(window) => window.runs_agent_code(),
+            Some(window) => window.runs_agent_code() || self.has_own_view(window_id),
             None => self.app(window_id).is_some_and(was_patched),
         }
     }
@@ -337,7 +340,11 @@ impl Runtime {
             settings::SECRET => return self.keep_secret(message),
             _ => {}
         }
+        self.follow_main(&message.window_id);
         self.merge_typing(&mut message);
+        if !message.msg_type.starts_with("os.") {
+            message.window_id = self.who_hears(&message.window_id);
+        }
         let picture = take_pixels(&mut message);
         let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
         let is_private = self.is_private_window(&message.window_id);
@@ -374,15 +381,18 @@ impl Runtime {
             Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
+        // The model is in the main window, also when a second view with code of its own hears the message.
+        let keeper = self.main_of(&message.window_id).unwrap_or(message.window_id.clone());
+        let before = self.app_mut(&keeper)?.snapshot();
         let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
-        let before = app.snapshot();
         let mut received = message.clone();
         if let Some(pixels) = picture {
             received.payload["picture"]["pixels"] = pixels;
         }
         let commands = app.update(received);
-        let after = app.snapshot();
+        self.give_to_main(&message.window_id)?;
+        let after = self.app_mut(&keeper)?.snapshot();
         let changed = before != after;
 
         if let Some(step) = &step
@@ -390,10 +400,10 @@ impl Runtime {
             && message.window_id != BAR_ID
             && !is_trial
         {
-            self.history.record_app(self.store.as_mut(), &event, step, before, after)?;
+            self.history.record_app(self.store.as_mut(), &event, &keeper, step, before, after)?;
         }
         if changed {
-            self.windows.grow(&message.window_id);
+            self.windows.grow(&keeper);
         }
         if is_action {
             if !matches!(message.actor, Actor::Agent(_))

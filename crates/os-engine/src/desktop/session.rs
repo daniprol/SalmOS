@@ -1,7 +1,7 @@
 //! Saves the desktop after every step and brings it back at the next start. A closed window is
 //! saved in the same way, so that undo can bring it back.
 
-use os_core::{Actor, AppState, ChangeKind, Message, OsError, SavedWindow, Timer};
+use os_core::{Actor, AppState, ChangeKind, Message, OsError, SavedWindow, Space, Timer};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -33,6 +33,11 @@ struct Session {
     /// The windows with a trial, which are over at the next start.
     #[serde(default)]
     trials: Vec<String>,
+    /// Without those on other computers.
+    #[serde(default)]
+    spaces: Vec<Space>,
+    #[serde(default)]
+    in_space: Option<String>,
 }
 
 /// The default theme before SalmOS had one of its own.
@@ -54,6 +59,8 @@ impl Runtime {
                 .map(Window::save)
                 .collect(),
             trials: self.trials(),
+            spaces: self.spaces.iter().filter(|space| space.host.is_none()).cloned().collect(),
+            in_space: self.current_space().filter(|it| it.host.is_none()).map(|it| it.id.clone()),
         };
         self.store.set_value(SESSION, &serde_json::to_value(session)?)?;
         self.save_memories();
@@ -86,6 +93,8 @@ impl Runtime {
             let window = self.restore_window(saved);
             self.windows.add(window);
         }
+        self.spaces = session.spaces;
+        self.go_to(session.in_space);
         Ok(())
     }
 
@@ -114,6 +123,11 @@ impl Runtime {
         if has_to_know && !self.is_ready_to_close(id, actor)? {
             return Ok(());
         }
+        if self.visit(id).is_some_and(|visit| visit.is_space()) {
+            // The host decides what is in a workspace.
+            self.windows.find_mut(id)?.place.minimized = true;
+            return Ok(());
+        }
         if is_trial || self.is_visit(id) {
             return self.remove_window(id);
         }
@@ -122,6 +136,11 @@ impl Runtime {
             window.closes_for = Some(by.clone());
             return Ok(());
         }
+        // First, so that undo brings back the main window before them.
+        for view in self.views_of(id) {
+            self.close(&view, by)?;
+        }
+        let window = self.windows.find_mut(id)?;
         let (label, saved) = (closed_label(window.app.title()), window.save());
         // Closing History after a look at the past must not end the undone future.
         let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
@@ -165,6 +184,9 @@ impl Runtime {
 
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
+        for view in self.views_of(id) {
+            self.remove_window(&view)?;
+        }
         if let Err(error) = self.save_memory(id) {
             self.show_error("", error.to_string());
         }
@@ -190,6 +212,7 @@ impl Runtime {
         window.memory = window.memory.filter(|app| self.window_with_memory(app).is_none());
         let id = window.id.clone();
         self.windows.add(window);
+        self.place_in_spaces();
         self.announce_opened_window(&id);
         // The desktop may be smaller than it was then.
         self.windows.set_area(self.windows.area());
@@ -205,7 +228,12 @@ impl Runtime {
             Some(source) => (self.from_source)(&saved.app_id, source),
             None => self.registry.open(&saved.app_id),
         };
-        let app = app.and_then(|mut app| app.restore(&saved.state).map(|()| app));
+        let view = saved.view_of.as_ref().and_then(|it| it.name.as_deref());
+        let app = app.and_then(|mut app| {
+            app.restore(&saved.state)?;
+            view.map_or(Ok(()), |name| app.view_as(name))?;
+            Ok(app)
+        });
         let app = app.unwrap_or_else(|problem| Box::new(StandIn::new(&saved, &problem)));
         Window {
             id: saved.id,
@@ -221,8 +249,10 @@ impl Runtime {
             closes_for: None,
             history_seen: 0,
             memory: saved.memory,
+            view_of: saved.view_of,
             screen: None,
             home: None,
+            is_away: false,
         }
     }
 }
@@ -234,6 +264,7 @@ impl Window {
             app_id: self.app_id.clone(),
             source: self.source.clone(),
             memory: self.memory.clone(),
+            view_of: self.view_of.clone(),
             // Another screen is over at the next start.
             place: self.home.unwrap_or(self.place),
             // It can have the private words too.

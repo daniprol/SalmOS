@@ -3,11 +3,12 @@
 //! They are in the settings and not in the history, because a person presses undo to get their work back,
 //! and not an icon.
 
-use os_core::{IconName, Icons, MenuItem, Message, OsError, UiNode, WidgetMenu, tr};
+use os_core::{CopiedFiles, IconName, Icons, MenuItem, Message, OsError, UiNode, WidgetMenu, tr};
 use serde_json::{Value, json};
 
-use super::text;
+use super::{folder_of, text};
 use crate::apps::{DRAWER_ID, PEOPLE_ID, SETTINGS_ID, file_icon, opens_path};
+use crate::effects::space_files::inside;
 use crate::runtime::Runtime;
 
 /// An app, by its id.
@@ -86,6 +87,9 @@ impl Runtime {
             return self.keep_icons(icons);
         }
         let id = text(message, "arg")?;
+        let file = id.strip_prefix(FILE);
+        let file = file.map(|path| format!("{FILE}{}", self.whole_path(&message.window_id, path)));
+        let id = file.as_deref().unwrap_or(id);
         icons.hidden.retain(|other| other != id);
         if message.msg_type == "os.pin" {
             if self.icon(id).is_none() {
@@ -143,11 +147,19 @@ impl Runtime {
     }
 
     /// The `os.open` that a click on a file means.
-    pub(super) fn opening(&self, path: &str) -> Result<Value, OsError> {
-        if !self.workspace.exists(path) {
+    pub(super) fn opening(&mut self, message: &Message) -> Result<Value, OsError> {
+        let path = self.whole_path(&message.window_id, text(message, "path")?);
+        if !self.workspace.exists(&path) {
             return Err(OsError::File(format!("`{path}` does not exist")));
         }
-        Ok(opens_path(path, self.workspace.folder(path).is_ok()))
+        let is_folder = self.workspace.folder(&path).is_ok();
+        // The window opens in the workspace on the screen, and there it knows only the folder of that.
+        let folder = self.current_space().and_then(folder_of);
+        let inner = folder.as_deref().and_then(|folder| inside(folder, &path));
+        if inner.is_none() && self.current_space().is_some() {
+            self.go_to(None);
+        }
+        Ok(opens_path(inner.unwrap_or(&path), is_folder))
     }
 
     /// `os.copy_files`: remembers what the person wants to paste.
@@ -156,8 +168,12 @@ impl Runtime {
             "paths": message.payload["paths"],
             "cut": message.payload["cut"] == true,
         }));
-        self.copied_files =
+        let mut files: CopiedFiles =
             files.map_err(|_| OsError::Invalid("the message needs `paths`".into()))?;
+        for path in &mut files.paths {
+            *path = self.whole_path(&message.window_id, path);
+        }
+        self.copied_files = files;
         Ok(())
     }
 }

@@ -127,7 +127,9 @@ impl Candidate {
     fn as_update(&self, app: &SavedApp, services: &[ServiceInfo]) -> Vec<UiNode> {
         let may = match &self.about {
             Ok(About::App(_, may)) => may,
-            Ok(About::Theme(..)) => return vec![dim(tr("This is no app any more"))],
+            Ok(About::Theme(..) | About::Space { .. }) => {
+                return vec![dim(tr("This is no app any more"))];
+            }
             Err(problem) => return vec![text(visible(problem), TextStyle::Error)],
         };
         let more = more_than_before(may, &app.asks, services);

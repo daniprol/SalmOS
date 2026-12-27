@@ -12,9 +12,12 @@ pub(crate) const COMPILED_ENTRY: &str = "app.wasm";
 
 /// The program that a package begins with. `None` when it begins with a text or has no such file.
 pub(crate) fn program_in(package: &Package) -> Option<Result<Vec<u8>, OsError>> {
-    let Some(PackedFile::Bytes { base64 }) = package.files.get(&package.entry) else {
-        return None;
-    };
+    unpacked(package.files.get(&package.entry)?)
+}
+
+/// The bytes of a program. `None` when the file is a text.
+pub(crate) fn unpacked(file: &PackedFile) -> Option<Result<Vec<u8>, OsError>> {
+    let PackedFile::Bytes { base64 } = file else { return None };
     Some(BASE64_STANDARD.decode(base64).map_err(problem))
 }
 

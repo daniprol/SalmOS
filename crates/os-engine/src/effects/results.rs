@@ -170,8 +170,9 @@ impl Runtime {
         }
     }
 
-    fn reply(&mut self, request: &Request, msg_type: &str, payload: Value) {
+    fn reply(&mut self, request: &Request, msg_type: &str, mut payload: Value) {
         if self.app(&request.window_id).is_some() {
+            self.without_folder(&request.window_id, &mut payload);
             let message = Message::new(Actor::System, &request.window_id, msg_type, payload);
             self.enqueue(message, Origin::PartOf(request.step.clone()));
         }

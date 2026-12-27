@@ -31,7 +31,14 @@ impl Recorder {
         let event = self.event(message, at_ms);
         let state = |model: i32| AppState { model: json!(model), patches: vec![] };
         self.history
-            .record_app(&mut self.store, &event, step, state(model - 1), state(model))
+            .record_app(
+                &mut self.store,
+                &event,
+                &message.window_id,
+                step,
+                state(model - 1),
+                state(model),
+            )
             .unwrap();
     }
 

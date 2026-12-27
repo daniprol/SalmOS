@@ -8,7 +8,7 @@
 //! - `devices`: the other computers, on the same page. Messages: `device_`
 //! - `person`: somebody whom the person knows, or who wants that. Messages: `person_`
 //! - `group`: several of them. Messages: `group_`
-//! - `spaces`: what is shared now. Messages: `space_`
+//! - `spaces`: what is shared now, and a page for each workspace. Messages: `space_`
 //!
 //! `talks` shows what went between people, and `folders` is where the person chooses what their agent may read
 //! for others. What people say to each other is private, so agents see only who is there.
@@ -147,6 +147,11 @@ impl App for People {
             name if name.starts_with("device_") => {
                 model.at = Place::You;
                 model.devices.update(&msg, system)
+            }
+            // From the taskbar.
+            "space_start" => {
+                model.at = Place::Space(0);
+                Vec::new()
             }
             name if name.starts_with("space_") => model.spaces.update(&msg, system),
             name if name.starts_with("person_") => match &model.at {

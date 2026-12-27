@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::event::{Actor, Message};
+use crate::remote::People;
 use crate::run::Run;
 use crate::ui::{AgentStatus, Desktop, TITLE_MENU, UiNode};
 
@@ -59,8 +60,14 @@ pub struct Invite {
 pub struct Space {
     pub id: String,
     pub name: String,
-    /// The ids of its windows.
+    /// The ids of its windows, also of closed ones, because undo can open them again.
     pub windows: Vec<String>,
+    /// Whose computer it is on. `None` for this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// Who else is there now, and at which window. Only in what system apps see.
+    #[serde(default, skip_serializing_if = "People::is_empty")]
+    pub people: People,
 }
 
 /// Another computer of the person, which can open this desktop at any time, and whose desktop opens here.
@@ -187,7 +194,7 @@ impl Scope {
             windows: windows
                 .into_iter()
                 .filter(|it| it.id().is_some_and(is_in))
-                .map(without_title_menu)
+                .map(for_a_guest)
                 .collect(),
             news: news.into_iter().filter(|(id, _)| is_in(id)).collect(),
             focused: focused.filter(|id| is_in(id)),
@@ -216,11 +223,16 @@ impl Scope {
     }
 }
 
-/// What the OS offers for a window is only for the person.
-fn without_title_menu(mut window: UiNode) -> UiNode {
+/// What the OS offers for a window is only for the person, and so are the words that they have not sent yet.
+fn for_a_guest(mut window: UiNode) -> UiNode {
     if let UiNode::Window { menus, .. } = &mut window {
         menus.retain(|menu| menu.of != TITLE_MENU);
     }
+    window.each(&mut |node| {
+        if let UiNode::Input { value, own: true, .. } = node {
+            value.clear();
+        }
+    });
     window
 }
 
@@ -307,7 +319,8 @@ mod tests {
     #[test]
     fn a_workspace_has_the_windows_that_it_names() {
         let windows = vec!["notes".into(), "files".into(), "closed".into()];
-        let spaces = [Space { id: "launch".into(), name: "Launch".into(), windows }];
+        let spaces =
+            [Space { id: "launch".into(), name: "Launch".into(), windows, ..Space::default() }];
         let part = |id: &str| Scope::Space { id: id.into() }.part_of(desktop(), &spaces);
         assert_eq!(ids(&part("launch")), ["notes", "files"]);
         assert!(part("other").windows.is_empty());

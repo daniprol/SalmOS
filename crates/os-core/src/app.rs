@@ -1,5 +1,7 @@
 //! What an app is. Built-in Rust apps and Lua apps implement the same trait.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -17,7 +19,7 @@ use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
-use crate::share::{DeviceInfo, Invite};
+use crate::share::{DeviceInfo, Invite, Space};
 use crate::shortcut::Shortcuts;
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
@@ -75,6 +77,22 @@ pub trait App {
     /// The top-level fields of the model that the OS keeps for the next window of the app.
     fn remembers(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// The names of its views, such as `Board`, for a second window on the same data. `None` when there can't
+    /// be a second one, because not everything that the app shows is in its model.
+    fn views(&self) -> Option<Vec<String>> {
+        None
+    }
+
+    /// A window whose widgets fit between the messages of a talk, see [`CARD`].
+    fn card(&self) -> Option<UiNode> {
+        None
+    }
+
+    /// Shows one of its views from now on.
+    fn view_as(&mut self, name: &str) -> Result<(), OsError> {
+        Err(OsError::Invalid(format!("the app has no view `{name}`")))
     }
 
     /// Whether the app is about the person's private words, such as their mail. Then what they type
@@ -180,6 +198,18 @@ pub struct SystemInfo {
     /// The other computers of the person.
     #[serde(default)]
     pub devices: DeviceInfo,
+    /// The workspaces. A window can be in one of them.
+    #[serde(default)]
+    pub spaces: Vec<Space>,
+    /// The cards of the windows in the workspaces of this computer, by window.
+    #[serde(default)]
+    pub cards: BTreeMap<String, UiNode>,
+    /// The id of the one on the screen. `None` for the person's own desktop.
+    #[serde(default)]
+    pub space: Option<String>,
+    /// How others see the person, such as `Dani`.
+    #[serde(default)]
+    pub person: String,
     /// The people that the person knows. Their agents can ask each other.
     #[serde(default)]
     pub circle: Circle,
@@ -246,11 +276,17 @@ pub struct ChangeInfo {
     pub why: Option<String>,
 }
 
+/// The name of the view that an app has for the talk of a workspace.
+pub const CARD: &str = "Card";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppInfo {
     pub id: String,
     pub title: String,
     pub icon: IconName,
+    /// See [`App::card`].
+    #[serde(default)]
+    pub has_card: bool,
 }
 
 /// An app in the drawer: an agent made it and the person kept it, or it is from somebody else.
@@ -284,6 +320,9 @@ pub struct WindowInfo {
     pub icon: IconName,
     pub focused: bool,
     pub minimized: bool,
+    /// It is in a workspace that is not on the screen, or the other way round.
+    #[serde(default)]
+    pub away: bool,
     /// An agent made the app, and the drawer doesn't have it like this.
     pub unsaved: bool,
     /// See [`App::news`].

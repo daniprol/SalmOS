@@ -1,6 +1,6 @@
 //! The person's other computers: what may be done from them, second screens, and settings that come along.
 
-use os_core::{Actor, Baggage, Command, Pairing, UiNode};
+use os_core::{Actor, Baggage, Command, Pairing, Space, UiNode};
 use serde_json::{Value, json};
 
 use super::claude;
@@ -126,6 +126,13 @@ fn a_window_is_on_one_screen_only() {
     desk.send(laptop(), "desktop", "os.open", json!({ "app": "weak" })).unwrap();
     assert!(shown(&desk.os.desktop_on("L").windows).contains(&"weak"));
     assert_eq!(shown(&desk.os.desktop().windows), ["two"]);
+    // It keeps its windows while the person here goes to a workspace.
+    let trip = Space { id: "space:Trip".into(), name: "Trip".into(), ..Space::default() };
+    desk.os.spaces.push(trip);
+    desk.person("desktop", "os.go_space", json!({ "id": "space:Trip" }));
+    assert!(desk.os.desktop().windows.is_empty());
+    assert!(shown(&desk.os.desktop_on("L").windows).contains(&"one"));
+    desk.person("desktop", "os.go_space", json!({}));
 
     desk.person("desktop", "os.end_screen", json!({ "id": "L" }));
     assert_eq!(desk.os.desktop().windows.len(), 3);

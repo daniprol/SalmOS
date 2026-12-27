@@ -50,8 +50,12 @@ fn installed() -> BuildState {
 fn window(builds: Vec<Build>) -> Window {
     let mut registry = Registry::new();
     add_built_in(&mut registry);
-    let info =
-        AppInfo { id: "trip-planner".into(), title: "My trips".into(), icon: IconName::Globe };
+    let info = AppInfo {
+        id: "trip-planner".into(),
+        title: "My trips".into(),
+        icon: IconName::Globe,
+        has_card: false,
+    };
     let saved = SavedApp {
         info,
         tags: Vec::new(),

@@ -1,6 +1,6 @@
 //! The open windows: their order, places and sizes.
 
-use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode};
+use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode, ViewOf};
 use serde_json::Value;
 
 use super::room::{is_tall, room_for};
@@ -58,10 +58,14 @@ pub struct Window {
     /// The app whose memory this window keeps, see [`crate::drawer::memory`]. No two windows have the
     /// same.
     pub memory: Option<String>,
+    /// Set when it is only another view of the app in another window, see [`super::views`].
+    pub view_of: Option<ViewOf>,
     /// The id of the device that shows it, see [`crate::runtime`]. `None` for this computer.
     pub screen: Option<String>,
     /// Where it was here before it went to another screen.
     pub home: Option<Place>,
+    /// It is in a workspace that is not on the screen, or the other way round, see [`super::spaces`].
+    pub is_away: bool,
 }
 
 impl Window {
@@ -69,9 +73,26 @@ impl Window {
         self.wants("files_changed")
     }
 
-    /// Whether the app asked for a message that the OS sends by itself.
+    /// Whether the app asked for a message that the OS sends by itself. A second view doesn't, because the
+    /// main window has it already.
     pub fn wants(&self, msg_type: &str) -> bool {
-        self.app.available_messages().iter().any(|name| name == msg_type)
+        self.view_of.is_none() && self.app.available_messages().iter().any(|name| name == msg_type)
+    }
+
+    /// Whether it is on the screen of this computer now.
+    pub fn is_visible(&self) -> bool {
+        self.is_on(None)
+    }
+
+    /// The same for the screen of a device. That one is not in a workspace: it keeps what it has.
+    pub fn is_on(&self, screen: Option<&str>) -> bool {
+        let is_away = self.is_away && screen.is_none();
+        !self.place.minimized && !is_away && self.screen.as_deref() == screen
+    }
+
+    /// Whether anybody can see it, here or on the screen of a device.
+    pub fn is_seen(&self) -> bool {
+        self.is_on(self.screen.as_deref())
     }
 
     /// Whether an agent wrote the app or a part of it.
@@ -135,19 +156,20 @@ impl Windows {
 
     /// The same on the screen of a device.
     pub fn front_on(&self, screen: Option<&str>) -> Option<&Window> {
-        let is_shown = |it: &&Window| !it.place.minimized && it.screen.as_deref() == screen;
-        self.list.iter().rfind(is_shown)
+        self.list.iter().rfind(|window| window.is_on(screen))
     }
 
     /// The window of an app that was in front last. A saved app has a `source`.
     pub fn latest_of(&self, app_id: &str, source: Option<&str>) -> Option<String> {
-        let is_open =
-            |window: &&Window| window.app_id == app_id && window.source.as_deref() == source;
+        let is_open = |window: &&Window| {
+            let is_it = window.app_id == app_id && window.source.as_deref() == source;
+            is_it && window.view_of.is_none() && !window.is_away
+        };
         self.list.iter().rfind(is_open).map(|window| window.id.clone())
     }
 
     /// `notes`, or `notes-2` when there is one already or `was_used` knows one.
-    fn free_id(&self, app_id: &str, was_used: impl Fn(&str) -> bool) -> String {
+    pub fn free_id(&self, app_id: &str, was_used: impl Fn(&str) -> bool) -> String {
         let is_free = |id: &str| !is_reserved(id) && self.get(id).is_none() && !was_used(id);
         if is_free(app_id) {
             return app_id.into();
@@ -187,8 +209,10 @@ impl Windows {
             closes_for: None,
             history_seen: 0,
             memory: None,
+            view_of: None,
             screen: None,
             home: None,
+            is_away: false,
         })
     }
 
@@ -210,7 +234,7 @@ impl Windows {
             Rect { x, y, w, h }
         };
         let distance = |rect: &Rect| {
-            let visible = self.list.iter().filter(|window| !window.place.minimized);
+            let visible = self.list.iter().filter(|window| window.is_visible());
             let distances = visible.map(|window| {
                 let other = window.place.rect;
                 (other.x - rect.x).abs().max((other.y - rect.y).abs())

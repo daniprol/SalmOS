@@ -58,6 +58,7 @@ impl UiNode {
             secret: false,
             select_all: false,
             keys: false,
+            own: false,
         }
     }
 
@@ -74,6 +75,28 @@ impl UiNode {
             | UiNode::Tabs { children, .. } => children.iter().collect(),
             UiNode::SplitPane { left, right, .. } => vec![left, right],
             _ => Vec::new(),
+        }
+    }
+
+    /// Changes this widget and every one below it.
+    pub fn each(&mut self, change: &mut impl FnMut(&mut UiNode)) {
+        change(self);
+        match self {
+            UiNode::Window { children, .. }
+            | UiNode::Row { children, .. }
+            | UiNode::Column { children, .. }
+            | UiNode::Grid { children, .. }
+            | UiNode::Flow { children }
+            | UiNode::Group { children, .. }
+            | UiNode::Scroll { children, .. }
+            | UiNode::Tabs { children, .. } => {
+                children.iter_mut().for_each(|child| child.each(change));
+            }
+            UiNode::SplitPane { left, right, .. } => {
+                left.each(change);
+                right.each(change);
+            }
+            _ => {}
         }
     }
 
@@ -113,6 +136,34 @@ impl UiNode {
 
     /// The widget's id, for the widgets that have one.
     pub fn id(&self) -> Option<&str> {
+        match self {
+            UiNode::Window { id, .. }
+            | UiNode::Scroll { id, .. }
+            | UiNode::Tabs { id, .. }
+            | UiNode::Icon { id, .. }
+            | UiNode::Link { id, .. }
+            | UiNode::Button { id, .. }
+            | UiNode::Input { id, .. }
+            | UiNode::Terminal { id, .. }
+            | UiNode::Preview { id, .. }
+            | UiNode::Checkbox { id, .. }
+            | UiNode::Slider { id, .. }
+            | UiNode::Radio { id, .. }
+            | UiNode::Select { id, .. }
+            | UiNode::Menu { id, .. }
+            | UiNode::List { id, .. }
+            | UiNode::Table { id, .. }
+            | UiNode::Steps { id, .. }
+            | UiNode::Feed { id, .. }
+            | UiNode::ChatLog { id, .. }
+            | UiNode::Permission { id, .. } => Some(id),
+            UiNode::BitmapBox { id, .. } if !id.is_empty() => Some(id),
+            _ => None,
+        }
+    }
+
+    /// The same, to change it.
+    pub fn id_mut(&mut self) -> Option<&mut String> {
         match self {
             UiNode::Window { id, .. }
             | UiNode::Scroll { id, .. }

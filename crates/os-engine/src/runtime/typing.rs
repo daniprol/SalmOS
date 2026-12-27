@@ -21,7 +21,7 @@ impl Runtime {
             Some(arg) => format!("{}:{arg}", message.msg_type),
             None => message.msg_type.clone(),
         };
-        if let Some(UiNode::Input { value, .. }) = view.find(&widget)
+        if let Some(UiNode::Input { value, own: false, .. }) = view.find(&widget)
             && *value != was
         {
             message.payload["value"] = json!(merged(&was, typed, value));

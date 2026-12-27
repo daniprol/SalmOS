@@ -41,7 +41,12 @@ pub fn look(id: &str, bytes: &[u8]) -> Result<WasmApp, OsError> {
     }
     let title = if start.title.trim().is_empty() { id.into() } else { start.title };
     let app = WasmApp {
-        info: AppInfo { id: id.into(), title, icon: start.icon.unwrap_or(IconName::File) },
+        info: AppInfo {
+            id: id.into(),
+            title,
+            icon: start.icon.unwrap_or(IconName::File),
+            has_card: false,
+        },
         may: start.may,
         messages: start.messages,
         remember: start.remember,
