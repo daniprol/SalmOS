@@ -1,13 +1,16 @@
 //! A small app for tests: a counter that returns whatever commands a test asks for.
 
 use os_core::{
-    App, AppInfo, AppState, Brain, Capability, Change, Command, EventRecord, EventStore, IconName,
-    InMemoryEventStore, JournalStep, LlmCall, Message, OsError, Package, PackageSource, Run,
-    SystemInfo, Timer, UiNode,
+    App, AppInfo, AppState, Brain, Capability, Change, Command, Computer, EventRecord, EventStore,
+    IconName, InMemoryEventStore, Job, JournalStep, LlmCall, Message, OsError, Package,
+    PackageSource, Run, SystemInfo, Timer, UiNode,
 };
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
+use std::io::Read;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use super::{GoOnline, Runtime, RuntimeConfig};
 use crate::apps::{DRAWER_ID, PEOPLE_ID, drawer::Drawer, people::People};
@@ -145,6 +148,23 @@ impl App for TestApp {
         self.id == LETTERS
     }
 
+    /// Answers with the names and texts of the files, or waits until nobody wants the answer.
+    fn computer(&self) -> Option<Computer> {
+        let compute = |mut job: Job| {
+            while job.input == "wait" && !job.is_over.load(Ordering::Relaxed) {
+                std::thread::yield_now();
+            }
+            let mut texts = Vec::new();
+            for (name, file) in &mut job.files {
+                let mut text = String::new();
+                file.read_to_string(&mut text).unwrap();
+                texts.push(json!([name, text]));
+            }
+            Ok(json!(texts))
+        };
+        (self.id != "two").then(|| Arc::new(compute) as Computer)
+    }
+
     /// It keeps its number only.
     fn keeps(&self) -> Value {
         if self.id == LETTERS {
@@ -258,6 +278,8 @@ impl TestDesk {
         add("weak", &[], false);
         add("dialog", &[], true);
         add(LETTERS, &[], true);
+        // A new workspace opens it.
+        add("talk", &[], true);
         add(super::BAR_ID, &ALL, true);
         let info = AppInfo {
             id: "pad".into(),

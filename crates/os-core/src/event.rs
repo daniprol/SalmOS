@@ -178,6 +178,19 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lines: Option<[usize; 2]>,
     },
+    /// Lets an app in WebAssembly work on something for longer than a message may take, such as a question about a
+    /// large file. Its program runs once more, on a thread of its own, with [`crate::ProgramAsk::Compute`]. There
+    /// it can read any part of `files`, under the names that they have here, and nothing else.
+    ///
+    /// A window has one at a time. When it asks for the next one, the one before ends without an answer.
+    ///
+    /// `=> computed { answer }`, where the answer is whatever the program says
+    Compute {
+        #[serde(default)]
+        files: Vec<String>,
+        #[serde(default)]
+        input: Value,
+    },
     /// Reads a file as a picture: a photo, or a page of a PDF. Lua has no word for it, because the
     /// pixels would fill the model of an app.
     ///

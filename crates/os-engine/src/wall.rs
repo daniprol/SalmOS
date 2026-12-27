@@ -14,8 +14,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
 use os_core::{
-    App, AppState, Capability, Command, IconName, Message, MessageFields, OsError, SystemInfo,
-    TextStyle, UiNode, tr, tr_with,
+    App, AppState, Capability, Command, Computer, IconName, Message, MessageFields, OsError,
+    SystemInfo, TextStyle, UiNode, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -204,6 +204,10 @@ impl App for Walled {
 
     fn news(&self) -> usize {
         self.ask(|app| app.news())
+    }
+
+    fn computer(&self) -> Option<Computer> {
+        self.ask(|app| app.computer())
     }
 
     fn observe(&mut self, system: &SystemInfo) {

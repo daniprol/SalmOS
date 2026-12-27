@@ -90,6 +90,63 @@ Counter has an icon on the desktop now. To keep it, copy `counter.wasm` to the f
 
 Positions count from 0 here, and from 1 in Lua.
 
+## Large files and long work
+
+A message has to be done in a moment, because the desktop waits for it. For everything longer there is one command, `Command::Compute`: a
+question about a data file, a search through a year of logs, a picture with many pixels. SalmOS starts your program once more, **beside**
+the desktop, with the files that the command names:
+
+```rust
+use std::{fs::File, io::{BufRead, BufReader}};
+
+fn main() {
+    run_and_compute(ABOUT, init, update, view, count_lines);
+}
+
+fn update(model: &mut Model, message: &Message, _: &Around) -> Vec<Command> {
+    match message.msg_type.as_str() {
+        "count" => {
+            model.is_busy = true;
+            let path = "logs/2026.txt".to_string();
+            return vec![Command::Compute { files: vec![path.clone()], input: path.into() }];
+        }
+        "computed" => (model.is_busy, model.lines) = (false, message.payload["answer"].as_u64()),
+        _ => {}
+    }
+    Vec::new()
+}
+
+/// Runs beside the desktop. `path` is the input of the command, and the answer goes to `update`.
+fn count_lines(path: String, _: &Around) -> Result<usize, String> {
+    let file = File::open(path).map_err(|error| error.to_string())?;
+    Ok(BufReader::new(file).lines().count())
+}
+```
+
+- The files are ordinary files there. The program opens them by the names in the command, and reads any part of them, so libraries for
+  Parquet or SQLite work, and a file can be much larger than the memory.
+- It can only read, and there is nothing but these files. The app needs `fs_read`, and SalmOS checks each file as for `read_file`.
+- `files` can be empty, for work that only computes.
+- A window has one at a time. When it asks for the next one, the one before ends without an answer. So a **Stop** button can ask for
+  something tiny.
+- After a restart of SalmOS nothing comes back from before it. List `opened` in `messages`, and ask again there.
+- An error that `compute` returns comes as `effect_failed`, and SalmOS shows it on the window. What the person can repair, such as a
+  question with a typo, belongs into the answer.
+
+## Test it
+
+Put `tests.lua` beside `salmos.json`. The [tests](tutorial.md) are the same as for an app in Lua, and use yours like a person:
+
+```lua
+test("counts the lines", function(app)
+  app:send("count")
+  equals(app.model.lines, 3)
+end)
+```
+
+`samples/` has the text files that are there in a test. `salmos app check` runs the tests, uses every widget once, and compares what the app may do
+with `salmos.json`. In a test, positions count from 1, as always in Lua. The app gets the answer of a `Compute` at once.
+
 ## Share it
 
 A compiled app is a [package](packages.md) like every other one, and its `entry` is the program. Put both files into a
@@ -109,7 +166,7 @@ Others write its [address](packages.md#addresses) into the [app drawer](drawer.m
 try it first. From the drawer, everybody can share it again, also as one `.salmos` file. A new version comes to them as an
 [update](drawer.md#updates) like any other, but nobody can see what changed in the program.
 
-`salmos app pack` makes the one file from your folder. `salmos app check` tests only apps in Lua.
+`salmos app pack` makes the one file from your folder.
 
 ## In another language
 
@@ -117,7 +174,7 @@ An app is a normal program for [WASI](https://wasi.dev), version 1. SalmOS start
 to its standard input, and reads the answer from its standard output. So any language works that can do this and has JSON.
 In Go it is `GOOS=wasip1 GOARCH=wasm go build -o counter.wasm`.
 
-SalmOS asks for three things:
+SalmOS asks for three things, and a fourth if you want it:
 
 === "start"
 
@@ -161,6 +218,18 @@ SalmOS asks for three things:
       { "type": "button", "id": "add", "label": "Add", "kind": "primary" } ] }
     ```
 
+=== "compute"
+
+    Only for an app that sends the command `compute`, with its `input`:
+
+    ```json
+    { "ask": { "call": "compute", "input": "logs/2026.txt" },
+      "now_ms": 1798329600000, "utc_offset": 60, "language": "en" }
+    ```
+
+    The answer is any JSON. It comes back as `answer` in the message `computed`. The files of the command are in the
+    folder that WASI has open at the start.
+
 The fields of the widgets are those of the [Lua ones](widgets.md), and `type` is the name in small letters, such as
 `split_pane`. A program that ends with an error code has a mistake: the window shows what it wrote to its standard error, and
 the model stays as it was.
@@ -169,8 +238,8 @@ the model stays as it was.
 
 - Nothing stays in memory between two calls. What the app has to know belongs in the model.
 - One call may take a billion steps, which is less than half a second on most computers, and 64 MB of memory. The whole
-  desktop waits for it.
+  desktop waits for it. A `Compute` has a hundred times as many steps, and 256 MB.
 - `view` is called once after each message. To show a clock, send yourself a message with `Command::Schedule`.
 - A program may have 8 MB, and an answer 32 MB.
-- Files, arguments, variables and the network of WASI are not there. The clock and random numbers are, but the random ones
+- Arguments, variables and the network of WASI are not there, and files only in a `Compute`. The clock and random numbers are, but the random ones
   are not good enough for a secret.

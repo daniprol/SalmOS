@@ -1,6 +1,7 @@
 //! Starts the app of a build without a desktop, uses every widget once, and runs its tests.
 //!
 //! - [`stage`] and [`running`]: an app without a desktop. [`commands`] does what it asks for.
+//! - [`tested`]: such an app, in Lua or as a WebAssembly program.
 //! - [`widgets`]: what a person can do and read in a view.
 //! - [`walk`]: uses every widget once.
 //! - [`lua_tests`]: runs `tests.lua`, with the words in [`vocabulary`] and [`handle`].
@@ -12,6 +13,7 @@ mod lua_tests;
 mod problems;
 mod running;
 mod stage;
+mod tested;
 #[cfg(test)]
 mod tests;
 mod vocabulary;
@@ -28,6 +30,7 @@ use os_core::{Capability, FitCheck, IconName, May, UiNode};
 use super::code::{Files, mistakes, one_file};
 use problems::{Fits, Problems};
 use stage::Stage;
+use tested::Code;
 
 /// The time for everything, and the part of it for the widgets. What has begun is finished, which
 /// can take a few seconds more.
@@ -76,7 +79,28 @@ pub fn check_app(id: &str, files: &Files, folder: &Path, fits: Option<&FitCheck>
     if !problems.is_empty() {
         return Report { problems, ..Report::default() };
     }
-    let stage = Stage { id, files: Rc::new(files.clone()), code: one_file(files), folder };
+    check_code(id, Code::Lua(one_file(files)), files, folder, fits)
+}
+
+/// The same for a WebAssembly program. `files` has its tests in Lua, and the samples.
+pub fn check_program(
+    id: &str,
+    program: &[u8],
+    files: &Files,
+    folder: &Path,
+    fits: Option<&FitCheck>,
+) -> Report {
+    check_code(id, Code::Program(program.to_vec()), files, folder, fits)
+}
+
+fn check_code(
+    id: &str,
+    code: Code,
+    files: &Files,
+    folder: &Path,
+    fits: Option<&FitCheck>,
+) -> Report {
+    let stage = Stage { id, files: Rc::new(files.clone()), code, folder };
     let report = run(&stage, fits);
     // The next check starts with an empty folder in any case.
     let _ = fs::remove_dir_all(folder);
@@ -98,9 +122,9 @@ fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
     let forbidden: Vec<_> = app.capabilities.iter().filter_map(forbidden_capability).collect();
     let opens = walk::open(stage, &mut app, true, &mut crashes, &mut fits);
     let about = Some(About {
-        title: app.app.info().title,
-        icon: app.app.info().icon,
-        may: May::of(&app.app),
+        title: app.app.app().title().into(),
+        icon: app.app.app().icon(),
+        may: May::of(app.app.app()),
         view: app.view.clone(),
     });
     let mut report = Report { about, ..Report::default() };

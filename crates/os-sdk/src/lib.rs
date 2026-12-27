@@ -77,9 +77,30 @@ pub fn run<Model: Serialize + DeserializeOwned>(
     update: impl Fn(&mut Model, &Message, &Around) -> Vec<Command>,
     view: impl Fn(&Model, &Around) -> UiNode,
 ) {
+    let compute = |(): (), _: &Around| Err::<(), _>("this app computes nothing".into());
+    run_and_compute(about, init, update, view, compute);
+}
+
+/// The same for an app that uses [`Command::Compute`], for work that takes longer than a message may.
+///
+/// `compute` gets the `input` of the command, and what it returns comes back as the message `computed`, in
+/// `answer`. It runs beside the desktop, and has more time and memory than the other three. The `files` of the
+/// command are ordinary files there, so `std::fs::File::open("sales/2026.csv")` and every library that reads
+/// files work. An error is shown on the window, so what a person can repair belongs into the answer.
+pub fn run_and_compute<Model, Input, Answer>(
+    about: About,
+    init: impl Fn(&Around) -> Model,
+    update: impl Fn(&mut Model, &Message, &Around) -> Vec<Command>,
+    view: impl Fn(&Model, &Around) -> UiNode,
+    compute: impl Fn(Input, &Around) -> Result<Answer, String>,
+) where
+    Model: Serialize + DeserializeOwned,
+    Input: DeserializeOwned,
+    Answer: Serialize,
+{
     let mut input = Vec::new();
     let read = io::stdin().read_to_end(&mut input).map_err(|error| error.to_string());
-    let answer = read.and_then(|_| answer(&input, about, init, update, view));
+    let answer = read.and_then(|_| answer(&input, about, init, update, view, compute));
     let written = answer
         .and_then(|answer| io::stdout().write_all(&answer).map_err(|error| error.to_string()));
     if let Err(problem) = written {
@@ -89,13 +110,19 @@ pub fn run<Model: Serialize + DeserializeOwned>(
 }
 
 /// The answer to a call, both as JSON. For the tests of an app, which need no SalmOS and no WebAssembly.
-pub fn answer<Model: Serialize + DeserializeOwned>(
+pub fn answer<Model, Input, Answer>(
     call: &[u8],
     about: About,
     init: impl Fn(&Around) -> Model,
     update: impl Fn(&mut Model, &Message, &Around) -> Vec<Command>,
     view: impl Fn(&Model, &Around) -> UiNode,
-) -> Result<Vec<u8>, String> {
+    compute: impl Fn(Input, &Around) -> Result<Answer, String>,
+) -> Result<Vec<u8>, String>
+where
+    Model: Serialize + DeserializeOwned,
+    Input: DeserializeOwned,
+    Answer: Serialize,
+{
     let call: ProgramCall<Model> =
         serde_json::from_slice(call).map_err(|error| format!("the call from SalmOS: {error}"))?;
     let around = call.around;
@@ -114,6 +141,11 @@ pub fn answer<Model: Serialize + DeserializeOwned>(
             serde_json::to_vec(&ProgramUpdate { model, commands })
         }
         ProgramAsk::View { model } => serde_json::to_vec(&view(&model, &around)),
+        ProgramAsk::Compute { input } => {
+            let input = serde_json::from_value(input);
+            let input = input.map_err(|error| format!("the input to compute: {error}"))?;
+            serde_json::to_vec(&compute(input, &around)?)
+        }
     };
     answer.map_err(|error| error.to_string())
 }
@@ -152,6 +184,9 @@ mod tests {
                 vec![Command::ReadFile { path: "a.txt".into(), lines: None }]
             },
             |model, around| ui::window(&around.now_ms.to_string(), vec![ui::text(&model.words[0])]),
+            |words: Vec<String>, _| {
+                words.first().map(|word| word.len()).ok_or_else(|| "no words".into())
+            },
         )?;
         Ok(serde_json::from_slice(&answer).unwrap())
     }
@@ -174,6 +209,11 @@ mod tests {
         let view = ask(json!({ "call": "view", "model": { "words": ["sol"] } }), &[]).unwrap();
         assert_eq!((&view["type"], &view["title"]), (&json!("window"), &json!("5")));
         assert_eq!(view["children"][0]["content"], "sol");
+
+        let compute = |input| ask(json!({ "call": "compute", "input": input }), &[]);
+        assert_eq!(compute(json!(["luna"])).unwrap(), 4);
+        assert_eq!(compute(json!([])).unwrap_err(), "no words");
+        assert!(compute(json!(5)).unwrap_err().contains("the input to compute"));
     }
 
     #[test]

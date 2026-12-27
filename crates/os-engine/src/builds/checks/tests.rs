@@ -5,8 +5,10 @@ mod in_lua;
 use std::sync::Arc;
 
 use os_core::{FitCheck, UiNode};
+use serde_json::json;
 
 use super::*;
+use crate::wasm::tests::counter;
 
 /// A list of trips that is kept in a file, with a second screen.
 const TRIPS: &str = r#"
@@ -122,6 +124,32 @@ fn an_app_with_several_files_passes() {
     assert_eq!((about.title.as_str(), about.icon), ("Trips", IconName::Globe));
     assert_eq!(about.may.capabilities, [Capability::FsRead, Capability::FsWrite]);
     assert!(widgets::shows(&about.view, "Oslo"), "the samples are there");
+}
+
+#[test]
+fn a_program_is_tested_like_an_app_in_lua() {
+    let read = json!([{ "cmd": "read_file", "path": "a.txt" }]);
+    let program = |may| counter(may, json!([]));
+    let test = "test('adds', function(app)
+          app:send('add:1')
+          equals(app.model.count, 1)
+          app:reopen()
+          equals(app.model.count, 1)
+          app:send('reset')
+          assert(app:shows('Add'))
+        end)
+        test('starts again', function(app) equals(app.model.count, 0) end)";
+    let files =
+        Files::from([("tests.lua".into(), test.into()), ("samples/a.txt".into(), "a".into())]);
+    let folder = tempfile::tempdir().unwrap();
+    let run = |program: &[u8]| check_program("counter", program, &files, folder.path(), None);
+    let report = run(&program(json!(["fs_read"])));
+    assert_eq!((report.passed, report.problems), (2, Vec::new()));
+    assert_eq!(report.about.unwrap().may.capabilities, [Capability::FsRead]);
+
+    let problems = run(&counter(json!([]), read)).problems.join("\n");
+    assert!(problems.contains("needs the `fs_read` capability"), "{problems}");
+    assert!(run(b"no program").problems.join("").contains("the program of this app"));
 }
 
 #[test]

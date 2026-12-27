@@ -159,6 +159,13 @@ impl Runtime {
             let address = address.clone();
             return self.fetch(request, address);
         }
+        // The room says whether it may, and has the files.
+        if let Command::Compute { files, input } = &request.command
+            && trial.room.allows(&request.window_id, &request.command, window.app.as_ref()).is_ok()
+        {
+            let (files, input) = (files.clone(), input.clone());
+            return self.compute(request, &files, input);
+        }
         let result = if stays_in_window(&request) {
             self.pass_on(&request)
         } else {

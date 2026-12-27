@@ -87,6 +87,13 @@ If you want to add a line to this table, the change is probably wrong.
 (`wasm/wasi.rs`), and counts its steps (a billion for each call) and memory (64 MB). Each call starts it again with one JSON object
 (`os-core/src/program.rs`), so all that it knows is in its model, where undo and agents find it. Its commands pass the same gate.
 
+**Large files come to the program, not to the model.** `Command::Compute` runs the program once more on a background thread
+(`effects/computing.rs`), and only this one run has files: those that the command names. The gate decides about each of them as for
+reading it, and SalmOS opens them before the program starts. In `wasm/files.rs` a name is only compared with the names of these files, so no
+name and no link leads anywhere else. That is why there is no command for a part of a file: every library that reads files works, and no
+bytes go through messages. The answer is a message like every other result, and it isn't logged. SalmOS looks at a program after each billion steps,
+and ends one that nobody waits for.
+
 In the drawer and the history one line of code stands for it, with its SHA-256 (`wasm/programs.rs`). `os-sdk` is the kit for Rust,
 and `examples/earth` an example. Nobody can patch such an app.
 

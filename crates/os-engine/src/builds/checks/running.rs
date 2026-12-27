@@ -5,16 +5,15 @@ use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 use std::time::Instant;
 
-use os_core::{App, AppState, Capability, Message, OsError, UiNode};
+use os_core::{AppState, Capability, Message, OsError, UiNode};
 use serde_json::Value;
 
-use super::stage::{Clock, Stage, in_words, set_clock};
-use crate::builds::code::{Files, one_file, remembered};
+use super::stage::{Clock, Stage, in_words};
+use super::tested::{Code, Tested};
+use crate::builds::code::{Files, remembered};
 use crate::builds::room::Room;
 use crate::desktop::check_view;
 use crate::drawer::memory;
-use crate::lua::LuaApp;
-use crate::lua::app::load_with_view;
 
 /// How many messages in a row can lead to each other, and how many can follow from one, as on the
 /// desktop.
@@ -34,7 +33,9 @@ pub enum Trouble {
 pub struct Running {
     pub id: String,
     pub files: Rc<Files>,
-    pub app: LuaApp,
+    pub app: Tested,
+    /// What it is made from, to start it again.
+    pub code: Code,
     pub capabilities: Vec<Capability>,
     /// The list `app.messages`.
     pub listed: Vec<String>,
@@ -88,7 +89,7 @@ impl Running {
 
     /// Closes the window and opens a new one. Only the files and what the app remembers are still there.
     pub fn reopen(&mut self) -> Result<(), String> {
-        let data = memory::remembered(&self.app).into();
+        let data = memory::remembered(self.app.app()).into();
         self.reload()?;
         self.open(Some(data))
     }
@@ -96,17 +97,18 @@ impl Running {
     /// Runs the code again, so that its variables have their first values.
     pub fn reload(&mut self) -> Result<(), String> {
         let explain = |error: OsError| in_words(&self.files, &self.id, &error.to_string());
-        let (app, _) = load_with_view(&self.id, &one_file(&self.files)).map_err(explain)?;
-        set_clock(app.sandbox(), &self.clock).map_err(explain)?;
-        self.app = app;
+        // A program keeps nothing beside its model.
+        if let Code::Lua(_) = self.code {
+            (self.app, _) = self.code.load(&self.id, &self.clock).map_err(explain)?;
+        }
         Ok(())
     }
 
     fn open(&mut self, remembered: Option<Value>) -> Result<(), String> {
         let (state, mut view, _) = self.first.clone();
-        self.app.restore(&state).map_err(|error| error.to_string())?;
+        self.app.app_mut().restore(&state).map_err(|error| error.to_string())?;
         if let Some(data) = remembered {
-            memory::recall(&mut self.app, &data).map_err(|error| error.to_string())?;
+            memory::recall(self.app.app_mut(), &data).map_err(|error| error.to_string())?;
             let shown = self.app.try_view();
             view = shown.map_err(|error| in_words(&self.files, &self.id, &error.to_string()))?;
         }
@@ -141,7 +143,7 @@ impl Running {
     }
 
     pub fn model(&self) -> Value {
-        self.app.state_json()
+        self.app.app().state_json()
     }
 
     /// The text of a file in the workspace. `None` when there is none.

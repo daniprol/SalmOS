@@ -1,7 +1,7 @@
 //! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
 //! prepared answers instead of a shell and an agent.
 
-use os_core::{Actor, App, Capability, Command, Message, Mode, Notice, OsError};
+use os_core::{Actor, Capability, Command, Message, Mode, Notice, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
@@ -20,7 +20,10 @@ impl Running {
         // The desktop shows the app while these run.
         if matches!(
             command,
-            Command::RunShell { .. } | Command::AskAgent { .. } | Command::FindFiles { .. }
+            Command::RunShell { .. }
+                | Command::AskAgent { .. }
+                | Command::FindFiles { .. }
+                | Command::Compute { .. }
         ) {
             self.look()?;
         }
@@ -62,7 +65,7 @@ impl Running {
             has_foreign: false,
             is_for_person: true,
             reach: Reach::default(),
-            limits: Limits::of(&self.app, self.room.workspace(), command),
+            limits: Limits::of(self.app.app(), self.room.workspace(), command),
             stays_on_copy: false,
             is_expected: false,
             access: self.access(command),
@@ -158,7 +161,7 @@ impl Running {
                 payload["address"] = json!(address);
                 Ok(Outcome { msg_type: "fetched", payload, ..Outcome::default() })
             }
-            _ => self.room.run(&self.id, command, &self.app),
+            _ => self.room.run(&self.id, command, self.app.app()),
         }
     }
 
@@ -166,7 +169,7 @@ impl Running {
     fn access(&self, command: &Command) -> Access {
         let Command::UseService { tool, .. } = command else { return Access::default() };
         let is_known = catalog().iter().any(|service| service.tool(tool).is_some());
-        match self.app.services().contains(tool) {
+        match self.app.app().services().contains(tool) {
             _ if !is_known => Access::Unknown,
             true => Access::Reads,
             false => Access::NotListed,

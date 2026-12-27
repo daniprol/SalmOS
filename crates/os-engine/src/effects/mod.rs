@@ -6,6 +6,7 @@
 //! app does next because of a result gets no person's rights.
 
 mod chat;
+mod computing;
 pub(crate) mod confine;
 pub(crate) mod copies;
 pub(crate) mod files;
@@ -49,6 +50,7 @@ use crate::search::files as search_files;
 use crate::services::ANSWERED;
 
 pub(crate) use chat::{CHAT_SAID, Chats};
+pub(crate) use computing::{COMPUTED, Computing, compute_now};
 pub(crate) use copies::paths as changed_paths;
 use limits::FETCHED;
 pub(crate) use limits::site_in;
@@ -72,8 +74,9 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 18] = [
+pub(crate) const UNLOGGED: [&str; 19] = [
     DOCUMENT,
+    COMPUTED,
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -104,6 +107,7 @@ fn looks_at_files(command: &Command) -> bool {
         command,
         ReadFile { .. }
             | OpenPicture { .. }
+            | Command::Compute { .. }
             | FindFiles { .. }
             | RunShell { .. }
             | Command::ReadBranch { .. }
@@ -280,6 +284,10 @@ impl Runtime {
             Command::OpenPicture { path, page } => {
                 let (path, page) = (path.clone(), *page);
                 return self.open_picture(request, path, page);
+            }
+            Command::Compute { files, input } => {
+                let (files, input) = (files.clone(), input.clone());
+                return self.compute(request, &files, input);
             }
             Command::UseService { .. } => match self.service_work(&request.command) {
                 Ok(work) => return self.run_in_background(request, work),
