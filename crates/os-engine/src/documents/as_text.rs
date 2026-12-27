@@ -4,6 +4,7 @@
 use std::fmt::Write;
 
 use os_core::document::cells::{BREAK, CELL, cells_of};
+use os_core::document::looks::{CellLook, comment_on};
 use os_core::document::results::{Results, shown_in};
 use os_core::document::sheets::{is_book, sheets_of};
 use os_core::{ChangeKind, Line, LineKind, OsError, tr, tr_with};
@@ -94,12 +95,20 @@ fn with_results(lines: &[Line], results: &Results) -> String {
         let _ = writeln!(text, "# {}", sheet.name(lines));
         for (row, line) in lines[sheet.rows.clone()].iter().enumerate() {
             let shown = results.get(sheet.rows.start + row);
-            let cells = cells_of(&line.text, CELL).into_iter().enumerate();
+            let mut cells = cells_of(&line.text, CELL);
+            // There can be a comment on an empty cell.
+            let comments =
+                line.cells.iter().filter(|mark| matches!(mark.look, CellLook::Comment(_)));
+            let end = comments.map(|mark| mark.to).max().unwrap_or(0);
+            cells.resize(cells.len().max(end), String::new());
+            let cells = cells.into_iter().enumerate();
             let cells = cells.map(|(column, cell)| {
                 let shown = shown.and_then(|shown| shown_in(shown, column));
                 let shown = shown.filter(|_| cell.starts_with('='));
                 let cell = cell.replace([BREAK, '\n'], " ");
-                shown.map_or(cell.clone(), |shown| format!("{cell} is {}", shown.text))
+                let cell = shown.map_or(cell.clone(), |shown| format!("{cell} is {}", shown.text));
+                let comment = comment_on(&line.cells, column).map(|it| it.replace('\n', " "));
+                comment.map_or(cell.clone(), |comment| format!("{cell} (comment: {comment})"))
             });
             let cells: Vec<String> = cells.collect();
             if cells.iter().any(|cell| !cell.is_empty()) {
@@ -112,6 +121,7 @@ fn with_results(lines: &[Line], results: &Results) -> String {
 
 #[cfg(test)]
 mod tests {
+    use os_core::document::looks::CellMark;
     use os_core::document::results::{ShownCell, ShownKind};
 
     use super::*;
@@ -122,6 +132,8 @@ mod tests {
         let rows = ["Tea|3", "", "Sum|=B1*2"].map(|text| line(LineKind::Row, text));
         let mut lines = vec![line(LineKind::Name, "Rate|=2|"), line(LineKind::Sheet, "Prices")];
         lines.extend(rows);
+        let look = CellLook::Comment("Which\none?".into());
+        lines[3].cells = vec![CellMark { from: 1, to: 2, look }];
         let shown = ShownCell {
             column: 1,
             text: "6.00".into(),
@@ -129,7 +141,8 @@ mod tests {
             exact: "6".into(),
         };
         let results = vec![Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![shown]];
-        let text = "Rate\t=2\t\n# Prices\n1\tTea\t3\n3\tSum\t=B1*2 is 6.00\n";
+        let text =
+            "Rate\t=2\t\n# Prices\n1\tTea\t3\n2\t\t (comment: Which one?)\n3\tSum\t=B1*2 is 6.00\n";
         assert_eq!(with_results(&lines, &results), text);
         assert_eq!(readable(&lines), "Rate\t=2\t\n# Prices\nTea\t3\n\nSum\t=B1*2\n");
     }

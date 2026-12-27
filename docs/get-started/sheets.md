@@ -2,7 +2,7 @@
 
 **Sheets** is for tables with formulas. It opens the Excel and CSV files of the workspace, also from **Files**.
 
-![Sheets with an Excel file. A tab for each sheet is above the cells, and a chart of the selected ones at the right](../images/sheets.png)
+![Sheets with an Excel file. A tab for each sheet is above the cells, the charts of the file are at the right, and the comment of the selected cell is below](../images/sheets.png)
 
 There is nothing to save: a second after the last key, the file is written. ++ctrl+z++ takes back what you did.
 
@@ -17,13 +17,16 @@ There is nothing to save: a second after the last key, the file is written. ++ct
 | Sort | **A→Z** or **Z→A**. It sorts by the column that you are in. The names of the columns stay at the top, and what comes after an empty row stays where it is, such as the sums. With a block of cells selected, only these change their places |
 | Make a column wider | Drag the line after its letter. A double click there makes it fit |
 | See a chart | Select numbers and press the chart button. The first column gives the names |
+| Find words, or put others in their place | ++ctrl+f++ and ++ctrl+h++. It looks in all sheets, at what you typed and at what formulas show. Only what is typed can be replaced |
+| Try numbers | Select one and press the button after the line above the table. The slider goes from nothing to twice the number, and all formulas and charts follow when you let it go |
 | Make text bold, italic or underlined | ++ctrl+b++, ++ctrl+i++ or ++ctrl+u++, or the buttons |
 | Give cells a colour, or show numbers as money, percent or dates | **Fill**, **Letters** and **Numbers** |
 | Make one large cell of several | **Cells** |
 | See another sheet | Its tab above the table |
-| Make a sheet, or give one another name | Right click in the table |
+| Read a comment | Select a cell with a colored corner. The words are below the table |
+| Make or delete a sheet, or give one another name | Right click in the table |
 
-The last five are for Excel files. A CSV file has only one sheet, and no place for looks.
+The last six are for Excel files. A CSV file has only one sheet, and no place for looks.
 
 - **Formulas follow.** When you insert a row, sort or delete, every formula still means the same cells. What it needed and is gone
   shows as `#REF!`.
@@ -39,15 +42,19 @@ A CSV file can have 10 MB, and an Excel file 50 MB. In a CSV file, the width of 
 
 ## Your Excel files
 
-SalmOS changes only the places of the file that you changed, and leaves everything else as it is. So a chart, a comment or a pivot table is still there
-afterwards, also when Sheets doesn't show it. [Why it works like this](../how-it-works/decisions.md#your-excel-or-word-file-changed-in-place).
+SalmOS changes only the places of the file that you changed, and leaves everything else as it is. So a picture or a pivot table is still there
+afterwards, although Sheets doesn't show it. [Why it works like this](../how-it-works/decisions.md#your-excel-or-word-file-changed-in-place).
 
 - **When something can't be saved without a loss, it isn't saved.** The line at the bottom says why, and your file stays as it was. Press ++ctrl+z++, or change
   something else, and it tries again. This happens with new rows in the middle of a pivot table, for example.
 - **Formulas follow in the whole file.** A new row on one sheet also moves the formulas on the others, and the names, tables and charts.
-- **What you don't see:** charts, pictures and comments of the file, colours that come from rules, and the stripes of tables. Hidden rows show like all
+- **The charts of a sheet are beside it**, with the numbers of now. They are simple: bars or a line for each series, also where the file has a pie or an area. A new kind of
+  Excel, such as a waterfall, doesn't show. A right click in the table hides them.
+- **Comments are only for reading.** They go along with their cell, and an answer is a line below.
+- **When you delete a sheet**, formulas about it show `#REF!`, as in Excel. It is refused when there is a pivot table on it or a macro in the file.
+- **What you don't see:** pictures, pivot tables, colours that come from rules, and the stripes of tables. Hidden rows show like all
   others, rows have one height, and the first rows don't stay at the top when you scroll.
-- **What doesn't work yet:** to delete or move a sheet, and new formulas that fill several cells, such as `FILTER`. Files with a password or a
+- **What doesn't work yet:** to move a sheet, to write a comment, to put a chart into the file, and new formulas that fill several cells, such as `FILTER`. Files with a password or a
   signature don't open, and those that count their days from 1904, as old ones from a Mac do, are only for reading.
 - **An agent can read them** without opening a window. It gets each sheet as text, and formulas with their results.
 

@@ -165,7 +165,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.close_document(path)` | `fs_read` | | Lets go of a document that no widget shows any more. What was typed is saved |
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
 | `cmd.read_cells(path, at)` | `fs_read` | `cells_read` | `path`, `at`, `rows`: a list for each row, with the numbers and texts in it |
-| `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
+| `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one, and its `sheet` in an Excel file |
 | `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, and `titles`, each with `line`, `level` and `text` |
 | `cmd.export_document(path, new_path)` | `fs_write` | `document_exported` | Makes a PDF. `path`, `new_path`: another one when the name was taken |
 
@@ -205,10 +205,12 @@ For the widget [`Document`](widgets.md#documentid-path-look).
     | `{ change = "merge", at = "A1:D1" }` | Makes one large cell. `unmerge` takes it apart |
     | `{ change = "add_sheet", name = "Prices" }` | A new sheet after the others |
     | `{ change = "rename_sheet", sheet = "Prices", name = "Costs" }` | The formulas follow this too |
+    | `{ change = "remove_sheet", sheet = "Prices" }` | Formulas about it show `#REF!` |
 
 - For a table, the message `document` also has `cells`, the name of what is selected, `cell`, with the `name`, the `text` and what is `shown`
-  and its `looks` of the one with the keyboard, and `numbers`, with `count`, `sum`, `average`, `min` and `max` of what is selected.
+  and its `looks` and `comment` of the one with the keyboard, and `numbers`, with `count`, `sum`, `average`, `min` and `max` of what is selected.
 - For an Excel file it also has `sheets`, a list with the `name` of each and whether it is `hidden`, and `sheet`, the name of the one that shows.
+  When this sheet has charts, `charts` is a list of them, each with a `name` and its `series`: `{ kind = "bars", name = "Tea", labels = { ... }, values = { ... } }`.
 - `cmd.write_file("new.xlsx", "")` makes an Excel file with an empty sheet, and `"new.docx"` an empty Word file. Only without content, and not over another file.
 - `read_cells` gives the results of formulas. They come a moment after a change, and then `document` comes again. Up to 20,000 cells at once.
 - `cmd.edit_document { path = "a.txt", take_back = { against = "old.txt", at = msg.selection } }` brings back the lines of the other file
@@ -217,6 +219,8 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 - The steps of one command happen together or not at all, and one undo takes them back.
 - `find_in_document` starts at the end of the selection `from`, or at its start and goes up when `back` is true. After the last place
   comes the first again. Give `msg.selection` to the field `show` of the widget to go there.
+- In a table it finds cells, by what is typed in them and by what formulas show, in all sheets that are not hidden. Give `msg.sheet` to the field `sheet`.
+  `replace` only changes what is typed, and never a result.
 - A document can have 10 MB, and an Excel or Word file 50 MB.
 
 ## From one app to another

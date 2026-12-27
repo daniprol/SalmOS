@@ -21,12 +21,7 @@ pub fn steps_for(
     results: &Results,
     changes: &[TableChange],
 ) -> Result<Vec<Step>, OsError> {
-    let mut work = Work {
-        lines: lines.to_vec(),
-        separator: separator_in(lines),
-        home: home.into(),
-        steps: Vec::new(),
-    };
+    let mut work = Work::new(lines, home);
     for change in changes {
         match change {
             TableChange::Put { at, text } => work.put(at, text)?,
@@ -48,6 +43,7 @@ pub fn steps_for(
             TableChange::Unmerge { at } => work.merge(at, false)?,
             TableChange::AddSheet { name } => work.add_sheet(name)?,
             TableChange::RenameSheet { sheet, name } => work.rename_sheet(sheet, name)?,
+            TableChange::RemoveSheet { sheet } => work.remove_sheet(sheet)?,
         }
     }
     Ok(work.steps)
@@ -62,6 +58,16 @@ pub(super) struct Work {
 }
 
 impl Work {
+    pub fn new(lines: &[Line], home: &str) -> Self {
+        let (separator, steps) = (separator_in(lines), Vec::new());
+        Work { lines: lines.to_vec(), separator, home: home.into(), steps }
+    }
+
+    /// What it took to come here, one step after the other.
+    pub fn steps(self) -> Vec<Step> {
+        self.steps
+    }
+
     fn is_book(&self) -> bool {
         self.lines.first().is_some_and(|line| line.kind != LineKind::Plain)
     }

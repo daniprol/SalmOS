@@ -10,7 +10,7 @@
 | **Connect two homes by itself** | [Sharing](../sharing.md) needs the same network, a VPN or an open port |
 | **Stay there when the computer is off** | A shared window lives on one computer. There is no copy anywhere else |
 | **Use the programs that you have** | Only what is a window of SalmOS is there for its agents |
-| **Show everything in an Excel file** | Charts, comments and pivot tables stay in the file, but [you don't see them](../get-started/sheets.md#your-excel-files) |
+| **Show everything in an Excel file** | Pictures and pivot tables stay in the file, but [you don't see them](../get-started/sheets.md#your-excel-files), and charts are simple ones |
 | **Show a Word file as Word does** | Write shows the text, its styles and tables. The rest [stays in the file](../get-started/write.md#word-files) |
 | **Draw freely** | No games, no photo editor, no video |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |

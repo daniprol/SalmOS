@@ -47,6 +47,8 @@ pub enum TableChange {
     AddSheet { name: String },
     /// Gives a sheet another name, also in the formulas about it.
     RenameSheet { sheet: String, name: String },
+    /// Takes a sheet out with all that is on it. Formulas about it say `#REF!` then.
+    RemoveSheet { sheet: String },
 }
 
 fn yes() -> bool {

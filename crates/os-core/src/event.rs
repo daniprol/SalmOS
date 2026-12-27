@@ -242,7 +242,8 @@ pub enum Command {
     /// letters are found. With `against` it looks for what is different from that document, which is open too.
     ///
     /// `=> document_found { path, words, total, index?, selection? }`, where the last two are the next place
-    /// after `from`, or the one before it with `back`
+    /// after `from`, or the one before it with `back`. In a table a place is a cell, and in a book with `sheet`, the name
+    /// of the sheet that it is in
     FindInDocument {
         path: String,
         #[serde(default)]

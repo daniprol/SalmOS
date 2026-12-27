@@ -195,7 +195,7 @@ end
   changes. Without `to` it only places the caret. Lines and letters count from 1.
 - `against = "old.txt"` shows what is different from this other file: new lines are green, and those that are gone stand in red where
   they were. Open both files. It is always about the text of now, also while somebody writes.
-- `find = "milk"` marks these words wherever they are. A table doesn't mark them.
+- `find = "milk"` marks these words wherever they are. In a table it marks the cells that have them.
 - The same widget can show one file after the other. For each it remembers where the person was.
 - It sends nothing by itself. The message `document` says what is new about the file.
 
@@ -222,10 +222,10 @@ A bar. Both numbers are required.
 
 ### `Chart(kind, values)`
 
-A small chart, as wide as its place. Zero is at the bottom.
+A small chart, as wide as its place. Zero is at the bottom, or above it when there are values below zero.
 
 - `kind`: `"line"` for how something goes on, `"bars"` to compare a few numbers.
-- `values`: a list of numbers. Below zero counts as zero.
+- `values`: a list of numbers.
 - `labels`: texts below the chart, spread over its width. Give one for each bar, or a few for a line, such as the start and the end. Optional.
 - `max`: the value at the top edge. Without it that is the largest value. Optional.
 - `limit`: a dashed line at this value, such as a budget. Optional.

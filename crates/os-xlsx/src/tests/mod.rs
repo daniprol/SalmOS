@@ -7,6 +7,7 @@ mod live;
 mod looks;
 mod moving;
 mod open;
+mod removing;
 mod results;
 
 use std::io::{Cursor, Write};

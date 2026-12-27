@@ -15,6 +15,8 @@ use crate::ui::rect::Rect;
 
 /// Around the selected cells.
 const FRAME: f32 = 2.0;
+/// The sign for a comment.
+const COMMENT_CORNER: f32 = 7.0;
 /// A long text goes on over so many empty cells.
 const COLUMNS_TO_COVER: usize = 12;
 /// Between the letters of a cell and its ground. People choose faint colors on purpose too.
@@ -47,6 +49,7 @@ impl Painter<'_> {
             let first = shown.first().map_or(0, |first| first.saturating_sub(COLUMNS_TO_COVER));
             for column in first..shown.last().map_or(0, |last| last + 1) {
                 if let (Some(cell), Some(place)) = (cells.get(column), sheet.cell(row, column)) {
+                    self.comment_sign(cell, place, line_w);
                     self.cell(cell, place, free_beside(sheet, cells, column), part.row_h);
                 }
             }
@@ -94,19 +97,24 @@ impl Painter<'_> {
         for (row, cells) in part.rows.iter().zip(&sheet.cells) {
             let Some(cells) = cells else { continue };
             for column in shown {
-                let ground = cells.get(*column).and_then(|cell| cell.style.ground);
+                let ground = cells.get(*column).and_then(|cell| self.ground_of(cell));
                 if let (Some(ground), Some(place)) = (ground, sheet.cell(row, *column)) {
-                    self.ui.c.rect(place.into(), hex(ground));
+                    self.ui.c.rect(place.into(), ground);
                 }
             }
         }
+    }
+
+    fn ground_of(&self, cell: &CellText) -> Option<Rgba> {
+        let found = cell.is_found.then(|| self.ui.t.found_ground());
+        found.or_else(|| cell.style.ground.map(hex))
     }
 
     /// Those that are several in one lie over the lines between their cells.
     fn large_cells(&mut self, part: &DocumentPart, sheet: &Sheet, line_w: f32) {
         let theme = self.ui.t;
         for (block, place, cell) in &sheet.large {
-            let ground = cell.style.ground.map_or(theme.paper(), hex);
+            let ground = self.ground_of(cell).unwrap_or(theme.paper());
             let inside = rect(
                 place.x as f32,
                 place.y as f32,
@@ -120,8 +128,19 @@ impl Painter<'_> {
             // In the middle, like in Excel with several rows.
             let lines = cell.text.lines().count().max(1) as i32;
             let y = place.y + ((place.h - lines * part.row_h) / 2).max(0);
+            self.comment_sign(cell, *place, line_w);
             self.cell(cell, Rect { y, ..*place }, 0, part.row_h);
         }
+    }
+
+    /// The small corner that says that there is a comment.
+    fn comment_sign(&mut self, cell: &CellText, place: Rect, line_w: f32) {
+        if !cell.has_comment {
+            return;
+        }
+        let (right, top) = (place.right() as f32 - line_w, place.y as f32);
+        let corner = self.ui.t.space(COMMENT_CORNER);
+        self.ui.folded_corner(rect(right - corner, top, corner, corner), self.ui.t.warning_ink());
     }
 
     /// The names above and the numbers beside the cells.

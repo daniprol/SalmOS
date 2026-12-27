@@ -3,6 +3,8 @@
 //! No theme lists these colors. Each is made from one hue and from the paper of the theme, so that code can be
 //! read in all of them, also in those that people make.
 
+use vello_cpu::kurbo::BezPath;
+
 use super::*;
 use crate::skin::*;
 use crate::theme::*;
@@ -46,6 +48,16 @@ impl Ui<'_> {
     pub fn under_letters(&mut self, r: Rect, ink: Rgba) {
         let h = self.c.hair(self.t.line_w());
         self.c.rect(rect(r.x, r.bottom() - 3.0, r.w, h), ink);
+    }
+
+    /// The colored corner of something with a note on it, at its top right.
+    pub fn folded_corner(&mut self, r: Rect, ink: Rgba) {
+        let mut path = BezPath::new();
+        path.move_to((0.0, 0.0));
+        path.line_to((1.0, 0.0));
+        path.line_to((1.0, 1.0));
+        path.close_path();
+        self.c.path(&path, r.x, r.y, r.w, &Fill::Solid(ink));
     }
 
     /// A thin line through letters.

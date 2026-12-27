@@ -95,18 +95,30 @@ impl<'a> Book<'a> {
             return Ok(());
         };
         let Some(part) = chain.part else { return Ok(()) };
-        let list = relations_of(&workbook);
-        let relations = self.package.read(&list)?;
-        let relations = xml::replace(&relations, "Relationship", |element| {
-            Ok((element.tag.get("Id") == Some(&chain.id)).then(String::new))
+        self.remove_relation(&workbook, &chain.id)?;
+        self.remove_parts(&[part])
+    }
+
+    /// `from` doesn't use the part with this id any more.
+    pub fn remove_relation(&mut self, from: &str, id: &str) -> Result<(), Refused> {
+        let list = relations_of(from);
+        let relations = xml::replace(&self.package.read(&list)?, "Relationship", |element| {
+            Ok((element.tag.get("Id") == Some(id)).then(String::new))
         })?;
-        self.package.write(&list, relations)?;
+        Ok(self.package.write(&list, relations)?)
+    }
+
+    /// Takes parts out that nobody uses, with what they say about others.
+    pub fn remove_parts(&mut self, parts: &[String]) -> Result<(), Refused> {
         let types = xml::replace(&self.package.read(TYPES)?, "Override", |element| {
-            let is_it = element.tag.get("PartName").is_some_and(|name| plain(name) == part);
-            Ok(is_it.then(String::new))
+            let name = element.tag.get("PartName").map(plain);
+            Ok(name.is_some_and(|name| parts.contains(&name)).then(String::new))
         })?;
         self.package.write(TYPES, types)?;
-        self.package.remove(&part);
+        for part in parts {
+            self.package.remove(part);
+            self.package.remove(&relations_of(part));
+        }
         Ok(())
     }
 

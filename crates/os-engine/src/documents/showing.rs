@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::calculating::is_table;
 use super::comparing::changes_seen;
 use super::finding::mark_found;
-use super::table::Table;
+use super::table::{Table, mark_cells};
 use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::runtime::{Origin, Runtime};
 
@@ -39,7 +39,9 @@ impl Runtime {
             *seen = Some(Box::new(match document {
                 Some(document) => {
                     let mut seen = self.seen(window_id, (id, sheet), *look, document);
-                    if *look != DocumentLook::Table {
+                    if *look == DocumentLook::Table {
+                        mark_cells(&mut seen, find);
+                    } else {
                         mark_found(&mut seen, find);
                         if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
                             seen.changes = changes_seen(other.lines(), document.lines(), &seen);
@@ -170,11 +172,13 @@ impl Runtime {
         about
     }
 
-    /// The sheet of a book that a window shows.
-    fn sheet_shown(&self, window_id: &str, path: &str) -> Option<String> {
+    /// The sheet that a window shows as a table. A CSV file has only one, without a name.
+    pub(super) fn sheet_shown(&self, window_id: &str, path: &str) -> Option<String> {
         fn find(node: &UiNode, is_it: &dyn Fn(&str) -> bool) -> Option<String> {
             match node {
-                UiNode::Document { path, sheet, .. } if is_it(path) => Some(sheet.clone()),
+                UiNode::Document { path, sheet, look: DocumentLook::Table, .. } if is_it(path) => {
+                    Some(sheet.clone())
+                }
                 _ => node.children().into_iter().find_map(|child| find(child, is_it)),
             }
         }

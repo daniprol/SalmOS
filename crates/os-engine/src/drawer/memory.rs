@@ -83,11 +83,12 @@ impl Memory {
     }
 
     /// Keeps these fields. Others that an older version of the app had stay as they are, so that the
-    /// person can go back to it.
+    /// person can go back to it. A field that is null is forgotten.
     pub fn write(&mut self, app: &str, fields: Map<String, Value>) -> Result<(), OsError> {
         let old = self.read(app)?;
         let mut data = old.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
         data.extend(fields);
+        data.retain(|_, value| !value.is_null());
         let data = Value::Object(data);
         if old.as_ref() == Some(&data) || old.is_none() && data == Value::Object(Map::new()) {
             return Ok(());
@@ -101,15 +102,15 @@ impl Memory {
     }
 }
 
-/// The fields of the model that the app wants to keep.
+/// The fields of the model that the app wants to keep. Null stands for one that is not there now, such as a `nil` in Lua.
 pub(crate) fn remembered(app: &dyn App) -> Map<String, Value> {
     let names = app.remembers();
     if names.is_empty() {
         return Map::new();
     }
     let model = app.keeps();
-    let field = |name: String| Some((name.clone(), model.get(&name)?.clone()));
-    names.into_iter().filter_map(field).collect()
+    let value = |name: &str| model.get(name).cloned().unwrap_or_default();
+    names.into_iter().map(|name| (name.clone(), value(&name))).collect()
 }
 
 /// Puts what an app has remembered into its model. A field that it doesn't remember any more, such as
@@ -119,7 +120,8 @@ pub(crate) fn recall(app: &mut dyn App, data: &Value) -> Result<(), OsError> {
     let none = Map::new();
     let data = data.as_object().unwrap_or(&none);
     for name in app.remembers() {
-        if let (Some(value), Value::Object(fields)) = (data.get(&name), &mut model) {
+        let value = data.get(&name).filter(|value| !value.is_null());
+        if let (Some(value), Value::Object(fields)) = (value, &mut model) {
             fields.insert(name, value.clone());
         }
     }
@@ -145,7 +147,7 @@ impl Runtime {
             return Ok(());
         };
         let (app, fields) = (app.clone(), remembered(window.app.as_ref()));
-        if !fields.is_empty() {
+        if fields.values().any(|value| !value.is_null()) {
             self.mark_app(&app, &self.foreign_to_keep(window_id));
         }
         self.memory.write(&app, fields)

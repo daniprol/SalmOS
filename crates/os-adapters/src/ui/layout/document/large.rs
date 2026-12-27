@@ -1,7 +1,7 @@
 //! Cells of a book that are several in one.
 
 use os_core::document::cells::cells_of;
-use os_core::document::looks::style_of;
+use os_core::document::looks::{comment_on, style_of};
 use os_core::document::results::shown_in;
 use os_core::{Block, Seen, Spot};
 
@@ -52,5 +52,7 @@ fn cell_in(seen: &Seen, at: Spot) -> CellText {
         text: shown.map_or_else(words, |shown| shown.text.clone()),
         kind: shown.map(|shown| shown.kind),
         style: style_of(&line.cells, at.letter),
+        is_found: false,
+        has_comment: comment_on(&line.cells, at.letter).is_some(),
     }
 }
