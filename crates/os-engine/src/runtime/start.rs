@@ -6,8 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, ChatConnect, Display, EventStore, FitCheck, Gauge,
-    LinkReader, Mail, OsError, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
+    AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, FitCheck, Gauge,
+    LinkReader, Mail, Online, OnlineSettings, OsError, PictureReader, Provider, Secrets, Services,
+    Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -68,6 +69,8 @@ pub struct RuntimeConfig {
     pub mail: Option<Mail>,
     /// Connects to chat networks.
     pub chat: Option<ChatConnect>,
+    /// Reaches the server where people find each other and apps.
+    pub online: Option<GoOnline>,
     /// Finds what doesn't fit into the window of an app.
     pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
@@ -99,6 +102,7 @@ impl RuntimeConfig {
             services: None,
             mail: None,
             chat: None,
+            online: None,
             fits: None,
             gauge: None,
         }
@@ -120,6 +124,10 @@ pub struct Agents {
 /// Makes the agent that the settings describe. `None` when they don't name one, or when a key or
 /// an address is missing. Must not wait for anything.
 pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
+
+/// Makes the way to the server that the settings name. `None` when they name none. Must not wait for
+/// anything.
+pub type GoOnline = Box<dyn Fn(&OnlineSettings) -> Option<Online>>;
 
 impl Runtime {
     /// Starts the OS and brings back the last session: windows, theme and history.
@@ -146,6 +154,9 @@ impl Runtime {
             links: Links::new(config.services),
             mail: config.mail,
             chats: Chats::new(config.chat),
+            go_online: config.online,
+            online: None,
+            circle: Circle::default(),
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,
@@ -195,6 +206,7 @@ impl Runtime {
         runtime.load_opened()?;
         runtime.load_pause()?;
         runtime.connect_agent();
+        runtime.go_online();
         runtime.look_at_date()?;
         runtime.restore_session()?;
         runtime.load_runs()?;

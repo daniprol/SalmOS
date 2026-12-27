@@ -30,9 +30,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge, Invite,
-    Language, LinkReader, Mail, Message, OsError, PictureReader, Reading, Secrets, Settings,
-    ThemeShelf, ToolResult,
+    Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge,
+    Invite, Language, LinkReader, Mail, Message, Online, OsError, PictureReader, Reading, Secrets,
+    Settings, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -54,7 +54,7 @@ use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
 use queue::Queued;
 use schedule::Schedule;
-pub use start::{Agents, AppFromSource, Connect, RuntimeConfig, now_ms};
+pub use start::{Agents, AppFromSource, Connect, GoOnline, RuntimeConfig, now_ms};
 
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
@@ -86,6 +86,10 @@ pub struct Runtime {
     pub(crate) links: Links,
     pub(crate) mail: Option<Mail>,
     pub(crate) chats: Chats,
+    go_online: Option<GoOnline>,
+    /// The way to the server, if the settings name one.
+    pub(crate) online: Option<Online>,
+    pub(crate) circle: Circle,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 

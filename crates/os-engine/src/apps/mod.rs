@@ -143,7 +143,7 @@ pub fn add_built_in(registry: &mut Registry) {
 }
 
 /// The taskbar has no icon, because it is always there. The output has none, because the terminal
-/// opens it, and People none, because it can't do much yet.
+/// opens it.
 fn add(
     registry: &mut Registry,
     id: &str,
@@ -152,7 +152,7 @@ fn add(
     make: fn() -> Box<dyn App>,
 ) {
     let info = AppInfo { id: id.into(), title: title.into(), icon };
-    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID, PEOPLE_ID].contains(&id));
+    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID].contains(&id));
 }
 
 /// What undo brings back of a built-in app: the patches, but not the model. The model that

@@ -1,32 +1,26 @@
-//! People: who can come to this desktop, and whom the person knows. A list of pages, and the open one. Each
-//! page is a file with one function `view`.
+//! People: the person's other computers, whom they know, and what they share. A list of pages, and the open
+//! one.
 //!
-//! It is hidden until its pages can do something: other computers of the person, and other people.
+//! Each kind of page is a file with a `Model`, which has `update` and `view`. Its messages begin with its
+//! name, and [`People::update`] only passes them on.
+//!
+//! - `devices`: the other computers, on the page `You`. Messages: `device_`
+//! - `person`: somebody whom the person knows. Messages: `person_`
+//! - `spaces`: what is shared now. Messages: `space_`
 
 mod devices;
 mod person;
 mod spaces;
 
 use os_core::{
-    App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode,
-    to_translate, tr,
+    App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, UiNode, tr,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{column, icon_list, page, scroll, split, text};
+use super::widgets::{button, dim, input, page, row, scroll, split};
 use super::{PEOPLE_ID, patches_only};
 use crate::lua::LuaHooks;
-
-const SHARED: usize = 1;
-const PEOPLE: usize = 2;
-
-/// The names of the pages, with their pictures.
-const PAGES: [(IconName, &str); 3] = [
-    (IconName::Laptop, to_translate("Devices")),
-    (IconName::Share, to_translate("Shared")),
-    (IconName::Users, to_translate("People")),
-];
 
 #[derive(Default)]
 pub struct People {
@@ -37,8 +31,38 @@ pub struct People {
 
 #[derive(Default, Serialize)]
 struct Model {
-    /// The open page.
-    tab: usize,
+    at: Place,
+    /// The words in the field above the list.
+    find: String,
+    devices: devices::Model,
+    person: person::Model,
+    spaces: spaces::Model,
+}
+
+/// The open page.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Place {
+    #[default]
+    You,
+    /// By the key of the card.
+    Person(String),
+    /// A row of `spaces`.
+    Space(usize),
+}
+
+/// A row in the list of pages.
+pub struct Row {
+    icon: IconName,
+    name: String,
+    /// Such as how many new things there are.
+    note: String,
+}
+
+impl Row {
+    pub fn new(icon: IconName, name: impl Into<String>) -> Row {
+        Row { icon, name: name.into(), note: String::new() }
+    }
 }
 
 impl App for People {
@@ -55,17 +79,33 @@ impl App for People {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["tab"], &self.view())
+        self.hooks.messages(&["who", "find"], &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
         }
-        if msg.msg_type == "tab" {
-            self.model.tab = msg.index("index").unwrap_or(0);
+        let (model, system) = (&mut self.model, &self.system);
+        match msg.msg_type.as_str() {
+            "who" => {
+                let place =
+                    msg.index("index").and_then(|index| self.places().into_iter().nth(index));
+                self.model.at = place.map(|(place, _)| place).unwrap_or_default();
+                Vec::new()
+            }
+            "find" => {
+                model.find = msg.text("value").unwrap_or_default().into();
+                Vec::new()
+            }
+            name if name.starts_with("device_") => {
+                model.at = Place::You;
+                model.devices.update(&msg, system)
+            }
+            name if name.starts_with("space_") => model.spaces.update(&msg, system),
+            name if name.starts_with("person_") => model.person.update(&msg, system),
+            _ => Vec::new(),
         }
-        Vec::new()
     }
 
     fn view(&self) -> UiNode {
@@ -94,18 +134,54 @@ impl App for People {
 }
 
 impl People {
-    fn default_view(&self) -> UiNode {
-        let tab = self.model.tab.min(PAGES.len() - 1);
-        let content = match tab {
-            SHARED => spaces::view(&self.system),
-            PEOPLE => person::view(),
-            _ => devices::view(),
+    /// The pages with their rows in the list.
+    fn places(&self) -> Vec<(Place, Row)> {
+        let person = |it: &os_core::Contact| {
+            let row = Row::new(IconName::Person, &it.card.name);
+            (Place::Person(it.card.key.clone()), row)
         };
-        let pages = icon_list("tab", PAGES.map(|(icon, name)| (icon, tr(name).into())), Some(tab));
-        let content = column(vec![
-            text(tr(PAGES[tab].1), TextStyle::Heading),
-            scroll(&format!("page:{tab}"), content),
+        let mut places = vec![(Place::You, Row::new(IconName::Computer, tr("You")))];
+        places.extend(self.system.circle.contacts.iter().map(person));
+        let spaces = self.model.spaces.rows(&self.system).into_iter().enumerate();
+        places.extend(spaces.map(|(index, row)| (Place::Space(index), row)));
+        places
+    }
+
+    fn default_view(&self) -> UiNode {
+        let Model { at, find, devices, person, spaces } = &self.model;
+        let content = match at {
+            Place::You if devices.is_alone() => devices.view(&self.system),
+            Place::You => {
+                let me = self.system.circle.me.iter().flat_map(person::card);
+                me.chain(devices.view(&self.system)).collect()
+            }
+            Place::Person(key) => person.view(key, &self.system),
+            Place::Space(index) => spaces.view(*index, &self.system),
+        };
+        let places = self.places();
+        let selected_index = places.iter().position(|(place, _)| place == at);
+        let id = format!("page:{}", selected_index.unwrap_or_default());
+        let mut list = UiNode::List {
+            selected: None,
+            drops: Vec::new(),
+            id: "who".into(),
+            items: Vec::new(),
+            icons: Vec::new(),
+            notes: Vec::new(),
+            selected_index,
+        };
+        if let UiNode::List { items, icons, notes, .. } = &mut list {
+            for (_, row) in places {
+                items.push(row.name);
+                icons.push(row.icon);
+                notes.push(row.note);
+            }
+        }
+        let tools = row(vec![
+            input("find", find, tr("Find somebody, or type their @name")),
+            button("device_join", tr("Join…"), true),
         ]);
-        page(tr("People"), 640, 480, vec![split(0.26, pages, content)])
+        let about = dim(tr("People you know, your devices, and what you share"));
+        page(tr("People"), 900, 640, vec![tools, split(0.24, list, scroll(&id, content)), about])
     }
 }

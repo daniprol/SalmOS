@@ -88,7 +88,9 @@ pub use mode::{Mode, Source, yolo_warning};
 pub use online::{Arrived, Listing, Online, Outgoing, Search};
 pub use package::{May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
-pub use people::{AnswerRule, Card, Contact, PeerMessage};
+pub use people::{
+    Answer, AnswerRule, Card, Circle, Contact, Group, Lookup, PeerMessage, Talk, TalkKind,
+};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};

@@ -90,6 +90,7 @@ impl Runtime {
             branches: self.branches.all(),
             windows: windows.collect(),
             invites: self.invites.clone(),
+            circle: self.circle.clone(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
             position: self.history.position(),
