@@ -120,8 +120,14 @@ async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>
             return std::future::pending().await;
         }
     }
+    // `receive_packets` ends when the host says goodbye. Until then it has to go on reading: if something
+    // is unread when a connection closes, Windows throws away what the host didn't read yet, too.
+    let leaving = async {
+        sender.leave().await;
+        std::future::pending().await
+    };
     // If the host doesn't answer, it has to find out by itself.
-    let _ = timeout(LEAVE_TIMEOUT, sender.leave()).await;
+    let _: Result<(), _> = timeout(LEAVE_TIMEOUT, leaving).await;
 }
 
 /// Runs until the connection closes.
