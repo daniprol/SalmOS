@@ -9,6 +9,7 @@
 //! - [`document`]: one document, and steps by people who saw an older version.
 //! - [`editing`]: the commands and messages, and undo.
 //! - [`finding`]: finding words and replacing them.
+//! - [`comparing`]: what is different from another version, such as an agent's copy.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
@@ -19,6 +20,7 @@ mod calculating;
 #[cfg(test)]
 mod calculating_tests;
 mod colors;
+mod comparing;
 mod document;
 mod editing;
 mod finding;
@@ -38,6 +40,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use os_core::{OsError, Selection, tr};
 
 use document::Document;
+pub(crate) use keeping::in_copy;
 
 /// This message tells an app about a document that it has open, whenever something about it changes:
 /// `{ path, lines, version, saved, problem?, selection? }`

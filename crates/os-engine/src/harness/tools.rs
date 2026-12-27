@@ -109,6 +109,7 @@ impl Runtime {
                                     steps: vec![step],
                                     replace: None,
                                     table: Vec::new(),
+                                    take_back: None,
                                     seen: None,
                                 }
                             }

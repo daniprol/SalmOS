@@ -1,7 +1,7 @@
 //! A person writes in a document. The test plays the OS, which can be slow, and other people.
 
 use os_core::document::{lines_of, text_of};
-use os_core::{Line, Seen, Selection, Spot, Step};
+use os_core::{Changed, Line, Seen, Selection, Spot, Step};
 
 use super::*;
 use crate::ui::layout::{DocumentPart, Parts};
@@ -329,4 +329,26 @@ fn going_to_a_line_brings_the_keyboard_there_unless_somebody_writes_elsewhere() 
     }
     assert_eq!(types_of(&ana.presses(Key::Enter)), ["os.edit"]);
     assert_eq!(ana.page(), "one\n\n|two");
+}
+
+#[test]
+fn lines_that_are_gone_stand_between_the_others_and_nobody_can_write_in_them() {
+    let mut ana = document("one\ntwo\nthree");
+    let row_h = ana.part(|part| part.row_h);
+    let old = |lines: &[&str]| lines.iter().map(|line| String::from(*line)).collect();
+    ana.seen_mut().changes = vec![
+        Changed { at: 1, count: 1, old: old(&["2", "2b"]) },
+        Changed { at: 3, count: 0, old: old(&["four"]) },
+    ];
+    let y = ana.part(|part| part.rows.iter().map(|row| row.rect.y).collect::<Vec<_>>());
+    assert_eq!([y[1] - y[0], y[2] - y[1]], [row_h * 3, row_h]);
+    let gone = ana.part(|part| part.gone.iter().map(|row| row.rect.y).collect::<Vec<_>>());
+    assert_eq!(gone, [y[0] + row_h, y[0] + row_h * 2, y[2] + row_h]);
+
+    // The arrow keys go past them.
+    ana.types_text("");
+    ana.presses(Key::Down);
+    assert_eq!(ana.page(), "one\n|two\nthree");
+    ana.types_text("x");
+    assert_eq!(ana.page(), "one\nx|two\nthree");
 }

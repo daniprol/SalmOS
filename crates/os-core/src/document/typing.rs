@@ -151,6 +151,9 @@ impl Seen {
         if let Some(table) = self.table.as_ref().filter(|_| !self.results.is_empty()) {
             follow(&mut self.results, range.start, old, new, table.separator);
         }
+        for change in self.changes.iter_mut().filter(|it| it.at >= at + old.len().max(1)) {
+            change.at = change.at - old.len() + new.len();
+        }
         self.lines.splice(range, new.iter().cloned());
         self.total = self.total + new.len() - old.len();
         true

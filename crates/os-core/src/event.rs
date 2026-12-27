@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::chat::ChatAction;
-use crate::document::{Replace, Selection, Step, TableChange};
+use crate::document::{Replace, Selection, Step, TableChange, TakeBack};
 use crate::mail::MailAction;
 use crate::online::MarketAction;
 use crate::page::PageAction;
@@ -194,8 +194,8 @@ pub enum Command {
     /// keyboard, and `numbers? { count, sum, average, min, max }`
     OpenDocument { path: String },
     /// Changes a document that is open in this window, all steps or none. `seen` is the version that
-    /// somebody had on the screen when they did it, and only the OS sets it. With `replace` or `table`, the OS
-    /// makes the steps, before it asks anybody.
+    /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, `table` or `take_back`,
+    /// the OS makes the steps, before it asks anybody.
     EditDocument {
         path: String,
         #[serde(default)]
@@ -206,16 +206,21 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         table: Vec<TableChange>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        take_back: Option<TakeBack>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<u64>,
     },
     /// Looks for words in a document that is open in this window. Without a capital in them, both sizes of
-    /// letters are found.
+    /// letters are found. With `against` it looks for what is different from that document, which is open too.
     ///
     /// `=> document_found { path, words, total, index?, selection? }`, where the last two are the next place
     /// after `from`, or the one before it with `back`
     FindInDocument {
         path: String,
+        #[serde(default)]
         words: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        against: String,
         #[serde(default)]
         from: Selection,
         #[serde(default)]

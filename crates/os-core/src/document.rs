@@ -38,5 +38,5 @@ pub use results::Calculator;
 pub use step::Step;
 pub use table_change::TableChange;
 pub use typing::{put, selected_text};
-pub use view::{DocumentLook, Seen, Selection, Spot, TableShape};
+pub use view::{Changed, DocumentLook, Seen, Selection, Spot, TableShape, TakeBack};
 pub use words::{Places, Replace, Words};

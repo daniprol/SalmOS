@@ -52,6 +52,8 @@ pub struct DocumentView {
     pub selection: Selection,
     /// Scrolls to the caret. Not after the wheel.
     pub shows_caret: bool,
+    /// The app has just brought the person here, so they see what is around it too.
+    pub is_jump: bool,
 }
 
 /// The same, with what the person does in it now.
@@ -89,6 +91,8 @@ pub struct DocumentPart {
     pub view: Rect,
     /// Those of the lines that show, and of one line above and one below them, for the arrow keys.
     pub rows: Vec<DocumentRow>,
+    /// The lines of an older version that are gone, between those rows. Nobody can write in them.
+    pub gone: Vec<DocumentRow>,
     /// Only with the keyboard in it. In a table it is the whole cell.
     pub caret: Option<Rect>,
     pub selection: Selection,
@@ -151,13 +155,13 @@ impl DocumentPart {
         let written = state.is_focused.then_some(view.selection.to.line);
         let paper = Paper { seen, total, look, theme, written, wrap_w, pad };
         let mut place = DocumentPlace::default();
-        let mut rows = Vec::new();
+        let (mut rows, mut gone) = (Vec::new(), Vec::new());
         let mut is_at_end = true;
         if total > 0 && text.h > 0 {
             let end = paper.ending_with(total - 1, text.h, 0);
             place = paper.settled(view.place);
             if view.shows_caret {
-                place = paper.showing(place, view.selection.to, text.h);
+                place = paper.showing(place, view.selection.to, text.h, view.is_jump);
             }
             is_at_end = (place.line, place.above) >= (end.line, end.above);
             if is_at_end {
@@ -171,7 +175,7 @@ impl DocumentPart {
             rows = it.rows(seen, place, text, row_h, theme);
             sheet = Some(Box::new(it));
         } else if total > 0 && text.h > 0 {
-            rows = paper.rows_from(place, text);
+            (rows, gone) = paper.rows_from(place, text);
         }
         let clip = if look == DocumentLook::Page { room } else { text };
         let mut part = DocumentPart {
@@ -179,6 +183,7 @@ impl DocumentPart {
             numbers,
             view: clip,
             rows,
+            gone,
             caret: None,
             selection: view.selection,
             place,

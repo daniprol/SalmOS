@@ -7,6 +7,7 @@ use os_core::{ChangeKind, Command, Source};
 use super::add_all;
 use super::marks::PACKAGES;
 use crate::apps::DRAWER_ID;
+use crate::documents::in_copy;
 use crate::effects::Request;
 use crate::permissions::commands::{Origin, folder_of, installs, origin, script_of};
 use crate::runtime::Runtime;
@@ -27,6 +28,10 @@ const LISTS: [&str; 10] = [
 
 impl Runtime {
     pub(crate) fn foreign_file(&self, path: &str) -> Vec<Source> {
+        if let Some((copy, _)) = in_copy(path) {
+            let entry = self.branches.get(copy);
+            return entry.map_or(Vec::new(), |it| it.branch.foreign.clone());
+        }
         let path = self.real_path(path);
         let mut sources = self.marks.of_file(&path);
         add_all(&mut sources, self.being_written(&path));

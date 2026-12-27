@@ -40,13 +40,21 @@ impl Runtime {
             | Command::FindFiles { path, .. }
             | Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
-            | Command::EditDocument { path, .. }
-            | Command::FindInDocument { path, .. }
             | Command::ReadCells { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
             | Command::DeletePath { path }
             | Command::MakeFolder { path } => whole(path),
+            Command::EditDocument { path, take_back, .. } => {
+                whole(path);
+                take_back.iter_mut().for_each(|it| whole(&mut it.against));
+            }
+            Command::FindInDocument { path, against, .. } => {
+                whole(path);
+                if !against.is_empty() {
+                    whole(against);
+                }
+            }
             Command::CopyPath { path, new_path } => {
                 if !is_copied(path) {
                     whole(path);

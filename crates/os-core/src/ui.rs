@@ -394,6 +394,9 @@ pub enum UiNode {
         /// Words that are marked wherever they are.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         find: String,
+        /// Another version of it, which is open too. What is different shows between the lines.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        against: String,
         /// Only the OS sets it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<Box<Seen>>,

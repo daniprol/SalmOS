@@ -27,6 +27,33 @@ impl Paper<'_> {
         self.seen.lines.get(line.checked_sub(self.seen.first)?)
     }
 
+    /// What an older version had right before a line, and below the last one.
+    fn gone(&self, at: usize) -> &[String] {
+        let change = self.seen.changes.iter().find(|change| change.at == at);
+        change.map_or(&[], |change| &change.old)
+    }
+
+    fn gone_h(&self, at: usize) -> i32 {
+        self.gone(at).len() as i32 * LineLook::of(LineKind::Plain, self.look, self.theme).row_h
+    }
+
+    fn gone_below(&self, line: usize) -> i32 {
+        if line + 1 == self.seen.total { self.gone_h(line + 1) } else { 0 }
+    }
+
+    /// Rows for the lines that are gone, down from `y`. They have no place in the text.
+    fn gone_rows(&self, at: usize, view: Rect, y: i32) -> impl Iterator<Item = DocumentRow> {
+        let look = LineLook::of(LineKind::Plain, self.look, self.theme);
+        self.gone(at).iter().enumerate().map(move |(row, text)| {
+            let letters =
+                Letters::new(&Line::from(&**text), &[], true, |looks| look.font_of(looks));
+            let rect = Rect::new(view.x, y + row as i32 * look.row_h, view.w, look.row_h);
+            let range = 0..letters.text.len();
+            let letters = Some(letters);
+            DocumentRow { line: at, letters, range, rect, is_last: true, font: look.font }
+        })
+    }
+
     /// The rows of a line, with `rect.y` from its top, and its height.
     pub fn rows(&self, index: usize) -> (Vec<DocumentRow>, i32) {
         let line = self.line(index);
@@ -60,7 +87,7 @@ impl Paper<'_> {
                 std::iter::once(0..end).collect()
             }
         };
-        let mut y = look.above + if index == 0 { self.pad } else { 0 };
+        let mut y = look.above + self.gone_h(index) + if index == 0 { self.pad } else { 0 };
         let count = ranges.len();
         let rows = ranges.into_iter().enumerate().map(|(at, range)| {
             let left = look.indent - if at == 0 { px(hangs) } else { 0 };
@@ -77,13 +104,18 @@ impl Paper<'_> {
             }
         });
         let rows = rows.collect();
-        (rows, y + if index + 1 == self.total { self.pad } else { 0 })
+        let below = if index + 1 == self.total { self.pad } else { 0 };
+        (rows, y + self.gone_below(index) + below)
     }
 
     /// The rows from a place on, where they are on the screen, down to the one below it. The first is the one
-    /// above that place.
-    pub fn rows_from(&self, place: DocumentPlace, view: Rect) -> Vec<DocumentRow> {
-        let mut rows = Vec::new();
+    /// above that place. With them come those of lines that are gone.
+    pub fn rows_from(
+        &self,
+        place: DocumentPlace,
+        view: Rect,
+    ) -> (Vec<DocumentRow>, Vec<DocumentRow>) {
+        let (mut rows, mut gone) = (Vec::new(), Vec::new());
         let mut y = view.y - place.above;
         let mut is_beyond = false;
         for line in place.line.saturating_sub(1)..self.total {
@@ -100,9 +132,16 @@ impl Paper<'_> {
                 row.rect.w = (view.right() - row.rect.x).max(0);
             }
             rows.append(&mut of_line);
+            let top = y + if line == 0 { self.pad } else { 0 };
+            gone.extend(self.gone_rows(line, view, top));
             y += h;
+            if line + 1 == self.seen.total {
+                let below = self.gone_below(line);
+                gone.extend(self.gone_rows(line + 1, view, y - self.pad - below));
+            }
         }
-        rows
+        gone.retain(|row| row.rect.bottom() > view.y && row.rect.y < view.bottom());
+        (rows, gone)
     }
 
     fn height(&self, line: usize) -> i32 {
@@ -110,7 +149,7 @@ impl Paper<'_> {
         if self.wrap_w.is_none() {
             let look = LineLook::of(LineKind::Plain, self.look, self.theme);
             let ends = i32::from(line == 0) + i32::from(line + 1 == self.total);
-            return look.row_h + ends * self.pad;
+            return look.row_h + self.gone_h(line) + self.gone_below(line) + ends * self.pad;
         }
         self.rows(line).1
     }
@@ -146,24 +185,39 @@ impl Paper<'_> {
         DocumentPlace { line, above: above.max(0), across }
     }
 
-    /// Moves as little as possible so that a row of a line shows. A place far away ends in the middle.
-    pub fn showing(&self, place: DocumentPlace, spot: Spot, view_h: i32) -> DocumentPlace {
+    /// Moves as little as possible so that a row of a line shows. A place far away ends in the middle, and after a
+    /// jump also one close to an edge.
+    pub fn showing(
+        &self,
+        place: DocumentPlace,
+        spot: Spot,
+        view_h: i32,
+        is_jump: bool,
+    ) -> DocumentPlace {
         let line = spot.line.min(self.total.saturating_sub(1));
         let (rows, _) = self.rows(line);
         let row = row_of(&rows, spot.letter).map_or(Rect::default(), |at| rows[at].rect);
         let least_h = LineLook::of(LineKind::Plain, self.look, self.theme).row_h;
         let is_far = line.abs_diff(place.line) as i64 * i64::from(least_h) > i64::from(view_h) * 2;
-        if is_far {
+        let in_middle = || {
             let middle = self.height(line) - row.y - row.h / 2;
-            return self.ending_with(line, view_h, view_h / 2 - middle);
+            self.ending_with(line, view_h, view_h / 2 - middle)
+        };
+        if is_far {
+            return in_middle();
         }
         if line < place.line || line == place.line && row.y < place.above {
+            if is_jump {
+                return in_middle();
+            }
             let above = if line == 0 && row.y <= self.pad { 0 } else { row.y };
             return DocumentPlace { line, above, ..place };
         }
         let top: i32 = (place.line..line).map(|line| self.height(line)).sum::<i32>() - place.above;
         let hidden = top + row.bottom() - view_h;
-        if hidden <= 0 {
+        if is_jump && hidden > -view_h / 3 {
+            in_middle()
+        } else if hidden <= 0 {
             place
         } else {
             self.settled(DocumentPlace { above: place.above + hidden, ..place })

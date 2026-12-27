@@ -23,7 +23,7 @@ impl DocumentPart {
             let most = if least == 0 { 0 } else { (at - room).max(least) };
             self.place.across = self.place.across.clamp(least, most);
         }
-        for row in &mut self.rows {
+        for row in self.rows.iter_mut().chain(&mut self.gone) {
             row.rect.x -= self.place.across;
             row.rect.w += self.place.across;
         }

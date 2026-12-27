@@ -58,7 +58,7 @@ impl Desk {
         while let Some(node) = left.pop() {
             left.extend(node.children().into_iter().rev());
             let UiNode::Row { children, .. } = node else { continue };
-            if let [UiNode::Checkbox { label, checked, .. }, UiNode::Text { content, .. }] =
+            if let [UiNode::Checkbox { label, checked, .. }, UiNode::Text { content, .. }, ..] =
                 &children[..]
             {
                 rows.push((label.clone(), content.clone(), *checked));
@@ -204,4 +204,60 @@ fn another_computer_of_the_person_keeps_a_copy_too() {
     assert_eq!(desk.file("a.txt").as_deref(), Some("one\ntwo\n"), "a guest decides nothing");
     does(&mut desk, Actor::Device("Laptop".into()), "keep");
     assert_eq!(desk.file("a.txt").as_deref(), Some("one\nagent\n"));
+}
+
+/// What the document in Code shows, with `-` before the lines that are gone and `+` before new ones.
+fn compared(desk: &mut Desk) -> Vec<String> {
+    let Some(UiNode::Document { seen: Some(seen), .. }) = desk.window("code").find("text").cloned()
+    else {
+        panic!("no document")
+    };
+    assert_eq!(seen.problem, "");
+    let mut lines = Vec::new();
+    for (index, line) in seen.lines.iter().enumerate() {
+        let gone = seen.changes.iter().filter(|change| change.at == index);
+        lines.extend(gone.flat_map(|change| &change.old).map(|line| format!("-{line}")));
+        let is_new = seen.changes.iter().any(|it| (it.at..it.at + it.count).contains(&index));
+        lines.push(format!("{}{}", if is_new { "+" } else { " " }, line.text));
+    }
+    lines
+}
+
+#[test]
+fn a_person_corrects_the_copy_in_code_before_they_keep_it() {
+    let mut desk = tidied(1);
+    desk.use_page("copies");
+    desk.use_page("review:a.txt");
+    assert_eq!(compared(&mut desk), [" one", "-two", "+agent", " "]);
+    assert!(desk.text("code").contains("Change 1 of 1"), "{}", desk.text("code"));
+
+    // They write over a line of the agent.
+    let step =
+        json!({ "step": "lines", "at": 1, "old": ["agent"], "new": ["agent and me", "three"] });
+    let edit = json!({ "id": "text", "version": 1, "steps": [step] });
+    desk.os.dispatch(Message::new(Actor::Human, "code", "os.edit", edit)).unwrap();
+    assert_eq!(compared(&mut desk), [" one", "-two", "+agent and me", "+three", " "]);
+    assert_eq!(desk.file("a.txt").unwrap(), "one\ntwo\n", "their own file is as before");
+
+    desk.use_page("keep");
+    assert_eq!(desk.file("a.txt").unwrap(), "one\nagent and me\nthree\n");
+    let copy = desk.window("code");
+    assert!(format!("{copy:?}").contains("this copy is not open any more"), "{copy:?}");
+    // Undo brings back their files, and what they typed in the copy is not in the way.
+    for _ in 0..2 {
+        desk.os("os.undo", json!({}));
+    }
+    assert_eq!(desk.file("a.txt").unwrap(), "one\ntwo\n");
+}
+
+#[test]
+fn a_change_of_the_copy_can_be_taken_back_alone() {
+    let mut desk = tidied(1);
+    desk.use_page("copies");
+    desk.use_page("review:a.txt");
+    desk.click("code", "take_back");
+    assert_eq!(compared(&mut desk), [" one", " two", " "]);
+    assert!(desk.text("code").contains("Nothing is different"));
+    desk.os("os.undo", json!({}));
+    assert_eq!(compared(&mut desk), [" one", "-two", "+agent", " "]);
 }

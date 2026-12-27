@@ -14,14 +14,15 @@ app = {
   capabilities = { "fs_read", "fs_write", "fs_delete" },
   messages = { "files_changed", "document", "open_file", "find", "find_in_files" },
   fields = {
-    open_file = { path = "a text file, such as `src/main.rs`", line = "where to go, from 1" },
+    open_file = { path = "a text file, such as `src/main.rs`", line = "where to go, from 1",
+      against = "another file, to see what is different from it" },
     find = { value = "words to find in the open file" },
     find_in_files = { value = "words to find in all files of the folder" },
   },
   -- The model says only which files show. So undo is about what is in them, and never closes one.
   undo = false,
   -- The next window starts with the same folder and files.
-  remember = { "root", "opened", "tabs", "path", "looks" },
+  remember = { "root", "opened", "tabs", "path", "looks", "against" },
 }
 
 function init()
@@ -34,6 +35,8 @@ function init()
     path = "",       -- the one that shows
     about = {},      -- what the OS says about each of them, by path
     looks = {},      -- "page" or "table", by path. All others show as code
+    against = {},    -- the older version of a file, by path, when it shows what is different
+    change = nil,    -- { total, index } of the change that shows
     show = nil,      -- where to go in the file: { from, to }
     bar = nil,       -- the line above the file: { does = "find" }, { does = "line" } and so on
     bars = 0,        -- counts them, so that each one gets the keyboard
@@ -63,7 +66,9 @@ function on.files_changed(m)
   for _, folder in ipairs(m.opened) do table.insert(commands, cmd.list_dir(folder)) end
   -- A window that has just opened shows its files again.
   for _, path in ipairs(m.tabs) do
-    if not m.about[path] then table.insert(commands, cmd.open_document(path)) end
+    for _, one in ipairs { m.against[path] or path, path } do
+      if not m.about[one] then table.insert(commands, cmd.open_document(one)) end
+    end
   end
   return commands
 end
@@ -153,21 +158,37 @@ end
 -- The open files
 ---------------------------------------------------------------------------------------------------
 
-function on.open_file(m, msg) return open(m, msg.path, msg.line) end
+function on.open_file(m, msg)
+  m.against[msg.path], m.looks[msg.path] = msg.against, nil
+  local commands = open(m, msg.path, msg.line)
+  if not msg.against then return commands end
+  -- From the end of the file, the next change is the first one.
+  local last = { line = 1000000000, letter = 1 }
+  table.insert(commands, find_change(m, { from = last, to = last }))
+  return commands
+end
+
+-- An agent's copy of a file has a path such as `copy-3:/src/main.rs`.
+function is_in_copy(path) return path:match("^copy%-%d+:/") ~= nil end
 
 function open(m, path, line)
   if not position_of(m.tabs, path) then
     table.insert(m.tabs, path)
-    if path:lower():match("%.csv$") or path:lower():match("%.tsv$") then m.looks[path] = "table" end
+    local is_table = path:lower():match("%.csv$") or path:lower():match("%.tsv$")
+    if is_table and not m.against[path] then m.looks[path] = "table" end
   end
-  m.path, m.picked, m.found = path, path, nil
+  m.path, m.found, m.change = path, nil, nil
+  m.picked = is_in_copy(path) and "" or path
   m.show = line and { from = { line = line, letter = 1 }, to = { line = line, letter = 1 } }
-  return { cmd.open_document(path) }
+  return { m.against[path] and cmd.open_document(m.against[path]), cmd.open_document(path) }
 end
 
 function on.document(m, msg)
+  local known = m.about[msg.path]
+  -- What is different is counted again at the next look.
+  if msg.path == m.path and known and known.version ~= msg.version then m.change = nil end
   m.about[msg.path] = {
-    lines = msg.lines, saved = msg.saved, problem = msg.problem, selection = msg.selection,
+    lines = msg.lines, version = msg.version, saved = msg.saved, problem = msg.problem, selection = msg.selection,
   }
   -- The person went on from there, so the same place can be shown again.
   if msg.path == m.path and msg.selection and not is_same(m.show, msg.selection) then m.show = nil end
@@ -187,8 +208,8 @@ function on.close_tab(m)
   local at = position_of(m.tabs, m.path)
   if not at then return end
   table.remove(m.tabs, at)
-  m.about[m.path], m.looks[m.path] = nil, nil
-  m.path, m.show, m.found = m.tabs[at] or m.tabs[at - 1] or "", nil, nil
+  m.about[m.path], m.looks[m.path], m.against[m.path] = nil, nil, nil
+  m.path, m.show, m.found, m.change = m.tabs[at] or m.tabs[at - 1] or "", nil, nil, nil
 end
 
 function on.close_others(m)
@@ -272,6 +293,13 @@ function find(m, from, back)
 end
 
 function on.document_found(m, msg)
+  if msg.against then
+    if msg.path ~= m.path then return end
+    m.change = { total = msg.total, index = msg.index }
+    -- Nothing is selected, so that the colors of the change show.
+    m.show = msg.selection and { from = msg.selection.from, to = msg.selection.from }
+    return
+  end
   if msg.path ~= m.path or msg.words ~= m.words then return end
   m.found = { total = msg.total, index = msg.index, selection = msg.selection }
   if msg.selection then m.show = msg.selection end
@@ -296,6 +324,25 @@ function on.replace_all(m)
   return {
     cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with } },
     cmd.find_in_document(m.path, m.words),
+  }
+end
+
+---------------------------------------------------------------------------------------------------
+-- What is different from an older version, such as what an agent changed in its copy
+---------------------------------------------------------------------------------------------------
+
+function on.next_change(m) return { find_change(m, selection(m)) } end
+function on.previous_change(m) return { find_change(m, selection(m), true) } end
+
+function find_change(m, from, back)
+  return cmd.find_in_document { path = m.path, against = m.against[m.path], from = from, back = back }
+end
+
+function on.take_back(m)
+  local at = selection(m)
+  return {
+    cmd.edit_document { path = m.path, take_back = { against = m.against[m.path], at = at } },
+    find_change(m, { from = at.from, to = at.from }),
   }
 end
 
@@ -412,13 +459,17 @@ function on.end_search(m) m.search, m.hits = "", nil end
 ---------------------------------------------------------------------------------------------------
 
 function view(m)
-  return Window(m.path ~= "" and name_of(m.path) or tr("Code"), {
+  return Window(m.path ~= "" and label_of(m.path) or tr("Code"), {
     w = 900, h = 560, flush = true,
     toolbar(m),
     SplitPane { ratio = 0.25, side(m), page(m) },
     Text(status(m), "dim"),
     menus = menus(m),
   })
+end
+
+function label_of(path)
+  return is_in_copy(path) and tr("{name} (copy)", { name = name_of(path) }) or name_of(path)
 end
 
 function toolbar(m)
@@ -467,7 +518,7 @@ function page(m)
     return Column { bar(m), Text(tr("Choose a file on the left."), "dim") }
   end
   local names = {}
-  for i, path in ipairs(m.tabs) do names[i] = name_of(path) end
+  for i, path in ipairs(m.tabs) do names[i] = label_of(path) end
   return Column {
     gap = 0,
     Row {
@@ -475,7 +526,8 @@ function page(m)
       Button { id = "close_tab", icon = "close", tip = tr("Close this file"), kind = "plain" },
     },
     bar(m),
-    Document { id = "text", path = m.path, look = m.looks[m.path] or "code", show = m.show,
+    m.against[m.path] and changes(m),
+    Document { id = "text", path = m.path, look = m.looks[m.path] or "code", show = m.show, against = m.against[m.path],
       find = m.bar and (m.bar.does == "find" or m.bar.does == "replace") and m.words or m.search },
   }
 end
@@ -515,6 +567,24 @@ function bar(m)
   }
 end
 
+-- The person goes from change to change. What is different can be written over like all other text.
+function changes(m)
+  local change = m.change
+  local none = change and change.total == 0
+  local text = ""
+  if none then
+    text = tr("Nothing is different")
+  elseif change and change.index then
+    text = tr("Change {number} of {total}", { number = change.index, total = change.total })
+  end
+  return Row {
+    Text(text, "dim"),
+    Button { id = "previous_change", icon = "up", tip = tr("Previous"), disabled = none },
+    Button { id = "next_change", label = tr("Next"), disabled = none },
+    Button { id = "take_back", label = tr("Take this change back"), disabled = none },
+  }
+end
+
 function count_text(m)
   if m.words == "" or not m.found then return "" end
   if m.found.total == 0 then return tr("Nothing found") end
@@ -524,7 +594,7 @@ end
 function status(m)
   local about = m.about[m.path]
   if m.path == "" or not about then return m.root == "" and tr("The whole workspace") or m.root end
-  local parts = { m.path }
+  local parts = { (m.path:gsub("^copy%-%d+:/", "")) }
   if about.selection and not about.problem then
     local at = about.selection.to
     local is_table = m.looks[m.path] == "table"

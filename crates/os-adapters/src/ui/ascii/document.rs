@@ -14,6 +14,11 @@ pub(super) fn draw_document(grid: &mut Grid, placed: &Placed, part: &DocumentPar
         draw_scroll(grid, part.scroll.as_ref());
         return;
     }
+    for row in &part.gone {
+        let y = row.rect.y + row.rect.h / 2;
+        grid.text(part.numbers.x + CELL_W, y, "-");
+        grid.text(row.rect.x, y, row.letters.as_ref().map_or("", |letters| &letters.text));
+    }
     for row in &part.rows {
         let y = row.rect.y + row.rect.h / 2;
         if row.range.start == 0 && part.numbers.w > 0 {

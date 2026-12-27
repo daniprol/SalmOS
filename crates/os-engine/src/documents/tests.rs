@@ -150,6 +150,7 @@ fn an_app_changes_only_what_it_has_open() {
         steps: steps.clone(),
         replace: None,
         table: Vec::new(),
+        take_back: None,
         seen: None,
     };
     desk.run("two", edit());
@@ -174,6 +175,7 @@ fn code_of_an_agent_asks_before_it_changes_a_document() {
             steps,
             replace: None,
             table: Vec::new(),
+            take_back: None,
             seen: None,
         },
     );
@@ -337,6 +339,7 @@ fn an_app_finds_and_replaces_only_in_what_it_has_open() {
     let find = || Command::FindInDocument {
         path: "a.txt".into(),
         words: "a".into(),
+        against: String::new(),
         from: Selection::default(),
         back: true,
     };
@@ -348,6 +351,7 @@ fn an_app_finds_and_replaces_only_in_what_it_has_open() {
             steps: Vec::new(),
             replace: Some(replace),
             table: Vec::new(),
+            take_back: None,
             seen: None,
         }
     };
@@ -382,6 +386,7 @@ fn a_question_about_replaced_words_shows_the_lines() {
             steps,
             replace: Some(replace),
             table: Vec::new(),
+            take_back: None,
             seen: None,
         },
     );
