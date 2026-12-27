@@ -1,6 +1,10 @@
 //! Which apps exist and how to start them.
 
+use std::rc::Rc;
+
 use os_core::{App, AppInfo, OsError, translation};
+
+use crate::wall::walled;
 
 /// Starts a new copy of an app.
 pub type AppFactory = Box<dyn Fn() -> Result<Box<dyn App>, OsError>>;
@@ -13,7 +17,7 @@ pub struct Registry {
 
 struct Entry {
     info: AppInfo,
-    factory: AppFactory,
+    factory: Rc<dyn Fn() -> Result<Box<dyn App>, OsError>>,
     hidden: bool,
 }
 
@@ -25,7 +29,7 @@ impl Registry {
     /// Installs an app. The same id replaces the earlier app. A hidden app has no desktop icon,
     /// but it can still be opened by name.
     pub fn add(&mut self, info: AppInfo, factory: AppFactory, hidden: bool) {
-        let entry = Entry { info, factory, hidden };
+        let entry = Entry { info, factory: Rc::from(factory), hidden };
         match self.entries.iter_mut().find(|known| known.info.id == entry.info.id) {
             Some(known) => *known = entry,
             None => self.entries.push(entry),
@@ -41,10 +45,10 @@ impl Registry {
         self.entries.iter().any(|entry| entry.info.id == id)
     }
 
-    /// Starts the app called `id`.
+    /// Starts the app called `id`, with a wall around it.
     pub fn open(&self, id: &str) -> Result<Box<dyn App>, OsError> {
         let entry = self.entries.iter().find(|entry| entry.info.id == id);
-        (entry.ok_or_else(|| OsError::UnknownApp(id.into()))?.factory)()
+        walled(entry.ok_or_else(|| OsError::UnknownApp(id.into()))?.factory.clone())
     }
 
     /// The apps a person can choose from: all but the hidden ones. Those of SalmOS have a title in the

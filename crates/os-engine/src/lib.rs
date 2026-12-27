@@ -10,6 +10,7 @@
 //! - `question`: what a person is asked before something destructive.
 //! - [`effects`]: carries out the commands that apps return.
 //! - [`jobs`]: slow work on background threads.
+//! - `wall`: keeps the desktop alive when an app crashes.
 //! - [`registry`]: which apps exist and how to start them.
 //! - [`lua`]: apps and live patches written in Lua.
 //! - [`wasm`]: apps that are WebAssembly programs.
@@ -40,6 +41,7 @@ pub mod runtime;
 pub mod search;
 pub mod services;
 mod visits;
+mod wall;
 pub mod wasm;
 
 /// Runs an app and its tests without a desktop, for whoever writes one.
