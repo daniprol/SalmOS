@@ -1,12 +1,10 @@
 //! Builds the [`Desktop`] that people see and agents read: every app's view, plus the parts
 //! that only the OS adds.
 
-use std::collections::BTreeMap;
-
-use os_core::ui::{LineStyle, TITLE, TerminalLine};
+use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
     Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
-    TextStyle, UiNode, WidgetMenu, WindowInfo, tr, tr_with,
+    TextStyle, UiNode, WindowInfo, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -32,7 +30,7 @@ impl Runtime {
             icons,
             windows: self.windows_on(None),
             trials: self.trials(),
-            signs: BTreeMap::new(),
+            signs: self.signs(),
             news: self.windows.iter().filter_map(news_of).collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
             questions: self.question_views(),
@@ -47,20 +45,15 @@ impl Runtime {
     pub(crate) fn windows_on(&self, screen: Option<&str>) -> Vec<UiNode> {
         let has_agent = self.has_agent();
         let is_shown = |it: &&Window| !it.place.minimized && it.screen.as_deref() == screen;
-        let view = |window: &Window| {
-            let mut view = window_view(window, has_agent);
-            if let UiNode::Window { menus, .. } = &mut view {
-                menus.extend(self.title_menu(window));
-            }
-            view
-        };
+        let view = |window: &Window| self.with_title_menu(window, window_view(window, has_agent));
         self.windows.iter().filter(is_shown).map(view).collect()
     }
 
-    /// What a right click on the title offers besides what every window has.
-    fn title_menu(&self, window: &Window) -> Option<WidgetMenu> {
-        let items = self.screen_items(window);
-        (!items.is_empty()).then(|| WidgetMenu::new(TITLE, items))
+    /// All windows, also those that are minimized here. Somebody else may be using them.
+    pub(crate) fn all_windows(&mut self) -> Vec<UiNode> {
+        self.observe();
+        let has_agent = self.has_agent();
+        self.windows.iter().map(|window| window_view(window, has_agent)).collect()
     }
 
     pub(super) fn trials(&self) -> Vec<String> {

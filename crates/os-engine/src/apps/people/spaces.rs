@@ -4,12 +4,18 @@
 
 use os_core::{Command, IconName, Invite, Message, Role, Scope, SystemInfo, TextStyle, UiNode, tr};
 use serde::Serialize;
+use serde_json::json;
 
 use super::Row;
-use crate::apps::widgets::{button, column, dim, row, text};
+use crate::apps::widgets::{button, column, dim, input, row, section, send_to, text};
+use crate::desktop::DESKTOP_ID;
 
 #[derive(Default, Serialize)]
-pub struct Model {}
+pub struct Model {
+    /// The link that the person types. It is a secret, so an agent doesn't see it in the model.
+    #[serde(skip)]
+    link: String,
+}
 
 impl Model {
     /// The rows for the list of pages.
@@ -24,10 +30,20 @@ impl Model {
             page.push(dim(tr("Nothing is shared now.")));
         }
         page.extend(system.invites.iter().map(|invite| shared(invite, system)));
+        let link = input("space_link", &self.link, tr("The link that somebody sent you"));
+        let join = button("space_join", tr("Join"), !self.link.trim().is_empty());
+        page.push(section(tr("Join somebody else"), vec![row(vec![link, join])]));
         page
     }
 
-    pub fn update(&mut self, _msg: &Message, _system: &SystemInfo) -> Vec<Command> {
+    pub fn update(&mut self, msg: &Message, _system: &SystemInfo) -> Vec<Command> {
+        if let Some(link) = msg.text("value") {
+            self.link = link.into();
+        }
+        if msg.msg_type == "space_join" || msg.payload["submit"] == true {
+            let link = std::mem::take(&mut self.link);
+            return vec![send_to(DESKTOP_ID, "os.join", json!({ "link": link.trim() }))];
+        }
         Vec::new()
     }
 }

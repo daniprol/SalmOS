@@ -51,7 +51,7 @@ nav = [
     { "Make your own" = "themes/make-your-own.md" },
   ] },
   { "Use your other computers" = "devices.md" },
-  { "Share a desktop" = "sharing.md" },
+  { "Share a window or a desktop" = "sharing.md" },
   { "Reference" = [
     { "Command line" = "reference/command-line.md" },
     { "Headless commands" = "reference/headless.md" },

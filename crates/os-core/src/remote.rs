@@ -4,6 +4,7 @@
 //! [`Transport`]. What the host shares, and who may do what there, is in [`crate::share`].
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -17,6 +18,12 @@ use crate::ui::Desktop;
 
 /// The name of each person, and the id of the window they are looking at.
 pub type People = BTreeMap<String, Option<String>>;
+
+/// Goes to the desktop of a link, with the name that others see there. It calls the function when something
+/// arrived. Waits for the connection, so it belongs on a background thread.
+pub type JoinDesktop =
+    Arc<dyn Fn(&str, &str, Heard) -> Result<Box<dyn Transport>, OsError> + Send + Sync>;
+pub type Heard = Box<dyn Fn() + Send + Sync>;
 
 /// The first words of a host to somebody who may come in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

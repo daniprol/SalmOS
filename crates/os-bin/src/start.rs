@@ -6,13 +6,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use os_adapters::net::DeviceKeys;
+use os_adapters::net::{DeviceKeys, NetworkTransport};
 use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
 use os_adapters::{browser, gauge, link, mail, picture};
-use os_core::{Actor, Display, Mail, Message, OsError, Rect, Sizes, tr, tr_with};
+use os_core::{Actor, Display, Heard, Mail, Message, OsError, Rect, Sizes, Transport, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
@@ -88,6 +88,7 @@ pub fn start_runtime(
         mail: agent.keys.and_then(|keys| open_mail(options, keys)),
         chat: agent.chat,
         person: person_name(),
+        join: Some(Arc::new(join)),
         ..RuntimeConfig::bare(Path::new(""), store, find_apps(options))
     })?;
     if runtime.events().next().is_none() {
@@ -106,6 +107,13 @@ pub fn start_runtime(
 fn person_name() -> String {
     let name = ["USER", "USERNAME"].into_iter().find_map(|name| std::env::var(name).ok());
     name.unwrap_or_default()
+}
+
+/// Goes to a window that somebody else shares.
+fn join(link: &str, name: &str, heard: Heard) -> Result<Box<dyn Transport>, OsError> {
+    let transport = NetworkTransport::connect(&link.parse()?, name)?;
+    transport.on_wake(heard);
+    Ok(Box::new(transport))
 }
 
 /// The mail is in a file beside the other data. Without it, everything else works.

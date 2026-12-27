@@ -8,6 +8,7 @@ use os_core::{NetPacket, OsError, Transport};
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
 
+use super::connection::NOT_INVITED;
 use super::link::Link;
 use super::wire::{self, Ended, Receiver, Sender};
 use super::{Wake, WakeUp};
@@ -34,7 +35,7 @@ pub struct NetworkTransport {
 
 impl NetworkTransport {
     /// Connects to the host of a link and says HELLO. Waits up to ten seconds for the
-    /// connection. A wrong token is reported later, by `try_recv`.
+    /// connection. `try_recv` says later that the host doesn't let us in, with [`OsError::Denied`].
     pub fn connect(link: &Link, name: &str) -> Result<Self, OsError> {
         let network_error = |error: String| OsError::Network(format!("{}: {error}", link.address));
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -43,7 +44,7 @@ impl NetworkTransport {
             .map_err(|error| network_error(error.to_string()))?;
         let connecting =
             async { timeout(CONNECT_TIMEOUT, wire::connect(link, MAX_PACKET_BYTES)).await };
-        let (sender, mut receiver) = runtime
+        let (sender, receiver) = runtime
             .block_on(connecting)
             .map_err(|_| network_error("no answer".into()))?
             .map_err(network_error)?;
@@ -56,11 +57,8 @@ impl NetworkTransport {
         let exchange = async move {
             tokio::select! {
                 () = send_packets(sender, to_send) => {}
-                () = receive_packets(&mut receiver, received, waker) => return,
+                () = receive_packets(receiver, received, waker) => {}
             }
-            // Closing TCP with unread packets would reset the connection, and the host would lose what we sent.
-            let until_closed = async { while receiver.next().await.is_ok() {} };
-            let _ = timeout(LEAVE_TIMEOUT, until_closed).await;
         };
         std::thread::Builder::new()
             .name("salmos-view".into())
@@ -122,13 +120,19 @@ async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>
             return std::future::pending().await;
         }
     }
+    // `receive_packets` ends when the host says goodbye. Until then it has to go on reading: if something
+    // is unread when a connection closes, Windows throws away what the host didn't read yet, too.
+    let leaving = async {
+        sender.leave().await;
+        std::future::pending().await
+    };
     // If the host doesn't answer, it has to find out by itself.
-    let _ = timeout(LEAVE_TIMEOUT, sender.leave()).await;
+    let _: Result<(), _> = timeout(LEAVE_TIMEOUT, leaving).await;
 }
 
 /// Runs until the connection closes.
 async fn receive_packets(
-    receiver: &mut Receiver,
+    mut receiver: Receiver,
     received: mpsc::Sender<Result<NetPacket, OsError>>,
     wake: WakeUp,
 ) {
@@ -137,6 +141,9 @@ async fn receive_packets(
             Ok(text) => serde_json::from_str(&text).map_err(OsError::from),
             Err(Ended::Closed(reason)) if reason.is_empty() => {
                 Err(OsError::Network("the host closed the connection".into()))
+            }
+            Err(Ended::Closed(reason)) if NOT_INVITED.contains(&reason.as_str()) => {
+                Err(OsError::Denied(reason))
             }
             Err(Ended::Closed(reason)) => {
                 Err(OsError::Network(format!("the host closed the connection: {reason}")))

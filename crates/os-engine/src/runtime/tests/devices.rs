@@ -32,7 +32,7 @@ fn place_of(window: &UiNode) -> [i32; 4] {
 /// What the menu of a window's title offers.
 fn title_items(window: &UiNode) -> Vec<String> {
     let UiNode::Window { menus, .. } = window else { panic!("no window") };
-    let menu = menus.iter().find(|menu| menu.of == os_core::ui::TITLE);
+    let menu = menus.iter().find(|menu| menu.of == os_core::TITLE_MENU);
     menu.map(|menu| menu.items.iter().map(|item| item.id.clone()).collect()).unwrap_or_default()
 }
 

@@ -235,7 +235,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                 devices if changes_devices(devices) || moves_windows(devices) => {
                     Verdict::Deny("only the person decides about their devices".into())
                 }
-                "os.share" | "os.unshare" => {
+                "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" => {
                     Verdict::Deny("only the person can share this desktop".into())
                 }
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
@@ -282,8 +282,8 @@ pub fn is_from_person(actor: &Actor) -> bool {
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" | "os.type" | "os.touch" => actor.is_owner(),
-        "os.share" | "os.unshare" | "os.setting" | "os.scale" | "os.mode" | "os.secret"
-        | "os.sign_in" => *actor == Actor::Human,
+        "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" | "os.setting"
+        | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => *actor == Actor::Human,
         _ if changes_devices(msg_type) => *actor == Actor::Human,
         _ if moves_windows(msg_type) => actor.is_owner(),
         // Everybody else sends it as a command, and then the person is asked.

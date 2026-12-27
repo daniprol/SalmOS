@@ -1,7 +1,7 @@
 //! What the person agreed to for longer than one answer, so that nobody asks them again and again
 //! about the same thing.
 
-use os_core::{Actor, Command, Source};
+use os_core::{Actor, Command, Invite, Role, Scope, Source};
 
 use crate::effects::Request;
 use crate::harness::agent;
@@ -83,12 +83,33 @@ impl Runtime {
 
     /// Whether the person agreed to this before. A yes to one text is used up by it.
     pub(crate) fn use_grant(&mut self, request: &Request) -> bool {
+        if self.is_with_guest(request) {
+            return true;
+        }
         if self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant)) {
             return true;
         }
         let single = self.single_grant(request);
         let used = self.grants.iter().position(|grant| Some(grant) == single.as_ref());
         used.map(|index| self.grants.swap_remove(index)).is_some()
+    }
+
+    /// Whether an original app saves what a guest changed in it. The person agreed to that when they shared the
+    /// window with `Use it with me`, and Undo brings the old file back.
+    fn is_with_guest(&self, request: &Request) -> bool {
+        let is_shared = |scope: &Scope| scope.has_window(&request.window_id, &[]);
+        let may_use = |it: &Invite| {
+            it.role == Role::Editor && it.scope != Scope::Desktop && is_shared(&it.scope)
+        };
+        let reach = self.workspace.reach(&request.command);
+        matches!(request.actor, Actor::Remote(_))
+            && matches!(request.command, Command::WriteFile { .. })
+            && request.ticket.is_none()
+            && request.run().is_none()
+            && !request.code_was_patched
+            && !reach.is_private
+            && !reach.is_hidden
+            && self.invites.iter().any(may_use)
     }
 
     /// The agent thinks again in this run. What the person agreed to in its last answer and what did

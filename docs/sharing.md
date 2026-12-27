@@ -1,12 +1,43 @@
-# Share a desktop
+# Share a window or a desktop
 
-Another computer can show your desktop, or work on it with you. SalmOS doesn't send a video. It sends
-the widgets as data and then only what changed. The other computer draws them itself, so the picture is
-sharp and scrolling is immediate.
+Another computer can show one of your windows, or your whole desktop, and work on it with you. SalmOS doesn't
+send a video. It sends the widgets as data and then only what changed. The other computer draws them itself, so
+the picture is sharp and scrolling is immediate.
 
 For a second computer of your own, there is an [easier way](devices.md) that you set up once.
 
-## Share yours
+## Share one window
+
+1. Click with the right button on the title of the window and choose **Share…**.
+2. Choose whether the others may only **watch**, or **use it with you**.
+3. Click **Copy a link** and send it to them.
+
+They see this window and nothing else of your desktop. A strip below its title says who has it, with
+**Stop sharing**. It is over when you click that, when you close the window, or when SalmOS ends.
+
+When you let them use it, what they change is saved without a question, and Undo takes it back. Everything else asks
+you: deleting files, running a command, or changing a private file such as `.env`.
+
+Some windows can't be shared, because they are about all of your computer: Settings, People, Mail, SalmIRC, History,
+the app drawer and the like. The same goes for a window in which a command runs.
+
+## Open a window that somebody shares
+
+Open **People**, choose **Shared**, and paste the link into **Join somebody else**. The window opens on your desktop
+like any other, in your theme. You can move it, make it larger, and minimize it. A strip says whose computer it is
+from, with **Leave**.
+
+- The app runs on the other computer. When that one doesn't answer, the window keeps what it showed, and
+  **Try again** connects again.
+- Your agent can change how the window looks for you. The other person doesn't see that.
+- The window is gone after a restart. Use the link again.
+
+The link leads to an address in the network of the other person. Over the internet, you both need a VPN, or a port that
+their router lets through.
+
+When you both type in the same text at the same time, SalmOS puts both changes together.
+
+## Share the whole desktop
 
 ```bash
 salmos --server 0.0.0.0:7070
@@ -15,7 +46,7 @@ salmos --server 0.0.0.0:7070
 SalmOS prints two links: one for people who may only **watch**, and one for people who may **use** it.
 Send one of them to the other person.
 
-## Open one
+### Open it
 
 ```bash
 salmos --connect 'ws://192.168.1.20:7070/?token=...' --name Ana
@@ -23,7 +54,7 @@ salmos --connect 'ws://192.168.1.20:7070/?token=...' --name Ana
 
 Use the whole link, in quotes. `--theme win95` changes the theme on your screen only.
 
-## Who may do what
+### Who may do what
 
 | | Watcher | Guest who uses it |
 | :-- | :-- | :-- |

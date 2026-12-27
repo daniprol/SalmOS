@@ -24,7 +24,7 @@ use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop, WindowSign};
 pub use interaction::{Interaction, RECORD_KEYS};
-pub use menu::{MenuItem, TITLE, WidgetMenu};
+pub use menu::{MenuItem, TITLE_MENU, WidgetMenu};
 pub use steps::{Stage, StepItem};
 pub use style::{
     ButtonKind, ChartKind, FeedRow, IconName, LineStyle, PictureFit, TerminalLine, TextAlign,

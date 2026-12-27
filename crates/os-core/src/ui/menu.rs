@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use super::IconName;
 
-/// What [`WidgetMenu::of`] is for the title of a window. Only the OS adds such items.
-pub const TITLE: &str = "os.title";
+/// The [`WidgetMenu::of`] of the menu that the OS adds to every window, for its title. An app can't have one.
+pub const TITLE_MENU: &str = "os.title";
 
 /// The actions for one widget. The keys of its items work too while the widget has the keyboard.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

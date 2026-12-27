@@ -23,7 +23,10 @@
 //! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
 //! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only the person, here or at another computer of their own |
 //! | `os.share` | `role` or `arg`: `viewer` or `editor` | Invites others to the window, or to everything with the window id `desktop`. The link is in [`os_core::SystemInfo::invites`]. Only [`Actor::Human`] |
-//! | `os.unshare` | `id` or `arg` | Ends an invitation. Whoever came with it has to go. Only [`Actor::Human`] |
+//! | `os.unshare` | `id?` or `arg?` | Ends an invitation, or all that there are to the window. Whoever came with it has to go. Only [`Actor::Human`] |
+//! | `os.offer` | | Opens the dialog to share the window. This and the next two are only for [`Actor::Human`] |
+//! | `os.copy_link` | `role?` | Puts the link of an invitation to the window on the clipboard, as soon as there is one |
+//! | `os.join` | `link`, `title?` | Opens a window that somebody else shares. Without a link, a window from another computer connects again |
 //! | `os.add_device`, `os.join_device` | `words` | Shows words for a new device of the person, or uses those that another computer shows. The messages about devices are only for [`Actor::Human`] |
 //! | `os.answer_device` | `yes`, `look?`, `apps?`, `files?` | Whether the computer that knows the words belongs to the person, and what goes along to it |
 //! | `os.stop_pairing` | | The words are over |
@@ -79,8 +82,10 @@ mod icons;
 mod room;
 mod screen;
 mod session;
+mod signs;
 mod stand_in;
 mod themes;
+mod title_menu;
 mod windows;
 
 pub use os_core::Rect;
@@ -269,7 +274,10 @@ impl Runtime {
             }
             "os.permit" | "os.deny" => self.answer(message)?,
             "os.share" => self.invite(message)?,
-            "os.unshare" => self.end_invite(text(message, "id")?)?,
+            "os.unshare" => self.unshare(message)?,
+            "os.offer" => self.offer(message)?,
+            "os.copy_link" => self.copy_link(message)?,
+            "os.join" => self.join(message)?,
             "os.second_screen" => self.change_screen(message, by)?,
             "os.end_screen" => self.end_screen(text(message, "id")?),
             "os.to_screen" => self.change_screen_of(message)?,

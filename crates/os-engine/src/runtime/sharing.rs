@@ -2,8 +2,10 @@
 //! and tokens, is up to the program around it, which asks for [`Runtime::invites`] again and again.
 
 use os_core::{Desktop, Invite, Message, OsError, People, Role, Scope, tr, tr_with};
+use serde_json::json;
 
-use super::Runtime;
+use super::{Origin, Runtime};
+use crate::apps::SHARE_ID;
 use crate::desktop::DESKTOP_ID;
 
 impl Runtime {
@@ -13,7 +15,11 @@ impl Runtime {
 
     /// The desktop as somebody sees it who gets only this part.
     pub fn desktop_for(&mut self, scope: &Scope) -> Desktop {
-        scope.part_of(self.desktop(), &[])
+        let mut desktop = self.desktop();
+        if *scope != Scope::Desktop {
+            desktop.windows = self.all_windows();
+        }
+        scope.part_of(desktop, &[])
     }
 
     /// How others see the person, such as `Dani`.
@@ -55,6 +61,10 @@ impl Runtime {
     /// The network is ready for an invitation.
     pub fn set_link(&mut self, id: &str, link: String) {
         if let Some(invite) = self.invites.iter_mut().find(|it| it.id == id) {
+            if self.wanted_link.as_deref() == Some(id) {
+                self.to_copy = Some(link.clone());
+                self.wanted_link = None;
+            }
             invite.link = Some(link);
             self.version += 1;
         }
@@ -75,22 +85,52 @@ impl Runtime {
             OsError::Invalid("the message needs `role`, which is viewer or editor".into())
         })?;
         let id = &message.window_id;
-        let scope = if id == DESKTOP_ID {
-            Scope::Desktop
-        } else {
+        let scope = scope_of(id);
+        if scope != Scope::Desktop {
             self.windows.find_mut(id)?;
-            Scope::window(id)
-        };
+            if let Some(why) = self.windows.get(id).and_then(|it| self.why_not_shared(it)) {
+                return Err(OsError::Denied(why.into()));
+            }
+        }
         self.share(scope, role);
         Ok(())
     }
 
-    /// `os.unshare`.
-    pub(crate) fn end_invite(&mut self, id: &str) -> Result<(), OsError> {
+    /// `os.unshare`. Without an id, nobody has the window any more.
+    pub(crate) fn unshare(&mut self, message: &Message) -> Result<(), OsError> {
+        let id = message.text("id").or_else(|| message.text("arg"));
+        let scope = scope_of(&message.window_id);
         let count = self.invites.len();
-        self.invites.retain(|it| it.id != id);
+        self.invites.retain(|it| id.map_or(it.scope != scope, |id| it.id != id));
         if self.invites.len() == count {
-            return Err(OsError::Invalid(format!("there is no invitation `{id}`")));
+            return Err(OsError::Invalid("there is no such invitation".into()));
+        }
+        Ok(())
+    }
+
+    /// `os.offer`.
+    pub(crate) fn offer(&mut self, message: &Message) -> Result<(), OsError> {
+        let window = json!({ "window": message.window_id });
+        let first = json!({ "msg_type": "about", "payload": window });
+        let payload = json!({ "app": SHARE_ID, "message": first });
+        self.enqueue(
+            Message::new(message.actor.clone(), DESKTOP_ID, "os.open", payload),
+            Origin::Action(None),
+        );
+        Ok(())
+    }
+
+    /// `os.copy_link`. The network may need a moment to make the link.
+    pub(crate) fn copy_link(&mut self, message: &Message) -> Result<(), OsError> {
+        let role = message.payload.get("role").cloned();
+        let role: Option<Role> = role.and_then(|role| serde_json::from_value(role).ok());
+        let scope = scope_of(&message.window_id);
+        let is_it = |it: &&Invite| it.scope == scope && role.is_none_or(|role| it.role == role);
+        let invite = self.invites.iter().rev().find(is_it);
+        let invite = invite.ok_or_else(|| OsError::Invalid("this is not shared".into()))?;
+        match &invite.link {
+            Some(link) => self.to_copy = Some(link.clone()),
+            None => self.wanted_link = Some(invite.id.clone()),
         }
         Ok(())
     }
@@ -99,4 +139,9 @@ impl Runtime {
     pub(crate) fn end_invites_of(&mut self, window_id: &str) {
         self.invites.retain(|it| it.scope != Scope::window(window_id));
     }
+}
+
+/// What a message to this window is about.
+fn scope_of(window_id: &str) -> Scope {
+    if window_id == DESKTOP_ID { Scope::Desktop } else { Scope::window(window_id) }
 }

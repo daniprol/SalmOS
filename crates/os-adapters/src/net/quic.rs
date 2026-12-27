@@ -30,6 +30,7 @@ use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 use tokio_util::codec::{FramedRead, FramedWrite, LinesCodec};
 
+use super::connection::SHARING_STOPPED;
 use super::device_keys::Identity;
 use super::wire::Ended;
 
@@ -80,7 +81,7 @@ impl Listener {
     }
 
     pub async fn stop(self) {
-        self.endpoint.close(CLOSED, b"sharing stopped");
+        self.endpoint.close(CLOSED, SHARING_STOPPED.as_bytes());
         // A client that is gone doesn't answer, and then it doesn't have to know.
         let _ = timeout(STOP_TIMEOUT, self.endpoint.wait_idle()).await;
     }

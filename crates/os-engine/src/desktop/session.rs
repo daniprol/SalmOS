@@ -49,7 +49,10 @@ impl Runtime {
             position: Some(self.history.position()),
             last_seq: self.last_seq(),
             bar: self.bar.as_ref().map(|bar| bar.snapshot()),
-            windows: windows.filter(|it| it.trial.is_none()).map(Window::save).collect(),
+            windows: windows
+                .filter(|it| it.trial.is_none() && !self.is_visit(&it.id))
+                .map(Window::save)
+                .collect(),
             trials: self.trials(),
         };
         self.store.set_value(SESSION, &serde_json::to_value(session)?)?;
@@ -111,7 +114,7 @@ impl Runtime {
         if has_to_know && !self.is_ready_to_close(id, actor)? {
             return Ok(());
         }
-        if is_trial {
+        if is_trial || self.is_visit(id) {
             return self.remove_window(id);
         }
         let window = self.windows.find_mut(id)?;
@@ -167,6 +170,7 @@ impl Runtime {
         }
         self.windows.close(id)?;
         self.end_invites_of(id);
+        self.end_visit(id);
         self.close_page(id);
         self.close_chats(id);
         self.stop_programs(id);

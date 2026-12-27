@@ -98,13 +98,14 @@ impl Computer {
                 self.runtime.tick();
             }
         }
-        self.look_at_clipboard()?;
         start::fit_to_screen(&mut self.runtime, &self.themes, self.display);
         self.sharing.news().iter().for_each(|line| println!("{line}"));
         let messages = self.sharing.received();
         messages.into_iter().for_each(|message| self.dispatch(message));
         self.devices.step(&mut self.runtime, &mut self.sharing)?;
         self.sharing.follow(&mut self.runtime, &self.devices);
+        // The link of a new invitation is there only now.
+        self.look_at_clipboard()?;
         let people = self.sharing.people().clone();
         let now = Some((self.runtime.version(), self.devices.version(), self.display, people));
         let (found, scale) = (self.runtime.new_found(), self.runtime.scale());

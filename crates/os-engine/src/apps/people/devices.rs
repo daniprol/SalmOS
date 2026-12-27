@@ -20,7 +20,8 @@ pub struct Model {
     row: Option<usize>,
     /// The new name that the person types.
     name: Option<String>,
-    /// The words of another computer.
+    /// The words of another computer, or a link to what somebody shares. Agents don't see them in the model.
+    #[serde(skip)]
     pub words: String,
     pub along: Along,
 }
@@ -74,6 +75,11 @@ impl Model {
             "device_words" | "device_go" => {
                 self.words = typed().unwrap_or(std::mem::take(&mut self.words));
                 if (is_enter || msg.msg_type == "device_go") && !self.words.trim().is_empty() {
+                    if is_link(&self.words) {
+                        (self.page, self.along) = (Page::List, Along::default());
+                        let link = std::mem::take(&mut self.words);
+                        return to_os("os.join", json!({ "link": link.trim() }));
+                    }
                     return to_os("os.join_device", json!({ "words": self.words }));
                 }
             }
@@ -230,4 +236,33 @@ fn what_it_does(now: &DeviceNow) -> String {
         DeviceAgent::Rests => "",
     }
     .into()
+}
+
+/// Whether it is not from a device, but from somebody who shares a window.
+fn is_link(words: &str) -> bool {
+    ["ws://", "quic://"].iter().any(|start| words.trim_start().starts_with(start))
+}
+
+#[cfg(test)]
+mod tests {
+    use os_core::Actor;
+
+    use super::*;
+
+    #[test]
+    fn the_field_for_the_words_takes_a_link_too() {
+        let mut model = Model::default();
+        let mut sent = |words: &str| {
+            let go = json!({ "value": words, "submit": true });
+            let message = Message::new(Actor::Human, "people", "device_words", go);
+            match model.update(&message, &SystemInfo::default()).remove(0) {
+                Command::Send { msg_type, payload, .. } => (msg_type, payload),
+                other => panic!("{other:?}"),
+            }
+        };
+        let words = ("os.join_device".into(), json!({ "words": "river otter 42" }));
+        assert_eq!(sent("river otter 42"), words);
+        let link = "quic://10.0.0.2:7070/?token=a#cert=b";
+        assert_eq!(sent(&format!(" {link}\n")), ("os.join".into(), json!({ "link": link })));
+    }
 }

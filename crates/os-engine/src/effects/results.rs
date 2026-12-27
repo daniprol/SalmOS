@@ -140,6 +140,7 @@ impl Runtime {
             }
             JobResult::BranchCompared { branch, result } => self.branch_compared(&branch, result),
             JobResult::Deleted => {}
+            JobResult::Joined { number, result } => self.joined(number, result),
             JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);
