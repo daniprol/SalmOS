@@ -10,7 +10,8 @@ impl Line {
         self.text.chars().count()
     }
 
-    /// Its two parts, before and after a place. Both are of its kind and keep their marks.
+    /// Its two parts, before and after a place. Both are of its kind and keep their marks. The first one is
+    /// still the same line for its file, unless nothing is in it.
     pub fn split_at(&self, letter: usize) -> (Line, Line) {
         let byte = self.text.char_indices().nth(letter).map_or(self.text.len(), |(at, _)| at);
         let (before, after) = self.text.split_at(byte);
@@ -24,8 +25,10 @@ impl Line {
         let marks = |part: &dyn Fn(&Mark) -> Mark| {
             self.marks.iter().map(part).filter(|mark| mark.from < mark.to).collect()
         };
-        let line = |text: &str, marks| Line { text: text.into(), kind: self.kind, marks };
-        (line(before, marks(&cut)), line(after, marks(&rest)))
+        let line =
+            |text: &str, marks, origin| Line { text: text.into(), kind: self.kind, marks, origin };
+        let (first, second) = if letter == 0 { (None, self.origin) } else { (self.origin, None) };
+        (line(before, marks(&cut), first), line(after, marks(&rest), second))
     }
 
     /// Puts another line behind this one. A mark that goes on there stays one mark.
@@ -41,6 +44,7 @@ impl Line {
             }
         }
         self.text.push_str(&other.text);
+        self.origin = self.origin.or(other.origin);
     }
 
     /// Writes at the end, in the style of the last letter.
@@ -82,6 +86,11 @@ pub fn put(lines: &[Line], first: usize, selection: Selection, text: &str) -> Op
     let last = new.last_mut()?;
     let caret = Spot { line, letter: last.letters() };
     last.append(rest);
+    // Whoever writes something else in a line still has the same line.
+    if new.iter().all(|line| line.origin.is_none()) {
+        let origin = old.iter().find_map(|line| line.origin);
+        new.first_mut()?.origin = origin;
+    }
     Some((Step::Lines { at: from.line, old: old.to_vec(), new }, caret))
 }
 
