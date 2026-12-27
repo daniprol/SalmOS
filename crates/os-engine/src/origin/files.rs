@@ -106,6 +106,10 @@ impl Runtime {
             Command::RenamePath { path, .. } | Command::CopyPath { path, .. } => {
                 sources = self.foreign_around(&self.real_path(path));
             }
+            Command::KeepBranch { branch, .. } => {
+                let branch = self.branches.get(branch);
+                sources = branch.map(|it| it.branch.foreign.clone()).unwrap_or_default();
+            }
             Command::RestorePath { item } => {
                 sources = self.foreign_around(&self.workspace.place_of(item));
             }
@@ -117,6 +121,10 @@ impl Runtime {
         }
         if sources.is_empty() {
             return;
+        }
+        // The person's files get the marks only when they keep the copy.
+        if self.is_on_copy(request) {
+            return self.learn(request.run().unwrap_or_default(), sources);
         }
         match change {
             ChangeKind::FileWritten { path, .. } | ChangeKind::PathMade { path, .. } => {

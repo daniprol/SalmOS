@@ -4,7 +4,7 @@
 use os_core::{Actor, ChangeKind, Command, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
-use super::{NEWS, Outcome, Request, command_name, copies};
+use super::{NEWS, Outcome, Request, command_name, copies, is_slow_change};
 use crate::harness::brief;
 use crate::jobs::JobResult;
 use crate::runtime::{Origin, Runtime};
@@ -13,9 +13,14 @@ impl Runtime {
     /// Reports the result of a request to whoever waits for it, and records what it changed.
     pub(crate) fn finish(&mut self, request: Request, result: Result<Outcome, OsError>) {
         self.version += 1;
+        // Nothing of the person has changed there.
+        let is_on_copy = self.is_on_copy(&request);
         let result = result.and_then(|mut outcome| {
-            if let Some(change) = outcome.change.take() {
-                self.mark_changed_files(&request, &change);
+            let change = outcome.change.take();
+            if let Some(change) = &change {
+                self.mark_changed_files(&request, change);
+            }
+            if let Some(change) = change.filter(|_| !is_on_copy) {
                 if let ChangeKind::FileRenamed { path, new_path } = &change {
                     self.move_icons(path, new_path)?;
                 }
@@ -42,7 +47,7 @@ impl Runtime {
                     None if outcome.msg_type.is_empty() => {}
                     None => self.reply(&request, outcome.msg_type, outcome.payload),
                 }
-                if outcome.files_changed {
+                if outcome.files_changed && !is_on_copy {
                     self.announce_changed_files();
                 }
             }
@@ -89,7 +94,7 @@ impl Runtime {
     /// Takes in what a background job brought back.
     pub(crate) fn finish_job(&mut self, job: JobResult) {
         match job {
-            JobResult::Command { request, result } => {
+            JobResult::Command { mut request, result } => {
                 let mut running = self.running.iter();
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
@@ -100,10 +105,11 @@ impl Runtime {
                 if let Ok(Outcome { change: Some(change), .. }) = &result {
                     self.mark_changed_files(&request, change);
                 }
+                self.branch_work_ended(&mut request, &result);
                 // The person went back while it ran. A new step would end what they can redo.
-                let is_copy = matches!(request.command, Command::CopyPath { .. });
-                let is_too_late = self.history.keeps_future() && !is_copy;
-                self.copying -= usize::from(is_copy && request.actor == Actor::Human);
+                let is_slow = is_slow_change(&request.command);
+                let is_too_late = self.history.keeps_future() && !is_slow;
+                self.copying -= usize::from(is_slow && request.actor == Actor::Human);
                 let result = result.map(|mut outcome| {
                     let change = outcome.change.filter(|_| !is_too_late);
                     outcome.change = change.and_then(|it| copies::without(it, &touched));
@@ -129,6 +135,11 @@ impl Runtime {
                 self.results.extend(result);
                 self.take_report(&build, version, report);
             }
+            JobResult::BranchMade { branch, ticket, result } => {
+                self.branch_made(&branch, ticket, result);
+            }
+            JobResult::BranchCompared { branch, result } => self.branch_compared(&branch, result),
+            JobResult::Deleted => {}
             JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);

@@ -15,7 +15,7 @@ use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
 
 /// How a tool call that didn't fail went.
-pub(super) enum Ran {
+pub(crate) enum Ran {
     Now(Value),
     /// The result comes later, under this ticket: a program has to end or a person to answer.
     Later(u64),
@@ -44,6 +44,7 @@ impl Runtime {
                 Answer::Usual => {}
             }
         }
+        self.check_on_copy(id, call)?;
         match call.clone() {
             ToolCall::InspectUi { window_id } => {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
@@ -73,18 +74,16 @@ impl Runtime {
                     FsOp::Read => Command::ReadFile { path },
                     FsOp::Write => Command::WriteFile { path, content },
                     FsOp::Edit => {
+                        let workspace = self.workspace_of_run(Some(id));
+                        let workspace = workspace.map_err(|error| error.to_string())?;
                         // Whether a text is in it says something about the file, and nobody was asked.
-                        if self
-                            .workspace
-                            .reach(&Command::ReadFile { path: path.clone() })
-                            .is_private
-                        {
+                        if workspace.reach(&Command::ReadFile { path: path.clone() }).is_private {
                             return Err(format!(
                                 "`{path}` is private. Read it first, and then write all of it: the \
                                  person is asked both times"
                             ));
                         }
-                        let text = self.workspace.read(&path);
+                        let text = workspace.read(&path);
                         let new = text.and_then(|text| replace_once(&path, &text, &old, &content));
                         let content = new.map_err(|error| error.to_string())?;
                         Command::WriteFile { path, content }
@@ -121,7 +120,7 @@ impl Runtime {
                 Ok(Ran::Now(json!("the person can see it")))
             }
             ToolCall::StartAgents { agents } => self.start_helpers(id, agents).map(Ran::Helpers),
-            ToolCall::WorkOnCopy { .. } => Err("there are no copies in this SalmOS".into()),
+            ToolCall::WorkOnCopy { attempts } => self.start_copy(id, attempts),
             // The step itself says it to the person.
             ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),

@@ -11,6 +11,7 @@ use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
 use crate::language::Language;
 use crate::mode::Source;
+use crate::people::Circle;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
@@ -168,13 +169,16 @@ pub struct SystemInfo {
     /// The apps that agents make or made, the latest first.
     #[serde(default)]
     pub builds: Vec<Build>,
-    /// The copies of the files that agents work or worked on, the latest first.
+    /// The copies of the files that agents work or worked on, oldest first.
     #[serde(default)]
     pub branches: Vec<Branch>,
     pub windows: Vec<WindowInfo>,
     /// The open invitations to this desktop, with their secret links.
     #[serde(default)]
     pub invites: Vec<Invite>,
+    /// The people that the person knows. Their agents can ask each other.
+    #[serde(default)]
+    pub circle: Circle,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,
     /// Every change that can be undone or redone, oldest first.

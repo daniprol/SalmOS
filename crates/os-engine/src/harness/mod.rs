@@ -51,7 +51,9 @@ mod undo;
 
 use std::collections::VecDeque;
 
-use os_core::{Actor, Brain, Capability, Connection, Conversation, EventRecord, Run, Source};
+use os_core::{
+    Actor, Attempt, Brain, Capability, Connection, Conversation, EventRecord, Run, Source,
+};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
@@ -60,9 +62,10 @@ pub(crate) use pause::BY_PERSON;
 pub use think::News;
 
 use connection::SharedBrain;
-use conversation::cut_line;
+pub(crate) use conversation::cut_line;
 use costs::Ledger;
 use task::Task;
+pub(crate) use tools::Ran;
 
 /// The agent appears in the history and in questions as `agent:salmos`.
 pub const AGENT_NAME: &str = "salmos";
@@ -102,6 +105,11 @@ pub struct AgentPrompt {
     pub foreign: Vec<Source>,
     /// How often the brain may be asked for it, when that is not the usual number.
     pub max_turns: Option<usize>,
+    /// How many copies of the files the person wants the work on: none, one, or one for each of several
+    /// attempts. Without a choice it goes on with the copy that waits in the conversation.
+    pub copies: Option<usize>,
+    /// It is one of several attempts.
+    pub attempt: Option<Attempt>,
 }
 
 /// The state of the harness.
@@ -152,7 +160,7 @@ impl Harness {
         harness
     }
 
-    fn task(&mut self, id: &str) -> Option<&mut Task> {
+    pub(crate) fn task(&mut self, id: &str) -> Option<&mut Task> {
         self.tasks.iter_mut().find(|task| task.id == id)
     }
 

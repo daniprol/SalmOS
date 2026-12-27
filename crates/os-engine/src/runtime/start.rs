@@ -6,13 +6,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, ChatConnect, Display, EventStore, FitCheck, Gauge,
-    LinkReader, Mail, OsError, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
+    AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, FitCheck, Gauge,
+    LinkReader, Mail, Online, OnlineSettings, OsError, PictureReader, Provider, Secrets, Services,
+    Settings, ThemeShelf,
 };
 
 use super::Runtime;
 use super::bus::KEPT_EVENTS;
 use super::schedule::Schedule;
+use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
 use crate::drawer::{Memory, Shelf};
@@ -68,6 +70,8 @@ pub struct RuntimeConfig {
     pub mail: Option<Mail>,
     /// Connects to chat networks.
     pub chat: Option<ChatConnect>,
+    /// Reaches the server where people find each other and apps.
+    pub online: Option<GoOnline>,
     /// Finds what doesn't fit into the window of an app.
     pub fits: Option<FitCheck>,
     /// Measures how busy the computer is.
@@ -99,6 +103,7 @@ impl RuntimeConfig {
             services: None,
             mail: None,
             chat: None,
+            online: None,
             fits: None,
             gauge: None,
         }
@@ -121,6 +126,10 @@ pub struct Agents {
 /// an address is missing. Must not wait for anything.
 pub type Connect = Box<dyn Fn(&AgentSettings) -> Option<Box<dyn Brain>>>;
 
+/// Makes the way to the server that the settings name. `None` when they name none. Must not wait for
+/// anything.
+pub type GoOnline = Box<dyn Fn(&OnlineSettings) -> Option<Online>>;
+
 impl Runtime {
     /// Starts the OS and brings back the last session: windows, theme and history.
     ///
@@ -128,8 +137,10 @@ impl Runtime {
     /// another one in the settings.
     pub fn new(config: RuntimeConfig) -> Result<Runtime, OsError> {
         let history = History::load(config.store.as_ref(), None)?;
+        let workspace = Workspace::open(&config.workspace)?;
         let mut runtime = Runtime {
-            workspace: Workspace::open(&config.workspace)?,
+            branches: Branches::open(&workspace),
+            workspace,
             bar: config.registry.open(BAR_ID).ok(),
             store: config.store,
             registry: config.registry,
@@ -144,6 +155,9 @@ impl Runtime {
             links: Links::new(config.services),
             mail: config.mail,
             chats: Chats::new(config.chat),
+            go_online: config.online,
+            online: None,
+            circle: Circle::default(),
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,
@@ -193,9 +207,11 @@ impl Runtime {
         runtime.load_opened()?;
         runtime.load_pause()?;
         runtime.connect_agent();
+        runtime.go_online();
         runtime.look_at_date()?;
         runtime.restore_session()?;
         runtime.load_runs()?;
+        runtime.load_branches();
         runtime.announce_changed_files();
         runtime.start_mail();
         runtime.announce_opened();

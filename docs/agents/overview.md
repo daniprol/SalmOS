@@ -97,16 +97,17 @@ Some steps need [your permission](../how-it-works/permissions.md). The question 
 ### Ask, Auto and YOLO
 
 The button beside the target says how much the agent may do without a question. A click on it shows the three
-modes:
+modes, and two ways to work on a copy of your files:
 
-![The three modes in the agent box: Ask, Auto and YOLO, each with one line about what it means](../images/mode.png){ width="420" }
+![The choice in the agent box: Ask, Auto and YOLO, each with one line about what it means, Work on a copy, and Try it three times](../images/mode.png){ width="420" }
 
 - The mode belongs to the conversation that the box is about, such as the one about Notes. All others keep theirs.
 - YOLO begins only after you have read what it means and pressed **Start YOLO**. The mode is yellow then, and the
   button in the taskbar says *YOLO*.
 - After YOLO, the same list has **Undo everything since YOLO began**.
 
-[Ask, Auto and YOLO](modes.md) says what exactly each mode allows, and what Undo can't take back.
+[Ask, Auto and YOLO](modes.md) says what exactly each mode allows, and what Undo can't take back. With
+[Work on a copy](copies.md), your files change only when you have seen what the agent did.
 
 ### The conversation
 

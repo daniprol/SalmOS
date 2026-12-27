@@ -21,6 +21,7 @@
 //! - [`apps`]: the built-in Rust apps.
 
 pub mod apps;
+mod branches;
 mod builds;
 mod compare;
 pub mod desktop;

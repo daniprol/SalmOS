@@ -132,7 +132,8 @@ impl Runtime {
     ) -> Question {
         let id = self.next_id();
         let (before, diff) = (Vec::new(), Vec::new());
-        let is_private = self.workspace.reach(&request.command).is_private;
+        let workspace = self.workspace_of(&request);
+        let is_private = workspace.is_ok_and(|it| it.reach(&request.command).is_private);
         let mut question =
             Question { id, request, also, before, diff, foreign, is_reason, is_private };
         let mut diff = Vec::new();
@@ -164,7 +165,7 @@ impl Runtime {
                 break;
             }
             paths.push(path.clone());
-            let before = self.workspace.read(path);
+            let before = self.workspace_of(request).and_then(|workspace| workspace.read(path));
             if before.as_ref().map_or(with_new, |before| before != content) {
                 writes.push(Request { command, ..request.clone() });
             }
@@ -175,7 +176,7 @@ impl Runtime {
     /// The text that a request would replace.
     fn old_text(&self, request: &Request) -> Option<String> {
         let Command::WriteFile { path, .. } = &request.command else { return None };
-        self.workspace.read(path).ok()
+        self.workspace_of(request).and_then(|workspace| workspace.read(path)).ok()
     }
 
     /// What the person has to decide, oldest first.

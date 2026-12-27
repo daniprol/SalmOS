@@ -51,7 +51,15 @@ impl Runtime {
         if key.starts_with("agent") {
             self.try_agent();
         }
+        if key.starts_with("online") {
+            self.go_online();
+        }
         Ok(())
+    }
+
+    /// Takes the way to the server that the settings name.
+    pub(super) fn go_online(&mut self) {
+        self.online = self.go_online.as_ref().and_then(|connect| connect(&self.settings.online));
     }
 
     pub(crate) fn save_settings(&mut self) -> Result<(), OsError> {
