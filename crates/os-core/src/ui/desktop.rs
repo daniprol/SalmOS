@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{IconName, UiNode, WidgetMenu};
+use super::{IconName, Notice, UiNode, WidgetMenu};
 use crate::branch::Branch;
 use crate::display::Sizes;
 use crate::run::{Conversation, Outcome, Run};
@@ -36,6 +36,9 @@ pub struct Desktop {
     /// How many new things wait in a window, by its id. Only the windows where something does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub news: BTreeMap<String, usize>,
+    /// What apps tell the person, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<Notice>,
     /// The id of the window that gets the keyboard.
     pub focused: Option<String>,
     /// What the person has to allow or refuse, oldest first. Each can be answered on its own.

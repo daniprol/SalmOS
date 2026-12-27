@@ -1,4 +1,4 @@
-//! The website: what SalmOS is, and the marketplace to look around in. It shows the same list as Discover in SalmOS.
+//! The website: what SalmOS is, and Agora to look around in. It shows the same list as Agora in SalmOS.
 //!
 //! The pages are Askama templates in `templates/`, made here and ready to read without a script. `site/static/site.js`
 //! only adds comfort: the film, results while somebody types, and copying. What an author wrote is always text,
@@ -8,12 +8,12 @@ use askama::Template;
 use axum::Router;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
-use axum::http::{StatusCode, header};
-use axum::response::{Html, IntoResponse, Response};
+use axum::http::{StatusCode, Uri, header};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::get;
 use os_core::Listing;
 use os_core::online::Search;
-use os_core::package::repo_of;
+use os_core::package::Address;
 use os_core::settings::OnlineSettings;
 
 use crate::apps::{by_owner, one, search};
@@ -36,13 +36,23 @@ const RULES: &str = "default-src 'self'; img-src 'self' https://raw.githubuserco
 pub fn routes() -> Router<Outside> {
     let pages = Router::new()
         .route("/", get(front))
-        .route("/apps", get(market))
-        .route("/apps/{owner}/{name}", get(app))
-        .route("/makers/{owner}", get(maker));
+        .route("/agora", get(market))
+        .route("/agora/{owner}", get(maker))
+        .route("/agora/{owner}/{*app}", get(app))
+        .route("/apps", get(moved))
+        .route("/apps/{*app}", get(moved))
+        .route("/makers/{owner}", get(moved));
     // On Cloudflare, these files never get as far as this program: see server/cloudflare/wrangler.toml.
     #[cfg(not(target_family = "wasm"))]
     let pages = pages.route("/static/{name}", get(files::file));
     pages
+}
+
+/// Before it was called Agora, the marketplace had other addresses. People may have kept them.
+async fn moved(address: Uri) -> Redirect {
+    let path = address.path_and_query().map_or("", |it| it.as_str());
+    let rest = path.strip_prefix("/apps").or_else(|| path.strip_prefix("/makers"));
+    Redirect::permanent(&format!("/agora{}", rest.unwrap_or_default()))
 }
 
 /// What every page says about itself, also to whoever shows a preview of a link to it.
@@ -94,7 +104,13 @@ struct App {
     repo: String,
     version: String,
     changed: String,
-    commit: String,
+    /// The page of its code on GitHub.
+    code: String,
+    picture: Option<String>,
+    /// Where its updates come from, when that is not the main branch.
+    updates: Option<String>,
+    /// SalmOS 0.4.0 can't read the address.
+    is_for_newer: bool,
     tags: Vec<Category>,
     limits: Vec<Limit>,
     more: Vec<Card>,
@@ -117,7 +133,8 @@ struct Missing {
 
 async fn front(State(outside): State<Outside>) -> Response {
     // The page has to come even when the list of apps doesn't.
-    let apps = search(&outside, &Search::default()).await.unwrap_or_default();
+    let apps =
+        search(&outside, &Search { folders: true, ..Search::default() }).await.unwrap_or_default();
     let line = "Say what you want done. Agents do it in the same windows that you use, and ask before it counts.";
     let about = About::new("SalmOS: a desktop that works for you", line, "/");
     page(&Front {
@@ -132,7 +149,8 @@ async fn market(
     query: Result<Query<Search>, QueryRejection>,
 ) -> Response {
     let Ok(Query(query)) = query else { return missing("This address doesn't make sense.") };
-    let query = Search { words: query.words.chars().take(MAX_WORDS).collect(), ..query };
+    let words = query.words.chars().take(MAX_WORDS).collect();
+    let query = Search { words, folders: true, ..query };
     let apps = match search(&outside, &query).await {
         Ok(apps) => apps,
         Err(refusal) => return trouble(&refusal),
@@ -149,11 +167,11 @@ async fn market(
     let best = (!only_found && !cards.is_empty()).then(|| cards.remove(0));
     let rest = if only_found { Vec::new() } else { cards.split_off(cards.len().min(TOP - 1)) };
     let title = match &of {
-        Some(of) => format!("{} for SalmOS", of.name),
-        None => "Apps for SalmOS".into(),
+        Some(of) => format!("{} in Agora", of.name),
+        None => "Agora: apps for SalmOS".into(),
     };
     let line = "Apps, themes and workspaces that people made. Each one says what it may do.";
-    let path = of.as_ref().map_or("/apps", |of| of.link.as_str()).to_string();
+    let path = of.as_ref().map_or("/agora", |of| of.link.as_str()).to_string();
     page(&Market {
         about: About::new(title, line, path),
         words: query.words,
@@ -172,16 +190,24 @@ async fn app(
     State(outside): State<Outside>,
     Path((owner, name)): Path<(String, String)>,
 ) -> Response {
-    let Some(repo) = repo_of(&format!("{owner}/{name}")) else {
+    let Some(address) = Address::read(&format!("{owner}/{name}")) else {
         return missing("There is no such app.");
     };
-    let found = match one(&outside, &repo).await {
+    let found = match one(&outside, &address).await {
         Ok(Some(found)) => found,
         Ok(None) => return missing("This app isn't here, or its maker took it away."),
         Err(refusal) => return trouble(&refusal),
     };
     let others = by_owner(&outside, &owner).await.unwrap_or_default();
     let package = &found.package;
+    // The one that its owner published can have a version.
+    let address = Address::read(&found.repo).unwrap_or(address);
+    let Address { repo, version, .. } = &address;
+    let picture = format!(
+        "https://raw.githubusercontent.com/{repo}/{}/{}",
+        found.commit,
+        address.beside("picture.png")
+    );
     let app = Card::new(&found);
     let about =
         About::new(format!("{} for SalmOS", package.name), &package.about, app.link.clone());
@@ -189,7 +215,15 @@ async fn app(
         about,
         version: package.version.clone(),
         changed: ago(found.at_ms, outside.now()),
-        commit: found.commit.clone(),
+        code: address.page(&found.commit),
+        // Files in one folder would all have the same picture.
+        picture: (!address.is_file()).then_some(picture),
+        updates: match (found.is_fixed, version.as_str()) {
+            (true, version) => Some(format!("None. It stays at {version}")),
+            (false, "") => None,
+            (false, branch) => Some(format!("From the branch {branch}")),
+        },
+        is_for_newer: address.to_string() != address.repo,
         tags: package.tags.iter().map(|tag| Category::of_tag(tag)).collect(),
         limits: limits(&package.may),
         more: others.iter().filter(|it| it.repo != found.repo).take(6).map(Card::new).collect(),
@@ -208,7 +242,7 @@ async fn maker(State(outside): State<Outside>, Path(owner): Path<String>) -> Res
     let owner = first.repo.split('/').next().unwrap_or_default().to_string();
     let line = format!("What {owner} made for SalmOS.");
     page(&Maker {
-        about: About::new(format!("{owner} on SalmOS"), line, format!("/makers/{owner}")),
+        about: About::new(format!("{owner} in Agora"), line, format!("/agora/{owner}")),
         cards: apps.iter().map(Card::new).collect(),
         owner,
     })

@@ -258,7 +258,7 @@ impl Question {
             // Nobody can ask for the other two.
             Command::Market { action } => match action {
                 MarketAction::Find { search } => {
-                    (tr("look for apps in Discover").into(), search.words.clone())
+                    (tr("look for apps in Agora").into(), search.words.clone())
                 }
                 MarketAction::Publish { repo } | MarketAction::Got { repo } => {
                     (tr("publish an app").into(), repo.clone())

@@ -1,5 +1,5 @@
 //! The commands that only hand something to another part of the OS: messages, timers, requests for the
-//! agent, and errors.
+//! agent, notices for the person, and errors.
 
 use os_core::{Command, Message, OsError, Source};
 
@@ -60,6 +60,7 @@ impl Runtime {
                 };
                 self.ask_agent(prompt, true)?;
             }
+            Command::Notify { title, text } => self.notify(window_id, &title, &text)?,
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
         }

@@ -12,9 +12,10 @@ use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
-use winit::window::{CursorIcon, Fullscreen, Window, WindowId};
+use winit::window::{CursorIcon, Fullscreen, UserAttentionType, Window, WindowId};
 
 use super::identity::identify;
+use super::notify::{Notifier, news};
 use super::{Clipboard, News, UiEvent, WindowOptions, input, pixels, screen_error};
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
@@ -37,6 +38,9 @@ pub struct Screen<F> {
     /// The scale that the person chose, if any.
     pub wanted: Option<u16>,
     clipboard: Clipboard,
+    notifier: Notifier,
+    /// The person uses SalmOS, and no other program.
+    is_in_front: bool,
     modifiers: ModifiersState,
     /// The part of a logical pixel that the wheel did not turn yet.
     wheel_rest: f64,
@@ -94,6 +98,8 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             mouse: PhysicalPosition::default(),
             wanted: None,
             clipboard,
+            notifier: Notifier::start(),
+            is_in_front: true,
             modifiers: ModifiersState::empty(),
             wheel_rest: 0.0,
             opened_at: Instant::now(),
@@ -148,6 +154,9 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     fn tell(&mut self, event: UiEvent) -> Result<(), OsError> {
         let News { desktop, found, scale } = (self.step)(event)?;
         if desktop.is_some() || found.is_some() {
+            if let Some(new) = &desktop {
+                self.tell_computer(new);
+            }
             self.is_new |= desktop.is_some();
             self.desktop = desktop.unwrap_or_else(|| std::mem::take(&mut self.desktop));
             if let Some(found) = found {
@@ -160,6 +169,18 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         }
         self.wanted = scale;
         self.tell_size()
+    }
+
+    /// While SalmOS is in front, the notice in its corner is enough.
+    fn tell_computer(&self, new: &Desktop) {
+        let news = news(&self.desktop.notices, &new.notices);
+        if self.is_in_front || news.is_empty() {
+            return;
+        }
+        if let Some(shown) = &self.shown {
+            shown.window.request_user_attention(Some(UserAttentionType::Informational));
+        }
+        news.into_iter().for_each(|notice| self.notifier.show(notice.clone()));
     }
 
     fn tell_size(&mut self) -> Result<(), OsError> {
@@ -298,6 +319,10 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
                 let shown = self.shown.as_ref();
                 let is_new = shown.is_some_and(|it| it.new_display(self.wanted) != it.display);
                 return if is_new { self.tell_size() } else { Ok(()) };
+            }
+            WindowEvent::Focused(is_in_front) => {
+                self.is_in_front = is_in_front;
+                return Ok(());
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = position;

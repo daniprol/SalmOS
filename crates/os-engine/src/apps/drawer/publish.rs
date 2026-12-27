@@ -1,19 +1,20 @@
-//! The page Publish: puts an app of the person into Discover. The code stays in their own repository on GitHub,
-//! so the way there is: write its files, put them into the repository, compare, publish. One button
-//! leads through it.
+//! The page Publish: puts an app of the person into Agora. The code stays in their own repository on GitHub,
+//! at its top or in a folder. So the way there is: write its files, put them into the repository,
+//! compare, publish. One button leads through it.
 //!
 //! Without the comparison, somebody would publish an older version and not notice it.
 
 mod view;
 
-use os_core::package::{MANIFEST, repo_of};
+use os_core::package::{Address, MANIFEST};
 use os_core::{
-    Actor, Command, IconName, MarketAction, May, Message, Package, PackedFile, SavedApp, tr_with,
+    Actor, Command, IconName, MarketAction, May, Message, Package, PackageSource, PackedFile,
+    SavedApp, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::discover::TAGS;
+use super::agora::TAGS;
 use crate::apps::widgets::send;
 use crate::drawer::package_folder;
 
@@ -33,6 +34,7 @@ pub struct Publish {
     about: String,
     /// Which of [`TAGS`].
     tag: usize,
+    /// Its [`Address`], as the person writes it.
     repo: String,
     news: String,
     /// The code in the files that SalmOS wrote last.
@@ -69,6 +71,10 @@ impl Publish {
             version: known.map_or_else(|| "1.0".into(), |it| it.version.clone()),
             about: known.map(|it| it.about.clone()).unwrap_or_default(),
             tag: tag.unwrap_or_default(),
+            repo: match known.map(|it| &it.source) {
+                Some(PackageSource::Repo { repo, .. }) => repo.clone(),
+                _ => String::new(),
+            },
             ..Publish::default()
         }
     }
@@ -95,17 +101,19 @@ impl Publish {
                 (self.problem, self.code) = (None, None);
                 return vec![send("os.export_app", self.package())];
             }
-            "publish_ask" if self.is_written && self.repo().is_some() => {
-                return vec![self.ask_agent()];
+            "publish_ask" if self.is_written => {
+                return self.folder().map(|it| self.ask_agent(&it)).into_iter().collect();
             }
             "publish_check" if self.code.is_some() => {
-                let Some(address) = self.repo() else { return Vec::new() };
+                let Some(address) = self.address() else { return Vec::new() };
+                let address = address.to_string();
                 (self.doing, self.problem, self.is_gone) = (Doing::Comparing, None, false);
                 return vec![Command::ReadPackage { address }];
             }
             // Without a package in the repository, the same request takes the app out.
             "publish_go" if self.is_there || self.is_gone => {
-                let Some(repo) = self.repo() else { return Vec::new() };
+                let Some(address) = self.address() else { return Vec::new() };
+                let repo = address.to_string();
                 (self.doing, self.problem, self.is_gone) = (Doing::Publishing, None, false);
                 return vec![Command::Market { action: MarketAction::Publish { repo } }];
             }
@@ -156,7 +164,12 @@ impl Publish {
         let is_same = package.files.get(&package.entry).map(text) == self.code.as_ref().map(text);
         (self.doing, self.is_there) =
             (Doing::Nothing, is_same && package.version == self.version.trim());
-        if !self.is_there {
+        if self.is_there {
+            // The beginning of a commit is the whole one from here on, because the server only knows that.
+            if let Some(repo) = answer["source"]["repo"].as_str() {
+                self.repo = repo.into();
+            }
+        } else {
             let known: [(&str, &dyn std::fmt::Display); 2] =
                 [("repo", &self.repo), ("folder", &package_folder(&self.app))];
             self.problem = Some(tr_with(
@@ -173,25 +186,45 @@ impl Publish {
         })
     }
 
-    fn ask_agent(&self) -> Command {
-        let known: [(&str, &dyn std::fmt::Display); 2] =
-            [("repo", &self.repo), ("folder", &package_folder(&self.app))];
-        Command::AskAgent {
-            prompt: tr_with(
+    fn ask_agent(&self, address: &Address) -> Command {
+        let folder = package_folder(&self.app);
+        let known: [(&str, &dyn std::fmt::Display); 3] =
+            [("repo", &address.repo), ("folder", &folder), ("place", &address.path)];
+        let mut prompt = if address.path.is_empty() {
+            tr_with(
                 "Put the files of the folder {folder} into my public GitHub repository {repo}, at its top. Use git, \
                  and make the repository if it isn't there. Say what I have to do when you can't sign in",
                 &known,
-            ),
-            input: None,
+            )
+        } else {
+            tr_with(
+                "Put the files of the folder {folder} into my public GitHub repository {repo}, in its folder {place}. \
+                 Use git, make the repository if it isn't there, and leave everything else in it as it is. Say what I \
+                 have to do when you can't sign in",
+                &known,
+            )
+        };
+        if !address.version.is_empty() {
+            prompt += ". ";
+            prompt += &tr_with(
+                "They belong to the branch or tag {version}",
+                &[("version", &address.version)],
+            );
         }
+        Command::AskAgent { prompt, input: None }
     }
 
     fn file(&self, name: &str) -> String {
         format!("{}/{name}", package_folder(&self.app))
     }
 
-    fn repo(&self) -> Option<String> {
-        repo_of(&self.repo)
+    fn address(&self) -> Option<Address> {
+        Address::read(&self.repo)
+    }
+
+    /// Where the agent can put the files: not into one file, and not into a commit that is there already.
+    fn folder(&self) -> Option<Address> {
+        self.address().filter(|it| !it.is_file() && !it.has_whole_commit())
     }
 
     fn is_complete(&self) -> bool {

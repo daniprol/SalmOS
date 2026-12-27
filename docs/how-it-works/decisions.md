@@ -89,12 +89,26 @@ When an agent changes an app, the old functions stay below and the new ones call
 
 ### Apps in JSON packages, from GitHub or a file
 
-There is one format, for a repository, a file, the marketplace, a workspace and your settings.
+There is one format, for a repository, a file, Agora, a workspace and your settings.
 
 **Why:** one reader to check, one list of what an app may do, on every screen the same.
 
 **Said no to:** zip files, because it is easy to hide something in them and hard to write a safe reader. A
 marketplace that keeps the code, because then we would be responsible for it. The code stays in the repository of its author.
+
+### An address on GitHub says everything
+
+`ana/apps/trips@v1` has the repository, the folder and the version. People paste it into SalmOS, Agora keeps it, and the
+command line reads it. There is no number, no register and no list of the apps in a repository.
+
+A branch goes on, and a tag or a commit stays. Two folders are two apps, and two versions of one folder are one app.
+
+**Why:** everybody who has seen GitHub can guess it, and one small file in `os-core` reads it for all of them.
+
+**Said no to:** any commit that GitHub knows. It shows the commits of copies of a repository under the name of the original, so
+`ana/apps@…` could be the code of somebody else. A commit has to be in the main branch, or be the last one of a branch or a tag.
+
+**Price:** a commit in the middle of another branch doesn't work, and neither do names with spaces or accents.
 
 ### Nothing updates itself
 

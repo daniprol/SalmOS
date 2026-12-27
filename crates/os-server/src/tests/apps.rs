@@ -1,4 +1,4 @@
-//! The marketplace.
+//! Agora.
 
 use os_core::online::Publish;
 
@@ -18,7 +18,7 @@ fn app(name: &str) -> Value {
 
 impl World {
     /// Its owner publishes it.
-    fn publish(&self, repo: &str) -> (StatusCode, Value) {
+    pub(super) fn publish(&self, repo: &str) -> (StatusCode, Value) {
         let login = repo.trim().trim_start_matches("https://github.com/").split('/').next();
         let login = login.unwrap().to_lowercase();
         let number = login.bytes().next().unwrap();
@@ -33,6 +33,11 @@ impl World {
     }
 
     fn found(&self, search: &str) -> Vec<String> {
+        self.found_by_old(&format!("folders=true&{search}"))
+    }
+
+    /// What SalmOS 0.4.0 gets, which asks for no folders.
+    fn found_by_old(&self, search: &str) -> Vec<String> {
         let (status, found) = self.ask("GET", &format!("/api/apps?{search}"), Value::Null);
         assert_eq!(status, 200, "{found}");
         let name = |app: &Value| app["package"]["name"].as_str().unwrap().to_string();
@@ -65,10 +70,15 @@ fn an_app_is_what_its_repository_says() {
     assert_eq!((listing["package"].get("files"), listing["package"].get("data")), (None, None));
     assert_eq!(world.found(""), ["Trip planner"]);
 
-    // Nothing new is no news, whoever asks.
+    // Nothing new is no news, whatever else is new in the repository.
     world.wait(1000);
     assert_eq!(world.publish("ana/trips").1["at_ms"], NOW);
     world.push("ana/trips", 'b', trips());
+    let listing = world.publish("ana/trips").1;
+    assert_eq!((&listing["at_ms"], &listing["commit"]), (&json!(NOW), &json!("b".repeat(40))));
+    let mut new = trips();
+    new["version"] = json!("1.3");
+    world.push("ana/trips", 'c', new);
     assert_eq!(world.publish("ana/trips").1["at_ms"], NOW + 1000);
 }
 
@@ -181,4 +191,79 @@ fn only_the_owner_of_a_repository_publishes_it() {
     let old = ana.sign(Publish { repo: "ana/trips".into(), at_ms: NOW });
     world.wait(6 * 60 * 1000);
     assert!(world.problem("POST", "/api/apps", old).1.contains("clock"));
+}
+
+#[test]
+fn many_apps_are_in_one_repository() {
+    let world = World::new();
+    for (place, name) in
+        [("ana/apps/trips", "Trips"), ("ana/apps/a/water", "Water"), ("ana/apps/tea.salmos", "Tea")]
+    {
+        world.push(place, 'a', app(name));
+        let (status, listing) = world.publish(place);
+        assert_eq!((status, &listing["repo"]), (StatusCode::OK, &json!(place)), "{listing}");
+    }
+    world.push("ana/apps", 'a', app("All"));
+    assert_eq!(world.publish("ana/apps").0, 200);
+    assert_eq!(world.found("words=ana/apps").len(), 4);
+    assert_eq!(world.found_by_old(""), ["All"]);
+
+    // Each counts on its own, and each leaves on its own.
+    assert_eq!((world.got("Ana/apps/Trips", 'a'), world.got("ana/apps/no", 'a')).0, 200);
+    assert_eq!(world.got("ana/apps/trips@main", 'a'), 200);
+    let found = world.ask("GET", "/api/apps?folders=true", Value::Null).1;
+    assert_eq!((&found[0]["repo"], &found[0]["used"]), (&json!("ana/apps/trips"), &json!(1)));
+    assert_eq!(found[1]["used"], 0);
+    world.pages.lock().unwrap().retain(|page, _| !page.ends_with("/trips/salmos.json"));
+    let (status, answer) = world.publish("ana/apps/trips");
+    assert_eq!(status, 404);
+    assert!(answer["problem"].as_str().unwrap().contains("ana/apps with a file trips/salmos.json"));
+    assert_eq!(world.found("").len(), 3);
+}
+
+#[test]
+fn an_app_can_be_from_a_branch_or_stay_at_a_tag() {
+    let world = World::new();
+    world.push("ana/apps/trips", 'a', app("Main"));
+    world.push("ana/apps/trips@try/beta", 'b', app("Beta"));
+    world.push("ana/apps/trips@v1", 'c', app("One"));
+    let commit = "c".repeat(40);
+    for (version, name, is_fixed) in
+        [("", "Main", false), ("@try/beta", "Beta", false), ("@v1", "One", true)]
+    {
+        let (status, listing) = world.publish(&format!("ana/apps/trips{version}"));
+        assert_eq!(status, 200, "{listing}");
+        assert_eq!(listing["repo"], format!("ana/apps/trips{version}"));
+        assert_eq!(listing.get("is_fixed").is_some(), is_fixed);
+        assert_eq!(world.found(""), [name], "one version takes the place of the other");
+    }
+    assert_eq!(world.publish(&format!("ana/apps/trips@{commit}")).0, 200);
+
+    // A wrong version is a mistake, and no wish to take the app out.
+    let (status, answer) = world.publish("ana/apps/trips@v2");
+    assert_eq!(
+        (status.as_u16(), &answer["problem"]),
+        (400, &json!("ana/apps has no branch or tag v2"))
+    );
+    assert_eq!(world.found(""), ["One"]);
+
+    // SalmOS 0.4.0 has no words for a version.
+    world.push("ana/water@v1", 'a', app("Water"));
+    assert_eq!(world.publish("ana/water@v1").0, 200);
+    assert!(world.found_by_old("").is_empty());
+}
+
+#[test]
+fn an_address_leads_nowhere_else() {
+    let world = World::new();
+    let ana = Person::new(1);
+    world.sign_in(&ana, 1, "ana");
+    for wrong in ["ana/apps/../../eve/x", "ana/apps/a%2f", "ana/x@v1?y", "ana/x@../..", "ana/x/ y"]
+    {
+        let (status, answer) = world.publish_as(&ana, wrong);
+        assert_eq!(status, 400, "{wrong}");
+        assert!(answer["problem"].as_str().unwrap().contains("is no repository"), "{wrong}");
+    }
+    let (status, _) = world.publish_as(&ana, "eve/apps/ana/x");
+    assert_eq!(status, 403);
 }

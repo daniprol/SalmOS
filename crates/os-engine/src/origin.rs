@@ -110,7 +110,7 @@ impl Runtime {
                 add_all(&mut sources, self.marks.of_app(&app.info.id));
             }
             add_all(&mut sources, carried(&app.state_json()["importing"]));
-            add_all(&mut sources, carried(&app.state_json()["discover"]));
+            add_all(&mut sources, carried(&app.state_json()["agora"]));
         }
         if self.marks.reports && window.is_some_and(|it| REPORTS.contains(&it.app_id.as_str())) {
             sources.push(Source::Window { id: window_id.into(), title: app.title().into() });

@@ -1,7 +1,7 @@
 //! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
 //! prepared answers instead of a shell and an agent.
 
-use os_core::{Actor, App, Capability, Command, Message, Mode, OsError};
+use os_core::{Actor, App, Capability, Command, Message, Mode, Notice, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
@@ -98,6 +98,14 @@ impl Running {
                 // At least a millisecond, so that a timer without a delay can't stop the clock.
                 let due = self.clock.get().saturating_add((*delay_ms).max(1));
                 self.timers.push((due, to_itself(msg_type, payload)));
+                Ok(Outcome::default())
+            }
+            Command::Notify { title, text } => {
+                let (title, text) = Notice::words(title, text);
+                if title.is_empty() {
+                    return Err(OsError::Invalid("a notification needs a title".into()));
+                }
+                self.notified = Some((title, text));
                 Ok(Outcome::default())
             }
             Command::RunShell { command, .. } => {

@@ -78,17 +78,17 @@ impl Sharing {
                 IconName::Folder,
                 tr("A repository on GitHub"),
                 tr("A folder to put there, without your data. Others get the app and its \
-                        updates as owner/repo."),
+                        updates as owner/repo/folder."),
                 button("export_folder", tr("Write the folder"), true),
             ),
         ];
         if has_market {
             let about = match self.with_data {
-                true => tr("Discover never takes your data"),
+                true => tr("Agora never takes your data"),
                 false => tr("Everybody can find it there. Its code stays in your repository."),
             };
             let publish = button("publish", tr("Publish…"), !self.with_data);
-            ways.push(way(IconName::Store, tr("Discover"), about, publish));
+            ways.push(way(IconName::Store, tr("Agora"), about, publish));
         }
         parts.push(UiNode::Grid { cols: 2, gap: None, children: ways });
         scroll("sharing", parts)

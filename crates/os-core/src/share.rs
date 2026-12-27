@@ -180,6 +180,8 @@ impl Scope {
             // They speak to the person here, about who else uses a window.
             signs: _,
             news,
+            // They call the person here back to a window.
+            notices: _,
             focused,
             questions: _,
             // What the person and the agent say to each other can be about anything, also about private files.

@@ -73,6 +73,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         trials: Vec::new(),
         signs: Default::default(),
         news: Default::default(),
+        notices: Vec::new(),
         theme: "win95".into(),
         bar: Some(node(bar)),
         icons: vec![icon("notes"), icon("files")],

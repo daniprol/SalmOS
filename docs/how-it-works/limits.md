@@ -16,6 +16,7 @@
 | **Keep a very long history** | About the latest 1,000 changes and 2,000 events |
 | **Hide the history** | It isn't encrypted on the disk |
 | **Know your contacts on all your computers** | People that you know are on one of them |
+| **Publish the apps of an organization** | A repository in Agora has to belong to the account that publishes it |
 | **Show missing languages** | It speaks seven. The [documentation](../index.md) and the command line are in English |
 
 [Permissions and safety](permissions.md#the-limits-honestly) has the limits that are about safety, in detail.
@@ -29,7 +30,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Two physical computers.** Sharing and devices were tried between two networks inside of one computer.
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
-- **Publishing an app** from a real repository. The [list of apps](../apps/drawer.md#discover) is still empty.
+- **Publishing an app** from a real repository. [Agora](../apps/drawer.md#agora) is still empty.
 - **The translations.** No native speaker has read them all.
 - **Many people on the online server** at the same time.
 

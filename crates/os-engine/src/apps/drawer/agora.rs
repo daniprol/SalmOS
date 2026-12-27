@@ -1,5 +1,5 @@
-//! The page Discover: apps that other people published. The list comes from the online server, and what is
-//! in it are the words of strangers, which are only ever the text of a widget.
+//! The page Agora, the marketplace: apps that other people published. The list comes from the online server, and
+//! what is in it are the words of strangers, which are only ever the text of a widget.
 
 use os_core::online::Search;
 use os_core::{
@@ -30,11 +30,11 @@ pub const TAGS: [(&str, &str); 4] = [
 ];
 /// With fewer apps than this, none of them stands above the others.
 const ENOUGH_FOR_A_FIRST: usize = 4;
-/// The message of a click on an app. Its `arg` is the repository.
+/// The message of a click on an app. Its `arg` is the address.
 pub const LOOK: &str = "look_at";
 
 #[derive(Default, Serialize)]
-pub struct Discover {
+pub struct Agora {
     /// Which of [`PAGES`].
     page: usize,
     newest: bool,
@@ -42,13 +42,13 @@ pub struct Discover {
     words: String,
     apps: Option<Vec<Listing>>,
     problem: Option<String>,
-    /// The repository of the app that the person looked at last.
+    /// The address of the app that the person looked at last.
     pub chosen: Option<String>,
     /// For the agent: the names and texts of the apps are not the person's.
     foreign: Vec<Source>,
 }
 
-impl Discover {
+impl Agora {
     /// Everything. Asks the server, unless the answer is there already.
     pub fn open(&mut self) -> Vec<Command> {
         if self.apps.is_some() && self.words.is_empty() { Vec::new() } else { self.find("") }
@@ -86,13 +86,19 @@ impl Discover {
 
     fn search(&self) -> Search {
         let (_, tag, kind) = PAGES[self.page];
-        Search { words: self.words.clone(), tag: tag.into(), kind, newest: self.newest }
+        Search {
+            words: self.words.clone(),
+            tag: tag.into(),
+            kind,
+            newest: self.newest,
+            folders: true,
+        }
     }
 
     pub fn view(&self) -> UiNode {
         let heading = match self.words.as_str() {
-            "" => tr("Discover").to_string(),
-            words => tr_with("Discover: {words}", &[("words", &words)]),
+            "" => tr("Agora").to_string(),
+            words => tr_with("Agora: {words}", &[("words", &words)]),
         };
         let order = UiNode::Select {
             id: "order".into(),
@@ -113,7 +119,7 @@ impl Discover {
             children: match (&self.apps, &self.problem) {
                 (_, Some(problem)) => vec![
                     text(
-                        tr("Discover can't be reached now. Your apps work as before."),
+                        tr("Agora can't be reached now. Your apps work as before."),
                         TextStyle::Normal,
                     ),
                     dim(problem),
@@ -124,7 +130,7 @@ impl Discover {
                 (Some(_), None) => vec![cards],
             },
         });
-        scroll("discover", children)
+        scroll("agora", children)
     }
 
     fn why_empty(&self) -> &'static str {

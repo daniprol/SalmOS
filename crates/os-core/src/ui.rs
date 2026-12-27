@@ -6,6 +6,7 @@
 //! - [`steps`]: what an agent does, line by line.
 //! - [`chat_log`]: what people say to each other.
 //! - [`menu`]: what a right click offers.
+//! - [`notice`]: what an app tells the person while they look at something else.
 //! - [`desktop`]: the whole screen.
 //! - [`interaction`]: what a person does to a widget.
 
@@ -14,6 +15,7 @@ mod desktop;
 mod interaction;
 mod menu;
 mod node;
+mod notice;
 mod steps;
 mod style;
 
@@ -26,6 +28,7 @@ pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop, WindowSign};
 pub use interaction::{Interaction, RECORD_KEYS};
 pub use menu::{ASK_VIEW, MenuItem, TITLE_MENU, WidgetMenu};
+pub use notice::Notice;
 pub use steps::{Stage, StepItem};
 pub use style::{
     ButtonKind, ChartKind, FeedRow, IconName, LineStyle, PictureFit, TerminalLine, TextAlign,

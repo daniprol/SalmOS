@@ -10,7 +10,9 @@ use document::{describe_document, write_document};
 pub use feed::with_visible_rows;
 use feed::write_feed;
 use os_core::ui::{ChatLine, StepItem};
-use os_core::{ButtonKind, Desktop, DiffKind, DiffLine, MenuItem, TextStyle, UiNode, WidgetMenu};
+use os_core::{
+    ButtonKind, Desktop, DiffKind, DiffLine, MenuItem, Notice, TextStyle, UiNode, WidgetMenu,
+};
 
 use super::events::find::{keyboard_row, selected_rows};
 use super::icons::icon_name;
@@ -23,6 +25,10 @@ const MAX_ROWS: usize = 50;
 pub fn outline(desktop: &Desktop) -> String {
     let mut out = format!("desktop theme={}\n", desktop.theme);
     desktop.questions.iter().for_each(|question| write_node(&mut out, question, 0, desktop));
+    for Notice { window, app, title, text, .. } in &desktop.notices {
+        let text = if text.is_empty() { String::new() } else { format!(" {}", quote(text)) };
+        let _ = writeln!(out, "notice #{window} {}: {}{text}", one_line(app), quote(title));
+    }
     if let Some(bar) = &desktop.bar {
         out.push_str("bar\n");
         write_node(&mut out, bar, 1, desktop);

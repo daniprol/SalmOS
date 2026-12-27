@@ -242,6 +242,9 @@ fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l 
     if layout.agent_box.first().is_some_and(|ground| ground.rect.contains(x, y)) {
         return Some(&layout.agent_box);
     }
+    if layout.notices.iter().any(|notice| notice.rect.contains(x, y)) {
+        return Some(&layout.notices);
+    }
     if layout.bar.first().is_some_and(|bar| bar.rect.contains(x, y)) {
         return Some(&layout.bar);
     }

@@ -53,6 +53,9 @@
 --                                             `app.messages` gets { request, reply, problem }
 --     cmd.send(msg_type, payload, window_id)       to this window without `window_id`
 --     cmd.schedule(delay_ms, msg_type, payload)    sends a message to this window later
+--     cmd.notify(title, text)              tells the person something while they look at something else, such
+--                                             as that a timer is over. Two short lines, and a window has one
+--                                             notification at a time. A click on it leads to this window
 --     cmd.error(text)                      shows an error with a [Fix] button
 --   Named fields work too: `cmd.write_file { path = "a.txt", content = m.body }`.
 --
@@ -297,6 +300,7 @@ define_command("schedule", "schedule", { "delay_ms", "msg_type", "payload" },
 -- `arguments` and `answer`, and a problem as `effect_failed` with `cmd` and `error`
 define_command("use_service", "use_service", { "tool", "arguments" }, { tool = text },
   { arguments = fields })
+define_command("notify", "notify", { "title", "text" }, { title = text }, { text = text })
 define_command("error", "report_error", { "error" }, { error = text }, {})
 
 ---------------------------------------------------------------------------------------------------

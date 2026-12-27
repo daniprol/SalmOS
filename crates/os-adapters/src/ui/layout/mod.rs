@@ -13,7 +13,7 @@
 //! - [`preview`]: the picture and the name of a theme.
 //! - [`tooltip`]: what a button does, next to it.
 //! - [`taskbar`], [`agent_box`], [`talk`], [`card`], [`permission`], [`switcher`],
-//!   [`shortcut_list`]: what only the OS shows.
+//!   [`shortcut_list`], [`notices`]: what only the OS shows.
 //! - [`key_caps`]: the keys of a shortcut.
 //! - [`icons`]: the icons on the desktop and in the dock, and what the mouse carries.
 //! - [`screen`]: the whole desktop.
@@ -31,6 +31,7 @@ mod flush;
 mod grid;
 mod icons;
 pub mod key_caps;
+mod notices;
 mod permission;
 mod place;
 pub mod popup;
@@ -63,6 +64,7 @@ pub use document::{DocumentPart, DocumentPlace, DocumentRow, DocumentView};
 pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;
 pub use icons::{CarriedPart, is_icon_of};
+pub use notices::NoticePart;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
 pub use rows::RowsPart;
@@ -172,6 +174,8 @@ pub enum Parts {
     Front,
     /// The ground of the agent box.
     AgentBox(BoxPart),
+    /// What an app tells the person.
+    Notice(NoticePart),
 }
 
 /// A widget that is not in the desktop, because the OS made it for this picture.

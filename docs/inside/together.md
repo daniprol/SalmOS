@@ -86,6 +86,9 @@ the actor there, from the connection.
   computer, and `server/cloudflare`, a small workspace of its own, those of Cloudflare.
 - **The website is plain pages.** `os-server/src/site.rs` fills Askama templates, so each page is complete without a script. What an author wrote
   goes through the escaping of the templates, never around it. Cloudflare gives out the pictures itself.
-- **The code of an app stays in its repository.** The server reads `salmos.json` there itself, and keeps what it says.
+- **The code of an app stays in its repository.** The server reads `salmos.json` there itself, and keeps what it says. A row in `apps` is one
+  place in a repository, `Address::id`, so many apps can share one.
+- **An old SalmOS sees only what it can read.** `Search::folders` says that the program knows addresses with a folder or a version.
+  Without it, the server leaves those apps out.
 - **An account on GitHub is what the server says, and nobody else.** `os-server/src/github.rs` asks GitHub, without a secret and without rights. It is never in a card or a
   letter, where people write what they want: `Circle.accounts` has it by the key of the person. Publishing needs one, and talking to others doesn't.

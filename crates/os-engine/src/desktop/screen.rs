@@ -32,7 +32,8 @@ impl Runtime {
             windows: self.windows_on(None),
             trials: self.trials(),
             signs: self.signs(),
-            news: self.windows.iter().filter_map(news_of).collect(),
+            news: self.all_news(),
+            notices: self.notices.clone(),
             focused: self.windows.front().map(|window| window.id.clone()),
             questions: self.question_views(),
             agent: self.agent_status(),
@@ -98,7 +99,7 @@ impl Runtime {
             minimized: window.place.minimized,
             away: window.is_away,
             unsaved: self.is_unsaved(window),
-            news: window.app.news(),
+            news: self.news_in(window),
         });
         SystemInfo {
             theme: self.theme.clone(),
@@ -177,11 +178,6 @@ fn show_system(app: &mut dyn App, system: &SystemInfo) {
     if app.crash().is_some() && app.restore(&app.snapshot()).is_ok() {
         app.observe(system);
     }
-}
-
-fn news_of(window: &Window) -> Option<(String, usize)> {
-    let count = window.app.news();
-    (count > 0).then(|| (window.id.clone(), count))
 }
 
 /// Checks what an app wants to show. The root must be a window, and nothing in it may pretend

@@ -201,6 +201,7 @@ impl Runtime {
             opened_private: BTreeSet::new(),
             documents: Documents::default(),
             windows: Windows::default(),
+            notices: Vec::new(),
             history,
             events: VecDeque::new(),
             timer_words: BTreeMap::new(),
