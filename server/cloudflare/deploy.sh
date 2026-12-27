@@ -8,14 +8,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 case "${1:-}" in
-  preview) environment=preview database=salmos-preview ;;
-  real) environment="" database=salmos ;;
+  preview) environment=preview database=salmos-preview-eu ;;
+  real) environment="" database=salmos-eu ;;
   *) echo "Say which one: ./deploy.sh preview, or ./deploy.sh real" >&2; exit 2 ;;
 esac
 
 databases=$(npx wrangler d1 list --json)
 if ! jq -e --arg name "$database" 'any(.name == $name)' <<<"$databases" >/dev/null; then
-  npx wrangler d1 create "$database" </dev/null
+  # In western Europe. Without a place, it would be near the computer that runs this, for good.
+  npx wrangler d1 create "$database" --location weur </dev/null
 fi
 npx wrangler d1 migrations apply DB --remote --env "$environment" </dev/null
 

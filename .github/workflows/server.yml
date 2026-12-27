@@ -78,6 +78,15 @@ jobs:
           curl --fail --silent --show-error --retry 20 --retry-delay 5 --retry-all-errors --output /dev/null "$SALMOS_SERVER/api/apps"
           cargo test -p os-adapters --no-default-features --lib a_running_server -- --ignored
 
+      # Only for the move to Europe: the first database stays unused after this, so nobody may have anything there.
+      - name: Check that the first database is empty
+        env: *key
+        run: |
+          cd server/cloudflare
+          tables="apps uses cards accounts sign_ins letters"
+          rows=$(for table in $tables; do echo "(select count(*) from $table) +"; done)
+          npx wrangler d1 execute salmos --remote --json --command "select $rows 0 as rows" </dev/null | tee "$RUNNER_TEMP/rows"
+          jq -e '.[0].results[0].rows == 0' "$RUNNER_TEMP/rows"
       - name: Put the real server online
         id: real
         env: *key

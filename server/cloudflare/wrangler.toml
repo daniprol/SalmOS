@@ -9,7 +9,7 @@ command = "worker-build --release"
 # Cloudflare finds the database by its name, so there is no id here. deploy.sh makes it.
 [[d1_databases]]
 binding = "DB"
-database_name = "salmos"
+database_name = "salmos-eu"
 migrations_dir = "../../crates/os-server/src/tables"
 
 # Nobody needs more than this, and a program that goes in circles can't use up the free requests of a day.
@@ -24,7 +24,7 @@ name = "salmos-preview"
 
 [[env.preview.d1_databases]]
 binding = "DB"
-database_name = "salmos-preview"
+database_name = "salmos-preview-eu"
 migrations_dir = "../../crates/os-server/src/tables"
 
 [[env.preview.ratelimits]]

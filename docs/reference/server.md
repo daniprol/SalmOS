@@ -64,7 +64,7 @@ npx wrangler login
 ./deploy.sh real         # The real one, such as https://salmos.<you>.workers.dev
 ```
 
-Do the same after each change. `deploy.sh` makes the database the first time, and later it only adds what is new.
+Do the same after each change. `deploy.sh` makes the database the first time, in western Europe, and later it only adds what is new.
 
 To try it on your own computer first:
 
@@ -101,11 +101,11 @@ a month with 10 million requests. See the [prices of Cloudflare](https://develop
 
 ```bash
 # Take an app out for good
-npx wrangler d1 execute salmos --remote --command "update apps set blocked = 1 where repo = 'somebody/app'"
+npx wrangler d1 execute DB --env "" --remote --command "update apps set blocked = 1 where repo = 'somebody/app'"
 # Take a handle away
-npx wrangler d1 execute salmos --remote --command "delete from cards where handle = 'somebody'"
+npx wrangler d1 execute DB --env "" --remote --command "delete from cards where handle = 'somebody'"
 # Take the sign-in with GitHub away from somebody
-npx wrangler d1 execute salmos --remote --command "delete from accounts where login = 'somebody'"
+npx wrangler d1 execute DB --env "" --remote --command "delete from accounts where login = 'somebody'"
 # See errors while they happen
 npx wrangler tail --env ""
 # Go back to the version before. The tables stay as they are
