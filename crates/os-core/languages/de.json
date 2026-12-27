@@ -1191,7 +1191,7 @@
   "Undone": "Zurückgenommen",
   "Unsubscribe": "Abbestellen",
   "Unsubscribing…": "Wird abbestellt…",
-  "Until now": "Bisher",
+  "Until now: {what}": "Bisher: {what}",
   "Untitled": "Ohne Titel",
   "Up": "Nach oben",
   "Update": "Aktualisieren",

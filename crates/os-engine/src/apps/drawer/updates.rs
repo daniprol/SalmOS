@@ -2,8 +2,8 @@
 //! and what changed in its code. The person takes that version or skips it.
 
 use os_core::{
-    Actor, ButtonKind, Command, DiffLine, IconName, May, Message, SavedApp, ServiceInfo, TextStyle,
-    UiNode, tr, tr_with,
+    Actor, ButtonKind, Command, DiffLine, May, Message, SavedApp, ServiceInfo, TextStyle, UiNode,
+    tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -13,7 +13,7 @@ use super::choosing::{Item, Shelf};
 use super::importing::{About, Candidate};
 use super::mine::{head, titled};
 use crate::apps::app_words::{Permission, permissions};
-use crate::apps::widgets::{button, dim, icon_list, row, scroll, split, table, text};
+use crate::apps::widgets::{button, dim, icon_list, row, scroll, spaced, split, text};
 use crate::question::visible;
 
 /// The new version of one app.
@@ -133,12 +133,18 @@ impl Candidate {
             button("skip", tr("Skip this version"), true),
         ])];
         if !more.is_empty() {
-            let icons = more.iter().map(|(icon, _)| *icon).collect();
-            let rows = more.into_iter().map(|(_, row)| row).collect();
-            let headers = [tr("What it may do"), tr("Where"), tr("Until now")];
+            // Not a table: it would cut off the end of a long name of a website.
+            let things = more.into_iter().map(|(line, until_now)| {
+                let until_now = tr_with("Until now: {what}", &[("what", &until_now)]);
+                let picture =
+                    UiNode::Icon { id: "thing".into(), name: line.icon, label: String::new() };
+                let words =
+                    vec![text(line.what, TextStyle::Strong), dim(line.limit), dim(until_now)];
+                row(vec![picture, spaced(2, words)])
+            });
             parts.push(UiNode::Group {
                 label: tr("It wants more than before").into(),
-                children: vec![table("more", &headers, rows, icons, None)],
+                children: things.collect(),
             });
         }
         if app.installed.as_ref().is_some_and(|it| it.is_changed) {
@@ -162,11 +168,7 @@ fn versions(app: &SavedApp) -> String {
 }
 
 /// Each new thing with its limit, and what it was until now.
-fn more_than_before(
-    new: &May,
-    old: &May,
-    services: &[ServiceInfo],
-) -> Vec<(IconName, Vec<String>)> {
+fn more_than_before(new: &May, old: &May, services: &[ServiceInfo]) -> Vec<(Permission, String)> {
     if new.is_in(old) {
         return Vec::new();
     }
@@ -183,10 +185,5 @@ fn more_than_before(
         }
     };
     let lines = permissions(new, services).into_iter().filter(is_new);
-    lines
-        .map(|line| {
-            let until_now = until_now(&line);
-            (line.icon, vec![line.what, line.limit, until_now])
-        })
-        .collect()
+    lines.map(|line| (until_now(&line), line)).map(|(before, line)| (line, before)).collect()
 }

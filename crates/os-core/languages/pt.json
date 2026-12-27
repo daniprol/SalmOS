@@ -1191,7 +1191,7 @@
   "Undone": "Anulado",
   "Unsubscribe": "Cancelar subscrição",
   "Unsubscribing…": "A cancelar a subscrição…",
-  "Until now": "Até agora",
+  "Until now: {what}": "Até agora: {what}",
   "Untitled": "Sem título",
   "Up": "Subir",
   "Update": "Atualizar",

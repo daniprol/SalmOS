@@ -23,7 +23,7 @@ fn an_app_is_saved_tagged_found_and_exported() {
     assert!(desk.text("drawer").contains("1 app"));
     assert_eq!(desk.items("drawer", "pick"), ["Water"]);
     let may = |desk: &mut Desk| desk.os.system_info().saved_apps.remove(0).may.words();
-    assert!(desk.text("drawer").contains("Read files, all of your SalmOS folder"));
+    assert!(desk.text("drawer").contains("all of your SalmOS folder"));
     desk.act("drawer", "allow:0", Interaction::Toggle(false));
     assert!(may(&mut desk).is_empty());
     assert!(desk.text("drawer").contains("Read files"), "it can be given back");

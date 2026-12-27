@@ -98,7 +98,7 @@ fn an_update_that_wants_more_says_so_and_does_not_give_back_what_was_taken() {
     for part in [
         "It wants more than before",
         "Update and allow this",
-        "Read files, only in Water",
+        "Until now: Read files, only in Water",
         "Get data from a website",
         "not at all",
     ] {

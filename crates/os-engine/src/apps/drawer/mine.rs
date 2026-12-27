@@ -70,16 +70,16 @@ impl Drawer {
         let lines = permissions(&app.asks, &self.system.services).into_iter().enumerate();
         lines
             .map(|(index, line)| {
-                let words = format!("{}, {}", line.what, line.limit);
                 if line.words.is_empty() {
-                    return dim(words);
+                    return dim(format!("{}: {}", line.what, line.limit));
                 }
-                UiNode::Checkbox {
+                let checkbox = UiNode::Checkbox {
                     id: format!("allow:{index}"),
-                    label: words,
+                    label: line.what,
                     checked: line.words.iter().all(|word| now.contains(word)),
                     done_style: false,
-                }
+                };
+                spaced(2, vec![checkbox, dim(line.limit)])
             })
             .collect()
     }

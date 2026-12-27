@@ -1191,7 +1191,7 @@
   "Undone": "Desfeito",
   "Unsubscribe": "Darse de baixa",
   "Unsubscribing…": "Dándote de baixa…",
-  "Until now": "Ata agora",
+  "Until now: {what}": "Ata agora: {what}",
   "Untitled": "Sen título",
   "Up": "Subir",
   "Update": "Actualizar",
