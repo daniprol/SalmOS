@@ -56,7 +56,9 @@ impl Step {
         let Step::Lines { at, old, new } = self;
         // Without one, the caret would have no place, and the step no way back.
         if new.is_empty() && old.len() == lines.len() {
-            return Err(OsError::Invalid("a document has at least one line, also an empty one".into()));
+            return Err(OsError::Invalid(
+                "a document has at least one line, also an empty one".into(),
+            ));
         }
         lines.splice(*at..at + old.len(), new.iter().cloned());
         Ok(())
@@ -192,7 +194,8 @@ mod tests {
     #[test]
     fn nothing_happens_when_the_old_lines_are_gone() {
         let mut lines = lines_of("a\nb");
-        for wrong in [step(0, "b", "x"), step(1, "b c", ""), step(usize::MAX, "a", ""), step(3, "", "x")]
+        for wrong in
+            [step(0, "b", "x"), step(1, "b c", ""), step(usize::MAX, "a", ""), step(3, "", "x")]
         {
             assert!(wrong.apply(&mut lines).is_err(), "{wrong:?}");
         }

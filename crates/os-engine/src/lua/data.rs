@@ -122,7 +122,8 @@ pub fn shift_positions(payload: &mut Map<String, Value>, by: i64) {
 /// The two ends of what is selected in a document.
 fn shift_spots(fields: &mut Map<String, Value>, key: &str, by: i64) {
     for end in ["from", "to"] {
-        let spot = fields.get_mut(key).and_then(|it| it.get_mut(end)).and_then(Value::as_object_mut);
+        let spot =
+            fields.get_mut(key).and_then(|it| it.get_mut(end)).and_then(Value::as_object_mut);
         if let Some(spot) = spot {
             shift(spot, "line", by);
             shift(spot, "letter", by);

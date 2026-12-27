@@ -33,8 +33,10 @@ impl Paper<'_> {
         });
         let ranges = match (&letters, self.wrap_w) {
             (Some(letters), Some(width)) => letters.wrap((width - look.indent).max(1) as f32),
-            (Some(letters), None) => vec![0..letters.text.len()],
-            (None, _) => vec![0..0],
+            (letters, _) => {
+                let end = letters.as_ref().map_or(0, |letters| letters.text.len());
+                std::iter::once(0..end).collect()
+            }
         };
         let mut y = look.above + if index == 0 { self.pad } else { 0 };
         let count = ranges.len();
@@ -42,7 +44,14 @@ impl Paper<'_> {
             let rect = Rect::new(look.indent, y, 0, look.row_h);
             y += look.row_h;
             let is_last = at + 1 == count;
-            DocumentRow { line: index, letters: letters.clone(), range, rect, is_last, font: look.font }
+            DocumentRow {
+                line: index,
+                letters: letters.clone(),
+                range,
+                rect,
+                is_last,
+                font: look.font,
+            }
         });
         let rows = rows.collect();
         (rows, y + if index + 1 == self.seen.total { self.pad } else { 0 })
@@ -106,6 +115,10 @@ impl Paper<'_> {
         }
         let top: i32 = (place.line..line).map(|line| self.height(line)).sum::<i32>() - place.above;
         let hidden = top + row.bottom() - view_h;
-        if hidden <= 0 { place } else { self.settled(DocumentPlace { above: place.above + hidden, ..place }) }
+        if hidden <= 0 {
+            place
+        } else {
+            self.settled(DocumentPlace { above: place.above + hidden, ..place })
+        }
     }
 }

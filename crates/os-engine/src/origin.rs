@@ -125,7 +125,9 @@ impl Runtime {
         let sources = match &request.command {
             _ if request.ticket.is_some() => return,
             Command::RunShell { command, .. } => self.foreign_output(command),
-            Command::ReadFile { path, .. } | Command::OpenDocument { path } => self.foreign_file(path),
+            Command::ReadFile { path, .. } | Command::OpenDocument { path } => {
+                self.foreign_file(path)
+            }
             Command::FindFiles { .. } => {
                 let found = result["found"].as_array().into_iter().flatten();
                 let mut sources = Vec::new();

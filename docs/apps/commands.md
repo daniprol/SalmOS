@@ -121,6 +121,22 @@ return m, { cmd.send("os.open", { app = "calculator" }, "desktop") }
 
 Fields can have names too: `cmd.write_file { path = "a.txt", content = m.body }`.
 
+## Documents
+
+For the widget [`Document`](widgets.md#documentid-path-look).
+
+| Command | Needs | Message | Fields |
+| :-- | :-- | :-- | :-- |
+| `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `selection` |
+| `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
+
+- With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
+  `problem` is only there when the file can't be shown.
+- A step has the lines as they are and as they should be:
+  `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
+- The steps of one command happen together or not at all, and one undo takes them back.
+- A document can have 10 MB.
+
 ## Notifications
 
 ```lua

@@ -174,7 +174,8 @@ struct Text {
 }
 
 pub fn is_text(node: &UiNode) -> bool {
-    matches!(node, 
+    matches!(
+        node,
         UiNode::Input { .. }
             | UiNode::Terminal { .. }
             | UiNode::ChatLog { .. }
@@ -235,7 +236,7 @@ fn text_entries(
     let placed = layout.find(&key.window, &key.widget);
     let Some(text) = text_of(key, desktop, view, placed) else { return Vec::new() };
     let node = find::node(desktop, key);
-    let is_input = 
+    let is_input =
         node.is_none_or(|it| matches!(it, UiNode::Input { .. } | UiNode::Document { .. }));
     let is_terminal = matches!(node, Some(UiNode::Terminal { .. }));
     let keys = |keys: &str| keys.parse::<Keys>().map_or(String::new(), |keys| keys.for_people());

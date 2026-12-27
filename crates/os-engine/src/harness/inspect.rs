@@ -77,7 +77,7 @@ impl Runtime {
                         None if !self.foreign_in(&window.id).is_empty() => {
                             json!({ "id": window.id, "left_out": LEFT_OUT })
                         }
-                        None => json!({ "id": window.id, "widgets": widgets(&*window.app) }),
+                        None => json!({ "id": window.id, "widgets": self.widgets_of(&window.id, &*window.app) }),
                     })
                     .collect(),
                 messages: DESKTOP_MESSAGES.map(String::from).to_vec(),
@@ -93,7 +93,7 @@ impl Runtime {
         }
         Ok(Look {
             state: shorten(&app.state_json(), STATE),
-            widgets: widgets(app),
+            widgets: self.widgets_of(window_id, app),
             messages: app.available_messages(),
         })
     }
@@ -123,6 +123,12 @@ impl Runtime {
         let source = self.windows.get(window_id).and_then(|window| window.source.clone());
         let patches = self.app(window_id).map(|app| app.snapshot().patches);
         source.into_iter().chain(patches.unwrap_or_default()).collect()
+    }
+
+    fn widgets_of(&self, window_id: &str, app: &dyn App) -> Value {
+        let mut widgets = brief_widgets(&app.view_for_agent());
+        self.describe_documents(window_id, &mut widgets);
+        widgets
     }
 
     fn describe_desktop(&self) -> Value {
@@ -171,10 +177,6 @@ pub(super) fn private_note(private: &str) -> String {
         "this window shows something private: {private}. Only the person can see it. If you need a \
          file, read it with fs_ops, and they are asked"
     )
-}
-
-fn widgets(app: &dyn App) -> Value {
-    brief_widgets(&app.view_for_agent())
 }
 
 pub(crate) fn brief_widgets(view: &UiNode) -> Value {

@@ -52,7 +52,8 @@ impl DocumentPart {
     pub fn beside_caret(&self, down: bool, x: i32) -> Option<Spot> {
         let caret = self.caret?;
         let middle = caret.y + caret.h / 2;
-        let at = self.rows.iter().position(|row| (row.rect.y..row.rect.bottom()).contains(&middle))?;
+        let at =
+            self.rows.iter().position(|row| (row.rect.y..row.rect.bottom()).contains(&middle))?;
         let row = if down { self.rows.get(at + 1)? } else { &self.rows[at.checked_sub(1)?] };
         Some(self.spot_in(row, x))
     }

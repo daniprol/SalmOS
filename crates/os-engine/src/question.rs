@@ -10,9 +10,7 @@ use std::collections::VecDeque;
 use std::iter;
 
 use os_core::document::text_of;
-use os_core::{
-    Actor, Command, DiffKind, DiffLine, Message, OsError, Source, Step, UiNode, tr,
-};
+use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, Step, UiNode, tr};
 
 use self::grants::Until;
 use self::words::Chosen;
@@ -153,7 +151,9 @@ impl Runtime {
         for (request, before) in question.requests().zip(&question.before) {
             if let Command::EditDocument { path, steps, .. } = &request.command {
                 let texts = self.texts_around(path, steps);
-                diff.extend(texts.map(|(old, new)| compare::compare(&old, &new)).unwrap_or_default());
+                diff.extend(
+                    texts.map(|(old, new)| compare::compare(&old, &new)).unwrap_or_default(),
+                );
             }
             let Command::WriteFile { path, content } = &request.command else { continue };
             if !question.also.is_empty() {

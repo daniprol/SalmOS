@@ -1,12 +1,14 @@
 //! How documents change: by the person's keys, by commands, and by undo.
 
-use os_core::{ChangeKind, Command, Message, OsError, Selection, Step, UiNode, document, tr, tr_with};
+use os_core::{
+    ChangeKind, Command, Message, OsError, Selection, Step, UiNode, document, tr, tr_with,
+};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::showing::WHOLE;
-use super::{DOCUMENT, Document, Look, Place, plain};
 use super::tracing::turned;
+use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::effects::{Outcome, Request};
 use crate::runtime::Runtime;
 
@@ -67,11 +69,8 @@ impl Runtime {
             steps.extend(step.map(|(step, _)| step));
         }
         if let Some(selection) = selection {
-            let place = Place {
-                window: window_id.clone(),
-                widget: id,
-                who: message.actor.to_string(),
-            };
+            let place =
+                Place { window: window_id.clone(), widget: id, who: message.actor.to_string() };
             let whole_path = plain(&self.whole_path(&window_id, &path));
             let look = self.documents.looks.entry(place).or_insert_with(|| Look {
                 path: whole_path,

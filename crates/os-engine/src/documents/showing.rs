@@ -1,9 +1,10 @@
 //! What a widget shows of a document, and what its app hears.
 
+use os_core::document::selected_text;
 use os_core::{Actor, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
-use super::{DOCUMENT, Document, Look, plain};
+use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::runtime::{Origin, Runtime};
 
 /// A document that is not longer than this is in the widget as a whole, so that most of them never have to
@@ -11,6 +12,8 @@ use crate::runtime::{Origin, Runtime};
 pub(super) const WHOLE: usize = 1000;
 /// Two people who look at parts that are further away from each other than this can't both have theirs.
 const MOST_APART: usize = 6000;
+/// How much of what is selected an agent sees, in letters.
+const MOST_SELECTED: usize = 2000;
 
 impl Runtime {
     /// Puts the visible lines into the widgets of a window.
@@ -34,11 +37,8 @@ impl Runtime {
         let total = document.lines().len();
         let looks = self.documents.looks.iter();
         let looks = looks.filter(|(it, _)| it.window == window_id && it.widget == widget);
-        let (first, end) = if total <= WHOLE {
-            (0, total)
-        } else {
-            range_of(looks.map(|(_, look)| look), total)
-        };
+        let (first, end) =
+            if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
         Seen {
             first,
             lines: document.lines()[first..end].to_vec(),
@@ -87,6 +87,47 @@ impl Runtime {
             about["selection"] = json!(look.selection);
         }
         about
+    }
+}
+
+impl Runtime {
+    /// Adds to the widgets of a window what an agent wants to know about its documents: how long they are,
+    /// and where the person is. The text is a file, which it can read in parts.
+    pub(crate) fn describe_documents(&self, window_id: &str, widgets: &mut Value) {
+        match widgets {
+            Value::Array(all) => {
+                all.iter_mut().for_each(|widget| self.describe_documents(window_id, widget));
+            }
+            Value::Object(fields) if fields.get("type").is_some_and(|it| it == "document") => {
+                let text =
+                    |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
+                let path = plain(&self.whole_path(window_id, text("path")));
+                let human = Actor::Human.to_string();
+                let is_here = |place: &Place| {
+                    place.window == window_id && place.widget == text("id") && place.who == human
+                };
+                let look = self.documents.looks.iter().find(|(place, _)| is_here(place));
+                let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
+                if !self.documents.may_use(window_id, &path) {
+                    return;
+                }
+                let Some(document) = self.documents.loaded.get(&path) else { return };
+                fields.insert("path".into(), json!(path));
+                fields.insert("line_count".into(), json!(document.lines().len()));
+                fields.insert("caret_line".into(), json!(selection.to.line + 1));
+                let selected = selected_text(document.lines(), 0, selection).unwrap_or_default();
+                if !selected.is_empty() {
+                    fields.insert(
+                        "selected".into(),
+                        crate::harness::cut(&selected, MOST_SELECTED).into(),
+                    );
+                }
+            }
+            Value::Object(fields) => {
+                fields.values_mut().for_each(|field| self.describe_documents(window_id, field));
+            }
+            _ => {}
+        }
     }
 }
 

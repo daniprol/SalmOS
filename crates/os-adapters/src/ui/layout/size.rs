@@ -248,7 +248,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         UiNode::Separator => full_width(px(theme.line_w()).max(2)),
         UiNode::Terminal { .. } | UiNode::Feed { .. } | UiNode::Document { .. } => {
             full_width(TERMINAL_H)
-        },
+        }
         UiNode::Preview { label, .. } => preview_size(label, width, theme),
         UiNode::Grid { cols, gap, children } => {
             let gap = gap_or_default(*gap, theme);

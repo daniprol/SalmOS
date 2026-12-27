@@ -123,7 +123,7 @@ opens it again.
 ## Files
 
 Apps and agents reach one folder, the workspace. A path that leaves it is refused, also through a
-symbolic link. Only text files up to 1 MB can be read and written.
+symbolic link. Only text files can be read and written: up to 1 MB as a whole, and up to 10 MB in parts and in an editor.
 
 Deleted files go to a hidden folder next to the workspace, so undo can bring them back. The app
 [Bin](../get-started/files.md#the-bin) shows them, and only you can empty it. For the workspace

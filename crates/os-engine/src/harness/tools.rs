@@ -88,7 +88,10 @@ impl Runtime {
                         let workspace = self.workspace_of_run(Some(id));
                         let workspace = workspace.map_err(|error| error.to_string())?;
                         // Whether a text is in it says something about the file, and nobody was asked.
-                        if workspace.reach(&Command::ReadFile { path: path.clone(), lines: None }).is_private {
+                        if workspace
+                            .reach(&Command::ReadFile { path: path.clone(), lines: None })
+                            .is_private
+                        {
                             return Err(format!(
                                 "`{path}` is private. Read it first, and then write all of it: the \
                                  person is asked both times"

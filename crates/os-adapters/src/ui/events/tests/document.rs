@@ -31,7 +31,8 @@ impl Person {
     /// The OS gets these messages now, and everybody else has made their changes before.
     fn os_hears(&mut self, messages: &[Message]) {
         for message in messages.iter().filter(|message| message.msg_type == "os.edit") {
-            let steps: Vec<Step> = serde_json::from_value(message.payload["steps"].clone()).unwrap();
+            let steps: Vec<Step> =
+                serde_json::from_value(message.payload["steps"].clone()).unwrap();
             steps.iter().for_each(|step| self.changes(step));
         }
     }
@@ -45,7 +46,8 @@ impl Person {
     /// The text on the screen with `|` for the caret and `[` for the other end of the selection.
     fn page(&mut self) -> String {
         self.see(|controller, desktop, _| {
-            let Some(UiNode::Document { seen: Some(seen), .. }) = find::node(desktop, &doc()) else {
+            let Some(UiNode::Document { seen: Some(seen), .. }) = find::node(desktop, &doc())
+            else {
                 panic!("no document")
             };
             let Selection { from, to } = controller.view.document("code", "doc").selection;
@@ -131,10 +133,8 @@ fn the_caret_stays_at_its_letter_when_others_write() {
 #[test]
 fn undo_leads_to_what_it_changed() {
     let mut ana = document("one\ntwo\nthree");
-    let messages = ana.does(Input::Key {
-        key: Key::Char('z'),
-        mods: Mods { ctrl: true, ..Mods::default() },
-    });
+    let messages =
+        ana.does(Input::Key { key: Key::Char('z'), mods: Mods { ctrl: true, ..Mods::default() } });
     assert_eq!(types_of(&messages), ["os.undo"]);
     let line = |text: &str| vec![Line::from(text)];
     ana.changes(&Step::Lines { at: 2, old: line("three"), new: line("thirty-three") });

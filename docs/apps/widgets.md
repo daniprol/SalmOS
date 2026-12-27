@@ -157,6 +157,35 @@ some of the others.
 - Give each list an `id` of its own, such as `letters:inbox` and `letters:sent`. Then each one keeps its
   place, and the name arrives as `msg.arg`.
 
+### `Document(id, path, look)`
+
+A text file, for reading and writing. It fills its place. SalmOS shows the lines, takes what the person types, saves it, and knows how to
+undo it, also when the file is long and when an agent works in it at the same time.
+
+```lua
+app = { id = "editor", title = "Editor", capabilities = { "fs_read", "fs_write" },
+        messages = { "files_changed", "document" } }
+
+function init() return { path = "main.rs" } end
+
+function update(m, msg)
+  if msg.type == "document" then m.about = msg end
+  if msg.type == "files_changed" and not m.about then return m, { cmd.open_document(m.path) } end
+  return m
+end
+
+function view(m)
+  return Window("Editor", { w = 760, h = 520, flush = true, Document("text", m.path) })
+end
+```
+
+- The file has to be open: [`cmd.open_document`](commands.md#documents) asks for it. Without `fs_write` nobody can type in it.
+- `look` is `"code"`, with numbers and colors, or `"page"`, for prose. `"code"` without it.
+- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
+  changes. Without `to` it only places the caret. Lines and letters count from 1.
+- The same widget can show one file after the other. For each it remembers where the person was.
+- It sends nothing by itself. The message `document` says what is new about the file.
+
 ## Content
 
 ### `Text(content, style)`
@@ -263,7 +292,7 @@ The fields in the brackets are required, except `value` of `Input`.
 - The last column of a `Table` is at the right when it holds only numbers, also with a unit such as `2 KB`.
   With `icons`, the first column then takes the free space.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
-- `List`, `Table`, `Feed`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
+- `List`, `Table`, `Feed`, `Document`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough. A `Grid` with buttons takes the free height too.
 
 ## Several rows

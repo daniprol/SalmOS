@@ -8,7 +8,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `inspect_ui` | `window_id?` | Reads a window: its state, widgets, messages, and the code that agents wrote for it. Without an id: the whole desktop |
 | `send_message` | `window_id`, `msg_type`, `payload?` | Uses an app like a person, or controls the desktop with an [`os.` message](../reference/os-messages.md) |
 | `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
-| `fs_ops` | `op`, `path`, `content?`, `old?` | `op` is `list`, `read`, `write`, `edit` or `delete`, in the workspace. `edit` puts `content` in the place of `old`, which must be in the file exactly once |
+| `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?` | `op` is `list`, `read`, `write`, `edit` or `delete`, in the workspace. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200 |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
 | `read_page` | `url`, `link` or `part` | [Reads a web page](../get-started/browser.md#with-an-agent) in the background: an address or a search, a link of the page that it read last, or another part of that page |

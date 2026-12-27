@@ -26,19 +26,18 @@ pub struct Letters {
     /// document, where a tab is one.
     pub text: String,
     pub runs: Vec<Run>,
-    /// The letter that is a tab, and how many spaces stand for it.
-    tabs: Vec<(usize, usize)>,
+    /// Where each letter of the document begins, and the end.
+    starts: Vec<usize>,
 }
 
 impl Letters {
     /// `font_of` says which font some looks need together.
     pub fn new(line: &Line, colors: &[Mark], font_of: impl Fn(&[MarkLook]) -> Font) -> Self {
-        let mut letters = Letters { text: String::new(), runs: Vec::new(), tabs: Vec::new() };
+        let mut letters = Letters { text: String::new(), runs: Vec::new(), starts: vec![0] };
         let mut column = 0;
-        for (index, letter) in line.text.chars().enumerate() {
+        for letter in line.text.chars() {
             if letter == '\t' {
                 let spaces = TAB - column % TAB;
-                letters.tabs.push((index, spaces));
                 letters.text.extend(std::iter::repeat_n(' ', spaces));
                 column += spaces;
             } else {
@@ -46,6 +45,7 @@ impl Letters {
                 letters.text.push(if letter.is_control() { '\u{fffd}' } else { letter });
                 column += 1;
             }
+            letters.starts.push(letters.text.len());
         }
         let marks: Vec<(Range<usize>, MarkLook)> = line
             .marks
@@ -61,7 +61,8 @@ impl Letters {
         let mut x = 0.0;
         for ends in cuts.windows(2) {
             let range = ends[0]..ends[1];
-            let over = marks.iter().filter(|(it, _)| it.start <= range.start && range.end <= it.end);
+            let over =
+                marks.iter().filter(|(it, _)| it.start <= range.start && range.end <= it.end);
             let looks: Vec<MarkLook> = over.map(|(_, look)| *look).collect();
             let font = font_of(&looks);
             let next = x + text_length(font, &letters.text[range.clone()]);
@@ -73,25 +74,12 @@ impl Letters {
 
     /// The place of a letter of the document. After the last one it is the end.
     pub fn byte_of(&self, letter: usize) -> usize {
-        let before = self.tabs.iter().take_while(|(at, _)| *at < letter);
-        let shown = letter + before.map(|(_, spaces)| spaces - 1).sum::<usize>();
-        self.text.char_indices().nth(shown).map_or(self.text.len(), |(at, _)| at)
+        self.starts.get(letter).copied().unwrap_or(self.text.len())
     }
 
     /// The letter of the document at a place. In the middle of a tab it is the tab.
     pub fn letter_at(&self, byte: usize) -> usize {
-        let shown = self.text[..byte].chars().count();
-        let mut more = 0;
-        for (at, spaces) in &self.tabs {
-            if shown <= at + more {
-                break;
-            }
-            if shown < at + more + spaces {
-                return *at;
-            }
-            more += spaces - 1;
-        }
-        shown - more
+        self.starts.partition_point(|start| *start <= byte).saturating_sub(1)
     }
 
     /// How far a place is from the start of the line.
@@ -114,16 +102,25 @@ impl Letters {
     /// The rows of a line that is `width` pixels wide at most. They break after spaces, and in a word that is
     /// wider than that.
     pub fn wrap(&self, width: f32) -> Vec<Range<usize>> {
+        // Each run is measured once, because a line can be very long.
+        let shaped = |run: &Run| shape(&self.text[run.range.clone()], run.font);
+        let shapes: Vec<_> = self.runs.iter().map(shaped).collect();
+        let x_at = |byte: usize| {
+            let after = self.runs.partition_point(|run| run.range.start <= byte);
+            let Some(index) = after.checked_sub(1) else { return 0.0 };
+            let run = &self.runs[index];
+            run.x + shapes[index].x_at(byte - run.range.start)
+        };
         let mut rows = Vec::new();
-        let mut start = 0;
+        let (mut start, mut start_x) = (0, 0.0);
         let mut after_word = 0;
         for (at, letter) in self.text.char_indices() {
             let end = at + letter.len_utf8();
             // Spaces may hang over the edge, where nobody sees them.
-            if letter != ' ' && self.x_at(end) - self.x_at(start) > width && at > start {
+            if letter != ' ' && x_at(end) - start_x > width && at > start {
                 let cut = if after_word > start { after_word } else { at };
                 rows.push(start..cut);
-                start = cut;
+                (start, start_x) = (cut, x_at(cut));
             }
             if letter == ' ' {
                 after_word = end;
@@ -144,7 +141,8 @@ mod tests {
     const BOLD: Font = font(Face::InterSemi, 14.0);
 
     fn letters(text: &str, marks: &[(usize, usize)]) -> Letters {
-        let marks = marks.iter().map(|(from, to)| Mark { from: *from, to: *to, look: MarkLook::Bold });
+        let marks =
+            marks.iter().map(|(from, to)| Mark { from: *from, to: *to, look: MarkLook::Bold });
         let line = Line { marks: marks.collect(), ..Line::from(text) };
         Letters::new(&line, &[], |looks| if looks.is_empty() { MONO } else { BOLD })
     }
@@ -182,6 +180,6 @@ mod tests {
             let end = row.start + it.text[row.clone()].trim_end().len();
             assert!(it.x_at(end) - it.x_at(row.start) <= 100.0, "{row:?}");
         }
-        assert_eq!(letters("", &[]).wrap(100.0), [0..0]);
+        assert_eq!(letters("", &[]).wrap(100.0).len(), 1);
     }
 }

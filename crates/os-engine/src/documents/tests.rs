@@ -193,7 +193,8 @@ fn a_window_that_comes_back_has_its_document() {
 
 #[test]
 fn a_long_file_is_there_in_parts() {
-    let lines: Vec<String> = (0..60_000).map(|line| format!("the line {line}, with words")).collect();
+    let lines: Vec<String> =
+        (0..60_000).map(|line| format!("the line {line}, with words")).collect();
     let mut desk = TestDesk::with_document("long.txt", &lines.join("\n"));
     let seen = desk.seen("one");
     assert_eq!((seen.first, seen.lines.len(), seen.total), (0, 1000, 60_000));
@@ -212,6 +213,42 @@ fn a_long_file_is_there_in_parts() {
     let read = desk.result("one").1;
     assert_eq!(read["content"], "the line 1, with words\nthe line 2, with words");
     assert_eq!((&read["lines"], &read["total"]), (&json!([2, 3]), &json!(60_000)));
+}
+
+#[test]
+fn a_selection_can_have_lines_that_the_screen_does_not_have() {
+    let lines: Vec<String> = (0..5000).map(|line| line.to_string()).collect();
+    let mut desk = TestDesk::with_document("long.txt", &lines.join("\n"));
+    let selection =
+        json!({ "from": { "line": 1, "letter": 0 }, "to": { "line": 4999, "letter": 2 } });
+    let copy = json!({ "id": "doc", "selection": selection });
+    desk.person("one", "os.copy_lines", copy.clone());
+    let copied = desk.os.text_to_copy().unwrap();
+    assert!(copied.starts_with("1\n2\n") && copied.ends_with("\n4998\n49"));
+    assert!(desk.send(Actor::Remote("ana".into()), "one", "os.copy_lines", copy).is_err());
+    let put = |version| {
+        json!({ "id": "doc", "version": version, "steps": [],
+            "put": { "selection": selection, "text": "x" } })
+    };
+    assert!(desk.send(Actor::Human, "one", "os.edit", put(0)).is_err());
+    assert_eq!(desk.seen("one").total, 5000, "somebody has changed it since");
+    desk.person("one", "os.edit", put(1));
+    assert_eq!(desk.text("one"), "0\nx99");
+    desk.undo();
+    assert_eq!(desk.seen("one").total, 5000);
+}
+
+#[test]
+fn an_agent_knows_where_the_person_is() {
+    let mut desk = TestDesk::with_document("a.txt", "a\nsome words\nc");
+    let selection =
+        json!({ "from": { "line": 1, "letter": 5 }, "to": { "line": 1, "letter": 10 } });
+    let look = json!({ "id": "doc", "first": 0, "count": 3, "selection": selection });
+    desk.person("one", "os.look", look);
+    let widgets = desk.os.inspect("one").unwrap()["widgets"].to_string();
+    for known in ["\"path\":\"a.txt\"", "\"line_count\":3", "\"caret_line\":2", "\"words\""] {
+        assert!(widgets.contains(known), "{known} in {widgets}");
+    }
 }
 
 #[test]

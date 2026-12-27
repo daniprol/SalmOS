@@ -19,9 +19,9 @@ mod editing;
 mod keeping;
 mod languages;
 mod showing;
-pub(crate) mod tracing;
 #[cfg(test)]
 mod tests;
+pub(crate) mod tracing;
 
 use std::collections::{BTreeMap, BTreeSet};
 

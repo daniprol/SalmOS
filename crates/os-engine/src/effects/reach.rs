@@ -195,7 +195,8 @@ mod tests {
         fs::write(workspace.root().join("a.txt"), "a").unwrap();
         link_file(".env", workspace.root().join("b.txt")).unwrap();
         link_folder(TempDir::new().unwrap().path(), workspace.root().join("c")).unwrap();
-        let read = |path: &str| workspace.reach(&Command::ReadFile { path: path.into(), lines: None });
+        let read =
+            |path: &str| workspace.reach(&Command::ReadFile { path: path.into(), lines: None });
         assert_eq!(read("a.txt"), Reach::default());
         assert!(read("b.txt").is_private && read(".env").is_private);
         if cfg!(windows) {

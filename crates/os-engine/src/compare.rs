@@ -90,9 +90,7 @@ pub fn compare_changes(changes: &[Change], workspace: &Workspace) -> Vec<DiffLin
 /// Whether [`compare_changes`] can say something about it.
 pub fn has_text(change: &Change) -> bool {
     match &change.kind {
-        ChangeKind::FileWritten { .. }
-        | ChangeKind::Edited { .. }
-        | ChangeKind::App { .. } => true,
+        ChangeKind::FileWritten { .. } | ChangeKind::Edited { .. } | ChangeKind::App { .. } => true,
         ChangeKind::FilesChanged { files, missed, .. } => !files.is_empty() || !missed.is_empty(),
         ChangeKind::WindowOpened { window, .. } => window.source.is_some(),
         // Also when the person took something back, because no run did that.
@@ -158,7 +156,8 @@ fn versions(kind: &ChangeKind, title: &str, workspace: &Workspace) -> Vec<Versio
         }
         // Usually these are a change of the whole file by now, see `Runtime::with_whole_texts`.
         ChangeKind::Edited { path, steps } => {
-            let texts = steps.iter().map(|Step::Lines { old, new, .. }| (text_of(old), text_of(new)));
+            let texts =
+                steps.iter().map(|Step::Lines { old, new, .. }| (text_of(old), text_of(new)));
             let (before, after): (Vec<String>, Vec<String>) = texts.unzip();
             vec![of(path.clone(), before.join("\n"), after.join("\n"))]
         }

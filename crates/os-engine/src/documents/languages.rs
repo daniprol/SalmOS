@@ -55,8 +55,13 @@ const CODE: Language = Language {
     keywords: "",
     any_case: false,
 };
-const DATA: Language =
-    Language { shape: Shape::Data, comments: &["#"], blocks: &[], keywords: "true false null", ..CODE };
+const DATA: Language = Language {
+    shape: Shape::Data,
+    comments: &["#"],
+    blocks: &[],
+    keywords: "true false null",
+    ..CODE
+};
 
 const JAVASCRIPT: &str = "abstract any as async await boolean break case catch class const continue \
     debugger declare default delete do else enum export extends false finally for from function get if \
@@ -206,7 +211,11 @@ pub const LANGUAGES: [Language; 21] = [
         ..CODE
     },
     Language { files: "json jsonl json5 jsonc", comments: &["//"], quotes: "\"", ..DATA },
-    Language { files: "toml ini conf cfg properties env Cargo.lock", comments: &["#", ";"], ..DATA },
+    Language {
+        files: "toml ini conf cfg properties env Cargo.lock",
+        comments: &["#", ";"],
+        ..DATA
+    },
     Language { files: "yaml yml", keywords: "true false null yes no on off", ..DATA },
     Language {
         files: "Makefile makefile mk Dockerfile Containerfile",
@@ -243,7 +252,8 @@ impl Language {
     }
 
     pub fn is_keyword(&self, word: &str) -> bool {
-        let is_it = |known: &str| known == word || self.any_case && known.eq_ignore_ascii_case(word);
+        let is_it =
+            |known: &str| known == word || self.any_case && known.eq_ignore_ascii_case(word);
         self.keywords.split_ascii_whitespace().any(is_it)
     }
 }

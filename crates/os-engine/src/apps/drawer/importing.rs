@@ -173,7 +173,10 @@ impl Importing {
                 let path = msg.index("index").and_then(|index| files.into_iter().nth(index));
                 let path = path.cloned();
                 self.choose(path.clone().map(Chosen::File));
-                return path.map(|path| Command::ReadFile { path, lines: None }).into_iter().collect();
+                return path
+                    .map(|path| Command::ReadFile { path, lines: None })
+                    .into_iter()
+                    .collect();
             }
             "code" => self.shows_code = !self.shows_code,
             "try" => {

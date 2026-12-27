@@ -93,7 +93,9 @@ fn has_no_copy(kind: &ChangeKind) -> bool {
 
 /// Why `later`, which stays, doesn't let `change` be taken back.
 pub(crate) fn in_the_way(change: &Change, later: &Change) -> Option<Obstacle> {
-    use ChangeKind::{App, DrawerChanged, Edited, ThemeChanged, WindowClosed, WindowOpened, WindowPlaced};
+    use ChangeKind::{
+        App, DrawerChanged, Edited, ThemeChanged, WindowClosed, WindowOpened, WindowPlaced,
+    };
     let same_window = change.window_id == later.window_id;
     let is_changed = match (&change.kind, &later.kind) {
         (App { .. } | WindowOpened { .. } | WindowPlaced { .. }, WindowClosed { .. })

@@ -60,9 +60,7 @@ impl Runtime {
             if paths.contains(path) {
                 continue;
             }
-            let is_about = |(_, it): &&(usize, Change)| {
-                changed_paths(&it.kind).iter().any(|other| *other == path)
-            };
+            let is_about = |(_, it): &&(usize, Change)| changed_paths(&it.kind).contains(&path);
             let last = changes.iter().rev().find(is_about).map_or(*index, |(last, _)| *last);
             let kind = match self.texts_of(path, *index, last) {
                 Some((before, after)) => {

@@ -364,7 +364,8 @@ mod tests {
 
     #[test]
     fn no_text_breaks_it() {
-        let parts = ["\"", "'", "\\", "/*", "*/", "é", "<", "`", "**", "[", "](", "#", "0..", " ", "a"];
+        let parts =
+            ["\"", "'", "\\", "/*", "*/", "é", "<", "`", "**", "[", "](", "#", "0..", " ", "a"];
         for path in ["a.rs", "a.py", "a.json", "a.html", "a.md", "a.css", "a.sh"] {
             for one in parts {
                 for two in parts {

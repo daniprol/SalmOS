@@ -63,7 +63,11 @@ impl Runtime {
         let mut foreign = self.harness.foreign_of(run);
         let mut copies = Files::new();
         for path in samples {
-            if self.workspace.reach(&Command::ReadFile { path: path.clone(), lines: None }).is_private {
+            if self
+                .workspace
+                .reach(&Command::ReadFile { path: path.clone(), lines: None })
+                .is_private
+            {
                 return Err(OsError::Denied(format!(
                     "`{path}` is private, so it can't be a sample. Say in `goal` what is in such a \
                      file, and the agent makes one up"

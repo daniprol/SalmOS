@@ -131,9 +131,7 @@ impl Runtime {
         match change {
             ChangeKind::FileWritten { path, .. }
             | ChangeKind::Edited { path, .. }
-            | ChangeKind::PathMade { path, .. } => {
-                self.mark_files([path.as_str()], &sources)
-            }
+            | ChangeKind::PathMade { path, .. } => self.mark_files([path.as_str()], &sources),
             ChangeKind::FileRenamed { new_path, .. } => {
                 self.mark_files([new_path.as_str()], &sources);
             }

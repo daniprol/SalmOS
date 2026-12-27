@@ -24,7 +24,8 @@ impl Workspace {
     /// The text of a file, and its stamp from just before it was read.
     pub(crate) fn read_document(&self, path: &str) -> Result<(String, Option<Stamp>), OsError> {
         let stamp = self.stamp(path);
-        let text = self.text_within(path, MAX_DOCUMENT_BYTES)?.ok_or_else(|| making::missing(path))?;
+        let text =
+            self.text_within(path, MAX_DOCUMENT_BYTES)?.ok_or_else(|| making::missing(path))?;
         if text.lines().any(|line| line.len() > MAX_LINE_BYTES) {
             return Err(OsError::File(tr_with(
                 "`{path}` has a line that is too long to show",

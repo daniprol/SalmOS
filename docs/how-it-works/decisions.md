@@ -201,6 +201,27 @@ SalmOS recognizes names such as `.env` and asks before an agent reads them. It d
 
 ## Files and memory
 
+### Documents that the desktop holds, not the apps
+
+A window names a file. SalmOS has its lines, shows those in view, and changes them in steps that hold both the old and the new lines.
+
+**Why:** one idea gives an editor its undo, its saving, work by several people, and agents that change a file while you type in it. No app
+has to solve this again, and a long file costs no more than a short one.
+
+**Price:** an app can't read each key. It hears that something changed.
+
+**Said no to:** a library for editing that merges everything by itself (a CRDT). There is always one computer that has
+the truth, so a step only has to find its lines.
+
+### Our own colors for code
+
+A small reader in Rust, with a table entry for each language.
+
+**Why:** it reads files of strangers inside the desktop, so it should be neither C code nor large. It works on parts of a file, and
+in a web page too.
+
+**Price:** it knows words and texts, and not what a program means.
+
 ### Your normal files
 
 Notes are text files in a folder. Every other program can open them.

@@ -183,7 +183,8 @@ impl DocumentPart {
     ) -> Option<ScrollArea> {
         let row_h = self.row_h as usize;
         let content = self.total.saturating_mul(row_h).min(MOST_PIXELS) as i32 + pad * 2;
-        let content = if is_at_end { content.max(self.view.h) } else { content.max(self.view.h + 1) };
+        let content =
+            if is_at_end { content.max(self.view.h) } else { content.max(self.view.h + 1) };
         let max = (content - self.view.h).max(0);
         let offset = self.place.line.saturating_mul(row_h).min(MOST_PIXELS) as i32;
         let offset = offset + self.place.above.min(self.row_h - 1);
@@ -211,7 +212,11 @@ impl DocumentPart {
             return DocumentPlace { above: self.place.above + by, ..self.place };
         }
         if offset >= area.max {
-            return DocumentPlace { line: self.total.saturating_sub(1), above: i32::MAX / 2, ..self.place };
+            return DocumentPlace {
+                line: self.total.saturating_sub(1),
+                above: i32::MAX / 2,
+                ..self.place
+            };
         }
         let line = (offset / self.row_h) as usize;
         DocumentPlace { line, above: offset % self.row_h, ..self.place }
@@ -219,9 +224,8 @@ impl DocumentPart {
 
     /// The lines that show at least partly.
     pub fn lines(&self) -> Range<usize> {
-        let is_shown = |row: &&DocumentRow| {
-            row.rect.bottom() > self.view.y && row.rect.y < self.view.bottom()
-        };
+        let is_shown =
+            |row: &&DocumentRow| row.rect.bottom() > self.view.y && row.rect.y < self.view.bottom();
         let mut shown = self.rows.iter().filter(is_shown);
         let first = shown.next();
         match (first, shown.next_back().or(first)) {

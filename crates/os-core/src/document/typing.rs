@@ -14,7 +14,8 @@ impl Line {
     pub fn split_at(&self, letter: usize) -> (Line, Line) {
         let byte = self.text.char_indices().nth(letter).map_or(self.text.len(), |(at, _)| at);
         let (before, after) = self.text.split_at(byte);
-        let cut = |mark: &Mark| Mark { from: mark.from.min(letter), to: mark.to.min(letter), ..*mark };
+        let cut =
+            |mark: &Mark| Mark { from: mark.from.min(letter), to: mark.to.min(letter), ..*mark };
         let rest = |mark: &Mark| Mark {
             from: mark.from.saturating_sub(letter),
             to: mark.to.saturating_sub(letter),
@@ -32,7 +33,8 @@ impl Line {
         let end = self.letters();
         for mark in other.marks {
             let mark = Mark { from: mark.from + end, to: mark.to + end, ..mark };
-            let before = self.marks.iter_mut().find(|it| it.look == mark.look && it.to == mark.from);
+            let before =
+                self.marks.iter_mut().find(|it| it.look == mark.look && it.to == mark.from);
             match before {
                 Some(before) => before.to = mark.to,
                 None => self.marks.push(mark),
@@ -177,7 +179,8 @@ mod tests {
         let line = Line { marks: vec![bold(2, 5)], ..Line::from("a bold b") };
         let at = |from, to| select((0, from), (0, to));
         let marks = |selection, text| {
-            let (Step::Lines { new, .. }, _) = put(&[line.clone()], 0, selection, text).unwrap();
+            let (Step::Lines { new, .. }, _) =
+                put(std::slice::from_ref(&line), 0, selection, text).unwrap();
             new.into_iter().map(|line| line.marks).collect::<Vec<_>>()
         };
         assert_eq!(marks(at(3, 3), "xy"), [vec![bold(2, 7)]]);
@@ -191,7 +194,8 @@ mod tests {
         let title = Line { kind: LineKind::Heading(1), ..Line::from("Title") };
         let kinds = |letter| {
             let (Step::Lines { new, .. }, _) =
-                put(&[title.clone()], 0, select((0, letter), (0, letter)), "\n").unwrap();
+                put(std::slice::from_ref(&title), 0, select((0, letter), (0, letter)), "\n")
+                    .unwrap();
             [new[0].kind, new[1].kind]
         };
         assert_eq!(kinds(5), [LineKind::Heading(1), LineKind::Plain]);

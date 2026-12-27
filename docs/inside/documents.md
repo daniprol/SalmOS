@@ -1,0 +1,58 @@
+# Inside: open documents
+
+*For people who read or change the code. [`Document`](../apps/widgets.md#documentid-path-look) shows it from the side of an app.*
+
+## The idea
+
+An open document is plain data that SalmOS holds, and a **step** changes it. A step names a place, the lines that were there, and the
+lines that are there now. Everything else follows from that:
+
+| What | How |
+| :-- | :-- |
+| Undo | The same step, turned around |
+| Two people in one text | A step moves out of the way of the ones that came before it |
+| An agent in a file that you have open | It sends steps too, and a step works only while its old lines are still there |
+| A long file | The screen gets the lines around the view, never all of them |
+
+An app names a file and shows the widget. It never gets the text, and has no code for typing, saving or undo. This is why a text
+editor is an app of a few lines.
+
+## Where it is
+
+| File | What it does |
+| :-- | :-- |
+| `os-core/src/document/` | `Line`, `Step`, what a key does to lines, and `Seen`: the part that a widget has |
+| `os-engine/src/documents/document.rs` | One document, and steps by people who saw an older version |
+| `os-engine/src/documents/editing.rs` | The messages and commands that change it |
+| `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
+| `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
+| `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
+| `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
+| `os-adapters/src/ui/layout/document/` | Which lines show, and where. It starts from the first line that shows |
+| `os-adapters/src/ui/events/document/` | Keys and mouse, and what was typed but isn't in the desktop yet |
+
+## The way of a letter
+
+1. The screen makes a step of the key and shows it at once.
+2. It sends the step as `os.edit`, with the version that it has seen.
+3. The engine makes a command of it, `EditDocument`. The window needs the same permission as for writing the file.
+4. If others changed the document since that version, the step moves to where its lines are now. When two people typed in the same line,
+   both keep their letters.
+5. The step goes into the history. Typing without a pause is one entry there.
+6. The widget has a new version, and the screen forgets the steps that are in it.
+
+## Rules
+
+- **The disk is the truth.** What somebody types is saved about a second after the last key, and always before anything else
+  happens: before another message, and before a command that looks at files. A document is read again when its file has changed.
+- **Nobody's text gets lost.** When another program changed the same lines while you were typing, your text stays, and undo shows the other
+  one. When a step doesn't fit any more, it is refused, and nothing is overwritten.
+- **An agent reads parts.** `fs_ops` takes `lines`, and its answer says how many lines there are. An edit needs only the lines that it changes.
+- **What is derived is never stored.** Colors, numbers and visible lines come from the text each time.
+- **Nothing looks at all lines** for a key or a picture. Whatever you add has to start from the lines around the view.
+- `os.look` says which lines a screen needs and what is selected. It isn't logged.
+
+## Limits
+
+A file can have 10 MB, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
+understand the program. A text without wrapping moves sideways only with the caret.

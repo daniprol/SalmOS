@@ -33,7 +33,8 @@ impl Painter<'_> {
         let around = part.numbers.union(part.view);
         self.ui.c.clip(around.into(), [0.0; 4]);
         for row in &part.rows {
-            let is_here = is_focused && part.selection.is_empty() && row.line == part.selection.to.line;
+            let is_here =
+                is_focused && part.selection.is_empty() && row.line == part.selection.to.line;
             if is_here && part.look == DocumentLook::Code {
                 let line = Rect::new(around.x, row.rect.y, around.w, row.rect.h);
                 self.ui.c.rect(line.into(), theme.line_ground());

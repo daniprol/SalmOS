@@ -42,7 +42,13 @@ impl LineLook {
                 let larger = [1.7, 1.35, 1.15].get(usize::from(level.max(1)) - 1).unwrap_or(&1.0);
                 let font = font.size(font.size * larger);
                 let row_h = px(theme.line_of(font) * 1.1).max(1);
-                LineLook { font, strong: font, row_h, above: row_h / 2, ..text(TextStyle::Heading, 1.0) }
+                LineLook {
+                    font,
+                    strong: font,
+                    row_h,
+                    above: row_h / 2,
+                    ..text(TextStyle::Heading, 1.0)
+                }
             }
             (DocumentLook::Page, LineKind::Code) => {
                 LineLook { indent: px(INDENT / 2.0), ..text(TextStyle::Mono, 1.0) }

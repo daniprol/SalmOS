@@ -33,6 +33,16 @@ Only the person, here or at [another computer of theirs](../devices.md), can cha
 | `os.open_path` | `arg` | Opens a file or folder of the workspace in the app that is for it. Agents use `os.open` |
 | `os.copy_files` | `paths`, `cut?` | Remembers files for **Paste** in Files. An empty list forgets them. Only the person |
 
+## Documents
+
+What the widget [`Document`](../apps/widgets.md#documentid-path-look) sends. `id` is the widget. Lines and letters count from 0.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.edit` | `id`, `version`, `steps`, `selection?`, `put?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has. Only a person |
+| `os.look` | `id`, `first`, `count`, `selection` | Which lines a screen needs, and what is selected. Only a person. It is never stored |
+| `os.copy_lines` | `id`, `selection` | Copies lines that the screen doesn't have. Only the person, here or at another computer of theirs |
+
 ## The app drawer
 
 Only the person, here or at [another computer of theirs](../devices.md), can send these. In a window whose code an agent changed, SalmOS asks.
@@ -202,7 +212,7 @@ The person can also send these from another device:
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
-No app can send `os.permit`, `os.deny`, `os.type`, `os.touch` or `os.accept_ghost`, or show a button that does. Code from an
+No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.look`, `os.copy_lines` or `os.accept_ghost`, or show a button that does. Code from an
 agent has to ask before it changes a setting, and can never ask for a key. Guests on another computer can't send them
 either.
 

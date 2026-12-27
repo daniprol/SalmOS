@@ -54,7 +54,9 @@ impl App for TestApp {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        ["add", "type", "run", "echo", "show", "document", "files_changed"].map(String::from).to_vec()
+        ["add", "type", "run", "echo", "show", "document", "files_changed"]
+            .map(String::from)
+            .to_vec()
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
