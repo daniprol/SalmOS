@@ -4,7 +4,7 @@
 use os_core::{Build, BuildState, IconName, OsError};
 
 use super::checks::{Report, check_app};
-use super::code::{Files, split};
+use super::code::{Files, STEPS, split};
 use crate::jobs::JobResult;
 use crate::lua::pin::unpin;
 use crate::runtime::Runtime;
@@ -33,6 +33,7 @@ impl Runtime {
             version: 1,
             finished: None,
             foreign: Vec::new(),
+            from_run: None,
             run: None,
             at_ms: self.build_changes(),
         };
@@ -50,6 +51,20 @@ impl Runtime {
             files = split(unpin(self.drawer.code(app).unwrap_or_default()));
         }
         self.builds.add(build, files)
+    }
+
+    /// What a build has before its agent begins.
+    pub(crate) fn give_build_files(
+        &mut self,
+        build: &str,
+        files: &Files,
+        from_run: Option<String>,
+    ) -> Result<(), OsError> {
+        let now = self.build_changes();
+        self.builds.give(build, files, now)?;
+        // So that the agent sees it from the start, also when there are many practice files.
+        self.builds.use_file(build, STEPS);
+        self.builds.change(build, now, |build| build.from_run = from_run)
     }
 
     /// Writes a file of a build that is being worked on.

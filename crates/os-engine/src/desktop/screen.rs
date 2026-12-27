@@ -1,6 +1,8 @@
 //! Builds the [`Desktop`] that people see and agents read: every app's view, plus the parts
 //! that only the OS adds.
 
+use std::collections::BTreeMap;
+
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
     Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
@@ -36,6 +38,7 @@ impl Runtime {
                 .map(|w| window_view(w, has_agent))
                 .collect(),
             trials: self.trials(),
+            signs: BTreeMap::new(),
             news: self.windows.iter().filter_map(news_of).collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
             questions: self.question_views(),

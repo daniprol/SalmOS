@@ -90,6 +90,6 @@ pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use ui::{
     AgentStatus, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction, MenuItem,
-    PictureFit, TextAlign, TextStyle, UiNode, WidgetMenu,
+    PictureFit, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

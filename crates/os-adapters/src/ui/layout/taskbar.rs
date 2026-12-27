@@ -89,6 +89,18 @@ pub fn taskbar<'a>(
         placer.add(menu, Rect::new(left, inner.y, w, inner.h), inside, Parts::Start);
         left += w + px(theme.start_gap());
     }
+    // A choice stands beside the menu, such as that of the workspaces.
+    let (choice, others) = match others.split_first() {
+        Some((choice @ UiNode::Select { .. }, rest)) => (Some(*choice), rest),
+        _ => (None, others),
+    };
+    if let Some(choice) = choice {
+        let size = natural_size(choice, inner.w / 4, theme);
+        let h = size.h.min(inner.h);
+        let rect = Rect::new(left, inner.y + centered(inner.h, h), size.w, h);
+        placer.place(choice, rect, Inside { surface: Surface::Face, ..inside });
+        left += size.w + px(theme.start_gap());
+    }
     for child in others.iter().rev() {
         let is_tool = matches!(child, UiNode::Button { label, .. } if label.is_empty());
         let side = px(theme.bar_tool(boxes.inner));

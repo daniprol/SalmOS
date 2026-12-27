@@ -131,6 +131,16 @@ fn a_file_that_the_person_changed_too_needs_their_decision() {
 }
 
 #[test]
+fn a_new_window_opens_with_the_copy() {
+    let mut desk = tidied(1);
+    desk.os.dispatch(Message::new(Actor::Human, "agents", "os.close", json!({}))).unwrap();
+    let show = json!({ "msg_type": "show", "payload": { "copy": desk.copies()[0].id } });
+    desk.os("os.open", json!({ "app": "agents", "reuse": true, "message": show }));
+    desk.wait();
+    assert!(desk.text("agents-2").contains("Keep 3 files"));
+}
+
+#[test]
 fn a_discarded_copy_comes_back() {
     let mut desk = tidied(1);
     desk.use_page("copies");

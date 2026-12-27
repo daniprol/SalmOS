@@ -191,6 +191,9 @@ pub struct BoxState {
     /// For each conversation in which the person chose it: how many copies of the files a request gets. 1 is
     /// work on a copy, more are as many attempts, and 0 is work on the person's files although a copy waits.
     pub copies: HashMap<String, usize>,
+    /// The id of the run that the person makes an app from. What they write is then what should be
+    /// different each time.
+    pub making: Option<String>,
     /// This screen can search. A guest's can't: the files are on another computer.
     pub can_search: bool,
     /// What the search found for the draft, best first, at most [`MAX_FOUND`].

@@ -5,7 +5,7 @@
 use os_core::{Build, BuildState, DiffKind, DiffLine, Message, OsError, tr, tr_with};
 use serde_json::{Value, json};
 
-use super::code::{SAMPLES, TESTS, parts};
+use super::code::{SAMPLES, TASK, TESTS, parts};
 use super::{Project, Report};
 use crate::compare::{compare, line, shorten};
 use crate::desktop::text;
@@ -108,7 +108,9 @@ impl Runtime {
     pub(crate) fn read_build(&self, id: &str) -> Result<Outcome, OsError> {
         let project = self.builds.get(id)?;
         let files = &project.files;
-        let others = files.iter().filter(|(path, _)| *path == TESTS || path.starts_with(SAMPLES));
+        let is_other =
+            |path: &str| path == TESTS || path.starts_with(SAMPLES) || path.starts_with(TASK);
+        let others = files.iter().filter(|(path, _)| is_other(path));
         // `samples/` comes before `tests.lua` in the alphabet, but the tests say more.
         let mut others: Vec<_> =
             others.map(|(path, text)| (path.as_str(), text.as_str())).collect();

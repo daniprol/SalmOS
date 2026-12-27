@@ -2,14 +2,21 @@
 
 use os_core::ui::{Stage, StepItem};
 use os_core::{
-    ButtonKind, IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used, tr, tr_with,
+    ButtonKind, IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used, to_translate,
+    tr, tr_with,
 };
 
 use super::{Agents, Page};
 use crate::apps::usage::{money, short};
-use crate::apps::widgets::{column, dim, note, page, row, section, shorten, split, text};
+use crate::apps::widgets::{
+    button, column, dim, input, note, page, row, section, shorten, split, text,
+};
+use crate::builds::build_of;
 
 const MAX_TITLE: usize = 70;
+const APP_FROM_TASK: &str = to_translate(
+    "An agent builds it from the steps and copies of the files. Private files stay out.",
+);
 
 impl Agents {
     pub(super) fn default_view(&self) -> UiNode {
@@ -166,16 +173,49 @@ impl Agents {
                 &[("sources", &sources.join(", "))],
             )));
         }
-        column(vec![
-            text(title(run), TextStyle::Heading),
-            dim(self.facts(run)),
-            UiNode::Scroll {
-                // Each run starts where it is interesting: at the end while it goes on.
-                id: format!("page:{}", run.id),
-                follow: run.outcome.is_open() && picked.is_none(),
-                children: parts,
-            },
-        ])
+        let mut page = vec![text(title(run), TextStyle::Heading), dim(self.facts(run))];
+        page.extend(self.app_from(run));
+        page.push(UiNode::Scroll {
+            // Each run starts where it is interesting: at the end while it goes on.
+            id: format!("page:{}", run.id),
+            follow: run.outcome.is_open() && picked.is_none(),
+            children: parts,
+        });
+        column(page)
+    }
+
+    /// The button that makes an app from a run, and below it the question what should be different.
+    fn app_from(&self, run: &Run) -> Vec<UiNode> {
+        if run.outcome != Outcome::Done
+            || run.parent.is_some()
+            || build_of(&run.conversation).is_some()
+        {
+            return Vec::new();
+        }
+        if run.build.is_some() {
+            return vec![row(vec![button("see_app", tr("See the app"), true)])];
+        }
+        let Some(making) = self.making(&run.id) else {
+            let mut make = button("make_app", tr("Make an app"), self.can_make(run));
+            if let UiNode::Button { tip, .. } = &mut make
+                && !run.can_be_app()
+            {
+                *tip = tr("An app couldn't do this again").into();
+            }
+            return vec![row(vec![make])];
+        };
+        vec![
+            input(
+                "wish",
+                &making.wish,
+                tr("What should be different each time? Such as the month"),
+            ),
+            dim(tr(APP_FROM_TASK)),
+            row(vec![
+                UiNode::button("make", tr("Make"), ButtonKind::Primary),
+                button("make_app", tr("Not now"), true),
+            ]),
+        ]
     }
 
     /// Such as `On a copy · Notes · 4:10 · 48 k tokens · $0.31 · 3 helpers`, with what the helpers used.

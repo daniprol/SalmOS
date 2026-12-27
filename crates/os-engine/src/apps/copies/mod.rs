@@ -100,7 +100,13 @@ impl Copies {
                 return Vec::new();
             }
             "copies" | "files_changed" => return self.look(),
-            "show" => return self.pick(msg.text("copy").map(String::from)),
+            "show" => {
+                let picked = msg.text("copy").map(String::from);
+                // A window that has just opened for it doesn't know the copies yet.
+                let ask = picked.clone().filter(|_| self.branches.is_empty());
+                let ask = ask.map(|branch| Command::ReadBranch { branch });
+                return ask.into_iter().chain(self.pick(picked)).collect();
+            }
             "copy" => {
                 let tasks = self.tasks();
                 let task = index.and_then(|index| tasks.get(index));

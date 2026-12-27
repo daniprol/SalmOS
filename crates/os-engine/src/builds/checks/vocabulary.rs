@@ -2,6 +2,7 @@
 //! in [`super::handle`].
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use mlua::{Function, MultiValue, Value as LuaValue, Variadic};
@@ -25,6 +26,8 @@ pub struct Notebook {
     /// The name of the test that runs now.
     pub test: String,
     pub printed: Vec<String>,
+    /// The files that `app:same_as_task` found to be the same.
+    pub same_as_task: BTreeSet<String>,
 }
 
 pub fn install(sandbox: &Sandbox, notebook: &Rc<RefCell<Notebook>>) -> Result<(), OsError> {

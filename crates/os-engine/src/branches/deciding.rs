@@ -133,6 +133,8 @@ impl Runtime {
     ) {
         let done = match (&request.command, result) {
             (Command::ReadBranch { branch }, Ok(outcome)) => {
+                // A window that has just opened for it doesn't know the copies yet.
+                self.observe();
                 let changed =
                     serde_json::from_value::<BranchChanges>(outcome.payload["changed"].clone());
                 let is_ready =

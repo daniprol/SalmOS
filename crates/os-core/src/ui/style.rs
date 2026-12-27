@@ -189,4 +189,10 @@ pub enum IconName {
     Users,
     Chat,
     Hash,
+    Share,
+    Laptop,
+    Person,
+    Store,
+    Link,
+    Cast,
 }

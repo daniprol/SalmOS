@@ -130,6 +130,9 @@ For something larger, such as *Build me an app for my trips*, the agent works in
 and tests. The app **Agents** shows under [Builds](../apps/builds.md) how far it is. There you try the app, and
 decide whether to install it.
 
+When the agent has done something that you will need again, press **Make an app** below its answer. The app then
+does it [without the agent](../apps/builds.md#make-an-app-from-a-task).
+
 ## Point at a widget
 
 Hold ++alt++ and click on a widget, or click on the target in the box and then on the widget. The box now

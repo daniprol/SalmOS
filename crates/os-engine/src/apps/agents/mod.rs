@@ -22,18 +22,23 @@ use super::widgets::send;
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
 use crate::lua::LuaHooks;
 
-const MESSAGES: [&str; 11] = [
+const MESSAGES: [&str; 16] = [
     builds::ALL_STEPS,
+    builds::THE_TASK,
     "builds",
     "changes",
     "copies",
+    "make",
+    "make_app",
     "pause",
     "run",
     "runs",
+    "see_app",
     "show",
     "step",
     "stop",
     "undo",
+    "wish",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
@@ -51,6 +56,8 @@ pub struct Agents {
     picked: Option<String>,
     /// The step whose details show.
     step: Option<usize>,
+    /// The person makes an app from this run, and writes what should be different each time.
+    making: Option<Making>,
     runs: Vec<Run>,
     work: Work,
     has_agent: bool,
@@ -58,6 +65,11 @@ pub struct Agents {
     copies: Copies,
     page: Page,
     hooks: LuaHooks,
+}
+
+struct Making {
+    run: String,
+    wish: String,
 }
 
 impl App for Agents {
@@ -96,12 +108,13 @@ impl App for Agents {
         if let Some(page) = opened_page(&msg) {
             // Only the person turns the page, because a click of theirs may already be on its way.
             if msg.actor == Actor::Human {
-                if msg.msg_type == builds::ALL_STEPS {
-                    let run = match self.page {
-                        Page::Copies => self.copies.run(),
-                        _ => self.builds.run(),
-                    };
-                    (self.picked, self.step) = (run, None);
+                match (msg.msg_type.as_str(), self.page) {
+                    (builds::ALL_STEPS, Page::Copies) => {
+                        (self.picked, self.step) = (self.copies.run(), None);
+                    }
+                    (builds::ALL_STEPS, _) => (self.picked, self.step) = (self.builds.run(), None),
+                    (builds::THE_TASK, _) => (self.picked, self.step) = (self.builds.task(), None),
+                    _ => {}
                 }
                 self.builds.leave();
                 self.page = page;
@@ -166,6 +179,9 @@ impl Agents {
                 self.step = step.filter(|_| step != self.step);
                 None
             }
+            "make" | "make_app" | "see_app" | "wish" if msg.actor == Actor::Human => {
+                self.make_app(msg)
+            }
             "stop" => to_run("os.cancel"),
             "undo" => to_run("os.undo_run"),
             "pause" if self.is_paused() => to_run("os.resume_agent"),
@@ -177,6 +193,49 @@ impl Agents {
             }),
             _ => None,
         }
+    }
+
+    /// The person wants an app that does the same as the chosen run. Below the button they can say what
+    /// should be different each time.
+    fn make_app(&mut self, msg: &Message) -> Option<Command> {
+        let run = self.shown()?;
+        let (id, can_make) = (run.id.clone(), self.can_make(run));
+        match msg.msg_type.as_str() {
+            "see_app" => {
+                let show = json!({ "build": run.build.as_ref()? });
+                self.page = Page::Builds;
+                return self.builds.change(&Message::new(Actor::Human, AGENTS_ID, "show", show));
+            }
+            "make_app" if self.making(&id).is_some() => self.making = None,
+            "make_app" if can_make => {
+                self.making = Some(Making { run: id, wish: String::new() });
+            }
+            "wish" => {
+                let making = self.making.as_mut().filter(|making| making.run == id)?;
+                making.wish = msg.text("value")?.into();
+                if msg.payload.get("submit").is_some() {
+                    return self.order_app();
+                }
+            }
+            "make" => return self.order_app(),
+            _ => {}
+        }
+        None
+    }
+
+    fn order_app(&mut self) -> Option<Command> {
+        let id = self.shown().filter(|run| self.can_make(run))?.id.clone();
+        let Making { run, wish } = self.making.take().filter(|making| making.run == id)?;
+        Some(send("os.build", json!({ "run": run, "goal": wish.trim() })))
+    }
+
+    fn can_make(&self, run: &Run) -> bool {
+        self.has_agent && run.build.is_none() && run.can_be_app()
+    }
+
+    /// What the person has written so far, if they make an app from this run.
+    fn making(&self, run: &str) -> Option<&Making> {
+        self.making.as_ref().filter(|making| making.run == run)
     }
 
     /// The run at the right side of the window.
@@ -211,7 +270,7 @@ fn opened_page(msg: &Message) -> Option<Page> {
     match msg.msg_type.as_str() {
         "builds" => Some(Page::Builds),
         "copies" => Some(Page::Copies),
-        "runs" | builds::ALL_STEPS => Some(Page::Runs),
+        "runs" | builds::ALL_STEPS | builds::THE_TASK => Some(Page::Runs),
         "show" if msg.text("build").is_some() => Some(Page::Builds),
         "show" if msg.text("copy").is_some() => Some(Page::Copies),
         "show" => Some(Page::Runs),

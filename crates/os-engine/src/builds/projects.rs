@@ -9,7 +9,7 @@ use os_core::{Build, BuildPart, BuildState, Checks, OsError, UiNode};
 use super::Report;
 use super::code::{Files, one_file, parts};
 use super::on_disk::{CHECKS, CODE, RECORD, TRASH, TRIAL, load};
-use super::paths::{check_limits, check_path, replace_once};
+use super::paths::{check_any_path, check_limits, check_path, replace_once};
 use crate::drawer::{MAX_ID, read, slug};
 use crate::effects::{Workspace, are_ordinary};
 
@@ -93,6 +93,21 @@ impl Projects {
         Ok(id)
     }
 
+    /// Puts files into a build before anybody works on it. They can also be those of a task.
+    pub fn give(&mut self, id: &str, given: &Files, now_ms: u64) -> Result<(), OsError> {
+        let mut files = self.get(id)?.files.clone();
+        let given = given.iter().map(|(path, text)| (path.clone(), text.replace("\r\n", "\n")));
+        let given: Files = given.collect();
+        for (path, text) in &given {
+            check_any_path(path)?;
+            files.insert(path.clone(), text.clone());
+            check_limits(&files, path)?;
+        }
+        self.change_code(id, files, now_ms, |folder| {
+            given.iter().try_for_each(|(path, text)| folder.write(path, text).map(drop))
+        })
+    }
+
     /// Writes a file, a new one or all of an old one.
     pub fn write(&mut self, id: &str, path: &str, text: &str, now_ms: u64) -> Result<(), OsError> {
         check_path(path)?;
@@ -117,6 +132,7 @@ impl Projects {
     pub fn delete(&mut self, id: &str, path: &str, now_ms: u64) -> Result<(), OsError> {
         let project = self.get(id)?;
         project.file(path)?;
+        check_path(path)?;
         let mut files = project.files.clone();
         files.remove(path);
         self.change_code(id, files, now_ms, |folder| match folder.existing(path) {
@@ -234,7 +250,8 @@ impl Projects {
             if !problems.is_empty() && build.state == BuildState::Ready {
                 build.state = BuildState::Stopped { why: "another check found problems".into() };
             }
-            build.checks = Some(Checks { passed: report.passed, problems });
+            let same_as_task = report.same_as_task.clone();
+            build.checks = Some(Checks { passed: report.passed, problems, same_as_task });
             if let Some(about) = &report.about {
                 build.title = about.title.clone();
                 build.icon = about.icon;

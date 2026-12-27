@@ -26,18 +26,27 @@ const MAX_STATE: usize = 400;
 const EXAMPLE: &str = "test(\"adds a trip\", function(app) app:send(\"add\") \
                        assert(#app.model.trips == 1) end)";
 
-/// Returns how many tests passed, and what they printed.
+/// What came out of the tests.
+#[derive(Default)]
+pub struct Said {
+    /// How many passed.
+    pub passed: usize,
+    pub printed: Vec<String>,
+    /// The files that were the same as those of the task.
+    pub same_as_task: Vec<String>,
+}
+
 pub fn run_tests(
     stage: &Stage,
     app: Running,
     ends: Instant,
     problems: &mut Problems,
     fits: &mut Fits,
-) -> (usize, Vec<String>) {
+) -> Said {
     let Some(source) = stage.files.get(TESTS) else {
         problems
             .add("", &format!("there are no tests. Write some in `{TESTS}`, such as {EXAMPLE}"));
-        return (0, Vec::new());
+        return Said::default();
     };
     let notebook = Rc::new(RefCell::new(Notebook::default()));
     let passed = run_all(stage, app, source, ends, &notebook, problems, fits);
@@ -45,7 +54,8 @@ pub fn run_tests(
         problems.add("", &without_kind(&error));
         0
     });
-    (passed, notebook.take().printed)
+    let Notebook { printed, same_as_task, .. } = notebook.take();
+    Said { passed, printed, same_as_task: same_as_task.into_iter().collect() }
 }
 
 fn run_all(
@@ -69,7 +79,7 @@ fn run_all(
         problems.add("", &text);
     }
     set_clock(&sandbox, &app.clock)?;
-    let handle = Handle::new(app, sandbox.meter());
+    let handle = Handle::new(app, sandbox.meter(), notebook.clone());
     let mut passed = 0;
     for (index, (name, test)) in tests.iter().take(MAX_TESTS).enumerate() {
         if Instant::now() > ends {

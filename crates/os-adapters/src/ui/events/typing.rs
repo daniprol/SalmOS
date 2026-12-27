@@ -129,6 +129,9 @@ impl Controller {
             Key::Enter if field.kind == FieldKind::Editor && !mods.ctrl => edit.insert("\n"),
             Key::Enter if field.kind == FieldKind::AgentBox && mods.shift => edit.insert("\n"),
             Key::Enter if field.kind == FieldKind::AgentBox => {
+                if let Some(order) = self.order_app(scene.desktop) {
+                    return Some(vec![order]);
+                }
                 let picked = self.view.agent_box.picked.filter(|_| !mods.ctrl);
                 if let Some(index) = picked {
                     return Some(self.open_found(index).into_iter().collect());

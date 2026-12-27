@@ -7,9 +7,9 @@ use serde_json::json;
 use super::news::is_worth_reading;
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN, POINT,
-    RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES, STEPS, STOP, SUGGESTION, UNDO, WIDGET,
-    WINDOW, WORK_STEPS, asked_about, build_of, conversation_id, shown,
+    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN,
+    MAKE_APP, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES, STEPS, STOP,
+    SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of, conversation_id, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -55,7 +55,7 @@ impl Controller {
         let had_keyboard = self.is_in_box();
         let it = &mut self.view.agent_box;
         (it.open, it.about_desktop, it.is_pointing, it.answer) = (false, false, false, None);
-        (it.is_grown, it.choosing) = (false, None);
+        (it.is_grown, it.choosing, it.making) = (false, None, None);
         self.view.pointed = None;
         self.talk.until_ms = None;
         self.forget_found();
@@ -85,6 +85,9 @@ impl Controller {
             self.view.pointed = None;
             return None;
         }
+        if self.view.agent_box.making.take().is_some() {
+            return None;
+        }
         if self.view.agent_box.choosing.take().is_some() {
             self.focus_on(WidgetKey::box_input());
             return None;
@@ -102,6 +105,9 @@ impl Controller {
 
     /// Backspace at the start of an empty box drops what the request is about.
     pub(super) fn drop_reference(&mut self) {
+        if self.view.agent_box.making.take().is_some() {
+            return;
+        }
         if self.view.pointed.take().is_none() {
             self.view.agent_box.about_desktop = true;
         }
@@ -202,12 +208,18 @@ impl Controller {
                 self.close_box();
                 return Some(show);
             }
-            WORK_STEPS => return Some(show_steps(working(desktop, about)?)),
-            SEE_BUILD => {
-                let build = json!({ "build": build_of(answer?)? });
-                self.close_box();
-                return Some(open_app("agents", "show", build));
+            WORK_STEPS => {
+                let run = working(desktop, about)?;
+                return Some(build_of(run).map_or_else(|| show_steps(run), show_build));
             }
+            SEE_BUILD => {
+                let run = answer?;
+                let show = show_build(build_of(run).or(run.build.as_deref())?);
+                self.close_box();
+                return Some(show);
+            }
+            MAKE_APP => self.start_making(answer?),
+            MAKING => self.view.agent_box.making = None,
             BOX_STOP => {
                 let run = &asking_run(desktop, about)?.id;
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
@@ -294,6 +306,10 @@ fn accept_suggestion(desktop: &Desktop) -> Option<Message> {
 
 fn show_steps(run: &Run) -> Message {
     open_app("agents", "show", json!({ "run": run.id }))
+}
+
+fn show_build(build: &str) -> Message {
+    open_app("agents", "show", json!({ "build": build }))
 }
 
 pub(super) fn open_app(app: &str, msg_type: &str, payload: serde_json::Value) -> Message {

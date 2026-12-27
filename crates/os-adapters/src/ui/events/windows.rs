@@ -54,11 +54,11 @@ impl Controller {
         };
         self.dropped = Some(Dropped { at_ms: scene.now_ms, from: place(window) });
         Some(if resize {
-            // The sign on a trial is not a part of the app's own height.
+            // The sign below the title is not a part of the app's own height.
             let frame = scene.layout.windows.iter().filter_map(|boxes| boxes.first());
             let sign_h =
                 frame.filter(|frame| frame.window == id).find_map(|frame| match &frame.parts {
-                    Parts::Window(part) => part.trial.map(|sign| sign.h),
+                    Parts::Window(part) => part.sign.as_ref().map(|sign| sign.place.h),
                     _ => None,
                 });
             let sign_h = sign_h.unwrap_or(0);

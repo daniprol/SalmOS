@@ -39,7 +39,7 @@ const MAX_MISFITS: usize = 5;
 const MAX_FAILED: usize = 8;
 
 /// What came out.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Report {
     /// How many tests passed.
     pub passed: usize,
@@ -47,6 +47,8 @@ pub struct Report {
     pub problems: Vec<String>,
     /// What the tests wrote with `print`, for the agent that looks for a mistake.
     pub printed: Vec<String>,
+    /// The files that a test compared with what the task wrote, and that were the same.
+    pub same_as_task: Vec<String>,
     /// What the app says about itself. `None` when it doesn't start.
     pub about: Option<About>,
 }
@@ -54,7 +56,7 @@ pub struct Report {
 impl Report {
     /// The app could not even be started.
     pub fn crashed(problem: String) -> Self {
-        Report { passed: 0, problems: vec![problem], printed: Vec::new(), about: None }
+        Report { problems: vec![problem], ..Report::default() }
     }
 }
 
@@ -73,7 +75,7 @@ pub struct About {
 pub fn check_app(id: &str, files: &Files, folder: &Path, fits: Option<&FitCheck>) -> Report {
     let problems = mistakes(files);
     if !problems.is_empty() {
-        return Report { passed: 0, problems, printed: Vec::new(), about: None };
+        return Report { problems, ..Report::default() };
     }
     let stage = Stage { id, files: Rc::new(files.clone()), code: one_file(files), folder };
     let report = run(&stage, fits);
@@ -91,7 +93,7 @@ fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
         Err(error) => {
             crashes.add(walk::OPENS, &error);
             let problems = crashes.finish("");
-            return Report { passed: 0, problems, printed: Vec::new(), about: None };
+            return Report { problems, ..Report::default() };
         }
     };
     let forbidden: Vec<_> = app.capabilities.iter().filter_map(forbidden_capability).collect();
@@ -103,7 +105,7 @@ fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
         services: app.app.services(),
         view: app.view.clone(),
     });
-    let mut report = Report { passed: 0, problems: Vec::new(), printed: Vec::new(), about };
+    let mut report = Report { about, ..Report::default() };
     if !opens || !forbidden.is_empty() {
         // Everything else would only fail because of this.
         report.problems = [forbidden, crashes.finish("errors")].concat();
@@ -118,8 +120,9 @@ fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
         walk::first_view(stage, &mut app, false, walk_ends, &mut crashes, &mut fits);
     }
     let mut failed = Problems::new(MAX_FAILED);
-    (report.passed, report.printed) =
-        lua_tests::run_tests(stage, app, started + MAX_TIME, &mut failed, &mut fits);
+    let said = lua_tests::run_tests(stage, app, started + MAX_TIME, &mut failed, &mut fits);
+    (report.passed, report.printed, report.same_as_task) =
+        (said.passed, said.printed, said.same_as_task);
     let crashes = crashes.finish("errors when every widget was used once");
     let misfits = fits.problems.finish("places where something is cut off");
     report.problems = [crashes, failed.finish("failing tests"), misfits].concat();

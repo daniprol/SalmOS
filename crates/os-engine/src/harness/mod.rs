@@ -57,7 +57,7 @@ use os_core::{
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
-pub(crate) use inspect::{brief, brief_widgets};
+pub(crate) use inspect::{brief, brief_widgets, is_cut, shorten_texts};
 pub(crate) use pause::BY_PERSON;
 pub use think::News;
 

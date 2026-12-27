@@ -16,9 +16,19 @@ const AROUND_BUTTON: i32 = 3;
 pub const BELOW_ERROR: i32 = 10;
 const DISMISS_ERROR: &str = "os.dismiss_error";
 
-/// The height of the sign on a trial.
-pub fn trial_height(theme: &Theme) -> i32 {
+/// The height of the sign below a title.
+pub fn sign_height(theme: &Theme) -> i32 {
     px(theme.tall(28.0))
+}
+
+/// The strip below the title, see [`os_core::WindowSign`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct SignPart {
+    pub place: Rect,
+    pub picture: &'static str,
+    pub text: String,
+    /// The width that its buttons leave.
+    pub text_w: i32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,9 +39,9 @@ pub struct WindowPart {
     /// What a button does, and where it can be clicked.
     pub buttons: Vec<(Act, Rect)>,
     pub content: Rect,
-    /// For an app that the person only tries. It is not a widget, so that no app can leave it out
-    /// or cover it.
-    pub trial: Option<Rect>,
+    /// Such as for an app that the person only tries. It is not a widget, so that no app can leave
+    /// it out or cover it.
+    pub sign: Option<SignPart>,
     /// Drag here to change the size.
     pub grip: Rect,
     /// Set when the content is too tall for the window.
@@ -65,19 +75,26 @@ impl WindowPart {
             title_bar,
             buttons: boxes.buttons.iter().map(|(act, button)| (*act, target(*button))).collect(),
             content: boxes.content.into(),
-            trial: None,
+            sign: None,
             grip: Rect::new(frame.right() - GRIP + 2, frame.bottom() - GRIP + 2, GRIP, GRIP),
             scroll: None,
             boxes,
         }
     }
 
-    /// Makes room for the sign on a trial above the content.
-    pub fn with_trial_sign(mut self, theme: &Theme) -> Self {
-        let h = trial_height(theme).min(self.content.h);
-        self.trial = Some(Rect { h, ..self.content });
+    /// Makes room for the sign above the content.
+    pub fn with_sign(mut self, picture: &'static str, text: &str, theme: &Theme) -> Self {
+        let h = sign_height(theme).min(self.content.h);
+        let place = Rect { h, ..self.content };
+        self.sign = Some(SignPart { place, picture, text: text.into(), text_w: place.w });
         self.content = Rect { y: self.content.y + h, h: self.content.h - h, ..self.content };
         self
+    }
+
+    /// The sign and the content.
+    pub fn below_title(&self) -> Rect {
+        let sign_h = self.sign.as_ref().map_or(0, |sign| sign.place.h);
+        Rect { y: self.content.y - sign_h, h: self.content.h + sign_h, ..self.content }
     }
 
     pub fn contains(&self, x: i32, y: i32) -> bool {

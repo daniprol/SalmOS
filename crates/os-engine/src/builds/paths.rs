@@ -3,7 +3,7 @@
 
 use os_core::OsError;
 
-use super::code::{Files, SAMPLES};
+use super::code::{Files, SAMPLES, STEPS, WROTE};
 use crate::effects::are_ordinary;
 
 const MAX_FILES: usize = 60;
@@ -30,6 +30,15 @@ pub fn check_path(path: &str) -> Result<(), OsError> {
         "`{path}` can't be a file of a build. Code is in files such as `views.lua`, without a \
          folder, and practice files are in `{SAMPLES}`, such as `{SAMPLES}notes.txt`"
     )))
+}
+
+/// The same for a file that SalmOS puts there itself, which can also be one of the task.
+pub fn check_any_path(path: &str) -> Result<(), OsError> {
+    match path.strip_prefix(WROTE) {
+        Some(written) => check_path(&format!("{SAMPLES}{written}")),
+        None if path == STEPS => Ok(()),
+        None => check_path(path),
+    }
 }
 
 /// Fails when a build would become too large with the new text of `path`.
@@ -100,6 +109,10 @@ mod tests {
             let error = check_path(path).unwrap_err().to_string();
             assert!(error.contains("such as `views.lua`"), "{path}: {error}");
         }
+        for path in ["task/steps.json", "task/wrote/a/b.csv"] {
+            assert!(check_path(path).is_err() && check_any_path(path).is_ok(), "{path}");
+        }
+        assert!(check_any_path("task/wrote/../../main.lua").is_err());
     }
 
     #[test]

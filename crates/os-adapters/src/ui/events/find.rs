@@ -23,6 +23,10 @@ pub fn node<'d>(desktop: &'d Desktop, key: &WidgetKey) -> Option<&'d UiNode> {
         let mut roots = desktop.bar.iter().chain(&desktop.icons);
         return roots.find_map(|root| root.find(&key.widget));
     }
+    let mut links = desktop.signs.get(&key.window).into_iter().flat_map(|sign| &sign.links);
+    if let Some(link) = links.find(|link| link.id() == Some(&key.widget)) {
+        return Some(link);
+    }
     let window = window(desktop, &key.window)?;
     let found = window.children().into_iter().find_map(|child| child.find(&key.widget));
     found.or_else(|| fixable(window).filter(|_| key.widget == FIX))

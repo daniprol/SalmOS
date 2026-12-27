@@ -7,7 +7,7 @@ use os_core::ui::Stage;
 use os_core::{ButtonKind, Desktop, IconName, UiNode, fill, tr, tr_with};
 use os_core::{Outcome, Run};
 
-use super::at_work::{place_of, work_line};
+use super::at_work::{place_of, work_line, working};
 use super::card::{Card, covering, question, short};
 use super::mode::{mode, mode_button, mode_rows, warning};
 use super::on_copy::{self, DROP_COPY};
@@ -29,6 +29,10 @@ pub const STEPS: &str = "box.steps";
 pub const WORK_STEPS: &str = "box.work_steps";
 /// Shows an app that the agent made in the background. The person decides there what happens with it.
 pub const SEE_BUILD: &str = "box.build";
+/// Asks what should be different each time, and then an app does the same as the request.
+pub const MAKE_APP: &str = "box.make_app";
+/// The chip with that request. A click goes back to the answer.
+pub const MAKING: &str = "box.making";
 pub const RESUME: &str = "box.resume";
 pub const SETUP: &str = "box.setup";
 /// What the next request is about. A click drops it, or takes the window back.
@@ -67,10 +71,14 @@ pub struct BoxContent {
     pub enter: &'static str,
     /// Such as `Working on Notes, 1 waiting`, and how it goes.
     pub work: Option<(Stage, String)>,
+    /// What the button beside it says that shows more of the work.
+    pub see_work: &'static str,
     /// A question of the agent, or the warning before YOLO.
     pub card: Option<Card>,
     /// Instead of everything below: why nothing can be asked now.
     pub notice: Option<(String, Option<UiNode>)>,
+    /// What comes of the request, above its chips. There is nothing to point at then.
+    pub note: Option<String>,
     pub chips: Vec<UiNode>,
     /// The mode of the conversation, at the end of the chips.
     pub mode: Option<UiNode>,
@@ -150,10 +158,14 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     let is_grown = view.agent_box.is_grown;
     let about = conversation_id(desktop, view);
     let mut content = BoxContent {
-        answer: shown(desktop, view).and_then(|run| answer(run, desktop, view)),
+        answer: shown(desktop, view).and_then(|run| answer(run, desktop, view, about)),
         talk: if is_grown { talk(conversation(desktop, view)) } else { Vec::new() },
         can_grow: conversation(desktop, view).next().is_some(),
         work: work_line(desktop, about),
+        see_work: match working(desktop, about) {
+            Some(run) if build_of(run).is_some() => tr("Watch it grow"),
+            _ => tr("Steps"),
+        },
         ..BoxContent::default()
     };
     if is_grown && let Some(run) = conversation(desktop, view).next_back() {
@@ -187,6 +199,10 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         return content;
     }
 
+    if let Some(run) = making(desktop, view) {
+        let BoxContent { work, see_work, card, .. } = content;
+        return BoxContent { work, see_work, card, ..ask_for_app(run) };
+    }
     if !view.agent_box.found.is_empty() {
         content.answer = None;
         content.rows = found_rows(
@@ -239,6 +255,30 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     content
 }
 
+/// The request that the person makes an app from.
+pub fn making<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d Run> {
+    desktop.agent.run(view.agent_box.making.as_ref()?)
+}
+
+/// The one question before an agent makes an app from a finished request.
+fn ask_for_app(run: &Run) -> BoxContent {
+    let label = tr_with("App from “{request}”", &[("request", &short(&run.request))]);
+    let mut chip = chip(MAKING, &label, Some(IconName::Apps));
+    if let UiNode::Button { tip, .. } = &mut chip {
+        *tip = tr("Back to the answer").into();
+    }
+    let note =
+        tr("An agent builds it from the steps and copies of the files. Private files stay out.");
+    BoxContent {
+        chips: vec![chip],
+        note: Some(note.into()),
+        hint: tr("What should be different each time? Such as the month").into(),
+        // It can stay empty, and then the agent decides.
+        enter: tr("Make"),
+        ..BoxContent::default()
+    }
+}
+
 /// The results, and last the row that asks the agent. Without one it leads to the explanation of how
 /// to connect one, and is a plain button.
 fn found_rows(view: &ViewState, ask: Option<String>) -> Vec<UiNode> {
@@ -286,7 +326,7 @@ fn growing_answer(run: &Run) -> Option<Answer> {
 }
 
 /// `None` while the agent still works on it.
-fn answer(run: &Run, desktop: &Desktop, view: &ViewState) -> Option<Answer> {
+fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Option<Answer> {
     let (text, failed) = match &run.outcome {
         Outcome::Waiting | Outcome::Working => return None,
         Outcome::Failed(problem) => (problem.clone(), true),
@@ -315,8 +355,14 @@ fn answer(run: &Run, desktop: &Desktop, view: &ViewState) -> Option<Answer> {
     if on_copy.is_none() && (has_helpers || run.steps.len() > MANY_STEPS) {
         buttons.push(UiNode::button(STEPS, tr("Steps"), ButtonKind::Normal));
     }
+    if run.build.is_some() {
+        buttons.push(UiNode::button(SEE_BUILD, tr("See the app"), ButtonKind::Normal));
+    } else if run.can_be_app() && view.agent_box.can_search && on_copy.is_none() {
+        // Not on a guest's screen: the app gets copies of the person's files.
+        buttons.push(UiNode::button(MAKE_APP, tr("Make an app"), ButtonKind::Normal));
+    }
     let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
-    let about = (run.conversation != conversation_id(desktop, view))
+    let about = (run.conversation != about)
         .then(|| format!("{}: “{}”", place_of(run, desktop), short(&run.request)));
     let text = [Some(text.trim_end().to_string()), on_copy];
     let text = text.into_iter().flatten().collect::<Vec<_>>().join("\n\n");
