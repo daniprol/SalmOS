@@ -16,7 +16,7 @@ use os_look::Theme;
 use self::caret::row_of;
 pub use self::letters::Letters;
 use self::look::{LineLook, page_width};
-use self::paper::Paper;
+pub(in crate::ui) use self::paper::Paper;
 pub use self::sheet::{CELL_MARGIN, CellText, HANDLE, LEAST_W, Sheet, column_count, line_count};
 use super::flush::{page_top, text_margin};
 use super::rows::list_edge;

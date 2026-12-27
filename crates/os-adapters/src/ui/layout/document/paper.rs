@@ -8,7 +8,7 @@ use super::{DocumentPlace, DocumentRow, Letters, row_of};
 use crate::ui::rect::{Rect, px};
 
 /// What the rows are made of.
-pub(super) struct Paper<'a> {
+pub(in crate::ui) struct Paper<'a> {
     pub seen: &'a Seen,
     /// How many lines somebody can go to.
     pub total: usize,

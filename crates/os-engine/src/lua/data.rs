@@ -83,7 +83,7 @@ pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
         }
         if let Some(fields) = command.as_object_mut() {
             shift_spots(fields, "from", -1);
-            for name in ["replace", "take_back"] {
+            for name in ["replace", "take_back", "style"] {
                 let inside = fields.get_mut(name).and_then(Value::as_object_mut);
                 inside.into_iter().for_each(|inside| shift_spots(inside, "at", -1));
             }
@@ -121,6 +121,9 @@ pub fn shift_positions(payload: &mut Map<String, Value>, by: i64) {
     shift(payload, "index", by);
     shift_all(payload, "selected", by);
     shift_spots(payload, "selection", by);
+    for title in payload.get_mut("titles").and_then(Value::as_array_mut).into_iter().flatten() {
+        title.as_object_mut().into_iter().for_each(|title| shift(title, "line", by));
+    }
     if payload.contains_key("count") {
         shift(payload, "first", by);
     }

@@ -28,6 +28,8 @@ mod terminal;
 mod window;
 mod words;
 
+pub use self::document::ink_of;
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 

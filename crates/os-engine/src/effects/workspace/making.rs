@@ -52,6 +52,17 @@ impl Workspace {
         Ok((copy.clone(), ChangeKind::PathMade { path: copy, kept: None }))
     }
 
+    /// Writes a new file. Returns where it is, because its name may have been taken.
+    pub fn make_file(&self, path: &str, bytes: &[u8]) -> Result<(String, ChangeKind), OsError> {
+        let path = self.take_free_name(path, false)?;
+        let full = self.resolve(&path)?;
+        if let Err(error) = fs::write(&full, bytes) {
+            let _ = remove(&full);
+            return Err(cant_make(&path, error));
+        }
+        Ok((path.clone(), ChangeKind::PathMade { path, kept: None }))
+    }
+
     /// Makes an empty file or folder with this name or, when it is taken, with a similar one. So nobody
     /// else can take it before it gets its content.
     fn take_free_name(&self, path: &str, is_dir: bool) -> Result<String, OsError> {

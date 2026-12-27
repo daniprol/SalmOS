@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use os_core::{LineKind, Mark, MarkLook};
+use super::{LineKind, Mark, MarkLook};
 
 type Found = Vec<(Range<usize>, MarkLook)>;
 
@@ -21,7 +21,7 @@ pub fn read_line(text: &str) -> (LineKind, Vec<Mark>) {
 }
 
 /// What kind of line it is, where its words begin, and whether a page hides what is before them.
-fn start_of(text: &str) -> (LineKind, usize, bool) {
+pub(super) fn start_of(text: &str) -> (LineKind, usize, bool) {
     let line = text.trim_start();
     let inset = text.len() - line.len();
     let titles = line.len() - line.trim_start_matches('#').len();
@@ -85,7 +85,6 @@ fn words(text: &str, range: Range<usize>, found: &mut Found) {
 
 /// The same signs around some words: how long the sign is, what it means, and how long the words are.
 fn pair(text: &str, at: usize, rest: &str) -> Option<(usize, MarkLook, usize)> {
-    let is_word = |it: Option<char>| it.is_some_and(char::is_alphanumeric);
     let signs = [
         ("***", MarkLook::Bold),
         ("`", MarkLook::Code),
@@ -95,7 +94,27 @@ fn pair(text: &str, at: usize, rest: &str) -> Option<(usize, MarkLook, usize)> {
         ("*", MarkLook::Italic),
         ("_", MarkLook::Italic),
     ];
-    let (sign, look) = *signs.iter().find(|(sign, _)| rest.starts_with(sign))?;
+    let first = signs.iter().position(|(sign, _)| rest.starts_with(sign))?;
+    let found = closed(text, at, rest, signs[first]);
+    if found.is_some() || first > 0 {
+        return found;
+    }
+    // Three stars can also be the start of two styles that end in different places, as in `***a** b*`.
+    let italic = closed(text, at, rest, ("*", MarkLook::Italic));
+    let is_whole = |(sign, _, inside): &(usize, MarkLook, usize)| {
+        rest[*sign..sign + inside].matches("**").count().is_multiple_of(2)
+    };
+    italic.filter(is_whole).or_else(|| closed(text, at, rest, ("**", MarkLook::Bold)))
+}
+
+/// The same for one sign that is there: where it ends.
+fn closed(
+    text: &str,
+    at: usize,
+    rest: &str,
+    (sign, look): (&str, MarkLook),
+) -> Option<(usize, MarkLook, usize)> {
+    let is_word = |it: Option<char>| it.is_some_and(char::is_alphanumeric);
     let inner = &rest[sign.len()..];
     // `2 * 3` and `some_long_name` have no signs.
     let is_low = sign.starts_with('_');
@@ -112,7 +131,9 @@ fn pair(text: &str, at: usize, rest: &str) -> Option<(usize, MarkLook, usize)> {
             && !is_other
             && !(is_low && is_word(after.chars().next()))
     };
-    let end = inner.match_indices(sign).map(|(end, _)| end).find(ends);
+    // Also those that share a letter: `**a *b***` ends with the last two stars of three.
+    let places = inner.char_indices().map(|(at, _)| at).filter(|at| inner[*at..].starts_with(sign));
+    let end = places.into_iter().find(ends);
     let end = end.or_else(|| {
         // The last one of `*a **b***` belongs to the first.
         let end = (sign == "*").then(|| inner.rfind("***"))?? + 2;
@@ -183,6 +204,9 @@ mod tests {
         );
         assert_eq!(parts("*a **b***").len(), 6);
         assert_eq!(parts("***a***"), ["***|Sign", "a|Bold", "a|Italic", "***|Sign"]);
+        assert_eq!(parts("**a *b***").len(), 6);
+        assert_eq!(parts("***a** b*")[2], "**a** b|Italic");
+        assert_eq!(parts("***a* b**")[2], "*a* b|Bold");
         assert_eq!(parts(r"\*a*"), ["\\|Sign"]);
         for plain in ["2 * 3 * 4", "some_long_name", "**", "****", "* a*", "[a] (b)", "a*"] {
             assert_eq!(

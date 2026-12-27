@@ -21,7 +21,7 @@ mod sheet;
 mod telling;
 mod writing;
 
-use os_core::{DocumentLook, Message, Seen, Selection, Spot, Step, UiNode};
+use os_core::{DocumentLook, MarkLook, Message, Seen, Selection, Spot, Step, UiNode};
 use serde_json::json;
 
 use self::editing::{Done, Editing};
@@ -60,8 +60,8 @@ impl Controller {
             Key::Tab if !by_word => {
                 it.tab_in_list(mods.shift).unwrap_or_else(|| it.tab(mods.shift))
             }
-            Key::Char('b') if mods.ctrl && it.has_signs() => it.style("**"),
-            Key::Char('i') if mods.ctrl && it.has_signs() => it.style("*"),
+            Key::Char('b') if mods.ctrl && it.has_signs() => it.style(MarkLook::Bold),
+            Key::Char('i') if mods.ctrl && it.has_signs() => it.style(MarkLook::Italic),
             Key::Backspace => it.delete_left(by_word),
             Key::Delete => it.delete_to(it.right(by_word)),
             Key::Left | Key::Right if !selection.is_empty() && !extends && !by_word => {

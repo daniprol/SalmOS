@@ -81,6 +81,14 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Link => "link",
         IconName::Cast => "cast",
         IconName::Table => "table",
+        IconName::Feather => "feather",
+        IconName::Bold => "bold",
+        IconName::Italic => "italic",
+        IconName::Struck => "struck",
+        IconName::Bullets => "bullets",
+        IconName::Numbers => "numbers",
+        IconName::Quote => "quote",
+        IconName::Contents => "contents",
         IconName::Salmos => "salmos",
     }
 }
@@ -164,6 +172,14 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Link => "link",
         IconName::Cast => "cast",
         IconName::Table => "table",
+        IconName::Feather => "feather",
+        IconName::Bold => "bold",
+        IconName::Italic => "italic",
+        IconName::Struck => "strikethrough",
+        IconName::Bullets => "list",
+        IconName::Numbers => "list-ordered",
+        IconName::Quote => "text-quote",
+        IconName::Contents => "table-of-contents",
         IconName::Salmos => "fish",
     }
 }

@@ -19,6 +19,8 @@ pub mod headless;
 pub mod hit;
 pub mod icons;
 pub mod layout;
+#[cfg(not(target_family = "wasm"))]
+pub mod print;
 pub mod rect;
 pub mod shared_themes;
 mod themes;

@@ -166,6 +166,8 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
 | `cmd.read_cells(path, at)` | `fs_read` | `cells_read` | `path`, `at`, `rows`: a list for each row, with the numbers and texts in it |
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
+| `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, and `titles`, each with `line`, `level` and `text` |
+| `cmd.export_document(path, new_path)` | `fs_write` | `document_exported` | Makes a PDF. `path`, `new_path`: another one when the name was taken |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
   `problem` is only there when the file can't be shown, or not yet. `read_only` says why nobody can change it, and `refused`
@@ -174,6 +176,10 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
 - `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With
   `at = msg.selection` it does so only in this place.
+- `cmd.edit_document { path = "a.md", style = { look = "bold" } }` changes how the selected words look: `bold`, `italic`, `struck` or `code`.
+  With `kind` it changes the lines: `"plain"`, `"bullet"`, `"numbered"`, `"quote"` or `{ heading = 1 }`. What is there already goes away. Afterwards
+  `document_styled` has the `selection` for the field `show`. In the message `document`, `style` says what the selected words and lines are. It is
+  missing for a file that can't have styles.
 - `cmd.edit_document { path = "a.csv", table = { ... } }` changes a table, and the formulas follow. It takes a list of these, with
   cells named as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`.
 

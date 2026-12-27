@@ -203,6 +203,10 @@ impl Question {
                 tr_with("copy {path} to {new_path}", &[("path", path), ("new_path", new_path)]),
                 tr("Undo takes it away again.").into(),
             ),
+            Command::ExportDocument { path, new_path } => (
+                tr_with("save {path} as {new_path}", &[("path", path), ("new_path", new_path)]),
+                tr("Undo takes it away again.").into(),
+            ),
             Command::RestorePath { item } => {
                 let what = names_of(std::slice::from_ref(item)).concat();
                 (tr_with("put {path} back from the bin", &[("path", &what)]), String::new())
@@ -250,6 +254,7 @@ impl Question {
             | Command::OpenPath { path, .. }
             | Command::FindInDocument { path, .. }
             | Command::ReadCells { path, .. }
+            | Command::OutlineDocument { path }
             | Command::OpenPicture { path, .. } => {
                 (tr_with("read {path}", &[("path", path)]), tr(PRIVATE).into())
             }

@@ -122,11 +122,14 @@ impl Runtime {
         if let Some((_, look)) = &look {
             about["selection"] = json!(look.selection);
         }
-        if is_table(path) {
-            let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
-            if let Value::Object(selected) = document.about_selected(selection) {
-                about.as_object_mut().into_iter().for_each(|it| it.extend(selected.clone()));
-            }
+        let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
+        if let Some(style) = document.style_here(selection) {
+            about["style"] = json!(style);
+        }
+        if is_table(path)
+            && let Value::Object(selected) = document.about_selected(selection)
+        {
+            about.as_object_mut().into_iter().for_each(|it| it.extend(selected.clone()));
         }
         about
     }

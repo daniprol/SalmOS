@@ -113,6 +113,7 @@ impl Runtime {
                 replace: None,
                 table: Vec::new(),
                 take_back: None,
+                style: None,
                 seen: Some(version),
             },
             window_id,
@@ -179,14 +180,25 @@ impl Runtime {
                 self.close_for(&request.window_id, &plain(path));
                 Ok(Outcome::default())
             }
-            Command::EditDocument { path, steps, seen, .. } => {
+            Command::EditDocument { path, steps, style, seen, .. } => {
                 let path = &plain(path);
                 let is_open = self.documents.may_use(&request.window_id, path);
                 if request.ticket.is_none() && !is_open {
                     let text = format!("open `{path}` with `open_document` first");
                     return Err(OsError::Denied(text));
                 }
+                let mut done = Outcome { payload: json!({ "path": path }), ..Outcome::default() };
+                if let Some(after) = style.as_ref().and_then(|style| style.at) {
+                    done.msg_type = "document_styled";
+                    done.payload["selection"] = json!(after);
+                    if steps.is_empty() {
+                        return Ok(done);
+                    }
+                }
                 let steps = self.edit_document(path, &request.acting_as(), steps, *seen)?;
+                if let Some(after) = style.as_ref().and_then(|style| style.at) {
+                    self.documents.select(&request.window_id, path, after);
+                }
                 // Only what a person types is saved a moment later.
                 let is_typed = seen.is_some();
                 if !is_typed {
@@ -196,7 +208,7 @@ impl Runtime {
                 // Sorting what is sorted already is nothing to undo.
                 let is_new = !steps.is_empty();
                 let change = is_new.then(|| ChangeKind::Edited { path: path.clone(), steps });
-                Ok(Outcome { payload: json!({ "path": path }), change, ..Outcome::default() })
+                Ok(Outcome { change, ..done })
             }
             Command::FindInDocument { path, words, against, from, back } => {
                 let what = match against.is_empty() {
@@ -211,6 +223,7 @@ impl Runtime {
                 let payload = json!({ "path": path, "at": at, "rows": rows });
                 Ok(Outcome { msg_type: "cells_read", payload, ..Outcome::default() })
             }
+            Command::OutlineDocument { path } => self.outline(&request.window_id, &plain(path)),
             _ => Err(OsError::Invalid("this command is not about a document".into())),
         }
     }

@@ -8,10 +8,10 @@
 
 use std::ops::Range;
 
+use os_core::document::markdown::read_line;
 use os_core::{Line, LineKind, Mark, MarkLook};
 
 use super::languages::{Block, FENCE, Language, Shape};
-use super::markdown::read_line;
 
 /// Longer lines are data in one piece, which nobody reads.
 const LONGEST_LINE: usize = 5000;

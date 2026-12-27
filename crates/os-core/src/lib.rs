@@ -89,7 +89,8 @@ pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use document::{
     Block, Calculator, Changed, DocumentLook, FileFormat, FileLines, Line, LineKind, Mark,
-    MarkLook, Replace, Seen, Selection, Spot, Step, TableChange, TableShape, TakeBack,
+    MarkLook, Printer, Replace, Seen, Selection, Spot, Step, Style, StyleHere, TableChange,
+    TableShape, TakeBack,
 };
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};

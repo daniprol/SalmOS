@@ -1,6 +1,7 @@
 //! A document: its lines with their colors, the numbers beside them, the selection and the caret.
 
 use os_core::{DocumentLook, LineKind, MarkLook, UiNode};
+use os_look::Theme;
 use os_look::canvas::rect;
 use os_look::skin::Rgba;
 use os_look::widgets::{Change, Token};
@@ -122,7 +123,7 @@ impl Painter<'_> {
             if has(MarkLook::Found) && ink.is_none() {
                 self.ui.c.rect(place, theme.found_ground());
             }
-            let color = ink.unwrap_or_else(|| self.ink_of(&run.looks));
+            let color = ink.unwrap_or_else(|| ink_of(self.ui.t, &run.looks));
             self.ui.c.label(place, &letters.text[range], run.font, color, 0.0);
             if has(MarkLook::Underlined) || has(MarkLook::Link) {
                 self.ui.under_letters(place, color);
@@ -134,22 +135,6 @@ impl Painter<'_> {
                 self.ui.under_letters(place, theme.warn);
             }
         }
-    }
-
-    fn ink_of(&self, looks: &[MarkLook]) -> Rgba {
-        let theme = self.ui.t;
-        let ink = |look: &MarkLook| match look {
-            MarkLook::Keyword => Some(theme.token_ink(Token::Keyword)),
-            MarkLook::Type => Some(theme.token_ink(Token::Type)),
-            MarkLook::Function => Some(theme.token_ink(Token::Function)),
-            MarkLook::Words => Some(theme.token_ink(Token::Words)),
-            MarkLook::Number => Some(theme.token_ink(Token::Number)),
-            MarkLook::Name => Some(theme.token_ink(Token::Name)),
-            MarkLook::Comment | MarkLook::Sign => Some(theme.dim),
-            MarkLook::Link => Some(theme.link),
-            _ => None,
-        };
-        looks.iter().find_map(ink).unwrap_or(theme.text)
     }
 
     /// What a page has before the lines of a list or a quote, and behind code.
@@ -192,4 +177,20 @@ impl Painter<'_> {
         let bar = Rect::new(row.rect.x, row.rect.y + row.rect.h / 3, w.min(row.rect.w), h);
         self.ui.feed_bar(bar.into());
     }
+}
+
+/// The color of letters with these looks.
+pub fn ink_of(theme: &Theme, looks: &[MarkLook]) -> Rgba {
+    let ink = |look: &MarkLook| match look {
+        MarkLook::Keyword => Some(theme.token_ink(Token::Keyword)),
+        MarkLook::Type => Some(theme.token_ink(Token::Type)),
+        MarkLook::Function => Some(theme.token_ink(Token::Function)),
+        MarkLook::Words => Some(theme.token_ink(Token::Words)),
+        MarkLook::Number => Some(theme.token_ink(Token::Number)),
+        MarkLook::Name => Some(theme.token_ink(Token::Name)),
+        MarkLook::Comment | MarkLook::Sign => Some(theme.dim),
+        MarkLook::Link => Some(theme.link),
+        _ => None,
+    };
+    looks.iter().find_map(ink).unwrap_or(theme.text)
 }

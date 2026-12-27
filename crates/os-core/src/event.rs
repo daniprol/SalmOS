@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::chat::ChatAction;
-use crate::document::{Replace, Selection, Step, TableChange, TakeBack};
+use crate::document::{Replace, Selection, Step, Style, TableChange, TakeBack};
 use crate::mail::MailAction;
 use crate::online::MarketAction;
 use crate::page::PageAction;
@@ -189,9 +189,10 @@ pub enum Command {
     /// gets the same message again whenever the document has changed or was saved, if it lists `document` in
     /// its `messages`.
     ///
-    /// `=> document { path, lines, version, saved, problem?, selection? }`, where `lines` is how many it has.
-    /// For a CSV file also `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the
-    /// keyboard, and `numbers? { count, sum, average, min, max }`
+    /// `=> document { path, lines, version, saved, problem?, selection?, style? }`, where `lines` is how many it
+    /// has, and `style` a [`crate::document::StyleHere`] when the file can have styles. For a CSV file
+    /// also `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the keyboard, and
+    /// `numbers? { count, sum, average, min, max }`
     OpenDocument { path: String },
     /// This window doesn't need a document any more. What was typed is saved first.
     CloseDocument { path: String },
@@ -204,8 +205,10 @@ pub enum Command {
         line: Option<usize>,
     },
     /// Changes a document that is open in this window, all steps or none. `seen` is the version that
-    /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, `table` or `take_back`,
-    /// the OS makes the steps, before it asks anybody.
+    /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, `table`,
+    /// `take_back` or `style`, the OS makes the steps, before it asks anybody.
+    ///
+    /// `=> document_styled { path, selection }` after `style`, with what is selected now
     EditDocument {
         path: String,
         #[serde(default)]
@@ -217,6 +220,8 @@ pub enum Command {
         table: Vec<TableChange>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         take_back: Option<TakeBack>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        style: Option<Style>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<u64>,
     },
@@ -241,6 +246,17 @@ pub enum Command {
     ///
     /// `=> cells_read { path, at, rows: [[value]] }`, where a value is a number, a text, true or false
     ReadCells { path: String, at: String },
+    /// What is in a document that is open in this window.
+    ///
+    /// `=> document_outline { path, version, words, letters, titles: [{ line, level, text }] }`, where `letters`
+    /// are all but the spaces
+    OutlineDocument { path: String },
+    /// Makes a file of another kind from a document that is open in this window. The ending of `new_path` says
+    /// which: `.pdf`. Never replaces anything: when the name is taken, the new file gets another one, as
+    /// after [`Command::CopyPath`].
+    ///
+    /// `=> document_exported { path, new_path }`
+    ExportDocument { path: String, new_path: String },
     /// `=> path_deleted { path }`
     DeletePath { path: String },
     /// Gives a file or folder another path. Never replaces anything.
