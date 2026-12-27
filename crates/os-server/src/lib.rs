@@ -1,0 +1,137 @@
+//! The small server of SalmOS. It makes things findable and keeps letters until somebody fetches them. It never
+//! runs an app, never sees a desktop and has no accounts. What it answers is in [`os_core::online`].
+//!
+//! - [`apps`]: the marketplace. The code of an app stays in its repository.
+//! - [`people`]: who has which handle.
+//! - [`letters`]: sealed letters on their way.
+//! - `signed`: who may do something is proved with a signature.
+//! - `repository`: reads `salmos.json` from GitHub.
+//! - `local`: storage and network on an ordinary computer. On Cloudflare they are in `server/cloudflare`.
+//!
+//! Everything from outside comes in through [`Outside`], so this is the same program in both places.
+
+mod apps;
+mod letters;
+#[cfg(not(target_family = "wasm"))]
+pub mod local;
+mod people;
+mod repository;
+mod signed;
+#[cfg(test)]
+mod tests;
+
+use std::pin::Pin;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::DefaultBodyLimit;
+use axum::extract::rejection::BytesRejection;
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Json, Response};
+use axum::routing::{get, post};
+use os_core::online::{MAX_BODY, Problem};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+/// The tables. Whoever starts the server runs this first.
+pub const SCHEMA: &str = include_str!("schema.sql");
+
+pub type Sql = dyn Fn(&'static str, Vec<Value>) -> Later<Vec<Value>> + Send + Sync;
+/// What comes when the storage or another computer has answered.
+pub type Later<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
+
+/// What the server needs from the computer that it is on. An error is for the log, not for visitors.
+#[derive(Clone)]
+pub struct Outside {
+    /// Runs one statement of SQL with the values for `?1`, `?2` and so on, which are texts and whole numbers.
+    /// Each row is an object with its columns.
+    pub sql: Arc<Sql>,
+    /// Gets a text from the web. `None` when there is no such page.
+    pub web: Arc<dyn Fn(String) -> Later<Option<String>> + Send + Sync>,
+    /// Milliseconds since 1970.
+    pub clock: Arc<dyn Fn() -> u64 + Send + Sync>,
+}
+
+pub fn server(outside: Outside) -> Router {
+    Router::new()
+        .route("/", get(|| async { Html(include_str!("page.html")) }))
+        .route("/api/apps", get(apps::find).post(apps::publish))
+        .route("/api/apps/got", post(apps::got))
+        .route("/api/people/{handle}", get(people::find).put(people::keep))
+        .route("/api/box", post(letters::send))
+        .route("/api/box/open", post(letters::open))
+        .fallback(|| async { Refusal::new(StatusCode::NOT_FOUND, "there is nothing here") })
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .with_state(outside)
+}
+
+/// Anything but a good answer. The reason is for the person.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Refusal {
+    pub status: StatusCode,
+    pub problem: String,
+}
+
+pub(crate) type Answer<T> = Result<Json<T>, Refusal>;
+
+impl Refusal {
+    pub fn new(status: StatusCode, problem: impl Into<String>) -> Self {
+        Refusal { status, problem: problem.into() }
+    }
+
+    pub fn wrong(problem: impl Into<String>) -> Self {
+        Refusal::new(StatusCode::BAD_REQUEST, problem)
+    }
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        (self.status, Json(Problem { problem: self.problem })).into_response()
+    }
+}
+
+impl Outside {
+    pub(crate) async fn sql(
+        &self,
+        statement: &'static str,
+        values: Vec<Value>,
+    ) -> Result<Vec<Value>, Refusal> {
+        (self.sql)(statement, values).await.map_err(|error| {
+            // What went wrong inside is nobody else's business.
+            eprintln!("sql: {error}");
+            Refusal::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "the server has a problem. Try it later",
+            )
+        })
+    }
+
+    pub(crate) fn now(&self) -> u64 {
+        (self.clock)()
+    }
+}
+
+/// Reads the body of a request as JSON.
+pub(crate) fn read<T: DeserializeOwned>(body: Result<Bytes, BytesRejection>) -> Result<T, Refusal> {
+    let body = body.map_err(|_| {
+        let most = MAX_BODY / 1024;
+        Refusal::new(StatusCode::PAYLOAD_TOO_LARGE, format!("that is more than {most} KB"))
+    })?;
+    serde_json::from_slice(&body).map_err(|error| Refusal::wrong(error.to_string()))
+}
+
+/// Reads a column that has JSON. Only this server writes it.
+pub(crate) fn column<T: DeserializeOwned>(row: &Value, name: &str) -> Option<T> {
+    serde_json::from_str(row[name].as_str()?).ok()
+}
+
+/// The answer to something that has nothing to say.
+pub(crate) fn nothing() -> Json<Value> {
+    Json(json!(null))
+}
+
+/// Whether a time is close enough to now. The clocks of people are never quite right.
+pub(crate) fn is_fresh(at_ms: u64, now_ms: u64) -> bool {
+    at_ms.abs_diff(now_ms) <= os_core::online::MAX_AGE_MS
+}
