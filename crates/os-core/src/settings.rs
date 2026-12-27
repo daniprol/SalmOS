@@ -57,6 +57,8 @@ pub struct OnlineSettings {
     pub server: String,
     /// The person's own handle, without the `@`. Empty until they choose one.
     pub handle: String,
+    /// How others see the person, such as `Dani`. Empty for their name on this computer.
+    pub name: String,
 }
 
 /// The icons on the desktop, by the ids of their widgets: `os.open:files` for an app, and

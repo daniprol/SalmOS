@@ -29,7 +29,9 @@
 //! 26. [`people`]: others who use SalmOS, and what goes between their agents.
 //! 27. [`circle`]: whom the person knows, and what went between them.
 //! 28. [`online`]: the small server between them.
-//! 29. [`ports`]: the traits that connect the engine to the outside world.
+//! 29. [`typing`]: two people in the same text.
+//! 30. [`remote`]: a copy of somebody else's desktop.
+//! 31. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -54,6 +56,7 @@ pub mod page;
 pub mod people;
 pub mod picture;
 pub mod ports;
+pub mod remote;
 pub mod run;
 pub mod schedule;
 pub mod service;
@@ -61,6 +64,7 @@ pub mod settings;
 pub mod share;
 pub mod shortcut;
 pub mod terminal;
+pub mod typing;
 pub mod ui;
 pub mod usage;
 
@@ -94,6 +98,7 @@ pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePar
 pub use people::{AnswerRule, Card, Contact, PeerMessage};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
+pub use remote::{People, RemoteDesktop, Welcome};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
@@ -104,6 +109,7 @@ pub use settings::{
 pub use share::{Device, Invite, Role, Scope, Space};
 pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
+pub use typing::{Edit, WAS, merged};
 pub use ui::{
     AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction,
     MenuItem, PictureFit, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,

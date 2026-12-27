@@ -44,6 +44,7 @@ impl Controller {
         self.follow_slider(desktop, now_ms);
         self.follow_tip(now_ms);
         let desktop = self.with_typed_text(desktop, now_ms);
+        self.follow_text(&desktop);
         let desktop = self.with_chosen_rows(desktop, now_ms);
         let desktop = self.with_moved_icon(desktop, now_ms);
         self.follow_carried(&desktop);

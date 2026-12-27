@@ -1,18 +1,16 @@
-//! The viewer's side of sharing: a connection to a host, and a live copy of its desktop.
+//! The viewer's side of sharing: a connection to a host. [`os_core::RemoteDesktop`] makes a live copy of the
+//! host's desktop from it.
 
 use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, OsError, Transport};
-use serde::Deserialize;
-use serde_json::Value;
+use os_core::{NetPacket, OsError, Transport};
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
 
-use super::diff::apply;
 use super::link::Link;
 use super::wire::{self, Ended, Receiver, Sender};
-use super::{People, Wake, WakeUp};
+use super::{Wake, WakeUp};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the host gets to notice that we leave.
@@ -150,96 +148,5 @@ async fn receive_packets(
         if ended {
             return;
         }
-    }
-}
-
-/// A copy of somebody else's desktop that stays up to date.
-pub struct RemoteDesktop {
-    transport: Box<dyn Transport>,
-    /// The version of `state`. `None` while waiting for a snapshot.
-    version: Option<u64>,
-    state: Value,
-    desktop: Desktop,
-    people: People,
-}
-
-impl RemoteDesktop {
-    /// Asks the host for its desktop. The first `poll` that returns `true` has it.
-    pub fn new(mut transport: Box<dyn Transport>) -> Result<Self, OsError> {
-        transport.send(&NetPacket::Subscribe)?;
-        Ok(RemoteDesktop {
-            transport,
-            version: None,
-            state: Value::Null,
-            desktop: Desktop::default(),
-            people: People::new(),
-        })
-    }
-
-    pub fn desktop(&self) -> &Desktop {
-        &self.desktop
-    }
-
-    /// The other remote people who are looking at a window.
-    pub fn people(&self) -> &People {
-        &self.people
-    }
-
-    /// Handles what arrived. Returns true when the desktop or the people changed, and an error
-    /// when the connection closed.
-    pub fn poll(&mut self) -> Result<bool, OsError> {
-        let mut desktop_changed = false;
-        let mut people_changed = false;
-        let connection = loop {
-            match self.transport.try_recv() {
-                Ok(Some(NetPacket::Snapshot { version, desktop })) => {
-                    self.state = serde_json::to_value(desktop)?;
-                    self.version = Some(version);
-                    // The host sends everybody's place again after a snapshot.
-                    self.people.clear();
-                    desktop_changed = true;
-                }
-                Ok(Some(NetPacket::Patch { version, ops })) => {
-                    // While waiting for a snapshot, patches are of no use.
-                    let Some(current) = self.version else { continue };
-                    if version <= current {
-                        continue;
-                    }
-                    if version == current + 1 && apply(&mut self.state, &ops).is_ok() {
-                        self.version = Some(version);
-                        desktop_changed = true;
-                    } else {
-                        self.version = None;
-                        self.transport.send(&NetPacket::Subscribe)?;
-                    }
-                }
-                Ok(Some(NetPacket::Presence { name, window_id })) => {
-                    match window_id {
-                        Some(_) => self.people.insert(name, window_id),
-                        None => self.people.remove(&name),
-                    };
-                    people_changed = true;
-                }
-                Ok(Some(_)) => {}
-                Ok(None) => break Ok(()),
-                Err(error) => break Err(error),
-            }
-        };
-        // `state` may be half patched while waiting for a snapshot. Then the old desktop stays.
-        if desktop_changed && self.version.is_some() {
-            self.desktop = Desktop::deserialize(&self.state)?;
-        }
-        connection.map(|()| desktop_changed || people_changed)
-    }
-
-    /// Asks the host to do something. The host puts our name on it, and ignores it when we are
-    /// not allowed to do that.
-    pub fn send(&mut self, message: Message) -> Result<(), OsError> {
-        self.transport.send(&NetPacket::Dispatch { message })
-    }
-
-    /// Tells the others which window we are looking at. The host fills in our name.
-    pub fn look_at(&mut self, window_id: Option<String>) -> Result<(), OsError> {
-        self.transport.send(&NetPacket::Presence { name: String::new(), window_id })
     }
 }
