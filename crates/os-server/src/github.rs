@@ -15,9 +15,9 @@ use serde_json::{Value, json};
 use crate::signed::content;
 use crate::{Answer, Ask, Outside, Refusal, column, is_fresh, read};
 
-/// Which OAuth app of GitHub asks. Everybody may know it. Without one, nobody can sign in. How to make one is
-/// in `docs/reference/server.md`.
-pub const GITHUB_APP: &str = "";
+/// The client id of the OAuth app SalmOS at GitHub. Everybody may know it. How to make another one is in
+/// `docs/reference/server.md`.
+pub const GITHUB_APP: &str = "Ov23liR6PUg0i2KYGNHM";
 
 const GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 /// GitHub wants this much more time after each question that came too early.
