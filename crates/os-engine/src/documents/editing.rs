@@ -1,8 +1,8 @@
 //! How documents change: by the person's keys, by commands, and by undo.
 
 use os_core::{
-    ChangeKind, Command, DocumentLook, Message, OsError, Selection, Step, UiNode, document, tr,
-    tr_with,
+    ChangeKind, Command, DocumentLook, Message, OsError, Selection, Step, TableChange, UiNode,
+    document, tr, tr_with,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -25,6 +25,9 @@ struct Typed {
     steps: Vec<Step>,
     /// What is selected now, after the steps.
     selection: Option<Selection>,
+    /// What only the OS can do, because it has all rows.
+    #[serde(default)]
+    table: Vec<TableChange>,
     /// Text in the place of a selection that goes beyond the lines on the screen.
     put: Option<Put>,
 }
@@ -60,7 +63,7 @@ impl Runtime {
     /// `os.edit`. It becomes a command of the window, so the gate has the same rules for it as for an app that
     /// saves a file.
     pub(crate) fn type_in_document(&mut self, message: &Message) -> Result<(), OsError> {
-        let Typed { id, version, mut steps, selection, put } =
+        let Typed { id, version, mut steps, selection, put, table } =
             Typed::deserialize(&message.payload)?;
         let window_id = message.window_id.clone();
         let path = self.path_in_widget(&window_id, &id)?;
@@ -75,6 +78,9 @@ impl Runtime {
                 DocumentLook::Table => document.rows().put(selection, &text).map(|(step, _)| step),
                 _ => document::put(document.lines(), 0, selection, &text).map(|(step, _)| step),
             });
+        }
+        if !table.is_empty() {
+            steps.extend(self.document_of(&window_id, &path)?.steps_for(&table)?);
         }
         if let Some(selection) = selection {
             let place =
@@ -99,7 +105,13 @@ impl Runtime {
         let request = Request {
             actor: message.actor.clone(),
             code_was_patched: self.runs_agent_code(&window_id),
-            command: Command::EditDocument { path, steps, replace: None, seen: Some(version) },
+            command: Command::EditDocument {
+                path,
+                steps,
+                replace: None,
+                table: Vec::new(),
+                seen: Some(version),
+            },
             window_id,
             step: Some(step),
             ticket: None,
@@ -174,15 +186,19 @@ impl Runtime {
                     self.save_documents();
                     self.drop_unused_documents();
                 }
-                let change = ChangeKind::Edited { path: path.clone(), steps };
-                Ok(Outcome {
-                    payload: json!({ "path": path }),
-                    change: Some(change),
-                    ..Outcome::default()
-                })
+                // Sorting what is sorted already is nothing to undo.
+                let is_new = !steps.is_empty();
+                let change = is_new.then(|| ChangeKind::Edited { path: path.clone(), steps });
+                Ok(Outcome { payload: json!({ "path": path }), change, ..Outcome::default() })
             }
             Command::FindInDocument { path, words, from, back } => {
                 self.find_in_document(&request.window_id, &plain(path), words, *from, *back)
+            }
+            Command::ReadCells { path, at } => {
+                let path = plain(path);
+                let rows = self.documents.opened_by(&request.window_id, &path)?.values(at)?;
+                let payload = json!({ "path": path, "at": at, "rows": rows });
+                Ok(Outcome { msg_type: "cells_read", payload, ..Outcome::default() })
             }
             _ => Err(OsError::Invalid("this command is not about a document".into())),
         }

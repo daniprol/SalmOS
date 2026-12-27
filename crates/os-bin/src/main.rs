@@ -36,7 +36,7 @@ use std::process::ExitCode;
 
 #[cfg(windows)]
 use os_adapters::browser;
-use os_adapters::picture;
+use os_adapters::{picture, table};
 use os_core::OsError;
 #[cfg(feature = "gui")]
 use os_core::{Language, language};
@@ -47,6 +47,10 @@ fn main() -> ExitCode {
     if let Some(page) = picture_page() {
         // Whoever started it reads what went wrong from the missing answer.
         return picture::read_from_stdin(page).map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
+    }
+    if std::env::args().nth(1).as_deref() == Some(table::CALCULATOR) {
+        let done = table::calculate_from_stdin(&std::env::args().nth(2).unwrap_or_default());
+        return done.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
     }
     #[cfg(windows)]
     if std::env::args().nth(1).as_deref() == Some(browser::BRIDGE) {

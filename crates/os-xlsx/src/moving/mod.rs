@@ -17,10 +17,20 @@ use crate::place::{Area, Place, Shift};
 use crate::reference::same_sheet;
 use crate::{Refused, Whole, cell, shared, tables, xml};
 
+pub use value::formula_after;
+
+/// What formulas have to follow.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
-    Shift { sheet: String, shift: Shift },
-    Rename { from: String, to: String },
+    /// Rows or columns come or go.
+    Shift {
+        sheet: String,
+        shift: Shift,
+    },
+    Rename {
+        from: String,
+        to: String,
+    },
 }
 
 pub fn apply(book: &mut Book, change: &Change) -> Result<(), Refused> {

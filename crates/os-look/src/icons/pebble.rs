@@ -21,6 +21,7 @@ fn colors(name: &str) -> (u32, u32) {
         "history" => (0xb9cbe4, 0x1d3150),
         "showcase" => (0xf2c3d0, 0x5a1b30),
         "usage" => (0xc3dba6, 0x2a4110),
+        "table" => (0xb5dfc0, 0x103a24),
         "activity" => (0x2f6f80, 0xeefafd),
         "schedule" => (0xf3a48c, 0x4a160b),
         "apps" => (0x9ad2ca, 0x0f3a36),

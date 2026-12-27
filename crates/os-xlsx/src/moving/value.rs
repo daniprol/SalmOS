@@ -53,37 +53,19 @@ impl Walk<'_> {
     }
 
     fn formula(&self, kind: Kind, old: &str) -> Result<String, Refused> {
-        let mut are_many = false;
-        let new = rewrite(old, &mut |found| match (found, self.change) {
-            (Found::ManySheets, _) => {
-                are_many = true;
-                None
+        let special = |reference: &Reference| {
+            let Change::Shift { sheet, shift } = self.change else { return None };
+            let is_here = reference.is_on(sheet, self.home);
+            match (kind, &self.rule) {
+                (Kind::RuleFormula, Some(rule)) => {
+                    Some(reference.shifted_in_rule(is_here.then_some(shift), rule))
+                }
+                (Kind::NameFormula, _) if is_here => Some(reference.shifted_in_name(shift)),
+                _ => None,
             }
-            (Found::Reference(old), Change::Shift { sheet, shift }) => {
-                let is_here = old.is_on(sheet, self.home);
-                let new = match (kind, &self.rule) {
-                    (Kind::RuleFormula, Some(rule)) => {
-                        old.shifted_in_rule(is_here.then_some(shift), rule)
-                    }
-                    _ if !is_here => return None,
-                    (Kind::NameFormula, _) => old.shifted_in_name(shift),
-                    _ => old.shifted(shift),
-                };
-                (new.as_ref() != Some(old)).then(|| write_or_lost(old, new))
-            }
-            (Found::Reference(old), Change::Rename { from, to }) => {
-                let is_it = old.sheet.as_ref().is_some_and(|sheet| same_sheet(sheet, from));
-                is_it.then(|| Reference { sheet: Some(to.clone()), ..old.clone() }.write())
-            }
-            (Found::Name(Some(sheet), name), Change::Rename { from, to }) => {
-                same_sheet(sheet, from).then(|| format!("{}!{name}", quoted(to)))
-            }
-            _ => None,
-        });
-        if are_many {
-            return Err(Refused::Cuts(Whole::ManySheets));
-        }
-        Ok(new)
+        };
+        let new = rewritten(old, self.home, self.change, special);
+        new.ok_or(Refused::Cuts(Whole::ManySheets))
     }
 
     /// Refuses a reference in a place that nobody knows, because it would be wrong afterwards.
@@ -110,6 +92,45 @@ impl Walk<'_> {
             _ => Ok(()),
         }
     }
+}
+
+/// The formula of a cell on the sheet `home` after a change somewhere. Nothing when it is about several sheets at once,
+/// as `Jan:Dec!B2` is.
+pub fn formula_after(formula: &str, home: &str, change: &Change) -> Option<String> {
+    rewritten(formula, Some(home), change, |_| None)
+}
+
+/// `special` says where a reference goes when that is different from the formula of a cell.
+fn rewritten(
+    old: &str,
+    home: Option<&str>,
+    change: &Change,
+    special: impl Fn(&Reference) -> Option<Option<Reference>>,
+) -> Option<String> {
+    let mut are_many = false;
+    let new = rewrite(old, &mut |found| match (found, change) {
+        (Found::ManySheets, _) => {
+            are_many = true;
+            None
+        }
+        (Found::Reference(old), Change::Shift { sheet, shift }) => {
+            let new = match special(old) {
+                Some(new) => new,
+                None if old.is_on(sheet, home) => old.shifted(shift),
+                None => return None,
+            };
+            (new.as_ref() != Some(old)).then(|| write_or_lost(old, new))
+        }
+        (Found::Reference(old), Change::Rename { from, to }) => {
+            let is_it = old.sheet.as_ref().is_some_and(|sheet| same_sheet(sheet, from));
+            is_it.then(|| Reference { sheet: Some(to.clone()), ..old.clone() }.write())
+        }
+        (Found::Name(Some(sheet), name), Change::Rename { from, to }) => {
+            same_sheet(sheet, from).then(|| format!("{}!{name}", quoted(to)))
+        }
+        _ => None,
+    });
+    (!are_many).then_some(new)
 }
 
 fn write_or_lost(old: &Reference, new: Option<Reference>) -> String {

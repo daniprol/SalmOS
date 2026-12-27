@@ -11,6 +11,7 @@
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`apart`]: reads files from anywhere in a program of its own.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
+//! - [`table`]: the results of formulas, by a program of its own.
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
 //! - [`services`]: outside services with an account of the person, such as GitHub.
@@ -48,6 +49,8 @@ pub mod secrets;
 pub mod services;
 #[cfg(not(target_family = "wasm"))]
 pub mod store_sqlite;
+#[cfg(not(target_family = "wasm"))]
+pub mod table;
 pub mod ui;
 #[cfg(not(target_family = "wasm"))]
 pub mod watch;

@@ -10,6 +10,8 @@ use crate::ui::rect::{Rect, px};
 /// What the rows are made of.
 pub(super) struct Paper<'a> {
     pub seen: &'a Seen,
+    /// How many lines somebody can go to.
+    pub total: usize,
     pub look: DocumentLook,
     pub theme: &'a Theme,
     /// The line where the person writes. It shows its signs.
@@ -75,7 +77,7 @@ impl Paper<'_> {
             }
         });
         let rows = rows.collect();
-        (rows, y + if index + 1 == self.seen.total { self.pad } else { 0 })
+        (rows, y + if index + 1 == self.total { self.pad } else { 0 })
     }
 
     /// The rows from a place on, where they are on the screen, down to the one below it. The first is the one
@@ -84,7 +86,7 @@ impl Paper<'_> {
         let mut rows = Vec::new();
         let mut y = view.y - place.above;
         let mut is_beyond = false;
-        for line in place.line.saturating_sub(1)..self.seen.total {
+        for line in place.line.saturating_sub(1)..self.total {
             if is_beyond {
                 break;
             }
@@ -107,7 +109,7 @@ impl Paper<'_> {
         // Nothing wraps, so nothing has to be measured.
         if self.wrap_w.is_none() {
             let look = LineLook::of(LineKind::Plain, self.look, self.theme);
-            let ends = i32::from(line == 0) + i32::from(line + 1 == self.seen.total);
+            let ends = i32::from(line == 0) + i32::from(line + 1 == self.total);
             return look.row_h + ends * self.pad;
         }
         self.rows(line).1
@@ -126,7 +128,7 @@ impl Paper<'_> {
 
     /// The same place, with the line that really is at the top.
     pub fn settled(&self, place: DocumentPlace) -> DocumentPlace {
-        let last = self.seen.total.saturating_sub(1);
+        let last = self.total.saturating_sub(1);
         let DocumentPlace { mut line, mut above, across } = place;
         if line > last {
             (line, above) = (last, 0);
@@ -146,7 +148,7 @@ impl Paper<'_> {
 
     /// Moves as little as possible so that a row of a line shows. A place far away ends in the middle.
     pub fn showing(&self, place: DocumentPlace, spot: Spot, view_h: i32) -> DocumentPlace {
-        let line = spot.line.min(self.seen.total.saturating_sub(1));
+        let line = spot.line.min(self.total.saturating_sub(1));
         let (rows, _) = self.rows(line);
         let row = row_of(&rows, spot.letter).map_or(Rect::default(), |at| rows[at].rect);
         let least_h = LineLook::of(LineKind::Plain, self.look, self.theme).row_h;

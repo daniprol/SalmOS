@@ -9,23 +9,34 @@
 //!
 //! - [`cells`]: the lines of a CSV file as the cells of a table.
 //! - [`block`]: how a block of cells is copied, and how others take its place.
+//! - [`content`]: what the words in a cell mean, and [`mod@dates`] for days and times.
+//! - [`looks`]: what cells look like.
 //! - [`mod@line`]: a line, its kind and its marks.
+//! - [`results`]: what formulas show.
 //! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
+//! - [`mod@table_change`]: what somebody wants from a table.
 //! - [`typing`]: what a key does to the lines.
 //! - [`view`]: the part of a document that a widget shows.
 //! - [`words`]: finding words, and putting others in their place.
 
 mod block;
 pub mod cells;
+pub mod content;
+mod dates;
 mod line;
+pub mod looks;
+pub mod results;
 mod step;
+mod table_change;
 mod typing;
 mod view;
 mod words;
 
-pub use block::{Block, Rows, as_copied, column_name};
+pub use block::{Block, Named, Rows, as_copied, column_name};
 pub use line::{Line, LineKind, Mark, MarkLook, lines_of, text_of};
+pub use results::Calculator;
 pub use step::Step;
+pub use table_change::TableChange;
 pub use typing::{put, selected_text};
 pub use view::{DocumentLook, Seen, Selection, Spot, TableShape};
 pub use words::{Places, Replace, Words};

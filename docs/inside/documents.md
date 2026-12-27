@@ -20,6 +20,14 @@ editor, `apps/code.lua`, is one file of Lua with folders, tabs and searching, an
 A table is the same document with another look. A row is a line of a CSV file, and a cell that changes becomes a step for that line. So a
 spreadsheet has undo, saving and work with others without any code of its own, and an editor can show the same file beside it.
 
+Everything that somebody does in a table becomes such steps: a new column is a step for each line, and the formulas that follow are in the
+same steps. `TableChange` has the words for it, the same for the keyboard, for apps and for agents, and `table/changes.rs` makes the steps before the
+gate, so a question shows the rows before and after.
+
+The results of formulas are never in the document. They are derived, like colors, by the port `Calculator`: a second `salmos` program gets the lines and
+answers with what the cells show (`os-adapters/src/table/`). It has ten seconds and a limit for memory, because one formula can take minutes. Until it has
+answered, the old results stay on the screen beside their rows, and one that comes too late moves along with what was changed since then.
+
 A page of a Markdown file works the same way: `markdown.rs` reads which line is a title and which words are bold, and the file has only
 the signs. The other look of the same file still shows every sign. `Line` can also hold a kind and marks itself, for files that
 have no signs, such as those of Word. No such file can be opened yet.
@@ -35,6 +43,8 @@ have no signs, such as those of Word. No such file can be opened yet.
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
+| `os-core/src/document/table_change.rs`, `os-engine/src/documents/table/` | Rows and columns that come, go, move or go on, and the formulas that follow |
+| `os-core/src/document/results.rs`, `os-engine/src/documents/calculating.rs` | The results of formulas, and when they are made |
 | `os-core/src/document/words.rs`, `os-engine/src/documents/finding.rs` | Finding words and replacing them. The steps are made before the gate, so a question shows the lines |
 | `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
 | `os-engine/src/documents/markdown.rs` | What the signs of Markdown mean on a page |
@@ -70,5 +80,6 @@ have no signs, such as those of Word. No such file can be opened yet.
 
 A file can have 10 MB, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
 understand the program. A text without wrapping moves sideways only with the caret, and so does a table. The columns of a table are as wide
-as what is in them, up to 40 letters, and nobody can change that yet. Rows and columns can't be inserted.
+as what is in them, up to 40 letters, until the person drags their edge. That width is only on this screen.
+A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.

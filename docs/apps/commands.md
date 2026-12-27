@@ -160,6 +160,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | :-- | :-- | :-- | :-- |
 | `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `selection` |
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
+| `cmd.read_cells(path, at)` | `fs_read` | `cells_read` | `path`, `at`, `rows`: a list for each row, with the numbers and texts in it |
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
@@ -168,6 +169,20 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
 - `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With
   `at = msg.selection` it does so only in this place.
+- `cmd.edit_document { path = "a.csv", table = { ... } }` changes a table, and the formulas follow. It takes a list of these, with
+  cells named as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`.
+
+    | | |
+    | :-- | :-- |
+    | `{ change = "put", at = "B2", text = "=SUM(B3:B9)" }` | Writes in cells. Several have a tab between them and a line for each row |
+    | `{ change = "insert", at = "3:4" }` | Makes as many empty rows or columns, before these |
+    | `{ change = "remove", at = "B" }` | Takes rows or columns out |
+    | `{ change = "fill", at = "B2:B9", from = "B2" }` | Goes on with `from` in all of `at` |
+    | `{ change = "sort", by = "B2", down = true }` | Sorts the rows around this cell by its column, up to the next empty row. With `at` only these |
+
+- For a table, the message `document` also has `cells`, the name of what is selected, `cell`, with the `name`, the `text` and what is `shown`
+  of the one with the keyboard, and `numbers`, with `count`, `sum`, `average`, `min` and `max` of what is selected.
+- `read_cells` gives the results of formulas. They come a moment after a change, and then `document` comes again. Up to 20,000 cells at once.
 - The steps of one command happen together or not at all, and one undo takes them back.
 - `find_in_document` starts at the end of the selection `from`, or at its start and goes up when `back` is true. After the last place
   comes the first again. Give `msg.selection` to the field `show` of the widget to go there.

@@ -1,7 +1,7 @@
 # Code
 
 **Code** is for programs and all other text files. At the left is the workspace with its folders, and at the right are the open
-files in tabs. Texts, code and tables that you open in **Files** open here, and `.txt` and `.md` files in Notes.
+files in tabs. Texts and code that you open in **Files** open here, `.txt` and `.md` files in Notes, and tables in [Sheets](sheets.md).
 
 ![Code with a folder at the left and a program at the right. The words that were looked for are marked](../images/code.png)
 

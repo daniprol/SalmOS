@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::chat::ChatAction;
-use crate::document::{Replace, Selection, Step};
+use crate::document::{Replace, Selection, Step, TableChange};
 use crate::mail::MailAction;
 use crate::online::MarketAction;
 use crate::page::PageAction;
@@ -189,17 +189,22 @@ pub enum Command {
     /// gets the same message again whenever the document has changed or was saved, if it lists `document` in
     /// its `messages`.
     ///
-    /// `=> document { path, lines, version, saved, problem?, selection? }`, where `lines` is how many it has
+    /// `=> document { path, lines, version, saved, problem?, selection? }`, where `lines` is how many it has.
+    /// For a CSV file also `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the
+    /// keyboard, and `numbers? { count, sum, average, min, max }`
     OpenDocument { path: String },
     /// Changes a document that is open in this window, all steps or none. `seen` is the version that
-    /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, the OS makes the
-    /// steps, before it asks anybody.
+    /// somebody had on the screen when they did it, and only the OS sets it. With `replace` or `table`, the OS
+    /// makes the steps, before it asks anybody.
     EditDocument {
         path: String,
         #[serde(default)]
         steps: Vec<Step>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         replace: Option<Replace>,
+        /// For the lines of a CSV file, as a table.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        table: Vec<TableChange>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<u64>,
     },
@@ -216,6 +221,11 @@ pub enum Command {
         #[serde(default)]
         back: bool,
     },
+    /// Reads cells of a table that is open in this window, with the results of its formulas. `at` names them, such
+    /// as `B2:C5` or `B:B`.
+    ///
+    /// `=> cells_read { path, at, rows: [[value]] }`, where a value is a number, a text, true or false
+    ReadCells { path: String, at: String },
     /// `=> path_deleted { path }`
     DeletePath { path: String },
     /// Gives a file or folder another path. Never replaces anything.

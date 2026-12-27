@@ -27,13 +27,27 @@
 --                                             selection }, for a `Document` widget. `lines` is how
 --                                             many. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
---                                             else is selected
+--                                             else is selected. For a CSV file it also has `cells`, the
+--                                             name of what is selected, `cell` { name, text, shown }, the
+--                                             one with the keyboard, and `numbers` { count, sum, average,
+--                                             min, max } of those that are selected
 --     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
 --                                             the line 3 is "b" and becomes "c". It fails when the old
 --                                             lines are not there. Undo takes it back
 --     cmd.edit_document { path = p, replace = { words = "a", with = "b" } }
 --                                             does it for all places with these words, or only for
 --                                             the one that is selected in `replace.at`
+--     cmd.edit_document { path = p, table = { { change = "put", at = "B2", text = "=SUM(B3:B9)" } } }
+--                                             changes a CSV file as a table, and formulas follow the
+--                                             cells that move. The changes are put { at, text }, with a
+--                                             tab between cells and a line for each row, insert { at }
+--                                             and remove { at } for rows "3:4" or columns "B", fill
+--                                             { at, from }, which goes on with the cells `from` in those
+--                                             of `at`, and sort { by, down, at } by the column of "B2",
+---                                             with the rows around it up to an empty one
+--     cmd.read_cells(path, at)             -> cells_read { path, at, rows }, the numbers and texts in
+--                                             cells such as "B2:C9" or "B:B", also those that formulas
+--                                             give. Each of `rows` is a list. The file must be open
 --     cmd.find_in_document(path, words, from, back) -> document_found { path, words, total, index,
 --                                             selection }: the next place after the selection
 --                                             `from`, or the one before it when `back` is true. Give
@@ -141,6 +155,7 @@ local icons = {
   "store",
   "link",
   "cast",
+  "table",
   "salmos",
 }
 
@@ -296,7 +311,10 @@ define_command("open_document", "open_document", { "path" }, { path = text }, {}
 define_command("edit_document", "edit_document", { "path", "steps" }, { path = text }, {
   steps = list_of(check.record({ at = position },
     { old = texts, new = texts, step = one_of { "lines" } })),
-  replace = check.record({ words = text, with = text }, { at = selection }) },
+  replace = check.record({ words = text, with = text }, { at = selection }),
+  table = list_of(check.record(
+    { change = one_of { "put", "insert", "remove", "fill", "sort" } },
+    { at = text, text = text, from = text, by = text, down = flag })) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end
     if command.replace then with_end(command.replace.at) end
@@ -304,6 +322,7 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
 define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },
   { path = text, words = text }, { from = selection, back = flag },
   function(command) with_end(command.from) end)
+define_command("read_cells", "read_cells", { "path", "at" }, { path = text, at = text }, {})
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
 define_command("find_files", "find_files", { "words", "path" }, { words = text },
   { path = text, every_line = flag })

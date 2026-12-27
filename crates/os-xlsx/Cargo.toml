@@ -5,8 +5,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Calculates with IronCalc. Without it, this only reads and changes files and formulas.
+calculator = ["dep:ironcalc"]
+
 [dependencies]
-ironcalc.workspace = true
+ironcalc = { workspace = true, optional = true }
 quick-xml.workspace = true
 thiserror.workspace = true
 zip.workspace = true

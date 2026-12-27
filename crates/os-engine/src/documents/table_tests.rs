@@ -17,14 +17,14 @@ fn csv(rows: usize) -> String {
 
 #[test]
 fn columns_are_as_wide_as_their_longest_line() {
-    let shape = Document::new("a.csv", &csv(5000), None).table_shape();
+    let shape = Document::new("a.csv", &csv(5000), None).table_shape(0);
     assert_eq!((shape.separator, shape.widths), (';', vec![8, 5, 6]));
 }
 
 #[test]
 fn a_part_of_a_table_begins_with_a_whole_row() {
     let document = Document::new("a.csv", &csv(2000), None);
-    assert_eq!([2, 3, 4, 5].map(|line| document.start_of_row(line)), [2, 3, 3, 5]);
+    assert_eq!([2, 3, 4, 5].map(|line| document.start_of_row(line).0), [2, 3, 3, 5]);
 }
 
 /// A window with a table in it.
@@ -70,4 +70,21 @@ fn an_agent_knows_which_cells_are_selected() {
     for known in ["\"cells\":\"B2:B3\"", "\"selected\":\"2\\n4\""] {
         assert!(widgets.contains(known), "{known} in {widgets}");
     }
+}
+
+#[test]
+fn an_app_knows_what_is_selected_and_reads_cells() {
+    let mut desk = desk("name,amount\nana,1.5\n\"bob\nand co\",2\n");
+    let look = json!({ "id": "doc", "first": 0, "count": 3, "selection": block((1, 1), (3, 1)) });
+    desk.person("one", "os.look", look);
+    let about = desk.result("one").1;
+    assert_eq!(about["cells"], "B2:B3", "formulas count rows and not lines");
+    assert_eq!(about["cell"], json!({ "name": "B3", "text": "2", "shown": "2" }));
+    let numbers = json!({ "count": 2, "sum": 3.5, "average": 1.75, "min": 1.5, "max": 2.0 });
+    assert_eq!(about["numbers"], numbers);
+    let read = json!([{ "cmd": "read_cells", "path": "a.csv", "at": "A2:B3" }]);
+    desk.person("one", "run", json!({ "commands": read }));
+    let (name, payload) = desk.result("one");
+    assert_eq!((name.as_str(), &payload["at"]), ("cells_read", &json!("A2:B3")));
+    assert_eq!(payload["rows"], json!([["ana", 1.5], ["bob\nand co", 2.0]]));
 }
