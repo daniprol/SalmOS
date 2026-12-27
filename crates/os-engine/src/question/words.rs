@@ -249,7 +249,7 @@ impl Question {
             }
             Command::Browse { action, .. } => web_question(action),
             Command::Mail { action } => mail_question(action, self.is_private),
-            Command::ReadLink { address } => {
+            Command::ReadPackage { address } => {
                 (tr("read something on the web").into(), address.clone())
             }
             Command::UseService { .. } => self.tool_in_words(links),
@@ -277,9 +277,9 @@ impl Question {
                 },
                 "os.scale" => (tr("change how large things are").into(), String::new()),
                 "os.save_app" => (tr("save an app in the drawer").into(), String::new()),
-                "os.import_app" => {
-                    let source = payload["source"].as_str().unwrap_or_default();
-                    (tr("put an app in the drawer").into(), source.into())
+                "os.import_app" | "os.try_app" => {
+                    let name = payload["package"]["name"].as_str().unwrap_or_default();
+                    (tr("put an app in the drawer").into(), name.into())
                 }
                 "os.tag_app" | "os.export_app" | "os.remove_app" => {
                     let what = match msg_type.as_str() {

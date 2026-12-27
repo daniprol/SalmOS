@@ -4,6 +4,7 @@
 //! - In a repository it is a file `salmos.json`, with the other files beside it.
 //! - On its own it is one file such as `trips.salmos`: the same JSON, with the text of the other files in
 //!   `files`. So a link, a letter or a message to a friend can carry it, and any editor can show it.
+//! - A plain Lua file or a plain theme is a package too, one without a version, see [`Package::of_file`].
 //!
 //! ```json
 //! {
@@ -12,22 +13,25 @@
 //! }
 //! ```
 
+mod may;
+
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::app::{App, Capability};
 use crate::error::OsError;
+use crate::mode::Source;
+pub use may::May;
 
 /// The name of the file in a repository.
 pub const MANIFEST: &str = "salmos.json";
 /// The ending of a package in one file.
 pub const ENDING: &str = ".salmos";
-
-const FOLDER: &str = "folder:";
-const SITE: &str = "site:";
+/// The file beside the manifest with what is new, when [`Package::news`] doesn't say it.
+pub const CHANGES: &str = "CHANGES.md";
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Package {
@@ -39,9 +43,12 @@ pub struct Package {
     /// What it is good for, in one line.
     #[serde(default)]
     pub about: String,
+    /// What is new in this version, in the words of the author.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub news: String,
     #[serde(default)]
     pub kind: PackageKind,
-    /// The file that it begins with, such as `app.lua`, `app.wasm` or `theme.json`.
+    /// The file that it begins with: `app.lua` or `theme.json` when the author doesn't say it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub entry: String,
     /// The most that the app may ever do. The person sees it before they install it.
@@ -49,10 +56,12 @@ pub struct Package {
     pub may: May,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
-    /// The model that the app starts with, so that a document can come with the app that shows it.
+    /// What the app remembers at first, so that a document can come with the app that shows it: some fields
+    /// of its model, see [`crate::App::remembers`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
-    /// The other files, by their path. In a repository they are not here but beside the manifest.
+    /// The other files, by their path. In a repository, `entry` and [`CHANGES`] can be beside the manifest
+    /// instead, and whoever reads it puts them here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, PackedFile>,
 }
@@ -69,6 +78,17 @@ pub enum PackageKind {
     Settings,
 }
 
+impl PackageKind {
+    /// The usual name of the file that it begins with. The others have none.
+    pub fn usual_entry(self) -> &'static str {
+        match self {
+            PackageKind::App => "app.lua",
+            PackageKind::Theme => "theme.json",
+            PackageKind::Space | PackageKind::Settings => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PackedFile {
@@ -76,26 +96,100 @@ pub enum PackedFile {
     Bytes { base64: String },
 }
 
+/// What the drawer knows about an app that came as a package.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Installed {
+    /// Those of the package. The drawer can have another id for the app.
+    pub id: String,
+    pub version: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about: String,
+    pub source: PackageSource,
+    /// What the author asked for. The person can have given it less.
+    #[serde(default, skip_serializing_if = "May::is_nothing")]
+    pub asks: May,
+    /// The person or their agent changed the code since then. An update would take that away.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_changed: bool,
+    /// The version that the person doesn't want.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub skipped: String,
+}
+
 /// Where a package is from. Its updates come from there too.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "from", rename_all = "snake_case")]
 pub enum PackageSource {
     /// A repository on GitHub, such as `ana/trips`, and the commit that the person saw.
-    Repo {
-        repo: String,
-        commit: String,
-    },
+    Repo { repo: String, commit: String },
     Link {
         address: String,
+        /// Where it really is, such as `a.example`. A link can look like another one, or lead on.
+        site: String,
     },
     /// A file in the workspace.
-    File {
-        path: String,
-    },
+    File { path: String },
     /// Somebody sent it, see [`crate::people`].
-    Person {
-        handle: String,
-    },
+    Person { handle: String },
+}
+
+impl PackageSource {
+    /// The mark for everything that comes from there.
+    pub fn mark(&self) -> Source {
+        match self {
+            PackageSource::Repo { repo, .. } => Source::Page { site: format!("github.com/{repo}") },
+            PackageSource::Link { site, .. } => Source::Page { site: site.clone() },
+            PackageSource::File { path } => Source::File { path: path.clone() },
+            PackageSource::Person { handle } => Source::Guest { name: format!("@{handle}") },
+        }
+    }
+
+    /// A web page about it, for the Browser.
+    pub fn page(&self) -> Option<String> {
+        match self {
+            PackageSource::Repo { repo, .. } => Some(format!("https://github.com/{repo}")),
+            PackageSource::Link { address, .. } if address.contains("://") => Some(address.clone()),
+            PackageSource::Link { address, .. } => Some(format!("https://{address}")),
+            PackageSource::File { .. } | PackageSource::Person { .. } => None,
+        }
+    }
+
+    /// What a [`PackageReader`] takes to look there again. Files and friends don't have news by themselves.
+    pub fn address(&self) -> Option<&str> {
+        match self {
+            PackageSource::Repo { repo, .. } => Some(repo),
+            PackageSource::Link { address, .. } => Some(address),
+            PackageSource::File { .. } | PackageSource::Person { .. } => None,
+        }
+    }
+}
+
+/// Such as `github.com/ana/trips`, `a.example`, `got/trips.salmos` or `@ana`.
+impl fmt::Display for PackageSource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PackageSource::Repo { repo, .. } => write!(f, "github.com/{repo}"),
+            PackageSource::Link { site, .. } => write!(f, "{site}"),
+            PackageSource::File { path } => write!(f, "{path}"),
+            PackageSource::Person { handle } => write!(f, "@{handle}"),
+        }
+    }
+}
+
+/// `ana/trips` for the ways in which people write the address of a repository on GitHub.
+pub fn repo_of(words: &str) -> Option<String> {
+    let words = words.trim();
+    let path = words.strip_prefix("https://").unwrap_or(words);
+    let path = path.strip_prefix("www.").unwrap_or(path);
+    let path = path.strip_prefix("github.com/").unwrap_or(path).trim_end_matches('/');
+    let (owner, name) = path.split_once('/')?;
+    let name = name.strip_suffix(".git").unwrap_or(name);
+    let is_name = |name: &str| {
+        let is_letter = |it: char| it.is_ascii_alphanumeric() || "-_.".contains(it);
+        !name.is_empty() && !name.starts_with('.') && name.chars().all(is_letter)
+    };
+    // `a.example/water.lua` is a website. The name of an owner has no dot.
+    (is_name(owner) && is_name(name) && !owner.contains('.')).then(|| format!("{owner}/{name}"))
 }
 
 /// Gets a package from `owner/repo` or from a link, with all of its files. May take as long as it needs.
@@ -106,11 +200,17 @@ pub type PackageReader =
 impl Package {
     /// Reads `salmos.json` or a `.salmos` file, and refuses what could do harm by its name alone.
     pub fn read(text: &str) -> Result<Package, OsError> {
-        let package: Package = serde_json::from_str(text.trim_start_matches('\u{feff}'))?;
+        let mut package: Package = serde_json::from_str(text.trim_start_matches('\u{feff}'))?;
         let is_id = |id: &str| id.chars().all(|it| it.is_ascii_alphanumeric() || "-_".contains(it));
+        if package.name.trim().is_empty() || package.version.trim().is_empty() {
+            return Err(OsError::Invalid("a package needs a `name` and a `version`".into()));
+        }
         if package.id.is_empty() || !is_id(&package.id) {
             let problem = format!("`{}` is no id for a package. Use a-z, 0-9 and -", package.id);
             return Err(OsError::Invalid(problem));
+        }
+        if package.entry.is_empty() {
+            package.entry = package.kind.usual_entry().into();
         }
         let entry = Some(&package.entry).filter(|entry| !entry.is_empty());
         match package.files.keys().chain(entry).find(|path| !is_inside(path)) {
@@ -119,6 +219,43 @@ impl Package {
             }
             None => Ok(package),
         }
+    }
+
+    /// Reads any file that somebody shares: a package, or only the Lua code of an app or the JSON of a
+    /// theme. Those two have no version, and say nothing about themselves before somebody loads them.
+    /// `name` is the name of the file.
+    pub fn of_file(name: &str, text: &str) -> Result<Package, OsError> {
+        let text = text.trim_start_matches('\u{feff}');
+        let mut kind = PackageKind::App;
+        if text.trim_start().starts_with('{') {
+            let fields: Value = serde_json::from_str(text)?;
+            // Every theme is like another one.
+            if fields.get("like").is_none() {
+                return Package::read(text);
+            }
+            kind = PackageKind::Theme;
+        }
+        let entry = kind.usual_entry();
+        let name = name.rsplit('/').next().unwrap_or(name);
+        let name = name.rsplit_once('.').map_or(name, |(name, _)| name);
+        let files = [(entry.to_string(), PackedFile::Text(text.into()))].into();
+        Ok(Package { name: name.into(), kind, entry: entry.into(), files, ..Package::default() })
+    }
+
+    /// The package as the text of one file, which people can read in an editor.
+    pub fn to_file(&self) -> Result<String, OsError> {
+        Ok(serde_json::to_string_pretty(self)? + "\n")
+    }
+
+    /// Whether it is more than a plain file, see [`Package::of_file`].
+    pub fn has_manifest(&self) -> bool {
+        !self.version.is_empty()
+    }
+
+    /// The text that it begins with: the code of an app, or a theme.
+    pub fn code(&self) -> Option<&str> {
+        // Some editors on Windows begin a file with this letter that nobody sees.
+        self.text(&self.entry).map(|text| text.trim_start_matches('\u{feff}'))
     }
 
     /// The package without its files and its data, for a list.
@@ -140,176 +277,11 @@ fn is_inside(path: &str) -> bool {
     path.split('/').all(is_name) && !path.contains(['\\', ':', '\0'])
 }
 
-/// What an app may do. No code of the app and no patch can add to it.
-///
-/// As a list of words it is the same everywhere: in the first line of a Lua app (`-- may: fs_read, folder:notes`),
-/// in `salmos.json`, and on the screen before the person says yes.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(try_from = "Vec<String>", into = "Vec<String>")]
-pub struct May {
-    pub capabilities: Vec<Capability>,
-    /// The tools of outside services, such as `github.list_issues`.
-    pub services: Vec<String>,
-    /// The only folders of the workspace that it can use. Without any, it is the whole workspace.
-    pub folders: Vec<String>,
-    /// The websites that it can get data from, such as `api.weather.example`. Without any, it is none.
-    pub sites: Vec<String>,
-}
-
-impl May {
-    pub fn of(app: &dyn App) -> Self {
-        May {
-            capabilities: app.capabilities(),
-            services: app.services(),
-            folders: app.folders(),
-            sites: app.sites(),
-        }
-    }
-
-    pub fn is_nothing(&self) -> bool {
-        *self == May::default()
-    }
-
-    /// Whether all of it is in `other` too.
-    pub fn is_in(&self, other: &May) -> bool {
-        let are_folders_in = match (&self.folders[..], &other.folders[..]) {
-            (_, []) => true,
-            ([], _) => false,
-            (own, others) => own.iter().all(|it| others.iter().any(|other| is_under(it, other))),
-        };
-        self.capabilities.iter().all(|it| other.capabilities.contains(it))
-            && self.services.iter().all(|it| other.services.contains(it))
-            && self.sites.iter().all(|it| other.sites.contains(it))
-            && are_folders_in
-    }
-
-    /// What is in both of them.
-    pub fn limited_to(&self, most: &May) -> May {
-        let both = |own: &[String], others: &[String]| -> Vec<String> {
-            own.iter().filter(|it| others.contains(it)).cloned().collect()
-        };
-        let folders = match (&self.folders[..], &most.folders[..]) {
-            (own, []) => own.to_vec(),
-            ([], others) => others.to_vec(),
-            (own, others) => {
-                let inside: Vec<String> = own
-                    .iter()
-                    .filter(|it| others.iter().any(|o| is_under(it, o)))
-                    .cloned()
-                    .collect();
-                // An empty list would be all folders.
-                if inside.is_empty() { others.to_vec() } else { inside }
-            }
-        };
-        let capabilities = self.capabilities.iter().copied();
-        May {
-            capabilities: capabilities.filter(|it| most.capabilities.contains(it)).collect(),
-            services: both(&self.services, &most.services),
-            folders,
-            sites: both(&self.sites, &most.sites),
-        }
-    }
-
-    /// The words that SalmOS doesn't know are left out, because they allow nothing.
-    pub fn from_words<'a>(words: impl IntoIterator<Item = &'a str>) -> May {
-        let mut may = May::default();
-        for word in words {
-            // A word that means nothing here is no reason to give up on the others.
-            let _ = may.add(word.trim());
-        }
-        may
-    }
-
-    pub fn words(&self) -> Vec<String> {
-        let capabilities = self.capabilities.iter().map(|it| it.name());
-        let folders = self.folders.iter().map(|it| format!("{FOLDER}{it}"));
-        let sites = self.sites.iter().map(|it| format!("{SITE}{it}"));
-        capabilities.chain(self.services.iter().cloned()).chain(folders).chain(sites).collect()
-    }
-
-    fn add(&mut self, word: &str) -> Result<(), String> {
-        if let Some(folder) = word.strip_prefix(FOLDER) {
-            let folder = folder.trim_end_matches('/');
-            if !is_inside(folder) {
-                return Err(format!("`{folder}` is no folder of the workspace"));
-            }
-            self.folders.push(folder.into());
-        } else if let Some(site) = word.strip_prefix(SITE) {
-            self.sites.push(site.to_lowercase());
-        } else if let Ok(capability) = serde_json::from_value(Value::String(word.into())) {
-            self.capabilities.push(capability);
-        } else if word.contains('.') {
-            self.services.push(word.into());
-        } else {
-            return Err(format!("this SalmOS doesn't know `{word}`. A newer one may"));
-        }
-        Ok(())
-    }
-}
-
-/// Whether a folder is `other` or somewhere in it.
-fn is_under(folder: &str, other: &str) -> bool {
-    folder.strip_prefix(other).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-/// A manifest with an unknown word is refused: the app would not work, and nobody would know why.
-impl TryFrom<Vec<String>> for May {
-    type Error = String;
-
-    fn try_from(words: Vec<String>) -> Result<May, String> {
-        let mut may = May::default();
-        words.iter().try_for_each(|word| may.add(word))?;
-        Ok(may)
-    }
-}
-
-impl From<May> for Vec<String> {
-    fn from(may: May) -> Vec<String> {
-        may.words()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
-
-    fn may(words: &str) -> May {
-        May::from_words(words.split(','))
-    }
-
-    #[test]
-    fn what_an_app_may_do_is_a_list_of_words() {
-        let words = json!(["fs_read", "github.get_me", "folder:trips/2027", "site:api.a.example"]);
-        let may: May = serde_json::from_value(words.clone()).unwrap();
-        assert_eq!(may.capabilities, [Capability::FsRead]);
-        assert_eq!((may.services.len(), may.folders.len(), may.sites.len()), (1, 1, 1));
-        assert_eq!(json!(may), words);
-        for wrong in ["root", "folder:../x", "folder:/etc", "folder:", "folder:C:"] {
-            assert!(serde_json::from_value::<May>(json!([wrong])).is_err(), "{wrong}");
-            assert!(May::from_words([wrong]).is_nothing(), "{wrong}");
-        }
-    }
-
-    #[test]
-    fn a_limit_is_never_a_gift() {
-        for (app, most, both) in [
-            ("fs_read, shell, a.b", "fs_read, web, a.b, c.d", "fs_read, a.b"),
-            ("site:a.example, site:b.example", "site:b.example", "site:b.example"),
-            ("fs_read", "nothing", ""),
-            // Without a folder it is all of them.
-            ("folder:notes", "", "folder:notes"),
-            ("", "folder:notes", "folder:notes"),
-            ("folder:notes/a, folder:b", "folder:notes", "folder:notes/a"),
-            ("folder:notebook", "folder:notes", "folder:notes"),
-        ] {
-            assert_eq!(may(app).limited_to(&may(most)), may(both), "{app} in {most}");
-            assert!(may(app).limited_to(&may(most)).is_in(&may(most)));
-        }
-        assert!(!may("").is_in(&may("folder:notes")) && may("folder:notes").is_in(&may("")));
-        assert!(!may("site:a.example").is_in(&may("site:b.example")));
-    }
 
     #[test]
     fn a_package_is_one_text() {
@@ -320,6 +292,43 @@ mod tests {
         assert_eq!(package.kind, PackageKind::App);
         assert_eq!(Package::read(&json!(package).to_string()).unwrap(), package);
         assert!(package.manifest().files.is_empty());
+    }
+
+    #[test]
+    fn a_plain_file_is_a_package_without_a_version() {
+        let app = Package::of_file("got/water.lua", "\u{feff}app = {}").unwrap();
+        assert_eq!((app.name.as_str(), app.code()), ("water", Some("app = {}")));
+        assert!(app.kind == PackageKind::App && !app.has_manifest());
+        let theme = Package::of_file("ocean.json", r#" { "like": "win95" }"#).unwrap();
+        assert!(theme.kind == PackageKind::Theme && theme.code().is_some());
+        let package = r#"{ "id": "trips", "name": "Trips", "version": "1" }"#;
+        assert!(Package::of_file("x.salmos", package).unwrap().has_manifest());
+        for wrong in ["{", "{}", r#"{ "id": "trips", "name": "Trips", "version": "" }"#] {
+            assert!(Package::of_file("x.salmos", wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn people_write_a_repository_in_several_ways() {
+        for words in [
+            " ana/trips ",
+            "github.com/ana/trips/",
+            "https://github.com/ana/trips",
+            "https://www.github.com/ana/trips.git",
+        ] {
+            assert_eq!(repo_of(words).as_deref(), Some("ana/trips"), "{words}");
+        }
+        for words in [
+            "trips",
+            "a.example/water.lua",
+            "https://a.example/b",
+            "https://github.com/ana/trips/blob/main/app.lua",
+            "ana/..",
+            "ana/trips?x",
+            "/trips",
+        ] {
+            assert_eq!(repo_of(words), None, "{words}");
+        }
     }
 
     #[test]

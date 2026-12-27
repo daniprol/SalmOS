@@ -5,12 +5,12 @@ use os_core::{Command, MailAction, tr, tr_with};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::changes::browse;
 use super::invite::{moments, reply_in_words};
 use super::list::learn_times;
 use super::model::{Model, Notice, Offer, Page, mail};
 use super::writing::Writing;
 use crate::apps::file_kinds::opens_path;
+use crate::apps::widgets::browse;
 use crate::apps::widgets::send;
 
 /// For so many letters that come at once the small model is asked. After a night without network the

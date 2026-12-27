@@ -4,9 +4,9 @@
 use os_core::mail::Unsubscribe;
 use os_core::{Command, MailAction, tr, tr_with};
 
-use super::changes::browse;
 use super::letter::links_of;
 use super::model::{Model, Notice, Offer, mail};
+use crate::apps::widgets::browse;
 use crate::apps::widgets::shorten;
 
 impl Model {

@@ -211,8 +211,14 @@ fn agents_leave_the_history_of_a_person_alone() {
 
 #[test]
 fn only_the_person_here_changes_the_drawer() {
-    for msg_type in ["os.save_app", "os.tag_app", "os.export_app", "os.import_app", "os.remove_app"]
-    {
+    for msg_type in [
+        "os.save_app",
+        "os.tag_app",
+        "os.export_app",
+        "os.import_app",
+        "os.try_app",
+        "os.remove_app",
+    ] {
         assert!(may_send(&Actor::Human, msg_type));
         for actor in [Actor::Remote("dani".into()), Actor::Agent("hint".into()), agent()] {
             assert!(!may_send(&actor, msg_type), "{actor} {msg_type}");
@@ -292,7 +298,7 @@ fn a_mode_decides_what_the_agent_may_do_without_a_question() {
     let private = Reach { is_private: true, ..usual };
     let only_reads = Reach { only_reads: true, ..usual };
     let page = Command::Browse { action: PageAction::Back, ask_first: true };
-    let link = Command::ReadLink { address: "a.example/x.lua".into() };
+    let link = Command::ReadPackage { address: "a.example/x.lua".into() };
     let address = PageAction::Open { url: "https://a.example/".into() };
     let address = Command::Browse { action: address, ask_first: false };
     for (command, overwrites, reach, plain, foreign) in [

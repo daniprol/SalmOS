@@ -235,7 +235,7 @@ fn a_patch_can_not_add_a_tool_even_when_the_app_is_saved() {
     desk.os.patch_app(agent(), "reader", more).unwrap();
     assert_eq!(desk.os.app("reader").unwrap().services(), [READ]);
     desk.person("reader", "os.save_app", json!({}));
-    assert_eq!(desk.os.saved_apps()[0].services, [READ]);
+    assert_eq!(desk.os.saved_apps()[0].may.services, [READ]);
 }
 
 #[test]

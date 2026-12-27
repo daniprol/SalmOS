@@ -2,7 +2,8 @@
 
 use os_core::{
     App, AppInfo, AppState, Brain, Capability, Change, Command, EventRecord, EventStore, IconName,
-    InMemoryEventStore, JournalStep, LlmCall, Message, OsError, Run, SystemInfo, Timer, UiNode,
+    InMemoryEventStore, JournalStep, LlmCall, Message, OsError, Package, PackageSource, Run,
+    SystemInfo, Timer, UiNode,
 };
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -412,4 +413,14 @@ impl EventStore for SharedStore {
     fn value(&self, key: &str) -> Result<Option<Value>, OsError> {
         self.0.borrow().value(key)
     }
+}
+
+/// What `os.import_app` gets for the plain Lua file `<name>.lua`.
+pub fn lua_file(name: &str, code: &str) -> Value {
+    shared(name, code, &PackageSource::File { path: format!("{name}.lua") })
+}
+
+/// The same for a file from somewhere else.
+pub fn shared(name: &str, code: &str, source: &PackageSource) -> Value {
+    json!({ "package": Package::of_file(name, code).unwrap(), "source": source })
 }
