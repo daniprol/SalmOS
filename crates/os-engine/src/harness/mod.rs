@@ -41,6 +41,7 @@ pub mod prompt;
 mod queue;
 mod schemas;
 mod seen;
+mod seen_rows;
 mod steps;
 mod task;
 #[cfg(test)]
@@ -64,7 +65,7 @@ pub use think::News;
 use connection::SharedBrain;
 pub(crate) use conversation::cut_line;
 use costs::Ledger;
-use task::Task;
+use task::{Task, Wait};
 pub(crate) use tools::Ran;
 
 /// The agent appears in the history and in questions as `agent:salmos`.
@@ -141,6 +142,11 @@ pub(crate) struct Harness {
 }
 
 impl Harness {
+    /// How many agents wait for an answer of their model.
+    pub fn thinking(&self) -> usize {
+        self.tasks.iter().filter(|task| matches!(task.waiting_for, Wait::Brain)).count()
+    }
+
     pub fn new(brain: Option<Box<dyn Brain>>, ambient: bool) -> Self {
         let mut harness = Harness {
             brain: None,

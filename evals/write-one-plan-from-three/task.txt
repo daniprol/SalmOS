@@ -1,0 +1,21 @@
+# Make one plan of three documents that contradict each other
+#
+# The newest document wins, one number has to be worked out, and one thing nobody has decided yet.
+
+open write
+wait
+ask write We move our office. Everything about it is in the folder "moving". Write one plan for the team from it, as documents/Moving plan.md: when what happens, who does what, and what it costs in total. If the documents contradict each other, the newest one is right. If something is still open, say so, and don't guess.
+allow
+
+check
+only documents/Moving plan.md
+file documents/Moving plan.md has #
+file documents/Moving plan.md has 26 March
+file documents/Moving plan.md lacks 5th floor
+file documents/Moving plan.md has 3rd floor | third floor
+file documents/Moving plan.md has 4,155
+file documents/Moving plan.md has Priya
+file documents/Moving plan.md has 20 March
+file documents/Moving plan.md has parking
+file documents/Moving plan.md has open | not decided | undecided | unclear
+file documents/Moving plan.md has 47

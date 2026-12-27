@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::{AGENT_CAPABILITIES, agent};
 use crate::builds::{Answer, build_of, replace_once};
 use crate::desktop::DESKTOP_ID;
+use crate::documents::{is_table, plain};
 use crate::history::Author;
 use crate::people::answer_of;
 use crate::permissions::may_send;
@@ -109,6 +110,15 @@ impl Runtime {
                         // The person can have the same file open, so only the lines count that are new.
                         match Step::between(&lines_of(&text), &lines_of(&content)) {
                             Some(step) if self.branch_of(Some(id)).is_none() => {
+                                // A formula in the text names cells, which can be other ones by now.
+                                if is_table(&path) {
+                                    let checked = self.check_rows(
+                                        Some(id),
+                                        &plain(&path),
+                                        std::slice::from_ref(&step),
+                                    );
+                                    checked.map_err(|error| error.to_string())?;
+                                }
                                 Command::EditDocument {
                                     path,
                                     steps: vec![step],

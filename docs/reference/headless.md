@@ -121,6 +121,7 @@ salmos --headless --brain demo --run 'key ctrl+k' --run 'write make a timer' --r
 | :-- | :-- |
 | `copy <text>` | Copy a text, as in another program. For when [the clipboard is watched](../get-started/models.md#the-clipboard) |
 | `ask <window> <request>` | Ask the agent. `desktop` is about all windows |
+| `start <window> <request>` | The same, but the next commands don't wait for the agent. So the person can go on working beside it, until `wait` without a number |
 | `patch <window> <file.lua>` | [Change a running app](../apps/patches.md) with Lua code |
 | `instructions` | What a model has to know to [answer for `--brain stdio`](../agents/programs.md#as-the-model) |
 | `permit`, `permit always`, `permit trust`, `deny` | Answer the question on the screen. `always` and `trust` are its other buttons |

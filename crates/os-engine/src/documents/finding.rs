@@ -53,6 +53,7 @@ impl Runtime {
     /// Makes the steps of a command that replaces words, changes a table or takes changes back. It happens before the
     /// gate, so that a question shows the lines, and nothing else is changed than what somebody agreed to.
     pub(crate) fn with_steps(&self, request: &mut Request) -> Result<(), OsError> {
+        let run = request.run().map(String::from);
         if let Command::EditDocument { path, style: Some(_), .. } = &request.command {
             let path = plain(path);
             return self.with_style(request, &path);
@@ -74,6 +75,7 @@ impl Runtime {
         let document = self.documents.opened_by(&request.window_id, &plain(path))?;
         if !table.is_empty() {
             *steps = document.steps_for("", &std::mem::take(table))?;
+            self.check_rows(run.as_deref(), &plain(path), steps)?;
         }
         let Some(replace) = replace.take() else { return Ok(()) };
         *steps = match self.sheet_shown(&request.window_id, &plain(path)) {

@@ -1,0 +1,14 @@
+# Build a feature across several files, from a plan with six points
+#
+# `check.py` tries every point from the outside, and the agent never sees it. For a large model.
+
+open code
+send code open_file {"path": "docs/recurring.md"}
+ask code Build what this plan says, with tests for it, and add it to the README. The old tests have to go on working.
+allow
+keep
+
+check
+runs python3 -m unittest
+runs python3 {task}/check.py
+file README.md has recurring

@@ -7,7 +7,7 @@ use os_core::document::cells::{BREAK, CELL, cells_of};
 use os_core::document::looks::{CellLook, comment_on};
 use os_core::document::results::{Results, shown_in};
 use os_core::document::sheets::{is_book, sheets_of};
-use os_core::document::text_of;
+use os_core::document::{column_name, text_of};
 use os_core::{ChangeKind, Line, LineKind, OsError, tr, tr_with};
 use serde_json::json;
 
@@ -94,14 +94,17 @@ fn with_results(lines: &[Line], results: &Results) -> String {
     }
     for sheet in sheets {
         let _ = writeln!(text, "# {}", sheet.name(lines));
-        for (row, line) in lines[sheet.rows.clone()].iter().enumerate() {
+        let rows = &lines[sheet.rows.clone()];
+        let width = rows.iter().map(filled).max().unwrap_or(0);
+        // Without the letters, a model takes the numbers of the rows for the column A.
+        let letters: String = (0..width).map(|it| format!("\t{}", column_name(it))).collect();
+        if width > 0 {
+            let _ = writeln!(text, "{letters}");
+        }
+        for (row, line) in rows.iter().enumerate() {
             let shown = results.get(sheet.rows.start + row);
             let mut cells = cells_of(&line.text, CELL);
-            // There can be a comment on an empty cell.
-            let comments =
-                line.cells.iter().filter(|mark| matches!(mark.look, CellLook::Comment(_)));
-            let end = comments.map(|mark| mark.to).max().unwrap_or(0);
-            cells.resize(cells.len().max(end), String::new());
+            cells.resize(cells.len().max(filled(line)), String::new());
             let cells = cells.into_iter().enumerate();
             let cells = cells.map(|(column, cell)| {
                 let shown = shown.and_then(|shown| shown_in(shown, column));
@@ -118,6 +121,14 @@ fn with_results(lines: &[Line], results: &Results) -> String {
         }
     }
     text
+}
+
+/// How many cells a row has, without the empty ones at its end. There can be a comment on an empty cell.
+fn filled(row: &Line) -> usize {
+    let comments = row.cells.iter().filter(|mark| matches!(mark.look, CellLook::Comment(_)));
+    let cells = cells_of(&row.text, CELL);
+    let last = cells.iter().rposition(|cell| !cell.is_empty()).map_or(0, |last| last + 1);
+    comments.map(|mark| mark.to).max().unwrap_or(0).max(last)
 }
 
 #[cfg(test)]
@@ -142,8 +153,7 @@ mod tests {
             exact: "6".into(),
         };
         let results = vec![Vec::new(), Vec::new(), Vec::new(), Vec::new(), vec![shown]];
-        let text =
-            "Rate\t=2\t\n# Prices\n1\tTea\t3\n2\t\t (comment: Which one?)\n3\tSum\t=B1*2 is 6.00\n";
+        let text = "Rate\t=2\t\n# Prices\n\tA\tB\n1\tTea\t3\n2\t\t (comment: Which one?)\n3\tSum\t=B1*2 is 6.00\n";
         assert_eq!(with_results(&lines, &results), text);
         assert_eq!(readable(&lines), "Rate\t=2\t\n# Prices\nTea\t3\n\nSum\t=B1*2\n");
     }

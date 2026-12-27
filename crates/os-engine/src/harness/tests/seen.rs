@@ -10,7 +10,7 @@ use super::*;
 
 const GATE: &str = "echo gate";
 
-fn read(path: &str) -> ToolCall {
+pub(super) fn read(path: &str) -> ToolCall {
     ToolCall::FsOps {
         op: FsOp::Read,
         path: path.into(),
@@ -39,7 +39,7 @@ fn button(id: &str) -> String {
 }
 
 /// An agent that looks with `look`, waits at the gate, and then goes on with `answers`.
-fn gated(look: Vec<ToolCall>, answers: Vec<Vec<ToolCall>>) -> Vec<Vec<ToolCall>> {
+pub(super) fn gated(look: Vec<ToolCall>, answers: Vec<Vec<ToolCall>>) -> Vec<Vec<ToolCall>> {
     let mut first = look;
     first.push(shell(GATE));
     std::iter::once(first).chain(answers).collect()
@@ -47,14 +47,14 @@ fn gated(look: Vec<ToolCall>, answers: Vec<Vec<ToolCall>>) -> Vec<Vec<ToolCall>>
 
 impl TestDesk {
     /// The person says yes to the oldest question of an agent.
-    fn permit(&mut self, request: &str) {
+    pub(super) fn permit(&mut self, request: &str) {
         let run = self.run_for(request).id;
         self.answer_run(&run, "os.permit", json!({}));
     }
 }
 
 /// What came of the calls of an agent, as its model saw it the last time it was asked.
-fn results(seen: &Mutex<Seen>, request: &str) -> Vec<ToolResult> {
+pub(super) fn results(seen: &Mutex<Seen>, request: &str) -> Vec<ToolResult> {
     let last = requests(seen).into_iter().rfind(|it| it.prompt == request).unwrap();
     last.history.into_iter().map(|(_, result)| result).collect()
 }

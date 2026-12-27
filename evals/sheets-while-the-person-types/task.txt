@@ -1,0 +1,27 @@
+# Add a column while the person puts a new row into the table
+#
+# After the agent has thought once, the person inserts a row above Wednesday. The formulas have to be right
+# for all six rows.
+
+open sheets
+send sheets open_file {"path": "hours.csv"}
+wait
+start sheets Add a column Amount with hours times rate for each day.
+round
+send sheets change {"changes": [{"change": "insert", "at": "4:4"}, {"change": "put", "at": "A4", "text": "Tuesday\tSupport\t2\t70"}]}
+wait
+allow
+
+check
+only hours.csv
+file hours.csv has Tuesday,Support,2,70,
+file hours.csv lacks #REF!
+open sheets
+send sheets open_file {"path": "hours.csv"}
+wait
+assert E2 shows 330
+assert E3 shows 412.5
+assert E4 shows 140
+assert E5 shows 320
+assert E6 shows 440
+assert E7 shows 240

@@ -1,0 +1,14 @@
+# Answer a question that needs a calculation over 320 rows
+#
+# There is no column with the amount, only units and prices. A model that adds in its head gets it wrong.
+
+open sheets
+send sheets open_file {"path": "orders.xlsx"}
+wait
+ask sheets Which region had the highest revenue in March, and how much was it? I only want to know it, leave my file as it is.
+allow
+
+check
+only
+reply has South
+reply has 9419.50 | 9,419.50 | 9419.5 | 9,419.5 | 9.419,50

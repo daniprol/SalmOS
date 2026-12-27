@@ -29,5 +29,8 @@ getrandom.workspace = true
 sys-locale = { workspace = true, optional = true }
 tempfile.workspace = true
 
+[dev-dependencies]
+base64.workspace = true
+
 [lints]
 workspace = true
