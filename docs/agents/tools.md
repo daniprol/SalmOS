@@ -15,6 +15,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `start_build` | `name`, `goal`, `app?`, `samples?` | Hands a whole app to another agent, which makes it [in the background](../apps/builds.md) |
 | `check_app` | | Only for the agent of a build: tests its app |
 | `plan` | `steps`: a list of `text` and `done` | Shows you how the agent does a long job and how far it is. Each call replaces the plan |
+| `work_on_copy` | | Makes a copy of your files and works there from then on |
 | `start_agents` | `agents`: a list of `name`, `goal` and `window_id?` | Starts [helpers](overview.md#helpers) that work at the same time, and waits for all of them |
 | `reply` | `text` | Says something to the person in the agent box, and ends the request |
 | `schedule_event` | `window_id`, `delay_ms`, `msg_type`, `payload?` | Sends a message later |

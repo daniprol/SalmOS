@@ -72,6 +72,7 @@ impl Runtime {
             language: spoken(),
             background: self.harness.request_of(id).is_some_and(|it| it.scheduled().is_some()),
             mode: self.harness.mode_of(Some(id)),
+            on_copy: self.about_copy(id),
             target,
             small_model: background && self.must_save(),
             copied,

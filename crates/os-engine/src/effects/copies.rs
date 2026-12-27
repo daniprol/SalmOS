@@ -28,9 +28,10 @@ const RUNNING: &str = "running";
 
 /// All files and folders of the workspace, by their paths.
 #[derive(Default)]
-struct Look {
-    files: BTreeMap<String, Metadata>,
-    folders: BTreeSet<String>,
+pub(crate) struct Look {
+    pub files: BTreeMap<String, Metadata>,
+    pub folders: BTreeSet<String>,
+    pub links: BTreeSet<String>,
 }
 
 /// The workspace as it was before a command.
@@ -51,8 +52,7 @@ impl Copies {
         if trash.starts_with(root) {
             return None;
         }
-        let mut before = Look::default();
-        before.add_folder(root, "")?;
+        let before = Look::at(root)?;
         let began = SystemTime::now();
         let folder = trash.join(free_folder(trash, RUNNING)?);
         let (trash, copied) = (trash.into(), BTreeSet::new());
@@ -83,10 +83,7 @@ impl Copies {
     }
 
     fn changes(&self) -> Option<ChangeKind> {
-        let mut now = Look::default();
-        if now.add_folder(&self.root, "").is_none() {
-            return Some(no_copies());
-        }
+        let Some(now) = Look::at(&self.root) else { return Some(no_copies()) };
         let before = &self.before;
         let paths: BTreeSet<&String> = before.files.keys().chain(now.files.keys()).collect();
         let changed: Vec<&String> =
@@ -104,11 +101,8 @@ impl Copies {
                 continue;
             }
             let before = is_kept.then(|| fs::metadata(&old).ok()).flatten();
-            let version = |details: &Metadata, is_at: &Path, side: &str| FileVersion {
-                size: details.len(),
-                modified: modified(details),
-                content: number_of(is_at),
-                kept: format!("{TRASH}/{kept}/{side}/{path}"),
+            let version = |details: &Metadata, is_at: &Path, side: &str| {
+                version_of(details, is_at, format!("{TRASH}/{kept}/{side}/{path}"))
             };
             let before = before.map(|details| version(&details, &old, "before"));
             let after = now.files.get(path);
@@ -141,8 +135,21 @@ pub fn no_copies() -> ChangeKind {
     ChangeKind::FilesChanged { files: Vec::new(), missed: Vec::new(), made_folders, gone_folders }
 }
 
+/// A file as it is now, for the history. `kept` is its place in the trash.
+pub(crate) fn version_of(details: &Metadata, is_at: &Path, kept: String) -> FileVersion {
+    let (size, modified) = (details.len(), modified(details));
+    FileVersion { size, modified, content: number_of(is_at), kept }
+}
+
 impl Look {
-    /// Adds what is in a folder. Links are left out, and so is the trash. `None` when it is too much.
+    /// Looks at everything in a folder but the trash. `None` when it is too much.
+    pub fn at(root: &Path) -> Option<Look> {
+        let mut look = Look::default();
+        look.add_folder(root, "")?;
+        Some(look)
+    }
+
+    /// Adds what is in a folder, without following links.
     fn add_folder(&mut self, root: &Path, folder: &str) -> Option<()> {
         // What can't be read can't be brought back either.
         for entry in fs::read_dir(root.join(folder)).into_iter().flatten().flatten() {
@@ -159,6 +166,8 @@ impl Look {
                 self.folders.insert(path);
             } else if details.is_file() {
                 self.files.insert(path, details);
+            } else if details.is_symlink() {
+                self.links.insert(path);
             }
         }
         (self.files.len() + self.folders.len() <= MAX_FILES).then_some(())
@@ -198,7 +207,7 @@ pub fn without(change: ChangeKind, touched: &[String]) -> Option<ChangeKind> {
 }
 
 /// Makes a new folder in the trash, such as `command-1`.
-fn free_folder(trash: &Path, name: &str) -> Option<String> {
+pub(crate) fn free_folder(trash: &Path, name: &str) -> Option<String> {
     fs::create_dir_all(trash).ok()?;
     (1..).map(|number| format!("{name}-{number}")).find_map(|folder| {
         match fs::create_dir(trash.join(&folder)) {
@@ -210,7 +219,7 @@ fn free_folder(trash: &Path, name: &str) -> Option<String> {
 }
 
 /// The copy keeps the time, so that a file that comes back has its old one.
-pub(super) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }
@@ -228,14 +237,18 @@ fn move_file(from: &Path, to: &Path) -> bool {
 }
 
 /// Nanoseconds since 1970. 0 on a disk that does not know.
-fn modified(details: &Metadata) -> u64 {
-    let since = details.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok());
+pub(crate) fn modified(details: &Metadata) -> u64 {
+    details.modified().map_or(0, nanoseconds)
+}
+
+pub(crate) fn nanoseconds(at: SystemTime) -> u64 {
+    let since = at.duration_since(UNIX_EPOCH).ok();
     since.and_then(|since| u64::try_from(since.as_nanos()).ok()).unwrap_or(0)
 }
 
 /// A number for what is in a file (FNV-1a). It stays the same in every version of SalmOS, because
 /// the history stores it. `None` for a file that can't be read.
-fn number_of(path: &Path) -> Option<u64> {
+pub(crate) fn number_of(path: &Path) -> Option<u64> {
     let mut file = BufReader::new(File::open(path).ok()?);
     let mut number = 0xcbf2_9ce4_8422_2325_u64;
     loop {

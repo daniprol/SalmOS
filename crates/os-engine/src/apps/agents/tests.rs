@@ -157,7 +157,7 @@ fn an_app_comes_from_a_run_that_did_something() {
     agents.runs[0].build = Some("old-app".into());
     assert!(agents.view().find("make_app").is_none() && is_on(&agents, "see_app"));
     agents.gets("see_app", json!({}));
-    assert!(agents.shows_builds);
+    assert_eq!(agents.page, Page::Builds);
 }
 
 #[test]

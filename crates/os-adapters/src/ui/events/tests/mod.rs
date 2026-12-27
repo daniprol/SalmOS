@@ -6,6 +6,7 @@ mod carrying;
 mod chat_log;
 mod choosing;
 mod context;
+mod copying;
 mod feed;
 mod finding;
 mod follow;

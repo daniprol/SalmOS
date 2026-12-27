@@ -35,6 +35,7 @@ use os_core::{
     ThemeShelf, ToolResult,
 };
 
+use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::drawer::{Memory, Shelf};
@@ -133,6 +134,7 @@ pub struct Runtime {
     pub(crate) drawer: Shelf,
     pub(crate) memory: Memory,
     pub(crate) builds: Projects,
+    pub(crate) branches: Branches,
     pub(crate) fits: Option<FitCheck>,
     /// The steps that have a command on a background thread, once for each command.
     pub(crate) running: Vec<u64>,

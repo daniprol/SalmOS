@@ -42,10 +42,12 @@ pub(crate) struct Task {
     /// What the agent did so far.
     pub(super) history: Vec<(ToolCall, ToolResult)>,
     pub(super) turns: usize,
+    /// Whether it is clear on which files it works.
+    pub(super) is_prepared: bool,
     /// Its brain, and the number of that brain.
     pub(super) brain: Option<(u64, SharedBrain)>,
     /// The calls of the latest answer that did not run yet.
-    pub(super) calls: VecDeque<ToolCall>,
+    pub(crate) calls: VecDeque<ToolCall>,
     pub(super) waiting_for: Wait,
     /// The message to an app whose consequences it waits for.
     pub(super) followed: Option<Followed>,
@@ -112,12 +114,13 @@ impl Runtime {
     }
 
     /// Lets the work on a run begin.
-    pub(super) fn add_task(&mut self, id: &str, prompt: AgentPrompt) {
+    pub(crate) fn add_task(&mut self, id: &str, prompt: AgentPrompt) {
         self.harness.tasks.push(Task {
             id: id.into(),
             prompt,
             history: Vec::new(),
             turns: 0,
+            is_prepared: false,
             brain: None,
             calls: VecDeque::new(),
             waiting_for: Wait::Nothing,
@@ -174,6 +177,10 @@ impl Runtime {
                 self.finish_step(step, result);
             }
             Wait::Nothing if !may_go_on => return false,
+            Wait::Nothing if !task.is_prepared => {
+                task.is_prepared = true;
+                self.prepare_copy(id);
+            }
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(id),
             Wait::Nothing if task.turns >= task.prompt.max_turns.unwrap_or(MAX_TURNS) => {
                 let problem =
@@ -195,6 +202,16 @@ impl Runtime {
             }
         }
         true
+    }
+
+    /// Ends a task while it waits for the result of a step, because it can't go on without it.
+    pub(crate) fn fail_task(&mut self, id: &str, problem: String) {
+        let Some(index) = self.harness.tasks.iter().position(|task| task.id == id) else { return };
+        let task = self.harness.tasks.remove(index);
+        if let Wait::Result { step, .. } = task.waiting_for {
+            self.finish_step(step, ToolResult::error(&problem));
+        }
+        self.end_run(id, task.prompt.scheduled, Outcome::Failed(problem));
     }
 
     /// Ends a task on its own.

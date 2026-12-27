@@ -52,10 +52,10 @@ fn the_arrows_go_through_the_modes() {
     assert_eq!(person.draft(), "next");
 
     person.clicks(DESKTOP, MODE);
-    person.presses(Key::Up);
+    (0..3).for_each(|_| drop(person.presses(Key::Up)));
     assert!(!person.has(BOX_START_YOLO));
     assert_sent(&person.presses(Key::Enter), &[]);
-    assert!(person.has(BOX_START_YOLO), "from the first one up is the last one");
+    assert!(person.has(BOX_START_YOLO), "from the first one up are the last ones");
 }
 
 #[test]

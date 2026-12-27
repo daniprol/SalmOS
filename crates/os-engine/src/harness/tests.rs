@@ -17,6 +17,7 @@ use crate::runtime::test_app::{SharedStore, TestDesk};
 
 mod clipboard;
 mod confined;
+mod copies;
 mod foreign;
 mod helpers;
 mod lasting;

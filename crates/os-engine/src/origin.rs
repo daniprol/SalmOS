@@ -19,7 +19,7 @@ use crate::history::Author;
 use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
 
-pub(crate) use marks::{Marks, add_all};
+pub(crate) use marks::{Marks, PACKAGES, add_all};
 
 /// Apps that show what the agents did, with the words that they have read.
 const REPORTS: [&str; 4] = [ACTIVITY_ID, AGENTS_ID, HISTORY_ID, SCHEDULE_ID];

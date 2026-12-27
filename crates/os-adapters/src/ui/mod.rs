@@ -29,6 +29,7 @@ mod at_work;
 mod card;
 mod context_menu;
 mod mode;
+mod on_copy;
 mod outline;
 mod talk;
 #[cfg(test)]

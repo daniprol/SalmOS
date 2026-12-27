@@ -58,7 +58,7 @@ impl Controller {
         let choosing = self.view.agent_box.choosing.as_ref().filter(|it| !it.is_warned);
         let (Some(choosing), Key::Up | Key::Down) = (choosing, key) else { return false };
         let Some(now) = mode(scene.desktop, &self.view) else { return false };
-        let rows = mode_rows(now, scene.desktop, choosing);
+        let rows = mode_rows(now, scene.desktop, &self.view, choosing);
         let ids: Vec<&str> = rows.iter().filter_map(UiNode::id).collect();
         let is_focused = |id: &&str| self.view.is_focused(DESKTOP, id);
         let is_now = |id: &&str| mode_of_row(id) == Some(now);
