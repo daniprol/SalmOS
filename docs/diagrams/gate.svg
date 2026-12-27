@@ -1,0 +1,29 @@
+<svg viewBox="0 0 800 264" role="img" aria-labelledby="gate-title gate-text">
+  <title id="gate-title">How a command is checked</title>
+  <desc id="gate-text">First, SalmOS checks whether the app may do this at all. If not, the command is refused. What you do yourself in an app with its original code runs. Other commands run if they are harmless, such as reading a file, or if you agreed before: by the limits of an app, by working on a copy, or by the mode. Everything else becomes a question that only you can answer.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="head" d="M0 0L8 4L0 8z"/>
+    </marker>
+  </defs>
+  <rect class="box" x="10" y="29" width="140" height="30" rx="15"/><text x="80" y="49">A command</text>
+  <path class="line" d="M150 44H188"/>
+  <rect class="box" x="190" y="15" width="170" height="58" rx="8"/>
+  <text class="name" x="275" y="40">May the app?</text><text class="note" x="275" y="58">its capabilities, folders</text>
+  <path class="line" d="M360 44H418"/><text class="note" x="386" y="36">yes</text>
+  <rect class="box" x="420" y="15" width="170" height="58" rx="8"/>
+  <text class="name" x="505" y="40">Whose wish is it?</text><text class="note" x="505" y="58">yours, or not</text>
+  <path class="line" d="M590 44H658"/><text class="note" x="622" y="36">yours</text>
+  <rect class="box" x="660" y="29" width="130" height="30" rx="15"/><text x="725" y="49">Runs</text>
+  <path class="line" d="M275 73V208"/><text class="note" x="290" y="96">no</text>
+  <rect class="box" x="210" y="210" width="130" height="30" rx="15"/><text x="275" y="230">Refused</text>
+  <path class="line" d="M505 73V108"/><text class="note" x="540" y="96">not yours</text>
+  <rect class="box" x="420" y="110" width="170" height="58" rx="8"/>
+  <text class="name" x="505" y="135">Free, or agreed before?</text><text class="note" x="505" y="153">limits, a copy, the mode</text>
+  <path class="line" d="M590 139H725V61"/><text class="note" x="622" y="130">yes</text>
+  <path class="line" d="M505 168V196"/><text class="note" x="520" y="186">no</text>
+  <rect class="box gate" x="420" y="198" width="170" height="58" rx="8"/>
+  <text class="name" x="505" y="223">A question</text><text class="note" x="505" y="241">only you can answer</text>
+  <path class="line" d="M590 227H760V61"/><text class="note" x="640" y="219">Allow</text>
+  <path class="line" d="M420 227H342"/><text class="note" x="380" y="219">Deny</text>
+</svg>

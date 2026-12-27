@@ -1,0 +1,76 @@
+# Inside: from widgets to pixels
+
+*For people who read or change the code. [Widgets](../apps/widgets.md) and [Make your own theme](../themes/make-your-own.md) are for those who use
+them.*
+
+## The way
+
+```text
+Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (window, PNG)
+                            ├─────────► hit      (what is under the mouse?)
+                            ├─────────► ascii    (for agents and tests)
+                            └─────────► fits     (what is cut off?)
+```
+
+| Place | What it does |
+| :-- | :-- |
+| `os-engine/src/desktop/screen.rs` | Makes the `Desktop`: the view of every app, and what only the OS adds, such as errors, signs and suggestions |
+| `os-adapters/src/ui/layout/` | Gives every widget a box. Pure arithmetic |
+| `os-adapters/src/ui/draw/` | Goes through the boxes and calls the painters |
+| `os-adapters/src/ui/hit.rs`, `events/` | From the mouse and the keyboard to messages |
+| `os-adapters/src/ui/outline.rs` | The desktop as text, in few tokens. The headless command `tree` prints it |
+| `os-adapters/src/ui/headless.rs` | The renderer without a screen |
+| `os-adapters/src/window/` | The real window, with winit. It knows nothing about the OS behind it |
+| `os-look/` | Themes, fonts, icons, wallpapers, and one painter for each widget |
+
+Drawing and the mouse use the same boxes, so what you see is what you click. One drawer serves every theme.
+
+## Rules
+
+- **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer (`view_state.rs`). They are not in the tree and never
+  go over the network. The same goes for what a person types in the agent box and what it finds.
+- **The OS draws what people must be able to trust.** The question before something dangerous, the signs below a title, the agent box and the
+  mark of an agent at work are not widgets that an app can return. `Permission` is a widget, but SalmOS refuses it from an app.
+- **Layout is in logical pixels, drawing in real ones.** `os_core::Display` says how many pixels the screen has, and the scale in percent. Only
+  `os_look::Canvas` multiplies by it, and it rounds edges to real pixels, so any scale is sharp. Whoever draws makes the `Display` and tells the OS with
+  `Runtime::set_display`. The wish of the person is in `Settings.scale`.
+- **Sizes are a theme.** `Theme::sized` (`os-look/src/theme/sized.rs`) makes a theme with larger letters, icons or buttons from `Settings.sizes`. Layout
+  and painters ask it, such as `theme.tall(32.)`, and have no lengths of their own.
+- **A missing letter comes from a font of the computer.** `os-look/src/text/installed.rs` looks for one when no built-in font has it, and never
+  before. The script of the letter decides which files are read, not the text.
+- **A theme is data.** One [`Skin`](https://github.com/daniprol/salmos/blob/main/crates/os-look/src/skin.rs) for each kind of box in each state, colors, fonts and sizes. A
+  JSON file names a theme that it is like, and what is different.
+
+## Themes from others
+
+A theme draws the questions of the OS too. So `ui/shared_themes.rs` refuses one from somebody else when a text or a button in it could not be read. The same
+check runs in the tests for all built-in themes.
+
+## Drawing on the processor
+
+`Canvas` puts shapes, letters and pictures on a sheet with `vello_cpu`. There is no graphics card in the way, so a test in a container gets the same picture
+as a computer with a screen. So tests can look at real pixels, in every theme and at any
+scale.
+
+## Searching
+
+++ctrl+k++ asks `Runtime::search` (`os-engine/src/search/`) with every letter. Names of apps, windows and steps come at once. Files are listed and read on background
+threads, and `Runtime::new_found` brings them a moment later. There is no index on the disk: the workspace is read again each time, up to a limit.
+
+## Languages
+
+`os-core/src/language.rs` translates the texts for people. The code has them in English, and `os-core/languages/` has a file for each other language, from the
+English text to the translated one. `tr` translates a text, and `tr_with` one with values in it. A test finds every text that is marked like this, and
+fails when a language has no words for it. Texts for models, developers and the log stay in English.
+
+## The demo in a web page
+
+`os-web` compiles the engine and `ui` for a browser. It has no threads, so the jobs of `os-engine/src/jobs.rs` run between two frames there, and its files are only in memory. Of
+`os-adapters` it uses nothing but `ui`. The answers of its agent were recorded.
+
+## Look at your change
+
+```bash
+cargo run --no-default-features -- --headless --run 'open notes' --run tree
+cargo run --no-default-features -- --headless --run 'open notes' --run 'screenshot notes.png'
+```

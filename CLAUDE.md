@@ -2,7 +2,8 @@
 
 SalmOS is a desktop in Rust and Lua where every window is live data, for people and AI agents.
 
-- Read `ARCHITECTURE.md`, then all of `crates/os-core/src/` (short), then the part that you will change.
+- Read `ARCHITECTURE.md`, then all of `crates/os-core/src/` (short), then the part that you will change and its page in
+  `docs/inside/`, which has the rules of that part.
 - `os-engine` and `os-adapters` depend on `os-core`, never on each other. `os-bin` wires them, and `os-web` does it for the demo
   in a web page.
 - Keep files short (150 to 300 lines) with one subject and a `//!` line at the top. Plain structs and
@@ -17,5 +18,5 @@ SalmOS is a desktop in Rust and Lua where every window is live data, for people 
 - Check: `prek run --all-files` and `cargo test --workspace --no-default-features` (needs no display).
 - See your change: `cargo run --no-default-features -- --headless --run 'open notes' --run tree`, or
   `--run 'screenshot shot.png'`.
-- Docs are in `docs/`. Check them with `uvx zensical build --strict`. `docs/design/v1-spec.md` and
-  `docs/design/orchestration-plan.md` are originals: don't edit them.
+- Docs are in `docs/`. Check them with `uvx zensical build --strict`. They describe the code as it is now: a change to a rule,
+  a decision or a limit also changes its page in `docs/inside/` or `docs/how-it-works/`.

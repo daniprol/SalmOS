@@ -41,4 +41,5 @@ you have, and does not replace it.
 - [Install and run](get-started/install.md), then take the [tour](get-started/tour.md).
 - [Write your first app](apps/tutorial.md) in ten minutes.
 - [Connect a model](get-started/models.md), or [write a program](agents/programs.md) that plays one.
-- Read [how it works](how-it-works/architecture.md) before you open the code.
+- Read [why SalmOS exists](how-it-works/why.md), then [the ideas](how-it-works/ideas.md) and [the big picture](how-it-works/overview.md).
+- Before you open the code, read [the architecture](how-it-works/architecture.md).

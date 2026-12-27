@@ -1,0 +1,35 @@
+<svg viewBox="0 0 800 336" role="img" aria-labelledby="pixels-title pixels-text">
+  <title id="pixels-title">Pixels or data</title>
+  <desc id="pixels-text">On a desktop of pixels, an app draws a picture. An agent takes a screenshot, guesses what is on it and clicks with the mouse on a place, again and again. In SalmOS, an app describes its window as widgets, which are plain data. You see them as a picture, agents read them as JSON, other computers get only what changed, and all of them send the same messages back to the app.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="head" d="M0 0L8 4L0 8z"/>
+    </marker>
+  </defs>
+  <text class="name" x="400" y="18">A desktop of pixels</text>
+  <rect class="box" x="20" y="34" width="130" height="58" rx="8"/>
+  <text class="name" x="85" y="59">App</text><text class="note" x="85" y="77">draws a picture</text>
+  <path class="line" d="M150 63H208"/>
+  <rect class="box" x="210" y="34" width="130" height="58" rx="8"/>
+  <text class="name" x="275" y="59">Pixels</text><text class="note" x="275" y="77">the meaning is lost</text>
+  <path class="line" d="M340 63H408"/><text class="note" x="374" y="54">screenshot</text>
+  <rect class="box" x="410" y="34" width="150" height="58" rx="8"/>
+  <text class="name" x="485" y="59">Agent</text><text class="note" x="485" y="77">guesses what it sees</text>
+  <path class="line" d="M560 63H628"/><text class="note" x="594" y="54">x, y</text>
+  <rect class="box" x="630" y="34" width="150" height="58" rx="8"/>
+  <text class="name" x="705" y="59">Mouse</text><text class="note" x="705" y="77">clicks on a place</text>
+  <path class="line" d="M705 92V114H85V94"/><text class="note" x="395" y="108">and again after each click</text>
+  <text class="name" x="400" y="162">SalmOS</text>
+  <rect class="box" x="20" y="206" width="130" height="58" rx="8"/>
+  <text class="name" x="85" y="231">App</text><text class="note" x="85" y="249">describes its window</text>
+  <path class="line" d="M150 235H208"/>
+  <rect class="box gate" x="210" y="206" width="150" height="58" rx="8"/>
+  <text class="name" x="285" y="231">Widgets</text><text class="note" x="285" y="249">plain data</text>
+  <path class="line" d="M360 235H400V191H438"/>
+  <path class="line" d="M360 235H438"/>
+  <path class="line" d="M360 235H400V279H438"/>
+  <rect class="box" x="440" y="176" width="340" height="30" rx="15"/><text x="610" y="196">You: a picture in your theme</text>
+  <rect class="box" x="440" y="220" width="340" height="30" rx="15"/><text x="610" y="240">Agents: a few lines of JSON</text>
+  <rect class="box" x="440" y="264" width="340" height="30" rx="15"/><text x="610" y="284">Other computers: only what changed</text>
+  <path class="line" d="M610 294V322H85V266"/><text class="note" x="348" y="316">everybody answers with the same messages, such as toggle</text>
+</svg>

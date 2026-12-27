@@ -1,0 +1,33 @@
+<svg viewBox="0 0 800 418" role="img" aria-labelledby="crates-title crates-text">
+  <title id="crates-title">The crates and what they depend on</title>
+  <desc id="crates-text">os-bin and os-web wire the program. Both depend on os-engine and os-adapters. os-engine and os-adapters depend on os-core and never on each other. os-adapters also depends on os-look. os-sdk and os-server depend only on os-core.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="head" d="M0 0L8 4L0 8z"/>
+    </marker>
+  </defs>
+  <rect class="box" x="300" y="10" width="200" height="58" rx="8"/>
+  <text class="name" x="400" y="35">os-bin</text><text class="note" x="400" y="53">the program salmos</text>
+  <rect class="box" x="560" y="10" width="220" height="58" rx="8"/>
+  <text class="name" x="670" y="35">os-web</text><text class="note" x="670" y="53">the demo in a web page</text>
+  <path class="line" style="marker-end: none" d="M400 68V98M670 68V98M190 98H670"/>
+  <path class="line" d="M190 98V128"/>
+  <path class="line" d="M610 98V128"/>
+  <rect class="box" x="60" y="130" width="260" height="58" rx="8"/>
+  <text class="name" x="190" y="155">os-engine</text><text class="note" x="190" y="173">loop, apps, permissions, agents</text>
+  <rect class="box" x="480" y="130" width="260" height="58" rx="8"/>
+  <text class="name" x="610" y="155">os-adapters</text><text class="note" x="610" y="173">screen, disk, network, models</text>
+  <path class="line" d="M190 188V248"/>
+  <path class="line" d="M560 188V218H270V248"/>
+  <path class="line" d="M660 188V248"/>
+  <rect class="box gate" x="60" y="250" width="260" height="58" rx="8"/>
+  <text class="name" x="190" y="275">os-core</text><text class="note" x="190" y="293">widgets, messages, commands</text>
+  <rect class="box" x="530" y="250" width="210" height="58" rx="8"/>
+  <text class="name" x="635" y="275">os-look</text><text class="note" x="635" y="293">themes, letters, painters</text>
+  <path class="line" d="M150 348V310"/>
+  <path class="line" d="M400 348V328H250V310"/>
+  <rect class="box" x="60" y="350" width="180" height="58" rx="8"/>
+  <text class="name" x="150" y="375">os-sdk</text><text class="note" x="150" y="393">a kit for apps in Rust</text>
+  <rect class="box" x="310" y="350" width="180" height="58" rx="8"/>
+  <text class="name" x="400" y="375">os-server</text><text class="note" x="400" y="393">a program of its own</text>
+</svg>

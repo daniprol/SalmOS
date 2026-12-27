@@ -1,0 +1,94 @@
+# Inside: permissions and safety
+
+*For people who read or change the code. [Permissions and safety](../how-it-works/permissions.md) has the rules as a person sees them.*
+
+## The gate
+
+<div class="diagram">
+--8<-- "docs/diagrams/gate.svg"
+</div>
+
+`check` in `os-engine/src/permissions.rs` decides about every command. It is a pure function: it gets an `Attempt`, which has everything that counts, and
+answers `Allow`, `Ask` or `Deny`. It looks nothing up, so every rule can be read and tested in one place.
+
+1. The tools of [services](outside.md#services), the [chat](outside.md#chat) and the [agents of other people](together.md#people-and-letters) have rules of
+   their own, which are the same in every mode.
+2. `usual` has the rules of the mode Ask. It refuses what the app has no capability for, what is outside of its folders and websites, and what only a
+   person can do.
+3. What the person does in an app with its original code ends here.
+4. An app whose folders and websites the person accepted may use them.
+5. What an agent does on a copy, and what certainly stays there, is allowed. A private file isn't.
+6. `must_ask` has what asks in every mode: private files, anything that sends or changes after reading foreign words, and hidden files
+   except in YOLO.
+7. The mode can allow some of the rest, but only for the agent itself.
+
+**Never weaken this file to make something work.** When a feature needs an exception, the feature is probably wrong.
+
+A question is shown by the OS (`question.rs`). It says in one sentence who wants what, and which foreign source the agent has read.
+
+## Whose wish is it
+
+- **Permissions follow the cause.** A command has the actor of the message that caused it. An app can do only what its capabilities list, and a Lua
+  patch can't add to that list.
+- **Code of an agent acts as an agent.** Whatever makes patched or agent-written code run, a click, a timer or a result, its commands come from
+  `agent:<window>`.
+- **Results have no rights of their own.** They come from `system`. What an original app does next still counts for the person who began it.
+- **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only `Actor::Human`, who sits here,
+  changes settings, modes and keys, and shares. `Actor::is_owner` is both, and that is "the person" on these pages.
+- **An actor that nobody knows is a guest.** A new kind of actor starts with the fewest rights.
+- **A suggestion that the person accepted acts as `agent:hint`**, because they saw only its label.
+
+## Asking
+
+- **Agents ask first.** Deleting files and shell commands ask, unless a person did it in an app whose code was not patched. All that sends
+  something to a website asks in the same way: an address, a form, a function of the site.
+- **What a person deletes goes to the bin**, and only emptying that asks them too.
+- **Only the person can answer.** Guests see the question without its id and buttons.
+- **A no ends it.** After it, the window can't ask again until the person uses it.
+- **Files that belong together are one question** and one step in the history, with a command each.
+- **What the person must know about a window is a sign.** `Desktop.signs` has a strip for it below the title, such as who else uses the window. The
+  OS draws it and not the app, so that no app can leave it out or fake it.
+- **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.
+
+## Foreign words
+
+`origin.rs` remembers where content came from. A web page, a letter, the answer of a service, the output of `curl` and the words of a guest are
+foreign. A mark goes along with the content: from a page to the agent that read it, to the file that it writes, to the next agent that reads this
+file. The marks last over a restart.
+
+- **A web page is data.** The Browser app gets it as an `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an
+  error. The same goes for letters and chats.
+- **Nobody looks for bad sentences.** Where something came from is known, what it wants isn't.
+- **What the person has in their folder without a mark counts as theirs.** This is the weak place of the idea, and
+  [the page for people](../agents/modes.md#the-limits-honestly) says so.
+
+## Shell commands
+
+**Only the person's own commands are free.** Every other shell command, also after a yes, runs in `effects/confine`. Linux keeps it in the
+workspace, with an empty home that is gone afterwards, and without the network unless the command asked for it.
+
+- What a computer can do is measured at the start (`Runtime.confines`), and the question says it. A command that can't be confined there although it
+  should doesn't run.
+- `permissions/commands.rs` has the commands that only read, for the mode Auto. A line that it can't take apart completely isn't one.
+- **SalmOS itself has all rights.** Whatever it does with files in the workspace must not follow a link that a command could have made
+  (`effects/safe_write.rs`, `effects/reach.rs`).
+
+## What is never written down
+
+- **A key is never written down.** It goes from an input with stars to the function in `Secrets`. It is in no window, no event and no recording.
+- **A private app keeps its words to itself.** Messages to an app with `App::is_private` are on the event bus without what they said, no model
+  suggests anything about them, and the next start gets only what `App::keeps` has. News from outside, such as a new mail, comes as `news`
+  (`JobResult::News`) and is not stored. `runtime/private.rs` leaves out the words of an agent on every way to such an app, and its timers forget them with a
+  restart. A window with `App::is_saving` closes when its last words are on the disk, or with a second click.
+- **What a person does on the picture of a page is theirs.** `os.touch` goes past every app and the history, because it can be a password.
+- **The words in the agent box** are no event before ++enter++.
+
+## Files that could be dangerous
+
+**A photo or PDF is never trusted.** `salmos read-picture` reads it in a process of its own with limits (`os-adapters/src/picture`), so that a bad file ends
+that process and not the desktop.
+
+## Where the tests are
+
+`permissions/tests.rs` goes through the rules one by one. `harness/tests/foreign.rs` has pages and files that try to give orders. When you change a rule,
+change its test first, and read the sentence that a person will see.
