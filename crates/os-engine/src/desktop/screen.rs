@@ -3,8 +3,8 @@
 
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
-    Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, Settings, SystemInfo,
-    TextStyle, UiNode, WindowInfo, tr, tr_with,
+    Actor, App, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, Settings,
+    SystemInfo, TextStyle, UiNode, WindowInfo, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -70,11 +70,11 @@ impl Runtime {
         self.follow_main_windows();
         let system = self.system_info();
         for window in self.windows.iter_mut() {
-            window.app.observe(&system);
+            show_system(window.app.as_mut(), &system);
         }
         let system = self.system_on(None);
         if let Some(bar) = &mut self.bar {
-            bar.observe(&system);
+            show_system(bar.as_mut(), &system);
         }
     }
 
@@ -145,7 +145,7 @@ impl Runtime {
     /// The bar as it is with these windows. It keeps what it saw last.
     pub(crate) fn bar_with(&mut self, system: &SystemInfo) -> Option<UiNode> {
         if let Some(bar) = &mut self.bar {
-            bar.observe(system);
+            show_system(bar.as_mut(), system);
         }
         self.bar_view()
     }
@@ -159,6 +159,14 @@ impl Runtime {
             return None;
         };
         children.into_iter().next().filter(|node| matches!(node, UiNode::Row { .. }))
+    }
+}
+
+/// An app that crashed at this gets one new start.
+fn show_system(app: &mut dyn App, system: &SystemInfo) {
+    app.observe(system);
+    if app.crash().is_some() && app.restore(&app.snapshot()).is_ok() {
+        app.observe(system);
     }
 }
 
