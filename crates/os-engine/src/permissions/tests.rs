@@ -637,7 +637,7 @@ fn an_agent_asks_other_people_s_agents_only_when_the_person_meant_it() {
     let patched = Attempt { code_was_patched: true, ..attempt(&Actor::Human, &say) };
     assert!(matches!(check(&patched), Verdict::Deny(_)));
     for actor in [agent, Actor::System, Actor::Remote("ana".into())] {
-        assert!(!may_send(&actor, "os.say"), "{actor:?}");
+        assert!(!may_send(&actor, "os.say") && !may_send(&actor, "os.send_app"), "{actor:?}");
     }
     assert!(may_send(&Actor::Human, "os.say"));
 }

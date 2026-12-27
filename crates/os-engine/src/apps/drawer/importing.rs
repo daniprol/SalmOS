@@ -72,7 +72,12 @@ pub enum About {
 pub fn is_answer(msg_type: &str) -> bool {
     matches!(
         msg_type,
-        "files_found" | "file_read" | "package_read" | "theme_read" | "effect_failed"
+        "files_found"
+            | "file_read"
+            | "package_read"
+            | "package_given"
+            | "theme_read"
+            | "effect_failed"
     )
 }
 
@@ -112,6 +117,17 @@ impl Model {
             importing.choose(Some(Chosen::File(path.clone())));
             (self.importing, self.sharing) = (Some(importing), None);
             return vec![Command::ReadFile { path }];
+        }
+        // Somebody sent it, see `os.look_at_gift`.
+        if msg.msg_type == "package_given" {
+            let part = |name: &str| msg.payload[name].clone();
+            let Ok(source) = serde_json::from_value(part("source")) else { return Vec::new() };
+            let package = serde_json::from_value::<Package>(part("package"));
+            let mut importing = Importing::default();
+            let commands =
+                importing.show(package.map_err(OsError::from).and_then(Package::checked), source);
+            (self.importing, self.sharing) = (Some(importing), None);
+            return commands;
         }
         let Some(importing) = &mut self.importing else { return Vec::new() };
         match msg.msg_type.as_str() {

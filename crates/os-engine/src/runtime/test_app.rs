@@ -10,7 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::{GoOnline, Runtime, RuntimeConfig};
-use crate::apps::{PEOPLE_ID, people::People};
+use crate::apps::{DRAWER_ID, PEOPLE_ID, drawer::Drawer, people::People};
 use crate::lua;
 use crate::registry::Registry;
 
@@ -252,6 +252,9 @@ impl TestDesk {
             let title = "People".into();
             let info = AppInfo { id: PEOPLE_ID.into(), title, icon: IconName::Users };
             registry.add(info, Box::new(|| Ok(Box::new(People::default()))), false);
+            let info =
+                AppInfo { id: DRAWER_ID.into(), title: "Drawer".into(), icon: IconName::Apps };
+            registry.add(info, Box::new(|| Ok(Box::new(Drawer::default()))), false);
         }
         let os = Runtime::new(RuntimeConfig {
             workspace: folder.path().join("home"),

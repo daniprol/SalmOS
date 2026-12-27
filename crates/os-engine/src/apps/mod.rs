@@ -15,7 +15,7 @@ pub(crate) mod browser;
 mod builds;
 mod chat;
 mod copies;
-mod drawer;
+pub(crate) mod drawer;
 mod file_kinds;
 mod file_manager;
 mod history;

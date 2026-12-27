@@ -418,6 +418,8 @@ pub fn changes_people(msg_type: &str) -> bool {
             | "os.remove_person"
             | "os.read_person"
             | "os.say"
+            | "os.send_app"
+            | "os.look_at_gift"
             | "os.ask_person"
             | "os.answer_person"
             | "os.refuse_answer"

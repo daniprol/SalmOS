@@ -35,7 +35,9 @@ impl Drawer {
             return self.model.discover.view();
         }
         match (self.selected(), &self.model.sharing) {
-            (Some(Item::App(app)), Some(sharing)) => sharing.view(app, self.has_market()),
+            (Some(Item::App(app)), Some(sharing)) => {
+                sharing.view(app, self.has_market(), &self.system.circle)
+            }
             (Some(Item::App(app)), _) if self.shelf() == Shelf::Updates => self.updates(app),
             (Some(item), _) => split(0.46, self.table(&item), self.about(&item)),
             (None, _) => dim(self.why_empty()),

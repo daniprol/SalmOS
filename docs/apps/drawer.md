@@ -60,7 +60,11 @@ Choose an app and press the share button. There are two ways without a SalmOS se
 When the app remembers something, such as your trips, you can send that along in the file. It is off at first,
 because everybody who opens the file can read it. A repository never gets your data.
 
-Both are [packages](packages.md). They have the code, and a list of what the app may do. That list is a limit: whatever
+**Somebody you know** sends the app right to a [contact](../get-started/people.md). It appears on your page in their
+People, where they press **Look at it** and see the same page as for every app from somebody else. This needs the server
+that you both use, and an app of more than about half a megabyte doesn't fit through it.
+
+All of them are [packages](packages.md). They have the code, and a list of what the app may do. That list is a limit: whatever
 the code says, the app gets nothing that is not in it.
 
 ## Get an app from somebody else

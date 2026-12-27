@@ -232,7 +232,9 @@ impl Drawer {
             }
             "share" => self.model.sharing = Some(Sharing::default()),
             "back" if self.model.sharing.is_some() => self.model.sharing = None,
-            "with_data" | "export" | "export_folder" => return self.share(msg),
+            "with_data" | "export" | "export_folder" | "whom" | "send_app" => {
+                return self.share(msg);
+            }
             "allow" => {
                 let is_allowed = msg.payload["checked"] == true;
                 let index = msg.text("arg").and_then(|it| it.parse().ok());

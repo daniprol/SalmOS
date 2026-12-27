@@ -138,6 +138,8 @@ timer can't send them.
 | `os.change_person` | `person`, `answers?`, `folders?` | What happens when their agent asks yours: `never`, `ask_me` or `by_itself`, and what it may read then |
 | `os.read_person` | `person` | What they sent is not new anymore |
 | `os.say` | `person`, `value` | Writes to them |
+| `os.send_app` | `app`, `person`, `with_data?` | Sends them an app from the [drawer](../apps/drawer.md#share-an-app). `with_data` puts what it remembers into it |
+| `os.look_at_gift` | `talk` | Shows an app that they sent in the drawer, before the person gets it |
 | `os.ask_person` | `person`, `value` | Asks their agent, or those of a group |
 | `os.answer_person`, `os.refuse_answer` | `talk`, `value` | Answers a question yourself, or not at all |
 | `os.group`, `os.change_group`, `os.remove_group` | `name` or `group`, `people?`, `folders?` | Several people whose agents you ask at once |

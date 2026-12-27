@@ -73,6 +73,10 @@ fn one(talk: &Talk, circle: &Circle, times: &Times) -> UiNode {
     if let (TalkKind::Invited { .. }, false) = (&talk.what, talk.from_me) {
         parts.push(row(vec![button(&format!("person_join:{}", talk.id), tr("Open"), true)]));
     }
+    if let (TalkKind::Gave { .. }, false) = (&talk.what, talk.from_me) {
+        let look = format!("person_look:{}", talk.id);
+        parts.push(row(vec![button(&look, tr("Look at it"), true)]));
+    }
     match talk.answer() {
         _ if talk.problem.is_some() => {}
         None => {}
