@@ -71,6 +71,9 @@ pub struct AgentRequest {
     /// The tools of outside services that are on, one line for each: `github.get_me() Who you are`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub services: Vec<String>,
+    /// Whose agents it can ask, one line for each contact or group: `@marta (Marta)`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub people: Vec<String>,
     /// The latest requests of the same conversation that are over, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Earlier>,
@@ -154,6 +157,12 @@ pub enum ToolCall {
         /// Another part of that page, from 1.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         part: Option<usize>,
+    },
+    /// Asks the agents of other people the same question. The result has the answer of each.
+    AskPeople {
+        /// Handles of contacts or groups, such as `@marta`.
+        people: Vec<String>,
+        question: String,
     },
     /// Tells the person how the agent wants to do a long job, and how far it is.
     Plan { steps: Vec<PlanItem> },

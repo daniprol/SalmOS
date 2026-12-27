@@ -3,6 +3,7 @@
 
 mod grants;
 mod mail;
+mod people;
 mod words;
 
 use std::collections::VecDeque;
@@ -65,6 +66,11 @@ impl Runtime {
                 self.refuse_in_the_past(request);
             }
         } else if message.msg_type == "os.permit" {
+            if message.payload["always"] == true
+                && let Command::AnswerPerson { talk, .. } = &question.request.command
+            {
+                self.always_answer(&talk.clone());
+            }
             // The person may have edited a file while the question was open.
             if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
                 let Question { request, also, foreign, is_reason, .. } = question;
@@ -97,6 +103,9 @@ impl Runtime {
                 .collect();
             self.execute(question.request);
             deletes.into_iter().for_each(|request| self.execute(request));
+        } else if let Command::AnswerPerson { talk, .. } = &question.request.command {
+            // Whoever asked hears of the no, and the agent must not try again.
+            self.refuse_answer(&talk.clone())?;
         } else {
             let others = question.also.iter().filter(|it| is_delete(it));
             others.for_each(|other| self.report_failure(other, &refusal()));
@@ -185,6 +194,7 @@ impl Runtime {
             shortcuts: &self.shortcuts(),
             settings: &self.settings,
             display: &self.display,
+            circle: &self.circle,
         };
         let is_tool = |it: &Request| matches!(it.command, Command::UseService { .. });
         let view = |question: &Question| {

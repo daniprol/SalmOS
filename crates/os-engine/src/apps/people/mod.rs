@@ -4,13 +4,22 @@
 //! Each kind of page is a file with a `Model`, which has `update` and `view`. Its messages begin with its
 //! name, and [`People::update`] only passes them on.
 //!
-//! - `devices`: the other computers, on the page `You`. Messages: `device_`
-//! - `person`: somebody whom the person knows. Messages: `person_`
+//! - `me`: the person's own card, on the page `You`. Messages: `me_`
+//! - `devices`: the other computers, on the same page. Messages: `device_`
+//! - `person`: somebody whom the person knows, or who wants that. Messages: `person_`
+//! - `group`: several of them. Messages: `group_`
 //! - `spaces`: what is shared now. Messages: `space_`
+//!
+//! `talks` shows what went between people, and `folders` is where the person chooses what their agent may read
+//! for others. What people say to each other is private, so agents see only who is there.
 
 mod devices;
+mod folders;
+mod group;
+mod me;
 mod person;
 mod spaces;
+mod talks;
 
 use os_core::{
     App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, UiNode, tr,
@@ -18,7 +27,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{button, dim, input, page, row, scroll, split};
+use super::widgets::{button, dim, input, page, row, scroll, send, split};
 use super::{PEOPLE_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -34,9 +43,14 @@ struct Model {
     at: Place,
     /// The words in the field above the list.
     find: String,
+    me: me::Model,
     devices: devices::Model,
     person: person::Model,
+    group: group::Model,
     spaces: spaces::Model,
+    folders: folders::Model,
+    #[serde(skip)]
+    times: talks::Times,
 }
 
 /// The open page.
@@ -45,8 +59,14 @@ struct Model {
 enum Place {
     #[default]
     You,
-    /// By the key of the card.
+    /// Somebody on the server, see `Circle::lookup`.
+    Found,
+    /// By the key of the card. This one wants to be a contact.
+    Waiting(String),
     Person(String),
+    NewGroup,
+    /// By its handle.
+    Group(String),
     /// A row of `spaces`.
     Space(usize),
 }
@@ -62,6 +82,10 @@ pub struct Row {
 impl Row {
     pub fn new(icon: IconName, name: impl Into<String>) -> Row {
         Row { icon, name: name.into(), note: String::new() }
+    }
+
+    fn noted(self, note: impl Into<String>) -> Row {
+        Row { note: note.into(), ..self }
     }
 }
 
@@ -79,7 +103,8 @@ impl App for People {
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&["who", "find"], &self.view())
+        let known = ["who", "find", "person_show", "files_changed", "dir_listed"];
+        self.hooks.messages(&known, &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -91,29 +116,61 @@ impl App for People {
             "who" => {
                 let place =
                     msg.index("index").and_then(|index| self.places().into_iter().nth(index));
-                self.model.at = place.map(|(place, _)| place).unwrap_or_default();
-                Vec::new()
+                self.go_to(place.map(|(place, _)| place).unwrap_or_default())
             }
             "find" => {
                 model.find = msg.text("value").unwrap_or_default().into();
-                Vec::new()
+                match msg.payload.get("submit").is_some() && !model.find.trim().is_empty() {
+                    true => self.look_for(),
+                    false => Vec::new(),
+                }
             }
+            // Something was added. Its page shows it as soon as it is there.
+            "person_add" => {
+                let key = msg.text("arg").unwrap_or_default().to_string();
+                model.at = Place::Person(key.clone());
+                model.find.clear();
+                vec![send("os.add_person", json!({ "person": key }))]
+            }
+            "person_show" => {
+                self.go_to(Place::Person(msg.text("person").unwrap_or_default().into()))
+            }
+            "group_new" => self.go_to(Place::NewGroup),
+            "group_make" => {
+                let (handle, commands) = model.group.make();
+                model.at = Place::Group(handle);
+                commands
+            }
+            "files_changed" | "dir_listed" => model.folders.update(&msg),
+            name if name.starts_with("me_") => model.me.update(&msg, system),
             name if name.starts_with("device_") => {
                 model.at = Place::You;
                 model.devices.update(&msg, system)
             }
             name if name.starts_with("space_") => model.spaces.update(&msg, system),
-            name if name.starts_with("person_") => model.person.update(&msg, system),
+            name if name.starts_with("person_") => match &model.at {
+                Place::Person(key) => model.person.update(key, &msg, system),
+                _ => Vec::new(),
+            },
+            name if name.starts_with("group_") => match &model.at {
+                Place::Group(handle) => model.group.update(handle, &msg, system),
+                _ => model.group.update_new(&msg),
+            },
             _ => Vec::new(),
         }
     }
 
     fn view(&self) -> UiNode {
-        self.hooks.view(&self.state_json(), self.default_view())
+        self.hooks.view(&self.state_json(), self.default_view(false))
+    }
+
+    /// Without what people said to each other.
+    fn view_for_agent(&self) -> UiNode {
+        self.default_view(true)
     }
 
     fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
-        self.hooks.apply(lua_code, &self.state_json(), &self.default_view())
+        self.hooks.apply(lua_code, &self.state_json(), &self.default_view(true))
     }
 
     fn snapshot(&self) -> AppState {
@@ -125,41 +182,93 @@ impl App for People {
     }
 
     fn capabilities(&self) -> Vec<Capability> {
-        vec![Capability::Desktop]
+        vec![Capability::Desktop, Capability::FsRead]
+    }
+
+    fn is_private(&self) -> bool {
+        true
+    }
+
+    fn news(&self) -> usize {
+        self.system.circle.news()
     }
 
     fn observe(&mut self, system: &SystemInfo) {
         self.system = system.clone();
+        self.model.times.learn(&system.circle.talks);
     }
 }
 
 impl People {
-    /// The pages with their rows in the list.
+    fn go_to(&mut self, place: Place) -> Vec<Command> {
+        self.model.at = place;
+        match &self.model.at {
+            Place::Person(key) if self.system.circle.new_from(key) > 0 => {
+                vec![send("os.read_person", json!({ "person": key }))]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Enter in the field: somebody whom the person knows, or else a handle on the server.
+    fn look_for(&mut self) -> Vec<Command> {
+        let known = self.places().into_iter().map(|(place, _)| place);
+        let is_somebody =
+            |it: &Place| matches!(it, Place::Person(_) | Place::Waiting(_) | Place::Group(_));
+        if let Some(place) = known.into_iter().find(is_somebody) {
+            self.model.find.clear();
+            return self.go_to(place);
+        }
+        self.model.at = Place::Found;
+        vec![send("os.find_person", json!({ "value": self.model.find.trim() }))]
+    }
+
+    /// The pages with their rows in the list. The words in the field leave out people who don't fit.
     fn places(&self) -> Vec<(Place, Row)> {
-        let person = |it: &os_core::Contact| {
-            let row = Row::new(IconName::Person, &it.card.name);
-            (Place::Person(it.card.key.clone()), row)
+        let circle = &self.system.circle;
+        let words = self.model.find.trim().trim_start_matches('@').to_lowercase();
+        let fits = |names: [&str; 2]| {
+            words.is_empty() || names.iter().any(|name| name.to_lowercase().contains(&words))
         };
         let mut places = vec![(Place::You, Row::new(IconName::Computer, tr("You")))];
-        places.extend(self.system.circle.contacts.iter().map(person));
+        let waiting = circle.waiting.iter().filter(|it| fits([&it.name, &it.handle]));
+        places.extend(waiting.map(|card| {
+            let row = Row::new(IconName::Question, &card.name).noted(tr("new"));
+            (Place::Waiting(card.key.clone()), row)
+        }));
+        let contacts = circle.contacts.iter();
+        places.extend(contacts.filter(|it| fits([&it.card.name, &it.card.handle])).map(|it| {
+            let note = match circle.new_from(&it.card.key) {
+                0 => String::new(),
+                new => new.to_string(),
+            };
+            let row = Row::new(IconName::Person, &it.card.name).noted(note);
+            (Place::Person(it.card.key.clone()), row)
+        }));
+        let groups = circle.groups.iter().filter(|it| fits([&it.name, &it.handle]));
+        places.extend(groups.map(|group| {
+            (Place::Group(group.handle.clone()), Row::new(IconName::Users, &group.name))
+        }));
         let spaces = self.model.spaces.rows(&self.system).into_iter().enumerate();
         places.extend(spaces.map(|(index, row)| (Place::Space(index), row)));
         places
     }
 
-    fn default_view(&self) -> UiNode {
-        let Model { at, find, devices, person, spaces } = &self.model;
-        let content = match at {
-            Place::You if devices.is_alone() => devices.view(&self.system),
-            Place::You => {
-                let me = self.system.circle.me.iter().flat_map(person::card);
-                me.chain(devices.view(&self.system)).collect()
-            }
-            Place::Person(key) => person.view(key, &self.system),
-            Place::Space(index) => spaces.view(*index, &self.system),
+    fn default_view(&self, for_agent: bool) -> UiNode {
+        let (model, system) = (&self.model, &self.system);
+        let content = match &model.at {
+            Place::You if model.devices.is_alone() => model.devices.view(system),
+            Place::You => [model.me.view(system), model.devices.view(system)].concat(),
+            Place::Space(index) => model.spaces.view(*index, system),
+            _ if for_agent => vec![dim("Only the person sees this page.")],
+            Place::Found => person::found(system),
+            Place::Waiting(key) => person::waiting(key, system),
+            Place::Person(key) => model.person.view(key, system, &model.folders, &model.times),
+            Place::NewGroup => model.group.view_new(system),
+            Place::Group(handle) => model.group.view(handle, system, &model.folders, &model.times),
         };
         let places = self.places();
-        let selected_index = places.iter().position(|(place, _)| place == at);
+        let selected_index = places.iter().position(|(place, _)| *place == model.at);
         let id = format!("page:{}", selected_index.unwrap_or_default());
         let mut list = UiNode::List {
             selected: None,
@@ -178,7 +287,8 @@ impl People {
             }
         }
         let tools = row(vec![
-            input("find", find, tr("Find somebody, or type their @name")),
+            input("find", &model.find, tr("Find somebody, or type their @name")),
+            UiNode::icon_button("group_new", IconName::Users, tr("New group"), true),
             button("device_join", tr("Join…"), true),
         ]);
         let about = dim(tr("People you know, your devices, and what you share"));

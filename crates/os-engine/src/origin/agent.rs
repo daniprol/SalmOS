@@ -22,6 +22,7 @@ impl Runtime {
                 let site = result.output["url"].as_str().and_then(site_of);
                 site.map(|site| Source::Page { site }).into_iter().collect()
             }
+            ToolCall::AskPeople { .. } => self.foreign_in_answers(&result.output),
             ToolCall::PatchWindow { window_id, .. } if !result.ok => self.foreign_in(window_id),
             ToolCall::FsOps { op: FsOp::Read | FsOp::List, path, .. } if result.ok => {
                 self.foreign_file(path)

@@ -27,6 +27,7 @@ fn attempt<'a>(actor: &'a Actor, command: &'a Command) -> Attempt<'a> {
         is_for_person: *actor == Actor::Human,
         reach: Reach::default(),
         stays_on_copy: false,
+        is_expected: false,
         access: Access::default(),
     }
 }

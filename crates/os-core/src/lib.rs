@@ -27,8 +27,9 @@
 //! 24. [`share`]: who sees which part of the desktop, and as whom.
 //! 25. [`package`]: apps, themes and more on their way from one computer to another.
 //! 26. [`people`]: others who use SalmOS, and what goes between their agents.
-//! 27. [`online`]: the small server between them.
-//! 28. [`ports`]: the traits that connect the engine to the outside world.
+//! 27. [`circle`]: whom the person knows, and what went between them.
+//! 28. [`online`]: the small server between them.
+//! 29. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -36,6 +37,7 @@ pub mod app;
 pub mod branch;
 pub mod build;
 pub mod chat;
+pub mod circle;
 pub mod diff;
 pub mod display;
 pub mod error;
@@ -73,6 +75,7 @@ pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
     SayKind,
 };
+pub use circle::{Answer, Circle, Group, Lookup, Talk, TalkKind};
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use error::OsError;
@@ -88,9 +91,7 @@ pub use mode::{Mode, Source, yolo_warning};
 pub use online::{Arrived, Listing, Online, Outgoing};
 pub use package::{May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, LinkReader, LinkText, Page, PageAction, PagePart};
-pub use people::{
-    Answer, AnswerRule, Card, Circle, Contact, Group, Lookup, PeerMessage, Talk, TalkKind,
-};
+pub use people::{AnswerRule, Card, Contact, PeerMessage};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};

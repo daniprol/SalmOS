@@ -13,6 +13,7 @@ fn found(title: &str) -> Found {
         detail: "a very long line that matched ".repeat(9),
         by_name: true,
         message: Message::new(Actor::Human, DESKTOP, "os.open", Value::Null),
+        fill: None,
     }
 }
 

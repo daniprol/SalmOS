@@ -63,6 +63,7 @@ impl Running {
             is_for_person: true,
             reach: Reach::default(),
             stays_on_copy: false,
+            is_expected: false,
             access: self.access(command),
         });
         if let Verdict::Deny(reason) = verdict {

@@ -119,6 +119,7 @@ impl Runtime {
             is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
             reach,
             stays_on_copy: self.is_on_copy(&request) && self.stays_in_folder(&request.command),
+            is_expected: self.is_expected(&request),
             access: self.access(&request),
         };
         let verdict = check(&attempt);
@@ -156,6 +157,17 @@ impl Runtime {
                 Err(error) => self.finish(request, Err(error)),
             },
             Verdict::Deny(reason) => self.finish(request, Err(OsError::Denied(reason))),
+        }
+    }
+
+    /// Whether the person wanted this talk with the agents of others, see [`crate::people`].
+    fn is_expected(&self, request: &Request) -> bool {
+        match &request.command {
+            Command::AskPeople { people, .. } => self.is_named_by_person(request, people),
+            Command::AnswerPerson { talk, text, .. } => {
+                !text.is_empty() && self.answers_by_itself(talk)
+            }
+            _ => false,
         }
     }
 
@@ -281,6 +293,13 @@ impl Runtime {
             Command::Chat { action } => {
                 let action = action.clone();
                 self.chat(&request, action)
+            }
+            Command::AskPeople { people, question } => {
+                let (people, question) = (people.clone(), question.clone());
+                return self.ask_people(request, &people, &question);
+            }
+            Command::AnswerPerson { talk, text, sources } => {
+                self.answer_person(&talk.clone(), &text.clone(), sources.clone())
             }
             Command::Copy { text } => {
                 self.to_copy = Some(text.clone());

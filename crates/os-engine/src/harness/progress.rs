@@ -155,6 +155,7 @@ impl Runtime {
                 None => tr("Thinking").into(),
             },
             "read_page" => tr("Choosing a web page").into(),
+            "ask_people" => tr("Writing a question").into(),
             "start_build" => tr("Describing an app").into(),
             "plan" => tr("Planning").into(),
             "start_agents" => tr("Writing down what helpers have to do").into(),
@@ -190,6 +191,7 @@ fn input_of(call: &ToolCall) -> String {
             let line = |helper: &Helper| format!("{}: {}", helper.name, helper.goal);
             agents.iter().map(line).collect::<Vec<_>>().join("\n")
         }
+        ToolCall::AskPeople { question, .. } => question.clone(),
         ToolCall::ReadPage { url, .. } => url.clone().unwrap_or_default(),
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
         ToolCall::InspectUi { .. }
@@ -211,6 +213,14 @@ fn output_of(call: &ToolCall, output: &Value) -> String {
                 format!("{}: {}", text(it, "name"), said.trim())
             };
             helpers.iter().map(line).collect::<Vec<_>>().join("\n")
+        }
+        (ToolCall::AskPeople { .. }, answers) => {
+            let text = |it: &Value, name: &str| it[name].as_str().unwrap_or_default().to_string();
+            let line = |it: &Value| {
+                format!("{}: {}", text(it, "agent"), text(it, "answer") + &text(it, "problem"))
+            };
+            let answers = answers["answers"].as_array().into_iter().flatten();
+            answers.map(line).collect::<Vec<_>>().join("\n")
         }
         (_, Value::String(text)) => text.clone(),
         (ToolCall::CheckApp {}, report) => check_in_words(report),

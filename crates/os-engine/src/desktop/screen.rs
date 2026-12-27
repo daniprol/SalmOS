@@ -169,6 +169,7 @@ pub(crate) fn check_view(
             is_for_person: false,
             reach: Reach::default(),
             stays_on_copy: false,
+            is_expected: false,
             access: Access::default(),
         });
         match verdict {

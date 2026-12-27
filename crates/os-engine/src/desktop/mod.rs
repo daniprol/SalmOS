@@ -57,6 +57,17 @@
 //! | `os.remove_build` | `build` | Deletes a build. Undo doesn't bring it back |
 //! | `os.keep_branch` | `branch`, `leave?`, `replace?`: lists of paths | Puts what an agent did in a copy into the person's files, but for `leave`. Files that the person changed too have to be in one of the lists. The three messages about copies are only for [`Actor::Human`] |
 //! | `os.discard_branch`, `os.reopen_branch` | `branch` | Decides against a copy, or takes that back for some days |
+//! | `os.introduce` | `handle`, `name?`, `about?` | Puts the person's card on the server, so that others find them. The messages about people are only for the person, here or at another computer of their own. `person` is the key of a card |
+//! | `os.find_person` | `value`: a handle | Looks for somebody on the server. The answer is in [`os_core::Circle::lookup`] |
+//! | `os.add_person`, `os.refuse_person` | `person` or `arg` | Adds somebody who was found or who asked, or says no. For a contact who has not said yes it asks again |
+//! | `os.change_person` | `person`, `answers?`: an [`os_core::AnswerRule`], `folders?` | What their agent hears from this one, and from which folders |
+//! | `os.remove_person` | `person` or `arg` | Forgets a contact, and what they and the person said |
+//! | `os.read_person` | `person` or `arg` | The person has seen what is new from them |
+//! | `os.say` | `person`, `value` | Writes to somebody. Here `person` can also be `@handle` |
+//! | `os.ask_person` | `person`, `value` | Asks their agent, or those of a whole group |
+//! | `os.answer_person`, `os.refuse_answer` | `talk` or `arg`, `value` | Answers a question of somebody's agent, or gives no answer |
+//! | `os.group`, `os.change_group` | `name` or `group`: its handle, `people?`: keys, `folders?` | Makes a group, or changes it |
+//! | `os.remove_group` | `group` or `arg` | Forgets a group. Its people stay contacts |
 //!
 //! Apps send them with `Command::Send` and need `Capability::Desktop`, and so do apps that
 //! have a widget with an `os.` id. `os.ask`, `os.build`, `os.fix` and `os.cancel` are not for agents. The four
@@ -82,7 +93,7 @@ use crate::effects::files_changed;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
 use crate::origin::{asked_by, carried};
-use crate::permissions::{HINT_NAME, may_send};
+use crate::permissions::{HINT_NAME, changes_people, may_send};
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
@@ -338,6 +349,7 @@ impl Runtime {
                     None => self.pause_agent(pause.then_some(tr(BY_PERSON)))?,
                 }
             }
+            people if changes_people(people) => self.decide_about_people(message)?,
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,
             "os.clear_chat" => self.forget_conversation(id),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,

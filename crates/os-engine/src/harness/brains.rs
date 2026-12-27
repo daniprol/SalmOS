@@ -257,6 +257,7 @@ mod tests {
             state: json!({}),
             ui_tree: json!({}),
             services: Vec::new(),
+            people: Vec::new(),
             messages: vec![],
             earlier: vec![],
             history: vec![],

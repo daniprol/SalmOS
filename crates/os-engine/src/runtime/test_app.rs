@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::{Runtime, RuntimeConfig};
+use super::{GoOnline, Runtime, RuntimeConfig};
 use crate::lua;
 use crate::registry::Registry;
 
@@ -203,15 +203,29 @@ impl TestDesk {
 
     /// Also has the Lua app `pad`.
     pub fn with_brain(store: Box<dyn EventStore>, brain: Option<Box<dyn Brain>>) -> Self {
-        Self::start(store, brain, true)
+        Self::start(store, brain, true, None)
+    }
+
+    /// Also has a way to other people.
+    pub fn online(
+        store: Box<dyn EventStore>,
+        brain: Option<Box<dyn Brain>>,
+        way: GoOnline,
+    ) -> Self {
+        Self::start(store, brain, true, Some(way))
     }
 
     /// As if the file of `pad` were broken.
     pub fn without_pad(store: Box<dyn EventStore>) -> Self {
-        Self::start(store, None, false)
+        Self::start(store, None, false, None)
     }
 
-    fn start(store: Box<dyn EventStore>, brain: Option<Box<dyn Brain>>, has_pad: bool) -> Self {
+    fn start(
+        store: Box<dyn EventStore>,
+        brain: Option<Box<dyn Brain>>,
+        has_pad: bool,
+        online: Option<GoOnline>,
+    ) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let now = Rc::new(Cell::new(1_000_000));
         let clock = now.clone();
@@ -253,6 +267,7 @@ impl TestDesk {
             .to_vec(),
             clock: Box::new(move || clock.get()),
             brain,
+            online,
             ambient: true,
             ..RuntimeConfig::bare(folder.path(), store, registry)
         })

@@ -68,6 +68,7 @@ impl Room {
             is_for_person: true,
             reach: Reach::default(),
             stays_on_copy: false,
+            is_expected: false,
             access: Access::Reads,
         });
         if let Verdict::Deny(reason) = verdict {
@@ -89,7 +90,9 @@ impl Room {
             Command::Browse { .. } | Command::ReadLink { .. } => tr("use the web"),
             Command::UseService { .. } => tr("use outside services"),
             Command::Mail { .. } | Command::Copy { .. } => tr("use your mail"),
-            Command::Chat { .. } => tr("chat with other people"),
+            Command::Chat { .. } | Command::AskPeople { .. } | Command::AnswerPerson { .. } => {
+                tr("chat with other people")
+            }
             Command::OpenPicture { .. } => tr("open pictures"),
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
                 tr("send messages to other windows")

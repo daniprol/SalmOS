@@ -3,6 +3,7 @@
 
 use os_core::{Desktop, Found, Message};
 
+use super::typing::caret_at_end;
 use super::{Controller, Key};
 use crate::ui::view_state::MAX_FOUND;
 
@@ -52,7 +53,9 @@ impl Controller {
             found.first().is_some_and(is_meant).then_some(0)
         } else {
             let picked = it.picked.and_then(|index| it.found.get(index));
-            picked.and_then(|old| found.iter().position(|new| new.message == old.message))
+            let is_same =
+                |new: &Found, old: &Found| (&new.message, &new.fill) == (&old.message, &old.fill);
+            picked.and_then(|old| found.iter().position(|new| is_same(new, old)))
         };
         (it.can_search, it.found) = (true, found);
     }
@@ -71,9 +74,15 @@ impl Controller {
         true
     }
 
-    /// Opens a result. The box has done its work then.
+    /// Opens a result. The box has done its work then, unless the result only completes the request.
     pub(super) fn open_found(&mut self, index: usize) -> Option<Message> {
-        let message = self.view.agent_box.found.get(index)?.message.clone();
+        let Found { message, fill, .. } = self.view.agent_box.found.get(index)?.clone();
+        if let Some(text) = fill {
+            self.view.agent_box.draft = text;
+            self.view.caret = caret_at_end();
+            self.forget_found();
+            return None;
+        }
         self.view.agent_box.draft.clear();
         self.cleared_draft = None;
         self.close_box();

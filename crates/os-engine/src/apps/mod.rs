@@ -72,7 +72,7 @@ pub(crate) const AGENTS_ID: &str = "agents";
 pub(crate) const HISTORY_ID: &str = "history";
 const USAGE_ID: &str = "usage";
 const BIN_ID: &str = "bin";
-const PEOPLE_ID: &str = "people";
+pub(crate) const PEOPLE_ID: &str = "people";
 const OUTPUT_ID: &str = "output";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
