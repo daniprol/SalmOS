@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::harness::agent;
+use crate::runtime::test_app::lua_file;
 use crate::services::tests::connect_with;
 
 const WATER: &str = "app = { title = 'Water', icon = 'todo', capabilities = { 'fs_read' } }
@@ -26,9 +27,9 @@ fn an_app_is_saved_tagged_found_and_exported() {
     desk.act("drawer", "tags", Interaction::Submit("health, home".into()));
     assert_eq!(desk.items("drawer", "shelf"), ["All apps", "Not saved", "health", "home"]);
     desk.click("drawer", "export");
-    let file = desk.file("apps/water.lua").unwrap();
-    assert_eq!(file, format!("-- tags: health, home\n-- may: fs_read\n{WATER}"));
-    assert!(desk.text("drawer").contains("Written to apps/water.lua"));
+    let package = Package::read(&desk.file("apps/water.salmos").unwrap()).unwrap();
+    assert_eq!((package.code(), package.tags.join(" ")), (Some(WATER), "health home".into()));
+    assert!(desk.text("drawer").contains("Written to apps/water.salmos"));
 
     desk.os.dispatch(Message::new(Actor::Human, "water", "os.close", json!({}))).unwrap();
     desk.os.search("wat");
@@ -116,8 +117,11 @@ fn the_side_and_the_words_choose_what_shows() {
 fn desk_with_link(app: &'static str) -> Desk {
     let mut desk = desk(&[]);
     connect_with(&mut desk.os, &[]);
-    desk.os.link_reader = Some(Arc::new(move |link| match link {
-        "a.example/water.lua" => Ok(LinkText { site: "real.example".into(), text: app.into() }),
+    desk.os.package_reader = Some(Arc::new(move |link| match link {
+        "a.example/water.lua" => {
+            let source = PackageSource::Link { address: link.into(), site: "real.example".into() };
+            Ok((Package::of_file("water.lua", app)?, source))
+        }
         _ => Err(OsError::Web("no such file".into())),
     }));
     desk.open("drawer");
@@ -168,7 +172,7 @@ fn a_link_shows_what_the_app_may_do_before_it_is_added() {
     for (index, marks) in [(0, 0), (1, 1)] {
         desk.act("drawer", "pick", Interaction::Pick(index));
         desk.click("drawer", "export");
-        let path = ["apps/mine.lua", "apps/water.lua"][index];
+        let path = ["apps/mine.salmos", "apps/water.salmos"][index];
         assert_eq!(desk.os.foreign_file(path).len(), marks, "{path}");
     }
 }
@@ -177,9 +181,10 @@ fn a_link_shows_what_the_app_may_do_before_it_is_added() {
 fn only_the_person_opens_a_link_and_only_the_os_answers() {
     let mut desk = desk_with_link(WATER);
     let submit = json!({ "value": "a.example/water.lua", "submit": true });
-    let lie = json!({ "address": "a.example/water.lua", "site": "x", "content": WATER });
+    let mut lie = lua_file("water", WATER);
+    lie["address"] = json!("a.example/water.lua");
     for actor in [agent(), Actor::Remote("ana".into())] {
-        for (name, payload) in [("link", &submit), ("link_read", &lie)] {
+        for (name, payload) in [("link", &submit), ("package_read", &lie)] {
             let message = Message::new(actor.clone(), "drawer", name, payload.clone());
             let _ = desk.os.dispatch(message);
             settle(&mut desk);

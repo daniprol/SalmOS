@@ -1,0 +1,133 @@
+//! Apps from somebody else and for somebody else, as packages. See [`os_core::package`].
+
+use std::collections::BTreeMap;
+
+use os_core::package::ENDING;
+use os_core::{
+    Capability, Command, Installed, May, Message, OsError, Package, PackageKind, PackageSource,
+    PackedFile, tr, tr_with,
+};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use super::shelf::{Head, read, read_tags};
+use crate::effects::Request;
+use crate::lua::pin::{pin, unpin};
+use crate::origin::add_all;
+use crate::runtime::Runtime;
+
+/// Where exported apps go in the workspace.
+const EXPORTS: &str = "apps";
+/// For an app that was never a package before.
+const FIRST_VERSION: &str = "1.0";
+
+/// What an app of this package may do. It says that itself, and its package can only allow less.
+pub(crate) fn limited(package: &Package, may: May) -> May {
+    if package.has_manifest() { may.limited_to(&package.may) } else { may }
+}
+
+/// A part of a message that only the drawer sends.
+fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
+    Ok(serde_json::from_value(message.payload[name].clone())?)
+}
+
+impl Runtime {
+    /// `os.import_app`: keeps an app that the person has looked at. The message carries the package
+    /// itself, because there could be another one by now. It never gets more abilities than it has now,
+    /// and it is somebody else's text for an agent.
+    pub(crate) fn import_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let package: Package = part(message, "package")?;
+        let source: PackageSource = part(message, "source")?;
+        let code = package.code().filter(|_| package.kind == PackageKind::App);
+        let code = code.ok_or_else(|| OsError::Invalid(tr("there is no app in it").into()))?;
+        let (head, code) = read(code);
+        if let Some(id) = self.drawer.with_shared_code(code) {
+            return Err(OsError::Invalid(tr_with(
+                "the drawer has this app already, as `{id}`",
+                &[("id", &id)],
+            )));
+        }
+        let (title, may) = self.check_app(&package.name, code)?;
+        let id = self.free_app_id(match &source {
+            _ if package.has_manifest() => &package.id,
+            PackageSource::File { .. } => &package.name,
+            // The end of a link often says nothing, such as `raw`.
+            _ => &title,
+        });
+        let tags =
+            if package.has_manifest() { package.tags.join(",") } else { head.tags.join(",") };
+        let installed = package.has_manifest().then(|| Installed {
+            id: package.id.clone(),
+            version: package.version.clone(),
+            about: package.about.clone(),
+            source: source.clone(),
+            asks: package.may.clone(),
+            is_changed: false,
+            skipped: String::new(),
+        });
+        let head = Head { tags: read_tags(&tags), installed };
+        let text = head.above(&pin(code, &limited(&package, may)));
+        let label = tr_with("Imported {title}", &[("title", &title)]);
+        self.put_in_drawer(message, &id, Some(text), label)?;
+        self.mark_shared_app(&id, &source);
+        match package.data {
+            Some(Value::Object(fields)) => self.memory.write(&id, fields),
+            _ => Ok(()),
+        }
+    }
+
+    /// Everything in the app is from there, for an agent.
+    fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
+        let mut sources = vec![source.mark()];
+        if let PackageSource::File { path } = source {
+            // It may have come from a website before.
+            add_all(&mut sources, self.foreign_file(path));
+        }
+        self.mark_app(id, &sources);
+        // The history has its code from now on.
+        self.mark_reports();
+    }
+
+    /// `os.export_app`: writes a package with a saved app to the workspace, as if the window had done it.
+    /// With `with_data`, what the app remembers goes with it.
+    pub(crate) fn export_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let (id, title) = self.saved_app(message)?;
+        let (head, code) = read(self.drawer.text(&id).unwrap_or_default());
+        // One that doesn't start is written too: somebody else may be able to repair it.
+        let may = self.check_app(&id, code).map(|(_, may)| may).unwrap_or_default();
+        let code = PackedFile::Text(unpin(code).into());
+        let entry = PackageKind::App.usual_entry().to_string();
+        let known = head.installed;
+        let mut package = Package {
+            id: known.as_ref().map_or_else(|| id.clone(), |it| it.id.clone()),
+            name: title,
+            version: known.as_ref().map_or_else(|| FIRST_VERSION.into(), |it| it.version.clone()),
+            about: known.map(|it| it.about).unwrap_or_default(),
+            may,
+            tags: head.tags,
+            files: BTreeMap::from([(entry.clone(), code)]),
+            entry,
+            ..Package::default()
+        };
+        if message.payload["with_data"] == true {
+            if let Some(window) = self.window_with_memory(&id) {
+                self.save_memory(&window)?;
+            }
+            package.data = self.memory.read(&id)?;
+        }
+        let path = format!("{EXPORTS}/{id}{ENDING}");
+        self.mark_exported(&id, &path);
+        self.submit(
+            Request {
+                actor: message.actor.clone(),
+                window_id: message.window_id.clone(),
+                command: Command::WriteFile { path, content: package.to_file()? },
+                code_was_patched: false,
+                step: None,
+                ticket: None,
+            },
+            &[Capability::FsWrite],
+        );
+        Ok(())
+    }
+}

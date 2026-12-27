@@ -39,9 +39,9 @@
 //! | `os.unschedule`, `os.run_scheduled` | `id` or `arg` | Deletes a task, or starts it now |
 //! | `os.dismiss_error` | | Removes the error |
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
-//! | `os.import_app` | `name`, `source` | Keeps an app that the person has looked at in the drawer |
+//! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
-//! | `os.export_app` | `app` | Writes a saved app to `apps/` in the workspace |
+//! | `os.export_app` | `app`, `with_data` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
 //! | `os.import_theme` | `source` | Adds a theme that the person has looked at, and uses it. Only [`Actor::Human`] |
 //! | `os.pin` | `arg`: id of an icon, `at?` | Puts an icon on the desktop, or moves it to this place. The id is `os.open:<app>` or `os.open_path:<path>`. The three messages about icons are only for [`Actor::Human`] |

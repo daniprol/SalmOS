@@ -10,7 +10,7 @@ use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
-use os_adapters::{browser, gauge, link, mail, picture};
+use os_adapters::{browser, gauge, mail, package, picture};
 use os_core::{Actor, Display, Mail, Message, OsError, Rect, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
@@ -78,7 +78,7 @@ pub fn start_runtime(
         agents: agent.agents,
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
-        link_reader: Some(Arc::new(link::read)),
+        package_reader: Some(Arc::new(package::read)),
         pictures: std::env::current_exe().ok().map(picture::connect),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,

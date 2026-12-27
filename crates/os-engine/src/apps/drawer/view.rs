@@ -101,7 +101,7 @@ impl Drawer {
                 app.info.icon,
                 tr_with(
                     "It can {abilities}",
-                    &[("abilities", &abilities(&app.capabilities, &app.services))],
+                    &[("abilities", &abilities(&app.may.capabilities, &app.may.services))],
                 ),
             ),
             Item::Window(window) => (window.icon, tr("Gone when you close it").into()),

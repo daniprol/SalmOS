@@ -53,7 +53,7 @@ pub use request::{Outcome, Request};
 pub(crate) use results::files_changed;
 pub use shell::NAME as SHELL_NAME;
 pub(crate) use touch::Hands;
-use web::{LINK_READ, PAGE_LOADED, PAGE_PICTURE};
+use web::{PACKAGE_READ, PAGE_LOADED, PAGE_PICTURE};
 pub use workspace::Workspace;
 pub(crate) use workspace::bin::{few_of, names_of};
 pub(crate) use workspace::making::next_name;
@@ -67,7 +67,7 @@ pub(crate) const UNLOGGED: [&str; 12] = [
     HISTORY_CHANGED,
     BUILD_READ,
     ANSWERED,
-    LINK_READ,
+    PACKAGE_READ,
     THEME_READ,
     PAGE_LOADED,
     PAGE_PICTURE,
@@ -178,9 +178,9 @@ impl Runtime {
                 let action = action.clone();
                 return self.browse(request, action);
             }
-            Command::ReadLink { address } => {
+            Command::ReadPackage { address } => {
                 let address = address.clone();
-                return self.read_link(request, address);
+                return self.read_package(request, address);
             }
             Command::Mail { action } => {
                 let action = action.clone();

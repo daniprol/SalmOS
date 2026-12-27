@@ -1,23 +1,29 @@
 //! An app or a theme from a file or a link: the person chooses it, sees what it may do or what it looks
 //! like, and only then adds it.
 
-use os_core::{Actor, Command, May, Message, Source};
+use os_core::package::ENDING;
+use os_core::{
+    Actor, Command, May, Message, OsError, Package, PackageKind, PackageSource, PackedFile, Source,
+    tr,
+};
 use serde::Serialize;
 use serde_json::json;
 
 use super::Model;
 use crate::apps::widgets::send;
-use crate::drawer::read;
+use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
 
-const ENDING: &str = ".lua";
+const LUA: &str = ".lua";
 /// Every theme has a line with this word, and other JSON files rarely do.
 const IN_THEMES: &str = "\"like\"";
+/// What to look for in the workspace, and the ending of the files with it.
+const LOOK_FOR: [(&str, &str); 3] = [(ENDING, ENDING), (LUA, LUA), (IN_THEMES, ".json")];
 
 #[derive(Default, Serialize)]
 pub struct Importing {
-    /// The Lua files and themes in the workspace. `None` until the OS has looked.
+    /// The apps and themes in the workspace. `None` until the OS has looked.
     pub files: Option<Vec<String>>,
     /// What is in the field for a link.
     pub link: String,
@@ -40,6 +46,10 @@ pub enum Chosen {
 #[derive(Serialize)]
 pub struct Candidate {
     pub code: String,
+    #[serde(skip)]
+    package: Package,
+    #[serde(skip)]
+    source: PackageSource,
     /// Or why it is nothing that can be added.
     #[serde(skip)]
     pub about: Result<About, String>,
@@ -54,7 +64,10 @@ pub enum About {
 
 /// What only the OS says.
 pub fn is_answer(msg_type: &str) -> bool {
-    matches!(msg_type, "files_found" | "file_read" | "link_read" | "theme_read" | "effect_failed")
+    matches!(
+        msg_type,
+        "files_found" | "file_read" | "package_read" | "theme_read" | "effect_failed"
+    )
 }
 
 impl Model {
@@ -71,9 +84,11 @@ impl Model {
                 return Vec::new();
             }
             self.importing = starts.then(Importing::default);
-            let words = [ENDING, IN_THEMES].into_iter().filter(|_| starts);
-            let look = |words: &str| Command::FindFiles { path: ".".into(), words: words.into() };
-            return words.map(look).collect();
+            let look = |(words, _): (&str, _)| Command::FindFiles {
+                path: ".".into(),
+                words: words.into(),
+            };
+            return LOOK_FOR.into_iter().filter(|_| starts).map(look).collect();
         }
         let Some(importing) = &mut self.importing else { return Vec::new() };
         if msg.msg_type == "add" {
@@ -88,10 +103,10 @@ impl Model {
 
 impl Importing {
     fn change(&mut self, msg: &Message) -> Vec<Command> {
-        let content = msg.text("content").unwrap_or_default();
         match msg.msg_type.as_str() {
             "files_found" => {
-                let ending = if msg.text("words") == Some(ENDING) { ENDING } else { ".json" };
+                let searched = LOOK_FOR.iter().find(|(words, _)| msg.text("words") == Some(words));
+                let ending = searched.map_or(ENDING, |(_, ending)| ending);
                 let found = msg.payload["found"].as_array().into_iter().flatten();
                 let paths = found.filter_map(|file| file["path"].as_str());
                 let files = self.files.get_or_insert_default();
@@ -112,20 +127,23 @@ impl Importing {
                     self.choose(Some(Chosen::Link(address.clone())));
                     // The last link may have been a wrong one.
                     let forget = send("os.dismiss_error", json!({}));
-                    return vec![forget, Command::ReadLink { address }];
+                    return vec![forget, Command::ReadPackage { address }];
                 }
             }
             "file_read" => {
                 let path = msg.text("path").unwrap_or_default().to_string();
                 if self.chosen == Some(Chosen::File(path.clone())) {
-                    return self.show(content, Source::File { path });
+                    let content = msg.text("content").unwrap_or_default();
+                    return self
+                        .show(Package::of_file(&path, content), PackageSource::File { path });
                 }
             }
-            "link_read" => {
+            "package_read" => {
                 let address = msg.text("address").unwrap_or_default().to_string();
-                if self.chosen == Some(Chosen::Link(address)) {
-                    let site = msg.text("site").unwrap_or_default().into();
-                    return self.show(content, Source::Page { site });
+                let source = serde_json::from_value(msg.payload["source"].clone());
+                if let (true, Ok(source)) = (self.chosen == Some(Chosen::Link(address)), source) {
+                    let package = serde_json::from_value(msg.payload["package"].clone());
+                    return self.show(package.map_err(OsError::from), source);
                 }
             }
             "theme_read" => {
@@ -149,15 +167,13 @@ impl Importing {
         (self.chosen, self.app, self.foreign) = (chosen, None, Vec::new());
     }
 
-    fn show(&mut self, content: &str, from: Source) -> Vec<Command> {
-        self.foreign = vec![from];
-        // A theme is JSON. Only the OS can tell what is in it.
-        if content.trim_start_matches('\u{feff}').trim_start().starts_with('{') {
-            let source: String = content.trim_start_matches('\u{feff}').into();
-            self.app = Some(Candidate { code: source.clone(), about: Err(String::new()) });
-            return vec![Command::ReadTheme { source }];
+    fn show(&mut self, package: Result<Package, OsError>, source: PackageSource) -> Vec<Command> {
+        self.foreign = vec![source.mark()];
+        let app = self.app.insert(Candidate::new(package, source));
+        if app.package.kind == PackageKind::Theme && app.about.is_err() {
+            // Only the OS can tell what is in it.
+            return vec![Command::ReadTheme { source: app.code.clone() }];
         }
-        self.app = Some(Candidate::new(content));
         Vec::new()
     }
 
@@ -169,34 +185,40 @@ impl Importing {
     /// The message that adds the app or the theme, if there is one.
     fn add(&self) -> Option<Command> {
         let app = self.app.as_ref()?;
-        let title = match self.about()? {
-            About::App(title, _) => title,
-            About::Theme(..) => {
-                return Some(send("os.import_theme", json!({ "source": app.code })));
+        Some(match self.about()? {
+            About::App(..) => {
+                let payload = json!({ "package": app.package, "source": app.source });
+                send("os.import_app", payload)
             }
-        };
-        let name = match self.chosen.as_ref()? {
-            Chosen::File(path) => path.rsplit('/').next().unwrap_or(path).trim_end_matches(ENDING),
-            // The end of a link often says nothing, such as `raw`.
-            Chosen::Link(_) => title,
-        };
-        let payload = json!({ "name": name, "source": app.code, "foreign": self.foreign });
-        Some(send("os.import_app", payload))
+            About::Theme(..) => send("os.import_theme", json!({ "source": app.code })),
+        })
     }
 }
 
 impl Candidate {
     /// Starts the app in its sandbox, where it can do nothing but describe itself. An app can say
     /// something else each time, so from here on it is limited to what it says now.
-    fn new(content: &str) -> Self {
-        let (tags, code) = read(content.trim_start_matches('\u{feff}'));
-        match load("app", code) {
-            Ok(app) => {
-                let may = May::of(&app);
-                let code = crate::drawer::with_tags(&tags, &pin(code, &may));
-                Candidate { code, about: Ok(About::App(os_core::App::title(&app).into(), may)) }
-            }
-            Err(error) => Candidate { code: content.into(), about: Err(error.to_string()) },
-        }
+    fn new(package: Result<Package, OsError>, source: PackageSource) -> Self {
+        let (mut package, problem) = match package {
+            Ok(package) => (package, None),
+            Err(error) => (Package::default(), Some(error.to_string())),
+        };
+        let mut code = package.code().unwrap_or_default().to_string();
+        let about = match (package.kind, problem) {
+            (_, Some(problem)) => Err(problem),
+            (PackageKind::Theme, None) => Err(String::new()),
+            (PackageKind::App, None) => match load(&package.name, &code) {
+                Ok(app) => {
+                    let may = limited(&package, May::of(&app));
+                    let (head, rest) = read(&code);
+                    code = head.above(&pin(rest, &may));
+                    package.files.insert(package.entry.clone(), PackedFile::Text(code.clone()));
+                    Ok(About::App(os_core::App::title(&app).into(), may))
+                }
+                Err(error) => Err(error.to_string()),
+            },
+            _ => Err(tr("this SalmOS can't add this kind of package").into()),
+        };
+        Candidate { code, package, source, about }
     }
 }

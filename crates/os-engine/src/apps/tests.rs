@@ -50,8 +50,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use os_core::{
-    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, LinkText, Message,
-    OpenedPicture, OsError, Own, Picture, Reading, Share, UiNode,
+    Actor, Brain, Desktop, IconName, InMemoryEventStore, Interaction, Message, OpenedPicture,
+    OsError, Own, Package, PackageSource, Picture, Reading, Share, UiNode,
 };
 use serde_json::{Value, json};
 

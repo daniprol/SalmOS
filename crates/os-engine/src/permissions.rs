@@ -102,7 +102,7 @@ fn must_ask(attempt: &Attempt) -> bool {
     let does_more = match attempt.command {
         Command::RunShell { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
-        Command::ReadLink { .. } => true,
+        Command::ReadPackage { .. } => true,
         _ => changes_file,
     };
     reach.is_private
@@ -199,7 +199,7 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::Copy { .. } if !attempt.is_for_person => {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
-        Command::ReadLink { .. } if !trusted => Verdict::Ask,
+        Command::ReadPackage { .. } if !trusted => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
@@ -342,7 +342,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
-        Command::Browse { .. } | Command::ReadLink { .. } => Some(Capability::Web),
+        Command::Browse { .. } | Command::ReadPackage { .. } => Some(Capability::Web),
         Command::Chat { .. } => Some(Capability::Chat),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);

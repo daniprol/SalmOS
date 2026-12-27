@@ -1,15 +1,15 @@
-//! Web pages, and shared apps behind a link. What reads them is an adapter, and slow, so it works on a
+//! Web pages, and packages from the web. What reads them is an adapter, and slow, so it works on a
 //! background thread.
 
-use os_core::{Actor, Browsed, LinkText, OsError, PageAction, tr};
+use os_core::{Actor, Browsed, OsError, PageAction, tr};
 use serde_json::json;
 
 use super::{Outcome, Request};
 use crate::harness::pages::page_of_run;
 use crate::runtime::Runtime;
 
-/// The answer to [`os_core::Command::ReadLink`].
-pub(super) const LINK_READ: &str = "link_read";
+/// The answer to [`os_core::Command::ReadPackage`].
+pub(super) const PACKAGE_READ: &str = "package_read";
 /// All of the text of a page.
 pub(super) const PAGE_LOADED: &str = "page_loaded";
 pub(super) const PAGE_PICTURE: &str = "page_picture";
@@ -37,16 +37,16 @@ impl Runtime {
         self.run_in_background(request, move || browser(&window_id, &action, scale).map(outcome));
     }
 
-    pub(super) fn read_link(&mut self, request: Request, address: String) {
-        let Some(read) = self.link_reader.clone() else {
+    pub(super) fn read_package(&mut self, request: Request, address: String) {
+        let Some(read) = self.package_reader.clone() else {
             let error =
                 OsError::Web(tr("this SalmOS can't open links. Import a file instead").into());
             return self.finish(request, Err(error));
         };
         self.run_in_background(request, move || {
-            let LinkText { site, text } = read(&address)?;
-            let payload = json!({ "address": address, "site": site, "content": text });
-            Ok(Outcome { msg_type: LINK_READ, payload, ..Outcome::default() })
+            let (package, source) = read(&address)?;
+            let payload = json!({ "address": address, "package": package, "source": source });
+            Ok(Outcome { msg_type: PACKAGE_READ, payload, ..Outcome::default() })
         });
     }
 

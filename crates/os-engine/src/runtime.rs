@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use os_core::{
     Actor, App, Browser, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge, Invite,
-    Language, LinkReader, Mail, Message, OsError, PictureReader, Reading, Secrets, Settings,
+    Language, Mail, Message, OsError, PackageReader, PictureReader, Reading, Secrets, Settings,
     ThemeShelf, ToolResult,
 };
 
@@ -79,7 +79,7 @@ pub struct Runtime {
     pub(crate) clock: Box<dyn Fn() -> u64>,
     pub(crate) browser: Option<Browser>,
     pub(crate) theme_shelf: Option<ThemeShelf>,
-    pub(crate) link_reader: Option<LinkReader>,
+    pub(crate) package_reader: Option<PackageReader>,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,

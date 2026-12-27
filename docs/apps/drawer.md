@@ -29,28 +29,22 @@ them. They appear at the left, and a click on one shows only those apps. ++ctrl+
 
 ## Share an app
 
-**Export** writes the app to `apps/` in your workspace, as one Lua file that anybody can read. Send that file, or
-put it on the web and send the link. There is no store and no SalmOS server: any place with an `https` link to a
-plain file works, such as a repository or a gist on GitHub, or your own website.
+**Export** writes the app to `apps/` in your workspace, as one file such as `water.salmos` that anybody can read in an
+editor. Send that file, or put it on the web and send the link. No SalmOS server is needed: any place with an `https`
+link to a plain file works, such as a gist on GitHub or your own website.
 
-The first lines of the file say what is not in the code itself:
+The file is a [package](packages.md). It has the code, and a list of what the app may do. That list is a limit:
+whatever the code says, the app gets nothing that is not in it.
 
-```lua
--- tags: health, home
--- may: fs_read, github.list_issues
-app = { title = "Water", ...
-```
-
-`-- may:` lists the [capabilities](rules.md#the-app-table) and the tools of services that the app can use. It is a
-limit: whatever the code says, the app gets nothing that is not in this line. An app that needs nothing has `-- may:
-nothing`.
+For an app that you want to keep improving, make a [repository on GitHub](packages.md#a-package-in-a-repository).
 
 ## Get an app from somebody else
 
 Press the import button in the toolbar. Then
 
+- write a repository on GitHub, such as `ana/trips`, and press ++enter++, or
 - paste a link and press ++enter++. The link to the page of a file on GitHub, or to a gist with one file, works too, or
-- choose a file. SalmOS shows the Lua files in your workspace, so copy it there first.
+- choose a file. SalmOS shows the packages and Lua files in your workspace, so copy it there first.
 
 ![An app from a link: where it is from, what it can do, and its code below](../images/import.png)
 
@@ -73,7 +67,16 @@ A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes i
 
 ## Where the files are
 
-In `.salmos/apps`, one Lua file for each app, or in the folder of `--drawer`. The first line has the tags.
+In `.salmos/apps`, one Lua file for each app, or in the folder of `--drawer`. The first lines have the tags, where
+the app is from, and what it may do:
+
+```lua
+-- tags: health, home
+-- package: { "id": "water", "version": "1.2", ... }
+-- may: fs_read, github.list_issues
+app = { title = "Water", ...
+```
+
 Apps and agents can't reach this folder. It is a normal folder, so you can back it up.
 
 An app in there is still an app of the agent. If you trust it like your own, and want no more questions, move

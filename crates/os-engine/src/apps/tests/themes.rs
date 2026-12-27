@@ -12,7 +12,7 @@ const OCEAN: &str = r#"{ "id": "win95", "name": "Ocean",
 /// Has the file `ocean.json`, and a shelf that takes every theme with the word `Ocean`.
 fn desk_with_themes() -> Desk {
     let mut desk =
-        desk(&[("got/ocean.json", OCEAN), ("other.json", "{}"), ("bad.json", "{\"like\": 1")]);
+        desk(&[("got/ocean.json", OCEAN), ("other.json", "{}"), ("bad.json", "{\"like\": 1}")]);
     let known = |id: &'static str| {
         move |source: &str| match source.contains("Ocean") {
             true => Ok((id.to_string(), "Ocean".to_string())),

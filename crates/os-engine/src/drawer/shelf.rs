@@ -1,18 +1,32 @@
-//! The folder with the saved apps: one Lua file for each, such as `water-tracker.lua`. A first line
-//! such as `-- tags: health, home` belongs to the drawer. The rest is the app.
+//! The folder with the saved apps: one Lua file for each, such as `water-tracker.lua`. Its first lines can
+//! belong to the drawer, see [`Head`]. The rest is the app.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use os_core::{AppInfo, IconName, May, OsError, SavedApp};
+use os_core::{AppInfo, IconName, Installed, May, OsError, SavedApp};
 
 use crate::lua::pin::{is_pinned, pin, unpin};
 use crate::runtime::AppFromSource;
 
 const TAGS: &str = "-- tags:";
+const PACKAGE: &str = "-- package:";
 const MAX_TAGS: usize = 8;
 const MAX_TAG: usize = 24;
+
+/// The first lines of a file in the drawer. They are part of the file, so Undo brings them back too:
+///
+/// ```lua
+/// -- tags: health, home
+/// -- package: { "id": "water", "version": "1.2", ... }
+/// ```
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Head {
+    pub tags: Vec<String>,
+    /// Set when the app came as a package.
+    pub installed: Option<Installed>,
+}
 
 pub struct Shelf {
     folder: PathBuf,
@@ -56,9 +70,9 @@ impl Shelf {
         self.folder.join(format!("{id}.lua"))
     }
 
-    /// The app without the tags.
+    /// The app without the lines of the drawer.
     pub fn code(&self, id: &str) -> Option<&str> {
-        self.text(id).map(|text| split(text).1)
+        self.text(id).map(|text| read(text).1)
     }
 
     /// The app that has exactly this code, with the same limit at the top.
@@ -66,14 +80,14 @@ impl Shelf {
         // Files from before there were services don't have this line.
         let older = code.strip_suffix(NO_SERVICES).unwrap_or(code);
         let mut apps = self.apps.iter();
-        apps.find(|(_, text)| [code, older].contains(&split(text).1))
+        apps.find(|(_, text)| [code, older].contains(&read(text).1))
             .map(|(app, _)| app.info.id.as_str())
     }
 
     /// The app that has this code with any limit or none, for somebody who gets it from elsewhere.
     pub fn with_shared_code(&self, code: &str) -> Option<&str> {
         let mut apps = self.apps.iter();
-        apps.find(|(_, text)| unpin(split(text).1) == unpin(code))
+        apps.find(|(_, text)| unpin(read(text).1) == unpin(code))
             .map(|(app, _)| app.info.id.as_str())
     }
 
@@ -102,37 +116,59 @@ impl Shelf {
     }
 
     fn keep(&mut self, id: &str, text: String) {
-        let (tags, code) = split(&text);
+        let (Head { tags, installed }, code) = read(&text);
         let app = (self.from_source)(id, code).ok();
         let info = AppInfo {
             id: id.into(),
             title: app.as_ref().map_or(id, |app| app.title()).into(),
             icon: app.as_ref().map_or(IconName::Warning, |app| app.icon()),
         };
-        let services = app.as_ref().map(|app| app.services()).unwrap_or_default();
-        let capabilities = app.map(|app| app.capabilities()).unwrap_or_default();
+        let may = app.map(|app| May::of(app.as_ref())).unwrap_or_default();
         self.apps.retain(|(known, _)| known.info.id != id);
-        self.apps
-            .push((SavedApp { info, tags, capabilities, services, foreign: Vec::new() }, text));
+        self.apps.push((SavedApp { info, tags, may, installed, foreign: Vec::new() }, text));
         self.apps.sort_by(|(a, _), (b, _)| a.info.id.cmp(&b.info.id));
     }
 }
 
-/// The file of an app with these tags, separated by commas.
-pub fn with_tags(tags: &str, code: &str) -> String {
-    let tags = read_tags(tags);
-    if tags.is_empty() { code.into() } else { format!("{TAGS} {}\n{code}", tags.join(", ")) }
-}
-
-/// The tags and the code.
-fn split(text: &str) -> (Vec<String>, &str) {
-    match text.strip_prefix(TAGS).map(|rest| rest.split_once('\n').unwrap_or((rest, ""))) {
-        Some((tags, code)) => (read_tags(tags), code),
-        None => (Vec::new(), text),
+impl Head {
+    /// The file of an app with these lines at the top.
+    pub fn above(&self, code: &str) -> String {
+        let mut text = String::new();
+        if !self.tags.is_empty() {
+            text += &format!("{TAGS} {}\n", self.tags.join(", "));
+        }
+        // Text in JSON never has a line break of its own.
+        if let Some(package) = self.installed.as_ref().and_then(|it| serde_json::to_string(it).ok())
+        {
+            text += &format!("{PACKAGE} {package}\n");
+        }
+        text + code
     }
 }
 
-fn read_tags(text: &str) -> Vec<String> {
+/// The lines at the top, and the code. The code never starts with such a line, because the drawer would
+/// take it for its own the next time.
+pub fn read(text: &str) -> (Head, &str) {
+    let mut head = Head::default();
+    let mut code = text;
+    loop {
+        let (line, rest) = code.split_once('\n').unwrap_or((code, ""));
+        if let Some(tags) = line.strip_prefix(TAGS) {
+            // Only the first ones count.
+            if head.tags.is_empty() {
+                head.tags = read_tags(tags);
+            }
+        } else if let Some(package) = line.strip_prefix(PACKAGE) {
+            head.installed = head.installed.or_else(|| serde_json::from_str(package).ok());
+        } else {
+            return (head, code);
+        }
+        code = rest;
+    }
+}
+
+/// The words between commas. More than a few, or long ones, are left out.
+pub fn read_tags(text: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
     for tag in text.split([',', '\n']) {
         let tag: String = tag.trim().chars().take(MAX_TAG).collect();
@@ -141,16 +177,6 @@ fn read_tags(text: &str) -> Vec<String> {
         }
     }
     tags
-}
-
-/// The tags and the code of a text that came from somewhere else. The code never starts with tags
-/// again, because the drawer would take them for its own.
-pub fn read(text: &str) -> (String, &str) {
-    let (tags, mut code) = split(text);
-    while code.starts_with(TAGS) {
-        code = split(code).1;
-    }
-    (tags.join(", "), code)
 }
 
 /// The last line of an app with patches that uses no services.
@@ -199,16 +225,31 @@ pub fn is_safe(id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use os_core::PackageSource;
+
     use super::*;
 
     #[test]
-    fn tags_are_the_first_line_and_not_a_part_of_the_code() {
-        let text = with_tags(" home ,health,, home", "app = {}\n");
-        assert_eq!(text, "-- tags: home, health\napp = {}\n");
-        assert_eq!(read(&text), ("home, health".into(), "app = {}\n"));
-        assert_eq!(with_tags("", "x"), "x");
-        assert_eq!(read("-- tags: a\n-- tags: b\nx"), ("a".into(), "x"), "no tags in the code");
-        assert_eq!(read(&with_tags("a\nos.exit()", "x")), ("a, os.exit()".into(), "x"));
+    fn the_first_lines_are_not_a_part_of_the_code() {
+        let installed = Installed {
+            id: "water".into(),
+            version: "1.2".into(),
+            about: "two\nlines".into(),
+            source: PackageSource::File { path: "water.salmos".into() },
+            asks: May::from_words(["fs_read"]),
+            is_changed: false,
+            skipped: String::new(),
+        };
+        let tags = read_tags(" home ,health,, home");
+        let head = Head { tags, installed: Some(installed) };
+        let text = head.above("app = {}\n");
+        assert_eq!(text.lines().count(), 3);
+        assert!(text.starts_with("-- tags: home, health\n-- package: {"), "{text}");
+        assert_eq!(read(&text), (head, "app = {}\n"));
+        assert_eq!(Head::default().above("x"), "x");
+        let (head, code) = read("-- tags: a\n-- package: {}\n-- tags: b\nx");
+        assert_eq!((head.tags, head.installed, code), (vec!["a".into()], None, "x"));
+        assert_eq!(read_tags("a\nos.exit()"), ["a", "os.exit()"]);
     }
 
     #[test]

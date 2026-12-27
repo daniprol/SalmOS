@@ -60,7 +60,7 @@ impl Memory {
 
     /// Keeps these fields. Others that an older version of the app had stay as they are, so that the
     /// person can go back to it.
-    fn write(&mut self, app: &str, fields: Map<String, Value>) -> Result<(), OsError> {
+    pub(super) fn write(&mut self, app: &str, fields: Map<String, Value>) -> Result<(), OsError> {
         let old = self.read(app)?;
         let mut data = old.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
         data.extend(fields);

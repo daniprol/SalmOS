@@ -9,7 +9,6 @@ use super::code::{SAMPLES, TASK, TESTS, parts};
 use super::{Project, Report};
 use crate::compare::{compare, line, shorten};
 use crate::desktop::text;
-use crate::drawer::{read, with_tags};
 use crate::effects::Outcome;
 use crate::runtime::Runtime;
 
@@ -75,9 +74,9 @@ impl Runtime {
                 &[("title", &title)],
             )));
         }
-        let tags = self.drawer.text(&app).map(|text| read(text).0).unwrap_or_default();
+        let head = self.head_with_changes(&app, &code);
         let label = tr_with("Installed {title}", &[("title", &title)]);
-        self.put_in_drawer(message, &app, Some(with_tags(&tags, &code)), label)?;
+        self.put_in_drawer(message, &app, Some(head.above(&code)), label)?;
         self.mark_app(&app, &build.foreign);
         // Its data are for one window, and that has to be one of the new version.
         if let Some(old) = self.window_with_memory(&app) {
