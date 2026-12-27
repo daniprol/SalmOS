@@ -1,4 +1,4 @@
-//! Handles.
+//! Handles, and the search for people.
 
 use super::*;
 
@@ -8,8 +8,19 @@ impl World {
     }
 
     fn owner(&self, handle: &str) -> Option<Value> {
-        let (status, card) = self.ask("GET", &format!("/api/people/{handle}"), Value::Null);
-        (status == 200).then(|| card["key"].clone())
+        let found = self.people(handle).into_iter();
+        found.map(|(card, _)| card).find(|it| it.handle == handle).map(|it| json!(it.key))
+    }
+
+    /// Who is found, with their accounts on GitHub.
+    fn people(&self, words: &str) -> Vec<(Card, Option<String>)> {
+        let (status, found) = self.ask("GET", &format!("/api/people?words={words}"), Value::Null);
+        assert_eq!(status, 200, "{found}");
+        let found: Vec<os_core::online::Found> = serde_json::from_value(found).unwrap();
+        found
+            .into_iter()
+            .map(|it| (serde_json::from_str(&it.card.text).unwrap(), it.github))
+            .collect()
     }
 }
 
@@ -19,7 +30,7 @@ fn the_first_key_gets_the_handle() {
     let (ana, bob) = (Person::new(1), Person::new(2));
     assert_eq!(world.owner("ana"), None);
     assert_eq!(world.keep(&ana, &ana.card("ana")).0, 200);
-    assert_eq!(world.owner("Ana"), Some(json!(ana.key())));
+    assert_eq!(world.owner("ana"), Some(json!(ana.key())));
     assert_eq!(world.keep(&bob, &bob.card("ana")), (409, "somebody else has this handle".into()));
 
     // An older card of the same person changes nothing back.
@@ -66,4 +77,32 @@ fn a_handle_is_simple() {
     }
     let without_seal = Card { seal_key: "x".into(), ..ana.card("ana") };
     assert!(world.keep(&ana, &without_seal).1.contains("seal_key"));
+}
+
+#[test]
+fn people_are_found_by_name_handle_and_account() {
+    let world = World::new();
+    let people = [("ana", "Ana Ruiz", "aruiz"), ("jo", "José Ruíz", ""), ("mariana", "M.", "")];
+    for (number, (handle, name, login)) in (1..).zip(people) {
+        let person = Person::new(number);
+        let card = Card { name: name.into(), ..person.card(handle) };
+        assert_eq!(world.keep(&person, &card).0, 200);
+        if !login.is_empty() {
+            world.sign_in(&person, number.into(), login);
+        }
+    }
+    let found = |words: &str| -> Vec<String> {
+        world.people(words).into_iter().map(|(card, _)| card.handle).collect()
+    };
+    assert_eq!(found("ana"), ["ana", "mariana"], "the exact one is the first");
+    assert_eq!(found("jose"), ["jo"]);
+    assert_eq!(found("RUIZ"), ["ana", "jo"]);
+    assert_eq!(found("ruiz+jo"), ["jo"]);
+    assert_eq!(found("ARuiz"), ["ana"]);
+    assert_eq!(world.people("aruiz")[0].1.as_deref(), Some("aruiz"));
+    assert_eq!(world.people("jose")[0].1, None);
+    assert!(found("nobody").is_empty() && found("%25%25").is_empty());
+    for words in ["", "words=", "words=a", "words=+a+"] {
+        assert_eq!(world.problem("GET", &format!("/api/people?{words}"), Value::Null).0, 400);
+    }
 }

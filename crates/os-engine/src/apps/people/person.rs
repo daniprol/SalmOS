@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::fmt::Display;
 
 use os_core::{
-    Answer, AnswerRule, ButtonKind, Card, Command, Contact, IconName, Lookup, Message, SystemInfo,
-    Talk, TalkKind, TextStyle, UiNode, tr, tr_with,
+    Answer, AnswerRule, ButtonKind, Card, Command, Contact, IconName, Lookup, Message, Person,
+    SystemInfo, Talk, TalkKind, TextStyle, UiNode, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -104,7 +104,8 @@ impl Model {
         let names = &[("name", name as &dyn Display)];
         let remove = format!("os.remove_person:{key}");
         let remove = UiNode::icon_button(&remove, IconName::Trash, tr("Remove"), true);
-        let mut parts = vec![card(&contact.card, vec![remove])];
+        let mut parts =
+            vec![card(&contact.card, circle.accounts.get(key).map(String::as_str), vec![remove])];
         if !contact.agreed {
             let again = button(&format!("os.add_person:{key}"), tr("Ask again"), true);
             let wait =
@@ -179,46 +180,51 @@ fn rules(contact: &Contact) -> UiNode {
     section(&when, vec![rules])
 }
 
-/// Who somebody is, on top of a page.
-pub fn card(card: &Card, buttons: Vec<UiNode>) -> UiNode {
-    let handle = format!("@{}", card.handle);
-    let mut lines = vec![text(&card.name, TextStyle::Heading), dim(handle)];
+/// Who somebody is, on top of a page. `github` is what the server says about their account. What they write
+/// about themselves comes after it and in quotes, so that nobody can fake this line.
+pub fn card(card: &Card, github: Option<&str>, buttons: Vec<UiNode>) -> UiNode {
+    let github = match github {
+        Some(login) => {
+            text(tr_with("✓ {login} on GitHub", &[("login", &login)]), TextStyle::Strong)
+        }
+        None => dim(tr("No account on GitHub")),
+    };
+    let mut lines =
+        vec![text(&card.name, TextStyle::Heading), dim(format!("@{}", card.handle)), github];
     if !card.about.is_empty() {
-        lines.push(dim(&card.about));
+        lines.push(dim(format!("“{}”", card.about)));
     }
     row([vec![spaced(3, lines)], buttons].concat())
 }
 
-/// Who has the handle that the person looked for.
+/// Who fits the words that the person looked for.
 pub fn found(system: &SystemInfo) -> Vec<UiNode> {
-    match &system.circle.lookup {
-        Lookup::None => Vec::new(),
-        Lookup::Looking(handle) => {
-            vec![dim(tr_with("Looking for @{name}…", &[("name", handle)]))]
-        }
-        Lookup::Nobody(handle) => {
-            vec![dim(tr_with("Nobody is called @{name}.", &[("name", handle)]))]
-        }
-        Lookup::Found(card) => stranger(card, system.circle.me.is_some()),
+    let circle = &system.circle;
+    let Lookup { words, people, is_done } = &circle.lookup;
+    let names = &[("words", words as &dyn Display)];
+    if people.is_empty() {
+        let is_short = words.chars().count() < 2;
+        return vec![dim(match (is_done, is_short) {
+            (true, true) => tr("Type at least 2 letters.").into(),
+            (true, false) => tr_with("Nobody fits “{words}”.", names),
+            (false, _) => tr_with("Looking for “{words}”…", names),
+        })];
     }
-}
-
-/// Somebody on the server. Without a card of their own, the person can't ask them.
-fn stranger(them: &Card, has_card: bool) -> Vec<UiNode> {
-    let names = &[("name", &them.name as &dyn Display)];
-    let mut add = UiNode::button(
-        &format!("person_add:{}", them.key),
-        &tr_with("Add {name}", names),
-        ButtonKind::Primary,
-    );
-    if let UiNode::Button { disabled, .. } = &mut add {
-        *disabled = !has_card;
+    let mut parts = Vec::new();
+    if circle.me.is_none() {
+        parts.push(dim(tr("Choose a @name for yourself first, on the page You.")));
     }
-    let next = match has_card {
-        true => tr_with("{name} has to say yes first. Then you can write to each other.", names),
-        false => tr("Choose a @name for yourself first, on the page You.").into(),
-    };
-    vec![spaced(18, vec![card(them, Vec::new()), row(vec![add]), dim(next)])]
+    for Person { card: them, github } in people {
+        let next = if circle.contact(&them.key).is_some() {
+            button(&format!("person_show:{}", them.key), tr("Open"), true)
+        } else {
+            button(&format!("person_add:{}", them.key), tr("Add"), circle.me.is_some())
+        };
+        parts.push(card(them, github.as_deref(), vec![next]));
+        parts.push(UiNode::Separator);
+    }
+    parts.push(dim(tr("Whoever you add has to say yes first. Then you can write to each other.")));
+    vec![spaced(14, parts)]
 }
 
 /// Somebody who wants to be a contact.
@@ -236,5 +242,6 @@ pub fn waiting(key: &str, system: &SystemInfo) -> Vec<UiNode> {
         "{name} wants to write to you. Their agent can ask yours then, and you see each answer first.",
         names,
     );
-    vec![spaced(18, vec![card(them, Vec::new()), dim(what), answers])]
+    let github = system.circle.accounts.get(key).map(String::as_str);
+    vec![spaced(18, vec![card(them, github, Vec::new()), dim(what), answers])]
 }

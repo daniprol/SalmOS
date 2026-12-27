@@ -86,7 +86,8 @@
 //! | `os.keep_branch` | `branch`, `leave?`, `replace?`: lists of paths | Puts what an agent did in a copy into the person's files, but for `leave`. Files that the person changed too have to be in one of the lists. The three messages about copies are only for the person, see [`Actor::is_owner`] |
 //! | `os.discard_branch`, `os.reopen_branch` | `branch` | Decides against a copy, or takes that back for some days |
 //! | `os.introduce` | `handle`, `name?`, `about?` | Puts the person's card on the server, so that others find them. The messages about people are only for the person, here or at another computer of their own. `person` is the key of a card |
-//! | `os.find_person` | `value`: a handle | Looks for somebody on the server. The answer is in [`os_core::Circle::lookup`] |
+//! | `os.find_person` | `value`, `typing?` | Looks on the server for people with these words in their name, handle or account on GitHub. The answer is in [`os_core::Circle::lookup`]. With `typing` it waits a moment for more letters |
+//! | `os.github` | `step` or `arg`: `begin`, `look`, `cancel` or `forget` | The person shows which account on GitHub is theirs, or takes that back. See [`os_core::Circle::sign_in`] |
 //! | `os.add_person`, `os.refuse_person` | `person` or `arg` | Adds somebody who was found or who asked, or says no. For a contact who has not said yes it asks again |
 //! | `os.change_person` | `person`, `answers?`: an [`os_core::AnswerRule`], `folders?` | What their agent hears from this one, and from which folders |
 //! | `os.remove_person` | `person` or `arg` | Forgets a contact, and what they and the person said |

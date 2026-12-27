@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::{
-    Arrived, Brain, Card, EventStore, InMemoryEventStore, Online, OsError, Outgoing, ToolCall,
-    UiNode,
+    Arrived, Brain, Card, EventStore, GitHubState, GitHubStep, InMemoryEventStore, Online, OsError,
+    Outgoing, Person, ToolCall, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -27,12 +27,54 @@ struct Server {
     /// By the key of the receiver.
     boxes: BTreeMap<String, Vec<Arrived>>,
     letters: usize,
+    /// Accounts on GitHub, by key. Without one, somebody has not typed the code yet.
+    accounts: BTreeMap<String, String>,
+    /// Every search.
+    searches: Vec<String>,
     is_gone: bool,
 }
 
 impl Hub {
     pub fn break_down(&self, is_gone: bool) {
         self.0.lock().unwrap().is_gone = is_gone;
+    }
+
+    /// Somebody typed the code at GitHub.
+    pub fn typed(&self, name: &str, login: &str) {
+        self.0.lock().unwrap().accounts.insert(format!("key-{name}"), login.into());
+    }
+
+    pub fn searches(&self) -> Vec<String> {
+        self.0.lock().unwrap().searches.clone()
+    }
+
+    fn find(&self, words: &str) -> Vec<Person> {
+        let mut server = self.0.lock().unwrap();
+        server.searches.push(words.into());
+        let words = words.to_lowercase();
+        let person = |card: &Card| {
+            let github = server.accounts.get(&card.key).cloned();
+            let all =
+                format!("{} {} {}", card.handle, card.name, github.clone().unwrap_or_default());
+            all.to_lowercase().contains(&words).then(|| Person { card: card.clone(), github })
+        };
+        server.cards.values().filter_map(person).collect()
+    }
+
+    fn github(&self, key: &str, step: GitHubStep) -> GitHubState {
+        let mut server = self.0.lock().unwrap();
+        if step == GitHubStep::Forget {
+            server.accounts.remove(key);
+        }
+        match (step, server.accounts.get(key)) {
+            (GitHubStep::Forget, _) => GitHubState::Nobody,
+            (_, Some(login)) => GitHubState::Known { login: login.clone() },
+            (_, None) => GitHubState::Waits {
+                code: "WDJB-MJHT".into(),
+                address: "https://github.com/login/device".into(),
+                pause_ms: 5_000,
+            },
+        }
     }
 
     /// What waits for somebody, as JSON.
@@ -66,14 +108,14 @@ impl Hub {
 
     fn online(&self, key: &str) -> Online {
         let (finds, keeps, sends, gets) = (self.clone(), self.clone(), self.clone(), self.clone());
+        let (signs_in, account) = (self.clone(), key.to_string());
         let (own, from, to) = (key.to_string(), key.to_string(), key.to_string());
         Online {
             find_apps: Arc::new(|_| Ok(Vec::new())),
             publish: Arc::new(|_| Err(OsError::Invalid("no apps here".into()))),
             got: Arc::new(|_| Ok(())),
-            find_card: Arc::new(move |handle| {
-                Ok(finds.0.lock().unwrap().cards.get(&handle).cloned())
-            }),
+            find_people: Arc::new(move |words| Ok(finds.find(&words))),
+            github: Arc::new(move |step| Ok(signs_in.github(&account, step))),
             keep_card: Arc::new(move |card| {
                 let card = Card { key: own.clone(), seal_key: "seal".into(), ..card };
                 let mut server = keeps.0.lock().unwrap();

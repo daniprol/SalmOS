@@ -1,10 +1,26 @@
-//! The way to the server, with the real server at its other end. It has no way to GitHub here.
+//! The way to the server, with the real server at its other end. GitHub is a few pages here.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::channel;
 use std::thread;
 
+use serde_json::json;
+
 use super::*;
+
+/// The code is typed as soon as somebody has it.
+fn github(address: &str) -> Option<String> {
+    let page = match address {
+        "https://github.com/login/device/code" => json!({
+            "device_code": "d", "user_code": "WDJB-MJHT", "expires_in": 900, "interval": 5,
+            "verification_uri": "https://github.com/login/device",
+        }),
+        "https://github.com/login/oauth/access_token" => json!({ "access_token": "t" }),
+        "https://api.github.com/user" => json!({ "id": 7, "login": "Ana" }),
+        _ => return None,
+    };
+    Some(page.to_string())
+}
 
 /// A server that knows nobody yet. Returns its address.
 fn server(clock: &Arc<AtomicU64>) -> String {
@@ -12,7 +28,11 @@ fn server(clock: &Arc<AtomicU64>) -> String {
     let now = clock.clone();
     thread::spawn(move || {
         let outside = os_server::Outside {
-            web: Arc::new(|_| Box::pin(async { Ok(None) })),
+            web: Arc::new(|ask| {
+                let page = github(&ask.address);
+                Box::pin(async move { Ok(page) })
+            }),
+            github_app: "app-1".into(),
             clock: Arc::new(move || now.load(Ordering::Relaxed)),
             ..os_server::local::outside(None).unwrap()
         };
@@ -24,15 +44,32 @@ fn server(clock: &Arc<AtomicU64>) -> String {
 
 /// Somebody with a card on this server, and with what they can do there.
 fn person(server: &str, handle: &str, clock: &Arc<AtomicU64>) -> (Online, Card) {
+    let (online, card, _) = person_with_browser(server, handle, clock);
+    (online, card)
+}
+
+/// Also returns the pages that the web browser was asked to show.
+fn person_with_browser(
+    server: &str,
+    handle: &str,
+    clock: &Arc<AtomicU64>,
+) -> (Online, Card, Arc<Mutex<Vec<String>>>) {
+    let pages = Arc::new(Mutex::new(Vec::new()));
+    let shown = pages.clone();
+    let open_page = move |page: &str| {
+        shown.lock().unwrap().push(page.to_string());
+        Ok(())
+    };
     let folder = tempfile::tempdir().unwrap();
     let keys = Arc::new(Keys::in_file(folder.path().join("keys.json")));
     let now = clock.clone();
-    let connect = connect(keys, Arc::new(move || now.load(Ordering::Relaxed)));
+    let connect =
+        connect_with(keys, Arc::new(move || now.load(Ordering::Relaxed)), Arc::new(open_page));
     let settings = OnlineSettings { server: server.into(), ..OnlineSettings::default() };
     let online = connect(&settings).unwrap();
     let card = Card { handle: handle.into(), name: handle.into(), ..Card::default() };
     let card = (online.keep_card)(card).unwrap();
-    (online, card)
+    (online, card, pages)
 }
 
 #[test]
@@ -41,8 +78,11 @@ fn letters_go_from_one_person_to_another() {
     let server = server(&clock);
     let (ana, ana_card) = person(&server, "ana", &clock);
     let (bob, bob_card) = person(&server, "bob", &clock);
-    assert_eq!((ana.find_card)("@Bob".into()), Ok(Some(bob_card.clone())));
-    assert_eq!((ana.find_card)("nobody".into()), Ok(None));
+    let bob_is = |github: Option<&str>| {
+        Ok(vec![Person { card: bob_card.clone(), github: github.map(String::from) }])
+    };
+    assert_eq!((ana.find_people)("Bob".into()), bob_is(None));
+    assert_eq!((ana.find_people)("nobody & co".into()), Ok(Vec::new()));
 
     for text in ["When?", "Friday"] {
         (ana.send)(Outgoing { to: bob_card.clone(), text: text.into() }).unwrap();
@@ -68,14 +108,22 @@ fn a_handle_that_is_taken_is_an_error_with_words() {
 #[test]
 fn the_marketplace_answers() {
     let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
-    let (ana, _) = person(&server(&clock), "ana", &clock);
+    let (ana, _, pages) = person_with_browser(&server(&clock), "ana", &clock);
     let search = Search {
         words: "a & b".into(),
         kind: Some(os_core::PackageKind::Theme),
         ..Search::default()
     };
     assert_eq!((ana.find_apps)(search), Ok(Vec::new()));
-    let problem = (ana.publish)("ana/trips".into()).unwrap_err().to_string();
+    let publish = || (ana.publish)("ana/trips".into()).unwrap_err().to_string();
+    assert!(publish().contains("sign in with GitHub first"));
+    let waits = (ana.github)(GitHubStep::Begin).unwrap();
+    assert!(matches!(waits, GitHubState::Waits { code, .. } if code == "WDJB-MJHT"));
+    assert_eq!(*pages.lock().unwrap(), ["https://github.com/login/device"]);
+    let known = GitHubState::Known { login: "Ana".into() };
+    assert_eq!((ana.github)(GitHubStep::Look), Ok(known));
+    assert_eq!((ana.find_people)("ana".into()).unwrap()[0].github.as_deref(), Some("Ana"));
+    let problem = publish();
     assert!(problem.contains("no public repository ana/trips"), "{problem}");
     assert_eq!((ana.got)("ana/trips".into()), Ok(()));
 }

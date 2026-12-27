@@ -26,8 +26,26 @@ create table if not exists cards (
     handle text primary key,
     key text not null unique,
     at_ms integer not null,
+    -- The handle and the name, as a search compares them.
+    words text not null,
     -- A Signed with a Card, as JSON.
     signed text not null
+);
+
+-- Who showed which account on GitHub. The number stays when the account gets another name.
+create table if not exists accounts (
+    key text primary key,
+    id integer not null unique,
+    login text not null unique collate nocase
+);
+
+-- Who is about to do that. `device` is a secret between GitHub and this server.
+create table if not exists sign_ins (
+    key text primary key,
+    device text not null,
+    -- A GitHubState as JSON.
+    state text not null,
+    until_ms integer not null
 );
 
 create table if not exists letters (

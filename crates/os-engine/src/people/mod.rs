@@ -1,7 +1,9 @@
 //! Other people who use SalmOS, and their agents. What the person knows about them is a
 //! [`Circle`](os_core::Circle), which stays on this computer.
 //!
-//! - [`knowing`]: the person's own card, finding and adding people, groups, and writing to them.
+//! - [`knowing`]: the person's own card, adding people, groups, and writing to them.
+//! - [`finding`]: looks for people on the server.
+//! - [`github`]: the person's account on GitHub.
 //! - [`post`]: takes letters to the server and looks for new ones.
 //! - [`asking`]: the person's agent asks the agents of others.
 //! - [`late`]: an answer that nobody waits for any more starts the agent again.
@@ -13,6 +15,8 @@
 
 mod answering;
 mod asking;
+mod finding;
+mod github;
 mod knowing;
 mod late;
 mod post;
@@ -49,6 +53,10 @@ pub(crate) struct Post {
     fetched_ms: u64,
     /// How often in a row the server was not there.
     failures: u32,
+    /// When it asks the server for the words of the search.
+    find_ms: Option<u64>,
+    /// When it looks again whether the person has typed the code at GitHub.
+    github_ms: Option<u64>,
     /// The questions that a run of the person's agent waits for.
     asked: Vec<Asked>,
     /// Questions whose answer came when the run that asked did not wait any more.

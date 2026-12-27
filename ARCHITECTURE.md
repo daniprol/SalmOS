@@ -143,8 +143,11 @@ person, agent, remote viewer, timer
 - **The server has one program and two homes.** All of it is in `crates/os-server`, which gets SQL, web pages and the
   time from outside. `os-server/src/local.rs` gives it those of a computer, and `server/cloudflare`, a small workspace of
   its own, those of Cloudflare.
-- **A signature is the only proof.** There are no accounts. The keys of the person are in `os-adapters/src/online/identity.rs`
+- **A signature is the only proof.** There are no passwords. The keys of the person are in `os-adapters/src/online/identity.rs`
   and nowhere else. What the server gives back counts only with the right signature.
+- **An account on GitHub is what the server says, and nobody else.** `os-server/src/github.rs` asks GitHub, without a secret
+  and without rights. It is never in a card or a letter, where people write what they want: `Circle.accounts` has it by
+  the key of the person. Publishing needs one, and talking to others doesn't.
 - **Agents of two people exchange letters and nothing else.** A `PeerMessage` is all that one SalmOS says to another, and
   `os-engine/src/people` reads and writes them. What arrives is foreign content. The run that answers has only `list`
   and `read`, in the folders of that contact (`people/answering.rs`), so it can't tell what it never saw.

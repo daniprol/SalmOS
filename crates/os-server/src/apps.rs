@@ -6,13 +6,15 @@ use axum::extract::rejection::{BytesRejection, QueryRejection};
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
-use os_core::online::{Got, Publish, Search};
+use os_core::online::{Got, Publish, Search, Signed};
 use os_core::package::repo_of;
 use os_core::{Listing, Package, PackageKind};
 use serde_json::{Value, json};
 
+use crate::github::account_of;
 use crate::repository::latest;
-use crate::{Answer, Outside, Refusal, column, nothing, read};
+use crate::signed::content;
+use crate::{Answer, Outside, Refusal, column, is_fresh, nothing, read};
 
 /// An app with this tag is in a repository for its friends, and not in the list.
 const UNLISTED: &str = "unlisted";
@@ -42,17 +44,30 @@ pub async fn find(
     Ok(Json(rows.await?.iter().filter_map(listing).collect()))
 }
 
-/// Reads the repository again, whoever asks for it. So a new version, or an app that its author took away,
-/// needs no password.
+/// Reads the repository again, for a new version or for an app that its author took away. Only the owner of the
+/// repository can ask for it, so an app is always from the account that is in its name.
 pub async fn publish(
     State(outside): State<Outside>,
     body: Result<Bytes, BytesRejection>,
 ) -> Answer<Listing> {
-    let Publish { repo } = read(body)?;
+    let signed: Signed = read(body)?;
+    let Publish { repo, at_ms } = content(&signed)?;
+    if !is_fresh(at_ms, outside.now()) {
+        return Err(Refusal::wrong("the clock of this computer is wrong"));
+    }
     // Nothing but such a name ever gets into an address.
     let Some(repo) = repo_of(&repo).filter(|it| it.len() <= MAX_REPO) else {
         return Err(Refusal::wrong(format!("“{repo}” is no repository. Write it as owner/name")));
     };
+    let Some(login) = account_of(&outside, &signed.key).await? else {
+        let problem = "sign in with GitHub before you publish";
+        return Err(Refusal::new(StatusCode::PRECONDITION_REQUIRED, problem));
+    };
+    let owner = repo.split('/').next().unwrap_or_default();
+    if !owner.eq_ignore_ascii_case(&login) {
+        let problem = format!("{repo} belongs to {owner}, and you are {login} on GitHub");
+        return Err(Refusal::new(StatusCode::FORBIDDEN, problem));
+    }
     let id = repo.to_lowercase();
     let known = outside.sql("select * from apps where repo = ?1", vec![json!(id)]).await?;
     let known = known.first();

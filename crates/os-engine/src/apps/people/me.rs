@@ -4,7 +4,7 @@ use os_core::{ButtonKind, Card, Command, Message, SystemInfo, TextStyle, UiNode,
 use serde::Serialize;
 use serde_json::json;
 
-use super::person::card;
+use super::{github, person::card};
 use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
 
 #[derive(Default, Serialize)]
@@ -49,12 +49,19 @@ impl Model {
             _ if system.settings.online.server.is_empty() => vec![self.choose_server(system)],
             Some(me) if self.draft.as_ref().is_none_or(|it| self.is_sent && is_same(it, me)) => {
                 let change = button("me_change", tr("Change…"), true);
-                vec![card(me, vec![change])]
+                vec![card(me, system.circle.github.as_deref(), vec![change])]
             }
             me => vec![self.form(me.as_ref())],
         };
         if let Some(problem) = &system.circle.problem {
             parts.push(text(problem, TextStyle::Error));
+        }
+        if !system.settings.online.server.is_empty() {
+            let why = tr(
+                "With it, others find you by your account and know that it is you. You need it to \
+ publish apps, and for nothing else. SalmOS sees only what is public.",
+            );
+            parts.push(github::view(&system.circle, why));
         }
         parts.push(UiNode::Separator);
         parts
@@ -101,7 +108,7 @@ impl Model {
         ];
         section(
             tr("Your card for others"),
-            vec![dim(tr("Everybody who knows your @name can see it.")), spaced(8, fields)],
+            vec![dim(tr("Everybody can find and see it.")), spaced(8, fields)],
         )
     }
 }

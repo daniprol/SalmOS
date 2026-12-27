@@ -1,28 +1,36 @@
 //! What the page Publish shows: the form, how others will see the app, and what is done.
 
 use os_core::ui::{Stage, StepItem};
-use os_core::{ButtonKind, IconName, Listing, Package, TextStyle, UiNode, tr, tr_with};
+use os_core::{ButtonKind, Circle, IconName, Listing, Package, TextStyle, UiNode, tr, tr_with};
 
 use super::super::discover::{TAGS, card};
 use super::{Doing, Publish};
 use crate::apps::app_words::abilities;
+use crate::apps::people::github;
 use crate::apps::widgets::{button, column, dim, input, row, scroll, spaced, split, text};
 use crate::drawer::package_folder;
 
 impl Publish {
     /// The button for the next step.
-    fn next(&self) -> UiNode {
+    fn next(&self, circle: &Circle) -> UiNode {
         let has_repo = self.repo().is_some();
         let publish = tr_with("Publish {version}", &[("version", &self.version.trim())]);
         let (id, label, is_ready) = match (self.is_written, self.is_there) {
             (false, _) => ("publish_write", tr("Write its files"), self.is_complete()),
             (true, false) => ("publish_check", tr("Check the repository"), has_repo),
-            (true, true) => ("publish_go", publish.as_str(), true),
+            (true, true) => ("publish_go", publish.as_str(), self.is_theirs(circle)),
         };
         action(id, label, is_ready && self.doing == Doing::Nothing, true)
     }
 
-    pub fn view(&self) -> UiNode {
+    /// Whether the repository belongs to the account on GitHub that the person showed. The server looks too.
+    fn is_theirs(&self, circle: &Circle) -> bool {
+        let repo = self.repo().unwrap_or_default();
+        let owner = repo.split('/').next().unwrap_or_default();
+        circle.github.as_ref().is_some_and(|login| login.eq_ignore_ascii_case(owner))
+    }
+
+    pub fn view(&self, circle: &Circle) -> UiNode {
         let back = UiNode::icon_button("back", IconName::Back, tr("Back"), true);
         let names = spaced(
             2,
@@ -33,11 +41,14 @@ impl Publish {
         );
         scroll(
             "publish",
-            vec![row(vec![back, names]), split(0.56, column(self.form()), column(self.preview()))],
+            vec![
+                row(vec![back, names]),
+                split(0.56, column(self.form(circle)), column(self.preview())),
+            ],
         )
     }
 
-    fn form(&self) -> Vec<UiNode> {
+    fn form(&self, circle: &Circle) -> Vec<UiNode> {
         let mut news = input("publish_news", &self.news, tr("The first version."));
         if let UiNode::Input { rows, .. } = &mut news {
             *rows = 2;
@@ -66,13 +77,25 @@ impl Publish {
                 input("publish_repo", &self.repo, tr("your-name/repository")),
             ),
             row(vec![
-                self.next(),
+                self.next(circle),
                 action("publish_ask", tr("Let the agent put them there"), can_ask, false),
             ]),
         ];
         fields.extend(self.problem.as_ref().map(|problem| text(problem, TextStyle::Error)));
         if self.is_gone {
-            fields.push(row(vec![button("publish_go", tr("Take it out of Discover"), true)]));
+            let is_theirs = self.is_theirs(circle);
+            fields.push(row(vec![button("publish_go", tr("Take it out of Discover"), is_theirs)]));
+        }
+        match &circle.github {
+            None => {
+                let why = tr("Publishing needs it, so that everybody knows whose app it is.");
+                fields.push(github::view(circle, why));
+            }
+            Some(login) if self.repo().is_some() && !self.is_theirs(circle) => {
+                let whose = tr("You are {login} on GitHub, so the repository has to be {login}/…");
+                fields.push(text(whose.replace("{login}", login), TextStyle::Error));
+            }
+            Some(_) => {}
         }
         fields
     }

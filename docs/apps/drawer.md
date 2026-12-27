@@ -114,7 +114,8 @@ GitHub, and one button leads you there:
 1. **Write its files** puts `salmos.json` and `app.lua` into `apps/<app>` in your workspace. Your data is not in them.
 2. Put both files at the top of the repository. The agent can do that with git, if git is signed in on your computer.
 3. **Check the repository** looks if the same files are there.
-4. **Publish** tells the server. From now on, everybody can find the app.
+4. **Sign in with GitHub**, only the first time. The repository has to belong to your account, not to an organization.
+5. **Publish** tells the server. From now on, everybody can find the app.
 
 For a new version, do the same with another number. To take the app out again, remove `salmos.json` from the repository,
 press **Check the repository**, and then **Take it out of Discover**.

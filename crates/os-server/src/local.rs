@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
-use crate::{Outside, SCHEMA, server};
+use crate::{Ask, GITHUB_APP, Outside, SCHEMA, server};
 
 /// Far more than a manifest or the code of an app has.
 const MAX_PAGE: u64 = os_core::package::MAX_BYTES;
@@ -55,11 +55,12 @@ pub fn outside(database: Option<&Path>) -> Result<Outside, String> {
                 run(&database, statement, &values).map_err(|error| error.to_string())
             })
         }),
-        web: Arc::new(|address| {
+        web: Arc::new(|ask| {
             Box::pin(async move {
-                spawn_blocking(move || get(&address)).await.map_err(|error| error.to_string())?
+                spawn_blocking(move || get(&ask)).await.map_err(|error| error.to_string())?
             })
         }),
+        github_app: GITHUB_APP.into(),
         clock: Arc::new(|| {
             SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
         }),
@@ -93,13 +94,27 @@ fn stored(value: &Value) -> Stored {
     }
 }
 
-fn get(address: &str) -> Result<Option<String>, String> {
+fn get(ask: &Ask) -> Result<Option<String>, String> {
+    let address = &ask.address;
     let settings = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(PATIENCE))
+        .user_agent(Ask::NAME)
         .build();
+    let agent: ureq::Agent = settings.new_agent();
     let failed = |error: ureq::Error| format!("{address}: {error}");
-    let mut answer = settings.new_agent().get(address).call().map_err(failed)?;
+    let answer = match (&ask.form, &ask.token) {
+        (Some(form), _) => agent
+            .post(address)
+            .header("accept", "application/json")
+            .content_type("application/x-www-form-urlencoded")
+            .send(form),
+        (_, Some(token)) => {
+            agent.get(address).header("authorization", format!("Bearer {token}")).call()
+        }
+        _ => agent.get(address).call(),
+    };
+    let mut answer = answer.map_err(failed)?;
     match answer.status().as_u16() {
         200 => {}
         // GitHub answers 401 to git when a repository isn't there or isn't public.

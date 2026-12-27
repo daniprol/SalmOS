@@ -1,6 +1,6 @@
 //! People find each other, say yes, and write.
 
-use os_core::{Actor, InMemoryEventStore, Lookup, TalkKind};
+use os_core::{Actor, InMemoryEventStore, TalkKind};
 use serde_json::json;
 
 use super::hub::{Hub, Someone, befriend};
@@ -13,7 +13,8 @@ fn people_write_only_after_both_said_yes() {
     assert_eq!(ana.desk.os.person_name(), "Ana", "guests see this name");
     ana.does("os.find_person", json!({ "value": "@Nobody" }));
     ana.rest();
-    assert_eq!(ana.desk.os.circle.lookup, Lookup::Nobody("nobody".into()));
+    let lookup = &ana.desk.os.circle.lookup;
+    assert_eq!((&*lookup.words, lookup.people.len(), lookup.is_done), ("Nobody", 0, true));
 
     ana.does("os.find_person", json!({ "value": "@Ben" }));
     ana.rest();
@@ -66,7 +67,9 @@ fn only_the_person_decides_about_people() {
     let mut ana = Someone::new(&hub, "ana", vec![]);
     for actor in [Actor::Agent("salmos".into()), Actor::Remote("ben".into()), Actor::System] {
         let payload = json!({ "person": "key-ben", "value": "Hi" });
-        for msg_type in ["os.say", "os.add_person", "os.change_person", "os.answer_person"] {
+        for msg_type in
+            ["os.say", "os.add_person", "os.change_person", "os.answer_person", "os.github"]
+        {
             assert!(ana.desk.send(actor.clone(), "desktop", msg_type, payload.clone()).is_err());
         }
     }

@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
-use os_server::{Outside, server};
+use os_server::{Ask, GITHUB_APP, Outside, server};
 use serde_json::Value;
 use tower_service::Service;
 use worker::send::{IntoSendFuture, SendWrapper};
 use worker::wasm_bindgen::JsValue;
 use worker::{
-    Context, D1Database, Date, Env, Fetch, HttpRequest, Result, Url, console_error, event,
+    Context, D1Database, Date, Env, Fetch, Headers, HttpRequest, Method, Request, RequestInit,
+    Result, console_error, event,
 };
 
 #[event(fetch)]
@@ -35,9 +36,8 @@ fn outside(database: D1Database) -> Outside {
                 async move { run(&database, statement, values).await.map_err(logged) }.into_send(),
             )
         }),
-        web: Arc::new(|address| {
-            Box::pin(async move { get(&address).await.map_err(logged) }.into_send())
-        }),
+        web: Arc::new(|ask| Box::pin(async move { get(&ask).await.map_err(logged) }.into_send())),
+        github_app: GITHUB_APP.into(),
         clock: Arc::new(|| Date::now().as_millis()),
     }
 }
@@ -59,8 +59,21 @@ async fn run(database: &D1Database, statement: &str, values: Vec<Value>) -> Resu
     database.prepare(statement).bind(&values)?.all().await?.results()
 }
 
-async fn get(address: &str) -> Result<Option<String>> {
-    let mut answer = Fetch::Url(Url::parse(address)?).send().await?;
+async fn get(ask: &Ask) -> Result<Option<String>> {
+    let address = &ask.address;
+    let headers = Headers::new();
+    headers.set("user-agent", Ask::NAME)?;
+    let mut init = RequestInit::new();
+    if let Some(form) = &ask.form {
+        headers.set("accept", "application/json")?;
+        headers.set("content-type", "application/x-www-form-urlencoded")?;
+        init.with_method(Method::Post).with_body(Some(JsValue::from_str(form)));
+    }
+    if let Some(token) = &ask.token {
+        headers.set("authorization", &format!("Bearer {token}"))?;
+    }
+    init.with_headers(headers);
+    let mut answer = Fetch::Request(Request::new_with_init(address, &init)?).send().await?;
     match answer.status_code() {
         200 => answer.text().await.map(Some),
         // GitHub answers 401 to git when a repository isn't there or isn't public.

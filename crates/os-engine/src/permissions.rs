@@ -423,6 +423,7 @@ pub fn changes_people(msg_type: &str) -> bool {
         msg_type,
         "os.introduce"
             | "os.find_person"
+            | "os.github"
             | "os.add_person"
             | "os.refuse_person"
             | "os.change_person"

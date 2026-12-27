@@ -29,7 +29,7 @@ impl Drawer {
             return importing.view(&self.system.services);
         }
         if let Some(publishing) = &self.model.publishing {
-            return publishing.view();
+            return publishing.view(&self.system.circle);
         }
         if self.shelf() == Shelf::Discover {
             return self.model.discover.view();
