@@ -220,3 +220,15 @@ fn a_test_sees_which_file_an_app_opens_in_another_one() {
     files.insert("samples/trips.txt".into(), "Rome".into());
     assert_eq!(checked(&files).problems.join("\n"), "");
 }
+
+#[test]
+fn an_app_hears_that_its_window_opened() {
+    let code = "function init() return { times = 0 } end
+        function update(m, msg) if msg.type == 'opened' then m.times = m.times + 1 end end
+        function view(m) return Window('Small', { Text('Hi') }) end";
+    let head = "messages = { 'opened' }, remember = { 'times' }";
+    let test = "test('it', function(app)
+        equals(app.model.times, 1) app:reopen() equals(app.model.times, 2)
+      end)";
+    assert_eq!(checked(&small(head, code, test)).problems.join("\n"), "");
+}

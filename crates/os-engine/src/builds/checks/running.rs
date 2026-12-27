@@ -121,6 +121,7 @@ impl Running {
         self.opened = None;
         self.show(view)?;
         self.announce_changed_files(0);
+        self.announce_opened();
         if self.queue.is_empty() { Ok(()) } else { self.settle() }
     }
 

@@ -49,7 +49,7 @@ use crate::runtime::Runtime;
 use crate::search::files as search_files;
 use crate::services::ANSWERED;
 
-pub(crate) use chat::{CHAT_SAID, Chats};
+pub(crate) use chat::{CHAT_SAID, Chats, OPENED};
 pub(crate) use computing::{COMPUTED, Computing, compute_now};
 pub(crate) use copies::paths as changed_paths;
 use limits::FETCHED;

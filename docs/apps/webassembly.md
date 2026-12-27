@@ -145,7 +145,8 @@ end)
 ```
 
 `samples/` has the text files that are there in a test. `salmos app check` runs the tests, uses every widget once, and compares what the app may do
-with `salmos.json`. In a test, positions count from 1, as always in Lua. The app gets the answer of a `Compute` at once.
+with `salmos.json`. In a test, positions count from 1, as always in Lua. The app gets the answer of a `Compute` at once. The messages `opened` and
+`files_changed` come by themselves when the window opens, as on the desktop.
 
 ## Share it
 

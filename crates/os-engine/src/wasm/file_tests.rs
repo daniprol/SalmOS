@@ -1,6 +1,5 @@
 //! What a program can do with files, and how it is stopped. It is written by hand, as in [`super::tests`].
 
-use std::fs::File;
 use std::io::Write;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;

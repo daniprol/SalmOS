@@ -5,7 +5,7 @@ use os_core::{Actor, Capability, Command, Message, Mode, Notice, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
-use crate::effects::{Outcome, command_name, files_changed};
+use crate::effects::{OPENED, Outcome, command_name, files_changed};
 use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::runtime::MAX_TIMERS;
 use crate::services::{ANSWERED, catalog};
@@ -184,6 +184,13 @@ impl Running {
     fn reply(&mut self, msg_type: &str, payload: Value, depth: usize) {
         let message = Message::new(Actor::System, &self.id, msg_type, payload);
         self.queue.push_back((message, depth + 1));
+    }
+
+    /// Tells an app that asked for it that its window opened.
+    pub fn announce_opened(&mut self) {
+        if self.listed.iter().any(|name| name == OPENED) {
+            self.queue.push_back((Message::new(Actor::System, &self.id, OPENED, json!({})), 1));
+        }
     }
 
     /// Tells an app that asked for it to look at the files again.
