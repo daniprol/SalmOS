@@ -44,6 +44,7 @@ fn an_empty_marketplace_invites() {
     let (status, front) = world.page("/");
     assert_eq!(status, 200);
     assert!(front.contains("install.sh") && front.contains("install.ps1"));
+    assert!(front.contains("no real house was booked"));
     assert!(front.contains("has just opened") && !front.contains("class=\"categories\""));
     let (status, market) = world.page("/apps");
     assert_eq!(status, 200);

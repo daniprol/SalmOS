@@ -130,8 +130,10 @@ script are in `crates/os-server/site/static`. A new file there also needs a line
 without the script, which only adds the film, results while you type, and the buttons that copy.
 
 The film on the first page is SalmOS 0.4.0. The desktop and the agents of the three friends were answered by Claude models, in
-one run with four computers. The program was then filmed with those answers, without the first try of the app, which had an
-error that SalmOS reported and the model repaired. The people, their files and the house are examples.
+one run with four copies of SalmOS on one computer, which wrote to each other through a server. The program was then filmed
+with those answers, without the first try of the app, which had an error that SalmOS reported and the model repaired. The people and their files are made up. The booking site is a small test page
+that ran on the same computer: the agent filled in its form and sent it after a yes, but no real service was asked, and no
+house was booked. The page says this below the film.
 
 ## What it answers
 

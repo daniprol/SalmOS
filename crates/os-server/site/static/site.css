@@ -59,7 +59,8 @@ header .get { margin-left: .5rem; padding: 0 1.3rem; border-radius: 1rem; backgr
 .steps button { width: 100%; height: 100%; padding: .9rem .2rem .5rem; border: 0; border-top: 3px solid #ffffff2e; border-radius: 0; background: none; color: #a9c8c1; font-size: 1.15rem; font-weight: 500; letter-spacing: -.015em; line-height: 1.25; text-align: left; vertical-align: top; }
 .steps button:hover { color: #fff; }
 .steps [aria-current] { border-color: var(--salmon); color: #fff; }
-.film figcaption { margin-top: 1.6rem; font-size: 1rem; line-height: 1.45; color: #a9c8c1; }
+.film figcaption { max-width: 58em; margin-top: 1.6rem; font-size: 1rem; line-height: 1.5; color: #c3dbd5; text-wrap: pretty; }
+.film figcaption b { font-weight: 600; color: #fff; }
 .film :focus-visible { outline-color: var(--salmon); }
 .why, .door, .download { padding: clamp(4rem, 12vh, 8.5rem) var(--side); }
 .why { background: #fbfaf6; }
