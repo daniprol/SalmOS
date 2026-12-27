@@ -290,16 +290,15 @@ fn usual(attempt: &Attempt) -> Verdict {
                 devices if changes_devices(devices) || moves_windows(devices) => {
                     Verdict::Deny("only the person decides about their devices".into())
                 }
-                "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" => {
-                    Verdict::Deny("only the person can share this desktop".into())
-                }
+                "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.send_link"
+                | "os.join" => Verdict::Deny("only the person can share this desktop".into()),
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
                 }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.scale" | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,
-                changes if changes_drawer(changes) || changes_icons(changes) => Verdict::Ask,
+                changes if changes_drawer(changes) || changes_desktop(changes) => Verdict::Ask,
                 // Only the person's own click in the original app decides about a build.
                 changes if changes_builds(changes) => Verdict::Deny(
                     "only the person decides about an app that is not installed".into(),
@@ -342,13 +341,15 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.permit" | "os.deny" | "os.type" | "os.touch" => actor.is_owner(),
         // Others would take it for the person's own words.
         _ if changes_people(msg_type) => actor.is_owner(),
-        "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" | "os.setting"
-        | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => *actor == Actor::Human,
+        "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.send_link" | "os.join"
+        | "os.setting" | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => {
+            *actor == Actor::Human
+        }
         _ if changes_devices(msg_type) => *actor == Actor::Human,
         _ if moves_windows(msg_type) => actor.is_owner(),
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => actor.is_owner(),
-        _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {
+        _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_desktop(msg_type) => {
             actor.is_owner()
         }
         _ if decides_about_copies(msg_type) => actor.is_owner(),
@@ -385,9 +386,19 @@ fn changes_drawer(msg_type: &str) -> bool {
     )
 }
 
-/// What is on the desktop, and in which order, is up to the person.
-fn changes_icons(msg_type: &str) -> bool {
-    matches!(msg_type, "os.pin" | "os.unpin" | "os.reset_icons")
+/// What is on the desktop, and in which order, is up to the person, and so are their workspaces.
+fn changes_desktop(msg_type: &str) -> bool {
+    matches!(
+        msg_type,
+        "os.pin"
+            | "os.unpin"
+            | "os.reset_icons"
+            | "os.new_space"
+            | "os.save_space"
+            | "os.open_space"
+            | "os.go_space"
+            | "os.remove_space"
+    )
 }
 
 /// Whether an `os.setting` is about the tools of outside services.

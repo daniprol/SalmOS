@@ -48,6 +48,9 @@ impl Runtime {
         if sources.is_empty() {
             return;
         }
+        if let Some(main) = self.main_of(window_id) {
+            self.mark_window(&main, sources);
+        }
         if self.marks.add_window(window_id, &title, sources) {
             self.save_marks();
         }
@@ -89,6 +92,9 @@ impl Runtime {
     pub(crate) fn foreign_to_keep(&self, window_id: &str) -> Vec<Source> {
         let Some(app) = self.app(window_id) else { return Vec::new() };
         let mut sources = self.marks.of_window(window_id);
+        if let Some(main) = self.main_of(window_id) {
+            add_all(&mut sources, self.marks.of_window(&main));
+        }
         if app.capabilities().contains(&Capability::Web) {
             let site = app.state_json()["page"]["url"].as_str().and_then(site_of);
             add_all(&mut sources, site.map(|site| Source::Page { site }).into_iter().collect());

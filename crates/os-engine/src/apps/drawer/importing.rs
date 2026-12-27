@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::Model;
 use crate::apps::widgets::{browse, send};
+use crate::desktop::{PackedSpace, count_files, may_of_all, programs_in};
 use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
@@ -66,6 +67,9 @@ pub enum About {
     App(String, May),
     /// The id for a preview, and the name.
     Theme(String, String),
+    /// The titles of its windows, how many files it has, and what those of its apps may do that don't come
+    /// with SalmOS.
+    Space { windows: Vec<String>, files: usize, may: Option<May> },
 }
 
 /// What only the OS says.
@@ -238,6 +242,7 @@ impl Importing {
         let app = self.app.as_ref()?;
         Some(match self.about()? {
             About::App(..) => send("os.import_app", app.payload()),
+            About::Space { .. } => send("os.open_space", app.payload()),
             About::Theme(..) => send("os.import_theme", json!({ "source": app.code })),
         })
     }
@@ -285,14 +290,31 @@ impl Candidate {
                     About::App(app.title().into(), may)
                 })
             }
+            (PackageKind::Space, None) => {
+                icon = IconName::Globe;
+                about_space(&package).map_err(|error| error.to_string())
+            }
             (PackageKind::Settings, None) => Err(tr(
                 "these are settings from another computer. Open Settings, page About, to use them",
             )
             .into()),
-            _ => Err(tr("this SalmOS can't add this kind of package").into()),
         };
         Candidate { code, is_compiled, icon, package, source, about }
     }
+}
+
+/// Starts the apps in their sandbox, where they can do nothing but describe themselves.
+fn about_space(package: &Package) -> Result<About, OsError> {
+    let packed = PackedSpace::of(package)?;
+    let codes = packed.windows.iter().filter_map(|window| window.saved.source.as_ref());
+    let mays = codes.filter_map(|code| load("app", read(code).1).ok().map(|app| May::of(&app)));
+    let programs = programs_in(package).filter_map(|bytes| look("app", &bytes.ok()?).ok());
+    let mays: Vec<May> = mays.chain(programs.map(|app| May::of(&app))).collect();
+    Ok(About::Space {
+        may: (!mays.is_empty()).then(|| may_of_all(mays)),
+        windows: packed.windows.into_iter().map(|window| window.title).collect(),
+        files: count_files(package),
+    })
 }
 
 #[cfg(test)]

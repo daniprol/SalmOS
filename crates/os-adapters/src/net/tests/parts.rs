@@ -36,7 +36,12 @@ fn a_guest_learns_whose_window_it_is_and_what_they_may_do() {
         host.server.let_in(vec![named("Notes")]).unwrap();
         host.publish(&two_windows()).unwrap();
         let mut ana = host.join("ana", WINDOW);
-        let welcome = Welcome { host: "Dani".into(), title: "Notes".into(), role: Role::Viewer };
+        let welcome = Welcome {
+            host: "Dani".into(),
+            title: "Notes".into(),
+            role: Role::Viewer,
+            is_space: false,
+        };
         assert_eq!(ana.remote.welcome(), Some(&welcome));
 
         // Another title is no reason to go.

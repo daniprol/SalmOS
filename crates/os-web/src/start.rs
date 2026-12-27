@@ -15,9 +15,10 @@ use serde_json::{Value, json};
 use crate::brain::RecordedBrain;
 use crate::scenes::{FILES, Scene};
 
-const APPS: [(&str, &str); 4] = [
+const APPS: [(&str, &str); 5] = [
     ("calculator.lua", include_str!("../../../apps/calculator.lua")),
     ("notes.lua", include_str!("../../../apps/notes.lua")),
+    ("poll.lua", include_str!("../../../apps/poll.lua")),
     ("showcase.lua", include_str!("../../../apps/showcase.lua")),
     ("todo.lua", include_str!("../../../apps/todo.lua")),
 ];

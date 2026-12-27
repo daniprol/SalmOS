@@ -1,7 +1,7 @@
 //! The page with the ways in which an app leaves this computer.
 
 use os_core::{
-    Circle, Command, Contact, IconName, Message, SavedApp, TalkKind, TextStyle, UiNode, tr, tr_with,
+    Circle, Command, IconName, Message, SavedApp, TalkKind, TextStyle, UiNode, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -15,13 +15,8 @@ use crate::apps::widgets::{button, dim, row, scroll, spaced, text};
 pub struct Sharing {
     /// What the app remembers goes along. Nobody finds that out too late, so it is off at first.
     with_data: bool,
-    /// The one of [`friends`] who gets it.
+    /// The one of [`Circle::friends`] who gets it.
     whom: usize,
-}
-
-/// Who can get an app: a contact who said yes.
-fn friends(circle: &Circle) -> Vec<&Contact> {
-    circle.contacts.iter().filter(|it| it.agreed).collect()
 }
 
 impl Drawer {
@@ -32,8 +27,8 @@ impl Drawer {
             "whom" => sharing.whom = msg.index("index").unwrap_or_default(),
             "send_app" => {
                 let with_data = sharing.with_data;
-                let friends = friends(&self.system.circle);
-                let Some(friend) = friends.get(sharing.whom) else { return Vec::new() };
+                let friend = self.system.circle.friends().nth(sharing.whom);
+                let Some(friend) = friend else { return Vec::new() };
                 let payload = json!({ "person": friend.card.key, "with_data": with_data });
                 return self.about_app("os.send_app", payload);
             }
@@ -102,13 +97,12 @@ impl Sharing {
     /// The way to a contact, with what came of the last time.
     fn to_somebody(&self, app: &SavedApp, circle: &Circle) -> UiNode {
         let title = tr("Somebody you know");
-        let friends = friends(circle);
-        let Some(friend) = friends.get(self.whom) else {
+        let Some(friend) = circle.friends().nth(self.whom) else {
             let about = tr("Add somebody in People, and you can send it right to their SalmOS.");
             let open = button(&format!("os.open:{PEOPLE_ID}"), tr("Open People"), true);
             return way(IconName::Person, title, about, open);
         };
-        let names = friends.iter().map(|it| it.card.name.clone()).collect();
+        let names = circle.friends().map(|it| it.card.name.clone()).collect();
         let whom = UiNode::Select { id: "whom".into(), options: names, selected_index: self.whom };
         let is_this = |what: &TalkKind| matches!(what, TalkKind::Gave { package } if package.name == app.info.title);
         let sent = circle.talks.iter().rev().filter(|it| it.from_me && it.with == friend.card.key);

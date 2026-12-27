@@ -1,7 +1,7 @@
 //! The menu after a right click: opening it, and doing what was chosen. What it offers is in
 //! [`crate::ui::context_menu`].
 
-use os_core::{Interaction, Message, UiNode};
+use os_core::{ASK_VIEW, Interaction, Message, UiNode};
 use serde_json::json;
 
 use super::feed::{is_in_feed, place_of_chosen};
@@ -177,7 +177,12 @@ impl Controller {
             Does::Nothing | Does::Pick(_) => None,
             Does::App(id) => Some(message_of_item(&key.window, id)),
             Does::Title(item) => match &about {
-                About::Window { id, .. } => Some(message_of_item(id, item)),
+                About::Window { id, .. } => {
+                    if item == ASK_VIEW {
+                        self.ask_for_view(scene.desktop);
+                    }
+                    Some(message_of_item(id, item))
+                }
                 _ => None,
             },
             Does::Cut | Does::Copy | Does::Paste | Does::SelectAll => {

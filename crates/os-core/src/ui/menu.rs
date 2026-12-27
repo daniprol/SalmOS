@@ -10,6 +10,9 @@ use super::IconName;
 /// The [`WidgetMenu::of`] of the menu that the OS adds to every window, for its title. An app can't have one.
 pub const TITLE_MENU: &str = "os.title";
 
+/// The item in [`TITLE_MENU`] that opens another view and then the agent box, to say what it should be like.
+pub const ASK_VIEW: &str = "os.ask_view";
+
 /// The actions for one widget. The keys of its items work too while the widget has the keyboard.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WidgetMenu {

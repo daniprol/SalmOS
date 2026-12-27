@@ -31,7 +31,7 @@
 use std::collections::BTreeSet;
 
 use os_core::{
-    App, AppInfo, AppState, Capability, Command, IconName, May, Message, OsError, TextStyle,
+    App, AppInfo, AppState, CARD, Capability, Command, IconName, May, Message, OsError, TextStyle,
     UiNode, translation,
 };
 use serde::Deserialize;
@@ -52,6 +52,8 @@ pub struct LuaApp {
     /// A field that the app took out of the model is `null` in here. In Lua the two are the same,
     /// but a field that is not here at all was not known when the model was saved.
     model: Value,
+    /// Which of its views it shows. `None` for the usual one.
+    shown: Option<String>,
 }
 
 /// The `app` table. Its `id` only informs the reader: the name in the registry decides.
@@ -71,6 +73,8 @@ pub struct Manifest {
     pub messages: Vec<String>,
     /// Fields of the model that a new window starts with as the last one left them.
     pub remember: Vec<String>,
+    /// The views that `view(m, name)` knows, for a second window on the same data.
+    views: Vec<String>,
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.
@@ -96,11 +100,15 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
         .map_err(|problem| OsError::Lua(format!("the `app` table: {problem}")))?;
     let model = script.init()?;
     let view = script.view(&model, None)?;
+    for name in &manifest.views {
+        script.view_named(&model, name)?;
+    }
     let app = LuaApp {
         info: AppInfo {
             id: id.into(),
             title: manifest.title.unwrap_or_else(|| id.into()),
             icon: manifest.icon.unwrap_or(IconName::File),
+            has_card: manifest.views.iter().any(|name| name == CARD),
         },
         may: limit(source, may),
         source: source.into(),
@@ -108,6 +116,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
         script,
         first: model.clone(),
         model,
+        shown: None,
     };
     Ok((app, view))
 }
@@ -158,12 +167,24 @@ impl LuaApp {
 
     /// Like `view`, but a mistake is an error and not a window that shows it.
     pub(crate) fn try_view(&self) -> Result<UiNode, OsError> {
-        self.script.view(&self.model, None)
+        self.show(&self.script, &self.model)
+    }
+
+    fn show(&self, script: &Script, model: &Value) -> Result<UiNode, OsError> {
+        match &self.shown {
+            Some(name) => script.view_named(model, name),
+            None => script.view(model, None),
+        }
     }
 
     /// Where the code of the app runs.
     pub(crate) fn sandbox(&self) -> &Sandbox {
         &self.script.sandbox
+    }
+
+    /// A window that says what is wrong with the code.
+    fn broken(&self, error: &OsError) -> UiNode {
+        error_window(&self.info.title, error)
     }
 
     fn build(&self, patches: &[String]) -> Result<Script, OsError> {
@@ -221,7 +242,7 @@ impl App for LuaApp {
     }
 
     fn view(&self) -> UiNode {
-        self.try_view().unwrap_or_else(|error| error_window(&self.info.title, &error))
+        self.try_view().unwrap_or_else(|error| self.broken(&error))
     }
 
     /// The patch runs after the app's file and may redefine its functions. To extend one, keep
@@ -233,7 +254,7 @@ impl App for LuaApp {
         script.required("update")?;
         manifest(&script)?;
         let model = self.model_for(&script)?;
-        script.view(&model, None)?;
+        self.show(&script, &model)?;
         self.first = script.init()?;
         self.script = script;
         self.patches = patches;
@@ -276,6 +297,28 @@ impl App for LuaApp {
     /// The list `app.remember`.
     fn remembers(&self) -> Vec<String> {
         manifest(&self.script).map(|manifest| manifest.remember).unwrap_or_default()
+    }
+
+    /// The list `app.views`.
+    fn views(&self) -> Option<Vec<String>> {
+        Some(manifest(&self.script).map(|manifest| manifest.views).unwrap_or_default())
+    }
+
+    /// The view `Card`.
+    fn card(&self) -> Option<UiNode> {
+        let has_card = self.views().is_some_and(|views| views.iter().any(|name| name == CARD));
+        has_card.then(|| {
+            let view = self.script.view_named(&self.model, CARD);
+            view.unwrap_or_else(|error| self.broken(&error))
+        })
+    }
+
+    fn view_as(&mut self, name: &str) -> Result<(), OsError> {
+        if !self.views().is_some_and(|views| views.iter().any(|it| it == name)) {
+            return Err(OsError::Invalid(format!("the app has no view `{name}`")));
+        }
+        self.shown = Some(name.into());
+        Ok(())
     }
 }
 

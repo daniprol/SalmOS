@@ -21,7 +21,8 @@ impl Runtime {
     /// The whole screen as it is now.
     pub fn desktop(&mut self) -> Desktop {
         self.observe();
-        let icons = self.icons();
+        // They are about the person's own desktop.
+        let icons = if self.in_space.is_some() { Vec::new() } else { self.icons() };
         Desktop {
             theme: self.theme.clone(),
             sizes: self.settings.sizes,
@@ -44,9 +45,8 @@ impl Runtime {
     /// The windows that can be seen on this screen, or on that of a device.
     pub(crate) fn windows_on(&self, screen: Option<&str>) -> Vec<UiNode> {
         let has_agent = self.has_agent();
-        let is_shown = |it: &&Window| !it.place.minimized && it.screen.as_deref() == screen;
         let view = |window: &Window| self.with_title_menu(window, window_view(window, has_agent));
-        self.windows.iter().filter(is_shown).map(view).collect()
+        self.windows.iter().filter(|window| window.is_on(screen)).map(view).collect()
     }
 
     /// All windows, also those that are minimized here. Somebody else may be using them.
@@ -67,6 +67,7 @@ impl Runtime {
             return;
         }
         self.observed_version = self.version;
+        self.follow_main_windows();
         let system = self.system_info();
         for window in self.windows.iter_mut() {
             window.app.observe(&system);
@@ -82,10 +83,11 @@ impl Runtime {
         let front = self.windows.front().map(|window| &window.id);
         let windows = self.windows.iter().map(|window| WindowInfo {
             id: window.id.clone(),
-            title: window.app.title().into(),
+            title: window.title(),
             icon: self.icon_of(window),
             focused: front == Some(&window.id),
             minimized: window.place.minimized,
+            away: window.is_away,
             unsaved: self.is_unsaved(window),
             news: window.app.news(),
         });
@@ -101,6 +103,10 @@ impl Runtime {
             windows: windows.collect(),
             invites: self.invites.clone(),
             devices: self.device_info(),
+            spaces: self.spaces_with_people(),
+            cards: self.cards(),
+            space: self.in_space.clone(),
+            person: self.person_name(),
             circle: self.circle.clone(),
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
@@ -253,8 +259,11 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         let text = tr_with("This app can't be shown. {problem}", &[("problem", &problem)]);
         view = UiNode::window(window.app.title(), vec![error_text(text)]);
     }
-    let UiNode::Window { id, x, y, w, h, children, .. } = &mut view else { return view };
+    let UiNode::Window { id, title, x, y, w, h, children, .. } = &mut view else { return view };
     *id = window.id.clone();
+    if let Some(name) = window.name_of_view() {
+        *title = format!("{title} · {name}");
+    }
     let place = window.place.rect;
     (*x, *y, *w, *h) = (place.x, place.y, place.w, place.h);
 

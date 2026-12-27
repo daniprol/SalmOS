@@ -126,7 +126,7 @@ fn a_window_is_shared_from_its_menu() {
     let UiNode::Window { title, .. } = desk.window("share") else { panic!("no window") };
     assert_eq!(title, "Share Files");
     desk.person("share", "may", json!({ "index": 1 }));
-    desk.person("share", "copy", json!({}));
+    desk.person("share", "send", json!({}));
     let [invite] = desk.os.invites() else { panic!("one invitation") };
     assert_eq!((&invite.scope, invite.role), (&Scope::window("files"), Role::Editor));
     let id = invite.id.clone();

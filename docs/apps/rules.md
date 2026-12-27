@@ -21,6 +21,7 @@ app = {
 | `folders` | The only folders of the workspace that it uses, such as `{ "Trips" }`. Without this field it is all of them |
 | `sites` | The [websites](commands.md#data-from-a-website) that it gets data from, such as `{ "api.open-meteo.com" }` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
+| `views` | The names of [other views](#other-views-of-the-same-data) of the same data, such as `{ "Table", "Board" }` |
 | `remember` | The fields of the model that a [new window starts with](#what-an-app-remembers) |
 
 SalmOS holds the app to `folders`: it can't read, list or write anything else, also not through a link. An app with
@@ -39,7 +40,7 @@ The name of the file is the id of the app: `apps/notes.lua` is `notes`.
 | :-- | :-- | :-- |
 | `init()` | | The first model. Optional |
 | `update(m, msg)` | The model and a message | The new model, and a list of commands if needed |
-| `view(m)` | The model | A `Window` |
+| `view(m, name)` | The model, and the name of a view in a second window that shows one | A `Window` |
 
 `update` may change `m` and return nothing.
 
@@ -54,6 +55,35 @@ Don't keep data in global variables. They are not saved, not undone, and no agen
 
 Helper functions *should* be global. A patch can replace a global function, but it can't reach a
 `local` one.
+
+## Other views of the same data
+
+The title of a window with a Lua app has `Open another view` in its menu. It opens a second window on the same live app:
+both have one model, and what you do in one is in the other at once. An app can offer its own views by name:
+
+```lua
+app = { title = "Trip", views = { "Table", "Board" } }
+
+function view(m, name)
+  if name == "Board" then return board(m) end
+  return table_of(m)
+end
+```
+
+- `name` is `nil` in the main window.
+- `Ask the agent for a view…` opens a second window and the agent box. The agent changes only that window. It can also give
+  it buttons that the app doesn't have.
+- Closing the main window closes its views. Undo brings all of them back.
+- The apps of SalmOS that are written in Rust have no second view.
+
+### A card in a talk
+
+An app with the view `Card` can be put into the [talk of a workspace](../sharing.md#put-an-app-into-the-talk). Its widgets
+are between the messages, and everybody uses them there. `apps/poll.lua` is a small example.
+
+- Keep it small: a few lines and buttons, and inputs with one line.
+- `msg.actor` says who did it: `human`, or a guest such as `remote:Marta`.
+- Give an input `own = true`. Then everybody types their own text, and the app hears it with ++enter++.
 
 ## What an app remembers
 

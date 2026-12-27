@@ -137,6 +137,7 @@ impl Shelf {
             id: id.into(),
             title: app.as_ref().map_or(id, |app| app.title()).into(),
             icon: app.as_ref().map_or(IconName::Warning, |app| app.icon()),
+            has_card: app.as_ref().is_some_and(|app| app.card().is_some()),
         };
         let may = app.map(|app| May::of(app.as_ref())).unwrap_or_default();
         let asks = self.asks(id, code, &may, installed.as_ref());

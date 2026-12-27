@@ -71,7 +71,7 @@ impl Runtime {
             }
         }
         if what.files {
-            self.pack_files(&mut files, &mut along);
+            along.left_out = self.pack_files("", FILES, &mut files, &mut along.foreign);
         }
         along.foreign.retain(|_, sources| !sources.is_empty());
         Package {
@@ -85,11 +85,18 @@ impl Runtime {
         }
     }
 
-    /// The files that a search finds, so nothing hidden, and nothing that may be a key.
-    fn pack_files(&self, files: &mut BTreeMap<String, PackedFile>, along: &mut Along) {
-        let root = self.workspace.root();
-        let mut left = MAX_FILES_BYTES;
-        for file in list(root).into_iter().filter(|file| !file.is_dir) {
+    /// The files that a search finds in a folder, so nothing hidden, and nothing that may be a key. Their paths
+    /// get `prefix`. Returns how many were too large.
+    pub(crate) fn pack_files(
+        &self,
+        folder: &str,
+        prefix: &str,
+        files: &mut BTreeMap<String, PackedFile>,
+        foreign: &mut BTreeMap<String, Vec<Source>>,
+    ) -> usize {
+        let root = self.workspace.root().join(folder);
+        let (mut left, mut left_out) = (MAX_FILES_BYTES, 0);
+        for file in list(&root).into_iter().filter(|file| !file.is_dir) {
             let full = root.join(&file.path);
             let size = fs::metadata(&full).map_or(u64::MAX, |details| details.len());
             if is_private(&file.path) || file.path == SETTINGS_FILE {
@@ -97,17 +104,20 @@ impl Runtime {
             }
             let bytes = Some(size).filter(|size| *size <= left && are_ordinary(&file.path));
             let Some(bytes) = bytes.and_then(|_| fs::read(&full).ok()) else {
-                along.left_out += 1;
+                left_out += 1;
                 continue;
             };
             left = left.saturating_sub(bytes.len() as u64);
             let packed = String::from_utf8(bytes).map(PackedFile::Text).unwrap_or_else(|error| {
                 PackedFile::Bytes { base64: STANDARD.encode(error.as_bytes()) }
             });
-            let path = format!("{FILES}{}", file.path);
-            along.foreign.insert(path.clone(), self.marks.of_file(&file.path));
+            let path = format!("{prefix}{}", file.path);
+            let whole =
+                if folder.is_empty() { file.path } else { format!("{folder}/{}", file.path) };
+            foreign.insert(path.clone(), self.marks.of_file(&whole));
             files.insert(path, packed);
         }
+        left_out
     }
 
     /// Unpacks what came from another device, and says what it was.
@@ -212,7 +222,7 @@ impl Runtime {
     }
 
     /// Returns whether there is a new file now.
-    fn bring_file(&mut self, path: &str, file: &PackedFile, foreign: &[Source]) -> bool {
+    pub(crate) fn bring_file(&mut self, path: &str, file: &PackedFile, foreign: &[Source]) -> bool {
         let bytes = match file {
             PackedFile::Text(text) => Some(text.clone().into_bytes()),
             PackedFile::Bytes { base64 } => STANDARD.decode(base64).ok(),

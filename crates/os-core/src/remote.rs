@@ -34,6 +34,9 @@ pub struct Welcome {
     pub title: String,
     /// What the guest may do.
     pub role: Role,
+    /// Whether it is a workspace, which can have many windows.
+    #[serde(default)]
+    pub is_space: bool,
 }
 
 /// A copy of somebody else's desktop that stays up to date.

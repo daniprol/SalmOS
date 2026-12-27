@@ -1,7 +1,7 @@
 //! The agent box: opening and closing it, its buttons, and sending a request. The box belongs to
 //! this screen. The desktop only knows the requests and their answers.
 
-use os_core::{Desktop, Message, Run, UiNode};
+use os_core::{Desktop, Message, Run, UiNode, tr};
 use serde_json::json;
 
 use super::news::is_worth_reading;
@@ -138,6 +138,16 @@ impl Controller {
         self.view.agent_box.draft = request;
         self.view.caret = super::typing::caret_at_end();
         true
+    }
+
+    /// Opens the box with the start of a request, for the view that is about to open in front.
+    pub(super) fn ask_for_view(&mut self, desktop: &Desktop) {
+        self.view.agent_box.about_desktop = false;
+        self.open_box(desktop);
+        if self.view.agent_box.draft.trim().is_empty() {
+            self.view.agent_box.draft = format!("{} ", tr("Show this as"));
+            self.view.caret = super::typing::caret_at_end();
+        }
     }
 
     /// A request that the person saved with a shortcut goes the same way as one that they type, and

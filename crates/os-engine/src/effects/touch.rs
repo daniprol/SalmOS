@@ -87,8 +87,7 @@ impl Runtime {
     /// see the picture.
     pub(crate) fn move_hand(&mut self, window_id: &str) {
         let window = self.windows.get(window_id);
-        let is_visible =
-            window.is_some_and(|window| !window.place.minimized && !window.runs_agent_code());
+        let is_visible = window.is_some_and(|window| window.is_seen() && !window.runs_agent_code());
         let Some(hand) = self.hands.get_mut(window_id).filter(|hand| !hand.is_busy) else {
             return;
         };

@@ -45,10 +45,20 @@ impl Script {
 
     /// Calls `view(model)`, or `view(model, default)` for a hook.
     pub fn view(&self, model: &Value, default: Option<&UiNode>) -> Result<UiNode, OsError> {
-        let lua = self.sandbox.lua();
-        let model = data::to_lua(lua, model)?;
-        let default = default.map(|view| data::view_to_lua(lua, view)).transpose()?;
-        let tree: LuaValue = self.sandbox.call(&self.required("view")?, (model, default))?;
+        let default =
+            default.map(|view| data::view_to_lua(self.sandbox.lua(), view)).transpose()?;
+        self.call_view(model, default)
+    }
+
+    /// Calls `view(model, name)` for one of the views in `app.views`.
+    pub fn view_named(&self, model: &Value, name: &str) -> Result<UiNode, OsError> {
+        let name = data::to_lua(self.sandbox.lua(), &Value::from(name))?;
+        self.call_view(model, Some(name))
+    }
+
+    fn call_view(&self, model: &Value, second: Option<LuaValue>) -> Result<UiNode, OsError> {
+        let model = data::to_lua(self.sandbox.lua(), model)?;
+        let tree: LuaValue = self.sandbox.call(&self.required("view")?, (model, second))?;
         data::view_from_lua(self.sandbox.call(&self.check_view, tree)?)
     }
 

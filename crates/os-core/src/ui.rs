@@ -24,7 +24,7 @@ use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop, WindowSign};
 pub use interaction::{Interaction, RECORD_KEYS};
-pub use menu::{MenuItem, TITLE_MENU, WidgetMenu};
+pub use menu::{ASK_VIEW, MenuItem, TITLE_MENU, WidgetMenu};
 pub use steps::{Stage, StepItem};
 pub use style::{
     ButtonKind, ChartKind, FeedRow, IconName, LineStyle, PictureFit, TerminalLine, TextAlign,
@@ -234,6 +234,10 @@ pub enum UiNode {
         /// and Tab, Up and Down go to the app as [`Interaction::Key`].
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         keys: bool,
+        /// Whoever uses the window from another computer has a text of their own here, and the app only
+        /// hears what they enter. For words that somebody else must not see or change halfway.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        own: bool,
     },
     /// A command line with its output above it. It fills its window.
     ///

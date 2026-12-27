@@ -15,10 +15,18 @@ pub(super) const FETCHED: &str = "fetched";
 impl Limits {
     /// What this command of an app has to do with its limits.
     pub fn of(app: &dyn App, workspace: &Workspace, command: &Command) -> Limits {
-        let folders = app.folders();
+        Limits::within(&app.folders(), app, workspace, command)
+    }
+
+    fn within(
+        folders: &[String],
+        app: &dyn App,
+        workspace: &Workspace,
+        command: &Command,
+    ) -> Limits {
         let site = site_in(command);
         Limits {
-            in_folder: (!folders.is_empty()).then(|| is_in(workspace, command, &folders)),
+            in_folder: (!folders.is_empty()).then(|| is_in(workspace, command, folders)),
             from_site: site.is_some_and(|site| app.sites().contains(&site)),
             is_agreed: false,
         }
@@ -63,7 +71,13 @@ impl Runtime {
             Some(source) => self.saved_as(source, window).is_some(),
             None => !request.code_was_patched,
         };
-        Limits { is_agreed, ..Limits::of(window.app.as_ref(), &self.workspace, &request.command) }
+        // In a workspace of the person, they are folders of that workspace, as in the command.
+        let folders = window.app.folders();
+        let folders: Vec<String> =
+            folders.iter().map(|folder| self.whole_path(&request.window_id, folder)).collect();
+        let limits =
+            Limits::within(&folders, window.app.as_ref(), &self.workspace, &request.command);
+        Limits { is_agreed, ..limits }
     }
 
     pub(crate) fn fetch(&mut self, request: Request, address: String) {

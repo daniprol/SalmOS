@@ -233,7 +233,8 @@ impl TestDesk {
         let clock = now.clone();
         let mut registry = Registry::new();
         let mut add = |id: &'static str, capabilities: &'static [Capability], hidden| {
-            let info = AppInfo { id: id.into(), title: id.into(), icon: IconName::File };
+            let info =
+                AppInfo { id: id.into(), title: id.into(), icon: IconName::File, has_card: false };
             let factory =
                 move || Ok(Box::new(TestApp::new(id, capabilities.to_vec())) as Box<dyn App>);
             registry.add(info, Box::new(factory), hidden);
@@ -244,16 +245,26 @@ impl TestDesk {
         add("dialog", &[], true);
         add(LETTERS, &[], true);
         add(super::BAR_ID, &ALL, true);
-        let info = AppInfo { id: "pad".into(), title: "Pad".into(), icon: IconName::Notes };
+        let info = AppInfo {
+            id: "pad".into(),
+            title: "Pad".into(),
+            icon: IconName::Notes,
+            has_card: false,
+        };
         if has_pad {
             registry.add(info, Box::new(|| Ok(Box::new(lua::load("pad", PAD)?))), true);
         }
         if online.is_some() {
             let title = "People".into();
-            let info = AppInfo { id: PEOPLE_ID.into(), title, icon: IconName::Users };
-            registry.add(info, Box::new(|| Ok(Box::new(People::default()))), false);
             let info =
-                AppInfo { id: DRAWER_ID.into(), title: "Drawer".into(), icon: IconName::Apps };
+                AppInfo { id: PEOPLE_ID.into(), title, icon: IconName::Users, has_card: false };
+            registry.add(info, Box::new(|| Ok(Box::new(People::default()))), false);
+            let info = AppInfo {
+                id: DRAWER_ID.into(),
+                title: "Drawer".into(),
+                icon: IconName::Apps,
+                has_card: false,
+            };
             registry.add(info, Box::new(|| Ok(Box::new(Drawer::default()))), false);
         }
         let os = Runtime::new(RuntimeConfig {

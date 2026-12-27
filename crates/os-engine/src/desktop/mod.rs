@@ -6,6 +6,13 @@
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
 //! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true, or when the app is about the whole OS, such as Settings. Then sends it `message` |
+//! | `os.view` | `name?` or `arg?` | Opens a second window on the same app, with one of its views. `os.ask_view` is the same, and the renderer opens the agent box too |
+//! | `os.new_space` | `name` | Makes a workspace with a folder, and shows it. This and the next two are only for [`Actor::Human`] |
+//! | `os.go_space` | `id?` or `arg?` | Shows a workspace, or the person's own desktop |
+//! | `os.remove_space` | `id` or `arg` | Closes the windows of a workspace, or leaves one that is on another computer |
+//! | `os.put_card` | `app` or `arg` | To the talk of a workspace: opens an app whose card is between the messages |
+//! | `os.save_space` | `id` or `arg`, `files?`, `talk?` | Writes a workspace into one file, see [`space_package`] |
+//! | `os.open_space` | `package`, `source` | Makes a workspace out of such a file. Only the drawer sends it |
 //! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
@@ -26,6 +33,7 @@
 //! | `os.unshare` | `id?` or `arg?` | Ends an invitation, or all that there are to the window. Whoever came with it has to go. Only [`Actor::Human`] |
 //! | `os.offer` | | Opens the dialog to share the window. This and the next two are only for [`Actor::Human`] |
 //! | `os.copy_link` | `role?` | Puts the link of an invitation to the window on the clipboard, as soon as there is one |
+//! | `os.send_link` | `person`, `role?` | Sends it to a contact instead |
 //! | `os.join` | `link`, `title?` | Opens a window that somebody else shares. Without a link, a window from another computer connects again |
 //! | `os.add_device`, `os.join_device` | `words` | Shows words for a new device of the person, or uses those that another computer shows. The messages about devices are only for [`Actor::Human`] |
 //! | `os.answer_device` | `yes`, `look?`, `apps?`, `files?` | Whether the computer that knows the words belongs to the person, and what goes along to it |
@@ -96,18 +104,22 @@
 //! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
+mod cards;
 mod icons;
 mod room;
 mod screen;
 mod session;
 mod signs;
+mod space_package;
+mod spaces;
 mod stand_in;
 mod themes;
 mod title_menu;
+mod views;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{Actor, App, Message, OsError, to_translate, tr};
+use os_core::{ASK_VIEW, Actor, App, Message, OsError, to_translate, tr};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
@@ -123,6 +135,8 @@ use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
+pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
+pub(crate) use spaces::folder_of;
 pub use windows::Hint;
 pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};
 
@@ -222,8 +236,19 @@ impl Runtime {
         let is_guest = matches!(message.actor, Actor::Remote(_));
         match message.msg_type.as_str() {
             "os.open" => self.open(message, by)?,
+            "os.view" | ASK_VIEW => self.open_view(message)?,
+            "os.put_card" => self.put_card(message, by)?,
+            "os.new_space" => self.new_space(message)?,
+            "os.save_space" => self.save_space(message)?,
+            "os.open_space" => self.open_space(message)?,
+            "os.go_space" => self.go_space(message)?,
+            "os.remove_space" => self.remove_space(message, by)?,
             "os.close" => self.close(id, by)?,
             "os.focus" => {
+                let window = self.windows.find_mut(id)?;
+                if window.is_away && window.screen.is_none() {
+                    self.go_to(self.space_of(id).map(|space| space.id.clone()));
+                }
                 self.windows.focus(id)?;
                 // The page of a window that was minimized goes on.
                 self.move_hand(id);
@@ -270,7 +295,7 @@ impl Runtime {
             "os.remove_theme" => self.remove_theme(text(message, "id")?)?,
             "os.pin" | "os.unpin" | "os.reset_icons" => self.change_icons(message)?,
             "os.open_path" => {
-                let payload = self.opening(text(message, "path")?)?;
+                let payload = self.opening(message)?;
                 self.open(&Message { payload, ..message.clone() }, by)?;
             }
             "os.copy_files" => self.copy_files(message)?,
@@ -301,7 +326,7 @@ impl Runtime {
             "os.share" => self.invite(message)?,
             "os.unshare" => self.unshare(message)?,
             "os.offer" => self.offer(message)?,
-            "os.copy_link" => self.copy_link(message)?,
+            "os.copy_link" | "os.send_link" => self.hand_out_link(message)?,
             "os.join" => self.join(message)?,
             "os.second_screen" => self.change_screen(message, by)?,
             "os.end_screen" => self.end_screen(text(message, "id")?),
@@ -415,7 +440,8 @@ impl Runtime {
         let may_reuse =
             message.payload["reuse"] == true || source.is_none() && needs_one_window(app_id);
         let latest = self.windows.latest_of(app_id, source.as_deref());
-        let open = self.window_with_memory(app_id).or(latest.filter(|_| may_reuse));
+        let memory = self.memory_name(app_id);
+        let open = self.window_with_memory(&memory).or(latest.filter(|_| may_reuse));
         let window_id = match open {
             Some(id) => {
                 self.windows.focus(&id)?;
@@ -426,9 +452,9 @@ impl Runtime {
                     Some(source) => (self.from_source)(app_id, source)?,
                     None => self.registry.open(app_id)?,
                 };
-                let memory = (!app.remembers().is_empty()).then(|| app_id.to_string());
-                if memory.is_some()
-                    && let Some(data) = self.memory.read(app_id)?
+                let memory = (!app.remembers().is_empty()).then_some(memory);
+                if let Some(memory) = &memory
+                    && let Some(data) = self.memory.read(memory)?
                 {
                     recall(app.as_mut(), &data)?;
                 }
@@ -462,6 +488,7 @@ impl Runtime {
         let was_used = |id: &str| self.history.knows_window(id);
         let window = self.windows.open(app_id, app, source, was_used);
         let (id, wants_files_changed) = (window.id.clone(), window.wants_files_changed());
+        self.put_in_space(&id);
         // An older window may have had this id.
         self.forget_conversation(&id);
         self.forget_opened(&id);
@@ -470,6 +497,13 @@ impl Runtime {
         }
         self.announce_opened_window(&id);
         id
+    }
+
+    /// The files of a window that comes from elsewhere can be others than those that it saw last.
+    fn tell_about_files(&mut self, id: &str) {
+        if self.windows.get(id).is_some_and(Window::wants_files_changed) {
+            self.enqueue(files_changed(id), Origin::PartOf(None));
+        }
     }
 }
 

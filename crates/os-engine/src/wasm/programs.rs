@@ -105,6 +105,6 @@ fn name_in(code: &str) -> Option<&str> {
     unpin(code).strip_prefix(WASM).map(str::trim)
 }
 
-fn name_of(bytes: &[u8]) -> String {
+pub(crate) fn name_of(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }

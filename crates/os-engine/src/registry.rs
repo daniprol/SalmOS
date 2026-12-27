@@ -51,9 +51,9 @@ impl Registry {
     /// language of the person.
     pub fn infos(&self) -> Vec<AppInfo> {
         let info = |entry: &Entry| {
-            let AppInfo { id, title, icon } = entry.info.clone();
+            let AppInfo { id, title, icon, has_card } = entry.info.clone();
             let title = translation(&title).map_or(title, String::from);
-            AppInfo { id, title, icon }
+            AppInfo { id, title, icon, has_card }
         };
         self.entries.iter().filter(|entry| !entry.hidden).map(info).collect()
     }
