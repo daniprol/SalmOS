@@ -1,0 +1,5 @@
+<nav class="categories" aria-label="Categories">
+  {% for it in categories %}
+  <a href="{{ it.link }}" style="--tint: {{ it.color }}; --ink: {{ it.ink }}"><svg aria-hidden="true"><use href="/static/icons.svg#{{ it.icon }}"/></svg><span>{{ it.name }} <small>{{ it.count }}</small></span></a>
+  {% endfor %}
+</nav>

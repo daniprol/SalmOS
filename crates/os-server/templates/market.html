@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block color %}{% if let Some(of) = of %}{{ of.color }}{% else %}#fbfaf6{% endif %}{% endblock %}
+{% block page %}market{% endblock %}
+{% block tint %}{% if let Some(of) = of %}--page: {{ of.color }}; --ink: {{ of.ink }}{% endif %}{% endblock %}
+{% block main %}
+<section class="shelf">
+  {% if let Some(of) = of %}
+  <p class="trail"><a href="/apps">All apps</a></p>
+  <h1>{{ of.name }}</h1>
+  {% else %}
+  <h1>Apps that people made</h1>
+  {% endif %}
+
+  {% if of.is_some() || only_found || best.is_some() %}
+  <form class="find" action="/apps" role="search"{% if of.is_none() %} data-live{% endif %}>
+    <svg aria-hidden="true"><use href="/static/icons.svg#search"/></svg>
+    <input type="search" name="words" value="{{ words }}" placeholder="What do you need?" aria-label="Find an app" autocomplete="off">
+    <button class="button">Find</button>
+  </form>
+  {% endif %}
+
+  <div id="found" aria-live="polite">
+  {% if only_found %}
+    {% if top.is_empty() %}
+    <p class="nothing">{% if newest %}Nothing is here yet.{% else %}No app has these words. Try fewer, or ask your agent to make it.{% endif %}</p>
+    <p class="acts"><a class="button second" href="/apps">See all apps</a></p>
+    {% else %}
+    <ol class="list">{% for card in top %}{% include "row.html" %}{% endfor %}</ol>
+    {% endif %}
+  {% else if let Some(best) = best %}
+    {% if !categories.is_empty() %}{% include "categories.html" %}{% endif %}
+    <a class="best" href="{{ best.link }}" style="--tint: {{ best.color }}; --ink: {{ best.ink }}">
+      <span><small>{{ best.used }}</small><strong>{{ best.name }}</strong><span>{{ best.about }}</span></span>
+      <span class="stone" aria-hidden="true"><svg><use href="/static/icons.svg#{{ best.icon }}"/></svg></span>
+    </a>
+    {% if !top.is_empty() %}<ol class="list numbers second">{% for card in top %}{% include "row.html" %}{% endfor %}</ol>{% endif %}
+    {% if !new.is_empty() %}<h2>New</h2><ol class="list">{% for card in new %}{% include "row.html" %}{% endfor %}</ol>{% endif %}
+    {% if !rest.is_empty() %}<h2>Everything else</h2><ol class="list">{% for card in rest %}{% include "row.html" %}{% endfor %}</ol>{% endif %}
+  {% else if of.is_some() %}
+    <p class="nothing">Nothing is here yet. Yours could be the first.</p>
+    <p class="acts"><a class="button" href="https://daniprol.github.io/SalmOS/apps/drawer/#publish-your-app">Publish an app</a><a class="button second" href="/apps">See all apps</a></p>
+  {% else %}
+    <div class="first">
+      <div>
+        <h2>The first spot is yours.</h2>
+        <p>The marketplace has just opened, and nobody has published anything yet.</p>
+        <a class="button" href="https://daniprol.github.io/SalmOS/apps/drawer/#publish-your-app">Publish the first app</a>
+      </div>
+      <ol>
+        <li><b>Ask your agent for an app</b><span>Use it until you like it.</span></li>
+        <li><b>Put it on GitHub</b><span>The code stays yours, in your own repository.</span></li>
+        <li><b>Publish it in the App drawer</b><span>From then on everybody can find it here.</span></li>
+      </ol>
+    </div>
+  {% endif %}
+  </div>
+</section>
+
+{% if of.is_none() && !only_found %}
+<section class="inside">
+  <h2>Already in SalmOS</h2>
+  <p class="lead">You don’t have to get anything to start. These come with it, and there are more.</p>
+  <ul class="list">
+    {% for (name, about, icon, color, ink) in look::BUILT_IN %}
+    <li><span class="stone" style="--tint: {{ color }}; --ink: {{ ink }}" aria-hidden="true"><svg><use href="/static/icons.svg#{{ icon }}"/></svg></span><span class="words"><b>{{ name }}</b><span>{{ about }}</span></span></li>
+    {% endfor %}
+  </ul>
+  <h2>One desktop, eleven looks</h2>
+  <p class="lead">A theme changes all of it, also the apps that you get here. Six of them:</p>
+  <ul class="looks">
+    {% for (name, file) in look::LOOKS %}
+    <li><img src="/static/theme-{{ file }}.webp" width="800" height="450" loading="lazy" alt="The same app in the theme {{ name }}"><span>{{ name }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

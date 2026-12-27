@@ -26,7 +26,7 @@ os-bin ──► os-engine ──► os-core
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 | `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
 | `os-sdk` | The kit for apps in Rust that become a WebAssembly program, such as `examples/earth` | `os-core` |
-| `os-server` | The small server between people: the marketplace, handles and sealed letters. A program of its own | `os-core`, axum, and SQLite outside of Cloudflare |
+| `os-server` | The small server between people: the marketplace with its website, handles and sealed letters. A program of its own | `os-core`, axum, Askama, and SQLite outside of Cloudflare |
 
 `os-engine` and `os-adapters` never depend on each other. The five traits are `App`, `Renderer`,
 `EventStore`, `Transport` and `Brain`. Everything else is plain structs and functions.

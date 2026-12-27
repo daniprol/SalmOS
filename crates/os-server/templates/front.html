@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block color %}#ff8a6f{% endblock %}
+{% block page %}front{% endblock %}
+{% block main %}
+<section class="hero">
+  <h1>Finally, a desktop that works for you.</h1>
+  <p class="lead">Say what you want done. Agents do it in the same windows that you use, make the app that is missing, and ask your friends’ agents.</p>
+  <p class="acts"><a class="button" href="#download" data-for-system>Download SalmOS</a><a class="button second" href="/apps">See the apps</a></p>
+  <p class="small">Free and open source, for Linux and Windows</p>
+</section>
+
+<section class="film" aria-label="A film of SalmOS">
+  <figure>
+    <div class="screen" data-film>
+      <picture>
+        <source media="(max-width: 700px)" srcset="/static/film-square.webp" width="900" height="900">
+        <img src="/static/film.webp" width="1600" height="900" alt="SalmOS with the app Lisbon in June: three weekends, what each of four friends pays, and a plan for every day">
+      </picture>
+      <button type="button" class="hold" hidden>Pause</button>
+    </div>
+    <ol class="steps" hidden>
+      <li><button type="button" data-at="0">Maya asks once</button></li>
+      <li><button type="button" data-at="3.4">Her friends’ agents answer</button></li>
+      <li><button type="button" data-at="5.6">The app makes itself</button></li>
+      <li><button type="button" data-at="18.9">She says yes to the booking</button></li>
+      <li><button type="button" data-at="31.5">The house is booked</button></li>
+    </ol>
+    <figcaption>Filmed in SalmOS 0.4.0 with answers of Claude. The waiting is cut out. The friends, their files and the house are examples.</figcaption>
+  </figure>
+</section>
+
+<section class="why">
+  <h2>Not another chat window.</h2>
+  <div class="three">
+    <article>
+      <img src="/static/change.webp" width="1500" height="900" loading="lazy" alt="A slider sets surfing to 55 €, and the app says: Omar is 4 € over">
+      <div>
+        <h3>One window for two</h3>
+        <p>The answer is an app that stays, and not a text that scrolls away. You and your agent use the same live window. Move a slider, and it counts on without any AI.</p>
+      </div>
+    </article>
+    <article>
+      <img src="/static/question.webp" width="1052" height="600" loading="lazy" alt="SalmOS shows all fields of a form, with the buttons Allow once and Deny">
+      <h3>You have the last word</h3>
+      <p>Before a form is sent or a file is deleted, SalmOS shows you what will happen and waits for your yes.</p>
+    </article>
+    <article>
+      <img src="/static/history.webp" width="1070" height="610" loading="lazy" alt="The history of the desktop, with steps by the person and by the agent">
+      <h3>One undo for everything</h3>
+      <p>Take back one step or a whole request on your desktop, whoever did it.</p>
+    </article>
+  </div>
+</section>
+
+<section class="door{% if cards.is_empty() %} new{% endif %}">
+  <h2>{% if cards.is_empty() %}Make an app. Then pass it on.{% else %}Or start with one that somebody made.{% endif %}</h2>
+  {% if cards.is_empty() %}
+  <div class="fan" aria-hidden="true"><img src="/static/theme-winxp.webp" width="800" height="450" loading="lazy" alt=""><img src="/static/theme-pop.webp" width="800" height="450" loading="lazy" alt=""><img src="/static/theme-manga.webp" width="800" height="450" loading="lazy" alt=""></div>
+  <p class="lead">The marketplace has just opened. Apps, themes and whole workspaces go there from your own GitHub repository.</p>
+  <p class="acts"><a class="button" href="/apps">Look inside</a></p>
+  {% else %}
+  {% include "find.html" %}
+  {% include "categories.html" %}
+  <ol class="list numbers">
+    {% for card in cards %}{% include "row.html" %}{% endfor %}
+  </ol>
+  <p class="acts"><a class="button" href="/apps">See all apps</a></p>
+  {% endif %}
+</section>
+
+<section class="download" id="download">
+  <h2>Try it tonight.</h2>
+  <p class="lead">SalmOS opens in a window beside everything that you have. Your system and your files stay as they are.</p>
+  <div class="systems">
+    <article data-system="linux">
+      <h3>Linux</h3>
+      <p>Paste this into a terminal:</p>
+      <p class="line"><code>curl -fsSL https://raw.githubusercontent.com/daniprol/salmos/main/install.sh | sh</code><button type="button" data-copy hidden>Copy</button></p>
+      <p class="small">Or get the files for <a href="https://github.com/daniprol/salmos/releases/latest/download/salmos-linux-x86_64.tar.gz">Intel and AMD</a> or <a href="https://github.com/daniprol/salmos/releases/latest/download/salmos-linux-aarch64.tar.gz">ARM</a></p>
+    </article>
+    <article data-system="windows">
+      <h3>Windows</h3>
+      <p>Paste this into PowerShell:</p>
+      <p class="line"><code>irm https://raw.githubusercontent.com/daniprol/salmos/main/install.ps1 | iex</code><button type="button" data-copy hidden>Copy</button></p>
+      <p class="small">Or get <a href="https://github.com/daniprol/salmos/releases/latest/download/salmos-windows-x86_64.zip">the files in a zip</a></p>
+    </article>
+  </div>
+  <p class="after">You choose the AI model: Claude, OpenAI, Gemini or one on your own computer. Then ask for something.</p>
+  <p class="after"><a href="https://daniprol.github.io/SalmOS/how-it-works/overview/">How it is built, from the event loop to the pixels, in Rust</a></p>
+</section>
+{% endblock %}

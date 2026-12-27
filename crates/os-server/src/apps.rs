@@ -25,9 +25,14 @@ const MAX_TAGS: usize = 8;
 
 pub async fn find(
     State(outside): State<Outside>,
-    search: Result<Query<Search>, QueryRejection>,
+    query: Result<Query<Search>, QueryRejection>,
 ) -> Answer<Vec<Listing>> {
-    let Query(search) = search.map_err(|error| Refusal::wrong(error.body_text()))?;
+    let Query(query) = query.map_err(|error| Refusal::wrong(error.body_text()))?;
+    search(&outside, &query).await.map(Json)
+}
+
+/// At most 90 apps, the best first.
+pub(crate) async fn search(outside: &Outside, search: &Search) -> Result<Vec<Listing>, Refusal> {
     let words: Vec<String> =
         search.words.to_lowercase().split_whitespace().map(into_word).collect();
     let tag = if search.tag.is_empty() { String::new() } else { tag_word(&search.tag) };
@@ -41,7 +46,21 @@ pub async fn find(
             values,
         )
     };
-    Ok(Json(rows.await?.iter().filter_map(listing).collect()))
+    Ok(rows.await?.iter().filter_map(listing).collect())
+}
+
+pub(crate) async fn one(outside: &Outside, repo: &str) -> Result<Option<Listing>, Refusal> {
+    let find = "select listing, used from apps where blocked = 0 and repo = ?1";
+    let rows = outside.sql(find, vec![json!(repo.to_lowercase())]).await?;
+    Ok(rows.first().and_then(listing))
+}
+
+/// Everything from one account on GitHub, the best first.
+pub(crate) async fn by_owner(outside: &Outside, owner: &str) -> Result<Vec<Listing>, Refusal> {
+    let find = "select listing, used from apps where blocked = 0 and instr(repo, ?1) = 1 \
+        order by used desc, at_ms desc limit 90";
+    let rows = outside.sql(find, vec![json!(format!("{}/", owner.to_lowercase()))]).await?;
+    Ok(rows.iter().filter_map(listing).collect())
 }
 
 /// Reads the repository again, for a new version or for an app that its author took away. Only the owner of the
@@ -179,7 +198,7 @@ fn into_word(text: &str) -> String {
     text.replace('#', " ")
 }
 
-fn name_of(kind: PackageKind) -> &'static str {
+pub(crate) fn name_of(kind: PackageKind) -> &'static str {
     match kind {
         PackageKind::App => "app",
         PackageKind::Theme => "theme",

@@ -5,6 +5,7 @@
 //! - [`people`]: who has which handle.
 //! - [`github`]: whose account on GitHub is whose.
 //! - [`letters`]: sealed letters on their way.
+//! - `site`: the pages for people who look around in a web browser.
 //! - `signed`: who may do something is proved with a signature.
 //! - `repository`: reads `salmos.json` from GitHub.
 //! - `local`: storage and network on an ordinary computer. On Cloudflare they are in `server/cloudflare`.
@@ -19,6 +20,7 @@ pub mod local;
 mod people;
 mod repository;
 mod signed;
+mod site;
 #[cfg(test)]
 mod tests;
 
@@ -29,8 +31,8 @@ use axum::Router;
 use axum::body::Bytes;
 use axum::extract::DefaultBodyLimit;
 use axum::extract::rejection::BytesRejection;
-use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse, Json, Response};
+use axum::http::{StatusCode, Uri};
+use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
 pub use github::GITHUB_APP;
 use os_core::online::{MAX_BODY, Problem};
@@ -82,7 +84,6 @@ impl Ask {
 
 pub fn server(outside: Outside) -> Router {
     Router::new()
-        .route("/", get(|| async { Html(include_str!("page.html")) }))
         .route("/api/apps", get(apps::find).post(apps::publish))
         .route("/api/apps/got", post(apps::got))
         .route("/api/people", get(people::find))
@@ -90,9 +91,18 @@ pub fn server(outside: Outside) -> Router {
         .route("/api/github", post(github::step))
         .route("/api/box", post(letters::send))
         .route("/api/box/open", post(letters::open))
-        .fallback(|| async { Refusal::new(StatusCode::NOT_FOUND, "there is nothing here") })
+        .merge(site::routes())
+        .fallback(nothing_here)
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(outside)
+}
+
+/// Programs get their usual answer, and people a page.
+async fn nothing_here(address: Uri) -> Response {
+    if address.path().starts_with("/api/") {
+        return Refusal::new(StatusCode::NOT_FOUND, "there is nothing here").into_response();
+    }
+    site::missing("There is nothing at this address.")
 }
 
 /// Anything but a good answer. The reason is for the person.

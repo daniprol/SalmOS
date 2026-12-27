@@ -81,6 +81,9 @@ jobs:
           trap 'sleep 5; jq -r ".logs[].message[], .exceptions[].message" "$RUNNER_TEMP/log" || true' EXIT
           sleep 20 # Until the new version is everywhere.
           curl --fail --silent --show-error --retry 20 --retry-delay 5 --retry-all-errors --output /dev/null "$SALMOS_SERVER/api/apps"
+          for page in / /apps /static/film.mp4; do
+            curl --fail --silent --show-error --output /dev/null "$SALMOS_SERVER$page"
+          done
           cargo test -p os-adapters --no-default-features --lib a_running_server -- --ignored
 
       - name: Put the real server online
@@ -95,7 +98,7 @@ jobs:
           SERVER: ${{ steps.real.outputs.address }}
         run: |
           sleep 20
-          for page in / /api/apps "/api/people?words=salmos"; do
+          for page in / /apps /static/site.css /api/apps "/api/people?words=salmos"; do
             curl --fail --silent --show-error --retry 20 --retry-delay 5 --retry-all-errors --output /dev/null "$SERVER$page"
           done
           echo "The server is at $SERVER" | tee -a "$GITHUB_STEP_SUMMARY"

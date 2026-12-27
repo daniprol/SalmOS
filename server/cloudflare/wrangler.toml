@@ -6,6 +6,10 @@ compatibility_date = "2026-12-01"
 [build]
 command = "worker-build --release"
 
+# The film, the pictures, the letters and the styles of the website. They don't count as requests to the program.
+[assets]
+directory = "../../crates/os-server/site"
+
 # Cloudflare finds the database by its name, so there is no id here. deploy.sh makes it.
 [[d1_databases]]
 binding = "DB"

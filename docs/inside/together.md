@@ -84,6 +84,8 @@ the actor there, from the connection.
   never calls a model. SalmOS works without it.
 - **One program, two homes.** All of it is in `crates/os-server`, which gets SQL, web pages and the time from outside. `os-server/src/local.rs` gives it those of a
   computer, and `server/cloudflare`, a small workspace of its own, those of Cloudflare.
+- **The website is plain pages.** `os-server/src/site.rs` fills Askama templates, so each page is complete without a script. What an author wrote
+  goes through the escaping of the templates, never around it. Cloudflare gives out the pictures itself.
 - **The code of an app stays in its repository.** The server reads `salmos.json` there itself, and keeps what it says.
 - **An account on GitHub is what the server says, and nobody else.** `os-server/src/github.rs` asks GitHub, without a secret and without rights. It is never in a card or a
   letter, where people write what they want: `Circle.accounts` has it by the key of the person. Publishing needs one, and talking to others doesn't.
