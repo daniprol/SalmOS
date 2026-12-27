@@ -19,6 +19,9 @@ mod editing;
 mod keeping;
 mod languages;
 mod showing;
+mod table;
+#[cfg(test)]
+mod table_tests;
 #[cfg(test)]
 mod tests;
 pub(crate) mod tracing;

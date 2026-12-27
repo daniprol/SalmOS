@@ -36,12 +36,13 @@ Only the person, here or at [another computer of theirs](../devices.md), can cha
 ## Documents
 
 What the widget [`Document`](../apps/widgets.md#documentid-path-look) sends. `id` is the widget. Lines and letters count from 0.
+In a table, `letter` is the column.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.edit` | `id`, `version`, `steps`, `selection?`, `put?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has. Only a person |
+| `os.edit` | `id`, `version`, `steps`, `selection?`, `put?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has, and the `look` of the widget. Only a person |
 | `os.look` | `id`, `first`, `count`, `selection` | Which lines a screen needs, and what is selected. Only a person. It is never stored |
-| `os.copy_lines` | `id`, `selection` | Copies lines that the screen doesn't have. Only the person, here or at another computer of theirs |
+| `os.copy_lines` | `id`, `selection`, `look` | Copies lines that the screen doesn't have. Only the person, here or at another computer of theirs |
 
 ## The app drawer
 

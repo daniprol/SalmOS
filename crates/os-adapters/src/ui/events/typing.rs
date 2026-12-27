@@ -39,6 +39,8 @@ enum FieldKind {
     Editor,
     Terminal,
     AgentBox,
+    /// A cell of a table. The document gets the text when the person leaves the cell.
+    Cell,
     /// For a key. Nobody hears about the text before Enter.
     Secret,
 }
@@ -123,6 +125,10 @@ impl Controller {
             let text = self.view.agent_box.draft.clone();
             return Some(Field { key, text, kind: FieldKind::AgentBox });
         }
+        if let Some(cell) = self.view.cell.as_ref().filter(|cell| cell.key == key) {
+            let text = cell.text.clone();
+            return Some(Field { key, text, kind: FieldKind::Cell });
+        }
         let (value, kind) = match find::node(desktop, &key)? {
             UiNode::Input { secret: true, .. } => {
                 let text = self.secret_in(&key);
@@ -195,10 +201,8 @@ impl Controller {
             }
             Key::Left => edit.move_to(edit.left(by_word), mods.shift),
             Key::Right => edit.move_to(edit.right(by_word), mods.shift),
-            Key::Home if mods.ctrl || field.kind == FieldKind::Terminal => {
-                edit.move_to(0, mods.shift)
-            }
-            Key::End if mods.ctrl || field.kind == FieldKind::Terminal => {
+            Key::Home if mods.ctrl || is_one_line(field.kind) => edit.move_to(0, mods.shift),
+            Key::End if mods.ctrl || is_one_line(field.kind) => {
                 edit.move_to(edit.len(), mods.shift)
             }
             Key::Home | Key::End => {
@@ -241,11 +245,11 @@ impl Controller {
         self.view.caret = edit.caret();
     }
 
-    /// Undo in the agent box is about the words in it, not about the desktop: it clears them, and
-    /// once more brings them back. Returns false when there is nothing to clear or bring back.
+    /// Undo in a cell of a table brings back what the cell says. In the agent box it is about the words there,
+    /// not about the desktop: it clears them, and once more brings them back. Returns false when there is nothing to clear or bring back.
     pub(super) fn undo_draft(&mut self) -> bool {
         if !self.view.is_asking() {
-            return false;
+            return self.view.cell.take().is_some();
         }
         let draft = &mut self.view.agent_box.draft;
         if draft.is_empty() {
@@ -277,6 +281,12 @@ impl Controller {
         }
         if field.kind == FieldKind::Secret {
             self.secret = Some((field.key, text));
+            return Vec::new();
+        }
+        if field.kind == FieldKind::Cell {
+            if let Some(cell) = &mut self.view.cell {
+                cell.text = text;
+            }
             return Vec::new();
         }
         if field.kind == FieldKind::AgentBox {
@@ -332,6 +342,11 @@ impl Controller {
     }
 }
 
+/// Whether nothing knows where its lines are on the screen.
+fn is_one_line(kind: FieldKind) -> bool {
+    matches!(kind, FieldKind::Terminal | FieldKind::Cell)
+}
+
 /// Without control characters, and in one line where there is only one. In a terminal, several
 /// lines stay several lines, and wait for Enter like everything else.
 fn typeable(text: &str, kind: FieldKind) -> String {
@@ -339,7 +354,7 @@ fn typeable(text: &str, kind: FieldKind) -> String {
     let text = match kind {
         FieldKind::Line => text.replace('\n', " "),
         FieldKind::Terminal => text.trim_end_matches('\n').replace('\t', "    "),
-        FieldKind::Editor | FieldKind::AgentBox => text,
+        FieldKind::Editor | FieldKind::AgentBox | FieldKind::Cell => text,
         // A star has the length of such a letter, so the caret is right. Keys have no others.
         FieldKind::Secret => text.chars().filter(char::is_ascii_graphic).collect(),
     };

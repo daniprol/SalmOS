@@ -20,6 +20,7 @@ mod program;
 mod scrolling;
 mod secret;
 mod selecting;
+mod sheet;
 mod shortcuts;
 mod sliding;
 mod staying;

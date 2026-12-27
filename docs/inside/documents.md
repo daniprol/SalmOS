@@ -17,15 +17,20 @@ lines that are there now. Everything else follows from that:
 An app names a file and shows the widget. It never gets the text, and has no code for typing, saving or undo. This is why a text
 editor is an app of a few lines.
 
+A table is the same document with another look. A row is a line of a CSV file, and a cell that changes becomes a step for that line. So a
+spreadsheet has undo, saving and work with others without any code of its own, and an editor can show the same file beside it.
+
 ## Where it is
 
 | File | What it does |
 | :-- | :-- |
 | `os-core/src/document/` | `Line`, `Step`, what a key does to lines, and `Seen`: the part that a widget has |
+| `os-core/src/document/cells.rs`, `block.rs` | A line as cells, and a block of cells that is copied or replaced |
 | `os-engine/src/documents/document.rs` | One document, and steps by people who saw an older version |
 | `os-engine/src/documents/editing.rs` | The messages and commands that change it |
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
+| `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
 | `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
 | `os-adapters/src/ui/layout/document/` | Which lines show, and where. It starts from the first line that shows |
@@ -49,10 +54,14 @@ editor is an app of a few lines.
   one. When a step doesn't fit any more, it is refused, and nothing is overwritten.
 - **An agent reads parts.** `fs_ops` takes `lines`, and its answer says how many lines there are. An edit needs only the lines that it changes.
 - **What is derived is never stored.** Colors, numbers and visible lines come from the text each time.
-- **Nothing looks at all lines** for a key or a picture. Whatever you add has to start from the lines around the view.
+- **Nothing looks at all lines** for a key or a picture. Whatever you add has to start from the lines around the view. The one exception:
+  a table looks for quotes from the start, because a cell can have several lines. With 150,000 rows that takes about a millisecond.
+- **What is typed in a cell** is only on that screen until the person leaves the cell, in whatever way. One place knows this:
+  `leave_cell` in `events/document/sheet.rs`.
 - `os.look` says which lines a screen needs and what is selected. It isn't logged.
 
 ## Limits
 
 A file can have 10 MB, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
-understand the program. A text without wrapping moves sideways only with the caret.
+understand the program. A text without wrapping moves sideways only with the caret, and so does a table. The columns of a table are as wide
+as what is in them, up to 40 letters, and nobody can change that yet. Rows and columns can't be inserted.

@@ -1,12 +1,16 @@
 //! The keys and the mouse in a document. What was typed shows at once, and goes to the OS as a step: the app
 //! has no code for it.
 //!
+//! - [`changes`]: what others changed, and where a place is afterwards.
 //! - [`editing`]: what each key does to the lines.
 //! - [`following`]: what is not in the desktop yet, and changes by others while this person works.
+//! - [`sheet`]: the same for a table.
 //! - [`telling`]: which lines and which selection the OS has to know.
 
+mod changes;
 mod editing;
 pub(super) mod following;
+mod sheet;
 mod telling;
 
 use os_core::{DocumentLook, Message, Seen, Selection, Spot, Step, UiNode};
@@ -15,7 +19,8 @@ use serde_json::json;
 use self::editing::{Done, Editing};
 use super::mouse::Grab;
 use super::{Controller, Key, Mods, Scene, find, os_message};
-use crate::ui::layout::{DocumentPart, Parts};
+use crate::ui::hit::DocumentSide;
+use crate::ui::layout::{DocumentPart, Parts, column_count};
 use crate::ui::view_state::WidgetKey;
 
 /// A document that has lines, on the screen as this person sees it.
@@ -35,6 +40,9 @@ impl Controller {
     ) -> Option<Vec<Message>> {
         let id = self.view.focus.clone()?;
         let open = open_document(scene, &id)?;
+        if open.look == DocumentLook::Table {
+            return self.sheet_key(key, mods, &id, open, scene);
+        }
         let it = self.editing(&id, open);
         let (selection, extends) = (it.selection, mods.shift);
         let by_word = mods.ctrl || mods.alt;
@@ -63,24 +71,17 @@ impl Controller {
                     true => it.whole_line(selection.to.line),
                     false => selection,
                 };
-                let mut messages = Vec::new();
-                match it.text_of(what) {
-                    Some(text) => self.clipboard = text,
-                    None => {
-                        let payload = json!({ "id": id.widget, "selection": what });
-                        messages.push(os_message(&id.window, "os.copy_lines", payload));
-                    }
-                }
+                let mut messages = self.copy_in_document(&id, what, open, it.text_of(what));
                 if key == Key::Char('x') {
                     let cut = Editing { selection: what, ..it }.put("");
-                    messages.extend(self.finish(&id, open.seen, cut, scene));
+                    messages.extend(self.finish(&id, open, cut, scene));
                 }
                 return Some(messages);
             }
             Key::Char('v') if mods.ctrl => it.put(&typeable(&self.clipboard)),
             _ => return None,
         };
-        Some(self.finish(&id, open.seen, done, scene))
+        Some(self.finish(&id, open, done, scene))
     }
 
     /// Typed characters in the document with the keyboard. `None` when there is none.
@@ -91,8 +92,11 @@ impl Controller {
         if text.is_empty() {
             return Some(Vec::new());
         }
+        if open.look == DocumentLook::Table {
+            return self.text_for_sheet(&text, &id);
+        }
         let done = self.editing(&id, open).put(&text);
-        Some(self.finish(&id, open.seen, done, scene))
+        Some(self.finish(&id, open, done, scene))
     }
 
     fn editing<'s>(&self, id: &WidgetKey, open: Open<'s>) -> Editing<'s> {
@@ -100,8 +104,25 @@ impl Controller {
         Editing::new(open.seen, open.look, selection)
     }
 
+    /// Copies the text of a selection. The OS does it when only it has all of the lines.
+    fn copy_in_document(
+        &mut self,
+        id: &WidgetKey,
+        selection: Selection,
+        open: Open,
+        text: Option<String>,
+    ) -> Vec<Message> {
+        if let Some(text) = text {
+            self.clipboard = text;
+            return Vec::new();
+        }
+        let payload = json!({ "id": id.widget, "selection": selection, "look": open.look });
+        vec![os_message(&id.window, "os.copy_lines", payload)]
+    }
+
     /// Shows what a key did, and tells the OS when it changed something.
-    fn finish(&mut self, id: &WidgetKey, seen: &Seen, done: Done, scene: Scene) -> Vec<Message> {
+    fn finish(&mut self, id: &WidgetKey, open: Open, done: Done, scene: Scene) -> Vec<Message> {
+        let Open { seen, look } = open;
         let change = match done {
             Done::Moved(selection) => {
                 self.select_in_document(id, selection);
@@ -115,7 +136,8 @@ impl Controller {
             Done::Beyond(text) => {
                 let selection = self.view.document(&id.window, &id.widget).selection;
                 self.goes_to_change = true;
-                json!({ "steps": Vec::<Step>::new(), "put": { "selection": selection, "text": text } })
+                let put = json!({ "selection": selection, "text": text, "look": look });
+                json!({ "steps": Vec::<Step>::new(), "put": put })
             }
         };
         let mut payload = change;
@@ -127,6 +149,11 @@ impl Controller {
     pub(super) fn select_in_document(&mut self, id: &WidgetKey, selection: Selection) {
         let view = self.view.documents.entry(id.clone()).or_default();
         (view.selection, view.shows_caret) = (selection, true);
+    }
+
+    /// The first cell of a whole column can be far above, and nobody wants to go there.
+    fn stays_there(&mut self, id: &WidgetKey) {
+        self.view.documents.entry(id.clone()).or_default().shows_caret = false;
     }
 
     /// One row or one page up or down. The caret stays in its column, also after passing a short line.
@@ -166,7 +193,7 @@ impl Controller {
     pub(super) fn press_in_document(
         &mut self,
         id: WidgetKey,
-        (at, on_number): (Spot, bool),
+        (at, side): (Spot, DocumentSide),
         is_double: bool,
         mods: Mods,
         scene: Scene,
@@ -174,14 +201,33 @@ impl Controller {
         let had_focus = self.view.focus.as_ref() == Some(&id);
         self.view.focus = Some(id.clone());
         let Some(open) = open_document(scene, &id) else { return };
+        let is_table = open.look == DocumentLook::Table;
+        if is_table
+            && side == DocumentSide::Inside
+            && self.press_in_sheet(&id, at, is_double, open, scene)
+        {
+            return;
+        }
         let it = self.editing(&id, open);
-        let selection = match on_number {
-            true => it.whole_line(at.line),
-            false if is_double => it.word_at(at),
-            false => Selection::caret(at),
+        let last = Spot { line: open.seen.total - 1, letter: column_count(open.seen) - 1 };
+        let selection = match side {
+            DocumentSide::Numbers if is_table => {
+                Selection { from: Spot { letter: last.letter, ..at }, to: Spot { letter: 0, ..at } }
+            }
+            DocumentSide::Numbers => it.whole_line(at.line),
+            DocumentSide::Heads => {
+                Selection { from: Spot { line: last.line, ..at }, to: Spot { line: 0, ..at } }
+            }
+            DocumentSide::Inside if is_double && !is_table => it.word_at(at),
+            DocumentSide::Inside => Selection::caret(at),
         };
-        let from = if mods.shift && had_focus { it.selection.from } else { selection.from };
+        let before = self.view.document(&id.window, &id.widget).selection;
+        let from = if mods.shift && had_focus { before.from } else { selection.from };
         self.select_in_document(&id, Selection { from, to: selection.to });
+        if side == DocumentSide::Heads {
+            self.stays_there(&id);
+            return;
+        }
         self.hold(Grab::Document(id));
     }
 
@@ -192,10 +238,17 @@ impl Controller {
     }
 
     /// A right click outside of what is selected moves the caret there.
-    pub(super) fn place_caret_for_menu(&mut self, id: &WidgetKey, at: Spot) {
+    pub(super) fn place_caret_for_menu(&mut self, id: &WidgetKey, at: Spot, scene: Scene) {
         let selection = self.view.document(&id.window, &id.widget).selection;
         let (from, to) = selection.ends();
-        let is_inside = !selection.is_empty() && from <= at && at <= to;
+        let block = selection.block();
+        let is_inside = match part_of(scene, id).is_some_and(|part| part.sheet.is_some()) {
+            true => {
+                (block.top..=block.bottom).contains(&at.line)
+                    && (block.left..=block.right).contains(&at.letter)
+            }
+            false => !selection.is_empty() && from <= at && at <= to,
+        };
         if self.view.focus.as_ref() != Some(id) || !is_inside {
             self.view.focus = Some(id.clone());
             self.select_in_document(id, Selection::caret(at));

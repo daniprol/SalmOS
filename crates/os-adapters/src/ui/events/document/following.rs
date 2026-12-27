@@ -4,8 +4,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 
-use os_core::{Desktop, Edit, Line, Seen, Selection, Spot, Step, UiNode};
+use os_core::{Desktop, Seen, Selection, Step, UiNode};
 
+use super::changes::change;
 use crate::ui::events::{Controller, PATIENCE_MS, Scene, find};
 use crate::ui::layout::DocumentView;
 use crate::ui::view_state::WidgetKey;
@@ -35,14 +36,6 @@ pub struct Known {
     pub told: Selection,
     /// The lines that the OS was asked for.
     pub asked: Option<Range<usize>>,
-}
-
-/// The lines `gone` lines from `at` on were replaced by `added` others.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Change {
-    at: usize,
-    gone: usize,
-    added: usize,
 }
 
 impl Controller {
@@ -141,6 +134,7 @@ impl Controller {
         let view = self.view.documents.entry(id.clone()).or_default();
         let mut is_news = false;
         if known.path != path {
+            self.view.cell.take_if(|cell| cell.key == id);
             let before = std::mem::replace(&mut known.path, path.into());
             known.left.insert(before, *view);
             // A window that comes back has its view, but nothing else is known about it.
@@ -157,6 +151,9 @@ impl Controller {
                 let moved = |spot| change.moved(spot, &known.seen, seen);
                 view.selection =
                     Selection { from: moved(view.selection.from), to: moved(view.selection.to) };
+                if let Some(cell) = self.view.cell.as_mut().filter(|cell| cell.key == id) {
+                    cell.at = moved(cell.at);
+                }
                 if (view.place.line, view.place.above) != (0, 0) {
                     view.place.line = change.moved_line(view.place.line);
                 }
@@ -214,116 +211,11 @@ fn is_same(a: &Seen, b: &Seen) -> bool {
 }
 
 fn without_colors(seen: &Seen) -> Seen {
-    Seen { lines: seen.lines.clone(), colors: Vec::new(), problem: String::new(), ..*seen }
-}
-
-/// What changed between two looks. `None` when the widget only got other lines of the same text.
-fn change(old: &Seen, new: &Seen) -> Option<Change> {
-    // The OS keeps the same lines in the widget when others come or go above them.
-    let more = new.total as isize - old.total as isize;
-    if new.first as isize - old.first as isize == more && more != 0 {
-        let gone = more.min(0).unsigned_abs();
-        let at = old.first.min(new.first);
-        return Some(Change { at, gone, added: more.max(0).unsigned_abs() });
-    }
-    let start = old.first.max(new.first);
-    let end = |seen: &Seen| seen.first + seen.lines.len();
-    let same = |at: usize, now: usize| old.line(at).is_some_and(|it| Some(it) == new.line(now));
-    let at = (start..end(old).min(end(new))).find(|at| !same(*at, *at));
-    let at = at.unwrap_or(end(old).min(end(new)));
-    // The text after the change, from the last line that both have.
-    let mut last = end(old).min(end(new).saturating_add_signed(-more));
-    let least = at.max(at.saturating_add_signed(-more));
-    while last > least && same(last - 1, (last - 1).saturating_add_signed(more)) {
-        last -= 1;
-    }
-    let last = last.max(least);
-    let change = Change { at, gone: last - at, added: last.saturating_add_signed(more) - at };
-    (change.gone != 0 || change.added != 0).then_some(change)
-}
-
-impl Change {
-    fn moved_line(&self, line: usize) -> usize {
-        match line {
-            _ if line < self.at => line,
-            _ if line >= self.at + self.gone => line - self.gone + self.added,
-            _ => line.min(self.at + self.added.saturating_sub(1)),
-        }
-    }
-
-    fn moved(&self, spot: Spot, old: &Seen, new: &Seen) -> Spot {
-        let line = self.moved_line(spot.line);
-        let is_inside = (self.at..self.at + self.gone).contains(&spot.line);
-        let texts = old.line(spot.line).zip(new.line(line)).filter(|_| is_inside);
-        let letter = texts.map_or(spot.letter, |(old, new)| {
-            Edit::between(&old.text, &new.text).moved_caret(spot.letter)
-        });
-        Spot { line, letter }
-    }
-
-    /// Where the changed text ends, for whoever took back a change.
-    fn end(&self, old: &Seen, new: &Seen) -> Spot {
-        if self.added == 0 {
-            return Spot { line: self.at.min(new.total.saturating_sub(1)), letter: 0 };
-        }
-        let line = self.at + self.added - 1;
-        let text = |line: Option<&Line>| line.map_or(String::new(), |line| line.text.clone());
-        let now = text(new.line(line));
-        let letter = match self.gone {
-            0 => now.chars().count(),
-            gone => {
-                let edit = Edit::between(&text(old.line(self.at + gone - 1)), &now);
-                edit.at + edit.added.len()
-            }
-        };
-        Spot { line, letter }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use os_core::document::lines_of;
-
-    use super::*;
-
-    fn seen(first: usize, text: &str, total: usize) -> Seen {
-        Seen { first, lines: lines_of(text), total, ..Seen::default() }
-    }
-
-    #[test]
-    fn a_change_is_found_in_the_lines_that_both_looks_have() {
-        let old = seen(0, "a\nb\nc", 3);
-        let found = |new: &Seen| change(&old, new).map(|it| (it.at, it.gone, it.added));
-        assert_eq!(found(&old), None);
-        assert_eq!(found(&seen(0, "a\nx\nb\nc", 4)), Some((1, 0, 1)));
-        assert_eq!(found(&seen(0, "a\nc", 2)), Some((1, 1, 0)));
-        assert_eq!(found(&seen(0, "a\nx\ny\nc", 4)), Some((1, 1, 2)));
-        assert_eq!(found(&seen(0, "a\nb\nc\nd", 4)), Some((3, 0, 1)));
-        assert_eq!(found(&seen(0, "a\na\nb\nc", 4)), Some((1, 0, 1)));
-    }
-
-    #[test]
-    fn a_part_of_a_long_document_can_move_and_change() {
-        let old = seen(10, "a\nb\nc\nd", 100);
-        let found = |new: &Seen| change(&old, new).map(|it| (it.at, it.gone, it.added));
-        // It scrolled.
-        assert_eq!(found(&seen(12, "c\nd\ne\nf", 100)), None);
-        // Two lines came far above it, and then in the middle of it.
-        assert_eq!(found(&seen(12, "a\nb\nc\nd", 102)), Some((10, 0, 2)));
-        assert_eq!(found(&seen(10, "a\nx\ny\nb", 102)), Some((11, 0, 2)));
-        assert_eq!(found(&seen(10, "a\nc\nd\ne", 99)), Some((11, 1, 0)));
-    }
-
-    #[test]
-    fn a_caret_stays_at_its_letter() {
-        let (old, new) = (seen(0, "a\nsome words\nc", 3), seen(0, "new\na\nsome words\nc", 4));
-        let it = change(&old, &new).unwrap();
-        let spot = |line, letter| Spot { line, letter };
-        assert_eq!(it.moved(spot(1, 3), &old, &new), spot(2, 3));
-        let new = seen(0, "a\nsome more words\nc", 3);
-        let it = change(&old, &new).unwrap();
-        assert_eq!(it.moved(spot(1, 7), &old, &new), spot(1, 12));
-        assert_eq!(it.moved(spot(1, 2), &old, &new), spot(1, 2));
-        assert_eq!(it.end(&old, &new), spot(1, 10));
+    Seen {
+        lines: seen.lines.clone(),
+        colors: Vec::new(),
+        problem: String::new(),
+        table: seen.table.clone(),
+        ..*seen
     }
 }

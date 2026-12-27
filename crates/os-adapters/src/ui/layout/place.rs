@@ -176,8 +176,8 @@ impl<'a, 'v> Placer<'a, 'v> {
                 Parts::Feed(FeedPart::new(rect, node, view.feed_place(window, id), false, theme))
             }
             UiNode::Document { id, .. } => {
-                let (place, focused) = (view.document(window, id), view.is_focused(window, id));
-                Parts::Document(DocumentPart::new(rect, node, place, focused, false, theme))
+                let state = view.document_state(window, id);
+                Parts::Document(DocumentPart::new(rect, node, state, false, theme))
             }
             UiNode::Radio { options, .. } => {
                 Parts::Options(radio_boxes(rect, options.len(), theme))
