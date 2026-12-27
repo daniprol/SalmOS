@@ -26,12 +26,13 @@ mod people;
 mod plain_text;
 mod schedule;
 mod settings;
+mod share;
 mod terminal;
 #[cfg(test)]
 mod tests;
 mod usage;
 mod viewer;
-mod widgets;
+pub(crate) mod widgets;
 
 use os_core::{App, AppInfo, AppState, IconName, to_translate};
 use serde_json::json;
@@ -56,6 +57,7 @@ use output::Output;
 use people::People;
 use schedule::Scheduled;
 use settings::Settings;
+use share::Share;
 use terminal::Terminal;
 use usage::Usage;
 use viewer::Viewer;
@@ -75,6 +77,7 @@ const USAGE_ID: &str = "usage";
 const BIN_ID: &str = "bin";
 const PEOPLE_ID: &str = "people";
 const OUTPUT_ID: &str = "output";
+pub(crate) const SHARE_ID: &str = "share";
 pub(crate) const SETTINGS_ID: &str = "settings";
 
 /// Whether a second window of an original app would only show the same again, because the app is about
@@ -92,6 +95,7 @@ pub(crate) fn needs_one_window(app_id: &str) -> bool {
         SETTINGS_ID,
         BIN_ID,
         PEOPLE_ID,
+        SHARE_ID,
     ]
     .contains(&app_id)
 }
@@ -135,6 +139,9 @@ pub fn add_built_in(registry: &mut Registry) {
     add(registry, PEOPLE_ID, to_translate("People"), IconName::Users, || {
         Box::new(People::default())
     });
+    add(registry, SHARE_ID, to_translate("Share a window"), IconName::Share, || {
+        Box::new(Share::default())
+    });
     add(registry, OUTPUT_ID, to_translate("Output"), IconName::Terminal, || {
         Box::new(Output::default())
     });
@@ -144,7 +151,7 @@ pub fn add_built_in(registry: &mut Registry) {
 }
 
 /// The taskbar has no icon, because it is always there. The output has none, because the terminal
-/// opens it.
+/// opens it. The dialog to share is about a window.
 fn add(
     registry: &mut Registry,
     id: &str,
@@ -153,7 +160,7 @@ fn add(
     make: fn() -> Box<dyn App>,
 ) {
     let info = AppInfo { id: id.into(), title: title.into(), icon };
-    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID].contains(&id));
+    registry.add(info, Box::new(move || Ok(make())), [BAR_ID, OUTPUT_ID, SHARE_ID].contains(&id));
 }
 
 /// What undo brings back of a built-in app: the patches, but not the model. The model that

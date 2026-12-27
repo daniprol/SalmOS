@@ -4,7 +4,7 @@
 //! The items are made from the latest desktop for each picture, so a choice is always about what the
 //! person sees.
 
-use os_core::{Desktop, IconName, Keys, MenuItem, UiNode, WidgetMenu, tr};
+use os_core::{Desktop, IconName, Keys, MenuItem, TITLE_MENU, UiNode, WidgetMenu, tr};
 use os_look::widgets::Act;
 
 use super::events::find;
@@ -44,6 +44,8 @@ pub enum Does {
     Pick(usize),
     /// The app hears of it by this id.
     App(String),
+    /// The same for the window of a title, also when the menu is about an icon in a dock.
+    Title(String),
     Cut,
     Copy,
     Paste,
@@ -96,6 +98,7 @@ pub fn entries(
                 parts.push(app_entries(desktop, "", icon));
             }
             parts.push(window_entries(id, desktop, layout));
+            parts.push(title_entries(id, desktop));
         }
     }
     if can_ask(about, desktop) {
@@ -145,6 +148,17 @@ fn app_entries(desktop: &Desktop, window: &str, widget: &str) -> Vec<Entry> {
         Entry::new(&item.label, item.icon, keys, does).enabled(can_choose(item))
     };
     items.iter().map(entry).collect()
+}
+
+/// What the OS offers for a window.
+fn title_entries(id: &str, desktop: &Desktop) -> Vec<Entry> {
+    let mut entries = app_entries(desktop, id, TITLE_MENU);
+    for entry in &mut entries {
+        if let Does::App(item) = &entry.does {
+            entry.does = Does::Title(item.clone());
+        }
+    }
+    entries
 }
 
 /// A widget with text that can be selected or typed.

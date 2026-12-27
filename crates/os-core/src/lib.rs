@@ -97,7 +97,7 @@ pub use people::{
 };
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
-pub use remote::{People, RemoteDesktop, Welcome};
+pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
@@ -111,6 +111,6 @@ pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{
     AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction,
-    MenuItem, PictureFit, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,
+    MenuItem, PictureFit, TITLE_MENU, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};
