@@ -259,6 +259,9 @@ impl Runtime {
                 Ok(Outcome::default())
             }
             Command::ReadBuild { build } => self.read_build(build),
+            Command::ReadBranch { branch } | Command::KeepBranch { branch, .. } => {
+                Err(OsError::Invalid(format!("there is no copy `{branch}`")))
+            }
             Command::ReadTheme { source } => Ok(Outcome {
                 msg_type: THEME_READ,
                 payload: self.read_theme(source),

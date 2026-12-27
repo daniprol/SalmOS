@@ -97,6 +97,8 @@ impl Room {
             | Command::Schedule { .. }
             | Command::ReadChanges { .. }
             | Command::ReadBuild { .. }
+            | Command::ReadBranch { .. }
+            | Command::KeepBranch { .. }
             | Command::ReadTheme { .. } => tr("control the desktop"),
             _ => return files::carry_out(&self.workspace, command),
         };

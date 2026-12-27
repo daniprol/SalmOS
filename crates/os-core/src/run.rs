@@ -79,6 +79,9 @@ pub struct Run {
     pub foreign: Vec<Source>,
     /// The id of the [`crate::Build`] that was made from it.
     pub build: Option<String>,
+    /// The id of the [`crate::Branch`] that it works on instead of the person's files.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

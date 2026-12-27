@@ -43,7 +43,7 @@ impl Runtime {
         }
         let paused = self.harness.paused.clone();
         let (connected, confined) = (self.has_agent(), self.confines);
-        AgentStatus { connected, confined, paused, conversations, runs }
+        AgentStatus { connected, confined, paused, conversations, runs, branches: Vec::new() }
     }
 
     /// A conversation with everything that the person chose for it.
