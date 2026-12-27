@@ -1876,6 +1876,7 @@
   "the model declined this request ({category})": "el modelo rechazó esta petición ({category})",
   "the model declined this request: {refusal}": "el modelo rechazó esta petición: {refusal}",
   "the model did not finish: {reason}": "el modelo no terminó: {reason}",
+  "the other computer has another version of SalmOS. Update both": "el otro ordenador tiene otra versión de SalmOS. Actualiza los dos",
   "the output of {command}": "la salida de {command}",
   "the place of {title}": "la posición de {title}",
   "the request": "la petición",

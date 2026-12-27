@@ -4,7 +4,7 @@
 use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
-use os_core::{NetPacket, OsError, Transport};
+use os_core::{NetPacket, OsError, Transport, tr};
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
 
@@ -130,6 +130,12 @@ async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>
     let _: Result<(), _> = timeout(LEAVE_TIMEOUT, leaving).await;
 }
 
+/// A newer SalmOS can say something that this one doesn't know.
+fn read(text: &str) -> Result<NetPacket, OsError> {
+    let other = tr("the other computer has another version of SalmOS. Update both");
+    serde_json::from_str(text).map_err(|_| OsError::Network(other.into()))
+}
+
 /// Runs until the connection closes.
 async fn receive_packets(
     mut receiver: Receiver,
@@ -138,7 +144,7 @@ async fn receive_packets(
 ) {
     loop {
         let packet = match receiver.next().await {
-            Ok(text) => serde_json::from_str(&text).map_err(OsError::from),
+            Ok(text) => read(&text),
             Err(Ended::Closed(reason)) if reason.is_empty() => {
                 Err(OsError::Network("the host closed the connection".into()))
             }
@@ -158,5 +164,19 @@ async fn receive_packets(
         if ended {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_of_a_newer_version_say_what_to_do() {
+        let known = serde_json::to_string(&NetPacket::Subscribe).unwrap();
+        assert_eq!(read(&known).unwrap(), NetPacket::Subscribe);
+        assert!(
+            read(r#"{ "type": "from_the_future" }"#).unwrap_err().to_string().contains("Update")
+        );
     }
 }
