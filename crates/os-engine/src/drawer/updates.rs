@@ -1,5 +1,6 @@
-//! New versions of the apps that came from a repository or a link, but not of those that stay at a tag or a commit. SalmOS looks for them once a day, and
-//! nothing installs itself: the person sees what changed, and then takes a version or skips it.
+//! New versions of the apps that came from a repository or a link, but not of those that stay at a tag
+//! or a commit. SalmOS looks for them once a day, and nothing installs itself: the person sees what changed, and then
+//! takes a version or skips it.
 
 use std::collections::BTreeMap;
 

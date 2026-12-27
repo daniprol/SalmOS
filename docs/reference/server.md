@@ -2,11 +2,11 @@
 
 SalmOS works without any server. A small one adds three things:
 
-- **Discover**, a list of apps, themes and workspaces that people published.
+- **Agora**, a list of apps, themes and workspaces that people published.
 - **Cards** of people with a handle such as `@ana`, so that others can find you by it, by your name or by your GitHub account.
 - **Letters** between people and their agents. They wait there until the other computer is on.
 
-It also has a small **website**, where everybody can see what SalmOS is and look around in the marketplace.
+It also has a small **website**, where everybody can see what SalmOS is and look around in Agora.
 
 The public one is at <https://salmos.daniprol.workers.dev>, and SalmOS uses it from the start. In **People**, on the page
 **You**, **Another server** lets you use one of your own, or none.
@@ -17,7 +17,7 @@ not what they say.
 
 ## Publish an app
 
-An app is a public repository on GitHub with a file `salmos.json`:
+An app is a public repository on GitHub, or a folder in one, with a file `salmos.json`:
 
 ```json
 {
@@ -28,15 +28,20 @@ An app is a public repository on GitHub with a file `salmos.json`:
 
 [The App drawer](../apps/drawer.md#publish-your-app) writes this file and tells the server about it. You have to be signed in
 with GitHub there, and the repository has to belong to your account. The server reads the repository itself. Do the same
-after each new version. To take an app out of Discover, add the tag `unlisted` or remove `salmos.json`, and publish it again.
+after each new version. To take an app out of Agora, add the tag `unlisted` or remove `salmos.json`, and publish it again.
+
+Its [address](../apps/packages.md#addresses) can have a folder and a version. Each folder is an app of its own, whatever its
+version, so publishing `ana/apps/trips@v2` replaces `ana/apps/trips@v1`. A wrong branch or tag is an error, and
+changes nothing.
 
 ### How the website shows it
 
-The website has a page for each app, such as `/apps/ana/trips`, and one for each author, such as `/makers/ana`.
+The website has a page for each app, such as `/agora/ana/apps/trips`, and one for each author, such as `/agora/ana`. The addresses from before the
+name Agora, which began with `/apps` and `/makers`, lead there too.
 
 - **Categories** come from the tags. `travel`, `home`, `work`, `learning`, `money` and `games` have a place on the first page.
   Themes and workspaces are there without a tag. An app is in the most used ones by the number of people who use it.
-- **A picture** is optional. Put a `picture.png` at the top of your repository, about 1600 × 1000, and it takes the place of the
+- **A picture** is optional. Put a `picture.png` beside `salmos.json`, about 1600 × 1000, and it takes the place of the
   icon on the page of your app. It is the one of the commit that you published.
 
 ## Run one on your own computer
@@ -111,8 +116,8 @@ a month with 10 million requests. See the [prices of Cloudflare](https://develop
 ### Take care of it
 
 ```bash
-# Take an app out for good
-npx wrangler d1 execute DB --env "" --remote --command "update apps set blocked = 1 where repo = 'somebody/app'"
+# Take an app out for good. Its name is the address in small letters, without a version
+npx wrangler d1 execute DB --env "" --remote --command "update apps set blocked = 1 where repo = 'somebody/apps/trips'"
 # Take a handle away
 npx wrangler d1 execute DB --env "" --remote --command "delete from cards where handle = 'somebody'"
 # Take the sign-in with GitHub away from somebody

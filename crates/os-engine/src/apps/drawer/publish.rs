@@ -1,6 +1,6 @@
 //! The page Publish: puts an app of the person into Agora. The code stays in their own repository on GitHub,
-//! at its top or in a folder. So the way there is: write its files, put them into the repository, compare, publish. One button
-//! leads through it.
+//! at its top or in a folder. So the way there is: write its files, put them into the repository,
+//! compare, publish. One button leads through it.
 //!
 //! Without the comparison, somebody would publish an older version and not notice it.
 

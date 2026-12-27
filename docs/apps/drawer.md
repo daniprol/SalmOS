@@ -46,9 +46,10 @@ open **Updates** at the left. Nothing updates itself. For each app you see:
 open go on with the new code, and what you took away from the app stays away. ++ctrl+z++ brings the old version back.
 **Skip this version** waits for the next one.
 
-An app from a file or from somebody you know has no address, so it has no updates. When you get the same app from Discover or
+An app from a file or from somebody you know has no address, so it has no updates. When you get the same app from Agora or
 from its repository too, it has them from then on, and its data and tags stay. A plain Lua file has no version, so it never has
-updates.
+updates. Neither has an app that you got from a [tag or a commit](packages.md#addresses): it stays exactly as it is, and its page
+says so. Get it again without the `@`, or from a branch, and it follows from then on.
 
 ## Share an app
 
@@ -57,7 +58,8 @@ Choose an app and press the share button. There are two ways without a SalmOS se
 - **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. Any
   place with an `https` link to a plain file works, such as a gist on GitHub or your own website.
 - **A repository on GitHub**: a folder with the code and a file `salmos.json`. Put it into a
-  [public repository](packages.md#a-package-in-a-repository), and others get your app as `owner/repo`.
+  [public repository](packages.md#a-package-in-a-repository), and others get your app as `owner/repo`, or as
+  `owner/repo/folder` when many apps share one.
 
 When the app remembers something, such as your trips, you can send that along in the file. It is off at first,
 because everybody who opens the file can read it. A repository never gets your data.
@@ -71,8 +73,8 @@ the code says, the app gets nothing that is not in it.
 
 ## Get an app from somebody else
 
-- Write `owner/repo` or paste a link into the field at the top, and press ++enter++. The link to the page of a file on
-  GitHub, or to a gist with one file, works too.
+- Write its [address](packages.md#addresses), such as `ana/trips` or `ana/apps/trips`, or paste a link into the field at the
+  top, and press ++enter++. The link to the page of a folder or a file on GitHub, or to a gist with one file, works too.
 - Or open a `.salmos` file with a double click in Files, or press the button at the left of the field, which shows
   the packages, Lua files and themes in your workspace.
 
@@ -81,6 +83,9 @@ the code says, the app gets nothing that is not in it.
 You see where the app is from, each thing that it may do and where, and its code. **Try it first** opens it in a window
 with practice files, where it can't reach anything of yours. Nothing is kept until you press **Get it**. After that,
 the app never gets more than you saw.
+
+If you have this app already, the version that you get takes its place, and your data and tags stay. When you or the agent changed
+the code, the new one goes beside it instead.
 
 The app stays somebody else's work:
 
@@ -95,12 +100,15 @@ The app stays somebody else's work:
 
 A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in the same way.
 
-## Discover
+## Agora
 
-Discover is a list of apps, themes and workspaces that people published. It is at the left of the drawer, and
+<!-- The notes of version 0.4.0 link here. -->
+<a id="discover"></a>
+
+Agora is a list of apps, themes and workspaces that people published. It is at the left of the drawer, and
 comes from the [online server](../reference/server.md) of SalmOS.
 
-![Discover: one large card, the kinds of apps, and a card for each app](../images/discover.png)
+![Agora: one large card, the kinds of apps, and a card for each app](../images/agora.png)
 
 Choose a kind, or write some words into the field at the top and press ++enter++. A click on a name opens the same page as
 above: what the app may do, **Try it first** and **Get it**. The number says how many people use an app. The server counts
@@ -108,17 +116,22 @@ you once for each app, and can't tell who you are or what else you use.
 
 ### Publish your app
 
-Press the share button of an app, then **Publish…** on the card Discover. The code stays in your own public repository on
+Press the share button of an app, then **Publish…** on the card Agora. The code stays in your own public repository on
 GitHub, and one button leads you there:
 
 1. **Write its files** puts `salmos.json` and `app.lua` into `apps/<app>` in your workspace. Your data is not in them.
-2. Put both files at the top of the repository. The agent can do that with git, if git is signed in on your computer.
+2. Put both files into the repository, at the top or in a folder, and write where that is, such as `ana/apps/trips`. The agent
+   can do that with git, if git is signed in on your computer.
 3. **Check the repository** looks if the same files are there.
 4. **Sign in with GitHub**, only the first time. The repository has to belong to your account, not to an organization.
 5. **Publish** tells the server. From now on, everybody can find the app.
 
-For a new version, do the same with another number. To take the app out again, remove `salmos.json` from the repository,
-press **Check the repository**, and then **Take it out of Discover**.
+For a new version, do the same with another number. To take the app out again, remove its `salmos.json` from the repository,
+press **Check the repository**, and then **Take it out of Agora**.
+
+Each folder is an app of its own in Agora. With a branch in the address, such as `ana/apps/trips@stable`, everybody gets the app from
+that branch, and with a tag exactly that version. Publishing another version of the same folder replaces the one before.
+SalmOS 0.4 only knows `owner/repo`, so it doesn't show apps with a folder or a version.
 
 ![Publishing an app: the form, how others will see it, and what is done](../images/publish.png)
 

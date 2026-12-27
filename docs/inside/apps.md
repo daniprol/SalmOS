@@ -98,8 +98,11 @@ and `examples/earth` an example. Nobody can patch such an app.
   https, and `os-adapters/src/package/fetch.rs` checks every redirect again.
 - **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only the person takes one: the version that they saw,
   from the place that the app came from. What they took away from the app stays away.
-- **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories, the marketplace, workspaces
+- **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories, Agora, workspaces
   and settings. What an app may do is one list of words, `May`, on every screen, in every manifest and in `lua/pin.rs`.
+- **Only one place reads addresses.** `os-core/src/package/address.rs` knows folders, branches, tags and commits, for the drawer, the
+  command line and the server. It takes only letters that mean nothing in a web address. `Address::id` is the name of the
+  app: the place without the version.
 
 ## Builds and trials
 

@@ -144,7 +144,8 @@ fn two_folders_of_a_repository_are_two_apps() {
     let (trips, water) = ("github.com/ana/apps/trips", "github.com/ana/apps/water");
     assert_eq!(installed(&mut desk), [line("app", "1", trips), line("app-2", "1", water)]);
 
-    let update = |app: &str, source: PackageSource| json!({ "app": app, "package": package("Water", "2"), "source": source });
+    let newer = package("Water", "2");
+    let update = |app: &str, source: PackageSource| json!({ "app": app, "package": newer, "source": source });
     let wrong = update("app", at("ana/apps/water", "02", false));
     let error = desk.refuses(Actor::Human, "os.update_app", wrong);
     assert!(error.to_string().contains("another app"), "{error}");

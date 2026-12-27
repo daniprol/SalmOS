@@ -247,8 +247,8 @@ pub enum Command {
     ///
     /// `=> fetched { address, data | text }`, with `data` when the answer is JSON
     Fetch { address: String },
-    /// Reads a package that somebody shares, from an address on GitHub such as `ana/apps/trips` or from a link. Lua has no word for
-    /// it: only the app drawer uses it.
+    /// Reads a package that somebody shares, from an address on GitHub such as `ana/apps/trips` or from a link.
+    /// Lua has no word for it: only the app drawer uses it.
     ///
     /// `=> package_read { address, package, source }`, see [`crate::PackageReader`]
     ReadPackage { address: String },
