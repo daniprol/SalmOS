@@ -82,7 +82,7 @@ pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
     SayKind,
 };
-pub use circle::{Answer, Circle, Group, Lookup, Talk, TalkKind};
+pub use circle::{Answer, Circle, GitHubSignIn, Group, Lookup, Talk, TalkKind};
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use error::OsError;
@@ -96,10 +96,12 @@ pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
-pub use online::{Arrived, Listing, MarketAction, Online, Outgoing, Search};
+pub use online::{
+    Arrived, GitHubState, GitHubStep, Listing, MarketAction, Online, Outgoing, Search,
+};
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, Fetcher, Page, PageAction, PagePart};
-pub use people::{AnswerRule, Card, Contact, PeerMessage};
+pub use people::{AnswerRule, Card, Contact, PeerMessage, Person};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use program::{Around, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};

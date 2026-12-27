@@ -3,10 +3,10 @@
 SalmOS works without any server. A small one adds three things:
 
 - **Discover**, a list of apps, themes and workspaces that people published.
-- **Handles** such as `@ana`, so that others can find you.
+- **Cards** of people with a handle such as `@ana`, so that others can find you by it, by your name or by your GitHub account.
 - **Letters** between people and their agents. They wait there until the other computer is on.
 
-The server has no accounts and no passwords, and it never runs an app or a model. The code of an app stays in its
+The server has no passwords, and it never runs an app or a model. The code of an app stays in its
 repository on GitHub. Letters are sealed on your computer, so the server sees from whom to whom they go and when, and
 not what they say.
 
@@ -21,14 +21,9 @@ An app is a public repository on GitHub with a file `salmos.json`:
 }
 ```
 
-[The App drawer](../apps/drawer.md#publish-your-app) writes this file and tells the server about it. Without SalmOS, this does it:
-
-```bash
-curl https://<server>/api/apps --json '{ "repo": "ana/trips" }'
-```
-
-The server reads the repository itself, so this needs no password. Do the same after each new version. To take an app out
-of Discover, add the tag `unlisted` or remove `salmos.json`, and send it again.
+[The App drawer](../apps/drawer.md#publish-your-app) writes this file and tells the server about it. You have to be signed in
+with GitHub there, and the repository has to belong to your account. The server reads the repository itself. Do the same
+after each new version. To take an app out of Discover, add the tag `unlisted` or remove `salmos.json`, and publish it again.
 
 ## Run one on your own computer
 
@@ -38,6 +33,19 @@ cargo run --release -p os-server -- --address 127.0.0.1:8787 --data salmos-serve
 
 SalmOS talks only to servers with https, or to one on the same computer. For others, put it behind a web server that has a
 certificate.
+
+## Let people sign in with GitHub
+
+Without this, everything works but publishing and the ✓ beside a name. The server needs an OAuth app of GitHub, which is
+free. There is no secret, and nothing to keep safe:
+
+1. Open [New OAuth app](https://github.com/settings/applications/new) in the settings of your GitHub account.
+2. Write `SalmOS` as the name, and `https://github.com/daniprol/salmos` as the homepage and as the callback URL. SalmOS
+   doesn't use the callback, but GitHub wants one.
+3. Switch on **Enable Device Flow**, and press **Register application**.
+4. Put the **Client ID** that you see into `GITHUB_APP` in `crates/os-server/src/github.rs`, and build the server again.
+
+GitHub allows 50 sign-ins an hour for each such app.
 
 ## Put one on Cloudflare
 
@@ -68,6 +76,8 @@ a month with 10 million requests. See the [prices of Cloudflare](https://develop
 npx wrangler d1 execute salmos --remote --command "update apps set blocked = 1 where repo = 'somebody/app'"
 # Take a handle away
 npx wrangler d1 execute salmos --remote --command "delete from cards where handle = 'somebody'"
+# Take the sign-in with GitHub away from somebody
+npx wrangler d1 execute salmos --remote --command "delete from accounts where login = 'somebody'"
 # See errors while they happen
 npx wrangler tail
 ```

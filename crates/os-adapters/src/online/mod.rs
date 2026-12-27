@@ -10,8 +10,13 @@ mod tests;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use os_core::online::{Arrived, Envelope, Got, KEPT_DAYS, OpenBox, Problem, Publish, Signed};
-use os_core::{Card, Listing, Online, OnlineSettings, OsError, Outgoing, Search, tr, tr_with};
+use os_core::online::{
+    Arrived, Envelope, Found, GITHUB, GitHubWish, Got, KEPT_DAYS, OpenBox, Problem, Publish, Signed,
+};
+use os_core::{
+    Card, GitHubState, GitHubStep, Listing, Online, OnlineSettings, OsError, Outgoing, Person,
+    Search, tr, tr_with,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::Agent;
@@ -21,6 +26,7 @@ use url::Url;
 
 use crate::http::{certificates, is_this_computer, no_answer};
 use crate::secrets::Keys;
+use crate::services::open_browser;
 use identity::Identity;
 
 /// How long a letter or a question takes at most.
@@ -32,16 +38,27 @@ const MAX_ANSWER: u64 = 24 * 1024 * 1024;
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
+/// Shows a page in the web browser of this computer.
+type OpenPage = Arc<dyn Fn(&str) -> Result<(), OsError> + Send + Sync>;
 
 /// Makes the way to the server that the settings name. It waits for nothing: whether the server is there is
 /// only clear with the first question.
 pub fn connect(keys: Arc<Keys>, clock: Clock) -> impl Fn(&OnlineSettings) -> Option<Online> {
+    connect_with(keys, clock, Arc::new(open_browser))
+}
+
+fn connect_with(
+    keys: Arc<Keys>,
+    clock: Clock,
+    open_page: OpenPage,
+) -> impl Fn(&OnlineSettings) -> Option<Online> {
     // One for all servers, because the person stays the same.
     let identity = Arc::new(Mutex::new(None));
     move |settings| {
         let server = address(&settings.server)?;
         let (keys, identity) = (keys.clone(), identity.clone());
-        Some(online(Arc::new(Way { server, keys, identity, clock: clock.clone() })))
+        let (clock, open_page) = (clock.clone(), open_page.clone());
+        Some(online(Arc::new(Way { server, keys, identity, clock, open_page })))
     }
 }
 
@@ -59,17 +76,20 @@ struct Way {
     keys: Arc<Keys>,
     identity: Arc<Mutex<Option<Arc<Identity>>>>,
     clock: Clock,
+    open_page: OpenPage,
 }
 
 fn online(way: Arc<Way>) -> Online {
     let arrived = Mutex::new(Vec::new());
     let [find_apps, publish, got] = [way.clone(), way.clone(), way.clone()];
-    let [find_card, keep_card, send] = [way.clone(), way.clone(), way.clone()];
+    let [find_people, keep_card, send] = [way.clone(), way.clone(), way.clone()];
+    let github = way.clone();
     Online {
         find_apps: Arc::new(move |search| find_apps.find_apps(&search)),
         publish: Arc::new(move |repo| publish.publish(repo)),
         got: Arc::new(move |repo| got.got(repo)),
-        find_card: Arc::new(move |handle| find_card.find_card(&handle)),
+        find_people: Arc::new(move |words| find_people.find_people(&words)),
+        github: Arc::new(move |step| github.github(step)),
         keep_card: Arc::new(move |card| keep_card.keep_card(card)),
         send: Arc::new(move |letter| send.send(letter)),
         receive: Arc::new(move || {
@@ -96,7 +116,8 @@ impl Way {
 
     fn publish(&self, repo: String) -> Result<Listing, OsError> {
         let address = self.address(&["api", "apps"]);
-        self.post(address, &Publish { repo }, PATIENCE_TO_PUBLISH)
+        let order = Publish { repo, at_ms: (self.clock)() };
+        self.post(address, &self.identity()?.sign(&order)?, PATIENCE_TO_PUBLISH)
     }
 
     fn got(&self, repo: String) -> Result<(), OsError> {
@@ -104,16 +125,34 @@ impl Way {
         self.post(self.address(&["api", "apps", "got"]), &Got { repo, who }, PATIENCE)
     }
 
-    /// The server could lie, so only a card with the right signature counts.
-    fn find_card(&self, handle: &str) -> Result<Option<Card>, OsError> {
-        let handle = handle.trim().trim_start_matches('@').to_lowercase();
-        let found: Option<Signed> = self.get(self.address(&["api", "people", &handle]))?;
-        let Some(signed) = found else { return Ok(None) };
-        let card: Card = identity::content(&signed)?;
-        if card.key != signed.key || card.handle != handle {
-            return Err(OsError::Web(tr("the server gave the card of somebody else").into()));
+    /// The server could lie, so only a card with the right signature counts. Who has which account on GitHub is
+    /// something that only the server knows.
+    fn find_people(&self, words: &str) -> Result<Vec<Person>, OsError> {
+        let mut address = self.address(&["api", "people"]);
+        address.query_pairs_mut().append_pair("words", words);
+        let found: Vec<Found> = self.get(address)?.ok_or_else(|| OsError::Web(self.no_server()))?;
+        let person = |it: Found| {
+            let card: Card = identity::content(&it.card).ok()?;
+            (card.key == it.card.key).then_some(Person { card, github: it.github })
+        };
+        Ok(found.into_iter().filter_map(person).collect())
+    }
+
+    fn github(&self, step: GitHubStep) -> Result<GitHubState, OsError> {
+        let wish = GitHubWish { step, at_ms: (self.clock)() };
+        let signed = self.identity()?.sign(&wish)?;
+        let state = self.post(self.address(&["api", "github"]), &signed, PATIENCE_TO_PUBLISH)?;
+        if let GitHubState::Waits { address, .. } = &state {
+            // A server could lead the person to a page that only looks like GitHub.
+            if !address.starts_with(GITHUB) {
+                return Err(OsError::Web(self.no_server()));
+            }
+            // Without a web browser here, the person still sees the address.
+            if step == GitHubStep::Begin {
+                let _ = (self.open_page)(address);
+            }
         }
-        Ok(Some(card))
+        Ok(state)
     }
 
     fn keep_card(&self, card: Card) -> Result<Card, OsError> {
@@ -228,6 +267,9 @@ impl Way {
                 409 => Some(tr("somebody else has this handle")),
                 413 => Some(tr("it is too large for the server. Send it as a file")),
                 429 => Some(tr("too many requests. Wait a minute")),
+                424 => Some(tr("GitHub gave no access. Sign in again")),
+                428 => Some(tr("sign in with GitHub first")),
+                501 => Some(tr("nobody can sign in with GitHub on this server")),
                 502 => Some(tr("GitHub doesn't answer now. Try it later")),
                 507 => Some(tr("the box of this person is full")),
                 _ => None,

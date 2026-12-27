@@ -1,7 +1,8 @@
 //! The way of a letter: to the server in the background, and from there with the next look into the box.
 
 use os_core::{
-    Arrived, Card, Contact, Lookup, OsError, Outgoing, PeerMessage, Talk, TalkKind, tr, tr_with,
+    Arrived, Card, Contact, GitHubState, GitHubStep, OsError, Outgoing, PeerMessage, Person, Talk,
+    TalkKind, tr, tr_with,
 };
 
 use super::{MAX_TEXT, limited};
@@ -32,10 +33,19 @@ pub enum PeopleNews {
         talk: Option<String>,
         result: Result<(), OsError>,
     },
-    /// Who has this handle.
+    /// Who fits the words of a search.
     Found {
-        handle: String,
-        result: Result<Option<Card>, OsError>,
+        words: String,
+        result: Result<Vec<Person>, OsError>,
+    },
+    /// The same, to see which account on GitHub the owner of this key has.
+    Checked {
+        key: String,
+        result: Result<Vec<Person>, OsError>,
+    },
+    GitHub {
+        step: GitHubStep,
+        result: Result<GitHubState, OsError>,
     },
     /// The person's own card is on the server.
     Kept(Result<Card, OsError>),
@@ -47,6 +57,8 @@ impl Runtime {
         self.settle_asked();
         self.go_on_with_answers();
         self.read_open_page();
+        self.find_when_due();
+        self.look_at_github();
         let Some(online) = self.online.as_ref().filter(|_| self.circle.me.is_some()) else {
             return;
         };
@@ -143,17 +155,9 @@ impl Runtime {
                 self.circle.problem = Some(error.to_string());
                 self.version += 1;
             }
-            PeopleNews::Found { handle, result } => {
-                self.version += 1;
-                self.circle.lookup = match result {
-                    Ok(Some(card)) => Lookup::Found(tidy(card)),
-                    Ok(None) => Lookup::Nobody(handle),
-                    Err(error) => {
-                        self.show_error(PEOPLE_ID, error.to_string());
-                        Lookup::None
-                    }
-                };
-            }
+            PeopleNews::Found { words, result } => self.found_people_online(words, result),
+            PeopleNews::Checked { key, result } => self.checked(&key, result),
+            PeopleNews::GitHub { step, result } => self.github_answered(step, result),
             PeopleNews::Kept(Ok(card)) => {
                 let online = &mut self.settings.online;
                 (online.handle, online.name) = (card.handle.clone(), card.name.clone());
@@ -222,8 +226,10 @@ impl Runtime {
         let waiting = &mut self.circle.waiting;
         waiting.retain(|it| it.key != card.key);
         if !is_answer && waiting.len() < MAX_WAITING {
+            let key = card.key.clone();
             waiting.push(card);
             self.save_people();
+            self.check_account(&key);
         }
     }
 
@@ -246,7 +252,7 @@ impl Runtime {
 }
 
 /// A card from elsewhere, with nothing that is too long.
-fn tidy(card: Card) -> Card {
+pub(super) fn tidy(card: Card) -> Card {
     let handle = limited(&card.handle, MAX_NAME);
     let name = limited(&card.name, MAX_NAME);
     let name = if name.is_empty() { handle.clone() } else { name };

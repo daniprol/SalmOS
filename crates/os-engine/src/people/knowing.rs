@@ -27,18 +27,22 @@ impl Runtime {
         };
         match message.msg_type.as_str() {
             "os.introduce" => self.introduce(message),
-            "os.find_person" => self.find_person(text(message, "value")?),
+            "os.find_person" => self.find_person(message),
+            "os.github" => self.use_github(message),
             "os.add_person" => self.add_person(text(message, "person")?),
             "os.refuse_person" => {
                 let key = text(message, "person")?;
                 self.circle.waiting.retain(|it| it.key != key);
+                self.circle.accounts.remove(key);
                 self.save_people();
                 Ok(())
             }
             "os.change_person" => self.change_person(message),
             "os.remove_person" => self.remove_person(text(message, "person")?),
             "os.read_person" => {
-                self.read_person(text(message, "person")?);
+                let key = text(message, "person")?;
+                self.read_person(key);
+                self.check_account(key);
                 Ok(())
             }
             "os.say" => {
@@ -83,22 +87,6 @@ impl Runtime {
         Ok(())
     }
 
-    fn find_person(&mut self, handle: &str) -> Result<(), OsError> {
-        let handle = as_handle(handle);
-        if self.circle.me.as_ref().is_some_and(|me| me.handle == handle) || !is_handle(&handle) {
-            self.circle.lookup = Lookup::Nobody(handle);
-            return Ok(());
-        }
-        let find = self.way_to_server()?.find_card.clone();
-        self.circle.lookup = Lookup::Looking(handle.clone());
-        let wanted = handle.clone();
-        self.jobs.spawn(
-            move || find(wanted),
-            |result| JobResult::People(PeopleNews::Found { handle, result: or_crash(result) }),
-        );
-        Ok(())
-    }
-
     /// Adds somebody who was found or who waits, or asks a contact again who has not said yes.
     fn add_person(&mut self, key: &str) -> Result<(), OsError> {
         if let Some(contact) = self.circle.contact(key).cloned() {
@@ -106,11 +94,9 @@ impl Runtime {
         }
         let waits = self.circle.waiting.iter().find(|it| it.key == key).cloned();
         let agreed = waits.is_some();
-        let found = match &self.circle.lookup {
-            Lookup::Found(card) if card.key == key => Some(card.clone()),
-            _ => None,
-        };
-        let card = waits.or(found);
+        let found = self.circle.lookup.people.iter().find(|it| it.card.key == key).cloned();
+        let github = found.as_ref().map(|it| it.github.clone());
+        let card = waits.or(found.map(|it| it.card));
         let card = card.ok_or_else(|| OsError::Invalid("nobody has this key".into()))?;
         if !self.circle.named(&card.handle).is_empty() || self.circle.group(&card.handle).is_some()
         {
@@ -125,9 +111,12 @@ impl Runtime {
         let contact = Contact { card, agreed, ..Contact::default() };
         self.say_hello(&contact, agreed)?;
         self.circle.waiting.retain(|it| it.key != key);
-        self.circle.lookup = Lookup::None;
+        self.circle.lookup = Lookup::default();
         self.circle.contacts.push(contact);
         self.save_people();
+        if let Some(github) = github {
+            self.set_account(key, github);
+        }
         Ok(())
     }
 
@@ -154,6 +143,7 @@ impl Runtime {
         talks.iter().for_each(|talk| self.stop_answering(talk));
         self.circle.talks.retain(|it| it.with != key);
         self.circle.contacts.retain(|it| it.card.key != key);
+        self.circle.accounts.remove(key);
         self.circle.groups.iter_mut().for_each(|it| it.people.retain(|person| person != key));
         self.save_people();
         Ok(())

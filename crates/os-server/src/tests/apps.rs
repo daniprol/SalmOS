@@ -1,5 +1,7 @@
 //! The marketplace.
 
+use os_core::online::Publish;
+
 use super::*;
 
 fn trips() -> Value {
@@ -15,8 +17,19 @@ fn app(name: &str) -> Value {
 }
 
 impl World {
+    /// Its owner publishes it.
     fn publish(&self, repo: &str) -> (StatusCode, Value) {
-        self.ask("POST", "/api/apps", json!({ "repo": repo }))
+        let login = repo.trim().trim_start_matches("https://github.com/").split('/').next();
+        let login = login.unwrap().to_lowercase();
+        let number = login.bytes().next().unwrap();
+        let person = Person::new(number);
+        self.sign_in(&person, number.into(), &login);
+        self.publish_as(&person, repo)
+    }
+
+    fn publish_as(&self, person: &Person, repo: &str) -> (StatusCode, Value) {
+        let at_ms = self.clock.load(Ordering::Relaxed);
+        self.ask("POST", "/api/apps", person.sign(Publish { repo: repo.into(), at_ms }))
     }
 
     fn found(&self, search: &str) -> Vec<String> {
@@ -126,7 +139,10 @@ fn an_author_takes_an_app_out_in_the_repository() {
 #[test]
 fn what_is_no_app_is_refused_with_a_reason() {
     let world = World::new();
-    let problem = |repo: &str| world.problem("POST", "/api/apps", json!({ "repo": repo }));
+    let problem = |repo: &str| {
+        let (status, answer) = world.publish(repo);
+        (status.as_u16(), answer["problem"].as_str().unwrap_or_default().to_string())
+    };
     assert!(problem("trips").1.contains("owner/name"));
     assert!(problem("ana/no").1.contains("no public repository ana/no"));
     let with = |key: &str, value: Value| {
@@ -144,4 +160,25 @@ fn what_is_no_app_is_refused_with_a_reason() {
     assert!(with("entry", json!("other.lua")).contains("`other.lua`"));
     assert!(with("entry", json!("../app.lua")).contains("no path inside"));
     assert!(with("may", json!(["root"])).contains("`root`"));
+}
+
+#[test]
+fn only_the_owner_of_a_repository_publishes_it() {
+    let world = World::new();
+    world.push("ana/trips", 'a', trips());
+    let (ana, eve) = (Person::new(1), Person::new(2));
+    let (status, answer) = world.publish_as(&ana, "ana/trips");
+    assert_eq!(status, 428, "{answer}");
+    world.sign_in(&ana, 1, "Ana");
+    assert_eq!(world.publish_as(&ana, "ana/trips").0, 200);
+
+    world.sign_in(&eve, 2, "eve");
+    world.pages.lock().unwrap().clear();
+    let (status, answer) = world.publish_as(&eve, "ana/trips");
+    assert_eq!(status, 403);
+    assert_eq!(answer["problem"], "ana/trips belongs to ana, and you are eve on GitHub");
+    assert_eq!(world.found(""), ["Trip planner"], "eve can't take it out either");
+    let old = ana.sign(Publish { repo: "ana/trips".into(), at_ms: NOW });
+    world.wait(6 * 60 * 1000);
+    assert!(world.problem("POST", "/api/apps", old).1.contains("clock"));
 }

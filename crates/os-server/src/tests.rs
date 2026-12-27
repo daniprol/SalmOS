@@ -1,6 +1,7 @@
 //! The whole server, asked like from outside. GitHub is a list of pages here, and the clock stands still.
 
 mod apps;
+mod github;
 mod letters;
 mod people;
 
@@ -21,6 +22,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use crate::{Outside, local, server};
+use github::GitHub;
 
 const NOW: u64 = 1_800_000_000_000;
 
@@ -28,22 +30,26 @@ struct World {
     server: Router,
     pages: Arc<Mutex<BTreeMap<String, String>>>,
     clock: Arc<AtomicU64>,
+    github: GitHub,
 }
 
 impl World {
     fn new() -> Self {
         let pages: Arc<Mutex<BTreeMap<String, String>>> = Arc::default();
         let clock = Arc::new(AtomicU64::new(NOW));
-        let (web, now) = (pages.clone(), clock.clone());
+        let github = GitHub::default();
+        let (web, now, signs_in) = (pages.clone(), clock.clone(), github.clone());
         let outside = Outside {
-            web: Arc::new(move |address| {
-                let page = web.lock().unwrap().get(&address).cloned();
+            web: Arc::new(move |ask| {
+                let page = signs_in.answer(&ask);
+                let page = page.or_else(|| web.lock().unwrap().get(&ask.address).cloned());
                 Box::pin(async move { Ok(page) })
             }),
+            github_app: "app-1".into(),
             clock: Arc::new(move || now.load(Ordering::Relaxed)),
             ..local::outside(None).unwrap()
         };
-        World { server: server(outside), pages, clock }
+        World { server: server(outside), pages, clock, github }
     }
 
     fn wait(&self, ms: u64) {

@@ -14,12 +14,33 @@ run one. It works like this:
 2. Choose a @name, such as `@ana-maria`. Whoever takes it first has it.
 3. If you like, write what others can ask your agent about.
 
-Everybody who knows your @name can see this card, and nothing else about you. The server also sees who sends something to
+Everybody on this server can find and see this card, and nothing else about you. The server also sees who sends something to
 whom and when. It can't read it: only the computer of the receiver can.
 
-## Add somebody
+## Show who you are with GitHub
 
-Type their @name into the field at the top and press ++enter++. When you add somebody, they are asked. Until they say
+This is optional: you can meet and write to people without it. With it, others find you by your GitHub account, and see
+that it is really you. You need it only to [publish an app](../apps/drawer.md#publish-your-app).
+
+1. In **People**, on the page **You**, press **Sign in with GitHub**. You see a short code, which is copied already, and
+   the page of GitHub opens in your web browser.
+2. Paste the code there and say yes. After some seconds, SalmOS knows your account.
+
+SalmOS asks GitHub for no rights: it sees only what is public, and keeps the name of the account. **Disconnect** takes it
+back. Only type a code that you see in your own SalmOS. With a code from somebody else, your account would be shown as
+theirs.
+
+## Find and add somebody
+
+Type a name, a @name or a GitHub account into the field at the top. While you type, you see who fits. Accents don't matter,
+so `jose` finds José.
+
+![Two people who fit “mart”: one showed a GitHub account, and one has none](../images/people-found.png)
+
+A line with ✓ is a GitHub account that the server has checked. Anybody can choose any name, so look at this line when it is
+important who somebody is.
+
+When you add somebody, they are asked. Until they say
 yes, nothing that you write reaches them, and nothing that a stranger writes reaches you.
 
 ## Send somebody an app

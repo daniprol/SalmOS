@@ -1,8 +1,9 @@
 //! The small server of SalmOS. It makes things findable and keeps letters until somebody fetches them. It never
-//! runs an app, never sees a desktop and has no accounts. What it answers is in [`os_core::online`].
+//! runs an app, never sees a desktop and has no passwords. What it answers is in [`os_core::online`].
 //!
 //! - [`apps`]: the marketplace. The code of an app stays in its repository.
 //! - [`people`]: who has which handle.
+//! - [`github`]: whose account on GitHub is whose.
 //! - [`letters`]: sealed letters on their way.
 //! - `signed`: who may do something is proved with a signature.
 //! - `repository`: reads `salmos.json` from GitHub.
@@ -11,6 +12,7 @@
 //! Everything from outside comes in through [`Outside`], so this is the same program in both places.
 
 mod apps;
+mod github;
 mod letters;
 #[cfg(not(target_family = "wasm"))]
 pub mod local;
@@ -29,7 +31,8 @@ use axum::extract::DefaultBodyLimit;
 use axum::extract::rejection::BytesRejection;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Json, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
+pub use github::GITHUB_APP;
 use os_core::online::{MAX_BODY, Problem};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -48,9 +51,30 @@ pub struct Outside {
     /// Each row is an object with its columns.
     pub sql: Arc<Sql>,
     /// Gets a text from the web. `None` when there is no such page.
-    pub web: Arc<dyn Fn(String) -> Later<Option<String>> + Send + Sync>,
+    pub web: Arc<dyn Fn(Ask) -> Later<Option<String>> + Send + Sync>,
+    /// Usually [`GITHUB_APP`].
+    pub github_app: String,
     /// Milliseconds since 1970.
     pub clock: Arc<dyn Fn() -> u64 + Send + Sync>,
+}
+
+/// A page of GitHub.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ask {
+    pub address: String,
+    /// The fields of a form to send, such as `a=1&b=2`. The answer has to be JSON then.
+    pub form: Option<String>,
+    /// Who asks, for the API of GitHub.
+    pub token: Option<String>,
+}
+
+impl Ask {
+    /// GitHub answers nobody who doesn't say who they are.
+    pub const NAME: &'static str = "salmos-server";
+
+    pub fn new(address: String) -> Self {
+        Ask { address, form: None, token: None }
+    }
 }
 
 pub fn server(outside: Outside) -> Router {
@@ -58,7 +82,9 @@ pub fn server(outside: Outside) -> Router {
         .route("/", get(|| async { Html(include_str!("page.html")) }))
         .route("/api/apps", get(apps::find).post(apps::publish))
         .route("/api/apps/got", post(apps::got))
-        .route("/api/people/{handle}", get(people::find).put(people::keep))
+        .route("/api/people", get(people::find))
+        .route("/api/people/{handle}", put(people::keep))
+        .route("/api/github", post(github::step))
         .route("/api/box", post(letters::send))
         .route("/api/box/open", post(letters::open))
         .fallback(|| async { Refusal::new(StatusCode::NOT_FOUND, "there is nothing here") })

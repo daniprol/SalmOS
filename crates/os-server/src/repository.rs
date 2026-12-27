@@ -7,24 +7,24 @@ use axum::http::StatusCode;
 use os_core::Package;
 use os_core::package::MANIFEST;
 
-use crate::{Outside, Refusal};
+use crate::{Ask, Outside, Refusal};
 
 /// The newest commit and the manifest in it. `None` when there is no such repository or no manifest in it.
 pub async fn latest(outside: &Outside, repo: &str) -> Result<Option<(String, Package)>, Refusal> {
     let refs = format!("https://github.com/{repo}.git/info/refs?service=git-upload-pack");
-    let Some(refs) = web(outside, refs).await? else { return Ok(None) };
+    let Some(refs) = web(outside, Ask::new(refs)).await? else { return Ok(None) };
     let Some(commit) = head(&refs) else {
         return Err(Refusal::wrong(format!("the repository {repo} is empty")));
     };
     let folder = format!("https://raw.githubusercontent.com/{repo}/{commit}");
-    let Some(manifest) = web(outside, format!("{folder}/{MANIFEST}")).await? else {
+    let Some(manifest) = web(outside, Ask::new(format!("{folder}/{MANIFEST}"))).await? else {
         return Ok(None);
     };
     let package = Package::read(&manifest)
         .map_err(|error| Refusal::wrong(format!("salmos.json in {repo}: {error}")))?;
     let is_beside = |it: &&String| !it.is_empty() && !package.files.contains_key(*it);
     if let Some(entry) = Some(&package.entry).filter(is_beside)
-        && web(outside, format!("{folder}/{entry}")).await?.is_none()
+        && web(outside, Ask::new(format!("{folder}/{entry}"))).await?.is_none()
     {
         let problem = format!("salmos.json names `{entry}`, but this file is not in {repo}");
         return Err(Refusal::wrong(problem));
@@ -41,8 +41,8 @@ fn head(refs: &str) -> Option<&str> {
     commit.bytes().all(|it| it.is_ascii_hexdigit()).then_some(commit)
 }
 
-async fn web(outside: &Outside, address: String) -> Result<Option<String>, Refusal> {
-    (outside.web)(address).await.map_err(|error| {
+pub async fn web(outside: &Outside, ask: Ask) -> Result<Option<String>, Refusal> {
+    (outside.web)(ask).await.map_err(|error| {
         eprintln!("web: {error}");
         Refusal::new(StatusCode::BAD_GATEWAY, "GitHub doesn't answer now. Try it later")
     })

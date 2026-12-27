@@ -1,12 +1,14 @@
-//! Who has which handle. The first key that asks for one gets it, and only that key can change its card.
+//! Who has which handle, and who fits the words of a search. The first key that asks for a handle gets it, and
+//! only that key can change its card.
 
 use axum::body::Bytes;
-use axum::extract::rejection::BytesRejection;
-use axum::extract::{Path, State};
+use axum::extract::rejection::{BytesRejection, QueryRejection};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 use os_core::Card;
-use os_core::online::Signed;
+use os_core::online::{Found, Signed, plain};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::signed::{content, is_key};
@@ -14,11 +16,32 @@ use crate::{Answer, Outside, Refusal, column, is_fresh, nothing, read};
 
 const HANDLE: std::ops::RangeInclusive<usize> = 2..=30;
 
-pub async fn find(State(outside): State<Outside>, Path(handle): Path<String>) -> Answer<Signed> {
-    let find = "select signed from cards where handle = ?1";
-    let rows = outside.sql(find, vec![json!(handle.to_lowercase())]).await?;
-    let card = rows.first().and_then(|row| column(row, "signed"));
-    card.map(Json).ok_or_else(|| Refusal::new(StatusCode::NOT_FOUND, "nobody has this handle"))
+/// With fewer letters, somebody could easily get the list of everybody.
+const MIN_LETTERS: usize = 2;
+
+#[derive(Deserialize)]
+pub struct Words {
+    words: String,
+}
+
+/// By the name, the handle or the account on GitHub.
+pub async fn find(
+    State(outside): State<Outside>,
+    words: Result<Query<Words>, QueryRejection>,
+) -> Answer<Vec<Found>> {
+    let Query(Words { words }) = words.map_err(|error| Refusal::wrong(error.body_text()))?;
+    let words = plain(&words);
+    let parts: Vec<&str> = words.split_whitespace().collect();
+    if parts.iter().map(|it| it.chars().count()).sum::<usize>() < MIN_LETTERS {
+        return Err(Refusal::wrong("a search needs at least 2 letters"));
+    }
+    let values = vec![json!(json!(parts).to_string()), json!(parts.join(" "))];
+    let rows = outside.sql(include_str!("find_people.sql"), values).await?;
+    let found = |row: &Value| {
+        let github = row["login"].as_str().map(String::from);
+        Some(Found { card: column(row, "signed")?, github })
+    };
+    Ok(Json(rows.iter().filter_map(found).collect()))
 }
 
 pub async fn keep(
@@ -43,14 +66,15 @@ pub async fn keep(
     }
     outside.sql("delete from cards where key = ?2 and handle != ?1", both).await?;
     // Another request could have been faster, so the last word is with the database.
-    let keep = "insert into cards (handle, key, at_ms, signed) values (?1, ?2, ?3, ?4) \
-        on conflict (handle) do update set at_ms = ?3, signed = ?4 where key = ?2 and at_ms <= ?3 \
+    let keep = "insert into cards (handle, key, at_ms, signed, words) values (?1, ?2, ?3, ?4, ?5) \
+        on conflict (handle) do update set at_ms = ?3, signed = ?4, words = ?5 where key = ?2 and at_ms <= ?3 \
         returning handle";
     let values = vec![
         json!(card.handle),
         json!(card.key),
         json!(card.at_ms),
         json!(json!(signed).to_string()),
+        json!(plain(&format!("{} {}", card.handle, card.name))),
     ];
     match outside.sql(keep, values).await?.is_empty() {
         true => Err(taken_by_another()),

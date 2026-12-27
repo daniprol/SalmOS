@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use os_core::{Listing, Online, PackageSource, PackedFile, Search};
+use os_core::{GitHubState, GitHubStep, Listing, Online, PackageSource, PackedFile, Search};
 
 use super::*;
 use crate::harness::agent;
@@ -30,6 +30,7 @@ fn trips(code: &str) -> Package {
 
 fn server(asked: Asked) -> Online {
     let refuse = || OsError::Invalid("not here".into());
+    let has_begun = Mutex::new(false);
     let note = move |line: String| asked.lock().unwrap().push(line);
     let (find, publish, got) = (note.clone(), note.clone(), note);
     let listing = |repo: &str| Listing {
@@ -55,7 +56,21 @@ fn server(asked: Asked) -> Online {
             got(format!("got {repo}"));
             Ok(())
         }),
-        find_card: Arc::new(move |_| Err(refuse())),
+        find_people: Arc::new(move |_| Err(refuse())),
+        // The person types the code at once, so the first look finds the account.
+        github: Arc::new(move |step| {
+            let mut has_begun = has_begun.lock().unwrap();
+            *has_begun |= step == GitHubStep::Begin;
+            Ok(match (step, *has_begun) {
+                (GitHubStep::Begin, _) => GitHubState::Waits {
+                    code: "AB-12".into(),
+                    address: "https://github.com/login/device".into(),
+                    pause_ms: 0,
+                },
+                (_, true) => GitHubState::Known { login: "Ana".into() },
+                _ => GitHubState::Nobody,
+            })
+        }),
         keep_card: Arc::new(move |_| Err(refuse())),
         send: Arc::new(move |_| Err(refuse())),
         receive: Arc::new(move || Err(refuse())),
@@ -177,6 +192,21 @@ fn an_app_is_published_when_its_repository_has_it_and_taken_out_without() {
     desk.click("drawer", "publish_check");
     settle(&mut desk);
     assert!(asked.lock().unwrap().is_empty());
+    let can_go = |desk: &mut Desk| {
+        let button = desk.window("drawer").find("publish_go").cloned();
+        matches!(button, Some(UiNode::Button { disabled: false, .. }))
+    };
+    assert!(!can_go(&mut desk), "nobody knows who publishes it");
+    desk.click("drawer", "os.github:begin");
+    settle(&mut desk);
+    settle(&mut desk);
+    assert!(can_go(&mut desk), "{}", desk.text("drawer"));
+    assert!(!desk.text("drawer").contains("Sign in with GitHub"));
+    desk.write("drawer", "publish_repo", "eve/trips");
+    assert!(desk.text("drawer").contains("the repository has to be Ana/…"));
+    desk.write("drawer", "publish_repo", "https://github.com/ana/trips");
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
     desk.click("drawer", "publish_go");
     settle(&mut desk);
     assert_eq!(*asked.lock().unwrap(), ["publish ana/trips"]);

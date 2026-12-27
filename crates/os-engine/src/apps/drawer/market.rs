@@ -2,12 +2,14 @@
 //! messages.
 
 use os_core::{Actor, Command, MarketAction, Message};
+use serde_json::json;
 
 use super::choosing::{Item, Shelf};
 use super::discover::LOOK;
 use super::importing::Chosen;
 use super::publish::Publish;
 use super::{Drawer, is_address};
+use crate::apps::widgets::send;
 
 /// What the OS says to the page Publish.
 const ANSWERS: [&str; 5] =
@@ -43,7 +45,7 @@ impl Drawer {
                     _ => None,
                 };
                 self.model.publishing = page;
-                Some(Vec::new())
+                Some(vec![send("os.github", json!({ "step": "look" }))])
             }
             "find" if is_there && msg.payload.get("submit").is_some() => {
                 let words = msg.text("value").unwrap_or_default();

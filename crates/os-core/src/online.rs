@@ -1,16 +1,18 @@
 //! The small server of SalmOS, in `crates/os-server`. It lists apps, says who has which handle, and keeps
 //! sealed messages until their receiver is there.
 //!
-//! It has no accounts and no passwords. Who may do something is proved with a signature, see [`Signed`].
+//! It has no passwords. Who may do something is proved with a signature, see [`Signed`]. Whoever wants can
+//! show with GitHub who they are, and only somebody who did that can publish.
 //! SalmOS works without it: only what is named above is missing then.
 //!
 //! | Request | Body | Answer |
 //! | :-- | :-- | :-- |
 //! | `GET /api/apps?words=trip` | [`Search`], in the address | `Vec<Listing>`, the best first |
-//! | `POST /api/apps` | [`Publish`] | [`Listing`]. The server reads `salmos.json` from the repository itself |
+//! | `POST /api/apps` | [`Signed`] with a [`Publish`] | [`Listing`]. The server reads `salmos.json` from the repository itself |
 //! | `POST /api/apps/got` | [`Got`] | Nothing |
-//! | `GET /api/people/<handle>` | | [`Signed`] with a [`Card`] |
+//! | `GET /api/people?words=ana` | | `Vec<Found>`, the best first |
 //! | `PUT /api/people/<handle>` | [`Signed`] with a [`Card`] | Nothing. The first key gets the handle |
+//! | `POST /api/github` | [`Signed`] with a [`GitHubWish`] | [`GitHubState`] |
 //! | `POST /api/box` | [`Signed`] with an [`Envelope`] | Nothing |
 //! | `POST /api/box/open` | [`Signed`] with an [`OpenBox`] | `Vec<Signed>` with an [`Envelope`] each, oldest first |
 //!
@@ -22,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
 use crate::package::{Package, PackageKind};
-use crate::people::Card;
+use crate::people::{Card, Person};
 
 /// How old the time in an [`OpenBox`] or a [`Card`] may be, so that nobody can send an old one again.
 pub const MAX_AGE_MS: u64 = 5 * 60 * 1000;
@@ -72,12 +74,75 @@ pub enum MarketAction {
     Got { repo: String },
 }
 
-/// Puts a repository into the marketplace, or tells it about a new version. Everybody may do it, because
-/// `salmos.json` in the repository already says that its owner wants it. When that file is gone, or has the
-/// tag `unlisted`, the same request takes the app out.
+/// Puts a repository into the marketplace, or tells it about a new version. Only its owner on GitHub may do it.
+/// When `salmos.json` is gone, or has the tag `unlisted`, the same request takes the app out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Publish {
     pub repo: String,
+    pub at_ms: u64,
+}
+
+/// What somebody wants about their account on GitHub. The one who signs it gets it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GitHubWish {
+    pub step: GitHubStep,
+    pub at_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GitHubStep {
+    /// Asks GitHub for a code, which the person types there.
+    Begin,
+    /// Whether they did that already, and which account they have.
+    Look,
+    /// The server forgets the account.
+    Forget,
+}
+
+/// What the server knows about somebody's account on GitHub.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum GitHubState {
+    #[default]
+    Nobody,
+    /// Until the person types the code at this address. Nobody looks again before `pause_ms` went by.
+    Waits { code: String, address: String, pause_ms: u64 },
+    /// GitHub says that this is their account.
+    Known { login: String },
+}
+
+/// The beginning of every address at GitHub.
+pub const GITHUB: &str = "https://github.com/";
+
+/// Somebody whom a search found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Found {
+    /// A [`Card`].
+    pub card: Signed,
+    /// Their account on GitHub. Only the server says it, so it is not in the card.
+    #[serde(default)]
+    pub github: Option<String>,
+}
+
+/// A text as a search compares it: in small letters and without accents, so that `jose` finds `José`.
+pub fn plain(text: &str) -> String {
+    let without_accent = |letter: char| match letter {
+        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a',
+        'ç' | 'ć' | 'č' => 'c',
+        'è'..='ë' | 'ē' | 'ę' | 'ě' => 'e',
+        'ì'..='ï' | 'ī' => 'i',
+        'ñ' | 'ń' | 'ň' => 'n',
+        'ò'..='ö' | 'ø' | 'ō' | 'ő' => 'o',
+        'ś' | 'š' | 'ş' => 's',
+        'ù'..='ü' | 'ū' | 'ů' | 'ű' => 'u',
+        'ý' | 'ÿ' => 'y',
+        'ź' | 'ż' | 'ž' => 'z',
+        other => other,
+    };
+    // Some computers write an accent as a letter of its own.
+    let is_accent = |it: &char| ('\u{300}'..='\u{36f}').contains(it);
+    text.to_lowercase().chars().filter(|it| !is_accent(it)).map(without_accent).collect()
 }
 
 /// Somebody got an app, so that others see how many people use it.
@@ -157,12 +222,27 @@ pub struct Online {
     pub publish: Call<String, Listing>,
     /// Says that the person got the app from this `owner/repo`.
     pub got: Call<String, ()>,
-    /// Takes a handle. `None` when nobody has it.
-    pub find_card: Call<String, Option<Card>>,
+    /// Takes words that are in the name, the handle or the account on GitHub. The best is the first.
+    pub find_people: Call<String, Vec<Person>>,
     /// Puts the person's own card there, and returns it with their keys.
     pub keep_card: Call<Card, Card>,
+    /// [`GitHubStep::Begin`] also opens the page of GitHub in the web browser of this computer.
+    pub github: Call<GitHubStep, GitHubState>,
     /// Sends a text.
     pub send: Call<Outgoing, ()>,
     /// What arrived since the last time.
     pub receive: Arc<dyn Fn() -> Result<Vec<Arrived>, OsError> + Send + Sync>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_needs_no_accents() {
+        for (text, same) in [("José", "jose"), ("Jose\u{301}", "jose"), ("ÑUÑEZ", "nunez")] {
+            assert_eq!(plain(text), same);
+        }
+        assert_eq!(plain("鮭 @ana-1"), "鮭 @ana-1");
+    }
 }

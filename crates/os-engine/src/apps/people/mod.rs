@@ -6,6 +6,7 @@
 //!
 //! - `me`: the person's own card, on the page `You`. Messages: `me_`
 //! - `devices`: the other computers, on the same page. Messages: `device_`
+//! - `github`: their account on GitHub, on the same page.
 //! - `person`: somebody whom the person knows, or who wants that. Messages: `person_`
 //! - `group`: several of them. Messages: `group_`
 //! - `spaces`: what is shared now, and a page for each workspace. Messages: `space_`
@@ -16,14 +17,16 @@
 mod adding;
 mod devices;
 mod folders;
+pub mod github;
 mod group;
 mod me;
 mod person;
 mod spaces;
 mod talks;
 
+use os_core::online::plain;
 use os_core::{
-    App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, UiNode, tr,
+    App, AppState, Capability, Card, Command, IconName, Message, OsError, SystemInfo, UiNode, tr,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -60,7 +63,7 @@ struct Model {
 enum Place {
     #[default]
     You,
-    /// Somebody on the server, see `Circle::lookup`.
+    /// People on the server, see `Circle::lookup`.
     Found,
     /// By the key of the card. This one wants to be a contact.
     Waiting(String),
@@ -123,7 +126,7 @@ impl App for People {
                 model.find = msg.text("value").unwrap_or_default().into();
                 match msg.payload.get("submit").is_some() && !model.find.trim().is_empty() {
                     true => self.look_for(),
-                    false => Vec::new(),
+                    false => self.look_while_typing(),
                 }
             }
             // Something was added. Its page shows it as soon as it is there.
@@ -134,7 +137,9 @@ impl App for People {
                 vec![send("os.add_person", json!({ "person": key }))]
             }
             "person_show" => {
-                self.go_to(Place::Person(msg.text("person").unwrap_or_default().into()))
+                model.find.clear();
+                let person = msg.text("person").or(msg.text("arg")).unwrap_or_default();
+                self.go_to(Place::Person(person.into()))
             }
             "group_new" => self.go_to(Place::NewGroup),
             "group_make" => {
@@ -209,14 +214,31 @@ impl People {
     fn go_to(&mut self, place: Place) -> Vec<Command> {
         self.model.at = place;
         match &self.model.at {
-            Place::Person(key) if self.system.circle.new_from(key) > 0 => {
-                vec![send("os.read_person", json!({ "person": key }))]
+            Place::Person(key) => vec![send("os.read_person", json!({ "person": key }))],
+            // Another computer or another server could know something new.
+            Place::You if !self.system.settings.online.server.is_empty() => {
+                vec![send("os.github", json!({ "step": "look" }))]
             }
             _ => Vec::new(),
         }
     }
 
-    /// Enter in the field: somebody whom the person knows, or else a handle on the server.
+    /// Shows who on the server fits what is in the field so far.
+    fn look_while_typing(&mut self) -> Vec<Command> {
+        if self.system.settings.online.server.is_empty() {
+            return Vec::new();
+        }
+        if self.model.find.trim().is_empty() {
+            if self.model.at == Place::Found {
+                self.model.at = Place::You;
+            }
+            return Vec::new();
+        }
+        self.model.at = Place::Found;
+        vec![send("os.find_person", json!({ "value": self.model.find, "typing": true }))]
+    }
+
+    /// Enter in the field: somebody whom the person knows, or else people on the server.
     fn look_for(&mut self) -> Vec<Command> {
         let known = self.places().into_iter().map(|(place, _)| place);
         let is_somebody =
@@ -232,18 +254,20 @@ impl People {
     /// The pages with their rows in the list. The words in the field leave out people who don't fit.
     fn places(&self) -> Vec<(Place, Row)> {
         let circle = &self.system.circle;
-        let words = self.model.find.trim().trim_start_matches('@').to_lowercase();
-        let fits = |names: [&str; 2]| {
-            words.is_empty() || names.iter().any(|name| name.to_lowercase().contains(&words))
+        let words = plain(self.model.find.trim().trim_start_matches('@'));
+        let is_in = |name: &str| plain(name).contains(&words);
+        let fits = |card: &Card| {
+            let login = circle.accounts.get(&card.key);
+            is_in(&card.name) || is_in(&card.handle) || login.is_some_and(|login| is_in(login))
         };
         let mut places = vec![(Place::You, Row::new(IconName::Computer, tr("You")))];
-        let waiting = circle.waiting.iter().filter(|it| fits([&it.name, &it.handle]));
+        let waiting = circle.waiting.iter().filter(|it| fits(it));
         places.extend(waiting.map(|card| {
             let row = Row::new(IconName::Question, &card.name).noted(tr("new"));
             (Place::Waiting(card.key.clone()), row)
         }));
         let contacts = circle.contacts.iter();
-        places.extend(contacts.filter(|it| fits([&it.card.name, &it.card.handle])).map(|it| {
+        places.extend(contacts.filter(|it| fits(&it.card)).map(|it| {
             let note = match circle.new_from(&it.card.key) {
                 0 => String::new(),
                 new => new.to_string(),
@@ -251,7 +275,7 @@ impl People {
             let row = Row::new(IconName::Person, &it.card.name).noted(note);
             (Place::Person(it.card.key.clone()), row)
         }));
-        let groups = circle.groups.iter().filter(|it| fits([&it.name, &it.handle]));
+        let groups = circle.groups.iter().filter(|it| is_in(&it.name) || is_in(&it.handle));
         places.extend(groups.map(|group| {
             (Place::Group(group.handle.clone()), Row::new(IconName::Users, &group.name))
         }));
@@ -294,7 +318,7 @@ impl People {
         }
         let tools = row(vec![
             UiNode::icon_button("group_new", IconName::Plus, tr("New group"), true),
-            input("find", &model.find, tr("Find somebody, or type their @name")),
+            input("find", &model.find, tr("Find people by name, @name or GitHub account")),
             button("device_join", tr("Join…"), true),
         ]);
         let about = dim(tr("People you know, your devices, and what you share"));

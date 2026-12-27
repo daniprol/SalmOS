@@ -1,10 +1,12 @@
 //! What one computer knows about other people: contacts, groups, and what went between them. No other computer
 //! has it, and no server.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::package::Package;
-use crate::people::{Card, Contact};
+use crate::people::{Card, Contact, Person};
 
 /// Contacts who belong together, such as a team. `@trip` asks the agents of all of them. Only this computer
 /// knows it: for the others, each question is from one person to another.
@@ -32,6 +34,12 @@ pub struct Circle {
     pub waiting: Vec<Card>,
     /// Oldest first.
     pub talks: Vec<Talk>,
+    /// The person's own account on GitHub, as the server knows it.
+    pub github: Option<String>,
+    /// Those of others, by the key of the card: of contacts, and of people who want to be one.
+    pub accounts: BTreeMap<String, String>,
+    #[serde(skip)]
+    pub sign_in: GitHubSignIn,
     /// Only for now, and not stored.
     #[serde(skip)]
     pub lookup: Lookup,
@@ -40,14 +48,27 @@ pub struct Circle {
     pub problem: Option<String>,
 }
 
-/// What came of looking for a handle.
+/// What the person looks for on the server, and who was found.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub enum Lookup {
+pub struct Lookup {
+    pub words: String,
+    /// While it looks for new words, these are still the last ones, so that a page doesn't flicker.
+    pub people: Vec<Person>,
+    pub is_done: bool,
+}
+
+/// How far the person is with signing in at GitHub.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum GitHubSignIn {
     #[default]
     None,
-    Looking(String),
-    Found(Card),
-    Nobody(String),
+    Asking,
+    /// The person has to type the code at the address.
+    Code {
+        code: String,
+        address: String,
+    },
+    Failed(String),
 }
 
 /// One thing that went between the person and a contact.

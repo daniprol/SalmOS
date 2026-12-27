@@ -27,6 +27,15 @@ pub struct Card {
     pub at_ms: u64,
 }
 
+/// Somebody on the server.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Person {
+    pub card: Card,
+    /// Their account on GitHub, when they showed the server that it is theirs. Never from the card or a
+    /// letter, because there everybody can write what they want.
+    pub github: Option<String>,
+}
+
 /// Somebody whom the person knows. Messages from all others wait until the person says yes.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Contact {
