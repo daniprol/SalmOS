@@ -7,7 +7,7 @@ use os_look::theme::State;
 use os_look::widgets::{Task, bar_boxes};
 
 use super::Painter;
-use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, LEAVE_FULL_SCREEN, WIDGET, WINDOW};
+use crate::ui::agent_box::{ASK, ASK_ROW, FOUND, GROW, LEAVE_FULL_SCREEN, MAKING, WIDGET, WINDOW};
 use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{Parts, Placed, is_window_button, window_of_button};
 use crate::ui::mode::{BOX_UNDO_YOLO, MODE};
@@ -82,7 +82,7 @@ impl Painter<'_> {
                 let key = if let Parts::Ask(key) = &placed.parts { key.as_str() } else { "" };
                 self.ui.ask(placed.rect.into(), label, key, is_loud, state);
             }
-            WINDOW | WIDGET => self.chip(placed),
+            WINDOW | WIDGET | MAKING => self.chip(placed),
             GROW => self.grow_button(placed),
             LEAVE_FULL_SCREEN => {
                 let state = self.state(placed, false, false);

@@ -8,6 +8,8 @@
 //! | `tests.lua` | The tests. Not a part of the app |
 //! | `samples/*` | Files that are in the workspace when the app is tested or tried |
 //! | `samples/remembered.json` | The fields of `app.remember`, as if the app had been used before |
+//! | `task/steps.json` | What the agent did in the finished task that the app is made from. Only SalmOS writes in `task/` |
+//! | `task/wrote/*` | The files that the task wrote |
 
 use std::collections::BTreeMap;
 
@@ -24,6 +26,11 @@ pub const TESTS: &str = "tests.lua";
 pub const SAMPLES: &str = "samples/";
 /// What the app remembers when it is tested or tried, as if it had been used before.
 pub const REMEMBERED: &str = "samples/remembered.json";
+
+/// What is known about the task that the app is made from. The agent can read it and not change it.
+pub const TASK: &str = "task/";
+pub const STEPS: &str = "task/steps.json";
+pub const WROTE: &str = "task/wrote/";
 
 /// The files with code of the app, in the order in which they run.
 pub fn parts(files: &Files) -> impl Iterator<Item = (&str, &str)> {

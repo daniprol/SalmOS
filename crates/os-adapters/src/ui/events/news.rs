@@ -5,7 +5,7 @@ use os_core::{Desktop, Outcome, Run, UiNode};
 use os_look::widgets::TURNS;
 
 use super::{Controller, find};
-use crate::ui::agent_box::{build_of, conversation, conversation_id};
+use crate::ui::agent_box::{build_of, conversation, conversation_id, making};
 use crate::ui::view_state::Unread;
 
 /// An answer without words goes away by itself.
@@ -82,9 +82,11 @@ impl Controller {
         let waits = || conversation(desktop, &self.view).any(|run| run.outcome.is_open());
         // No window has a sign for an app that is ready. The answer stays in its conversation.
         let has_answer = it.answer.is_some() && build_of(run).is_none();
-        it.open
-            && run.conversation != conversation_id(desktop, &self.view)
-            && (it.is_grown || has_answer || !it.draft.trim().is_empty() || waits())
+        let is_making = making(desktop, &self.view).is_some();
+        is_making
+            || it.open
+                && run.conversation != conversation_id(desktop, &self.view)
+                && (it.is_grown || has_answer || !it.draft.trim().is_empty() || waits())
     }
 
     fn show_answer(&mut self, run: &Run, desktop: &Desktop, now_ms: u64) {
@@ -106,6 +108,9 @@ impl Controller {
         let is_window = |id: &str| find::window(desktop, id).is_some() || id == about;
         let is_free = !self.view.agent_box.open;
         self.view.unread.retain(|it| desktop.agent.run(&it.run).is_some());
+        if making(desktop, &self.view).is_some() {
+            return;
+        }
         let mut unread = self.view.unread.iter();
         let next = unread.position(|it| it.window == about || is_free && !is_window(&it.window));
         if let Some(index) = next

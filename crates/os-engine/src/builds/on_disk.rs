@@ -17,7 +17,7 @@ use std::path::Path;
 use os_core::{Build, BuildState, tr};
 
 use super::code::Files;
-use super::paths::check_path;
+use super::paths::check_any_path;
 use super::projects::{Project, after_work};
 use crate::drawer::is_safe;
 
@@ -50,7 +50,7 @@ fn read_files(folder: &Path, start: &str, files: &mut Files) -> std::io::Result<
         let kind = entry.file_type()?;
         if kind.is_dir() && !entry.file_name().to_string_lossy().starts_with('.') {
             read_files(&entry.path(), &format!("{path}/"), files)?;
-        } else if kind.is_file() && check_path(&path).is_ok() {
+        } else if kind.is_file() && check_any_path(&path).is_ok() {
             files.insert(path, fs::read_to_string(entry.path())?);
         }
     }

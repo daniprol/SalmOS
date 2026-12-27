@@ -9,6 +9,7 @@
 //! - `agent`: the tools of the agent that makes the app, and `look`: what it sees.
 //! - `making`: starts a build, changes its files and checks them.
 //! - `request`: what starts an agent on a build.
+//! - `task`: makes a build from something that the agent did, and `task_files` finds its files.
 //! - [`trial`]: a window for an app that is not installed, which can only reach its room.
 //! - [`staging`]: what the person does with a build: read it, install it, remove it.
 //!
@@ -26,6 +27,8 @@ mod projects;
 mod request;
 pub mod room;
 pub mod staging;
+mod task;
+mod task_files;
 #[cfg(test)]
 mod tests;
 pub mod trial;
