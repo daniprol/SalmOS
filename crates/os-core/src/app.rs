@@ -327,6 +327,9 @@ pub struct SavedApp {
     /// What it would like to do. The person can have allowed less.
     #[serde(default)]
     pub asks: May,
+    /// The tools of services that it reads with and never asks about, because the person said yes to them.
+    #[serde(default)]
+    pub agreed: Vec<String>,
     /// Set when it came as a package.
     #[serde(default)]
     pub installed: Option<Installed>,

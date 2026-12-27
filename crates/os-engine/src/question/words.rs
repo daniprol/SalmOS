@@ -48,10 +48,7 @@ impl Question {
         }
         let (what, detail) = self.what_and_detail(windows, schedule, chosen, links);
         let actor = self.request.acting_as();
-        let action = match self.who(&actor, windows) {
-            Some(who) => tr_with("{who} wants to {what}", &[("who", &who), ("what", &what)]),
-            None => tr_with("{what}?", &[("what", &capitalized(&what))]),
-        };
+        let action = self.sentence(&what, windows);
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let run = self.request.run().unwrap_or_default().into();
         let read = self.what_was_read();
@@ -86,6 +83,14 @@ impl Question {
             lasting,
             trust,
             diff,
+        }
+    }
+
+    /// The whole question. `what` goes after `wants to`.
+    pub(super) fn sentence(&self, what: &str, windows: &Windows) -> String {
+        match self.who(&self.request.acting_as(), windows) {
+            Some(who) => tr_with("{who} wants to {what}", &[("who", &who), ("what", &what)]),
+            None => tr_with("{what}?", &[("what", &capitalized(what))]),
         }
     }
 

@@ -73,6 +73,10 @@ impl Runtime {
         if let Some(installed) = &mut head.installed {
             installed.is_changed |= old != code;
         }
+        if old != code {
+            // The person said yes to what the old code reads.
+            head.agreed.clear();
+        }
         head
     }
 

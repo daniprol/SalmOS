@@ -47,7 +47,7 @@ app is agent code, so the second part applies.
 | Delete something in the bin for good | Asks | Never |
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
-| Read something at a connected service, such as GitHub | Runs | Asks. The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
+| Read something at a connected service, such as GitHub | Runs | Asks, an app [once for all that it reads there](../get-started/connections.md#one-question-for-an-app). The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
 | Change or send something at a connected service | Asks | Asks |
 | Say something on a [chat network](../get-started/chat.md), or connect to one | Runs | Asks each time, in every mode. The words of an agent begin with `[AI]` |
 | Move, mark or delete [mail](../get-started/mail.md), or put a file into a letter | Runs | Asks |

@@ -103,7 +103,7 @@ impl Runtime {
             is_changed: false,
             skipped: String::new(),
         });
-        let head = Head { tags: read_tags(&tags), installed };
+        let head = Head { tags: read_tags(&tags), installed, ..Head::default() };
         let text = head.above(&pin(code, &limited(&package, may)));
         let label = tr_with("Imported {title}", &[("title", &title)]);
         self.put_in_drawer(message, &id, Some(text), label)?;
