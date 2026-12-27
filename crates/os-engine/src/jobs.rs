@@ -14,7 +14,7 @@ use std::thread;
 use std::time::Duration;
 
 use os_core::language::{speak, spoken};
-use os_core::{BouncerDecision, OsError, ToolCall, Usage, tr, tr_with};
+use os_core::{BouncerDecision, Heard, OsError, ToolCall, Transport, Usage, tr, tr_with};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -52,6 +52,8 @@ pub enum JobResult {
     Deleted,
     /// Whether the agent of this number can be reached.
     Checked { agent: u64, result: Result<(), OsError> },
+    /// The way to somebody else's desktop is there, or not. `number` says for which window.
+    Joined { number: u64, result: Result<Box<dyn Transport>, OsError> },
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
     /// A sign-in at an outside service, or a try of its key, is over. `number` says which one.
@@ -146,6 +148,16 @@ impl Jobs {
                 wake();
             }
         }
+    }
+
+    /// Wakes the program that sleeps, for something that is no job.
+    pub fn waker(&self) -> Heard {
+        let wake = self.wake.clone();
+        Box::new(move || {
+            if let Some(wake) = wake.get() {
+                wake();
+            }
+        })
     }
 
     /// How many jobs have not been collected yet.

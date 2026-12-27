@@ -1,8 +1,6 @@
 //! Builds the [`Desktop`] that people see and agents read: every app's view, plus the parts
 //! that only the OS adds.
 
-use std::collections::BTreeMap;
-
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
     Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
@@ -35,16 +33,23 @@ impl Runtime {
                 .windows
                 .iter()
                 .filter(|w| !w.place.minimized)
-                .map(|w| window_view(w, has_agent))
+                .map(|w| self.with_title_menu(w, window_view(w, has_agent)))
                 .collect(),
             trials: self.trials(),
-            signs: BTreeMap::new(),
+            signs: self.signs(),
             news: self.windows.iter().filter_map(news_of).collect(),
             focused: self.windows.front().map(|window| window.id.clone()),
             questions: self.question_views(),
             agent: self.agent_status(),
             shortcuts: self.shortcuts(),
         }
+    }
+
+    /// All windows, also those that are minimized here. Somebody else may be using them.
+    pub(crate) fn all_windows(&mut self) -> Vec<UiNode> {
+        self.observe();
+        let has_agent = self.has_agent();
+        self.windows.iter().map(|window| window_view(window, has_agent)).collect()
     }
 
     pub(super) fn trials(&self) -> Vec<String> {

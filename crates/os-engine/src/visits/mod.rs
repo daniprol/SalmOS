@@ -1,0 +1,217 @@
+//! Windows of somebody else's computer on this desktop. The person opens one with a link (`os.join`).
+//!
+//! The app runs over there. Here, [`JoinedApp`] shows the tree that arrives and sends back what the person
+//! does. A [`Visit`] is the connection behind it. Who may do what is up to the host.
+
+mod app;
+#[cfg(test)]
+mod tests;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use os_core::{Message, OsError, RemoteDesktop, Role, Source, Transport, UiNode, tr};
+
+pub(crate) use app::JoinedApp;
+use app::Shown;
+
+use crate::jobs::JobResult;
+use crate::runtime::Runtime;
+
+/// What the ids of these windows begin with.
+const JOINED: &str = "joined";
+
+/// A connection to somebody else's desktop, and the window here that shows it.
+pub(crate) struct Visit {
+    /// The jobs name it, because the window can be gone when they are done.
+    number: u64,
+    /// Whoever has it can come in, so nobody can read it here.
+    link: String,
+    window: String,
+    shown: Rc<RefCell<Shown>>,
+    state: State,
+    host: String,
+    role: Option<Role>,
+}
+
+enum State {
+    Connecting,
+    Here(Box<RemoteDesktop>),
+    /// The host doesn't answer. It can come back.
+    Gone,
+    /// The host doesn't share it any more, or never did.
+    Over,
+}
+
+impl Visit {
+    /// Whose window it is. Before the host has said it, just the other computer.
+    pub fn host(&self) -> &str {
+        if self.host.is_empty() { tr("Somebody") } else { &self.host }
+    }
+
+    pub fn is_gone(&self) -> bool {
+        matches!(self.state, State::Gone)
+    }
+
+    pub fn is_over(&self) -> bool {
+        matches!(self.state, State::Over)
+    }
+
+    /// `None` until the host has said it.
+    pub fn can_use(&self) -> Option<bool> {
+        self.role.map(|role| role != Role::Viewer)
+    }
+
+    fn ended(&mut self, error: &OsError) {
+        self.state = if matches!(error, OsError::Denied(_)) { State::Over } else { State::Gone };
+        self.shown.borrow_mut().problem = Some(error.to_string());
+    }
+
+    /// Sends what the person did and takes in what changed over there. Returns whether there is something
+    /// new to see.
+    fn follow(&mut self) -> bool {
+        let done: Vec<Message> = std::mem::take(&mut self.shown.borrow_mut().outbox);
+        let State::Here(remote) = &mut self.state else { return false };
+        let sent = done.into_iter().try_for_each(|message| remote.send(message));
+        let result = sent.and_then(|()| remote.poll());
+        let has_news = matches!(result, Ok(true));
+        if let Some(welcome) = remote.welcome() {
+            self.host = welcome.host.clone();
+            self.role = Some(welcome.role);
+        }
+        if has_news && let Some(window) = remote.desktop().windows.first().cloned() {
+            let mut shown = self.shown.borrow_mut();
+            if shown.tree.is_none() {
+                let id = window.id().map(String::from);
+                shown.window = id.clone().unwrap_or_default();
+                // It fails when the connection has just broken, and the next look says so.
+                let _ = remote.look_at(id);
+            }
+            shown.show(window);
+        }
+        if let Err(error) = &result {
+            self.ended(error);
+        }
+        has_news || result.is_err()
+    }
+}
+
+impl Runtime {
+    pub(crate) fn visit(&self, window_id: &str) -> Option<&Visit> {
+        self.visits.iter().find(|visit| visit.window == window_id)
+    }
+
+    pub(crate) fn is_visit(&self, window_id: &str) -> bool {
+        self.visit(window_id).is_some()
+    }
+
+    /// `os.join`: opens the window behind a link, or connects one of them again that has lost its host.
+    pub(crate) fn join(&mut self, message: &Message) -> Result<(), OsError> {
+        let Some(link) = message.text("link").or_else(|| message.text("arg")).map(str::trim) else {
+            let again = self.visits.iter().find(|visit| visit.window == message.window_id);
+            let number = again.map(|visit| visit.number);
+            let missing = || OsError::Invalid("the message needs `link`".into());
+            return self.connect(number.ok_or_else(missing)?);
+        };
+        if let Some(open) = self.visits.iter().find(|visit| visit.link == link) {
+            let id = open.window.clone();
+            return self.windows.focus(&id);
+        }
+        let title = message.text("title").filter(|title| !title.is_empty());
+        let shown = Rc::new(RefCell::new(Shown::default()));
+        let app = JoinedApp::new(title.unwrap_or(tr("Shared window")), shown.clone());
+        let window = self.open_window(JOINED, Box::new(app), None);
+        let number = self.next_id();
+        self.visits.push(Visit {
+            number,
+            link: link.into(),
+            window,
+            shown,
+            state: State::Connecting,
+            host: String::new(),
+            role: None,
+        });
+        self.connect(number)
+    }
+
+    fn connect(&mut self, number: u64) -> Result<(), OsError> {
+        let join = self.join.clone();
+        let join = join.ok_or_else(|| OsError::Invalid(tr("There is no network here").into()))?;
+        let name = self.person_name();
+        let Some(visit) = self.visits.iter_mut().find(|visit| visit.number == number) else {
+            return Ok(());
+        };
+        visit.state = State::Connecting;
+        let link = visit.link.clone();
+        let heard = self.jobs.waker();
+        self.jobs.spawn(
+            move || join(&link, &name, heard),
+            move |result| JobResult::Joined {
+                number,
+                result: result.unwrap_or_else(|panic| Err(OsError::Network(panic))),
+            },
+        );
+        Ok(())
+    }
+
+    /// The connection is there, or it failed.
+    pub(crate) fn joined(&mut self, number: u64, result: Result<Box<dyn Transport>, OsError>) {
+        // Without its window, the connection ends right here.
+        let Some(visit) = self.visits.iter_mut().find(|visit| visit.number == number) else {
+            return;
+        };
+        match result.and_then(RemoteDesktop::new) {
+            Ok(remote) => {
+                visit.state = State::Here(Box::new(remote));
+                visit.shown.borrow_mut().problem = None;
+            }
+            Err(error) => visit.ended(&error),
+        }
+        self.version += 1;
+        self.follow_visits();
+    }
+
+    /// Exchanges news with the other computers.
+    pub(crate) fn follow_visits(&mut self) {
+        for index in 0..self.visits.len() {
+            if self.visits[index].follow() {
+                self.version += 1;
+                self.show_visit(index);
+            }
+        }
+    }
+
+    fn show_visit(&mut self, index: usize) {
+        let Visit { window: id, shown, host, .. } = &self.visits[index];
+        let (id, shown, host) = (id.clone(), shown.clone(), host.clone());
+        let title = shown.borrow().title();
+        let Some(window) = self.windows.get_mut(&id) else { return };
+        let (Some(title), patches) = (title, window.app.snapshot()) else { return };
+        if window.app.title() != title {
+            let mut app = JoinedApp::new(&title, shown);
+            // They were fine a moment ago, and without them the window is still right.
+            let _ = app.restore_patches(&patches);
+            window.app = Box::new(app);
+            self.windows.grow(&id);
+        }
+        // An agent that looks at it reads somebody else's words.
+        self.mark_window(&id, &[Source::Guest { name: host }]);
+    }
+
+    /// The window is closed, so the person leaves.
+    pub(crate) fn end_visit(&mut self, window_id: &str) {
+        let Some(index) = self.visits.iter().position(|visit| visit.window == window_id) else {
+            return;
+        };
+        if let State::Here(remote) = self.visits.remove(index).state {
+            // The goodbye can take a moment.
+            self.jobs.spawn(move || drop(remote), |_| JobResult::Deleted);
+        }
+    }
+}
+
+/// What may be shown of a window from somewhere else: nothing that would speak to the OS here.
+fn harmless(mut window: UiNode) -> UiNode {
+    window.keep_ids(&|id| !id.starts_with("os."));
+    window
+}

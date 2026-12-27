@@ -23,7 +23,10 @@
 //! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
 //! | `os.permit`, `os.deny` | `arg`: id of the question, `always?` | Only the person, here or at another computer of their own |
 //! | `os.share` | `role` or `arg`: `viewer` or `editor` | Invites others to the window, or to everything with the window id `desktop`. The link is in [`os_core::SystemInfo::invites`]. Only [`Actor::Human`] |
-//! | `os.unshare` | `id` or `arg` | Ends an invitation. Whoever came with it has to go. Only [`Actor::Human`] |
+//! | `os.unshare` | `id?` or `arg?` | Ends an invitation, or all that there are to the window. Whoever came with it has to go. Only [`Actor::Human`] |
+//! | `os.offer` | | Opens the dialog to share the window. This and the next two are only for [`Actor::Human`] |
+//! | `os.copy_link` | `role?` | Puts the link of an invitation to the window on the clipboard, as soon as there is one |
+//! | `os.join` | `link`, `title?` | Opens a window that somebody else shares. Without a link, a window from another computer connects again |
 //! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
 //! | `os.dismiss_ghost` | | Removes the hint |
 //! | `os.ask` | `prompt` or `value`, `target?`, `copies?` | Asks the agent something about the window. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
@@ -72,8 +75,10 @@ mod icons;
 mod room;
 mod screen;
 mod session;
+mod signs;
 mod stand_in;
 mod themes;
+mod title_menu;
 mod windows;
 
 pub use os_core::Rect;
@@ -266,7 +271,10 @@ impl Runtime {
             }
             "os.permit" | "os.deny" => self.answer(message)?,
             "os.share" => self.invite(message)?,
-            "os.unshare" => self.end_invite(text(message, "id")?)?,
+            "os.unshare" => self.unshare(message)?,
+            "os.offer" => self.offer(message)?,
+            "os.copy_link" => self.copy_link(message)?,
+            "os.join" => self.join(message)?,
             "os.accept_ghost" => {
                 let hint = self.windows.find_mut(id)?.hint.take();
                 let hint = hint.ok_or_else(|| OsError::Invalid("there is no hint".into()))?;
