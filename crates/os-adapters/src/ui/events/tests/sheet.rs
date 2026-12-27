@@ -1,5 +1,6 @@
 //! A person works in the cells of a CSV file. The test plays the OS.
 
+use os_core::document::results::{ShownCell, ShownKind};
 use os_core::document::{lines_of, text_of};
 use os_core::{Line, Seen, Step, TableShape};
 
@@ -12,7 +13,7 @@ fn doc() -> WidgetKey {
 
 fn sheet(text: &str) -> Person {
     let lines = lines_of(text);
-    let table = TableShape { separator: ',', widths: vec![6, 6, 6] };
+    let table = TableShape { separator: ',', first_row: 0, widths: vec![6, 6, 6] };
     let seen =
         Seen { total: lines.len(), lines, version: 1, table: Some(table), ..Seen::default() };
     let document = json!([{ "type": "document", "id": "doc", "path": "a.csv", "look": "table", "seen": seen }]);
@@ -52,6 +53,10 @@ impl Person {
 
     fn file(&mut self) -> String {
         text_of(&self.table().lines)
+    }
+
+    fn typed(&mut self) -> String {
+        self.see(|controller, _, _| controller.view.cell.as_ref().unwrap().text.clone())
     }
 
     /// The name of the selected cells.
@@ -113,21 +118,18 @@ fn arrows_leave_a_new_text_but_move_in_an_opened_cell() {
 }
 
 #[test]
-fn enter_makes_a_new_row_below_the_last_one() {
-    for text in ["a", "a\n"] {
+fn there_is_room_below_the_last_row() {
+    for (text, end) in [("a", ""), ("a\n", "\n")] {
         let mut ana = sheet(text);
-        ana.hits(Key::Down, PLAIN);
-        ana.hits(Key::Up, PLAIN);
-        ana.writes("x");
         ana.hits(Key::Enter, PLAIN);
-        assert_eq!((ana.file().as_str(), ana.cells().as_str()), ("x\n", "A2"));
-        ana.writes("y");
+        assert_eq!((ana.file().as_str(), ana.cells().as_str()), (text, "A2"));
+        ana.writes("b");
         ana.hits(Key::Enter, PLAIN);
-        ana.writes("z");
         ana.hits(Key::Enter, PLAIN);
-        assert_eq!((ana.file().as_str(), ana.cells().as_str()), ("x\ny\nz\n", "A4"));
+        ana.writes("d");
         ana.hits(Key::Enter, PLAIN);
-        assert_eq!(ana.file(), "x\ny\nz\n", "one empty row is enough");
+        assert_eq!(ana.file(), format!("a\nb\n\nd{end}"));
+        assert_eq!(ana.cells(), "A5");
     }
 }
 
@@ -205,7 +207,8 @@ fn a_cell_with_two_lines_is_one_row() {
     let mut ana = sheet("a,\"b\nc\",d\ne,f\n");
     ana.sheet_part(|part| {
         let cells = &part.sheet.as_ref().unwrap().cells;
-        assert_eq!(cells[0].as_ref().unwrap(), &["a", "b\nc", "d"]);
+        let texts = cells[0].iter().flatten().map(|cell| &*cell.text);
+        assert_eq!(texts.collect::<Vec<_>>(), ["a", "b\nc", "d"]);
         assert_eq!((part.rows[0].rect.h, part.rows[1].line), (part.row_h * 2, 2));
     });
     ana.hits(Key::Down, PLAIN);
@@ -216,4 +219,103 @@ fn a_cell_with_two_lines_is_one_row() {
     ana.writes("!");
     ana.hits(Key::Enter, PLAIN);
     assert_eq!((ana.file().as_str(), ana.cells().as_str()), ("a,\"b\nc!\",d\ne,f\n", "B3"));
+}
+
+#[test]
+fn a_click_puts_the_name_of_a_cell_into_a_formula() {
+    let mut ana = sheet("1,2,\n\"3\n\",4,\n5,6,");
+    let (b1, b3, c1) = (ana.cell_at(0, 1), ana.cell_at(3, 1), ana.cell_at(0, 2));
+    ana.clicks_at(c1.0, c1.1);
+    ana.writes("=sum(");
+    ana.clicks_at(b3.0, b3.1);
+    // The second row has two lines, so the last one is the third.
+    assert_eq!(ana.typed(), "=sum(B3");
+    ana.waits();
+    ana.presses_mouse(b1.0, b1.1);
+    ana.moves(b3.0, b3.1);
+    ana.releases_mouse(b3.0, b3.1);
+    assert_eq!(ana.typed(), "=sum(B1:B3", "the last click counts");
+    ana.writes(")");
+    let messages = ana.presses_mouse(b1.0, b1.1);
+    ana.os_does(&messages);
+    assert_eq!(
+        (ana.file().as_str(), ana.cells().as_str()),
+        ("1,2,=sum(B1:B3)\n\"3\n\",4,\n5,6,", "B1")
+    );
+}
+
+#[test]
+fn a_copied_formula_is_about_the_cells_beside_it() {
+    let mut ana = sheet("1,=A1*$A$1,\n2,,\n3,,\n");
+    ana.hits(Key::Right, PLAIN);
+    ana.hits(Key::Char('c'), CTRL);
+    ana.hits(Key::Down, PLAIN);
+    ana.hits(Key::Down, SHIFT);
+    ana.hits(Key::Char('v'), CTRL);
+    assert_eq!(ana.file(), "1,=A1*$A$1,\n2,=A2*$A$1,\n3,=A3*$A$1,\n");
+    ana.hits(Key::Char('x'), CTRL);
+    ana.hits(Key::Right, PLAIN);
+    ana.hits(Key::Char('v'), CTRL);
+    assert_eq!(ana.file(), "1,=A1*$A$1,\n2,,\n3,,=A2*$A$1\n,,=A3*$A$1\n");
+}
+
+#[test]
+fn the_corner_and_ctrl_d_fill_other_cells() {
+    let mut ana = sheet("1,,\n,,\n,,\n");
+    let (first, third) = (ana.cell_at(0, 0), ana.cell_at(2, 0));
+    ana.clicks_at(first.0, first.1);
+    let handle = ana.sheet_part(|part| part.handle().unwrap());
+    ana.presses_mouse(handle.x + 2, handle.y + 2);
+    ana.moves(third.0 + 9, third.1);
+    let messages = ana.releases_mouse(third.0 + 9, third.1);
+    let change = json!([{ "change": "fill", "at": "A1:A3", "from": "A1" }]);
+    assert_eq!(messages[0].payload["table"], change);
+    assert_eq!(ana.cells(), "A1:A3");
+    let messages = ana.does(Input::Key { key: Key::Char('d'), mods: CTRL });
+    assert_eq!(messages[0].payload["table"], change);
+}
+
+#[test]
+fn the_edge_of_a_column_makes_it_wider() {
+    let mut ana = sheet("a,b,c\n");
+    let edge = |ana: &mut Person| {
+        ana.sheet_part(|part| {
+            let sheet = part.sheet.as_ref().unwrap();
+            (sheet.columns[0].0 + sheet.columns[0].1, sheet.heads.y + 4)
+        })
+    };
+    let (x, y) = edge(&mut ana);
+    ana.presses_mouse(x - 1, y);
+    ana.moves(x + 39, y);
+    ana.releases_mouse(x + 39, y);
+    assert_eq!(edge(&mut ana).0, x + 40);
+    ana.waits();
+    ana.clicks_at(x + 40, y);
+    ana.clicks_at(x + 40, y);
+    assert_eq!(edge(&mut ana).0, x);
+}
+
+#[test]
+fn results_show_until_somebody_changes_their_cell() {
+    let mut ana = sheet("1,=A1+1,=B1\n");
+    let cell = |column: usize, text: &str| ShownCell {
+        column,
+        text: text.into(),
+        kind: ShownKind::Number,
+        exact: String::new(),
+    };
+    ana.table().results = vec![vec![cell(1, "2"), cell(2, "2")], Vec::new()];
+    let shown = |ana: &mut Person| {
+        ana.sheet_part(|part| {
+            let cells = part.sheet.as_ref().unwrap().cells[0].clone().unwrap();
+            cells.into_iter().map(|cell| cell.text).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(shown(&mut ana), ["1", "2", "2"]);
+    ana.hits(Key::Right, PLAIN);
+    ana.hits(Key::F(2), PLAIN);
+    assert_eq!(ana.typed(), "=A1+1");
+    ana.writes("0");
+    ana.hits(Key::Enter, PLAIN);
+    assert_eq!(shown(&mut ana), ["1", "=A1+10", "2"]);
 }

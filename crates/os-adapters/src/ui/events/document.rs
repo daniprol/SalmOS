@@ -3,14 +3,20 @@
 //!
 //! - [`changes`]: what others changed, and where a place is afterwards.
 //! - [`editing`]: what each key does to the lines.
+//! - [`filling`]: going on with cells in others, and the width of columns.
 //! - [`following`]: what is not in the desktop yet, and changes by others while this person works.
+//! - [`pasting`]: formulas in cells that are copied.
+//! - [`pointing`]: cells that are clicked while somebody writes a formula.
 //! - [`sheet`]: the same for a table.
 //! - [`telling`]: which lines and which selection the OS has to know.
 //! - [`writing`]: styles and lists on a page.
 
 mod changes;
 mod editing;
+mod filling;
 pub(super) mod following;
+pub(super) mod pasting;
+mod pointing;
 mod sheet;
 mod telling;
 mod writing;
@@ -19,6 +25,7 @@ use os_core::{DocumentLook, Message, Seen, Selection, Spot, Step, UiNode};
 use serde_json::json;
 
 use self::editing::{Done, Editing};
+use self::sheet::Cells;
 use super::mouse::Grab;
 use super::{Controller, Key, Mods, Scene, find, os_message};
 use crate::ui::hit::DocumentSide;
@@ -206,6 +213,15 @@ impl Controller {
     ) {
         let had_focus = self.view.focus.as_ref() == Some(&id);
         self.view.focus = Some(id.clone());
+        match side {
+            DocumentSide::Edge(column) if is_double => return self.forget_width(&id, column),
+            DocumentSide::Edge(column) => return self.grab_edge(id, column, scene),
+            DocumentSide::Handle => {
+                let from = self.view.document(&id.window, &id.widget).selection.block();
+                return self.hold(Grab::Handle { key: id, from });
+            }
+            _ => {}
+        }
         let Some(open) = open_document(scene, &id) else { return };
         let is_table = open.look == DocumentLook::Table;
         if is_table
@@ -221,11 +237,11 @@ impl Controller {
                 Selection { from: Spot { letter: last.letter, ..at }, to: Spot { letter: 0, ..at } }
             }
             DocumentSide::Numbers => it.whole_line(at.line),
-            DocumentSide::Heads => {
+            DocumentSide::Heads | DocumentSide::Edge(_) => {
                 Selection { from: Spot { line: last.line, ..at }, to: Spot { line: 0, ..at } }
             }
             DocumentSide::Inside if is_double && !is_table => it.word_at(at),
-            DocumentSide::Inside => Selection::caret(at),
+            DocumentSide::Inside | DocumentSide::Handle => Selection::caret(at),
         };
         let before = self.view.document(&id.window, &id.widget).selection;
         let from = if mods.shift && had_focus { before.from } else { selection.from };
@@ -239,6 +255,12 @@ impl Controller {
 
     pub(super) fn drag_in_document(&mut self, id: &WidgetKey, (x, y): (i32, i32), scene: Scene) {
         let Some(part) = part_of(scene, id) else { return };
+        if let Some(open) = open_document(scene, id).filter(|it| it.look == DocumentLook::Table) {
+            let cells = Cells::new(open.seen, Selection::default());
+            if self.point_further(id, (x, y), &cells, scene) {
+                return;
+            }
+        }
         let from = self.view.document(&id.window, &id.widget).selection.from;
         self.select_in_document(id, Selection { from, to: part.spot_at(x, y) });
     }

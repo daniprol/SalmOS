@@ -6,6 +6,7 @@ use std::iter::Peekable;
 
 use crate::book::Book;
 use crate::cell::{Cell, row_of};
+use crate::looks::Look;
 use crate::package::broken;
 use crate::place::{Area, Place};
 use crate::styles::Styles;
@@ -18,6 +19,14 @@ pub struct CellEdit {
     pub new: Option<New>,
     /// The code of a number format.
     pub format: Option<String>,
+    /// A whole look, before `format` changes it.
+    pub look: Option<Look>,
+}
+
+impl From<New> for CellEdit {
+    fn from(new: New) -> Self {
+        Self { new: Some(new), ..Self::default() }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -187,7 +196,7 @@ impl Writer<'_> {
     /// Writes the cells before `end` that the row doesn't have yet.
     fn new_cells(&mut self, rest: &mut Edits, end: Place, row: &Tag) -> Result<(), Refused> {
         while let Some((at, edit)) = rest.next_if(|(at, _)| **at < end) {
-            if edit.format.is_none() && edit.new == Some(New::Content(Content::Empty)) {
+            if *edit == New::Content(Content::Empty).into() {
                 continue;
             }
             let mut tag = Tag::new(&row.sibling("c")).with("r", at);

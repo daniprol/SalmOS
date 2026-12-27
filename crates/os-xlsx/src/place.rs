@@ -6,7 +6,7 @@ pub const ROWS: u32 = 1_048_576;
 pub const COLUMNS: u32 = 16_384;
 
 /// A cell. Both count from 0.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Place {
     pub row: u32,
     pub column: u32,
@@ -96,6 +96,12 @@ impl Area {
         (self.first.row..=self.last.row).flat_map(move |row| {
             (self.first.column..=self.last.column).map(move |column| Place::new(row, column))
         })
+    }
+
+    /// Such as `$B$3:$C$5`, which is the same in every cell.
+    pub fn fixed(&self) -> String {
+        let place = |at: Place| format!("${}${}", column_name(at.column), at.row + 1);
+        format!("{}:{}", place(self.first), place(self.last))
     }
 
     pub fn is_in_the_sheet(&self) -> bool {

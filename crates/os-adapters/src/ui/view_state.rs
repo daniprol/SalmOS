@@ -2,7 +2,8 @@
 //! widget tree and never goes over the network. Event handling writes it, layout and drawing
 //! read it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
 
 use os_core::{Found, Spot};
 use os_look::widgets::Act;
@@ -82,6 +83,18 @@ pub struct TypedCell {
     pub text: String,
     /// The person began with a letter and not by opening the cell, so an arrow key leaves it.
     pub is_new: bool,
+    /// The name of a cell in a formula that came from a click, and the cell. It ends with the next letter.
+    pub pointed: Option<Pointed>,
+}
+
+/// A click on a cell put its name into a formula.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pointed {
+    pub from: Spot,
+    /// Where the name is, in letters.
+    pub place: Range<usize>,
+    /// The formula with it.
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -105,6 +118,8 @@ pub struct ViewState {
     /// The same for each feed, as a row.
     pub feeds: HashMap<WidgetKey, FeedPlace>,
     pub documents: HashMap<WidgetKey, DocumentView>,
+    /// The columns of tables that the person made wider or narrower.
+    pub widths: HashMap<WidgetKey, BTreeMap<usize, i32>>,
     /// The cell of a table in which the person types.
     pub cell: Option<TypedCell>,
     /// The menu or select whose items are showing.
@@ -265,6 +280,7 @@ impl ViewState {
             view: self.document(window, widget),
             is_focused: self.is_focused(window, widget),
             typed: cell.map(|cell| (&*cell.text, self.caret)),
+            widths: self.widths.get(&WidgetKey::new(window, widget)),
         }
     }
 }

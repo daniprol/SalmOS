@@ -149,6 +149,21 @@ pub fn layers(name: &str) -> &'static [Layer] {
             ("M21 18.500h6v18.500h-6z", Main, 0.),
             ("M30.500 11.500h6v25.500h-6z", Spot, 0.),
         ],
+        "table" => &[
+            (
+                "M8.500 6h31a3.500 3.500 0 0 1 3.500 3.500v29a3.500 3.500 0 0 1-3.500 3.500h-31a3.500 3.500 0 0 1-3.500-3.500v-29a3.500 3.500 0 0 1 3.500-3.500z",
+                Paper,
+                0.,
+            ),
+            (
+                "M5 16v-6.500a3.500 3.500 0 0 1 3.500-3.500h31a3.500 3.500 0 0 1 3.500 3.500v6.500z",
+                Main,
+                0.,
+            ),
+            ("M5 16h11.500v26h-8a3.500 3.500 0 0 1-3.500-3.500z", Deep, 0.),
+            ("M16.500 24.500h26.500M16.500 33h26.500M29.700 16v26", Mark, 2.2),
+            ("M31 26h10.500v5.500h-10.500z", Spot, 0.),
+        ],
         "activity" => &[
             ("M20 36h8v4h5v3h-18v-3h5z", Deep, 0.),
             (
@@ -300,6 +315,7 @@ pub fn hue(name: &str) -> (u32, u32, u32) {
         "history" => (0x2fa6a0, 0x1c7772, 0xe5484d),
         "showcase" => (0xe8508a, 0x2f9e6e, 0x4a7df0),
         "usage" => (0x2faa6a, 0x1f7f8c, 0xffa53c),
+        "table" => (0x1f9d62, 0x9fd8bb, 0xffb02e),
         "activity" => (0xb9c2ce, 0x7f8b9b, 0x35d07f),
         "schedule" => (0xe5484d, 0xa32b30, 0x3d8ff0),
         "apps" => (0x4a7df0, 0x8b5cf0, 0xffb02e),
@@ -346,6 +362,7 @@ pub fn glyph(name: &str) -> &'static str {
         "history" => "history",
         "showcase" => "shapes",
         "usage" => "chart-column",
+        "table" => "table",
         "activity" => "activity",
         "schedule" => "calendar-days",
         "apps" => "layout-grid",

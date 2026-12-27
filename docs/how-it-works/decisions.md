@@ -238,7 +238,7 @@ the same events wouldn't give the same desktop. SalmOS saves how things are, and
 
 ### Your Excel file, changed in place
 
-`os-xlsx` changes the few places of an `.xlsx` file that you changed, and copies the rest as it is. The spreadsheet that will use it isn't built yet.
+`os-xlsx` changes the few places of an `.xlsx` file that you changed, and copies the rest as it is. [Sheets](../get-started/sheets.md) doesn't open such files yet.
 
 **Why:** the usual way is to read a file into a model and write the model back. What the model doesn't know is gone. We changed one cell in more than 300 test files of
 Apache POI that way: one library lost something in 249 of them and another in 171, such as charts, pictures or comments. In place, nothing was lost.

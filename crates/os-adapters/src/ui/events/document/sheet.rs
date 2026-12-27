@@ -8,13 +8,14 @@ use std::ops::Range;
 
 use os_core::document::cells::{cells_of, rows_of};
 use os_core::document::{as_copied, text_of};
-use os_core::{Line, Message, Seen, Selection, Spot, Step};
+use os_core::{Block, DocumentLook, Message, Seen, Selection, Spot, Step};
 
 use super::editing::Done;
 use super::{Open, open_document, part_of};
+use crate::ui::events::mouse::Grab;
 use crate::ui::events::typing::caret_at_end;
 use crate::ui::events::{Controller, Key, Mods, Scene};
-use crate::ui::layout::column_count;
+use crate::ui::layout::{column_count, line_count};
 use crate::ui::view_state::{Caret, TypedCell, WidgetKey};
 
 /// Somebody who works in a table.
@@ -69,7 +70,8 @@ impl<'s> Cells<'s> {
         let row = rows.iter().position(|row| row.contains(&at.line));
         let row = row.and_then(|row| rows.get(row.checked_add_signed(down)?));
         // Most rows have one line, and those that are not here can't say more.
-        let far = at.line.saturating_add_signed(down).min(self.seen.total.saturating_sub(1));
+        let far =
+            at.line.saturating_add_signed(down).min(line_count(self.seen, DocumentLook::Table) - 1);
         Spot { line: row.map_or(far, |row| row.start), letter }
     }
 
@@ -79,14 +81,22 @@ impl<'s> Cells<'s> {
         Spot { line: self.seen.total.saturating_sub(1), letter: columns.max(1) - 1 }
     }
 
-    /// The step that makes room below the last row, when the cell with the keyboard is in it.
-    fn new_row(&self) -> Option<Step> {
+    /// The number of the row that a line is in, from 0. `None` for lines above those that are here.
+    pub fn row_number(&self, line: usize) -> Option<usize> {
+        let first = self.seen.table.as_ref()?.first_row;
         let rows = self.rows();
-        let last = rows.last().filter(|row| row.end == self.seen.total)?;
-        let has_words = self.cells(last.clone()).iter().any(|cell| !cell.is_empty());
-        let is_there = last.contains(&self.selection.to.line) && has_words;
-        let step = Step::Lines { at: self.seen.total, old: vec![], new: vec![Line::default()] };
-        is_there.then_some(step)
+        let end = self.seen.first + self.seen.lines.len();
+        match rows.iter().position(|row| row.contains(&line)) {
+            Some(index) => Some(first + index),
+            None => Some(first + rows.len() + line.checked_sub(end)?),
+        }
+    }
+
+    /// What a formula calls some cells.
+    pub fn name(&self, selection: Selection) -> Option<String> {
+        let block = selection.block();
+        let (top, bottom) = (self.row_number(block.top)?, self.row_number(block.bottom)?);
+        Some(Block { top, bottom, ..block }.name())
     }
 }
 
@@ -119,8 +129,7 @@ impl Controller {
                 self.view.cell = None;
                 return Some(Vec::new());
             }
-            Key::Enter if !mods.ctrl && !mods.shift => return Some(self.next_row(id, open, scene)),
-            Key::Enter if !mods.ctrl => it.beside(-1, 0),
+            Key::Enter if !mods.ctrl => it.beside(if mods.shift { -1 } else { 1 }, 0),
             Key::Tab if !mods.ctrl => it.beside(0, if mods.shift { -1 } else { 1 }),
             Key::F(2) => {
                 let text = it.text();
@@ -151,13 +160,20 @@ impl Controller {
                         return Some(Vec::new());
                     }
                     Key::Char('c' | 'x') if mods.ctrl => {
-                        let mut messages = self.copy_in_document(id, selection, open, it.copy());
+                        let copied = it.copy();
+                        let kept = copied.as_ref().filter(|_| key == Key::Char('c'));
+                        self.remember_copied(kept, &it, selection);
+                        let mut messages = self.copy_in_document(id, selection, open, copied);
                         if key == Key::Char('x') {
                             messages.extend(self.finish(id, open, it.put(""), scene));
                         }
                         return Some(messages);
                     }
-                    Key::Char('v') if mods.ctrl => it.put(&super::typeable(&self.clipboard)),
+                    Key::Char('d' | 'r') if mods.ctrl => {
+                        let message = self.fill_selected(id, key == Key::Char('d'), scene);
+                        return Some(message.into_iter().collect());
+                    }
+                    Key::Char('v') if mods.ctrl => it.put(&self.cells_to_paste(&it, selection)),
                     _ => return None,
                 };
                 return Some(self.finish(id, open, done, scene));
@@ -171,25 +187,6 @@ impl Controller {
         Some(Vec::new())
     }
 
-    /// Enter goes down. Below the last row it makes a new one.
-    fn next_row(&mut self, id: &WidgetKey, open: Open, scene: Scene) -> Vec<Message> {
-        let mut seen = open.seen.clone();
-        let mut messages = Vec::new();
-        if let Some((step, message)) = self.put_typed_cell(scene) {
-            seen.apply(&step);
-            messages.push(message);
-        }
-        let at = self.view.document(&id.window, &id.widget).selection.to;
-        if let Some(step) = Cells::new(&seen, Selection::caret(at)).new_row() {
-            let done = Done::Changed(step.clone(), Selection::caret(at));
-            messages.extend(self.finish(id, open, done, scene));
-            seen.apply(&step);
-        }
-        let below = Cells::new(&seen, Selection::caret(at)).beside(1, 0);
-        self.select_in_document(id, Selection::caret(below));
-        messages
-    }
-
     /// The first letter of a new text for a cell. The others go where all typing goes.
     pub(super) fn text_for_sheet(&mut self, text: &str, id: &WidgetKey) -> Option<Vec<Message>> {
         if self.view.cell.as_ref().is_some_and(|cell| cell.key == *id) {
@@ -201,7 +198,7 @@ impl Controller {
     }
 
     fn type_in_cell(&mut self, id: &WidgetKey, at: Spot, text: String, is_new: bool) {
-        self.view.cell = Some(TypedCell { key: id.clone(), at, text, is_new });
+        self.view.cell = Some(TypedCell { key: id.clone(), at, text, is_new, pointed: None });
         self.view.caret = caret_at_end();
         self.select_in_document(id, Selection::caret(at));
     }
@@ -224,6 +221,10 @@ impl Controller {
             let position = text.chars().count();
             self.view.caret = Caret { position, anchor: position, scrolled_away: false };
             cell.is_new = false;
+            return true;
+        }
+        if self.point_at_cell(id, at, &Cells::new(open.seen, Selection::caret(at))) {
+            self.hold(Grab::Document(id.clone()));
             return true;
         }
         if is_double {

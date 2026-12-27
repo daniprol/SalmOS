@@ -123,6 +123,7 @@ fn is_for_apps(command: &Command) -> bool {
             | Command::OpenDocument { .. }
             | Command::EditDocument { seen: None, .. }
             | Command::FindInDocument { .. }
+            | Command::ReadCells { .. }
             | Command::ListDir { .. }
             | Command::FindFiles { .. }
             | Command::DeletePath { .. }

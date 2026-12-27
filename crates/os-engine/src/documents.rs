@@ -14,7 +14,11 @@
 //! - [`showing`]: what a widget gets, and what an app hears.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
 //! - [`colors`]: the colors of code.
+//! - [`table`]: what is different in a table, and [`calculating`] for its formulas.
 
+mod calculating;
+#[cfg(test)]
+mod calculating_tests;
 mod colors;
 mod comparing;
 mod document;

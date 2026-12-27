@@ -61,7 +61,8 @@ be read: the program gets the open file as its input and little time, and answer
 
 ## Excel files
 
-`os-xlsx` saves what a person did in a spreadsheet. No app uses it yet.
+`os-xlsx` saves what a person did in a spreadsheet. No app saves with it yet, but Sheets takes from it how formulas follow the cells that move, and how
+IronCalc calculates.
 
 - **It changes the original, and never writes a new file from a model.** An Excel file is a zip archive of XML parts, with things in it that no library knows. `save` takes the
   original bytes and the steps of the person. It rewrites the elements that the steps are about, and copies all others as they are written.

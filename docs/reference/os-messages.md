@@ -40,7 +40,7 @@ In a table, `letter` is the column.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.edit` | `id`, `version`, `steps`, `selection?`, `put?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has, and the `look` of the widget. Only a person |
+| `os.edit` | `id`, `version`, `steps`, `selection?`, `put?`, `table?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has, and the `look` of the widget. `table` has [changes of a table](../apps/commands.md#documents). Only a person |
 | `os.look` | `id`, `first`, `count`, `selection` | Which lines a screen needs, and what is selected. Only a person. It is never stored |
 | `os.copy_lines` | `id`, `selection`, `look` | Copies lines that the screen doesn't have. Only the person, here or at another computer of theirs |
 

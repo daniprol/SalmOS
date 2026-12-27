@@ -22,6 +22,10 @@ pub enum DocumentSide {
     Numbers,
     /// The name of a column.
     Heads,
+    /// The right edge of this column, which makes it wider.
+    Edge(usize),
+    /// The corner of the selected cells, which goes on with them in others.
+    Handle,
 }
 
 impl DocumentSide {
@@ -29,8 +33,13 @@ impl DocumentSide {
         if part.numbers.contains(x, y) {
             return DocumentSide::Numbers;
         }
-        let is_head = part.sheet.as_ref().is_some_and(|sheet| sheet.heads.contains(x, y));
-        if is_head { DocumentSide::Heads } else { DocumentSide::Inside }
+        let Some(sheet) = &part.sheet else { return DocumentSide::Inside };
+        if sheet.heads.contains(x, y) {
+            return sheet.edge_at(x).map_or(DocumentSide::Heads, DocumentSide::Edge);
+        }
+        let is_handle = part.view.contains(x, y)
+            && part.handle().is_some_and(|handle| handle.inset(-2).contains(x, y));
+        if is_handle { DocumentSide::Handle } else { DocumentSide::Inside }
     }
 }
 

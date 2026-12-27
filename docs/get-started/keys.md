@@ -120,6 +120,20 @@ Copy and paste also work between SalmOS and your other programs. The agent sees 
 In [Code](code.md) there are more: ++ctrl+f++ finds words, ++f3++ goes to the next ones, ++ctrl+h++ replaces them, ++ctrl+g++ goes to a
 line, ++ctrl+n++ makes a file and ++alt+w++ closes one.
 
+## In a table
+
+| Keys | What they do |
+| :-- | :-- |
+| Letters, digits, `=` | Write in the cell, and take the place of what was there |
+| ++f2++, or a double click | Change what is there |
+| ++enter++, ++tab++ | Go down or to the right. With ++shift++ up or to the left |
+| ++escape++ | Leave the cell as it was |
+| Arrows | Go to another cell. With ++shift++ they select, and with ++ctrl++ they go to the edge |
+| ++ctrl+d++, ++ctrl+r++ | Fill the selected cells down, or to the right |
+| ++delete++ | Empty the selected cells |
+| ++ctrl+c++, ++ctrl+x++, ++ctrl+v++ | Also work with cells of other spreadsheets. Formulas move along |
+| ++alt+equal++ | In [Sheets](sheets.md): the sum of what is selected |
+
 ## In the terminal
 
 Type as soon as the window is in front. You don't have to click anywhere.

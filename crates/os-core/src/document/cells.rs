@@ -40,17 +40,17 @@ pub fn rows_of(lines: &[Line], separator: char) -> Vec<Range<usize>> {
     rows
 }
 
-/// The first line of the row that a line is in.
-pub fn start_of_row(lines: &[Line], separator: char, line: usize) -> usize {
-    let mut start = 0;
+/// The first line of the row that a line is in, and the number of this row, from 0.
+pub fn start_of_row(lines: &[Line], separator: char, line: usize) -> (usize, usize) {
+    let (mut start, mut row) = (0, 0);
     while start < lines.len() {
         let end = start + lines_in_row(&lines[start..], separator);
         if end > line {
             break;
         }
-        start = end;
+        (start, row) = (end, row + 1);
     }
-    start
+    (start, row)
 }
 
 /// The row with another text in one cell. A row that is too short gets empty cells up to there.
@@ -66,6 +66,25 @@ pub fn with_cell(row: &str, separator: char, column: usize, text: &str) -> Strin
             format!("{row}{missing}{written}")
         }
     }
+}
+
+/// The row with empty cells before one of its cells. A shorter row stays as it is.
+pub fn with_new_cells(row: &str, separator: char, column: usize, count: usize) -> String {
+    match places(row, separator).0.get(column) {
+        Some(place) => {
+            let (before, after) = row.split_at(place.start);
+            format!("{before}{}{after}", separator.to_string().repeat(count))
+        }
+        None => row.into(),
+    }
+}
+
+/// The row without some of its cells.
+pub fn without_cells(row: &str, separator: char, columns: Range<usize>) -> String {
+    let (places, _) = places(row, separator);
+    let kept = (0..).zip(&places).filter(|(column, _)| !columns.contains(column));
+    let kept: Vec<&str> = kept.map(|(_, place)| &row[place.clone()]).collect();
+    kept.join(&separator.to_string())
 }
 
 /// The text as a cell of a file, in quotes when it needs them.
@@ -151,6 +170,14 @@ mod tests {
     }
 
     #[test]
+    fn cells_come_and_go() {
+        assert_eq!(with_new_cells(r#"a,"b,c",d"#, ',', 1, 2), r#"a,,,"b,c",d"#);
+        assert_eq!(with_new_cells("a", ',', 1, 2), "a");
+        assert_eq!(without_cells(r#"a,"b,c",d"#, ',', 1..2), "a,d");
+        assert_eq!(without_cells("a", ',', 0..5), "");
+    }
+
+    #[test]
     fn whatever_is_written_is_read_again() {
         for text in ["", "a", "a,b", "say \"hi\"", "\"", "two\nlines", "a;b\tc", " space ", "\"\""]
         {
@@ -165,6 +192,9 @@ mod tests {
     fn a_text_in_quotes_can_have_several_lines() {
         let lines = lines_of("a,\"two\nlines, and\n\"\"more\"\"\",c\nd\n5\" x\n\"open");
         assert_eq!(rows_of(&lines, ','), [0..3, 3..4, 4..5, 5..6]);
-        assert_eq!([0, 2, 3, 5].map(|line| start_of_row(&lines, ',', line)), [0, 0, 3, 5]);
+        assert_eq!(
+            [0, 2, 3, 5].map(|line| start_of_row(&lines, ',', line)),
+            [(0, 0), (0, 0), (3, 1), (5, 3)]
+        );
     }
 }

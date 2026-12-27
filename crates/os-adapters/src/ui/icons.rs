@@ -80,6 +80,7 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Store => "store",
         IconName::Link => "link",
         IconName::Cast => "cast",
+        IconName::Table => "table",
         IconName::Salmos => "salmos",
     }
 }
@@ -162,6 +163,7 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Store => "store",
         IconName::Link => "link",
         IconName::Cast => "cast",
+        IconName::Table => "table",
         IconName::Salmos => "fish",
     }
 }
@@ -192,6 +194,7 @@ pub fn picture(name: IconName) -> &'static str {
         IconName::Apps => "apps",
         IconName::Mail => "mail",
         IconName::Chat => "chat",
+        IconName::Table => "table",
         name => sign(name),
     }
 }
