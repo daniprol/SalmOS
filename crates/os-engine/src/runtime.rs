@@ -34,9 +34,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher, FitCheck,
-    Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online, OsError, PackageReader,
-    People, PictureReader, Reading, Secrets, Settings, Space, ThemeShelf, ToolResult,
+    Actor, App, AppState, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher,
+    FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online, OsError,
+    PackageReader, People, PictureReader, Reading, Secrets, Settings, Space, ThemeShelf,
+    ToolResult, tr_with,
 };
 
 use crate::branches::Branches;
@@ -56,6 +57,7 @@ use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
 use crate::visits::Visit;
+use crate::wall::crashed;
 use crate::wasm::programs::MakeApp;
 pub(crate) use bus::RECENT_EVENTS;
 use bus::take_pixels;
@@ -404,6 +406,9 @@ impl Runtime {
             received.payload["picture"]["pixels"] = pixels;
         }
         let commands = app.update(received);
+        if let Some(reason) = app.crash() {
+            return self.forget_crash(&message.window_id, &keeper, &before, &reason);
+        }
         self.give_to_main(&message.window_id)?;
         let after = self.app_mut(&keeper)?.snapshot();
         let changed = before != after;
@@ -443,6 +448,27 @@ impl Runtime {
             self.submit(request, &capabilities);
         }
         self.close_when_saved(&message.window_id)
+    }
+
+    /// The code of the app crashed at a message. Then that message never happened: the app goes on as it was
+    /// before.
+    fn forget_crash(
+        &mut self,
+        window_id: &str,
+        keeper: &str,
+        before: &AppState,
+        reason: &str,
+    ) -> Result<(), OsError> {
+        self.app_mut(window_id)?.restore(before)?;
+        if window_id != keeper {
+            self.app_mut(keeper)?.restore(before)?;
+        }
+        let error = tr_with(
+            "The app made a mistake, so that step didn't happen: {reason}",
+            &[("reason", &reason)],
+        );
+        self.set_error(window_id, Some(error));
+        Err(OsError::Invalid(crashed(reason)))
     }
 
     /// Whether something that followed from this event still runs or waits for a person.

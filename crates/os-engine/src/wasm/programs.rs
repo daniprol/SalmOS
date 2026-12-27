@@ -19,6 +19,7 @@ use super::app::{WasmApp, look};
 use super::program::Program;
 use crate::lua::pin::{limit, unpin};
 use crate::runtime::AppFromSource;
+use crate::wall::walled;
 
 const FOLDER: &str = "programs";
 const WASM: &str = "-- wasm:";
@@ -66,11 +67,15 @@ impl Programs {
         }))
     }
 
-    /// Opens apps with a program, and leaves all others to `from_source`.
+    /// Opens apps with a program, and leaves all others to `from_source`. Each gets a wall around it.
     pub(crate) fn or(self, from_source: AppFromSource) -> MakeApp {
-        Rc::new(move |id, code| match self.load(id, code) {
-            Some(app) => Ok(Box::new(app?)),
-            None => from_source(id, code),
+        let programs = Rc::new(self);
+        Rc::new(move |id, code| {
+            let (programs, id, code) = (programs.clone(), id.to_string(), code.to_string());
+            walled(Rc::new(move || match programs.load(&id, &code) {
+                Some(app) => Ok(Box::new(app?)),
+                None => from_source(&id, &code),
+            }))
         })
     }
 

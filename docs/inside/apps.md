@@ -13,6 +13,7 @@
 | `os-engine/src/runtime.rs` | The loop. `Runtime::dispatch` is the way in, `Runtime::tick` brings timers and results |
 | `os-engine/src/desktop/mod.rs` | The windows, and a table of all `os.` messages |
 | `os-engine/src/effects/mod.rs` | Carries out commands, now or in the background |
+| `os-engine/src/wall.rs` | Keeps a crash inside of the app that made it |
 | `os-engine/src/apps/` | The apps written in Rust, such as Files and Settings |
 | `os-engine/src/lua/` | Lua apps and patches. `dsl.lua` defines the widgets and commands |
 | `os-engine/src/wasm/` | Apps that are WebAssembly programs |
@@ -42,6 +43,9 @@ There are limits against going in circles: 100 messages that cause each other, 2
 - **Only an app with the capability `desktop` can have a widget with an `os.` id**, and never one that answers a question.
 - **A selection belongs to the app, an open menu to the renderer.** `List` and `Table` have `selected` and `drops`, and
   `Window.menus` has what a right click offers (`os-core/src/ui/menu.rs`). An item sends its id like a button.
+- **A crash ends one step, not the desktop.** Every app has a wall around it (`wall.rs`). When its `update` panics, the message never happened: a
+  new copy of the app gets the state from before. When it can't show itself, its window says so, and undo helps. No wall stops a program without memory or with an
+  endless recursion, so files of strangers are read by a program of its own.
 - **Nothing keeps the person out.** An app that can't start gets a stand-in that keeps its data (`desktop/stand_in.rs`), and an
   app that goes in circles is stopped on its own.
 

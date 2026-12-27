@@ -129,6 +129,12 @@ pub trait App {
         0
     }
 
+    /// Why the code of the app crashed, until it gets a new state. Only the wall that the OS puts around
+    /// every app answers this.
+    fn crash(&self) -> Option<String> {
+        None
+    }
+
     /// Called before `view` when the desktop changed. Only system apps need it.
     fn observe(&mut self, _system: &SystemInfo) {}
 }

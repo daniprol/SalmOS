@@ -81,5 +81,7 @@ One SQLite file. JSON is stored as text, so that any SQLite program can show it.
 
 ## After a crash
 
+A crash in one app stays in that app: see [Apps](apps.md). The rest of this part is about the whole program.
+
 The next start reads the session and goes on. An app that can't start any more gets a stand-in that holds its data. A run of an agent that was at work is marked as
 interrupted, and nothing of it runs a second time.
