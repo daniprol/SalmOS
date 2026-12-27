@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" alt="The SalmOS logo: a salmon in the shape of an S" width="112" height="112">
+
 # SalmOS
 
 ![The SalmOS desktop in its first theme, with Notes, Files and Terminal open](docs/images/desktop.png)

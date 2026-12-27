@@ -1,3 +1,5 @@
+![The SalmOS logo: a salmon in the shape of an S](images/logo.svg){ .logo width="112" height="112" }
+
 # SalmOS
 
 SalmOS is a desktop where every window is live data. You see widgets, and AI agents read and use

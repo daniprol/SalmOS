@@ -2,6 +2,9 @@
 .md-typeset img {
   border-radius: 0.4rem;
 }
+.md-typeset img.logo {
+  border-radius: 0;
+}
 
 /* Keeps a combination such as Ctrl+Z on one line. */
 .md-typeset .keys {
