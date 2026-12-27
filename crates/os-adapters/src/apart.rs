@@ -4,10 +4,10 @@
 //! memory. So a second `salmos` program does it: it gets the open file as its input and nothing else, has little
 //! time and memory, and answers with bytes. Whatever happens to it, the desktop goes on.
 //!
-//! [`read`] is the side of the desktop, and [`limit_myself`] and [`input`] are that of the other program.
+//! [`read`] and [`ask`] are the side of the desktop, and [`limit_myself`] and [`input`] are that of the other program.
 
 use std::fs::File;
-use std::io::{Error, Read};
+use std::io::{Error, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{RecvTimeoutError, channel};
@@ -44,14 +44,38 @@ pub fn read(
         return Err(OsError::File(tr("the file is larger than 256 MB").into()));
     }
     let file = File::open(path).map_err(failed)?;
-    let mut child = command
-        .env_clear()
-        .stdin(file)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(failed)?;
+    let answer = run(command.stdin(file), None, timeout, most).map_err(failed)?;
+    answer.ok_or_else(|| OsError::File(tr("it takes too long to open this file").into()))
+}
+
+/// The same for bytes that are in no file.
+pub fn ask(
+    mut command: Command,
+    input: Vec<u8>,
+    timeout: Duration,
+    most: u64,
+) -> Result<Vec<u8>, OsError> {
+    let answer = run(command.stdin(Stdio::piped()), Some(input), timeout, most);
+    let answer = answer.map_err(|error| OsError::Invalid(error.to_string()))?;
+    answer.ok_or_else(|| OsError::Invalid(tr("it takes too long").into()))
+}
+
+/// What the program answers. `None` when its time is over.
+fn run(
+    command: &mut Command,
+    input: Option<Vec<u8>>,
+    timeout: Duration,
+    most: u64,
+) -> Result<Option<Vec<u8>>, Error> {
+    let mut child = command.env_clear().stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     let stdout = child.stdout.take();
+    let stdin = child.stdin.take();
+    let writer = thread::spawn(move || {
+        if let Some((mut stdin, input)) = stdin.zip(input) {
+            // It fails when the program has ended before it has read everything.
+            let _ = stdin.write_all(&input);
+        }
+    });
     let (done, waits) = channel::<()>();
     let guard = thread::spawn(move || {
         let is_late = waits.recv_timeout(timeout) == Err(RecvTimeoutError::Timeout);
@@ -61,11 +85,14 @@ pub fn read(
     let mut answer = Vec::new();
     let read = stdout.map(|stdout| stdout.take(most).read_to_end(&mut answer));
     drop(done);
-    if guard.join().unwrap_or(false) {
-        return Err(OsError::File(tr("it takes too long to open this file").into()));
+    let is_late = guard.join().unwrap_or(false);
+    // The program has ended, so nothing holds it any more.
+    let _ = writer.join();
+    if is_late {
+        return Ok(None);
     }
-    read.transpose().map_err(failed)?;
-    Ok(answer)
+    read.transpose()?;
+    Ok(Some(answer))
 }
 
 /// The program has answered or used up its time.
@@ -75,7 +102,7 @@ fn end(mut child: Child) {
     let _ = child.wait();
 }
 
-/// The file, for the program that reads it.
+/// The file or the bytes, for the program that reads them.
 pub fn input() -> std::io::Result<Vec<u8>> {
     let mut file = Vec::new();
     std::io::stdin().lock().take(MAX_FILE_BYTES).read_to_end(&mut file)?;

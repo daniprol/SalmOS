@@ -1,15 +1,18 @@
 //! A document as a table: the names of the columns, the numbers of the rows, and the cells between them.
 
 use os_core::document::column_name;
+use os_core::document::results::ShownKind;
 use os_look::canvas::rect;
 
 use super::Painter;
-use crate::ui::layout::document::CELL_MARGIN;
-use crate::ui::layout::{DocumentPart, DocumentRow, Sheet};
+use crate::ui::layout::document::{CELL_MARGIN, CellText};
+use crate::ui::layout::{DocumentPart, Sheet};
 use crate::ui::rect::Rect;
 
 /// Around the selected cells.
 const FRAME: f32 = 2.0;
+/// A long text goes on over so many empty cells.
+const COLUMNS_TO_COVER: usize = 12;
 
 impl Painter<'_> {
     pub(super) fn sheet(&mut self, part: &DocumentPart, sheet: &Sheet) {
@@ -24,7 +27,7 @@ impl Painter<'_> {
             .collect();
         self.sheet_names(part, sheet, &shown);
         self.ui.c.clip(view.into(), [0.0; 4]);
-        let chosen = self.chosen_cells(part, sheet);
+        let chosen = part.chosen_cells();
         if let Some(chosen) = chosen {
             self.ui.c.rect(chosen.into(), theme.accent.a(22));
         }
@@ -33,9 +36,11 @@ impl Painter<'_> {
                 self.missing_line(row);
                 continue;
             };
-            for column in &shown {
-                if let (Some(text), Some(place)) = (cells.get(*column), sheet.cell(row, *column)) {
-                    self.cell(text, place, part.row_h);
+            // A long text can begin on the left of the view.
+            let first = shown.first().map_or(0, |first| first.saturating_sub(COLUMNS_TO_COVER));
+            for column in first..shown.last().map_or(0, |last| last + 1) {
+                if let (Some(cell), Some(place)) = (cells.get(column), sheet.cell(row, column)) {
+                    self.cell(cell, place, free_beside(sheet, cells, column), part.row_h);
                 }
             }
         }
@@ -59,6 +64,10 @@ impl Painter<'_> {
                 chosen.h as f32 + line_w,
             );
             self.ui.c.ring(place, [0.0; 4], FRAME, &os_look::skin::Fill::Solid(color));
+            if let Some(handle) = part.handle() {
+                self.ui.c.rect(handle.inset(-1).into(), theme.paper());
+                self.ui.c.rect(handle.into(), theme.accent);
+            }
         }
         if let Some(area) = &sheet.typed {
             let place = Rect { x: area.view.x - 2, w: area.view.w + 4, ..area.view };
@@ -91,10 +100,10 @@ impl Painter<'_> {
         }
         self.ui.c.unclip();
         self.ui.c.clip(numbers.into(), [0.0; 4]);
-        for row in &part.rows {
+        for (row, number) in part.rows.iter().zip(&sheet.numbers) {
             let place = Rect { x: numbers.x, w: numbers.w, h: part.row_h, y: row.rect.y };
             let is_chosen = sheet.has_row(row, part.row_h);
-            self.name_of(place, &(row.line + 1).to_string(), 0.5, is_chosen);
+            self.name_of(place, &number.to_string(), 0.5, is_chosen);
         }
         self.ui.c.unclip();
         let below = rect(top.x as f32, top.bottom() as f32 - line_w, top.w as f32, line_w);
@@ -113,26 +122,33 @@ impl Painter<'_> {
         self.ui.c.label(place.into(), name, theme.small, ink, align);
     }
 
-    /// Several lines are below each other. Numbers end at the right edge, so that they can be compared.
-    fn cell(&mut self, text: &str, place: Rect, row_h: i32) {
+    /// Several lines are below each other. Numbers end at the right edge, so that they can be compared. A text
+    /// that is too long goes on over the empty cells beside it, which are `free` pixels wide.
+    fn cell(&mut self, cell: &CellText, place: Rect, free: i32, row_h: i32) {
         let theme = self.ui.t;
-        let room = Rect { x: place.x + CELL_MARGIN, w: place.w - CELL_MARGIN * 2, ..place };
-        let align = if is_number(text) { 1.0 } else { 0.0 };
-        for (line, text) in (0..).zip(text.lines()) {
+        let align = match cell.kind {
+            Some(ShownKind::Number) => 1.0,
+            Some(ShownKind::Error) => 0.5,
+            Some(ShownKind::Words) => 0.0,
+            None if is_number(&cell.text) => 1.0,
+            None => 0.0,
+        };
+        let ink =
+            if cell.kind == Some(ShownKind::Error) { theme.warning_ink() } else { theme.text };
+        let more = if align == 0.0 { free } else { 0 };
+        let room = Rect { x: place.x + CELL_MARGIN, w: place.w + more - CELL_MARGIN * 2, ..place };
+        for (line, text) in (0..).zip(cell.text.lines()) {
             let line = Rect { y: place.y + line * row_h, h: row_h, ..room };
-            self.ui.c.label_cut(line.into(), text, theme.body, theme.text, align);
+            self.ui.c.label_cut(line.into(), text, theme.body, ink, align);
         }
     }
+}
 
-    /// The box around the selected cells, as far as their rows are on the screen.
-    fn chosen_cells(&self, part: &DocumentPart, sheet: &Sheet) -> Option<Rect> {
-        let is_chosen = |row: &&DocumentRow| sheet.has_row(row, part.row_h);
-        let mut rows = part.rows.iter().filter(is_chosen);
-        let first = rows.next()?;
-        let last = rows.next_back().unwrap_or(first);
-        let right = sheet.block.right.min(sheet.columns.len().checked_sub(1)?);
-        Some(sheet.cell(first, sheet.block.left)?.union(sheet.cell(last, right)?))
-    }
+/// How many pixels are empty on the right of a cell.
+fn free_beside(sheet: &Sheet, cells: &[CellText], column: usize) -> i32 {
+    let is_free = |column: &usize| cells.get(*column).is_none_or(|cell| cell.text.is_empty());
+    let columns = (column + 1..sheet.columns.len()).take(COLUMNS_TO_COVER);
+    columns.take_while(is_free).map(|column| sheet.columns[column].1).sum()
 }
 
 /// Such as `-1,250.50`, `3 %` and `12 €`, but no dates and no names with a number.

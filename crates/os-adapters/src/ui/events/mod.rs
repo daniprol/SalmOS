@@ -90,6 +90,7 @@ use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use answering::ShownCard;
 use carrying::MovedIcon;
 use document::following::{Known, TypedLines};
+use document::pasting::CopiedCells;
 use finding::Finder;
 use follow::{Dropped, Question};
 pub use key::{Key, Mods, press};
@@ -193,6 +194,8 @@ pub struct Controller {
     /// Shared by all inputs of this screen. A window keeps it the same as the clipboard of the
     /// computer.
     pub clipboard: String,
+    /// The cells of a table that are in it, for as long as it stays the same.
+    copied_cells: Option<CopiedCells>,
     /// The person chose Paste in a menu. See [`Controller::takes_paste`].
     wants_paste: bool,
     /// The column that the up and down keys try to stay in.

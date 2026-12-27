@@ -187,7 +187,8 @@ end
   the line where the person writes. Ctrl+B and Ctrl+I style the selected words, Enter goes on with a list, and Tab moves a line of
   a list in. The file stays plain Markdown.
 - In a table, `letter` means the column: `show = { from = { line = 3, letter = 2 } }` goes to B3. A row has the number of its line in the
-  file. A cell that changes is written into its line, and all others stay as they were. There are no formulas.
+  file. A cell that changes is written into its line, and all others stay as they were. A cell that starts with `=` shows the
+  result of its formula, and the person clicks on cells to put their names into one.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
   changes. Without `to` it only places the caret. Lines and letters count from 1.
 - `against = "old.txt"` shows what is different from this other file: new lines are green, and those that are gone stand in red where
@@ -211,7 +212,7 @@ right end of its space, for a number or a short note.
 `redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
 `calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag`,
 `key`, `keyboard`, `mail`, `inbox`, `send`, `reply`, `reply_all`, `archive`, `attach`, `snooze`,
-`users`, `chat`, `hash`, `share`, `laptop`, `person`, `store`, `link`, `cast` and `salmos`. `label` is optional. A click sends the message without fields.
+`users`, `chat`, `hash`, `share`, `laptop`, `person`, `store`, `link`, `cast`, `table` and `salmos`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 

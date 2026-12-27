@@ -34,6 +34,7 @@ out like those of a live agent, with the same permissions.
 
 - **A live agent.** Any request without a recording gets the reply that there is no live AI.
 - **Terminal, Browser and Viewer.** A web page can't start other programs.
+- **Results of formulas.** Sheets shows the formulas themselves.
 - **SalmIRC.** A web page can't reach chat networks.
 - **Apps from a link.** Importing the code of an app as text works.
 - **Scheduled, Activity and Usage.** They would have nothing to show.

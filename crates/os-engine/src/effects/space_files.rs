@@ -42,6 +42,7 @@ impl Runtime {
             | Command::OpenDocument { path }
             | Command::CloseDocument { path }
             | Command::OpenPath { path, .. }
+            | Command::ReadCells { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
             | Command::DeletePath { path }

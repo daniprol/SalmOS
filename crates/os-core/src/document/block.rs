@@ -13,6 +13,14 @@ pub struct Block {
     pub right: usize,
 }
 
+/// The rows and the columns that a name such as `B2:C5`, `3:4` or `B:C` is about, with the last ones, from 0.
+/// `None` for all of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Named {
+    pub rows: Option<(usize, usize)>,
+    pub columns: Option<(usize, usize)>,
+}
+
 /// Lines of a document that begin with a whole row.
 #[derive(Debug, Clone, Copy)]
 pub struct Rows<'l> {
@@ -37,6 +45,13 @@ impl Selection {
     }
 }
 
+impl From<Spot> for Block {
+    /// One cell.
+    fn from(at: Spot) -> Self {
+        Selection::caret(at).block()
+    }
+}
+
 impl Block {
     /// Such as `B2` or `B2:C5`. The numbers are those of the lines in the file.
     pub fn name(&self) -> String {
@@ -53,6 +68,38 @@ pub fn column_name(column: usize) -> String {
         0 => letter.into(),
         more => column_name(more - 1) + &letter.to_string(),
     }
+}
+
+impl Named {
+    /// Reads a name. The corners can be in any order, and small letters and `$` do no harm.
+    pub fn parse(name: &str) -> Option<Self> {
+        let name = name.trim().replace('$', "");
+        let (first, last) = name.split_once(':').unwrap_or((&name, &name));
+        let (first, last) = (corner(first)?, corner(last)?);
+        let both = |first: Option<usize>, last: Option<usize>| match (first, last) {
+            (Some(first), Some(last)) => Some(Some((first.min(last), first.max(last)))),
+            (None, None) => Some(None),
+            _ => None,
+        };
+        let it = Named { rows: both(first.0, last.0)?, columns: both(first.1, last.1)? };
+        (it.rows.is_some() || it.columns.is_some()).then_some(it)
+    }
+}
+
+/// The row and the column of `B2`, `B` or `2`, from 0.
+fn corner(name: &str) -> Option<(Option<usize>, Option<usize>)> {
+    let digits = name.find(|sign: char| !sign.is_ascii_alphabetic()).unwrap_or(name.len());
+    let (letters, digits) = name.split_at(digits);
+    // No spreadsheet has more columns than three letters can name.
+    if letters.len() > 3 || digits.len() > 7 || name.is_empty() {
+        return None;
+    }
+    let column = letters.bytes().try_fold(0, |column: usize, letter| {
+        Some(column * 26 + usize::from(letter.to_ascii_uppercase() - b'A') + 1)
+    })?;
+    let row: usize =
+        if digits.is_empty() { 0 } else { digits.parse().ok().filter(|row| *row > 0)? };
+    Some((row.checked_sub(1), column.checked_sub(1)))
 }
 
 /// A text as it is copied from one cell, so that [`Rows::put`] doesn't take it apart.
@@ -77,52 +124,63 @@ impl Rows<'_> {
     }
 
     /// The step that puts copied cells in the place of the selected ones, and what is selected afterwards. One
-    /// text goes into all of them. Several begin in the first one, and take as much room as they need.
-    /// `None` when not all of these rows are here. The step has the same lines twice when nothing changes.
+    /// text goes into all of them. Several begin in the first one, and take as much room as they need, also
+    /// below the last row. `None` when not all of these rows are here. The step has the same lines twice when
+    /// nothing changes.
     pub fn put(&self, selection: Selection, copied: &str) -> Option<(Step, Selection)> {
         let block = selection.block();
-        let (top, bottom) = self.inside(block)?;
+        let (top, bottom) = (block.top.checked_sub(self.first)?, block.bottom - self.first);
+        let has_end = self.first + self.lines.len() == self.total;
         let new = copied_cells(copied);
         let rows = rows_of(self.lines, self.separator);
-        let from = rows.iter().position(|row| row.contains(&top))?;
-        let one = new.iter().flatten().count() == 1;
-        let count = match one {
-            true => rows[from..].iter().take_while(|row| row.start <= bottom).count(),
-            false => new.len(),
+        // Each line below the last one is an empty row.
+        let row_at = |line: usize| match line.checked_sub(self.lines.len()) {
+            Some(below) => has_end.then_some(rows.len() + below),
+            None => rows.iter().position(|row| row.contains(&line)),
         };
-        let has_end = self.first + self.lines.len() == self.total;
-        if from + count > rows.len() && !has_end {
+        let (from, last) = (row_at(top)?, row_at(bottom)?);
+        let one = new.iter().flatten().count() == 1;
+        let end = match one {
+            // There is nothing to empty.
+            true if new[0][0].is_empty() => (last + 1).min(rows.len()),
+            true => last + 1,
+            false => from + new.len(),
+        };
+        if end > rows.len() && !has_end {
             return None;
         }
-        let mut after = Vec::new();
-        for index in 0..count {
-            let row = rows.get(from + index).map(|row| text_of(&self.lines[row.clone()]));
+        // The rows between the last one and the first new one.
+        let between = if end > from { from.saturating_sub(rows.len()) } else { 0 };
+        let mut after = vec![Line::default(); between];
+        for index in from..end {
+            let row = rows.get(index).map(|row| text_of(&self.lines[row.clone()]));
             let row = row.unwrap_or_default();
             after.extend(lines_of(&match one {
                 true => self.filled(row, block, &new[0][0]),
                 false => (block.left..)
-                    .zip(&new[index])
+                    .zip(&new[index - from])
                     .fold(row, |row, (column, text)| with_cell(&row, self.separator, column, text)),
             }));
         }
-        let start = rows[from].start;
-        let end = rows.get(from + count - 1).map_or(self.lines.len(), |row| row.end);
-        let old = self.lines[start..end].to_vec();
+        let start = rows.get(from).map_or(self.lines.len(), |row| row.start);
+        let old_end = rows.get(end.max(1) - 1).map_or(self.lines.len(), |row| row.end);
+        let old = self.lines[start..old_end.max(start)].to_vec();
         // The empty line at the end is the line break of the last row, and the place for the next one.
         let is_empty = |line: Option<&Line>| line.is_some_and(|line| line.text.is_empty());
-        if has_end && end == self.lines.len() && is_empty(old.last()) && !is_empty(after.last()) {
+        let was_last = has_end && old_end >= self.lines.len() && is_empty(self.lines.last());
+        if was_last && !after.is_empty() && !is_empty(after.last()) {
             after.push(Line::default());
         }
-        let at = self.first + start;
         let selection = match one {
             true => selection,
             false => {
                 let columns = new.iter().map(Vec::len).max().unwrap_or(1);
-                let to = Spot { line: at + count - 1, letter: block.left + columns - 1 };
-                Selection { from: Spot { line: at, letter: block.left }, to }
+                let from = Spot { line: block.top, letter: block.left };
+                let line = block.top + new.len() - 1;
+                Selection { from, to: Spot { line, letter: block.left + columns - 1 } }
             }
         };
-        Some((Step::Lines { at, old, new: after }, selection))
+        Some((Step::Lines { at: self.first + start, old, new: after }, selection))
     }
 
     /// The row with this text in all cells of a block.
@@ -176,6 +234,18 @@ mod tests {
     }
 
     #[test]
+    fn names_are_read_in_every_form() {
+        let read = |name| Named::parse(name).map(|it| (it.rows, it.columns));
+        assert_eq!(read("B2"), Some((Some((1, 1)), Some((1, 1)))));
+        assert_eq!(read("$c$5:b2"), Some((Some((1, 4)), Some((1, 2)))));
+        assert_eq!(read("3:4"), Some((Some((2, 3)), None)));
+        assert_eq!(read(" AA:B "), Some((None, Some((1, 26)))));
+        for wrong in ["", ":", "B0", "2B", "B:3", "B2:C", "Prices", "A1:B2:C3", "é1"] {
+            assert_eq!(read(wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
     fn one_text_fills_all_selected_cells() {
         let after = |text, copied| put(text, block((0, 1), (1, 2)), copied).0;
         assert_eq!(after("a,b,c,d\ne\nf", "x"), "a,x,x,d\ne,x,x\nf");
@@ -194,6 +264,15 @@ mod tests {
         let last = block((1, 0), (1, 0));
         assert_eq!(put("a\n", last, "b").0, "a\nb\n");
         assert_eq!(put("a\nb", last, "c").0, "a\nc");
+    }
+
+    #[test]
+    fn there_is_room_below_the_last_row() {
+        assert_eq!(put("a,b\n", block((3, 1), (3, 1)), "x").0, "a,b\n\n\n,x\n");
+        assert_eq!(put("a,b", block((1, 0), (2, 0)), "x").0, "a,b\nx\nx");
+        assert_eq!(put("a", block((2, 0), (2, 0)), "1\n2").0, "a\n\n1\n2");
+        assert_eq!(put("a\n", block((0, 0), (9, 0)), "").0, "\n");
+        assert_eq!(put("a\n", block((5, 0), (9, 0)), "").0, "a\n");
     }
 
     #[test]

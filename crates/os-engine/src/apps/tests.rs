@@ -39,6 +39,7 @@ mod pipes;
 mod private;
 mod programs;
 mod scheduled;
+mod sheets;
 mod shortcuts_page;
 mod spaces;
 mod system_apps;

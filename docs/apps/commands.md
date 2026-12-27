@@ -162,6 +162,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `selection` |
 | `cmd.close_document(path)` | `fs_read` | | Lets go of a document that no widget shows any more. What was typed is saved |
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
+| `cmd.read_cells(path, at)` | `fs_read` | `cells_read` | `path`, `at`, `rows`: a list for each row, with the numbers and texts in it |
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
@@ -170,6 +171,20 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
 - `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With
   `at = msg.selection` it does so only in this place.
+- `cmd.edit_document { path = "a.csv", table = { ... } }` changes a table, and the formulas follow. It takes a list of these, with
+  cells named as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`.
+
+    | | |
+    | :-- | :-- |
+    | `{ change = "put", at = "B2", text = "=SUM(B3:B9)" }` | Writes in cells. Several have a tab between them and a line for each row |
+    | `{ change = "insert", at = "3:4" }` | Makes as many empty rows or columns, before these |
+    | `{ change = "remove", at = "B" }` | Takes rows or columns out |
+    | `{ change = "fill", at = "B2:B9", from = "B2" }` | Goes on with `from` in all of `at` |
+    | `{ change = "sort", by = "B2", down = true }` | Sorts the rows around this cell by its column, up to the next empty row. With `at` only these |
+
+- For a table, the message `document` also has `cells`, the name of what is selected, `cell`, with the `name`, the `text` and what is `shown`
+  of the one with the keyboard, and `numbers`, with `count`, `sum`, `average`, `min` and `max` of what is selected.
+- `read_cells` gives the results of formulas. They come a moment after a change, and then `document` comes again. Up to 20,000 cells at once.
 - `cmd.edit_document { path = "a.txt", take_back = { against = "old.txt", at = msg.selection } }` brings back the lines of the other file
   where the selection is, and everywhere without `at`. Both files have to be open.
 - `cmd.find_in_document { path = "a.txt", against = "old.txt", from = msg.selection }` goes to the next lines that are different.

@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::results::Results;
 use super::{Line, LineKind, Mark};
 
 /// How a document looks in its widget.
@@ -22,6 +23,10 @@ pub enum DocumentLook {
 pub struct TableShape {
     /// The sign between two cells.
     pub separator: char,
+    /// The number of the first row in [`Seen::lines`], from 0. A row of a file can have several lines, and the
+    /// formulas count rows.
+    #[serde(default)]
+    pub first_row: usize,
     /// How wide each column is, in letters.
     pub widths: Vec<usize>,
 }
@@ -75,6 +80,9 @@ pub struct Seen {
     /// What each of `lines` is on a page, when the file says it with signs, like Markdown. Otherwise empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kinds: Vec<LineKind>,
+    /// What cells show instead of their words: one list for each of `lines`, or none at all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub results: Results,
     /// What is different from the document that it is compared with, for the lines that are here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<Changed>,

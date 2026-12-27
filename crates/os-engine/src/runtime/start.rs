@@ -6,9 +6,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, Fetcher,
-    FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError, PackageReader, People,
-    PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
+    AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display, EventStore,
+    Fetcher, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError, PackageReader,
+    People, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -68,6 +68,8 @@ pub struct RuntimeConfig {
     pub fetcher: Option<Fetcher>,
     /// Opens photos and PDFs.
     pub pictures: Option<PictureReader>,
+    /// Works out the formulas of tables.
+    pub calculator: Option<Calculator>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
     /// Reaches the outside services that the person connects.
@@ -110,6 +112,7 @@ impl RuntimeConfig {
             package_reader: None,
             fetcher: None,
             pictures: None,
+            calculator: None,
             secrets: None,
             services: None,
             mail: None,
@@ -166,6 +169,7 @@ impl Runtime {
             fetcher: config.fetcher,
             updates: Updates::default(),
             pictures: config.pictures,
+            calculator: config.calculator,
             secrets: config.secrets,
             links: Links::new(config.services),
             mail: config.mail,

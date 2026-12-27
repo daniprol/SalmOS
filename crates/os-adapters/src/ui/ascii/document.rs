@@ -43,13 +43,13 @@ fn draw_cells(grid: &mut Grid, part: &DocumentPart, sheet: &Sheet) {
         }
     }
     grid.clip = clip;
-    for (row, cells) in part.rows.iter().zip(&sheet.cells) {
+    for ((row, cells), number) in part.rows.iter().zip(&sheet.cells).zip(&sheet.numbers) {
         let y = row.rect.y + part.row_h / 2;
-        grid.text(part.numbers.x, y, &(row.line + 1).to_string());
-        for (column, text) in cells.iter().flatten().enumerate() {
+        grid.text(part.numbers.x, y, &number.to_string());
+        for (column, cell) in cells.iter().flatten().enumerate() {
             let Some(place) = sheet.cell(row, column) else { break };
             grid.clip = clip.intersect(place).intersect(part.view);
-            grid.text(place.x + CELL_W, y, &text.replace('\n', " "));
+            grid.text(place.x + CELL_W, y, &cell.text.replace('\n', " "));
         }
         grid.clip = clip;
     }

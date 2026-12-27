@@ -175,6 +175,9 @@ impl Runtime {
                 }
             }
             JobResult::Files(files) => self.take_files(files),
+            JobResult::Calculated { path, version, result } => {
+                self.show_results(&path, version, result);
+            }
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }
     }

@@ -478,6 +478,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::CloseDocument { .. }
         | Command::OpenPath { .. }
         | Command::FindInDocument { .. }
+        | Command::ReadCells { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
         Command::WriteFile { .. }

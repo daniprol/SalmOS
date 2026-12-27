@@ -339,7 +339,8 @@ impl Runtime {
             Command::OpenDocument { .. }
             | Command::CloseDocument { .. }
             | Command::EditDocument { .. }
-            | Command::FindInDocument { .. } => self.use_document(&request),
+            | Command::FindInDocument { .. }
+            | Command::ReadCells { .. } => self.use_document(&request),
             Command::ListDir { .. }
             | Command::ReadFile { .. }
             | Command::WriteFile { .. }

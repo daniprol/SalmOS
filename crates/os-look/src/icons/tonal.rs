@@ -60,6 +60,7 @@ fn ground_of(name: &str) -> u32 {
         "history" => 0x00796b,
         "showcase" => 0xc2185b,
         "usage" => 0x00838f,
+        "table" => 0x2e7d32,
         "activity" => 0x512da8,
         "schedule" => 0xc62828,
         "apps" => 0x3949ab,

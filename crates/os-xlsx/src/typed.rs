@@ -78,7 +78,7 @@ enum Bracket {
 }
 
 /// Whether values and signs take turns, and every bracket has its other half.
-fn is_complete(formula: &str) -> bool {
+pub fn is_complete(formula: &str) -> bool {
     use Before::{Cells, Function, Gap, Nothing, Value};
     let mut before = Nothing;
     let mut open: Vec<Bracket> = Vec::new();

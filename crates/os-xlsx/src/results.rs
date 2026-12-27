@@ -184,14 +184,14 @@ fn new_results(
                 _ => reached.add(&sheet.name, cell.at),
             }
             if new.is_some() || cell.value.is_some() {
-                of_sheet.insert(cell.at, CellEdit { new: Some(New::Result(new)), format: None });
+                of_sheet.insert(cell.at, New::Result(new).into());
             }
         })?;
     }
     for formula in reached.follow(doubtful) {
         if formula.has_result {
-            let edit = CellEdit { new: Some(New::Result(None)), format: None };
-            edits.entry(formula.part).or_default().insert(formula.at, edit);
+            let none = New::Result(None).into();
+            edits.entry(formula.part).or_default().insert(formula.at, none);
         }
     }
     edits.retain(|_, edits| !edits.is_empty());
@@ -240,7 +240,11 @@ impl Reached {
                 Step::Merge { .. } | Step::Shift { .. } | Step::RenameSheet { .. } => {
                     reached.is_everything = true;
                 }
-                Step::Format { .. } | Step::AddSheet { .. } | Step::Unmerge { .. } => {}
+                Step::Format { .. }
+                | Step::Look { .. }
+                | Step::Width { .. }
+                | Step::AddSheet { .. }
+                | Step::Unmerge { .. } => {}
             }
         }
         reached

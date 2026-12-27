@@ -12,11 +12,13 @@ use crate::{Content, Refused, Whole};
 
 pub struct Table {
     part: String,
+    /// As formulas have it.
+    pub name: String,
     pub area: Area,
     /// 0 or 1, as for `totals`.
-    headers: u32,
-    totals: u32,
-    columns: Vec<String>,
+    pub headers: u32,
+    pub totals: u32,
+    pub columns: Vec<String>,
 }
 
 pub fn all(book: &mut Book, sheet: &Sheet) -> Result<Vec<Table>, Refused> {
@@ -29,6 +31,7 @@ pub fn all(book: &mut Book, sheet: &Sheet) -> Result<Vec<Table>, Refused> {
         let columns = find_all(&xml, "tableColumn")?;
         let table = || {
             Some(Table {
+                name: tag.get("displayName").or(tag.get("name")).unwrap_or_default().into(),
                 area: Area::parse(tag.get("ref")?)?,
                 headers: count("headerRowCount", 1)?,
                 totals: count("totalsRowCount", 0)?,
@@ -167,7 +170,7 @@ pub fn change_columns(
                     new.push(tag.with("name", &name).around(""));
                     let header = Some(New::Content(Content::Text(name)));
                     let at = Place::new(table.area.first.row, shift.at + added);
-                    headers.insert(at, CellEdit { new: header, format: None });
+                    headers.insert(at, CellEdit { new: header, ..CellEdit::default() });
                 }
             }
             if shift.position(number).is_some() {

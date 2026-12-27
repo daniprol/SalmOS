@@ -3,6 +3,7 @@
 use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
+use super::calculating::is_table;
 use super::comparing::changes_seen;
 use super::finding::mark_found;
 use super::{DOCUMENT, Document, Look, Place, plain};
@@ -15,6 +16,9 @@ pub(super) const WHOLE: usize = 1000;
 const MOST_APART: usize = 6000;
 /// How much of what is selected an agent sees, in letters.
 const MOST_SELECTED: usize = 2000;
+
+/// How many results of formulas an agent sees.
+const MOST_RESULTS: usize = 60;
 
 impl Runtime {
     /// Puts the visible lines into the widgets of a window.
@@ -53,8 +57,10 @@ impl Runtime {
         let looks = looks.filter(|(it, _)| it.window == window_id && it.widget == widget);
         let (first, end) =
             if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
-        let table = (look == DocumentLook::Table).then(|| document.table_shape());
-        let first = if table.is_some() { document.start_of_row(first) } else { first };
+        let row = (look == DocumentLook::Table).then(|| document.start_of_row(first));
+        let table = row.map(|(_, row)| document.table_shape(row));
+        let first = row.map_or(first, |(line, _)| line);
+        let results = if table.is_some() { document.results(first..end) } else { Vec::new() };
         let page = if look == DocumentLook::Page { document.page(first..end) } else { None };
         let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(first..end)));
         Seen {
@@ -64,6 +70,7 @@ impl Runtime {
             changes: Vec::new(),
             lines: document.lines()[first..end].to_vec(),
             colors,
+            results,
             total,
             version: document.version,
             problem: document.problem.clone(),
@@ -104,8 +111,14 @@ impl Runtime {
         let look = looks.find(|(place, look)| {
             place.window == window_id && place.who == human && look.path == path
         });
-        if let Some((_, look)) = look {
+        if let Some((_, look)) = &look {
             about["selection"] = json!(look.selection);
+        }
+        if is_table(path) {
+            let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
+            if let Value::Object(selected) = document.about_selected(selection) {
+                about.as_object_mut().into_iter().for_each(|it| it.extend(selected.clone()));
+            }
         }
         about
     }
@@ -140,7 +153,11 @@ impl Runtime {
                 let look = if is_table { DocumentLook::Table } else { DocumentLook::Code };
                 let selected = document.selected(selection, look).unwrap_or_default();
                 if is_table {
-                    fields.insert("cells".into(), json!(selection.block().name()));
+                    fields.insert(
+                        "cells".into(),
+                        document.about_selected(selection)["cells"].clone(),
+                    );
+                    fields.insert("results".into(), document.results_by_name(MOST_RESULTS));
                 }
                 if !selected.is_empty() {
                     fields.insert(

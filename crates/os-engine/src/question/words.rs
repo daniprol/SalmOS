@@ -244,6 +244,7 @@ impl Question {
             | Command::CloseDocument { path }
             | Command::OpenPath { path, .. }
             | Command::FindInDocument { path, .. }
+            | Command::ReadCells { path, .. }
             | Command::OpenPicture { path, .. } => {
                 (tr_with("read {path}", &[("path", path)]), tr(PRIVATE).into())
             }
