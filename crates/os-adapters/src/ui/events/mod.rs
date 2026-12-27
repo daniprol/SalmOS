@@ -91,6 +91,7 @@ use answering::ShownCard;
 use carrying::MovedIcon;
 use document::following::{Known, TypedLines};
 use document::pasting::CopiedCells;
+use document::rich::CopiedLines;
 use finding::Finder;
 use follow::{Dropped, Question};
 pub use key::{Key, Mods, press};
@@ -196,6 +197,7 @@ pub struct Controller {
     pub clipboard: String,
     /// The cells of a table that are in it, for as long as it stays the same.
     copied_cells: Option<CopiedCells>,
+    copied_lines: Option<CopiedLines>,
     /// The person chose Paste in a menu. See [`Controller::takes_paste`].
     wants_paste: bool,
     /// The column that the up and down keys try to stay in.

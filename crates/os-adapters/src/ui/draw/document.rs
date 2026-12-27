@@ -7,7 +7,8 @@ use os_look::skin::Rgba;
 use os_look::widgets::{Change, Token};
 
 use super::Painter;
-use crate::ui::layout::document::Letters;
+use crate::ui::font::text_width;
+use crate::ui::layout::document::{Letters, after_number};
 use crate::ui::layout::{DocumentPart, DocumentRow, Placed, Surface};
 use crate::ui::rect::{Rect, px};
 
@@ -78,6 +79,7 @@ impl Painter<'_> {
             };
             if part.look == DocumentLook::Page {
                 self.beside_line(part, row, seen.kind(row.line));
+                self.number_of(row, seen.number(row.line));
             }
             self.letters_of(row, letters, None, part.view);
             if let Some(selected) = part.selected_in(row) {
@@ -137,6 +139,21 @@ impl Painter<'_> {
         }
     }
 
+    /// The number of a line in a list, before its first row, and the edges of a cell.
+    fn number_of(&mut self, row: &DocumentRow, number: &str) {
+        let theme = self.ui.t;
+        if row.range.start == 0 && !number.is_empty() {
+            let w = text_width(row.font, number) + 1;
+            let x = row.rect.x - after_number(row.font) - w;
+            let place = Rect::new(x, row.rect.y, w, row.rect.h);
+            self.ui.c.label(place.into(), number, row.font, theme.text, 0.0);
+        }
+        // The rows of a cell all have the same edges.
+        for edge in row.cell.into_iter().flat_map(edges) {
+            self.ui.c.rect(edge.into(), theme.line);
+        }
+    }
+
     /// What a page has before the lines of a list or a quote, and behind code.
     fn beside_line(&mut self, part: &DocumentPart, row: &DocumentRow, kind: LineKind) {
         let theme = self.ui.t;
@@ -177,6 +194,17 @@ impl Painter<'_> {
         let bar = Rect::new(row.rect.x, row.rect.y + row.rect.h / 3, w.min(row.rect.w), h);
         self.ui.feed_bar(bar.into());
     }
+}
+
+/// The four sides of a cell. Those of the next one are at the same place.
+pub fn edges(cell: Rect) -> [Rect; 4] {
+    let Rect { x, y, w, h } = cell;
+    [
+        Rect::new(x, y, w + 1, 1),
+        Rect::new(x, y + h, w + 1, 1),
+        Rect::new(x, y, 1, h),
+        Rect::new(x + w, y, 1, h),
+    ]
 }
 
 /// The color of letters with these looks.

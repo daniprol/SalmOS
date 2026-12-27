@@ -4,7 +4,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Actor, Command, FileFormat, FileLines, Line, OsError};
+use os_core::{Actor, Command, FileFormat, FileLines, Line, LineKind, OsError};
 use serde_json::json;
 
 use super::tests::step;
@@ -50,6 +50,12 @@ impl TestDesk {
 
     fn settles(&mut self) {
         assert!(self.os.run_until_idle(Duration::from_secs(20)));
+    }
+
+    fn edits(&mut self, edit: serde_json::Value) {
+        let mut command = json!({ "cmd": "edit_document", "path": "a.toy" });
+        command.as_object_mut().unwrap().extend(edit.as_object().unwrap().clone());
+        self.run("one", serde_json::from_value(command).unwrap());
     }
 
     fn refused(&mut self) -> String {
@@ -276,4 +282,30 @@ fn a_new_file_has_nothing_in_it_and_no_text_becomes_one() {
         desk.run("two", write(path, content));
     }
     assert_eq!((desk.read("b.toy"), desk.read("a.toy").unwrap()), (None, "red|a\n".into()));
+}
+
+#[test]
+fn its_lines_say_themselves_what_they_are() {
+    let mut desk = TestDesk::with_toy("red|Trip\nblue|# two\n");
+    let at = json!({ "from": { "line": 0, "letter": 0 }, "to": { "line": 0, "letter": 4 } });
+    let style = |style: serde_json::Value| {
+        let mut style = style;
+        style["at"] = at.clone();
+        json!({ "style": style })
+    };
+    desk.edits(style(json!({ "kind": { "heading": 1 } })));
+    desk.edits(style(json!({ "look": "bold" })));
+    desk.edits(style(json!({ "align": "center" })));
+    let new = json!([{ "text": "one\ttwo", "kind": "row" }, "plain", { "text": "a", "kind": "numbered" }]);
+    desk.edits(json!({ "steps": [{ "step": "lines", "at": 1, "old": [], "new": new }] }));
+    let seen = desk.seen("one");
+    let title = &seen.lines[0];
+    assert_eq!((title.text.as_str(), title.kind), ("Trip", LineKind::Heading(1)), "no signs");
+    assert_eq!((title.align, title.marks.len()), (os_core::Align::Center, 1));
+    assert_eq!((seen.lines[1].text.as_str(), seen.lines[1].kind), ("one\u{1f}two", LineKind::Row));
+    assert_eq!(seen.lines[3].kind, LineKind::Numbered);
+
+    desk.run("one", Command::OutlineDocument { path: "a.toy".into() });
+    let outline = desk.result("one").1;
+    assert_eq!(outline["titles"], json!([{ "line": 0, "level": 1, "text": "Trip" }]));
 }

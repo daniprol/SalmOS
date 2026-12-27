@@ -1,7 +1,7 @@
 -- Write: documents with titles, lists and styles, for letters, reports and plans.
 --
--- A document is a Markdown file, so every other program and every agent can read it too. There is no code here
--- for typing, styles, saving or undo: the widget `Document` and the OS do all of that. The app only says
+-- A document is a Markdown file, which every other program and every agent can read, or a Word file. There is
+-- no code here for typing, styles, saving or undo: the widget `Document` and the OS do all of that. The app only says
 -- which document shows, and which style a button stands for.
 --
 -- `update` looks for a function in `on` with the name of the message. To change what one of them does, a
@@ -14,8 +14,9 @@ app = {
   capabilities = { "fs_read", "fs_write", "fs_delete" },
   messages = { "files_changed", "document", "open_file", "new_document", "find" },
   fields = {
-    open_file = { path = "a Markdown file, such as `documents/Plan.md`", line = "where to go, from 1" },
-    new_document = { title = "its name", text = "what is in it, in Markdown" },
+    open_file = { path = "a Markdown or Word file, such as `documents/Plan.md`", line = "where to go, from 1" },
+    new_document = { title = "its name", text = "what is in it, in Markdown",
+      word = "true for a Word file, which begins empty" },
     find = { value = "words to find in the open document" },
   },
   -- The model says only what shows. So undo is about what is in the documents, and never closes one.
@@ -50,8 +51,10 @@ function init()
     outline = nil,   -- { version, words, letters, titles }
     looks = 0,       -- counts up, so that an old timer can be told apart
     show = nil,      -- where to go in it: { from, to }
+    goes_to = nil,   -- the line to go to when the document has changed
     made = "",       -- the PDF that was just made
-    bar = nil,       -- the line above it: { does = "find" }, { does = "replace" } or { does = "rename" }
+    bar = nil,       -- the line above it: { does = "find" }, { does = "replace" }, { does = "rename" }
+                     -- or { does = "table" }
     bars = 0,        -- counts them, so that each one gets the keyboard
     words = "",      -- to find, and what replaces them
     with = "",
@@ -95,7 +98,8 @@ function on.dir_listed(m, msg)
   table.sort(m.files, function(a, b) return a:lower() < b:lower() end)
 end
 
-function is_document(name) return name:lower():match("%.md$") ~= nil end
+function is_word(name) return name:lower():match("%.doc[xm]$") ~= nil end
+function is_document(name) return is_word(name) or name:lower():match("%.md$") ~= nil end
 
 -- "documents/Plan.md" becomes "Plan".
 function title_of(path) return (path:match("[^/]*$"):gsub("%.%w+$", "")) end
@@ -119,7 +123,9 @@ end
 
 function on.new_document(m, msg)
   -- Which names are free? A window that just opened waits in line until it knows.
-  if not m.loaded then return { cmd.send("new_document", { title = msg.title, text = msg.text }) } end
+  if not m.loaded then
+    return { cmd.send("new_document", { title = msg.title, text = msg.text, word = msg.word }) }
+  end
   local title = (msg.title or ""):gsub("[/\\%c]", " "):match("^[%s%.]*(.-)%s*$")
   if title == "" then title = tr("Untitled") end
   local name, number = title, 1
@@ -127,8 +133,11 @@ function on.new_document(m, msg)
     number = number + 1
     name = title .. " " .. number
   end
+  if msg.word then return { cmd.write_file(FOLDER .. "/" .. name .. ".docx", "") } end
   return { cmd.write_file(FOLDER .. "/" .. name .. ".md", msg.text or "") }
 end
+
+function on.new_word_file(m) return on.new_document(m, { word = true }) end
 
 function is_taken(m, title)
   for _, path in ipairs(m.files) do
@@ -201,12 +210,16 @@ end
 function on.document(m, msg)
   if msg.path ~= m.path then return end
   local is_other = not m.about or m.about.version ~= msg.version
-  local is_first = not m.outline
-  m.about = { version = msg.version, saved = msg.saved, problem = msg.problem,
-    selection = msg.selection, style = msg.style }
+  local is_first = not m.outline or m.about and m.about.problem
+  m.about = { lines = msg.lines, version = msg.version, saved = msg.saved, problem = msg.problem,
+    read_only = msg.read_only, refused = msg.refused, selection = msg.selection, style = msg.style }
   -- The person went on from there, so the same place can be shown again.
   if msg.selection and not is_same(m.show, msg.selection) then m.show = nil end
   if not is_other then return end
+  if m.goes_to then
+    local at = { line = m.goes_to, letter = 1 }
+    m.show, m.goes_to = { from = at, to = at }, nil
+  end
   m.looks, m.made = m.looks + 1, ""
   -- Not after every letter: a document can be long.
   return { cmd.schedule(is_first and 0 or 400, "look_again", { count = m.looks }) }
@@ -261,6 +274,8 @@ function on.kind(m, msg)
   if wanted and msg.index ~= kind_here(m) then return style(m, { kind = wanted.kind }) end
 end
 
+function on.side(m, msg) return style(m, { align = msg.arg }) end
+
 -- A button and a key take it away again when the line has it already.
 function on.line(m, msg) return style(m, { kind = kinds()[tonumber(msg.arg)].kind }) end
 
@@ -268,12 +283,32 @@ function style(m, wanted)
   if has_styles(m) then return { cmd.edit_document { path = m.path, style = wanted } } end
 end
 
+-- Only Word files have tables. The rows go below the line of the person, and the first cell gets the keyboard.
+function on.table(m)
+  if side_here(m) then start(m, "table") end
+end
+
+function on.columns(m, msg)
+  if not side_here(m) then return end
+  m.bar = nil
+  local at = selection(m).to.line + 1
+  local row = { text = ("\t"):rep(tonumber(msg.arg) - 1), kind = "row" }
+  local new = { row, row, row }
+  -- There has to be a line to go on below it.
+  if at > m.about.lines then table.insert(new, "") end
+  m.goes_to = at
+  return { cmd.edit_document(m.path, { { at = at, old = {}, new = new } }) }
+end
+
 function on.document_styled(m, msg)
   -- The keyboard goes back to the document, and what was selected still is.
   if msg.path == m.path then m.show = msg.selection end
 end
 
-function has_styles(m) return m.about ~= nil and m.about.style ~= nil end
+function has_styles(m) return m.about ~= nil and m.about.style ~= nil and not m.about.read_only end
+
+-- The side of the page that the line is on, in a file that has a place for it.
+function side_here(m) return has_styles(m) and m.about.style.align or false end
 
 -- Which of `kinds` the line of the person is.
 function kind_here(m)
@@ -421,13 +456,14 @@ function documents(m)
   for index, path in ipairs(listed(m)) do
     local folder = folder_of(path)
     items[index], icons[index] = title_of(path), "file"
-    notes[index] = folder ~= FOLDER and (folder == "" and path or folder) or ""
+    notes[index] = folder ~= FOLDER and (folder == "" and path or folder) or is_word(path) and "Word" or ""
     if path == m.picked then selected = index end
   end
   return Column {
     Row {
       gap = 2,
       Button { id = "new_document", icon = "plus", label = tr("New document"), kind = "primary" },
+      Button { id = "new_word_file", label = tr("New Word file") },
     },
     bar(m),
     #items > 0 and List { id = "pick", items = items, icons = icons, notes = notes, selected_index = selected }
@@ -447,16 +483,24 @@ function toolbar(m)
     return Button { id = "line:" .. index, icon = icon, tip = labels[index], active = here == index,
       disabled = off }
   end
+  local function side(name, tip)
+    return Button { id = "side:" .. name, icon = "align_" .. name, tip = tip, active = side_here(m) == name }
+  end
   return Row {
     gap = 2,
     Button { id = "all_documents", icon = "back", tip = tr("All documents") },
     Select { id = "kind", options = labels, selected_index = here },
     look("bold", "bold", tr("Bold")),
     look("italic", "italic", tr("Italic")),
+    side_here(m) and look("underlined", "underlined", tr("Underlined")),
     look("struck", "struck", tr("Struck through")),
     line(5, "bullets"),
     line(6, "numbers"),
     line(7, "quote"),
+    side_here(m) and Button { id = "table", icon = "table", tip = tr("Table") },
+    side_here(m) and side("start", tr("Left")),
+    side_here(m) and side("center", tr("Centered")),
+    side_here(m) and side("end", tr("Right")),
     Button { id = "find", icon = "search", tip = tr("Find") },
     Button { id = "contents", icon = "contents", tip = tr("Contents"), active = m.contents },
     Button { id = "make_pdf", icon = "export", label = "PDF", tip = tr("Save as PDF") },
@@ -477,7 +521,7 @@ function contents(m)
 end
 
 function page(m)
-  local finds = m.bar and m.bar.does ~= "rename"
+  local finds = m.bar and (m.bar.does == "find" or m.bar.does == "replace")
   return Document { id = "text", path = m.path, look = "page", show = m.show, find = finds and m.words or nil }
 end
 
@@ -491,6 +535,12 @@ function bar(m)
       Button { id = "done", label = "OK", disabled = m.bar.value == "" or problem ~= nil },
       Button { id = "cancel", icon = "close", tip = tr("Close") },
     }
+  end
+  if m.bar.does == "table" then
+    local row = Row { Text(tr("Columns"), "dim") }
+    for count = 2, 6 do table.insert(row, Button { id = "columns:" .. count, label = tostring(count) }) end
+    table.insert(row, Button { id = "cancel", icon = "close", tip = tr("Close") })
+    return row
   end
   local none = not m.found or m.found.total == 0
   return Column {
@@ -518,6 +568,9 @@ end
 
 function status(m)
   if m.made ~= "" then return tr("Saved as {path}", { path = m.made }) end
+  -- A file that can't be saved needs a person who reads this.
+  local stuck = m.about and (m.about.read_only or m.about.refused)
+  if stuck then return stuck end
   local parts = { m.path }
   if m.outline then
     table.insert(parts, m.outline.words == 1 and tr("1 word") or tr("{count} words", { count = m.outline.words }))
@@ -530,6 +583,7 @@ end
 
 function menus(m)
   local new = { id = "new_document", label = tr("New document"), icon = "plus", keys = "ctrl+n" }
+  local new_word = { id = "new_word_file", label = tr("New Word file") }
   local rename = { id = "rename", label = tr("Rename"), icon = "pencil", keys = "f2",
     disabled = current(m) == "" }
   local delete = { id = "delete", label = tr("Delete"), icon = "trash", disabled = current(m) == "" }
@@ -537,18 +591,21 @@ function menus(m)
   if m.path == "" then
     local in_list = { id = "delete", label = delete.label, icon = "trash", keys = "delete backspace",
       disabled = delete.disabled }
-    return { { of = "pick", items = { new, rename, in_list } }, { items = { new, rename, cancel } } }
+    return { { of = "pick", items = { new, new_word, rename, in_list } },
+      { items = { new, new_word, rename, cancel } } }
   end
   local off = not has_styles(m)
   local in_text = {
     { id = "look:bold", label = tr("Bold"), icon = "bold", disabled = off },
     { id = "look:italic", label = tr("Italic"), icon = "italic", disabled = off },
+    { id = "look:underlined", label = tr("Underlined"), icon = "underlined", disabled = not side_here(m) },
     { id = "look:struck", label = tr("Struck through"), icon = "struck", disabled = off },
     { id = "look:code", label = tr("Code"), disabled = off },
     { label = "-" },
     { id = "line:2", label = tr("Heading {number}", { number = 1 }), keys = "ctrl+1", disabled = off },
     { id = "line:3", label = tr("Heading {number}", { number = 2 }), keys = "ctrl+2", disabled = off },
     { id = "line:4", label = tr("Heading {number}", { number = 3 }), keys = "ctrl+3", disabled = off },
+    { id = "table", label = tr("Table"), icon = "table", disabled = not side_here(m) },
     { label = "-" },
     { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f" },
     { id = "next", label = tr("Next"), keys = "f3" },
@@ -557,7 +614,7 @@ function menus(m)
     cancel,
   }
   local for_window = {
-    new,
+    new, new_word,
     { id = "all_documents", label = tr("All documents"), icon = "back", keys = "alt+w" },
     rename, delete, { label = "-" },
     { id = "make_pdf", label = tr("Save as PDF"), icon = "export", keys = "ctrl+p" },

@@ -1,5 +1,6 @@
 //! Styles that an app's button or an agent wants, and what is in a document: its titles and how many words it has.
 
+use os_core::document::lists::numbers_of;
 use os_core::document::{LineKind, MarkLook, Page, Selection, StyleHere};
 use os_core::{Actor, Command, OsError, tr};
 use serde_json::{Value, json};
@@ -68,7 +69,10 @@ impl Document {
         let (from, to) = selection.ends();
         let end = (to.line + 1).min(self.lines().len());
         let range = from.line.saturating_sub(1).min(end)..end;
-        let (kinds, _) = self.page(range.clone())?;
+        let kinds = match self.is_rich() {
+            true => Vec::new(),
+            false => self.page(range.clone())?.0,
+        };
         Some(does(&Page { first: range.start, lines: &self.lines()[range], kinds: &kinds }))
     }
 
@@ -80,13 +84,22 @@ impl Document {
     fn outline(&self) -> Value {
         let mut titles = Vec::new();
         let (mut words, mut letters) = (0, 0);
+        let is_rich = self.is_rich();
+        let numbers = if is_rich { numbers_of(self.lines()) } else { Vec::new() };
         for (index, line) in self.lines().iter().enumerate() {
             for word in line.text.split_whitespace() {
                 letters += word.chars().count();
                 words += usize::from(word.contains(char::is_alphanumeric));
             }
             // Only these can be titles, so the others are not read.
-            if titles.len() == MOST_TITLES || !line.text.trim_start().starts_with('#') {
+            if titles.len() == MOST_TITLES {
+                continue;
+            }
+            if let (true, LineKind::Heading(level)) = (is_rich, line.kind) {
+                let text = [numbers[index].as_str(), line.text.trim()].join(" ");
+                titles.push(json!({ "line": index, "level": level, "text": text.trim() }));
+            }
+            if is_rich || !line.text.trim_start().starts_with('#') {
                 continue;
             }
             let Some((kinds, marks)) = self.page(index..index + 1) else { continue };

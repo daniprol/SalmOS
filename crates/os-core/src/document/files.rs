@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Line, LineKind, Seen, Step};
+use super::cells::CELL;
+use super::typing::moved;
+use super::{Align, Line, LineKind, Seen, Step};
 use crate::error::OsError;
 
 /// The lines of a file, or why there are none.
@@ -47,16 +49,15 @@ impl Line {
             && self.marks.is_empty()
             && self.cells.is_empty()
             && self.kind == LineKind::Plain
+            && self.list.is_usual()
+            && self.align == Align::Start
     }
 
     /// Whether somebody who wrote this line can mean `other`, which has more to say about itself.
     pub fn can_mean(&self, other: &Line) -> bool {
-        let is_same = |other: &Line| {
-            (self.kind, &self.marks, &self.cells) == (other.kind, &other.marks, &other.cells)
-        };
-        self.text == other.text
+        (self.text == other.text || self.is_bare() && self.text == other.in_words())
             && (self.origin.is_none() || self.origin == other.origin)
-            && (self.is_bare() || is_same(other))
+            && (self.is_bare() || *self == Line { origin: self.origin, ..other.clone() })
     }
 }
 
@@ -66,9 +67,17 @@ impl Step {
     /// stays the same line for its file. `lines` is the whole document.
     pub fn filled_in(mut self, lines: &[Line]) -> Self {
         let Step::Lines { at, old, new } = &mut self;
+        if old.is_empty() {
+            new.iter_mut()
+                .filter(|line| line.origin.is_none())
+                .for_each(|it| it.read_words(&[], lines));
+        }
         let here = at.checked_add(old.len()).and_then(|end| lines.get(*at..end));
         let is_meant = |here: &&[Line]| old.iter().zip(*here).all(|(old, here)| old.can_mean(here));
         let Some(here) = here.filter(is_meant).filter(|here| here != old) else { return self };
+        for line in new.iter_mut().filter(|line| line.origin.is_none()) {
+            line.read_words(here, lines);
+        }
         let before = new.iter().zip(here).take_while(|(new, old)| new.text == old.text).count();
         let rest = new[before..].iter().rev().zip(here[before..].iter().rev());
         let after = rest.take_while(|(new, old)| new.text == old.text).count();
@@ -79,11 +88,18 @@ impl Step {
                 index if index < old_end => Some(index),
                 _ => None,
             };
-            let Some(was) = from.and_then(|from| here.get(from)) else { continue };
+            let Some(was) = from.and_then(|from| here.get(from)) else {
+                // One more row of a table.
+                let row = here.iter().find(|line| line.kind == LineKind::Row);
+                if let Some(row) = row.filter(|_| line.is_bare() && line.text.contains(CELL)) {
+                    (line.kind, line.cells) = (LineKind::Row, row.cells.clone());
+                }
+                continue;
+            };
             if line.is_bare() {
-                line.kind = was.kind;
-                // Nobody knows where the marks are in a new text.
-                line.marks = if line.text == was.text { was.marks.clone() } else { Vec::new() };
+                (line.kind, line.align) = (was.kind, was.align);
+                line.list.clone_from(&was.list);
+                line.marks = moved(&was.marks, &was.text, &line.text);
                 line.cells.clone_from(&was.cells);
             }
             line.origin = was.origin;

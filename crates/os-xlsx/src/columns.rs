@@ -99,5 +99,5 @@ pub fn set_width(
         }
         false => xml::replace(&xml, "cols", |old| Ok(Some(old.tag.clone().around(&inner))))?,
     };
-    book.package.write(&sheet.part, xml)
+    Ok(book.package.write(&sheet.part, xml)?)
 }

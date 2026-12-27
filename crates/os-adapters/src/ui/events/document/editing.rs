@@ -53,6 +53,8 @@ impl<'s> Editing<'s> {
 
     fn put_at(&self, selection: Selection, text: &str) -> Done {
         match put(&self.seen.lines, self.seen.first, selection, text) {
+            // Such as Backspace after a table.
+            Some((Step::Lines { old, new, .. }, caret)) if old == new => self.go_to(caret, false),
             Some((step, caret)) => Done::Changed(step, Selection::caret(caret)),
             None => Done::Beyond(text.into()),
         }

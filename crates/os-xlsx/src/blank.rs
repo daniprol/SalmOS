@@ -1,11 +1,7 @@
 //! A new file with one empty sheet, for whoever starts from nothing.
 
-use std::io::{Cursor, Write};
+use os_office::package;
 
-use zip::ZipWriter;
-use zip::write::SimpleFileOptions;
-
-use crate::package::broken;
 use crate::xml::Tag;
 use crate::{Refused, is_good_name};
 
@@ -59,12 +55,5 @@ pub fn blank(sheet: &str) -> Result<Vec<u8>, Refused> {
             format!(r#"<worksheet xmlns="{MAIN}"><sheetData/></worksheet>"#),
         ),
     ];
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    // Without a date, the same name always gives the same file.
-    let options = SimpleFileOptions::default().last_modified_time(zip::DateTime::default());
-    for (name, part) in parts {
-        writer.start_file(name, options).map_err(broken)?;
-        writer.write_all(format!("{HEAD}{part}").as_bytes()).map_err(broken)?;
-    }
-    Ok(writer.finish().map_err(broken)?.into_inner())
+    Ok(package::archive(&parts.map(|(name, part)| (name, format!("{HEAD}{part}"))))?)
 }

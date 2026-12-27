@@ -1,7 +1,7 @@
 //! Pictures, charts and buttons hang on the cells at two of their corners. In files these corners count from 0,
 //! each with a distance from the start of its row or column.
 
-use crate::package::broken;
+use crate::broken;
 use crate::place::{Axis, Shift};
 use crate::xml::{self, Element, find_all};
 use crate::{Refused, Whole};
@@ -107,7 +107,10 @@ fn move_corners(
 /// A comment or a button in the old way of drawing, which Excel still writes for them.
 fn shape(element: &Element, shift: &Shift) -> Result<String, Refused> {
     let text = |name: &str| -> Result<Option<String>, Refused> {
-        find_all(element.inner, name)?.first().map(|found| xml::text(found.inner)).transpose()
+        Ok(find_all(element.inner, name)?
+            .first()
+            .map(|found| xml::text(found.inner))
+            .transpose()?)
     };
     let has = |name: &str| find_all(element.inner, name).map(|found| !found.is_empty());
     let (line, first) = match shift.axis {

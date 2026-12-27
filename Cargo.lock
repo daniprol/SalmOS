@@ -3640,6 +3640,7 @@ dependencies = [
  "notify",
  "notify-rust",
  "os-core",
+ "os-docx",
  "os-look",
  "os-server",
  "os-xlsx",
@@ -3690,6 +3691,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "os-docx"
+version = "0.4.0"
+dependencies = [
+ "os-core",
+ "os-office",
+ "similar",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "os-engine"
 version = "0.4.0"
 dependencies = [
@@ -3725,6 +3736,15 @@ dependencies = [
  "serde_json",
  "unicode-bidi",
  "vello_cpu 0.5.0",
+]
+
+[[package]]
+name = "os-office"
+version = "0.4.0"
+dependencies = [
+ "quick-xml 0.42.0",
+ "thiserror 2.0.24",
+ "zip",
 ]
 
 [[package]]
@@ -3772,7 +3792,7 @@ name = "os-xlsx"
 version = "0.4.0"
 dependencies = [
  "ironcalc",
- "quick-xml 0.42.0",
+ "os-office",
  "thiserror 2.0.24",
  "zip",
 ]

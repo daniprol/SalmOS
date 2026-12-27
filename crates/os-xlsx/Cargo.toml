@@ -11,8 +11,10 @@ calculator = ["dep:ironcalc"]
 
 [dependencies]
 ironcalc = { workspace = true, optional = true }
-quick-xml.workspace = true
+os-office.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
 zip.workspace = true
 
 [lints]

@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use crate::book::{Book, Sheet};
+use crate::broken;
 use crate::cells::{self, New};
 use crate::moving::{self, Change};
-use crate::package::broken;
 use crate::place::Area;
 use crate::reference::same_sheet;
 use crate::xml::{self, Tag, find_all, insert_after};
@@ -146,7 +146,7 @@ pub fn merge(book: &mut Book, name: &str, area: Area) -> Result<(), Refused> {
         let new = list.clone().around(&entry(&list));
         insert_after(&xml, &BEFORE_MERGED, &new)?
     };
-    book.package.write(&sheet.part, xml)
+    Ok(book.package.write(&sheet.part, xml)?)
 }
 
 pub fn unmerge(book: &mut Book, name: &str, area: Area) -> Result<(), Refused> {
@@ -163,7 +163,7 @@ pub fn unmerge(book: &mut Book, name: &str, area: Area) -> Result<(), Refused> {
         }
         Ok(Some(list.tag.clone().with("count", kept.len()).around(&kept.concat())))
     })?;
-    book.package.write(&sheet.part, xml)
+    Ok(book.package.write(&sheet.part, xml)?)
 }
 
 fn merged_areas(xml: &str) -> Result<Vec<Area>, Refused> {

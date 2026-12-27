@@ -186,6 +186,7 @@ end
 - A page shows a Markdown file as it is meant: titles, lists, quotes, code, bold, italics and links. The signs, such as `**`, show only in
   the line where the person writes. Ctrl+B and Ctrl+I style the selected words, Enter goes on with a list, and Tab moves a line of
   a list in. The file stays plain Markdown.
+- A page of a Word file has no signs. Ctrl+U underlines too, Tab goes through the cells of a table, and Shift+Enter begins a new line in the same paragraph.
 - In a table, `letter` means the column: `show = { from = { line = 3, letter = 2 } }` goes to B3. A row has the number of its line in the
   file. A cell that changes is written into its line, and all others stay as they were. A cell that starts with `=` shows the
   result of its formula, and the person clicks on cells to put their names into one.

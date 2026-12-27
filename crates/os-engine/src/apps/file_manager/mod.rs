@@ -277,7 +277,7 @@ impl Model {
         if entry.is_dir {
             return self.go(path);
         }
-        if !entry.is_text() && !entry.is_viewable() {
+        if !entry.is_document() && !entry.is_viewable() {
             self.problem = Some(tr_with("No app can open {name}", &[("name", &entry.name)]));
             return Vec::new();
         }

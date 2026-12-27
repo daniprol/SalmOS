@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use crate::Refused;
 use crate::book::{Book, relations};
+use crate::broken;
 use crate::looks::{self, BUILT_IN, Look, entries};
-use crate::package::broken;
 use crate::xml::{self, Element, Tag, find_all};
 
 pub struct Styles {
@@ -164,7 +164,7 @@ impl Styles {
         if !self.formats.is_empty() {
             xml = with_formats(&xml, &self.formats)?;
         }
-        book.package.write(&part, xml)
+        Ok(book.package.write(&part, xml)?)
     }
 }
 
@@ -221,7 +221,7 @@ fn with_formats(xml: &str, formats: &[(usize, String)]) -> Result<String, Refuse
     if find_all(xml, "numFmts")?.is_empty() {
         let tag = Tag::new(&root.sibling("numFmts")).with("count", formats.len());
         // It has to be the first of all.
-        return xml::insert_after(xml, &[], &tag.around(&new));
+        return Ok(xml::insert_after(xml, &[], &tag.around(&new))?);
     }
     xml::replace(xml, "numFmts", |old| {
         let count = find_all(old.inner, "numFmt")?.len() + formats.len();

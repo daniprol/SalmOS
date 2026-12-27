@@ -1,9 +1,11 @@
 //! The lines of a document as rows, and how far up they are. Only the lines around the view are looked at.
 
-use os_core::{DocumentLook, Line, LineKind, MarkLook, Seen, Spot};
+use os_core::{Align, DocumentLook, Line, LineKind, MarkLook, Seen, Spot};
 use os_look::Theme;
 
-use super::look::{LineLook, inset_of};
+use super::letters::Signs;
+use super::look::{LineLook, inset_of, rich_indent};
+use super::page_table::rows_in_cells;
 use super::{DocumentPlace, DocumentRow, Letters, row_of};
 use crate::ui::rect::{Rect, px};
 
@@ -20,6 +22,8 @@ pub(in crate::ui) struct Paper<'a> {
     pub wrap_w: Option<i32>,
     /// The space above the first line and below the last one, which scrolls with them.
     pub pad: i32,
+    /// Whether it is for a printer.
+    pub is_print: bool,
 }
 
 impl Paper<'_> {
@@ -46,11 +50,12 @@ impl Paper<'_> {
         let look = LineLook::of(LineKind::Plain, self.look, self.theme);
         self.gone(at).iter().enumerate().map(move |(row, text)| {
             let letters =
-                Letters::new(&Line::from(&**text), &[], true, |looks| look.font_of(looks));
+                Letters::new(&Line::from(&**text), &[], Signs::Shown, |looks| look.font_of(looks));
             let rect = Rect::new(view.x, y + row as i32 * look.row_h, view.w, look.row_h);
             let range = 0..letters.text.len();
             let letters = Some(letters);
-            DocumentRow { line: at, letters, range, rect, is_last: true, font: look.font }
+            let font = look.font;
+            DocumentRow { line: at, letters, range, rect, is_last: true, font, cell: None }
         })
     }
 
@@ -60,14 +65,35 @@ impl Paper<'_> {
         let kind = self.seen.kind(index);
         let mut look = LineLook::of(kind, self.look, self.theme);
         if self.look == DocumentLook::Page {
-            look.indent += line.map_or(0, |line| inset_of(kind, &line.text));
+            look.indent = match line {
+                Some(line) if self.seen.is_rich => {
+                    rich_indent(&look, line, self.seen.number(index))
+                }
+                Some(line) => look.indent + inset_of(kind, &line.text),
+                None => look.indent,
+            };
         }
         let colors = self.seen.colors.get(index.wrapping_sub(self.seen.first));
         let colors = colors.map_or(&[][..], Vec::as_slice);
         // In code all signs are part of the text.
         let shows_signs = self.look != DocumentLook::Page || self.written == Some(index);
+        let signs = match shows_signs {
+            _ if self.seen.is_rich && self.is_print => Signs::Printed,
+            _ if self.seen.is_rich => Signs::Rich,
+            true => Signs::Shown,
+            false => Signs::Hidden,
+        };
         let letters =
-            line.map(|line| Letters::new(line, colors, shows_signs, |looks| look.font_of(looks)));
+            line.map(|line| Letters::new(line, colors, signs, |looks| look.font_of(looks)));
+        let above = look.above + self.gone_h(index) + if index == 0 { self.pad } else { 0 };
+        let below = if index + 1 == self.total { self.pad } else { 0 } + self.gone_below(index);
+        if let (LineKind::Row, true, Some(width)) = (kind, self.seen.is_rich, self.wrap_w)
+            && let Some((line, letters)) = line.zip(letters.as_ref())
+        {
+            let (mut rows, h) = rows_in_cells(index, line, letters, &look, width);
+            rows.iter_mut().for_each(|row| row.move_by(0, above));
+            return (rows, above + h + below);
+        }
         // What says that a line is a title hangs beside it, so that the words don't move when it shows.
         let hangs = colors.first().filter(|mark| {
             shows_signs
@@ -78,22 +104,25 @@ impl Paper<'_> {
         let hangs = letters.as_ref().zip(hangs).map_or(0.0, |(letters, sign)| {
             letters.x_at(letters.byte_of(sign.to)) - letters.x_at(letters.byte_of(sign.from))
         });
-        let ranges = match (&letters, self.wrap_w) {
-            (Some(letters), Some(width)) => {
-                letters.wrap((width - look.indent).max(1) as f32, hangs)
-            }
-            (letters, _) => {
-                let end = letters.as_ref().map_or(0, |letters| letters.text.len());
-                std::iter::once(0..end).collect()
-            }
+        let whole = 0..letters.as_ref().map_or(0, |letters| letters.text.len());
+        let width = self.wrap_w.map(|width| (width - look.indent).max(1) as f32);
+        let ranges = match letters.as_ref().zip(width) {
+            Some((letters, width)) => letters.wrap(whole, width, hangs),
+            None => vec![(whole, true)],
         };
-        let mut y = look.above + self.gone_h(index) + if index == 0 { self.pad } else { 0 };
-        let count = ranges.len();
-        let rows = ranges.into_iter().enumerate().map(|(at, range)| {
-            let left = look.indent - if at == 0 { px(hangs) } else { 0 };
+        let align = match line.map(|line| line.align) {
+            Some(Align::Center) => 0.5,
+            Some(Align::End) => 1.0,
+            // Letters are never moved apart, so with two straight sides only the first one is.
+            None | Some(Align::Start | Align::Both) => 0.0,
+        };
+        let mut y = above;
+        let rows = ranges.into_iter().enumerate().map(|(at, (range, is_last))| {
+            let aligned = letters.as_ref().zip(width);
+            let aligned = aligned.map_or(0, |(it, width)| it.space_before(&range, width, align));
+            let left = look.indent + aligned - if at == 0 { px(hangs) } else { 0 };
             let rect = Rect::new(left, y, 0, look.row_h);
             y += look.row_h;
-            let is_last = at + 1 == count;
             DocumentRow {
                 line: index,
                 letters: letters.clone(),
@@ -101,11 +130,11 @@ impl Paper<'_> {
                 rect,
                 is_last,
                 font: look.font,
+                cell: None,
             }
         });
         let rows = rows.collect();
-        let below = if index + 1 == self.total { self.pad } else { 0 };
-        (rows, y + self.gone_below(index) + below)
+        (rows, y + below)
     }
 
     /// The rows from a place on, where they are on the screen, down to the one below it. The first is the one
@@ -128,8 +157,10 @@ impl Paper<'_> {
             }
             is_beyond = y >= view.bottom();
             for row in &mut of_line {
-                (row.rect.x, row.rect.y) = (row.rect.x + view.x, row.rect.y + y);
-                row.rect.w = (view.right() - row.rect.x).max(0);
+                row.move_by(view.x, y);
+                if row.cell.is_none() {
+                    row.rect.w = (view.right() - row.rect.x).max(0);
+                }
             }
             rows.append(&mut of_line);
             let top = y + if line == 0 { self.pad } else { 0 };

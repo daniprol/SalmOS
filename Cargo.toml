@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-server", "crates/os-web", "crates/os-sdk", "crates/os-xlsx", "examples/earth"]
+members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-server", "crates/os-web", "crates/os-sdk", "crates/os-office", "crates/os-xlsx", "crates/os-docx", "examples/earth"]
 default-members = ["crates/os-bin"]
 
 [workspace.package]
@@ -16,6 +16,8 @@ os-adapters = { path = "crates/os-adapters" }
 os-sdk = { path = "crates/os-sdk" }
 os-server = { path = "crates/os-server" }
 os-xlsx = { path = "crates/os-xlsx" }
+os-office = { path = "crates/os-office" }
+os-docx = { path = "crates/os-docx" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

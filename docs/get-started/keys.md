@@ -121,7 +121,7 @@ In [Code](code.md) there are more: ++ctrl+f++ finds words, ++f3++ goes to the ne
 line, ++ctrl+n++ makes a file and ++alt+w++ closes one.
 
 In [Write](write.md), ++ctrl+b++ makes words bold and ++ctrl+i++ italic, ++ctrl+1++ to ++ctrl+3++ make titles, and ++ctrl+p++ makes a
-PDF.
+PDF. In a [Word file](write.md#word-files), ++ctrl+u++ underlines them and ++tab++ goes through the cells of a table.
 
 ## In a table
 

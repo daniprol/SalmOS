@@ -1,5 +1,6 @@
 //! What a widget shows of a document, and what its app hears.
 
+use os_core::document::lists::numbers_of;
 use os_core::document::sheets::{is_book, sheet_named};
 use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
@@ -82,8 +83,13 @@ impl Runtime {
         let results = if is_table { document.results(whole.clone()) } else { Vec::new() };
         let page = if look == DocumentLook::Page { document.page(whole.clone()) } else { None };
         let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(whole)));
+        let is_rich = look == DocumentLook::Page && document.is_rich();
+        let mut numbers = if is_rich { numbers_of(&lines[..end]) } else { Vec::new() };
+        numbers.drain(..first.min(numbers.len()));
         Seen {
             first,
+            is_rich,
+            numbers,
             table,
             kinds,
             changes: Vec::new(),

@@ -2,11 +2,11 @@
 //! there, and so nothing here is ever the base for a new file.
 
 use crate::book::{Book, Sheet};
+use crate::broken;
 use crate::cell::{self, Cell};
 use crate::columns::{self, Columns};
 use crate::formula::{Found, rewrite};
 use crate::looks::{self, Look};
-use crate::package::broken;
 use crate::place::{Area, Place};
 use crate::reference::quoted;
 use crate::xml::{self, find_all};

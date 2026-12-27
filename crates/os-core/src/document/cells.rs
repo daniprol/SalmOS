@@ -14,6 +14,8 @@ use super::Line;
 pub const CELL: char = '\u{1f}';
 /// A line break in one of them.
 pub const BREAK: char = '\u{2028}';
+/// Between two paragraphs in a cell, for tables in the text of a document.
+pub const PARAGRAPH: char = '\u{2029}';
 const QUOTE: char = '"';
 /// A text in quotes can have several lines. After so many, the quote was only a sign that nobody closed.
 const MOST_IN_ROW: usize = 100;

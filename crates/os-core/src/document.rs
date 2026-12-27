@@ -11,11 +11,16 @@
 //! - [`block`]: how a block of cells is copied, and how others take its place.
 //! - [`content`]: what the words in a cell mean, and [`mod@dates`] for days and times.
 //! - [`large`]: cells that are several in one.
+//! - [`lists`]: the numbers of the lines in lists.
 //! - [`looks`]: what cells look like.
 //! - [`files`]: files that are no text and still open as documents.
 //! - [`mod@line`]: a line, its kind and its marks.
+//! - [`objects`]: pictures and other things in a line that are no text.
+//! - [`plain`]: lines for whoever reads and writes only texts.
 //! - [`results`]: what formulas show.
 //! - [`markdown`]: what the signs of Markdown mean on a page.
+//! - [`rich`]: styles in a file without signs, such as a Word file.
+//! - [`rows`]: typing in the tables of a page.
 //! - [`signs`]: writing those signs around words.
 //! - [`mod@sheets`]: where each sheet of a book is.
 //! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
@@ -32,9 +37,15 @@ mod dates;
 mod files;
 pub mod large;
 mod line;
+pub mod lists;
 pub mod looks;
 pub mod markdown;
+pub mod objects;
+mod pasting;
+mod plain;
 pub mod results;
+mod rich;
+mod rows;
 pub mod sheets;
 mod signs;
 mod step;
@@ -48,8 +59,10 @@ mod words;
 
 pub use block::{Block, Named, Rows, as_copied, column_name};
 pub use files::{FileFormat, FileLines, FileReader, FileWriter, Printer};
-pub use line::{Line, LineKind, Mark, MarkLook, lines_of, rewritten, text_of};
+pub use line::{Align, Line, LineKind, Mark, MarkLook, lines_of, rewritten, text_of};
+pub use pasting::{insert, selected_lines};
 pub use results::Calculator;
+pub use rows::table_in;
 pub use step::Step;
 pub use style::{Page, Style, StyleHere};
 pub use table_change::TableChange;

@@ -38,6 +38,8 @@ pub mod mail;
 #[cfg(not(target_family = "wasm"))]
 pub mod net;
 #[cfg(not(target_family = "wasm"))]
+pub mod office;
+#[cfg(not(target_family = "wasm"))]
 pub mod online;
 #[cfg(not(target_family = "wasm"))]
 pub mod package;

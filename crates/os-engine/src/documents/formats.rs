@@ -11,6 +11,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
+use os_core::document::sheets::is_book;
 use os_core::{Actor, FileFormat, FileLines, Line, OsError, Step, tr, tr_with};
 
 use super::Document;
@@ -259,6 +260,11 @@ impl Runtime {
 }
 
 impl Document {
+    /// Whether its lines say themselves what they look like, as in a Word file.
+    pub(super) fn is_rich(&self) -> bool {
+        self.original.is_some() && !is_book(self.lines())
+    }
+
     /// Begins with what is in the file now. What was typed and is not in it yet is typed again, and the
     /// answer is whether that was possible.
     fn begin_again(&mut self, original: Original, lines: Vec<Line>) -> bool {

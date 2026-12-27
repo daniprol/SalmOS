@@ -1,4 +1,4 @@
-//! The parts of an Excel file, which is a zip archive. Parts that nobody changed are copied as they are,
+//! The parts of an Office file, which is a zip archive. Parts that nobody changed are copied as they are,
 //! still compressed.
 
 use std::collections::{BTreeMap, HashMap};
@@ -7,7 +7,7 @@ use std::io::{Cursor, Read, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::Refused;
+use crate::{Unreadable, broken};
 
 /// Larger parts are refused. A small archive can hold a part that would fill all memory.
 pub const MAX_PART: u64 = 256 * 1024 * 1024;
@@ -23,10 +23,10 @@ pub struct Package<'a> {
 }
 
 impl<'a> Package<'a> {
-    pub fn open(bytes: &'a [u8]) -> Result<Self, Refused> {
+    pub fn open(bytes: &'a [u8]) -> Result<Self, Unreadable> {
         let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
         if archive.len() > MAX_PARTS {
-            return Err(Refused::TooLarge);
+            return Err(Unreadable::TooLarge);
         }
         let mut index = HashMap::new();
         for number in 0..archive.len() {
@@ -46,15 +46,15 @@ impl<'a> Package<'a> {
     }
 
     /// Unpacks everything once, because an archive can lie about the sizes.
-    fn check_sizes(&mut self) -> Result<(), Refused> {
+    fn check_sizes(&mut self) -> Result<(), Unreadable> {
         let mut rest = MAX_ALL_PARTS;
         for number in 0..self.archive.len() {
             let entry = self.archive.by_index(number).map_err(broken)?;
             let size = std::io::copy(&mut entry.take(MAX_PART + 1), &mut std::io::sink());
             let size = size.map_err(broken)?;
-            rest = rest.checked_sub(size).ok_or(Refused::TooLarge)?;
+            rest = rest.checked_sub(size).ok_or(Unreadable::TooLarge)?;
             if size > MAX_PART {
-                return Err(Refused::TooLarge);
+                return Err(Unreadable::TooLarge);
             }
         }
         Ok(())
@@ -77,7 +77,7 @@ impl<'a> Package<'a> {
         }
     }
 
-    pub fn read(&mut self, name: &str) -> Result<String, Refused> {
+    pub fn read(&mut self, name: &str) -> Result<String, Unreadable> {
         let name = plain(name);
         let missing = || broken(format!("`{name}` is missing"));
         if let Some(part) = self.changed.get(&name) {
@@ -92,9 +92,9 @@ impl<'a> Package<'a> {
         String::from_utf8(bytes).map_err(|_| broken(format!("`{name}` is not in UTF-8")))
     }
 
-    pub fn write(&mut self, name: &str, part: String) -> Result<(), Refused> {
+    pub fn write(&mut self, name: &str, part: String) -> Result<(), Unreadable> {
         if part.len() as u64 > MAX_PART {
-            return Err(Refused::TooLarge);
+            return Err(Unreadable::TooLarge);
         }
         self.changed.insert(plain(name), Some(part));
         Ok(())
@@ -105,7 +105,7 @@ impl<'a> Package<'a> {
     }
 
     /// The new archive, with the parts in their old order.
-    pub fn finish(&mut self) -> Result<Vec<u8>, Refused> {
+    pub fn finish(&mut self) -> Result<Vec<u8>, Unreadable> {
         let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
         // Without a date, the same steps always give the same file.
         let options = SimpleFileOptions::default()
@@ -133,11 +133,18 @@ impl<'a> Package<'a> {
     }
 }
 
+/// A new file with these parts, by name. The same parts always give the same file.
+pub fn archive(parts: &[(&str, String)]) -> Result<Vec<u8>, Unreadable> {
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().last_modified_time(zip::DateTime::default());
+    for (name, part) in parts {
+        writer.start_file(*name, options).map_err(broken)?;
+        writer.write_all(part.as_bytes()).map_err(broken)?;
+    }
+    Ok(writer.finish().map_err(broken)?.into_inner())
+}
+
 /// The name of a part as it is compared: some programs write `/xl\Workbook.xml` for `xl/workbook.xml`.
 pub fn plain(name: &str) -> String {
     name.replace('\\', "/").trim_start_matches('/').to_lowercase()
-}
-
-pub fn broken(reason: impl ToString) -> Refused {
-    Refused::Broken(reason.to_string())
 }

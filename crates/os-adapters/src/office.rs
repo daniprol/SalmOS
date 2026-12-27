@@ -1,4 +1,4 @@
-//! Excel files as documents. A file can come from anywhere, and formulas can take minutes, so a second `salmos`
+//! Word and Excel files as documents. A file can come from anywhere, and formulas can take minutes, so a second `salmos`
 //! program reads and writes them, see [`apart`].
 
 use std::io::Write;
@@ -10,42 +10,79 @@ use std::time::Duration;
 use os_core::{FileFormat, FileLines, Language, Line, OsError, language, tr};
 use os_xlsx::Calculator;
 
-use super::{reading, writing};
 use crate::apart;
+use crate::table::{reading, writing};
 
-/// The first argument of the program for Excel files. The second one says what to do, and the third one is the
-/// language of its errors.
-pub const BOOKS: &str = "book";
-const ENDINGS: &[&str] = &["xlsx", "xlsm"];
+type Writes = fn(&[u8], &[Line]) -> Result<Vec<u8>, OsError>;
+
+/// One kind of files. The program gets its name as the first argument, then what to do, and then the language of its
+/// errors.
+struct Kind {
+    name: &'static str,
+    endings: &'static [&'static str],
+    read: fn(&[u8]) -> Result<FileLines, OsError>,
+    write: Writes,
+    /// A way to write that does less, for when the other one is too much for this computer.
+    write_less: Option<Writes>,
+}
+
+const KINDS: [Kind; 2] = [
+    Kind {
+        name: "book",
+        endings: &["xlsx", "xlsm"],
+        read: reading::read,
+        write: |original, lines| writing::write(original, lines, Calculator::IronCalc),
+        // Without the results of formulas, which Excel finds when it opens the file.
+        write_less: Some(|original, lines| writing::write(original, lines, Calculator::Excel)),
+    },
+    Kind {
+        name: "word",
+        endings: os_docx::ENDINGS,
+        read: os_docx::read,
+        write: os_docx::write,
+        write_less: None,
+    },
+];
+
 const READ: &str = "read";
 const WRITE: &str = "write";
-/// Without the results of formulas, which Excel finds when it opens the file.
-const WRITE_ONLY: &str = "write-only";
+const WRITE_LESS: &str = "write-less";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MOST_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// `program` is the path of `salmos` itself.
-pub fn format(program: PathBuf) -> FileFormat {
+pub fn formats(program: PathBuf) -> Vec<FileFormat> {
+    KINDS.iter().map(|kind| format(kind, program.clone())).collect()
+}
+
+fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
     let writer = program.clone();
     FileFormat {
-        endings: ENDINGS,
+        endings: kind.endings,
         read: Arc::new(move |bytes| {
-            let answer = ask(&program, READ, bytes.to_vec()).ok_or_else(broken)??;
+            let answer = ask(&program, kind, READ, bytes.to_vec()).ok_or_else(broken)??;
             Ok(serde_json::from_slice(&answer)?)
         }),
         write: Arc::new(move |original, lines| {
             let input = joined(original, lines)?;
-            let answer = ask(&writer, WRITE, input.clone());
-            // Or the formulas are too much for this computer.
-            answer.or_else(|| ask(&writer, WRITE_ONLY, input)).ok_or_else(broken)?
+            let Some(answer) = ask(&writer, kind, WRITE, input.clone()) else {
+                let answer = kind.write_less.and_then(|_| ask(&writer, kind, WRITE_LESS, input));
+                return answer.ok_or_else(broken)?;
+            };
+            answer
         }),
     }
 }
 
 /// `None` when the program has crashed, or took too long.
-fn ask(program: &Path, what: &str, input: Vec<u8>) -> Option<Result<Vec<u8>, OsError>> {
+fn ask(
+    program: &Path,
+    kind: &Kind,
+    what: &str,
+    input: Vec<u8>,
+) -> Option<Result<Vec<u8>, OsError>> {
     let mut command = Command::new(program);
-    command.args([BOOKS, what, language::spoken().code()]);
+    command.args([kind.name, what, language::spoken().code()]);
     understand(apart::ask(command, input, TIMEOUT, MOST_BYTES).ok()?)
 }
 
@@ -67,18 +104,25 @@ fn taken_apart(input: &[u8]) -> Option<(&[u8], Vec<Line>)> {
     Some((original, serde_json::from_slice(lines).ok()?))
 }
 
-/// The other side: gets bytes from stdin and writes others to stdout.
-pub fn work_from_stdin(what: &str, spoken: &str) -> std::io::Result<()> {
+/// The other side: gets bytes from stdin and writes others to stdout. `None` when the program was started for
+/// something else.
+pub fn work_from_stdin(mut arguments: impl Iterator<Item = String>) -> Option<std::io::Result<()>> {
+    let name = arguments.next()?;
+    let kind = KINDS.iter().find(|kind| kind.name == name)?;
+    Some(work(kind, &arguments.next()?, &arguments.next()?))
+}
+
+fn work(kind: &Kind, what: &str, spoken: &str) -> std::io::Result<()> {
     apart::limit_myself(TIMEOUT)?;
     language::speak(Language::of_locale(spoken));
     let input = apart::input()?;
     let done = match what {
-        READ => reading::read(&input).and_then(|read: FileLines| Ok(serde_json::to_vec(&read)?)),
+        READ => (kind.read)(&input).and_then(|read| Ok(serde_json::to_vec(&read)?)),
         _ => {
-            let calculator = if what == WRITE { Calculator::IronCalc } else { Calculator::Excel };
+            let write = kind.write_less.filter(|_| what == WRITE_LESS).unwrap_or(kind.write);
             let (original, lines) = taken_apart(&input)
                 .ok_or_else(|| std::io::Error::other("the lines are missing"))?;
-            writing::write(original, &lines, calculator)
+            write(original, &lines)
         }
     };
     let mut stdout = std::io::stdout().lock();

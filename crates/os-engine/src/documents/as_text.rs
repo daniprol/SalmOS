@@ -6,7 +6,6 @@ use std::fmt::Write;
 use os_core::document::cells::{BREAK, CELL, cells_of};
 use os_core::document::results::{Results, shown_in};
 use os_core::document::sheets::{is_book, sheets_of};
-use os_core::document::text_of;
 use os_core::{ChangeKind, Line, LineKind, OsError, tr, tr_with};
 use serde_json::json;
 
@@ -68,7 +67,7 @@ impl Runtime {
 /// The lines as a person reads them, to compare two versions.
 pub(super) fn readable(lines: &[Line]) -> String {
     if !is_book(lines) {
-        return text_of(lines);
+        return lines.iter().map(Line::in_words).collect::<Vec<_>>().join("\n");
     }
     lines.iter().map(|line| words_of(line) + "\n").collect()
 }
@@ -83,7 +82,7 @@ fn words_of(line: &Line) -> String {
 /// Empty rows are left out.
 fn with_results(lines: &[Line], results: &Results) -> String {
     if !is_book(lines) {
-        return text_of(lines);
+        return lines.iter().map(Line::in_words).collect::<Vec<_>>().join("\n");
     }
     let mut text = String::new();
     let sheets = sheets_of(lines);

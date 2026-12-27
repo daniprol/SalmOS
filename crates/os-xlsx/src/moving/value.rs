@@ -3,8 +3,8 @@
 use super::Change;
 use super::rules::{self, Kind};
 use super::walk::Walk;
+use crate::broken;
 use crate::formula::{Found, LOST, found_in, rewrite};
-use crate::package::broken;
 use crate::place::{Axis, Place, Shift, parse_column, parse_row};
 use crate::reference::{Reference, quoted, same_sheet};
 use crate::{Refused, Whole, xml};

@@ -5,17 +5,16 @@
 //! JSON.
 //!
 //! - this file: asks the program, and is the program.
-//! - [`book`]: Excel files, with [`reading`] and [`writing`].
+//! - [`reading`] and [`writing`]: Excel files, for [`crate::office`].
 //! - [`cells`]: from lines to cells, and from results to what shows.
 
-pub mod book;
 #[cfg(test)]
 mod book_tests;
 mod cells;
-mod reading;
+pub(crate) mod reading;
 #[cfg(test)]
 mod tests;
-mod writing;
+pub(crate) mod writing;
 
 use std::io::Write;
 use std::path::PathBuf;

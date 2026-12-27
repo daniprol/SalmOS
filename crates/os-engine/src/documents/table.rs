@@ -23,8 +23,8 @@ use os_core::document::content::{Content, has_comma, meaning};
 use os_core::document::looks::{CellLook, style_of};
 use os_core::document::results::shown_in;
 use os_core::document::sheets::{Sheet, is_book, sheet_named, sheets_of, split_sheet};
-use os_core::document::{Block, Rows, TableShape, selected_text, text_of};
-use os_core::{DocumentLook, OsError, Selection, Spot, Step, TableChange};
+use os_core::document::{Block, Rows, TableShape, selected_lines, selected_text, text_of};
+use os_core::{DocumentLook, Line, OsError, Selection, Spot, Step, TableChange};
 use serde_json::{Value, json};
 
 use self::changes::steps_for;
@@ -182,8 +182,14 @@ impl Document {
     ) -> Option<String> {
         match look {
             DocumentLook::Table => self.rows(sheet).ok()?.copy(selection, |_, _| None),
+            _ if self.is_rich() => self.selected_as(selection, Line::in_words),
             _ => selected_text(self.lines(), 0, selection),
         }
+    }
+
+    fn selected_as(&self, selection: Selection, text: fn(&Line) -> String) -> Option<String> {
+        let lines = selected_lines(self.lines(), 0, selection)?;
+        Some(lines.iter().map(text).collect::<Vec<_>>().join("\n"))
     }
 
     /// The same for the clipboard, with results in the place of formulas, because other programs want those.
@@ -193,6 +199,9 @@ impl Document {
         selection: Selection,
         look: DocumentLook,
     ) -> Option<String> {
+        if look != DocumentLook::Table && self.is_rich() {
+            return self.selected_as(selection, Line::copied);
+        }
         if look != DocumentLook::Table {
             return self.selected(sheet, selection, look);
         }
