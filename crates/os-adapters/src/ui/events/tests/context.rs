@@ -1,5 +1,7 @@
 //! The menu after a right click, and the keys of its items.
 
+use os_core::{IconName, MenuItem, TITLE_MENU, WidgetMenu};
+
 use super::*;
 use crate::ui::context_menu::Does;
 
@@ -256,6 +258,19 @@ fn windows_have_a_menu_on_their_title_and_in_the_taskbar() {
     let mail = person.rect("", "window:mail");
     person.right_clicks_at((mail.right() + 20, mail.y + mail.h / 2));
     assert!(person.menu().is_empty());
+}
+
+#[test]
+fn the_os_offers_more_in_the_menu_of_a_title() {
+    let mut person = file_manager();
+    if let UiNode::Window { menus, .. } = &mut person.desktop.windows[1] {
+        let share = MenuItem::new("os.offer", "Share…", IconName::Share);
+        menus.push(WidgetMenu::new(TITLE_MENU, vec![share]));
+    }
+    let window = person.see(|_, _, layout| layout.windows[1][0].rect);
+    person.right_clicks_at((window.x + 100, window.y + 10));
+    assert_eq!(person.menu()[5..], ["Close", "-", "Share…", "-", ASK]);
+    assert_sent(&person.chooses("Share…"), &["files os.offer {}"]);
 }
 
 #[test]

@@ -32,8 +32,8 @@ use std::time::{Duration, Instant};
 
 use os_core::{
     Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge,
-    Invite, Language, Mail, Message, Online, OsError, PackageReader, People, PictureReader,
-    Reading, Secrets, Settings, ThemeShelf, ToolResult,
+    Invite, JoinDesktop, Language, Mail, Message, Online, OsError, PackageReader, People,
+    PictureReader, Reading, Secrets, Settings, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -50,6 +50,7 @@ use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
+use crate::visits::Visit;
 use crate::wasm::programs::MakeApp;
 pub(crate) use bus::RECENT_EVENTS;
 use bus::take_pixels;
@@ -113,6 +114,11 @@ pub struct Runtime {
     /// The open invitations to this desktop.
     pub(crate) invites: Vec<Invite>,
     pub(crate) guests: People,
+    /// Goes to somebody else's desktop. `None` where there is no network.
+    pub(crate) join: Option<JoinDesktop>,
+    pub(crate) visits: Vec<Visit>,
+    /// The invitation whose link the person wants to copy, once it has one.
+    pub(crate) wanted_link: Option<String>,
     /// The name of the person on this computer.
     person: String,
     pub(crate) marks: Marks,
@@ -186,6 +192,7 @@ impl Runtime {
     pub(crate) fn perform(&mut self, message: Message, run: Option<String>) -> Result<(), OsError> {
         let result = self.handle(message, Origin::Action(run));
         let settled = self.settle();
+        self.follow_visits();
         result.and(settled)
     }
 
@@ -222,6 +229,7 @@ impl Runtime {
             }
             self.settle_and_show_errors();
         }
+        self.follow_visits();
         self.run_due_tasks();
         self.announce_history();
         self.take_reading();

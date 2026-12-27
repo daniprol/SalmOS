@@ -77,6 +77,31 @@ impl UiNode {
         }
     }
 
+    /// Takes away every widget below this one, and every item of its menus, whose id is refused.
+    pub fn keep_ids(&mut self, is_kept: &impl Fn(&str) -> bool) {
+        if let UiNode::Window { menus, .. } = self {
+            menus.iter_mut().for_each(|menu| menu.items.retain(|item| is_kept(&item.id)));
+        }
+        match self {
+            UiNode::Window { children, .. }
+            | UiNode::Row { children, .. }
+            | UiNode::Column { children, .. }
+            | UiNode::Grid { children, .. }
+            | UiNode::Flow { children }
+            | UiNode::Group { children, .. }
+            | UiNode::Scroll { children, .. }
+            | UiNode::Tabs { children, .. } => {
+                children.retain(|child| child.id().is_none_or(is_kept));
+                children.iter_mut().for_each(|child| child.keep_ids(is_kept));
+            }
+            UiNode::SplitPane { left, right, .. } => {
+                left.keep_ids(is_kept);
+                right.keep_ids(is_kept);
+            }
+            _ => {}
+        }
+    }
+
     /// The items in the menus of a window.
     pub fn menu_items(&self) -> impl Iterator<Item = &MenuItem> {
         let menus = match self {
