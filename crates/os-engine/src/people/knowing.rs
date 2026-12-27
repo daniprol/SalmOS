@@ -181,7 +181,7 @@ impl Runtime {
     }
 
     fn change_group(&mut self, message: &Message) -> Result<(), OsError> {
-        self.fill_group(&text(message, "group")?.to_string(), message)
+        self.fill_group(text(message, "group")?, message)
     }
 
     fn fill_group(&mut self, handle: &str, message: &Message) -> Result<(), OsError> {
