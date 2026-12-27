@@ -6,6 +6,7 @@ use os_core::{PictureFit, UiNode};
 use os_look::Theme;
 
 use super::diff::DiffPart;
+use super::document::DocumentPart;
 use super::feed::FeedPart;
 use super::fit::{fitted_heights, heights, row_sizes, split_gap, split_widths, total};
 use super::flow::{Fragment, flow, is_words};
@@ -173,6 +174,10 @@ impl<'a, 'v> Placer<'a, 'v> {
             }
             UiNode::Feed { id, .. } => {
                 Parts::Feed(FeedPart::new(rect, node, view.feed_place(window, id), false, theme))
+            }
+            UiNode::Document { id, .. } => {
+                let (place, focused) = (view.document(window, id), view.is_focused(window, id));
+                Parts::Document(DocumentPart::new(rect, node, place, focused, false, theme))
             }
             UiNode::Radio { options, .. } => {
                 Parts::Options(radio_boxes(rect, options.len(), theme))

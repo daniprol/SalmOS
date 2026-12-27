@@ -202,6 +202,7 @@ impl Runtime {
         });
         self.forget_window(id);
         self.forget_timer_words(id);
+        self.put_documents_away(id);
         self.store.remove_timers_of(id)
     }
 

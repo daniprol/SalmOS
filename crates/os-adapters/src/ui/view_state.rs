@@ -8,7 +8,7 @@ use os_core::Found;
 use os_look::widgets::Act;
 
 use super::context_menu::ContextMenu;
-use super::layout::{FeedPlace, FeedSpot};
+use super::layout::{DocumentView, FeedPlace, FeedSpot};
 use super::mode::Choosing;
 use super::rect::Rect;
 
@@ -94,6 +94,7 @@ pub struct ViewState {
     pub scroll: HashMap<WidgetKey, i32>,
     /// The same for each feed, as a row.
     pub feeds: HashMap<WidgetKey, FeedPlace>,
+    pub documents: HashMap<WidgetKey, DocumentView>,
     /// The menu or select whose items are showing.
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
@@ -240,6 +241,10 @@ impl ViewState {
 
     pub fn feed_place(&self, window: &str, widget: &str) -> FeedPlace {
         self.feeds.get(&WidgetKey::new(window, widget)).copied().unwrap_or_default()
+    }
+
+    pub fn document(&self, window: &str, widget: &str) -> DocumentView {
+        self.documents.get(&WidgetKey::new(window, widget)).copied().unwrap_or_default()
     }
 }
 

@@ -38,7 +38,9 @@ impl Runtime {
         match &mut request.command {
             Command::ListDir { path }
             | Command::FindFiles { path, .. }
-            | Command::ReadFile { path }
+            | Command::ReadFile { path, .. }
+            | Command::OpenDocument { path }
+            | Command::EditDocument { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }
             | Command::DeletePath { path }
@@ -69,7 +71,7 @@ impl Runtime {
     }
 
     /// The result as the app knows it.
-    pub(super) fn without_folder(&self, window_id: &str, payload: &mut Value) {
+    pub(crate) fn without_folder(&self, window_id: &str, payload: &mut Value) {
         let Some(folder) = self.folder_of_window(window_id) else { return };
         shorten(payload, &folder);
         for found in payload["found"].as_array_mut().into_iter().flatten() {

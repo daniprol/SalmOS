@@ -1,0 +1,237 @@
+//! A document on the screen: which of its lines show and where. It can have a million lines, so
+//! everything starts from the first line that shows, and nothing looks at all of them.
+
+mod caret;
+mod letters;
+mod look;
+mod paper;
+
+use std::ops::Range;
+
+use os_core::{DocumentLook, Seen, Selection, UiNode};
+use os_look::Theme;
+
+use self::caret::row_of;
+pub use self::letters::Letters;
+use self::look::{LineLook, page_width};
+use self::paper::Paper;
+use super::flush::{page_top, text_margin};
+use super::rows::list_edge;
+use super::scroll::ScrollArea;
+use crate::ui::font::text_width;
+use crate::ui::rect::{Rect, px};
+
+/// The most pixels that a scroll bar can count.
+const MOST_PIXELS: usize = (i32::MAX / 4) as usize;
+/// Before and after the numbers of the lines.
+const AROUND_NUMBER: f32 = 14.0;
+
+/// Where a document is scrolled to. It is a line and not a number of pixels, because nobody knows how high all
+/// the lines above are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DocumentPlace {
+    /// The first line that shows.
+    pub line: usize,
+    /// How much of it is above the edge. After the wheel this can be less than nothing, or more than the line
+    /// has, until the layout has found the line that it leads to.
+    pub above: i32,
+    /// How far the lines are moved to the left.
+    pub across: i32,
+}
+
+/// What this screen knows about a document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DocumentView {
+    pub place: DocumentPlace,
+    pub selection: Selection,
+    /// Scrolls to the caret. Not after the wheel.
+    pub shows_caret: bool,
+}
+
+/// A row on the screen. A line has several when it is wrapped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DocumentRow {
+    pub line: usize,
+    /// `None` for a line that is not here yet.
+    pub letters: Option<Letters>,
+    /// The part of the letters that is in this row.
+    pub range: Range<usize>,
+    /// From the left edge of the text to the right one of the view.
+    pub rect: Rect,
+    /// Whether it is the last row of its line.
+    pub is_last: bool,
+    pub font: crate::ui::font::Font,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DocumentPart {
+    pub look: DocumentLook,
+    /// The numbers of the lines. It has no width on a page.
+    pub numbers: Rect,
+    /// Where the text shows.
+    pub view: Rect,
+    /// Those of the lines that show, and of one line above and one below them, for the arrow keys.
+    pub rows: Vec<DocumentRow>,
+    /// Only with the keyboard in it.
+    pub caret: Option<Rect>,
+    pub selection: Selection,
+    /// Where it is scrolled to now.
+    pub place: DocumentPlace,
+    pub scroll: Option<ScrollArea>,
+    /// The height of a plain row.
+    pub row_h: i32,
+    pub total: usize,
+    /// The lines that are here. The others are still in the OS.
+    pub known: Range<usize>,
+}
+
+impl DocumentPart {
+    /// `is_on_page` without a box, from edge to edge of a window.
+    pub fn new(
+        field: Rect,
+        node: &UiNode,
+        view: DocumentView,
+        is_focused: bool,
+        is_on_page: bool,
+        theme: &Theme,
+    ) -> Self {
+        let empty = Seen::default();
+        let (look, seen) = match node {
+            UiNode::Document { look, seen, .. } => (*look, seen.as_deref().unwrap_or(&empty)),
+            _ => (DocumentLook::Code, &empty),
+        };
+        let edge = if is_on_page { 0 } else { list_edge(theme) };
+        let inside = field.inset(edge);
+        let bar = ScrollArea::bar_at_edge(field, edge.min(2), theme);
+        let room = Rect { w: (bar.x - inside.x).max(0), ..inside };
+        let row_h = LineLook::of(None, look, theme).row_h;
+        let (numbers, text, wrap_w, pad) = match look {
+            DocumentLook::Code => {
+                let digits = seen.total.max(100).to_string();
+                let w = text_width(theme.mono, &digits) + px(AROUND_NUMBER * 2.0);
+                let numbers = Rect { w: w.min(room.w / 3), ..room };
+                let text = Rect::new(numbers.right(), room.y, room.w - numbers.w, room.h);
+                (numbers, text, None, px(theme.gap / 2.0))
+            }
+            DocumentLook::Page => {
+                let w = page_width(room.w - text_margin(theme) * 2, theme).max(0);
+                let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
+                (Rect { w: 0, ..room }, text, Some(w), page_top(theme) + row_h)
+            }
+        };
+        let paper = Paper { seen, look, theme, wrap_w, pad };
+        let mut place = DocumentPlace::default();
+        let mut rows = Vec::new();
+        let mut is_at_end = true;
+        if seen.total > 0 && text.h > 0 {
+            let end = paper.ending_with(seen.total - 1, text.h, 0);
+            place = paper.settled(view.place);
+            if view.shows_caret {
+                place = paper.showing(place, view.selection.to, text.h);
+            }
+            is_at_end = (place.line, place.above) >= (end.line, end.above);
+            if is_at_end {
+                (place.line, place.above) = (end.line, end.above);
+            }
+            let mut y = text.y - place.above;
+            let mut is_beyond = false;
+            for line in place.line.saturating_sub(1)..seen.total {
+                if is_beyond {
+                    break;
+                }
+                let (mut of_line, h) = paper.rows(line);
+                if line < place.line {
+                    y -= h;
+                }
+                is_beyond = y >= text.bottom();
+                for row in &mut of_line {
+                    (row.rect.x, row.rect.y) = (row.rect.x + text.x, row.rect.y + y);
+                    row.rect.w = (text.right() - row.rect.x).max(0);
+                }
+                rows.append(&mut of_line);
+                y += h;
+            }
+        }
+        let clip = if look == DocumentLook::Page { room } else { text };
+        let mut part = DocumentPart {
+            look,
+            numbers,
+            view: clip,
+            rows,
+            caret: None,
+            selection: view.selection,
+            place,
+            scroll: None,
+            row_h,
+            total: seen.total,
+            known: seen.first..seen.first + seen.lines.len(),
+        };
+        part.scroll = part.scroll_area(field, bar, pad, is_at_end, theme);
+        part.move_across(view.shows_caret);
+        part.caret = part.caret_rect().filter(|_| is_focused);
+        part
+    }
+
+    /// The bar counts all lines as rows of the same height. On a page that is a guess, but the ends are right.
+    fn scroll_area(
+        &self,
+        field: Rect,
+        bar: Rect,
+        pad: i32,
+        is_at_end: bool,
+        theme: &Theme,
+    ) -> Option<ScrollArea> {
+        let row_h = self.row_h as usize;
+        let content = self.total.saturating_mul(row_h).min(MOST_PIXELS) as i32 + pad * 2;
+        let content = if is_at_end { content.max(self.view.h) } else { content.max(self.view.h + 1) };
+        let max = (content - self.view.h).max(0);
+        let offset = self.place.line.saturating_mul(row_h).min(MOST_PIXELS) as i32;
+        let offset = offset + self.place.above.min(self.row_h - 1);
+        let is_at_start = self.place.line == 0 && self.place.above == 0;
+        if is_at_start && is_at_end {
+            return None;
+        }
+        let offset = match (is_at_start, is_at_end) {
+            (true, _) => 0,
+            (_, true) => max,
+            _ => offset.clamp(1, (max - 1).max(1)),
+        };
+        Some(ScrollArea::new(field, bar, content, self.view.h, offset, theme))
+    }
+
+    /// Where the mouse wheel or the scroll bar leads.
+    pub fn place_at(&self, offset: i32) -> DocumentPlace {
+        let Some(area) = &self.scroll else { return self.place };
+        let by = offset - area.offset;
+        if offset <= 0 {
+            return DocumentPlace { line: 0, above: 0, ..self.place };
+        }
+        // A short way is exact, also where lines have different heights.
+        if by.abs() <= self.view.h {
+            return DocumentPlace { above: self.place.above + by, ..self.place };
+        }
+        if offset >= area.max {
+            return DocumentPlace { line: self.total.saturating_sub(1), above: i32::MAX / 2, ..self.place };
+        }
+        let line = (offset / self.row_h) as usize;
+        DocumentPlace { line, above: offset % self.row_h, ..self.place }
+    }
+
+    /// The lines that show at least partly.
+    pub fn lines(&self) -> Range<usize> {
+        let is_shown = |row: &&DocumentRow| {
+            row.rect.bottom() > self.view.y && row.rect.y < self.view.bottom()
+        };
+        let mut shown = self.rows.iter().filter(is_shown);
+        let first = shown.next();
+        match (first, shown.next_back().or(first)) {
+            (Some(first), Some(last)) => first.line..last.line + 1,
+            _ => 0..0,
+        }
+    }
+
+    /// How many rows the keys for a page go up or down.
+    pub fn page(&self) -> usize {
+        (self.view.h / self.row_h - 1).max(1) as usize
+    }
+}

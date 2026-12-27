@@ -260,7 +260,7 @@ impl Model {
     fn read_selected(&self) -> Vec<Command> {
         match self.only_chosen() {
             Some(entry) if entry.is_text() => {
-                vec![Command::ReadFile { path: self.path_of(&entry.name) }]
+                vec![Command::ReadFile { path: self.path_of(&entry.name), lines: None }]
             }
             _ => Vec::new(),
         }

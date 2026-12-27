@@ -201,6 +201,7 @@ fn files_go_through_the_same_gate() {
         path: path.into(),
         content: "new".into(),
         old: String::new(),
+        lines: None,
     };
     let answers = vec![
         vec![ops(FsOp::Write, "b.txt"), ops(FsOp::Read, "b.txt"), ops(FsOp::List, ".")],

@@ -1,0 +1,172 @@
+//! A document: its lines with their colors, the numbers beside them, the selection and the caret.
+
+use os_core::{DocumentLook, LineKind, MarkLook, UiNode};
+use os_look::canvas::rect;
+use os_look::skin::Rgba;
+use os_look::widgets::Token;
+
+use super::Painter;
+use crate::ui::layout::document::Letters;
+use crate::ui::layout::{DocumentPart, DocumentRow, Placed, Surface};
+use crate::ui::rect::{Rect, px};
+
+/// Between a number and the text.
+const AFTER_NUMBER: i32 = 14;
+
+impl Painter<'_> {
+    pub(super) fn document(&mut self, placed: &Placed, part: &DocumentPart) {
+        let UiNode::Document { seen: Some(seen), .. } = &*placed.node else { return };
+        let theme = self.ui.t;
+        let is_focused = self.is_focused(placed);
+        if !matches!(placed.surface, Surface::Page | Surface::Side) {
+            self.ui.c.skin(placed.rect.into(), &theme.list);
+            if is_focused && !theme.is_classic() {
+                self.ui.focus(placed.rect.into(), theme.list.radius[0]);
+            }
+        }
+        if !seen.problem.is_empty() {
+            let line = Rect::new(part.numbers.x, part.view.y, placed.rect.w, part.row_h * 3);
+            let line = line.inset(px(theme.gap));
+            self.ui.c.label_cut(line.into(), &seen.problem, theme.body, theme.dim, 0.0);
+            return;
+        }
+        let around = part.numbers.union(part.view);
+        self.ui.c.clip(around.into(), [0.0; 4]);
+        for row in &part.rows {
+            let is_here = is_focused && part.selection.is_empty() && row.line == part.selection.to.line;
+            if is_here && part.look == DocumentLook::Code {
+                let line = Rect::new(around.x, row.rect.y, around.w, row.rect.h);
+                self.ui.c.rect(line.into(), theme.line_ground());
+            }
+            if row.range.start == 0 && part.numbers.w > 0 {
+                let number = Rect::new(
+                    part.numbers.x,
+                    row.rect.y,
+                    part.numbers.w - AFTER_NUMBER,
+                    row.rect.h,
+                );
+                let ink = if row.line == part.selection.to.line { theme.text } else { theme.dim };
+                let words = (row.line + 1).to_string();
+                self.ui.c.label(number.into(), &words, theme.mono, ink, 1.0);
+            }
+        }
+        self.ui.c.unclip();
+        self.ui.c.clip(part.view.into(), [0.0; 4]);
+        let lines = &seen.lines;
+        for row in &part.rows {
+            let Some(letters) = &row.letters else {
+                self.missing_line(row);
+                continue;
+            };
+            let kind = row.line.checked_sub(seen.first).and_then(|at| lines.get(at));
+            if part.look == DocumentLook::Page {
+                self.beside_line(part, row, kind.map(|line| line.kind).unwrap_or_default());
+            }
+            self.letters_of(row, letters, None, part.view);
+            if let Some(selected) = part.selected_in(row) {
+                // The letters again, but only where they are selected, so that none of them moves.
+                let marked = theme.marked();
+                let ground = rect(
+                    selected.x as f32,
+                    selected.y as f32,
+                    selected.w as f32,
+                    selected.h as f32,
+                );
+                self.ui.c.clip(ground, [0.0; 4]);
+                self.ui.c.skin(ground, &marked);
+                self.letters_of(row, letters, Some(marked.ink), part.view);
+                self.ui.c.unclip();
+            }
+        }
+        if let Some(caret) = part.caret {
+            self.ui.caret(caret.into());
+        }
+        self.ui.c.unclip();
+        if let Some(scroll) = &part.scroll {
+            self.scrollbar(scroll);
+        }
+    }
+
+    /// `ink` is that of all letters, for those that are selected.
+    fn letters_of(&mut self, row: &DocumentRow, letters: &Letters, ink: Option<Rgba>, view: Rect) {
+        let start = letters.x_at(row.range.start);
+        for run in &letters.runs {
+            let range = run.range.start.max(row.range.start)..run.range.end.min(row.range.end);
+            if range.start >= range.end {
+                continue;
+            }
+            let x = row.rect.x as f32 + letters.x_at(range.start) - start;
+            let w = letters.x_at(range.end) - letters.x_at(range.start);
+            if x > view.right() as f32 || x + w < view.x as f32 {
+                continue;
+            }
+            let place = rect(x, row.rect.y as f32, w, row.rect.h as f32);
+            let theme = self.ui.t;
+            let has = |look| run.looks.contains(&look);
+            if has(MarkLook::Found) && ink.is_none() {
+                self.ui.c.rect(place, theme.found_ground());
+            }
+            let color = ink.unwrap_or_else(|| self.ink_of(&run.looks));
+            self.ui.c.label(place, &letters.text[range], run.font, color, 0.0);
+            if has(MarkLook::Underlined) || has(MarkLook::Link) {
+                self.ui.under_letters(place, color);
+            }
+            if has(MarkLook::Struck) {
+                self.ui.through_letters(place, color);
+            }
+            if has(MarkLook::Problem) {
+                self.ui.under_letters(place, theme.warn);
+            }
+        }
+    }
+
+    fn ink_of(&self, looks: &[MarkLook]) -> Rgba {
+        let theme = self.ui.t;
+        let ink = |look: &MarkLook| match look {
+            MarkLook::Keyword => Some(theme.token_ink(Token::Keyword)),
+            MarkLook::Type => Some(theme.token_ink(Token::Type)),
+            MarkLook::Function => Some(theme.token_ink(Token::Function)),
+            MarkLook::Words => Some(theme.token_ink(Token::Words)),
+            MarkLook::Number => Some(theme.token_ink(Token::Number)),
+            MarkLook::Name => Some(theme.token_ink(Token::Name)),
+            MarkLook::Comment => Some(theme.dim),
+            MarkLook::Link => Some(theme.link),
+            _ => None,
+        };
+        looks.iter().find_map(ink).unwrap_or(theme.text)
+    }
+
+    /// What a page has before the lines of a list or a quote, and behind code.
+    fn beside_line(&mut self, part: &DocumentPart, row: &DocumentRow, kind: LineKind) {
+        let theme = self.ui.t;
+        let place = row.rect;
+        match kind {
+            LineKind::Bullet if row.range.start == 0 => {
+                let size = (row.font.size * 0.36).round();
+                let (x, y) = (place.x as f32 - row.font.size, (place.y + place.h / 2) as f32);
+                self.ui.c.skin(
+                    rect(x, y - size / 2.0, size, size),
+                    &os_look::skin::skin(theme.text, theme.text).round(size / 2.0),
+                );
+            }
+            LineKind::Quote => {
+                let x = (place.x - px(row.font.size)) as f32;
+                self.ui.c.rect(rect(x, place.y as f32, 3.0, place.h as f32), theme.line);
+            }
+            LineKind::Code => {
+                let left = place.x - px(row.font.size);
+                let ground = Rect::new(left, place.y, part.view.right() - left, place.h);
+                self.ui.c.rect(ground.into(), theme.quiet_ground());
+            }
+            _ => {}
+        }
+    }
+
+    /// A bar where the text will be.
+    fn missing_line(&mut self, row: &DocumentRow) {
+        let w = (120 + row.line * 53 % 260) as i32;
+        let h = row.rect.h / 3;
+        let bar = Rect::new(row.rect.x, row.rect.y + row.rect.h / 3, w.min(row.rect.w), h);
+        self.ui.feed_bar(bar.into());
+    }
+}

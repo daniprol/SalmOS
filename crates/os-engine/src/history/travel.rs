@@ -165,6 +165,13 @@ impl Runtime {
                 }
                 Ok(())
             }
+            ChangeKind::Edited { path, steps } => {
+                let (path, steps) = (path.clone(), std::mem::take(steps));
+                self.touch(&ChangeKind::Edited { path: path.clone(), steps: Vec::new() });
+                let result = self.move_document(&path, &steps, back);
+                *kind = ChangeKind::Edited { path, steps };
+                result
+            }
             ChangeKind::PathMade { path, kept } => {
                 let touched = ChangeKind::PathMade { path: path.clone(), kept: None };
                 self.touch(&touched);
@@ -241,7 +248,12 @@ impl Runtime {
             let change = self.change(seq, &by, &request.window_id, label, kind);
             return self.history.insert(self.store.as_mut(), change);
         }
-        self.record(seq, &by, &request.window_id, label, kind)
+        let change = self.change(seq, &by, &request.window_id, label, kind);
+        let is_typed = matches!(request.command, Command::EditDocument { seen: Some(_), .. });
+        if is_typed && self.history.go_on_typing(self.store.as_mut(), &change)? {
+            return Ok(());
+        }
+        self.history.push(self.store.as_mut(), change)
     }
 
     /// Refuses a change by an agent or a guest that would end the undone future. A guest may end it

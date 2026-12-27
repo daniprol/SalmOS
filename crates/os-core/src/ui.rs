@@ -20,6 +20,7 @@ mod style;
 use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
+use crate::document::{DocumentLook, Seen, Selection};
 use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop, WindowSign};
@@ -372,6 +373,21 @@ pub enum UiNode {
         total: usize,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
+    },
+    /// An open document, for reading and writing. It fills its place. The app only says which one: the OS puts
+    /// in the lines, takes what is typed, and saves it. See [`crate::document`].
+    Document {
+        id: String,
+        /// Opened with [`crate::Command::OpenDocument`] before.
+        path: String,
+        #[serde(default)]
+        look: DocumentLook,
+        /// Goes there and selects this, whenever it changes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        show: Option<Selection>,
+        /// Only the OS sets it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seen: Option<Box<Seen>>,
     },
     /// A conversation. It shows the end until somebody scrolls up. A click on a name sends
     /// `{ "who": "ana" }`, and one on an address `{ "link": "https://a.example" }`.

@@ -178,6 +178,7 @@ impl Look {
 pub fn paths(change: &ChangeKind) -> Vec<&String> {
     match change {
         ChangeKind::FileWritten { path, .. }
+        | ChangeKind::Edited { path, .. }
         | ChangeKind::FileTrashed { path, .. }
         | ChangeKind::PathMade { path, .. } => vec![path],
         ChangeKind::FileRenamed { path, new_path } => vec![path, new_path],

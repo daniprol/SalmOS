@@ -2,7 +2,8 @@
 //! is a model that tries again.
 
 use os_core::agent::FsOp;
-use os_core::{Command, Message, OsError, ShellMode, ToolCall};
+use os_core::document::lines_of;
+use os_core::{Command, Message, OsError, ShellMode, Step, ToolCall};
 use serde_json::{Value, json};
 
 use super::{AGENT_CAPABILITIES, agent};
@@ -38,6 +39,8 @@ impl Runtime {
         window_id: &str,
         call: &ToolCall,
     ) -> Result<Ran, String> {
+        // An agent sees what the person has typed up to now.
+        self.save_documents();
         if let Some(build) = build_of(window_id) {
             match self.run_build_tool(build, call)? {
                 Answer::Now(output) => return Ok(Ran::Now(output)),
@@ -76,25 +79,32 @@ impl Runtime {
                 };
                 patched.map(Ran::Now).map_err(|error| self.explain(error))
             }
-            ToolCall::FsOps { op, path, content, old } => {
+            ToolCall::FsOps { op, path, content, old, lines } => {
                 let command = match op {
                     FsOp::List => Command::ListDir { path },
-                    FsOp::Read => Command::ReadFile { path },
+                    FsOp::Read => Command::ReadFile { path, lines },
                     FsOp::Write => Command::WriteFile { path, content },
                     FsOp::Edit => {
                         let workspace = self.workspace_of_run(Some(id));
                         let workspace = workspace.map_err(|error| error.to_string())?;
                         // Whether a text is in it says something about the file, and nobody was asked.
-                        if workspace.reach(&Command::ReadFile { path: path.clone() }).is_private {
+                        if workspace.reach(&Command::ReadFile { path: path.clone(), lines: None }).is_private {
                             return Err(format!(
                                 "`{path}` is private. Read it first, and then write all of it: the \
                                  person is asked both times"
                             ));
                         }
-                        let text = workspace.read(&path);
-                        let new = text.and_then(|text| replace_once(&path, &text, &old, &content));
+                        let text = workspace.read_document(&path).map(|(text, _)| text);
+                        let text = text.map_err(|error| error.to_string())?;
+                        let new = replace_once(&path, &text, &old, &content);
                         let content = new.map_err(|error| error.to_string())?;
-                        Command::WriteFile { path, content }
+                        // The person can have the same file open, so only the lines count that are new.
+                        match Step::between(&lines_of(&text), &lines_of(&content)) {
+                            Some(step) if self.branch_of(Some(id)).is_none() => {
+                                Command::EditDocument { path, steps: vec![step], seen: None }
+                            }
+                            _ => Command::WriteFile { path, content },
+                        }
                     }
                     FsOp::Delete => Command::DeletePath { path },
                 };

@@ -24,7 +24,7 @@ fn write(path: &str) -> Command {
 }
 
 fn read(path: &str) -> Command {
-    Command::ReadFile { path: path.into() }
+    Command::ReadFile { path: path.into(), lines: None }
 }
 
 impl TestDesk {

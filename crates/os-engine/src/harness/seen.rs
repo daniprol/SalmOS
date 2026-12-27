@@ -16,6 +16,7 @@ use os_core::{Actor, AppState, Change, ChangeKind, JournalStep, ToolCall, ToolRe
 
 use super::calls::SKIPPED;
 use crate::desktop::BAR_ID;
+use crate::documents::tracing::before;
 use crate::runtime::Runtime;
 
 const UNKNOWN: &str = "somebody else";
@@ -48,7 +49,8 @@ impl Runtime {
             return Ok(());
         };
         let targets = match call {
-            ToolCall::FsOps { op: FsOp::Write | FsOp::Edit, path, .. } => {
+            // An edit says which text it is about, so it can only fail when that has changed.
+            ToolCall::FsOps { op: FsOp::Write, path, .. } => {
                 vec![Target::File(self.place(path))]
             }
             ToolCall::FsOps { op: FsOp::Delete, path, .. } => task.seen.files_in(&self.place(path)),
@@ -104,9 +106,13 @@ impl Runtime {
         }
         let id = &step.task_id;
         match &step.call {
-            ToolCall::FsOps { op: FsOp::Read, path, .. } => {
+            ToolCall::FsOps { op: FsOp::Read, path, lines, .. } => {
                 let text = result.output["content"].as_str().filter(|_| result.ok);
                 let target = Target::File(self.place(path));
+                // A part says nothing about the rest, so what the run knew of the whole file still counts.
+                if lines.is_some() {
+                    return;
+                }
                 if text.is_some() {
                     self.note(id, target, file_version(text));
                 } else if self.workspace.read(path).is_err() {
@@ -120,8 +126,10 @@ impl Runtime {
             }
             ToolCall::FsOps { op: FsOp::Edit, path, .. } if result.ok => {
                 let target = Target::File(self.place(path));
-                let now = self.version_of(&target);
-                self.note(id, target, now);
+                if self.knew_before_edit(id, path, &target) {
+                    let now = self.version_of(&target);
+                    self.note(id, target, now);
+                }
             }
             ToolCall::FsOps { op: FsOp::Delete, path, .. } if result.ok => {
                 let path = self.place(path);
@@ -152,6 +160,22 @@ impl Runtime {
         }
     }
 
+    /// Whether a run knew the whole file before its last edit. An edit works without that, but then the run
+    /// must not overwrite all of it.
+    fn knew_before_edit(&self, id: &str, path: &str, target: &Target) -> bool {
+        let mut changes = self.history.part(0..self.history.position()).iter().rev();
+        let latest = changes.find(|change| change.run.as_deref() == Some(id));
+        let Some(ChangeKind::Edited { path: edited, steps }) = latest.map(|it| &it.kind) else {
+            // On a copy, where nobody else works.
+            return true;
+        };
+        let task = self.harness.tasks.iter().find(|task| task.id == id);
+        let seen = task.and_then(|task| task.seen.0.get(target));
+        let text = self.workspace.read(path).ok().filter(|_| edited == path);
+        let was = text.and_then(|text| before(&text, steps));
+        seen.is_some() && seen == was.map(|text| file_version(Some(&text))).as_ref()
+    }
+
     /// Whether the latest change of a run is a command of which the history can't tell what it changed,
     /// because there was no way to make copies.
     fn has_unknown_changes(&self, id: &str) -> bool {
@@ -176,7 +200,12 @@ impl Runtime {
     /// Who made something as it is now. `None` when it was the run itself.
     fn who_changed(&self, id: &str, target: &Target) -> Option<&'static str> {
         let (now, position) = (self.version_of(target), self.history.position());
-        let led_to_now = |change: &&Change| self.version_in(change, target, true) == Some(now);
+        let is_own_edit = |change: &Change| {
+            change.run.as_deref() == Some(id) && matches!(change.kind, ChangeKind::Edited { .. })
+        };
+        let led_to_now = |change: &&Change| {
+            !is_own_edit(change) && self.version_in(change, target, true) == Some(now)
+        };
         let is_undone = |change: &Change| self.version_in(change, target, false) == Some(now);
         // Only a person can go back.
         if self.history.part(position..self.history.infos().len()).iter().any(is_undone) {
@@ -227,6 +256,9 @@ impl Runtime {
             {
                 Some(file_version(if after { Some(end) } else { before.as_deref() }))
             }
+            // It only knows some lines, so the file as it is now counts. When the run did it itself and knew the
+            // whole file, that was noted then.
+            ChangeKind::Edited { path, .. } if after && self.place(path) == file => moved(true),
             ChangeKind::FileTrashed { path, .. } | ChangeKind::FileRenamed { path, .. }
                 if is_in(file, &self.place(path)) =>
             {

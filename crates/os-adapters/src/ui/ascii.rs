@@ -1,8 +1,10 @@
 //! The screen as text: the real boxes from the layout, drawn with characters. It lets an agent
 //! or a test see where things are without looking at pixels.
 
+mod document;
 mod feed;
 
+use document::draw_document;
 use feed::draw_feed;
 use os_core::ui::StepItem;
 use os_core::{ButtonKind, DiffKind, UiNode};
@@ -342,6 +344,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             });
         }
         (UiNode::Feed { .. }, Parts::Feed(part)) => draw_feed(grid, placed, part),
+        (UiNode::Document { .. }, Parts::Document(part)) => draw_document(grid, placed, part),
         (UiNode::Terminal { .. }, Parts::Terminal(part)) => {
             for (row, row_y) in part.shown_rows() {
                 grid.text(part.x, row_y + part.line_h / 2, &part.text[row.range.clone()]);

@@ -26,6 +26,7 @@
 //! - [`carrying`]: dragging rows and icons.
 //! - [`item_keys`]: the keys of a menu that is closed.
 //! - [`feed`]: the mouse and the keys on a feed, such as a mailbox.
+//! - [`document`]: the mouse and the keys in a document.
 //! - [`staying`]: a feed that changes while the person reads it.
 //! - [`sliding`]: the mouse and the keys on a slider.
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
@@ -47,6 +48,7 @@ mod chat_log;
 mod choosing;
 mod context;
 mod copying;
+mod document;
 mod feed;
 pub(in crate::ui) mod find;
 mod finding;
@@ -87,6 +89,7 @@ use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use answering::ShownCard;
 use carrying::MovedIcon;
+use document::following::{Known, TypedLines};
 use finding::Finder;
 use follow::{Dropped, Question};
 pub use key::{Key, Mods, press};
@@ -209,6 +212,10 @@ pub struct Controller {
     /// The same for the picture of a page, in pixels.
     told_page_size: Option<(WidgetKey, (i32, i32))>,
     seen_feeds: HashMap<WidgetKey, SeenFeed>,
+    known_documents: HashMap<WidgetKey, Known>,
+    typed_lines: Option<TypedLines>,
+    /// The person took a change back, or did it again. The caret goes where that happens.
+    goes_to_change: bool,
     /// The front window and its inputs, when it has a feed.
     seen_inputs: Option<(String, Vec<SeenInput>)>,
 }
@@ -241,6 +248,7 @@ impl Controller {
         let scene = Scene { desktop, layout, now_ms };
         self.remember_scroll(scene);
         self.remember_feeds(scene);
+        self.remember_documents(scene);
         if !matches!(
             input,
             Input::Key { key: Key::Up | Key::Down, .. } | Input::MouseMove { .. } | Input::News
@@ -275,6 +283,7 @@ impl Controller {
         messages.extend(self.tell_size(scene));
         messages.extend(self.tell_page_size(scene));
         messages.extend(self.ask_for_rows(scene));
+        messages.extend(self.tell_about_documents(scene));
         messages
     }
 
@@ -293,6 +302,7 @@ impl Controller {
     /// itself after a moment, so the screen has to be drawn again then.
     pub fn is_waiting(&self) -> bool {
         self.typed.is_some()
+            || self.typed_lines.is_some()
             || self.dropped.is_some()
             || self.slid.is_some()
             || self.is_choosing()

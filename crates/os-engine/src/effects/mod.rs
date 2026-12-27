@@ -37,6 +37,7 @@ use serde_json::json;
 use crate::branches::BRANCH_READ;
 use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
+use crate::documents::DOCUMENT;
 use crate::drawer::updates::UPDATE_READ;
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, in_the_past};
@@ -62,6 +63,7 @@ pub(crate) use results::files_changed;
 pub use shell::NAME as SHELL_NAME;
 pub(crate) use touch::Hands;
 use web::{PACKAGE_READ, PAGE_LOADED, PAGE_PICTURE};
+pub(crate) use workspace::Stamp;
 pub use workspace::Workspace;
 pub(crate) use workspace::bin::{few_of, names_of};
 pub(crate) use workspace::making::next_name;
@@ -70,7 +72,8 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 17] = [
+pub(crate) const UNLOGGED: [&str; 18] = [
+    DOCUMENT,
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -95,6 +98,24 @@ const THEME_READ: &str = "theme_read";
 const CHANGES_READ: &str = "changes_read";
 /// How many files one search of an app can find.
 const MAX_FOUND_FILES: usize = 200;
+
+/// Whether it reads or changes files, or could.
+fn looks_at_files(command: &Command) -> bool {
+    use Command::{EditDocument, FindFiles, OpenDocument, OpenPicture, ReadFile, RunShell};
+    let reads = matches!(
+        command,
+        ReadFile { .. }
+            | OpenPicture { .. }
+            | FindFiles { .. }
+            | RunShell { .. }
+            | Command::ReadBranch { .. }
+            | Command::KeepBranch { .. }
+            | Command::ReadChanges { .. }
+            | Command::Mail { .. }
+            | Command::Market { .. }
+    );
+    reads || changes_file(command) && !matches!(command, EditDocument { .. } | OpenDocument { .. })
+}
 
 /// Whether it changes the person's files on a background thread. Undo waits for that.
 pub(crate) fn is_slow_change(command: &Command) -> bool {
@@ -227,6 +248,10 @@ impl Runtime {
 
     /// Runs a request that is allowed.
     pub(crate) fn execute(&mut self, request: Request) {
+        // A file must not have less than the screen shows, whoever looks at it now.
+        if looks_at_files(&request.command) {
+            self.save_documents();
+        }
         let result = match &request.command {
             Command::RunShell { .. } => return self.run_shell(request),
             Command::Browse { action, .. } => {
@@ -263,10 +288,13 @@ impl Runtime {
             },
             Command::ReadChanges { from, to, run } => {
                 let changes = self.history.part(*from..*to).iter();
+                let changes = (*from..).zip(changes);
                 let family = run.as_ref().map(|run| self.harness.family(run));
                 let is_wanted =
-                    |change: &&Change| family.as_ref().is_none_or(|it| is_work_of(it, change));
-                let changes: Vec<Change> = changes.filter(is_wanted).cloned().collect();
+                    |change: &Change| family.as_ref().is_none_or(|it| is_work_of(it, change));
+                let changes = changes.filter(|(_, change)| is_wanted(change));
+                let changes = changes.map(|(index, change)| (index, change.clone())).collect();
+                let changes = self.with_whole_texts(changes);
                 let changes = self.without_private(&request, changes);
                 let lines = compare_changes(&changes, &self.workspace);
                 Ok(Outcome {
@@ -308,6 +336,9 @@ impl Runtime {
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
+            Command::OpenDocument { .. } | Command::EditDocument { .. } => {
+                self.use_document(&request)
+            }
             Command::ListDir { .. }
             | Command::ReadFile { .. }
             | Command::WriteFile { .. }

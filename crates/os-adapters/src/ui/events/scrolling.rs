@@ -64,6 +64,11 @@ impl Controller {
             self.view.feeds.insert(key, part.place_at(offset));
             return;
         }
+        if let Parts::Document(part) = &placed.parts {
+            let view = self.view.documents.entry(key).or_default();
+            (view.place, view.shows_caret) = (part.place_at(offset), false);
+            return;
+        }
         let can_follow = follows_end(placed) || is_talk(placed, &self.view);
         let follows = can_follow && offset >= area.max;
         let offset = if follows { SCROLL_END } else { offset.clamp(0, area.max) };

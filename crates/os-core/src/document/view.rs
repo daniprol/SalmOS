@@ -1,0 +1,66 @@
+//! What a widget shows of a document. The app says which document and how, and the OS fills in the rest.
+
+use serde::{Deserialize, Serialize};
+
+use super::{Line, Mark};
+
+/// How a document looks in its widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentLook {
+    /// Numbered lines with letters of equal width. Long lines go on beyond the edge.
+    #[default]
+    Code,
+    /// A page to read and write on.
+    Page,
+}
+
+/// Where something is in a document. Both count from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+pub struct Spot {
+    pub line: usize,
+    /// It can be larger than the line is long, and then it is the end of it.
+    #[serde(default)]
+    pub letter: usize,
+}
+
+/// What somebody has selected. The caret is at `to`, which can be before `from`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Selection {
+    pub from: Spot,
+    pub to: Spot,
+}
+
+/// The part of a document around what is on the screen. The widget asks for others as it scrolls.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Seen {
+    /// The index of the first of `lines`.
+    pub first: usize,
+    pub lines: Vec<Line>,
+    /// The colors of code, which are no part of the document: one list for each of `lines`, or none at all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<Vec<Mark>>,
+    /// How many lines the whole document has.
+    pub total: usize,
+    /// Grows with every change.
+    pub version: u64,
+    /// Why there is nothing to see, such as `notes.txt does not exist`. Usually empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub problem: String,
+}
+
+impl Selection {
+    /// A caret with nothing selected.
+    pub fn caret(spot: Spot) -> Self {
+        Selection { from: spot, to: spot }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.from == self.to
+    }
+
+    /// The first and the last end of it.
+    pub fn ends(&self) -> (Spot, Spot) {
+        (self.from.min(self.to), self.from.max(self.to))
+    }
+}

@@ -60,6 +60,7 @@ fn keep_visible(node: &mut UiNode, window: &str, layout: &ScreenLayout) {
             *first = first.saturating_add(visible.start);
             *rows = rows[visible].to_vec();
         }
+        UiNode::Document { .. } => super::document::keep_visible(node, window, layout),
         UiNode::Window { children, .. }
         | UiNode::Row { children, .. }
         | UiNode::Column { children, .. }

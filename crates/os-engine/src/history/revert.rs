@@ -93,7 +93,7 @@ fn has_no_copy(kind: &ChangeKind) -> bool {
 
 /// Why `later`, which stays, doesn't let `change` be taken back.
 pub(crate) fn in_the_way(change: &Change, later: &Change) -> Option<Obstacle> {
-    use ChangeKind::{App, DrawerChanged, ThemeChanged, WindowClosed, WindowOpened, WindowPlaced};
+    use ChangeKind::{App, DrawerChanged, Edited, ThemeChanged, WindowClosed, WindowOpened, WindowPlaced};
     let same_window = change.window_id == later.window_id;
     let is_changed = match (&change.kind, &later.kind) {
         (App { .. } | WindowOpened { .. } | WindowPlaced { .. }, WindowClosed { .. })
@@ -111,6 +111,8 @@ pub(crate) fn in_the_way(change: &Change, later: &Change) -> Option<Obstacle> {
         }
         (ThemeChanged { .. }, ThemeChanged { .. }) => true,
         (DrawerChanged { app, .. }, DrawerChanged { app: other, .. }) => app == other,
+        // Only `way_back` knows whether it is about the same lines, because lines move.
+        (Edited { path, .. }, Edited { path: other, .. }) if path == other => false,
         (one, other) => {
             let others = changed_paths(other);
             changed_paths(one).iter().any(|path| others.iter().any(|it| overlap(path, it)))

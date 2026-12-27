@@ -101,7 +101,9 @@ impl Runtime {
             Command::WriteFile { .. } if request.ticket.is_none() && self.is_drawer(request) => {
                 return;
             }
-            Command::WriteFile { .. } | Command::MakeFolder { .. } => {}
+            Command::WriteFile { .. }
+            | Command::EditDocument { .. }
+            | Command::MakeFolder { .. } => {}
             // The file is gone, but the folder that it was in can still be a link.
             Command::RenamePath { path, .. } | Command::CopyPath { path, .. } => {
                 sources = self.foreign_around(&self.real_path(path));
@@ -127,7 +129,9 @@ impl Runtime {
             return self.learn(request.run().unwrap_or_default(), sources);
         }
         match change {
-            ChangeKind::FileWritten { path, .. } | ChangeKind::PathMade { path, .. } => {
+            ChangeKind::FileWritten { path, .. }
+            | ChangeKind::Edited { path, .. }
+            | ChangeKind::PathMade { path, .. } => {
                 self.mark_files([path.as_str()], &sources)
             }
             ChangeKind::FileRenamed { new_path, .. } => {

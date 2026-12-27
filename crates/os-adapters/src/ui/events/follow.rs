@@ -46,6 +46,8 @@ impl Controller {
         self.follow_tip(now_ms);
         let desktop = self.with_typed_text(desktop, now_ms);
         self.follow_text(&desktop);
+        let desktop = self.with_typed_lines(desktop, now_ms);
+        self.follow_documents(&desktop);
         let desktop = self.with_chosen_rows(desktop, now_ms);
         let desktop = self.with_moved_icon(desktop, now_ms);
         self.follow_carried(&desktop);
@@ -94,7 +96,7 @@ impl Controller {
     }
 
     /// A window that comes to the front gets the keyboard, where a person most likely wants to
-    /// write: in the first empty input, at the start of the text editor, or in the first input. A feed
+    /// write: in a document, in the first empty input, at the start of the text editor, or in the first input. A feed
     /// comes before all inputs but an editor. Not while the person writes to the agent.
     fn follow_front_window(&mut self, desktop: &Desktop) {
         if self.question.is_some() || self.view.is_asking() || self.front == desktop.focused {
@@ -105,6 +107,10 @@ impl Controller {
         let id = window.id().unwrap_or_default();
         let is_in_use = |key: &Option<WidgetKey>| key.as_ref().is_some_and(|key| key.window == id);
         if is_in_use(&self.view.focus) {
+            return;
+        }
+        if let Some(document) = find::document(window) {
+            self.view.focus = Some(WidgetKey::new(id, document));
             return;
         }
         let empty = find::input_where(window, &|value, _| value.is_empty());
@@ -166,6 +172,7 @@ impl Controller {
         };
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
         view.feeds.retain(|key, _| is_open(&key.window));
+        view.documents.retain(|key, _| is_open(&key.window));
         self.seen_feeds.retain(|key, _| view.feeds.contains_key(key));
         view.dragging.take_if(|(window, _)| !is_open(window));
         view.context.take_if(|menu| !is_there(&menu.about, desktop, view.agent_box.open));

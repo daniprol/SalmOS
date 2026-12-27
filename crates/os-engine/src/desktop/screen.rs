@@ -45,7 +45,8 @@ impl Runtime {
     /// The windows that can be seen on this screen, or on that of a device.
     pub(crate) fn windows_on(&self, screen: Option<&str>) -> Vec<UiNode> {
         let has_agent = self.has_agent();
-        let view = |window: &Window| self.with_title_menu(window, window_view(window, has_agent));
+        let view =
+            |window: &Window| self.with_title_menu(window, self.window_view(window, has_agent));
         self.windows.iter().filter(|window| window.is_on(screen)).map(view).collect()
     }
 
@@ -53,7 +54,14 @@ impl Runtime {
     pub(crate) fn all_windows(&mut self) -> Vec<UiNode> {
         self.observe();
         let has_agent = self.has_agent();
-        self.windows.iter().map(|window| window_view(window, has_agent)).collect()
+        self.windows.iter().map(|window| self.window_view(window, has_agent)).collect()
+    }
+
+    /// A window with the lines of its documents.
+    fn window_view(&self, window: &Window, has_agent: bool) -> UiNode {
+        let mut view = window_view(window, has_agent);
+        self.fill_documents(&window.id, &mut view);
+        view
     }
 
     pub(super) fn trials(&self) -> Vec<String> {
@@ -67,6 +75,7 @@ impl Runtime {
             return;
         }
         self.observed_version = self.version;
+        self.load_documents();
         self.follow_main_windows();
         let system = self.system_info();
         for window in self.windows.iter_mut() {

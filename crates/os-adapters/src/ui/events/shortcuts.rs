@@ -52,8 +52,10 @@ impl Controller {
             "usual_size" => Some(os_message(DESKTOP, "os.scale", json!({ "step": 0 }))),
             // In the agent box they are about the words in it.
             "undo" | "redo" if self.undo_draft() => None,
-            "undo" => Some(os_message(DESKTOP, "os.undo", json!({}))),
-            "redo" => Some(os_message(DESKTOP, "os.redo", json!({}))),
+            "undo" | "redo" => {
+                self.goes_to_change = true;
+                Some(os_message(DESKTOP, &format!("os.{action}"), json!({})))
+            }
             own => match (own.strip_prefix(OPEN), own.strip_prefix(ASK)) {
                 (Some(app), _) => {
                     let payload = json!({ "app": app, "reuse": true });

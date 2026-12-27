@@ -133,7 +133,7 @@ impl Runtime {
                     output = json!(PRIVATE);
                 }
             }
-            ToolCall::FsOps { op: FsOp::Write | FsOp::Edit, path, content, old } => {
+            ToolCall::FsOps { op: FsOp::Write | FsOp::Edit, path, content, old, .. } => {
                 let path = self.workspace.from_root(path);
                 if self.is_private_file(path) {
                     (*content, *old) = (PRIVATE.into(), String::new());

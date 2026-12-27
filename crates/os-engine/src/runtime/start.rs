@@ -18,6 +18,7 @@ use super::schedule::Schedule;
 use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
+use crate::documents::Documents;
 use crate::drawer::updates::Updates;
 use crate::drawer::{Memory, Shelf};
 use crate::effects::{Chats, Hands, Workspace, confine};
@@ -198,6 +199,7 @@ impl Runtime {
             wanted_links: Vec::new(),
             marks: Marks::default(),
             opened_private: BTreeSet::new(),
+            documents: Documents::default(),
             windows: Windows::default(),
             history,
             events: VecDeque::new(),
@@ -230,6 +232,7 @@ impl Runtime {
         runtime.load_marks()?;
         runtime.load_updates()?;
         runtime.load_opened()?;
+        runtime.load_opened_documents()?;
         runtime.load_pause()?;
         runtime.connect_agent();
         runtime.go_online();

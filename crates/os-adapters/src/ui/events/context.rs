@@ -72,6 +72,10 @@ impl Controller {
                 self.offers_all = false;
                 None
             }
+            Hit::Document { key, at, .. } => {
+                self.place_caret_for_menu(key, *at);
+                None
+            }
             Hit::Terminal { key, .. } => {
                 if self.view.focus.as_ref() != Some(key) {
                     self.focus_on(key.clone());
@@ -256,7 +260,9 @@ impl Controller {
                     Does::Copy => 'c',
                     _ => 'a',
                 };
-                self.text_key(Key::Char(letter), CTRL, scene)?.pop()
+                let key = Key::Char(letter);
+                let done = self.document_key(key, CTRL, scene);
+                done.or_else(|| self.text_key(key, CTRL, scene))?.pop()
             }
         }
     }
@@ -316,6 +322,7 @@ fn place_of(about: &About, scene: Scene) -> Option<(i32, i32)> {
             Some((row.x + INSIDE, row.bottom()))
         }
         Parts::TextArea(area) => area.caret.map(|caret| (caret.x, caret.bottom())),
+        Parts::Document(part) => part.caret.map(|caret| (caret.x, caret.bottom())),
         Parts::Terminal(part) => part.caret.map(|caret| (caret.x, caret.bottom())),
         _ => None,
     };

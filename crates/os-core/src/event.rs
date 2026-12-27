@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::chat::ChatAction;
+use crate::document::Step;
 use crate::mail::MailAction;
 use crate::online::MarketAction;
 use crate::page::PageAction;
@@ -166,7 +167,13 @@ pub enum Command {
         words: String,
     },
     /// `=> file_read { path, content }`
-    ReadFile { path: String },
+    ReadFile {
+        path: String,
+        /// The first and the last line to read, from 1. Also for files that are too large to read at once.
+        /// The answer then says which `lines` these are, and the `total` of the file.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lines: Option<[usize; 2]>,
+    },
     /// Reads a file as a picture: a photo, or a page of a PDF. Lua has no word for it, because the
     /// pixels would fill the model of an app.
     ///
@@ -174,6 +181,20 @@ pub enum Command {
     OpenPicture { path: String, page: usize },
     /// `=> file_written { path }`
     WriteFile { path: String, content: String },
+    /// Opens a text of any kind for a [`crate::UiNode::Document`], for as long as the window is there. The app
+    /// gets the same message again whenever the document has changed or was saved, if it lists `document` in
+    /// its `messages`.
+    ///
+    /// `=> document { path, lines, version, saved, problem?, selection? }`, where `lines` is how many it has
+    OpenDocument { path: String },
+    /// Changes a document that is open in this window, all steps or none. `seen` is the version that
+    /// somebody had on the screen when they did it, and only the OS sets it.
+    EditDocument {
+        path: String,
+        steps: Vec<Step>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seen: Option<u64>,
+    },
     /// `=> path_deleted { path }`
     DeletePath { path: String },
     /// Gives a file or folder another path. Never replaces anything.

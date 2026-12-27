@@ -13,6 +13,7 @@ use os_core::{
 use super::steps::what_was_used;
 use crate::builds::build_of;
 use crate::compare::has_text;
+use crate::documents::tracing::{turned, way_back};
 use crate::effects::changed_paths;
 use crate::history::revert::{Obstacle, are_all_by, deeds, in_the_way, is_work_of, without};
 use crate::history::{Author, took_back_label};
@@ -190,6 +191,14 @@ impl Runtime {
                 };
                 (*before, *after) = (state, now);
             }
+            ChangeKind::Edited { path, steps } => {
+                let end = self.history.position();
+                let later = self.history.part((end - ago + 1).min(end)..end);
+                let Some(back) = way_back(path, steps, later) else {
+                    return Ok(Some(Obstacle::Changed));
+                };
+                *steps = turned(&back);
+            }
             // Otherwise it would report these files again and again.
             ChangeKind::FilesChanged { missed, .. } => missed.clear(),
             _ => {}
@@ -259,6 +268,7 @@ impl Runtime {
             ChangeKind::FilesChanged { .. } => list(&paths),
             ChangeKind::FileRenamed { new_path, .. } => new_path.clone(),
             ChangeKind::FileWritten { path, .. }
+            | ChangeKind::Edited { path, .. }
             | ChangeKind::FileTrashed { path, .. }
             | ChangeKind::PathMade { path, .. } => path.clone(),
             ChangeKind::WindowPlaced { .. } => {

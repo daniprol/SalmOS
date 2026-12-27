@@ -73,6 +73,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Table { .. }
         | UiNode::Steps { .. }
         | UiNode::Feed { .. }
+        | UiNode::Document { .. }
         | UiNode::Scroll { .. }
         | UiNode::SplitPane { .. }
         | UiNode::BitmapBox { fit: PictureFit::Page, .. }
@@ -245,7 +246,9 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
         }
         UiNode::Separator => full_width(px(theme.line_w()).max(2)),
-        UiNode::Terminal { .. } | UiNode::Feed { .. } => full_width(TERMINAL_H),
+        UiNode::Terminal { .. } | UiNode::Feed { .. } | UiNode::Document { .. } => {
+            full_width(TERMINAL_H)
+        },
         UiNode::Preview { label, .. } => preview_size(label, width, theme),
         UiNode::Grid { cols, gap, children } => {
             let gap = gap_or_default(*gap, theme);

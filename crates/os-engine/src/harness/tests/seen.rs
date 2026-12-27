@@ -16,6 +16,7 @@ fn read(path: &str) -> ToolCall {
         path: path.into(),
         content: String::new(),
         old: String::new(),
+        lines: None,
     }
 }
 
@@ -25,6 +26,7 @@ fn delete(path: &str) -> ToolCall {
         path: path.into(),
         content: String::new(),
         old: String::new(),
+        lines: None,
     }
 }
 
@@ -65,23 +67,31 @@ fn assert_last_failed(seen: &Mutex<Seen>, request: &str, expected: &str) {
 }
 
 #[test]
-fn an_edit_needs_the_latest_text_too() {
-    let edit = |old: &str| ToolCall::FsOps {
+fn an_edit_keeps_what_the_person_wrote_elsewhere_in_the_file() {
+    let edit = |old: &str, new: &str| ToolCall::FsOps {
         op: FsOp::Edit,
         path: "a.txt".into(),
-        content: "mine".into(),
+        content: new.into(),
         old: old.into(),
+        lines: None,
     };
-    let first = gated(vec![read("a.txt")], vec![vec![edit("new")], vec![reply("Done.")]]);
+    let steps = vec![edit("two", "2"), edit("one", "1"), write("a.txt", "all mine")];
+    let first = gated(vec![read("a.txt")], vec![steps, vec![reply("Done.")]]);
     let (mut desk, seen) = busy_desk(vec![("first", first)]);
-    desk.write("a.txt", "old");
+    desk.write("a.txt", "one\ntwo\nthree");
     desk.ask("pad", "first");
     desk.wait();
-    desk.write("a.txt", "new");
+    desk.write("a.txt", "title\none!\ntwo\nthree");
+    desk.permit("first");
+    desk.permit("first");
     desk.permit("first");
     let failed = results(&seen, "first").into_iter().find(|result| !result.ok).unwrap();
     assert!(failed.output.to_string().contains("Read it again"), "{failed:?}");
-    assert_eq!(desk.read("a.txt").unwrap(), "new");
+    assert_eq!(desk.read("a.txt").unwrap(), "title\n1!\n2\nthree");
+
+    let run = desk.run_for("first").id;
+    desk.person("desktop", "os.undo_run", json!({ "arg": run }));
+    assert_eq!(desk.read("a.txt").unwrap(), "title\none!\ntwo\nthree");
 }
 
 #[test]

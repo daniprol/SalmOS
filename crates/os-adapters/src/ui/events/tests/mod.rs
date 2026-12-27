@@ -7,6 +7,7 @@ mod chat_log;
 mod choosing;
 mod context;
 mod copying;
+mod document;
 mod feed;
 mod finding;
 mod follow;

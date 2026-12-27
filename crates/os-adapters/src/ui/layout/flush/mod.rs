@@ -6,6 +6,7 @@ use std::ops::Range;
 use os_core::{PictureFit, TextStyle, UiNode};
 use os_look::Theme;
 
+use super::document::DocumentPart;
 use super::feed::FeedPart;
 use super::fit::{fitted, row_sizes};
 use super::place::{Inside, Placer};
@@ -188,6 +189,12 @@ impl<'a> Placer<'a, '_> {
                 let place = self.view.feed_place(inside.window, id);
                 let part = FeedPart::new(rect, node, place, true, theme);
                 self.add(node, rect, on_page, Parts::Feed(part));
+            }
+            UiNode::Document { id, .. } => {
+                let place = self.view.document(inside.window, id);
+                let is_focused = self.view.is_focused(inside.window, id);
+                let part = DocumentPart::new(rect, node, place, is_focused, true, theme);
+                self.add(node, rect, on_page, Parts::Document(part));
             }
             UiNode::Input { id, value, rows, plain: true, style, .. } => {
                 let view = self.view;

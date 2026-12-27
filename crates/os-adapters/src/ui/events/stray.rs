@@ -14,11 +14,15 @@ const CANCEL: &str = "cancel";
 const BACK: &str = "back";
 
 impl Controller {
-    /// A letter, when no text has the keyboard. The terminal or the first empty input takes it. In a window
+    /// A letter, when no text has the keyboard. A document, the terminal or the first empty input takes it. In a window
     /// without inputs, such as a calculator, it presses the button with this label.
     pub(super) fn stray_text(&mut self, text: &str, scene: Scene) -> Vec<Message> {
         let Some(front) = find::front_window(scene.desktop) else { return Vec::new() };
         let id = front.id().unwrap_or_default();
+        if let Some(document) = find::document(front) {
+            self.focus_on(WidgetKey::new(id, document));
+            return self.text_for_document(text, scene).unwrap_or_default();
+        }
         let empty = || find::input_where(front, &|value, _| value.is_empty());
         if let Some(input) =
             find::terminal(front).or_else(|| find::conversation_line(front)).or_else(empty)

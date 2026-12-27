@@ -120,7 +120,7 @@ impl Model {
             let mut importing = Importing::default();
             importing.choose(Some(Chosen::File(path.clone())));
             (self.importing, self.sharing) = (Some(importing), None);
-            return vec![Command::ReadFile { path }];
+            return vec![Command::ReadFile { path, lines: None }];
         }
         // Somebody sent it, see `os.look_at_gift`.
         if msg.msg_type == "package_given" {
@@ -173,7 +173,7 @@ impl Importing {
                 let path = msg.index("index").and_then(|index| files.into_iter().nth(index));
                 let path = path.cloned();
                 self.choose(path.clone().map(Chosen::File));
-                return path.map(|path| Command::ReadFile { path }).into_iter().collect();
+                return path.map(|path| Command::ReadFile { path, lines: None }).into_iter().collect();
             }
             "code" => self.shows_code = !self.shows_code,
             "try" => {

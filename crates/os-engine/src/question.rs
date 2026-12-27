@@ -9,7 +9,10 @@ mod words;
 use std::collections::VecDeque;
 use std::iter;
 
-use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, UiNode, tr};
+use os_core::document::text_of;
+use os_core::{
+    Actor, Command, DiffKind, DiffLine, Message, OsError, Source, Step, UiNode, tr,
+};
 
 use self::grants::Until;
 use self::words::Chosen;
@@ -148,6 +151,10 @@ impl Runtime {
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
         for (request, before) in question.requests().zip(&question.before) {
+            if let Command::EditDocument { path, steps, .. } = &request.command {
+                let texts = self.texts_around(path, steps);
+                diff.extend(texts.map(|(old, new)| compare::compare(&old, &new)).unwrap_or_default());
+            }
             let Command::WriteFile { path, content } = &request.command else { continue };
             if !question.also.is_empty() {
                 diff.push(compare::line(DiffKind::File, path.clone()));
@@ -184,6 +191,11 @@ impl Runtime {
 
     /// The text that a request would replace.
     fn old_text(&self, request: &Request) -> Option<String> {
+        // Somebody can go on with the other lines of the document, and the answer still counts.
+        if let Command::EditDocument { path, steps, .. } = &request.command {
+            let old = |Step::Lines { old, .. }: &Step| text_of(old);
+            return self.texts_around(path, steps).map(|_| steps.iter().map(old).collect());
+        }
         let Command::WriteFile { path, .. } = &request.command else { return None };
         self.workspace_of(request).and_then(|workspace| workspace.read(path)).ok()
     }

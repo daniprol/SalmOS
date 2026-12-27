@@ -168,7 +168,7 @@ fn only_the_persons_own_hands_send_something_to_a_website() {
 
 #[test]
 fn a_missing_capability_is_named() {
-    let read = Command::ReadFile { path: "a.txt".into() };
+    let read = Command::ReadFile { path: "a.txt".into(), lines: None };
     let verdict = check(&Attempt { capabilities: &[], ..attempt(&Actor::Human, &read) });
     assert!(matches!(verdict, Verdict::Deny(reason) if reason.contains("fs_read")));
 }
@@ -383,7 +383,7 @@ fn only_the_person_here_changes_a_mode() {
 }
 
 fn read() -> Command {
-    Command::ReadFile { path: "a.txt".into() }
+    Command::ReadFile { path: "a.txt".into(), lines: None }
 }
 
 fn write() -> Command {

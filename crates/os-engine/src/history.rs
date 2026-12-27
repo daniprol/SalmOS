@@ -279,6 +279,34 @@ impl History {
         self.push(store, change)
     }
 
+    /// Somebody goes on typing in a document: then it is still the latest change, unless they paused or went
+    /// somewhere else. Returns whether it is.
+    pub fn go_on_typing(
+        &mut self,
+        store: &mut dyn EventStore,
+        next: &Change,
+    ) -> Result<bool, OsError> {
+        let ChangeKind::Edited { path, steps } = &next.kind else { return Ok(false) };
+        let ([step], false) = (&steps[..], self.is_in_the_past()) else { return Ok(false) };
+        let Some(last) = self.changes.last_mut() else { return Ok(false) };
+        let is_same = (&last.actor, &last.window_id, &last.run)
+            == (&next.actor, &next.window_id, &next.run)
+            && next.at_ms <= last.at_ms + TYPING_PAUSE_MS;
+        match &mut last.kind {
+            ChangeKind::Edited { path: edited, steps } if is_same && edited == path => {
+                let [typed] = &mut steps[..] else { return Ok(false) };
+                if !typed.join(step) {
+                    return Ok(false);
+                }
+            }
+            _ => return Ok(false),
+        }
+        (last.seq, last.at_ms) = (next.seq, next.at_ms);
+        self.version += 1;
+        self.save_from(store, self.changes.len() - 1)?;
+        Ok(true)
+    }
+
     /// Whether a later change took back something of this step.
     fn was_taken_back(&self, seq: u64) -> bool {
         self.changes[..self.position].iter().enumerate().any(|(index, change)| match change.kind {

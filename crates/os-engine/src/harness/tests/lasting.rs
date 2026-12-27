@@ -78,7 +78,7 @@ fn a_private_file_in_a_window_is_only_for_the_person() {
         ("changes", vec![vec![send("one", "run", changes)], vec![look("one")]]),
     ]);
     desk.write(".env", "KEY=abc123");
-    desk.run("one", Command::ReadFile { path: ".env".into() });
+    desk.run("one", Command::ReadFile { path: ".env".into(), lines: None });
     desk.ask("desktop", "look");
     desk.wait();
     let by_look = json!(requests(&seen).last().unwrap().history).to_string().contains("abc123");
