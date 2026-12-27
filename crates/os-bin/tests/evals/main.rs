@@ -44,11 +44,7 @@ impl Run {
         let lines =
             || text.lines().map(str::trim).filter(|it| !it.is_empty() && !it.starts_with('#'));
         let steps = lines().take_while(|line| *line != "check");
-        let task = self.task.canonicalize().map_err(|error| error.to_string())?;
         let checks = lines().skip_while(|line| *line != "check").skip(1);
-        let checks: Vec<_> =
-            checks.map(|it| it.replace("{task}", &task.to_string_lossy())).collect();
-
         let folder = Folder::new(&self.name());
         copy(&self.task.join("files"), &folder.path.join("files"));
         let model = match &self.recording {
@@ -58,15 +54,15 @@ impl Run {
         let mut salmos = Salmos::start(&folder.path.join("files"), &folder.path, model)?;
         for step in steps {
             // An app that is kept first, because that is no part of what the person does.
-            let app = step.strip_prefix("app ").map(|names| install(&task, names)).transpose()?;
+            let app =
+                step.strip_prefix("app ").map(|names| install(&self.task, names)).transpose()?;
             salmos
                 .step(app.as_deref().unwrap_or(step))
                 .map_err(|problem| format!("{step}: {problem}"))?;
         }
         let report = salmos.end()?;
         let before = self.task.join("files");
-        let problems =
-            checks::check(checks.iter().map(String::as_str), &report, &before, &folder.path);
+        let problems = checks::check(checks, &report, &before, &folder.path);
         match problems.is_empty() {
             true => Ok(report),
             false => Err(format!("{}\n  {report}", problems.join("\n  "))),

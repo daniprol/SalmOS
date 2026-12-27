@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 use std::fs;
-use std::path::Path;
+use std::path::{self, Path};
 use std::process::Command;
 
 use crate::list;
@@ -68,7 +68,7 @@ fn check_line(
                 false => Err(format!("changed: {}", changed.join(" | "))),
             }
         }
-        "runs" => runs(rest, files),
+        "runs" => runs(rest, before, files),
         _ => salmos.step(line),
     }
 }
@@ -140,8 +140,12 @@ fn changed(before: &Path, files: &Path, folder: &str) -> Vec<String> {
 }
 
 /// Runs a program in the folder with the files. A computer without this program can't check it.
-fn runs(command: &str, files: &Path) -> Result<(), String> {
-    let mut words = command.split_whitespace();
+fn runs(command: &str, before: &Path, files: &Path) -> Result<(), String> {
+    let task = before.parent().map(path::absolute).ok_or("a task has a folder")?;
+    let task = task.map_err(|error| error.to_string())?;
+    // It can have spaces in it.
+    let in_task = |word: &str| word.replace("{task}", &task.to_string_lossy());
+    let mut words = command.split_whitespace().map(in_task);
     let mut program = Command::new(words.next().ok_or("a program")?);
     let output =
         program.args(words).current_dir(files).env("PYTHONDONTWRITEBYTECODE", "1").output();
