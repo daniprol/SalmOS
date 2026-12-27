@@ -20,7 +20,7 @@ use os_core::{ChangeKind, May, Message, OsError, SavedApp, tr, tr_with};
 use crate::desktop::{Window, check_view, is_reserved, text};
 use crate::runtime::Runtime;
 pub use memory::Memory;
-pub(crate) use sharing::limited;
+pub(crate) use sharing::{limited, package_folder};
 pub use shelf::Shelf;
 use shelf::read_tags;
 pub(crate) use shelf::{Head, is_safe, one_file, read, slug};

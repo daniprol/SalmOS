@@ -18,7 +18,7 @@ mod people;
 mod services;
 mod shell_line;
 
-use os_core::{Actor, Capability, Command, Mode, PageAction};
+use os_core::{Actor, Capability, Command, MarketAction, Mode, PageAction};
 use serde_json::Value;
 
 use crate::harness::agent;
@@ -147,7 +147,7 @@ fn must_ask(attempt: &Attempt) -> bool {
         Command::RunShell { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
         // An address can carry something away.
-        Command::ReadPackage { .. } | Command::Fetch { .. } => true,
+        Command::ReadPackage { .. } | Command::Fetch { .. } | Command::Market { .. } => true,
         _ => changes_file,
     };
     reach.is_private
@@ -255,6 +255,11 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
         Command::ReadPackage { .. } if !trusted => Verdict::Ask,
+        Command::Market { action: MarketAction::Find { .. } } if !trusted => Verdict::Ask,
+        // Everybody can see it then, or it says something about the person.
+        Command::Market { .. } if !trusted => {
+            Verdict::Deny("only the person can publish an app".into())
+        }
         // It goes only where the person got the app from.
         Command::ReadUpdate { .. } if code_was_patched => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
@@ -444,9 +449,10 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
-        Command::Browse { .. } | Command::ReadPackage { .. } | Command::ReadUpdate { .. } => {
-            Some(Capability::Web)
-        }
+        Command::Browse { .. }
+        | Command::ReadPackage { .. }
+        | Command::ReadUpdate { .. }
+        | Command::Market { .. } => Some(Capability::Web),
         Command::Chat { .. } => Some(Capability::Chat),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);

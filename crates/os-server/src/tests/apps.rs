@@ -6,7 +6,7 @@ fn trips() -> Value {
     json!({
         "id": "trips", "name": "Trip planner", "version": "1.2", "about": "Days and who owes whom",
         "entry": "app.lua", "may": ["fs_write", "folder:trips"], "tags": ["Travel"],
-        "data": { "days": [1] }, "files": { "a.txt": "x" },
+        "icon": "globe", "news": "New", "data": { "days": [1] }, "files": { "a.txt": "x" },
     })
 }
 
@@ -40,10 +40,14 @@ impl World {
 fn an_app_is_what_its_repository_says() {
     let world = World::new();
     world.push("ana/trips", 'a', trips());
-    let (status, listing) = world.publish(" ana/trips ");
+    let (status, listing) = world.publish(" https://github.com/ana/trips ");
     assert_eq!((status, &listing["repo"]), (StatusCode::OK, &json!("ana/trips")));
     assert_eq!(listing["commit"], "a".repeat(40));
     assert_eq!(listing["package"]["may"], json!(["fs_write", "folder:trips"]));
+    assert_eq!(
+        (&listing["package"]["icon"], listing["package"].get("news")),
+        (&json!("globe"), None)
+    );
     // The code and the data stay where they are.
     assert_eq!((listing["package"].get("files"), listing["package"].get("data")), (None, None));
     assert_eq!(world.found(""), ["Trip planner"]);
