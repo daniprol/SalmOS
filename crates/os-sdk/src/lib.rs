@@ -45,8 +45,8 @@ use std::process::exit;
 
 use os_core::message_fields;
 pub use os_core::{
-    Around, ButtonKind, Capability, Command, IconName, May, Message, PictureFit, ProgramAsk,
-    ProgramCall, ProgramStart, ProgramUpdate, TextStyle, UiNode,
+    Around, ButtonKind, Capability, ChartKind, Command, FeedRow, IconName, May, Message, PictureFit,
+    ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate, TextAlign, TextStyle, UiNode,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
