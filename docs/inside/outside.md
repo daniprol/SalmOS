@@ -72,6 +72,9 @@ to calculate with IronCalc.
   original bytes and the steps of the person. It rewrites the elements that the steps are about, and copies all others as they are written.
 - **All or nothing.** A step is done in the whole file, or refused with a reason (`Refused`). A new row also moves formulas on other sheets, names, tables, rules for colors, comments,
   pictures and charts. `moving/rules.rs` is the one list of the places where a file has references. Something in another place that looks like one stops the change.
+- **A sheet goes with what is only its own** (`removing.rs`): tables, drawings, comments. Names and formulas about it say `#REF!`. It is refused when something else needs the sheet, such as
+  a pivot table or a macro.
+- **Reading for a screen** (`open.rs`) gives cells, looks, names, comments and charts, and leaves out the rest. A chart is only the names of its cells, because the numbers in it can be old.
 - **No saved result is out of date.** [IronCalc](https://www.ironcalc.com) only calculates, it never writes. Its result goes into the file when it also found the one that Excel had saved
   before the change. Every other formula that the change can reach loses its result, and Excel calculates it when it opens the file.
 - **What it refuses:** a change through a pivot table, a formula that fills several cells or, in some cases, a table; formulas about several sheets at once; new formulas that fill several

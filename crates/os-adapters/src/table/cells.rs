@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use os_core::document::cells::{CELL, cells_of, rows_of};
+use os_core::document::charts::is_chart;
 use os_core::document::content::{self, has_comma, meaning};
 use os_core::document::looks::style_of;
 use os_core::document::results::{Results, ShownCell, ShownKind};
@@ -66,6 +67,7 @@ pub fn calculate(lines: &[Line], timezone: &str) -> Option<Results> {
 /// The names that formulas can use, which stand before the first sheet.
 fn names_in(lines: &[Line], sheets: &[Sheet]) -> Vec<Name> {
     let names = lines.iter().take_while(|line| line.kind == LineKind::Name);
+    let names = names.filter(|line| !is_chart(line));
     let name = |line: &Line| {
         let parts = cells_of(&line.text, CELL);
         let of_sheet = parts.get(2).filter(|sheet| !sheet.is_empty());

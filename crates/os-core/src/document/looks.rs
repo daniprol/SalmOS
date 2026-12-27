@@ -31,6 +31,8 @@ pub enum CellLook {
     Side(Side),
     /// The first of these cells takes the room of all, and of so many rows.
     Merged(usize),
+    /// What people have written about one cell. It stays with this cell when the words in it go elsewhere.
+    Comment(String),
     // Only in the title of a sheet.
     /// How wide each of these columns is, in letters.
     Width(u32),
@@ -46,6 +48,14 @@ pub enum CellLook {
 pub fn origin_of(marks: &[CellMark], column: usize) -> Option<usize> {
     marks.iter().filter(|mark| mark.has(column)).find_map(|mark| match mark.look {
         CellLook::Origin(first) => Some(first + column - mark.from),
+        _ => None,
+    })
+}
+
+/// What people have written about the cell in this column.
+pub fn comment_on(marks: &[CellMark], column: usize) -> Option<&str> {
+    marks.iter().filter(|mark| mark.has(column)).find_map(|mark| match &mark.look {
+        CellLook::Comment(text) => Some(text.as_str()),
         _ => None,
     })
 }
@@ -78,11 +88,17 @@ impl CellLook {
         !matches!(
             self,
             CellLook::Merged(_)
+                | CellLook::Comment(_)
                 | CellLook::Width(_)
                 | CellLook::Hidden
                 | CellLook::Frozen(_)
                 | CellLook::Origin(_)
         )
+    }
+
+    /// Whether it is about just these cells, so that new ones beside them don't get it.
+    fn is_fixed(&self) -> bool {
+        matches!(self, CellLook::Merged(_) | CellLook::Comment(_))
     }
 
     /// Whether a cell can have only one of the two.
@@ -119,6 +135,7 @@ pub fn style_of(marks: &[CellMark], column: usize) -> CellStyle {
             CellLook::Ground(ground) => style.ground = Some(*ground),
             CellLook::Side(side) => style.side = Some(*side),
             CellLook::Merged(_)
+            | CellLook::Comment(_)
             | CellLook::Width(_)
             | CellLook::Hidden
             | CellLook::Frozen(_)
@@ -171,9 +188,7 @@ pub fn set_look(marks: &mut Vec<CellMark>, cells: Range<usize>, look: &CellLook,
 pub fn tidy(marks: &mut Vec<CellMark>) {
     marks.sort_by(|a, b| a.look.cmp(&b.look).then(a.from.cmp(&b.from)));
     marks.dedup_by(|next, last| {
-        let joins = next.look == last.look
-            && next.from <= last.to
-            && !matches!(last.look, CellLook::Merged(_));
+        let joins = next.look == last.look && next.from <= last.to && !last.look.is_fixed();
         if joins {
             last.to = last.to.max(next.to);
         }
@@ -191,7 +206,7 @@ pub fn insert_cells(marks: &mut Vec<CellMark>, at: usize, count: usize) {
             }
             continue;
         }
-        let goes_on = mark.to > at || (mark.to == at && !matches!(mark.look, CellLook::Merged(_)));
+        let goes_on = mark.to > at || (mark.to == at && !mark.look.is_fixed());
         if mark.from >= at {
             (mark.from, mark.to) = (mark.from + count, mark.to + count);
         } else if goes_on {
@@ -304,6 +319,18 @@ mod tests {
         assert_eq!(marks, [mark(1, 3, CellLook::Bold), mark(4, 5, CellLook::Ink(1))]);
         remove_cells(&mut marks, 0..4);
         assert_eq!(marks, [mark(0, 1, CellLook::Ink(1))]);
+    }
+
+    #[test]
+    fn a_comment_stays_with_its_one_cell() {
+        let comment = |at| mark(at, at + 1, CellLook::Comment("why?".into()));
+        let mut marks = vec![comment(1), comment(2)];
+        insert_cells(&mut marks, 2, 1);
+        assert_eq!(marks, [comment(1), comment(3)]);
+        copy_looks(&mut marks, 1..2, &[mark(0, 1, CellLook::Bold)], 0);
+        assert_eq!(comment_on(&marks, 1), Some("why?"));
+        remove_cells(&mut marks, 1..2);
+        assert_eq!(marks, [comment(2)]);
     }
 
     #[test]

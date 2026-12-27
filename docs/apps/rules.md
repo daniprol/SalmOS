@@ -96,7 +96,7 @@ keep something names those fields of its model:
 app = { title = "Trips", remember = { "trips", "currency" } }
 ```
 
-SalmOS saves them after every change and puts them into the model of the next window, after `init`. The app needs no
+SalmOS saves them after every change and puts them into the model of the next window, after `init`. A field that is `nil` is forgotten. The app needs no
 capability and no file for that, and nobody is asked. Undo goes for them too.
 
 - Such an app has only one window. Opening it again brings that window to the front.

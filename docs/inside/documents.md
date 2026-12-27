@@ -55,9 +55,11 @@ sheet a line with its title and a line for each row. So a new row on one sheet a
 second kind of document. A widget shows the rows from one title to the next (`document/sheets.rs`), and counts them from 1.
 
 - `CELL` is between the cells of a row, and `BREAK` stands for a new line in a cell. Neither can be typed.
-- `Line.cells` says how the cells look: bold, colors, number formats, large cells. On the line of a title, it says how wide the columns are.
+- `Line.cells` says how the cells look: bold, colors, number formats, large cells. It also has the comments, so they go along with their cells. On the line of a title, it says how wide the columns are.
+- **A chart is a name too** (`document/charts.rs`), one line for each series, in the words of Excel: `=SERIES(name, labels, values, 1)`. So it follows new rows and new names of
+  sheets like every formula. Nobody writes it back, because `os-xlsx` moves the real chart. `table/charts.rs` puts the numbers of now into it for apps.
 - **Reading** (`table/reading.rs`) and **writing** (`table/writing.rs`) run in a second program, `salmos book`, because the file can come from anywhere.
-- **Writing finds out by itself what happened.** It compares the lines with those of the original: rows that came or went, by `Line.origin`, then sheets, looks and cells. From
+- **Writing finds out by itself what happened.** It compares the lines with those of the original: sheets, rows and columns that came or went, by their `origin`, then looks and cells. From
   that it makes the steps for [`os-xlsx`](outside.md#excel-files). Nothing has to be remembered while the person works, and undo needs nothing special.
 - **It reads the new file again.** Only when that gives the lines which the person sees, it is saved. Otherwise the save is refused.
 - `table/styling.rs` has the changes that a CSV file has no place for. What `os-xlsx` would refuse for sure, such as words behind a large cell, is refused there at once.

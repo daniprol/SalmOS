@@ -112,7 +112,13 @@ fn sheets_can_come_and_have_other_names() {
         lines.push(Line { kind: LineKind::Row, ..Line::from("=1+1") });
     });
     assert_eq!(new.unwrap()[7..], ["Sum", "='All prices'!B4*2", "More", "=1+1"]);
-    assert!(after(|lines| lines.truncate(7)).unwrap_err().contains("deleted"));
+    // What formulas say about a sheet that is gone comes from the engine, and has to be the same here.
+    let gone = after(|lines| {
+        lines.drain(..7);
+        lines[1].text = "=#REF!*2".into();
+    });
+    assert_eq!(gone.unwrap(), ["Sum", "=#REF!*2"]);
+    assert!(after(|lines| lines.rotate_left(7)).unwrap_err().contains("moved"));
 }
 
 #[test]

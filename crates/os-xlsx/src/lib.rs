@@ -16,7 +16,7 @@
 //! - [`shared`]: formulas that many cells share.
 //! - [`formula`]: finds and changes the references in a formula, and [`reference`] is one of them.
 //! - [`typed`]: makes a formula that a person typed ready for a file.
-//! - [`sheets`]: adds and renames sheets, merges cells.
+//! - [`sheets`]: adds and renames sheets, merges cells, and [`removing`] takes a sheet out.
 //! - [`tables`]: areas with a name and columns, which have to fit their cells.
 //! - [`styles`]: gives cells another look, and [`looks`] says what they look like.
 //! - [`moving`]: takes everything along when rows or columns come and go, or a sheet has a new name.
@@ -30,7 +30,9 @@ mod book;
 mod calc;
 mod cell;
 mod cells;
+mod charts;
 mod columns;
+mod comments;
 mod formula;
 #[cfg(feature = "calculator")]
 pub mod live;
@@ -42,6 +44,7 @@ mod package;
 mod parts;
 mod place;
 mod reference;
+mod removing;
 mod results;
 mod shared;
 mod sheets;
@@ -59,6 +62,7 @@ use thiserror::Error;
 pub use blank::blank;
 use book::Book;
 use cells::{CellEdit, New};
+pub use charts::{Chart, Series};
 pub use columns::Columns;
 pub use formula::translate;
 pub use looks::{Look, Side};
@@ -121,6 +125,10 @@ pub enum Step {
         from: String,
         to: String,
     },
+    /// Formulas about it say `#REF!` then.
+    RemoveSheet {
+        name: String,
+    },
     /// The first cell keeps its content, the others lose theirs.
     Merge {
         sheet: String,
@@ -145,6 +153,8 @@ pub enum Refused {
     NoSheet(String),
     #[error("a sheet can't be called `{0}`")]
     SheetName(String),
+    #[error("a file needs a sheet that isn't hidden")]
+    LastSheet,
     #[error("the change goes through {0}")]
     Cuts(Whole),
     #[error("something would be pushed off the end of the sheet")]
@@ -218,6 +228,7 @@ pub fn save(original: &[u8], steps: &[Step], calculator: Calculator) -> Result<S
             }
             Step::AddSheet { name } => sheets::add(&mut book, name)?,
             Step::RenameSheet { from, to } => sheets::rename(&mut book, from, to)?,
+            Step::RemoveSheet { name } => removing::remove(&mut book, name)?,
             Step::Merge { sheet, area } => sheets::merge(&mut book, sheet, *area)?,
             Step::Unmerge { sheet, area } => sheets::unmerge(&mut book, sheet, *area)?,
         }

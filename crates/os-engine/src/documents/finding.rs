@@ -1,11 +1,13 @@
 //! Finding words in an open document, and putting others in their place.
 
 use os_core::document::Words;
+use os_core::document::sheets::is_book;
 use os_core::{Command, Mark, MarkLook, OsError, Seen, Selection, TakeBack, tr_with};
 use serde_json::json;
 
 use super::comparing::{places_of_changes, steps_back};
-use super::plain;
+use super::table::{places_in, replace_in};
+use super::{Document, plain};
 use crate::effects::{Outcome, Request};
 use crate::runtime::Runtime;
 
@@ -26,6 +28,9 @@ impl Runtime {
         back: bool,
     ) -> Result<Outcome, OsError> {
         let document = self.documents.opened_by(window_id, path)?;
+        if let (Wanted::Words(words), Some(sheet)) = (&what, self.sheet_shown(window_id, path)) {
+            return document.find_in_cells(path, words, (&sheet, from), back);
+        }
         let (places, mut payload) = match what {
             Wanted::Words(words) => {
                 let places = Words::new(words).places(document.lines(), from, back);
@@ -67,13 +72,40 @@ impl Runtime {
             *steps = document.steps_for("", &std::mem::take(table))?;
         }
         let Some(replace) = replace.take() else { return Ok(()) };
-        *steps = replace.steps(document.lines());
+        *steps = match self.sheet_shown(&request.window_id, &plain(path)) {
+            Some(sheet) => replace_in(document.lines(), &sheet, &replace)?,
+            None if is_book(document.lines()) => replace_in(document.lines(), "", &replace)?,
+            None => replace.steps(document.lines()),
+        };
         if steps.is_empty() {
             let words: [(&str, &dyn std::fmt::Display); 2] =
                 [("words", &replace.words), ("path", path)];
             return Err(OsError::File(tr_with("“{words}” is not in {path}", &words)));
         }
         Ok(())
+    }
+}
+
+impl Document {
+    /// The answer for a widget that shows cells.
+    fn find_in_cells(
+        &self,
+        path: &str,
+        words: &str,
+        from: (&str, Selection),
+        back: bool,
+    ) -> Result<Outcome, OsError> {
+        let results = &self.calculated.results;
+        let places = places_in(self.lines(), results, &Words::new(words), from, back)?;
+        let mut payload = json!({ "path": path, "words": words, "total": places.total });
+        if let Some((index, sheet, spot)) = places.next {
+            payload["index"] = json!(index);
+            payload["selection"] = json!(Selection::caret(spot));
+            if !sheet.is_empty() {
+                payload["sheet"] = json!(sheet);
+            }
+        }
+        Ok(Outcome { msg_type: "document_found", payload, ..Outcome::default() })
     }
 }
 

@@ -3,13 +3,16 @@
 use os_core::document::cells::{CELL, cells_of, with_cell};
 use os_core::document::large::written_behind;
 use os_core::document::looks::{CellLook, set_look};
-use os_core::document::sheets::sheet_named;
+use os_core::document::sheets::{Sheet, sheet_named, sheets_of};
 use os_core::{Line, LineKind, OsError, Step, tr, tr_with};
-use os_xlsx::{Area, Change, Place, formula_after, is_good_name};
+use os_xlsx::{Area, Change, Place, formula_after, is_good_name, quoted, same_sheet};
 
 use super::changes::Work;
+use super::is_hidden;
 use super::reading::{Part, sheet_in};
 
+/// The part of the line for a name that says which sheet it belongs to.
+const HOME: usize = 2;
 /// As wide as Excel allows.
 const WIDEST: u32 = 255;
 
@@ -96,8 +99,52 @@ impl Work {
         let change = Change::Rename { from: old.clone(), to: name.into() };
         self.rewrite_formulas(|formula, home| formula_after(formula, home, &change))?;
         self.change_line(title, |line| line.text = name.into())?;
+        // Some names and charts belong to this sheet.
+        for at in 0..self.lines.len() {
+            let line = &self.lines[at];
+            if line.kind != LineKind::Name {
+                break;
+            }
+            if cells_of(&line.text, CELL).get(HOME).is_some_and(|home| same_sheet(home, &old)) {
+                let text = with_cell(&line.text, CELL, HOME, name);
+                self.change_line(at, |line| line.text = text)?;
+            }
+        }
         if self.home.to_lowercase() == old.to_lowercase() {
             self.home = name.into();
+        }
+        Ok(())
+    }
+
+    pub(super) fn remove_sheet(&mut self, sheet: &str) -> Result<(), OsError> {
+        let gone = sheet_in(&self.lines, sheet)?;
+        let is_seen = |other: &Sheet| *other != gone && !is_hidden(&self.lines, other);
+        if !sheets_of(&self.lines).iter().any(is_seen) {
+            return Err(OsError::Invalid(tr("a file needs a sheet that isn't hidden").into()));
+        }
+        let Some(title) = gone.title else { return Ok(()) };
+        let name = self.lines[title].text.clone();
+        let old = self.lines[title..gone.rows.end].to_vec();
+        self.do_step(Step::Lines { at: title, old, new: Vec::new() })?;
+        // The tables on it have names for their cells, and other names are only for this sheet.
+        let start = format!("={}!", quoted(&name));
+        let names = self.lines.iter().take_while(|line| line.kind == LineKind::Name);
+        let names: Vec<Vec<String>> = names.map(|line| cells_of(&line.text, CELL)).collect();
+        let is_here = |name: &&Vec<String>| name.get(1).is_some_and(|it| it.starts_with(&start));
+        let table = |name: &Vec<String>| Some(name.first()?.strip_suffix("[#All]")?.to_string());
+        let tables: Vec<String> = names.iter().filter(is_here).filter_map(table).collect();
+        for (at, cells) in names.iter().enumerate().rev() {
+            let table = cells[0].split('[').next().unwrap_or_default();
+            let is_table = tables.iter().any(|other| other == table);
+            if is_table || cells.get(HOME).is_some_and(|home| same_sheet(home, &name)) {
+                let old = vec![self.lines[at].clone()];
+                self.do_step(Step::Lines { at, old, new: Vec::new() })?;
+            }
+        }
+        let change = Change::Remove { sheet: name.clone(), tables };
+        self.rewrite_formulas(|formula, home| formula_after(formula, home, &change))?;
+        if same_sheet(&self.home, &name) {
+            self.home.clear();
         }
         Ok(())
     }

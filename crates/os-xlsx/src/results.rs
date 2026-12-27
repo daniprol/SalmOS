@@ -120,6 +120,9 @@ fn change_of(step: &Step) -> Option<Change> {
         Step::RenameSheet { from, to } => {
             Some(Change::Rename { from: from.clone(), to: to.clone() })
         }
+        Step::RemoveSheet { name } => {
+            Some(Change::Remove { sheet: name.clone(), tables: Vec::new() })
+        }
         _ => None,
     }
 }
@@ -237,7 +240,10 @@ impl Reached {
                 Step::Merge { sheet, area } if area.count() <= MANY_CELLS => {
                     area.places().for_each(|at| reached.add(sheet, at));
                 }
-                Step::Merge { .. } | Step::Shift { .. } | Step::RenameSheet { .. } => {
+                Step::Merge { .. }
+                | Step::Shift { .. }
+                | Step::RenameSheet { .. }
+                | Step::RemoveSheet { .. } => {
                     reached.is_everything = true;
                 }
                 Step::Format { .. }

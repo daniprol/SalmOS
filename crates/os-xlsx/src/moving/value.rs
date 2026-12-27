@@ -22,6 +22,9 @@ impl Walk<'_> {
             }
             Kind::Sheet => Ok(Some(match self.change {
                 Change::Rename { from, to } if same_sheet(from, old) => to.clone(),
+                Change::Remove { sheet, .. } if same_sheet(sheet, old) => {
+                    return Err(Refused::Cuts(Whole::Pivot));
+                }
                 _ => old.into(),
             })),
             Kind::Areas => self.areas(old),
@@ -80,7 +83,7 @@ impl Walk<'_> {
             return Ok(());
         }
         let sheet = match self.change {
-            Change::Shift { sheet, .. } => sheet,
+            Change::Shift { sheet, .. } | Change::Remove { sheet, .. } => sheet,
             Change::Rename { from, .. } => from,
         };
         let is_ours = |found: &Found| match found {
@@ -127,6 +130,14 @@ fn rewritten(
         }
         (Found::Name(Some(sheet), name), Change::Rename { from, to }) => {
             same_sheet(sheet, from).then(|| format!("{}!{name}", quoted(to)))
+        }
+        (Found::Reference(Reference { sheet: Some(on), .. }), Change::Remove { sheet, .. })
+        | (Found::Name(Some(on), _), Change::Remove { sheet, .. }) => {
+            same_sheet(on, sheet).then(|| LOST.into())
+        }
+        (Found::Name(None, name), Change::Remove { tables, .. }) => {
+            let table = name.split('[').next().unwrap_or_default();
+            tables.iter().any(|other| same_sheet(other, table)).then(|| LOST.into())
         }
         _ => None,
     });

@@ -183,7 +183,7 @@ impl Reader<'_> {
             None => {
                 // `Sheet1!#REF!` or a name that is only for this sheet.
                 self.at = start;
-                let word = self.word();
+                let word = if self.eat(LOST) { LOST.into() } else { self.word() };
                 (!word.is_empty()).then_some(Found::Name(Some(sheet), word))
             }
         }

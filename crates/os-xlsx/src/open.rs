@@ -1,9 +1,13 @@
 //! Reads a file for a screen: what is in the cells and what they look like. It leaves out all that nobody would see
 //! there, and so nothing here is ever the base for a new file.
 
+use std::collections::BTreeMap;
+
 use crate::book::{Book, Sheet};
 use crate::cell::{self, Cell};
+use crate::charts::{self, Chart};
 use crate::columns::{self, Columns};
+use crate::comments;
 use crate::formula::{Found, rewrite};
 use crate::looks::{self, Look};
 use crate::package::broken;
@@ -32,6 +36,8 @@ pub struct OpenSheet {
     pub merged: Vec<Area>,
     /// How many rows and columns at the start stay when somebody scrolls.
     pub frozen: Place,
+    pub comments: BTreeMap<Place, String>,
+    pub charts: Vec<Chart>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -128,7 +134,17 @@ fn read_sheet(book: &mut Book, sheet: &Sheet, texts: &[String]) -> Result<OpenSh
         }
     }
     let (name, columns) = (sheet.name.clone(), columns::read(&xml)?);
-    Ok(OpenSheet { name, is_hidden: false, cells, columns, merged, frozen })
+    Ok(OpenSheet {
+        name,
+        is_hidden: false,
+        cells,
+        columns,
+        merged,
+        frozen,
+        // A file opens also when these are broken, because it can do without them.
+        comments: comments::read(book, sheet).unwrap_or_default(),
+        charts: charts::read(book, sheet).unwrap_or_default(),
+    })
 }
 
 /// What a cell has, or what its formula had as its result.
@@ -161,7 +177,7 @@ fn shared_texts(book: &mut Book) -> Result<Vec<String>, Refused> {
 
 /// The words of a text, which can be in several pieces with different letters. Signs for how to say it aloud are no
 /// part of it.
-fn words(inner: &str) -> Result<String, Refused> {
+pub fn words(inner: &str) -> Result<String, Refused> {
     let spoken = xml::replace(inner, "rPh", |_| Ok(Some(String::new())))?;
     let mut words = String::new();
     for piece in find_all(&spoken, "t")? {

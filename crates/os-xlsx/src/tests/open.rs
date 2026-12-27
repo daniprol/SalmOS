@@ -85,3 +85,77 @@ fn names_and_the_parts_of_a_sheet_are_read() {
     assert_eq!((columns.first, columns.last, columns.width), (1, 2, Some(20.5)));
     assert_eq!((opened.names[0].sheet, &*opened.names[0].formula), (Some(1), "Sales!$A$1"));
 }
+
+#[test]
+fn comments_are_read_with_their_answers() {
+    let old = format!(
+        r#"<comments {MAIN}><commentList><comment ref="B2"><text><r><t>Ann:</t></r><r><t xml:space="preserve">
+why?</t></r></text></comment><comment ref="C3"><text><t>[Threaded comment] too old</t></text></comment></commentList></comments>"#
+    );
+    let new = r#"<ThreadedComments><threadedComment ref="C3" personId="{1}"><text>Is it &lt; 5?</text></threadedComment><threadedComment ref="C3" personId="{2}" parentId="x"><text>Yes</text></threadedComment></ThreadedComments>"#;
+    let people = r#"<personList><person displayName="Ann" id="{1}"/></personList>"#;
+    let workbook = [
+        ("worksheet", "worksheets/sheet1.xml"),
+        ("worksheet", "worksheets/sheet2.xml"),
+        ("styles", "styles.xml"),
+        ("person", "persons/person.xml"),
+    ];
+    let sheet = [("comments", "../comments1.xml"), ("threadedComment", "../talk.xml")];
+    let parts = [
+        ("xl/_rels/workbook.xml.rels", &*relations(&workbook)),
+        ("xl/worksheets/_rels/sheet1.xml.rels", &*relations(&sheet)),
+        ("xl/comments1.xml", &*old),
+        ("xl/talk.xml", new),
+        ("xl/persons/person.xml", people),
+    ];
+    let opened = open(&file("", &parts)).unwrap();
+    let comments: Vec<_> = opened.sheets[0].comments.iter().collect();
+    let expected = [
+        (Place::new(1, 1), "Ann:\nwhy?".to_string()),
+        (Place::new(2, 2), "Ann: Is it < 5?\nYes".to_string()),
+    ];
+    assert_eq!(comments, expected.iter().map(|(at, text)| (at, text)).collect::<Vec<_>>());
+}
+
+#[test]
+fn charts_say_which_cells_they_are_about() {
+    let ns = r#"xmlns:c="c" xmlns:a="a" xmlns:r="r""#;
+    let drawing = format!(
+        r#"<wsDr {ns}><graphicFrame><cNvPr id="2" name="Chart 1"/><c:chart r:id="rId1"/></graphicFrame>
+        <graphicFrame><cNvPr id="3" name="Chart 2"/><c:chart r:id="rId2"/></graphicFrame></wsDr>"#
+    );
+    let series = |name: &str, cells: &str| {
+        format!(
+            r#"<c:ser><c:tx>{name}</c:tx><c:cat><c:strRef><c:f>Sales!$A$1:$A$3</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>{cells}</c:f><c:numCache><c:pt><c:v>7</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>"#
+        )
+    };
+    let axis = "<c:valAx><c:title><a:t>Euros</a:t></c:title></c:valAx>";
+    let first = format!(
+        r#"<c:chartSpace {ns}><c:chart><c:title><a:t>Tea &amp; </a:t><a:t>cake</a:t></c:title><c:plotArea><c:lineChart>{}</c:lineChart><c:barChart>{}</c:barChart>{axis}</c:plotArea></c:chart></c:chartSpace>"#,
+        series("<c:v>Say \"hi\"</c:v>", "Sales!$C$1:$C$3"),
+        series("<c:strRef><c:f>'My cells'!$B$1</c:f></c:strRef>", "'My cells'!$B$2:$B$4"),
+    );
+    let second = format!(
+        r#"<c:chartSpace {ns}><c:chart><c:plotArea><c:pieChart>{}</c:pieChart>{axis}</c:plotArea></c:chart></c:chartSpace>"#,
+        series("", "Sales!$C$1")
+    );
+    let parts = [
+        ("xl/worksheets/_rels/sheet1.xml.rels", &*relations(&[("drawing", "../drawing.xml")])),
+        ("xl/drawing.xml", &*drawing),
+        ("xl/_rels/drawing.xml.rels", &*relations(&[("chart", "one.xml"), ("chart", "two.xml")])),
+        ("xl/one.xml", &*first),
+        ("xl/two.xml", &*second),
+    ];
+    let opened = open(&file("", &parts)).unwrap();
+    let words = opened.sheets[0].charts.iter().flat_map(|chart| {
+        let series = chart.series.iter();
+        series.map(|it| format!("{} {} {} {}", chart.name, it.has_bars, it.name, it.values))
+    });
+    let expected = [
+        "Tea & cake true 'My cells'!$B$1 'My cells'!$B$2:$B$4",
+        "Tea & cake false \"Say \"\"hi\"\"\" Sales!$C$1:$C$3",
+        "Chart 2 true  Sales!$C$1",
+    ];
+    assert_eq!(words.collect::<Vec<_>>(), expected);
+    assert_eq!(opened.sheets[0].charts[0].series[0].labels, "Sales!$A$1:$A$3");
+}
