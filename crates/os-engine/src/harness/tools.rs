@@ -9,6 +9,7 @@ use super::{AGENT_CAPABILITIES, agent};
 use crate::builds::{Answer, build_of, replace_once};
 use crate::desktop::DESKTOP_ID;
 use crate::history::Author;
+use crate::people::answer_of;
 use crate::permissions::may_send;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
@@ -39,6 +40,13 @@ impl Runtime {
     ) -> Result<Ran, String> {
         if let Some(build) = build_of(window_id) {
             match self.run_build_tool(build, call)? {
+                Answer::Now(output) => return Ok(Ran::Now(output)),
+                Answer::Later(ticket) => return Ok(Ran::Later(ticket)),
+                Answer::Usual => {}
+            }
+        }
+        if let Some(talk) = answer_of(window_id) {
+            match self.run_answer_tool(id, talk, call)? {
                 Answer::Now(output) => return Ok(Ran::Now(output)),
                 Answer::Later(ticket) => return Ok(Ran::Later(ticket)),
                 Answer::Usual => {}
@@ -107,6 +115,13 @@ impl Runtime {
             ToolCall::UseService { name, arguments } => {
                 self.start_command(id, window_id, Command::UseService { tool: name, arguments })
             }
+            ToolCall::AskPeople { people, question } => {
+                self.people_named(&people).map_err(|error| error.to_string())?;
+                if question.trim().is_empty() {
+                    return Err("`question` is empty".into());
+                }
+                self.start_command(id, window_id, Command::AskPeople { people, question })
+            }
             ToolCall::ReadPage { .. } => self.read_page(id, window_id, call),
             ToolCall::StartBuild { .. } => {
                 let started = self.start_build_tool(id, call);
@@ -127,7 +142,7 @@ impl Runtime {
         }
     }
 
-    pub(super) fn start_command(
+    pub(crate) fn start_command(
         &mut self,
         id: &str,
         window_id: &str,

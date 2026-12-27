@@ -80,7 +80,8 @@ pub fn question(desktop: &Desktop, about: &str) -> Option<Card> {
     else {
         return None;
     };
-    let from = request_of(asked, desktop);
+    // A question with its own words says by itself what it is for.
+    let from = request_of(asked, desktop).filter(|_| words.is_none());
     let from_elsewhere = from.filter(|run| run.conversation != about);
     let mut sentences = Vec::new();
     if !because.is_empty() {

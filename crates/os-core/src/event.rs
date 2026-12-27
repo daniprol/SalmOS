@@ -282,6 +282,12 @@ pub enum Command {
     /// `=> chat_said { network, to, kind, lines, by_agent }` for [`ChatAction::Say`], and nothing for the
     /// others. What happens in a network comes as `news`, see [`crate::ChatNews`].
     Chat { action: ChatAction },
+    /// Asks the agents of other people something, and waits for their answers. Lua has no word for it: only
+    /// the agent uses it, see [`crate::people`]. `people` are handles of contacts or groups.
+    AskPeople { people: Vec<String>, question: String },
+    /// Answers the question of somebody else's agent, see [`crate::Talk`]. Without a text the person writes
+    /// the answer. Lua has no word for it.
+    AnswerPerson { talk: String, text: String, sources: Vec<String> },
     /// Puts a text on the person's clipboard, such as the code in a letter. Lua has no word for it: only
     /// the Mail app uses it.
     Copy { text: String },
@@ -305,6 +311,8 @@ impl Command {
             Command::UseService { .. }
                 | Command::Mail { .. }
                 | Command::Chat { .. }
+                | Command::AskPeople { .. }
+                | Command::AnswerPerson { .. }
                 | Command::Copy { .. }
         )
     }

@@ -19,4 +19,7 @@ pub struct Found {
     pub by_name: bool,
     /// What opens it.
     pub message: Message,
+    /// Instead of opening something, this becomes the text in the box, such as when somebody types `@mar`.
+    #[serde(default)]
+    pub fill: Option<String>,
 }

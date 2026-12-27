@@ -64,6 +64,7 @@ impl Running {
             reach: Reach::default(),
             limits: Limits::of(&self.app, self.room.workspace(), command),
             stays_on_copy: false,
+            is_expected: false,
             access: self.access(command),
         });
         if let Verdict::Deny(reason) = verdict {

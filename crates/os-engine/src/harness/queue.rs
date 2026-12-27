@@ -26,8 +26,18 @@ impl Harness {
         family
     }
 
+    /// Whether a request of this conversation is not over.
+    pub(crate) fn is_at_work(&self, conversation: &str) -> bool {
+        self.runs.iter().any(|run| run.conversation == conversation && run.outcome.is_open())
+    }
+
+    /// What a run did so far.
+    pub(crate) fn steps_of(&self, id: &str) -> &[(ToolCall, ToolResult)] {
+        self.tasks.iter().find(|task| task.id == id).map_or(&[], |task| &task.history)
+    }
+
     /// The request that a run is for: its own, or that of the run which it helps.
-    pub(super) fn request_of(&self, id: &str) -> Option<&Run> {
+    pub(crate) fn request_of(&self, id: &str) -> Option<&Run> {
         let run = self.run(id)?;
         match &run.parent {
             Some(parent) => self.request_of(parent),

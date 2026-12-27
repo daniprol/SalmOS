@@ -31,6 +31,7 @@ pub mod history;
 pub mod jobs;
 pub mod lua;
 mod origin;
+mod people;
 pub mod permissions;
 mod question;
 pub mod registry;

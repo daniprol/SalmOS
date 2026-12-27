@@ -3,8 +3,8 @@
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, ChatAction, Command, Display, MarketAction, PageAction, Settings, Shortcuts, Source,
-    UiNode, fill, to_translate, tr, tr_with,
+    Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Settings, Shortcuts,
+    Source, UiNode, fill, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -28,6 +28,7 @@ pub(super) struct Chosen<'a> {
     pub shortcuts: &'a Shortcuts,
     pub settings: &'a Settings,
     pub display: &'a Display,
+    pub circle: &'a Circle,
 }
 
 impl Question {
@@ -42,6 +43,9 @@ impl Question {
         links: &Links,
         lasting: &str,
     ) -> UiNode {
+        if let Command::AnswerPerson { talk, text, sources } = &self.request.command {
+            return self.answer_view(chosen.circle, talk, text, sources);
+        }
         let (what, detail) = self.what_and_detail(windows, schedule, chosen, links);
         let actor = self.request.acting_as();
         let action = match self.who(&actor, windows) {
@@ -92,6 +96,7 @@ impl Question {
                 links.words(tool).is_some_and(|(_, only_reads)| !only_reads)
             }
             Command::Chat { action } => matches!(action, ChatAction::Say { .. }),
+            Command::AskPeople { .. } => true,
             Command::EmptyBin { .. } => true,
             _ => false,
         }
@@ -265,6 +270,9 @@ impl Question {
             }
             Command::UseService { .. } => self.tool_in_words(links),
             Command::Chat { action } => chat_question(action),
+            Command::AskPeople { people, question } => {
+                (tr_with("ask {names}", &[("names", &people.join(", "))]), question.clone())
+            }
             Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
                 "os.close" => {
                     let id = window_id.as_ref().unwrap_or(&self.request.window_id);
@@ -421,6 +429,7 @@ mod tests {
                     shortcuts: &desk.os.shortcuts(),
                     settings: &desk.os.settings,
                     display: &desk.os.display,
+                    circle: &desk.os.circle,
                 },
                 &desk.os.links,
                 "",

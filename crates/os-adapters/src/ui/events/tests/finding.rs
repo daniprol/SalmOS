@@ -8,7 +8,7 @@ use crate::ui::view_state::DESKTOP;
 fn found(title: &str, by_name: bool) -> Found {
     let message = os_message(DESKTOP, "os.open", json!({ "app": title }));
     let (title, detail) = (title.into(), "App".into());
-    Found { icon: IconName::File, title, detail, by_name, message }
+    Found { icon: IconName::File, title, detail, by_name, message, fill: None }
 }
 
 const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false, meta: false };
@@ -52,6 +52,22 @@ fn enter_opens_what_the_words_name_and_ctrl_enter_asks() {
     assert_sent(&person.presses(Key::Enter), &[r#"desktop os.open {"app":"Notes"}"#]);
     let agent_box = &person.view().agent_box;
     assert!(!agent_box.open && agent_box.draft.is_empty() && agent_box.found.is_empty());
+}
+
+#[test]
+fn somebody_s_name_is_completed_and_the_box_stays_open() {
+    let mut person = notes_and_files();
+    person.looks_for("ask @mar", &[]);
+    let marta = Found { fill: Some("ask @marta ".into()), ..found("Marta", true) };
+    person.controller.show_found(vec![marta], &person.desktop);
+    person.presses(Key::Down);
+    person.presses(Key::Up);
+    assert_eq!(person.picked(), Some(0));
+    assert_sent(&person.presses(Key::Enter), &[]);
+    person.types("when");
+    let agent_box = &person.view().agent_box;
+    assert!(agent_box.open && agent_box.found.is_empty());
+    assert_eq!(agent_box.draft, "ask @marta when");
 }
 
 #[test]
