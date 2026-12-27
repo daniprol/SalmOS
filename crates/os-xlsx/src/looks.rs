@@ -85,7 +85,7 @@ pub fn read_all(book: &mut Book) -> Result<Vec<Look>, Refused> {
 
 /// The parts of a list such as `<fonts>`, but not those of the rules for colors, which have some too.
 pub fn entries<'x>(xml: &'x str, list: &str, entry: &str) -> Result<Vec<Element<'x>>, Refused> {
-    find_all(xml, list)?.first().map_or(Ok(Vec::new()), |list| find_all(list.inner, entry))
+    find_all(xml, list)?.first().map_or(Ok(Vec::new()), |list| Ok(find_all(list.inner, entry)?))
 }
 
 struct Reader<'x> {
@@ -228,7 +228,7 @@ const FONT_ORDER: [&str; 15] = [
 pub fn font(old: &Element, from: &Look, to: &Look) -> Result<String, Refused> {
     let mut parts: Vec<(String, String)> = Vec::new();
     let mut pieces = xml::Pieces::new(old.inner);
-    while let Some(piece) = pieces.next()? {
+    while let Some(piece) = pieces.read()? {
         if !piece.name().is_empty() {
             let name = piece.name().to_string();
             parts.push((name, pieces.element(&piece)?.raw.into()));

@@ -103,7 +103,7 @@ fn formula_in(series: &str, names: &[&str]) -> Result<String, Refused> {
     for name in names {
         for part in find_all(series, name)? {
             if let Some(formula) = find_all(part.inner, "f")?.first() {
-                return xml::text(formula.inner);
+                return Ok(xml::text(formula.inner)?);
             }
         }
     }

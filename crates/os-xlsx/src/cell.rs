@@ -1,7 +1,7 @@
 //! One cell as the file has it: reads it, and writes it with something else in it.
 
+use crate::broken;
 use crate::cells::{CellEdit, New};
-use crate::package::broken;
 use crate::place::Place;
 use crate::styles::Styles;
 use crate::typed;
@@ -29,7 +29,7 @@ pub fn each<'a>(
 ) -> Result<(), Refused> {
     let mut pieces = Pieces::new(xml);
     let mut next = Place::new(0, 0);
-    while let Some(piece) = pieces.next()? {
+    while let Some(piece) = pieces.read()? {
         match piece.name() {
             "row" => next = Place::new(row_of(&Tag::read(&piece)?, next.row)?, 0),
             "c" => {
@@ -63,7 +63,7 @@ impl<'a> Cell<'a> {
         let mut cell =
             Self { at, tag: element.tag, inner: element.inner, formula: None, value: None };
         let mut pieces = Pieces::new(element.inner);
-        while let Some(piece) = pieces.next()? {
+        while let Some(piece) = pieces.read()? {
             match piece.name() {
                 "f" if cell.formula.is_some() => return Err(broken("a cell has two formulas")),
                 "f" => cell.formula = Some(pieces.element(&piece)?),

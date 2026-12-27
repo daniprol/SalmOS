@@ -1,7 +1,7 @@
 # Inside: the outside world
 
 *For people who read or change the code. Everything here is in `os-adapters`, and the engine meets it only through types of `os-core`.
-Only the part about Excel files is a crate of its own, `os-xlsx`.*
+Only the parts about Excel and Word files are crates of their own: `os-xlsx`, `os-docx`, and `os-office` for what both need.*
 
 All of these have the same pattern. The engine decides *whether* something may happen, and an adapter only *does* it. What comes back is a message
 like every other, and its words are data that a stranger may have written.
@@ -83,6 +83,20 @@ to calculate with IronCalc.
   same call with `Calculator::Excel` saves without it. IronCalc also prints to the standard output, so nothing else may count on that.
 - **Nobody uses IronCalc's own way** to insert or delete rows and columns. It loses names and turns some texts into numbers.
 - IronCalc doesn't know parts of tables, such as `Prices[Amount]`. `parts.rs` gives it the cells instead, and only for calculating. The formula in the file stays as it is.
+
+## Word files
+
+`os-docx` makes lines of a Word file, and changes the file so that it has other lines. [An open document](documents.md#word-files) uses it for both.
+
+- **A paragraph that nobody changed is copied byte by byte.** In one that somebody did change, the letters that stay keep their properties, and new ones get those of the
+  letters beside them. `layout.rs` puts the paragraphs in their new order, `changing.rs` changes one, and `rows.rs` the cells of a row.
+- **What doesn't show belongs to something.** A bookmark, half of a field, a comment or the end of a section lies between letters. When these go away, it
+  goes with them only if it was about them. Otherwise it moves to the neighbor (`tidying.rs`, `layout/keeping.rs`).
+- **It reads the new file again** and compares it with the lines that it should have (`comparing.rs`). When one is different, nobody gets the file.
+- **A new paragraph looks like one of its kind nearby.** Only when the file has none, it gets one of the styles that every Word knows, and a new list gets its numbering.
+- **What it refuses:** files with a password, a signature or protection, and those that it can't read whole. Tracked changes are kept, and new ones are not tracked.
+- `os-office` has what Excel files need too: the archive (`package.rs`), the way through XML that remembers where each element was (`xml.rs`), and which part belongs to which
+  (`relations.rs`).
 
 ## Packages and data from websites
 

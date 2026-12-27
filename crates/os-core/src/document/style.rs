@@ -1,12 +1,13 @@
 //! Styles for words and lines. A key, a button and an agent all ask for them in the same way, and get a step.
 //!
-//! Here the file says it with signs, like Markdown. [`super::signs`] writes those around words.
+//! Here the file says it with signs, like Markdown. [`super::signs`] writes those around words. [`super::rich`] is for
+//! files without signs.
 
 use serde::{Deserialize, Serialize};
 
 use super::markdown::{read_line, start_of};
 use super::signs::{self, in_word, styled};
-use super::{Line, LineKind, MarkLook, Selection, Spot, Step};
+use super::{Align, Line, LineKind, MarkLook, Selection, Spot, Step};
 
 /// What selected words or lines should look like. When all of them do already, it takes that away again.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -17,6 +18,9 @@ pub struct Style {
     /// For whole lines, such as a title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<LineKind>,
+    /// The side of the page that whole lines are on. Only for files that have a place for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
     /// Without it, it is for what the person has selected.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<Selection>,
@@ -28,25 +32,35 @@ pub struct StyleHere {
     /// That of the line with the caret.
     pub kind: LineKind,
     pub looks: Vec<MarkLook>,
+    /// Only in a file that has a place for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
 }
 
 /// Lines of a page, and what each of them is.
 #[derive(Debug, Clone, Copy)]
 pub struct Page<'l> {
     pub lines: &'l [Line],
-    /// One for each of `lines`.
+    /// One for each of `lines`, when the file says it with signs. Otherwise the lines say it, and this is empty.
     pub kinds: &'l [LineKind],
     /// The place of the first of them in the document.
     pub first: usize,
 }
 
 /// The selected part of a line: its place, the line, its kind, and the letters from and to.
-type Part<'l> = (usize, &'l Line, LineKind, usize, usize);
+pub(super) type Part<'l> = (usize, &'l Line, LineKind, usize, usize);
 
 impl Page<'_> {
+    /// Whether the lines say themselves what they look like.
+    fn is_rich(&self) -> bool {
+        self.kinds.is_empty()
+    }
+
     fn at(&self, line: usize) -> Option<(&Line, LineKind)> {
         let index = line.checked_sub(self.first)?;
-        self.lines.get(index).zip(self.kinds.get(index).copied())
+        let line = self.lines.get(index)?;
+        let kind = if self.is_rich() { line.kind } else { *self.kinds.get(index)? };
+        Some((line, kind))
     }
 
     /// `None` when not all of these lines are here.
@@ -69,11 +83,20 @@ impl Page<'_> {
         let parts = self.parts(selection)?;
         let mut new: Vec<Line> = parts.iter().map(|(_, line, ..)| (*line).clone()).collect();
         let mut after = selection;
-        if let Some(look) = style.look.filter(MarkLook::is_style) {
-            self.style_words(selection, look, &parts, &mut new, &mut after);
+        match style.look.filter(MarkLook::is_style) {
+            Some(look) if self.is_rich() => {
+                self.style_rich_words(selection, look, &parts, &mut new);
+            }
+            Some(look) => self.style_words(selection, look, &parts, &mut new, &mut after),
+            None => {}
         }
-        if let Some(kind) = style.kind {
-            self.style_lines(kind, &parts, &mut new, &mut after);
+        match style.kind {
+            Some(kind) if self.is_rich() => Self::style_rich_lines(kind, &mut new),
+            Some(kind) => self.style_lines(kind, &parts, &mut new, &mut after),
+            None => {}
+        }
+        if let Some(align) = style.align.filter(|_| self.is_rich()) {
+            Self::align_lines(align, &mut new);
         }
         let old: Vec<Line> = parts.into_iter().map(|(_, line, ..)| line.clone()).collect();
         let at = selection.ends().0.line;
@@ -169,7 +192,8 @@ impl Page<'_> {
     /// The style of what is selected. At most so many lines count.
     pub fn style_here(&self, selection: Selection) -> StyleHere {
         const MOST_LINES: usize = 100;
-        let kind = self.at(selection.to.line).map(|(_, kind)| kind).unwrap_or_default();
+        let line = self.at(selection.to.line);
+        let kind = line.map(|(_, kind)| kind).unwrap_or_default();
         let (from, to) = selection.ends();
         let last = to.line.min(from.line + MOST_LINES);
         let part = Selection {
@@ -177,6 +201,10 @@ impl Page<'_> {
             to: if last < to.line { Spot { line: last, letter: 0 } } else { to },
         };
         let parts = self.parts(part).unwrap_or_default();
+        if self.is_rich() {
+            let looks = self.rich_looks(selection, &parts);
+            return StyleHere { kind, looks, align: line.map(|(line, _)| line.align) };
+        }
         let looks = [MarkLook::Bold, MarkLook::Italic, MarkLook::Struck, MarkLook::Code];
         let is_on = |look: &MarkLook| {
             let mut texts = parts.iter().filter(|(_, _, kind, from, to)| {
@@ -187,7 +215,7 @@ impl Page<'_> {
             };
             texts.clone().next().is_some() && texts.all(has)
         };
-        StyleHere { kind, looks: looks.into_iter().filter(is_on).collect() }
+        StyleHere { kind, looks: looks.into_iter().filter(is_on).collect(), align: None }
     }
 }
 

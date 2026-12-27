@@ -1,8 +1,11 @@
 //! What a key does to the lines of a document. The screen uses it to show a letter at once, and the OS when
 //! only it has all lines that are selected.
 
+use super::lists::numbers_of;
 use super::results::{ShownCell, follow, shown_in};
-use super::{Line, LineKind, Mark, Rows, Seen, Selection, Spot, Step, text_of};
+use super::{
+    Line, LineKind, Mark, Rows, Seen, Selection, Spot, Step, rows, selected_lines, text_of,
+};
 use crate::typing::Edit;
 
 impl Line {
@@ -11,7 +14,7 @@ impl Line {
         self.text.chars().count()
     }
 
-    /// Its two parts, before and after a place. Both are of its kind and keep their marks. The first one is
+    /// Its two parts, before and after a place. Both are of its kind, in its list, and keep their marks. The first one is
     /// still the same line for its file, unless nothing is in it.
     pub fn split_at(&self, letter: usize) -> (Line, Line) {
         let byte = self.text.char_indices().nth(letter).map_or(self.text.len(), |(at, _)| at);
@@ -30,6 +33,8 @@ impl Line {
             text: text.into(),
             kind: self.kind,
             marks,
+            list: self.list.clone(),
+            align: self.align,
             origin,
             ..Line::default()
         };
@@ -54,13 +59,10 @@ impl Line {
     }
 
     /// Writes at the end, in the style of the last letter.
-    fn write(&mut self, text: &str) {
+    pub(super) fn write(&mut self, text: &str) {
         let end = self.letters();
         self.text.push_str(text);
-        let new_end = self.letters();
-        for mark in self.marks.iter_mut().filter(|mark| mark.to == end && mark.look.is_style()) {
-            mark.to = new_end;
-        }
+        self.go_on_with_marks(end);
     }
 }
 
@@ -69,20 +71,27 @@ impl Line {
 pub fn put(lines: &[Line], first: usize, selection: Selection, text: &str) -> Option<(Step, Spot)> {
     let (from, to) = selection.ends();
     let old = lines.get(from.line.checked_sub(first)?..=to.line.checked_sub(first)?)?;
+    if old.first()?.kind == LineKind::Row || old.last()?.kind == LineKind::Row {
+        return rows::put(old, selection, text);
+    }
     let (mut start, _) = old.first()?.split_at(from.letter);
+    if from == to {
+        start.marks.extend(old.first()?.waiting_at(from.letter));
+    }
     let (_, rest) = old.last()?.split_at(to.letter);
     if start.text.is_empty() && old.len() > 1 {
-        start.kind = rest.kind;
+        (start.kind, start.align) = (rest.kind, rest.align);
+        start.list.clone_from(&rest.list);
     }
     // After the title of a page, people write its text.
-    let next_kind = match start.kind {
-        LineKind::Heading(_) if rest.text.is_empty() => LineKind::Plain,
-        kind => kind,
+    let next = match start.kind {
+        LineKind::Heading(_) if rest.text.is_empty() => Line::default(),
+        kind => Line { kind, list: start.list.clone(), align: start.align, ..Line::default() },
     };
     let mut new = vec![start];
     for (index, part) in text.split('\n').enumerate() {
         if index > 0 {
-            new.push(Line { kind: next_kind, ..Line::default() });
+            new.push(next.clone());
         }
         if let Some(last) = new.last_mut() {
             last.write(part);
@@ -102,14 +111,7 @@ pub fn put(lines: &[Line], first: usize, selection: Selection, text: &str) -> Op
 
 /// The text of a selection, with the same `lines` and `first` as for [`put`].
 pub fn selected_text(lines: &[Line], first: usize, selection: Selection) -> Option<String> {
-    let (from, to) = selection.ends();
-    let lines = lines.get(from.line.checked_sub(first)?..=to.line.checked_sub(first)?)?;
-    let mut lines = lines.to_vec();
-    let last = lines.last_mut()?;
-    *last = last.split_at(to.letter).0;
-    let start = lines.first_mut()?;
-    *start = start.split_at(from.letter).1;
-    Some(text_of(&lines))
+    selected_lines(lines, first, selection).map(|lines| text_of(&lines))
 }
 
 impl Seen {
@@ -132,6 +134,12 @@ impl Seen {
     pub fn kind(&self, index: usize) -> LineKind {
         let read = index.checked_sub(self.first).and_then(|at| self.kinds.get(at)).copied();
         read.or_else(|| Some(self.line(index)?.kind)).unwrap_or_default()
+    }
+
+    /// The number of a line in its list, or nothing.
+    pub fn number(&self, index: usize) -> &str {
+        let number = index.checked_sub(self.first).and_then(|at| self.numbers.get(at));
+        number.map_or("", String::as_str)
     }
 
     /// Whether these lines are here at this place.
@@ -162,6 +170,10 @@ impl Seen {
             let kinds = (0..new.len()).map(|at| before.get(at).copied().unwrap_or_default());
             self.kinds.splice(range.clone(), kinds);
         }
+        if self.numbers.len() == self.lines.len() {
+            // The OS counts them again.
+            self.numbers.splice(range.clone(), vec![String::new(); new.len()]);
+        }
         if let Some(table) = self.table.as_ref().filter(|_| !self.results.is_empty()) {
             follow(&mut self.results, range.start, old, new, table.separator);
         }
@@ -170,12 +182,15 @@ impl Seen {
         }
         self.lines.splice(range, new.iter().cloned());
         self.total = self.total + new.len() - old.len();
+        if self.is_rich && self.first == 0 {
+            self.numbers = numbers_of(&self.lines);
+        }
         true
     }
 }
 
-/// The colors of a line after somebody typed in it.
-fn moved(colors: &[Mark], old: &str, new: &str) -> Vec<Mark> {
+/// The colors and the looks of a line after somebody typed in it.
+pub(super) fn moved(colors: &[Mark], old: &str, new: &str) -> Vec<Mark> {
     let edit = Edit::between(old, new);
     let end = new.chars().count();
     let added = edit.added.len();

@@ -7,6 +7,7 @@
 //! - [`following`]: what is not in the desktop yet, and changes by others while this person works.
 //! - [`pasting`]: formulas in cells that are copied.
 //! - [`pointing`]: cells that are clicked while somebody writes a formula.
+//! - [`rich`]: tables and lists in files that say what each line is, such as those of Word.
 //! - [`sheet`]: the same for a table.
 //! - [`telling`]: which lines and which selection the OS has to know.
 //! - [`writing`]: styles and lists on a page.
@@ -17,6 +18,7 @@ mod filling;
 pub(super) mod following;
 pub(super) mod pasting;
 mod pointing;
+pub(super) mod rich;
 mod sheet;
 mod telling;
 mod writing;
@@ -37,6 +39,7 @@ use crate::ui::view_state::WidgetKey;
 struct Open<'s> {
     seen: &'s Seen,
     look: DocumentLook,
+    path: &'s str,
 }
 
 impl Controller {
@@ -55,6 +58,9 @@ impl Controller {
         let it = self.editing(&id, open);
         let (selection, extends) = (it.selection, mods.shift);
         let by_word = mods.ctrl || mods.alt;
+        if let Some(done) = it.rich_key(key, mods) {
+            return Some(self.finish(&id, open, done, scene));
+        }
         let done = match key {
             Key::Enter if !mods.ctrl => it.enter_in_list().unwrap_or_else(|| it.enter()),
             Key::Tab if !by_word => {
@@ -84,14 +90,17 @@ impl Controller {
                     true => it.whole_line(selection.to.line),
                     false => selection,
                 };
-                let mut messages = self.copy_in_document(&id, what, open, it.text_of(what));
+                let text = self.copy_lines(&it, what, open.path).or_else(|| it.text_of(what));
+                let mut messages = self.copy_in_document(&id, what, open, text);
                 if key == Key::Char('x') {
                     let cut = Editing { selection: what, ..it }.put("");
                     messages.extend(self.finish(&id, open, cut, scene));
                 }
                 return Some(messages);
             }
-            Key::Char('v') if mods.ctrl => it.put(&typeable(&self.clipboard)),
+            Key::Char('v') if mods.ctrl => self
+                .paste_lines(&it, open.path)
+                .unwrap_or_else(|| it.put(&typeable(&self.clipboard))),
             _ => return None,
         };
         Some(self.finish(&id, open, done, scene))
@@ -135,7 +144,7 @@ impl Controller {
 
     /// Shows what a key did, and tells the OS when it changed something.
     fn finish(&mut self, id: &WidgetKey, open: Open, done: Done, scene: Scene) -> Vec<Message> {
-        let Open { seen, look } = open;
+        let Open { seen, look, .. } = open;
         let change = match done {
             Done::Moved(selection) => {
                 self.select_in_document(id, selection);
@@ -285,8 +294,8 @@ impl Controller {
 
 fn open_document<'s>(scene: Scene<'s>, id: &WidgetKey) -> Option<Open<'s>> {
     match find::node(scene.desktop, id)? {
-        UiNode::Document { look, seen: Some(seen), .. } if seen.total > 0 => {
-            seen.problem.is_empty().then_some(Open { seen, look: *look })
+        UiNode::Document { look, path, seen: Some(seen), .. } if seen.total > 0 => {
+            seen.problem.is_empty().then_some(Open { seen, look: *look, path })
         }
         _ => None,
     }

@@ -3,9 +3,10 @@
 
 use std::collections::HashMap;
 
+use crate::broken;
 use crate::cell::{Cell, each};
 use crate::formula::translate;
-use crate::package::{MAX_PART, broken};
+use crate::package::MAX_PART;
 use crate::place::{Area, Place};
 use crate::{Refused, xml};
 

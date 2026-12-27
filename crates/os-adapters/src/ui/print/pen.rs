@@ -17,8 +17,10 @@ use os_look::text::{self, Font, Source, shape};
 
 use super::pages::beside;
 use super::{MARGIN, POINTS, address};
-use crate::ui::draw::ink_of;
+use crate::ui::draw::{edges, ink_of};
+use crate::ui::font::text_width;
 use crate::ui::layout::DocumentRow;
+use crate::ui::layout::document::after_number;
 
 /// How far letters lean: about 11 degrees, as on the screen.
 const LEAN: f32 = 0.2;
@@ -26,18 +28,21 @@ const LEAN: f32 = 0.2;
 pub struct Pen<'a> {
     theme: &'a Theme,
     seen: &'a Seen,
+    /// The height of the text on a page, in pixels of the layout.
+    h: i32,
     fonts: HashMap<Source, Option<Embedded>>,
 }
 
 impl<'a> Pen<'a> {
-    pub fn new(theme: &'a Theme, seen: &'a Seen) -> Self {
-        Pen { theme, seen, fonts: HashMap::new() }
+    pub fn new(theme: &'a Theme, seen: &'a Seen, h: i32) -> Self {
+        Pen { theme, seen, h, fonts: HashMap::new() }
     }
 
     /// Returns the links in the row. `w` is the width of the text, in pixels of the layout.
     pub fn row(&mut self, surface: &mut Surface, row: &DocumentRow, w: f32) -> Vec<Annotation> {
         let Some(letters) = &row.letters else { return Vec::new() };
         self.beside(surface, row, w);
+        self.number_of(surface, row);
         let line = self.seen.lines.get(row.line).map_or("", |line| &line.text);
         let mut links = Vec::new();
         let start = letters.x_at(row.range.start);
@@ -79,6 +84,24 @@ impl<'a> Pen<'a> {
         let x = (width / POINTS - text::measure(number, font)) / 2.0;
         let place = (x - MARGIN / POINTS, (y - MARGIN) / POINTS);
         self.letters(surface, place, number, font, self.theme.dim);
+    }
+
+    /// The number of a line in a list, and the edges of a cell, of which only a part can be on this page.
+    fn number_of(&mut self, surface: &mut Surface, row: &DocumentRow) {
+        let number = self.seen.number(row.line);
+        if row.range.start == 0 && !number.is_empty() {
+            let x = row.rect.x - after_number(row.font) - text_width(row.font, number);
+            let base = row.font.face.cap_height() * row.font.size;
+            let y = row.rect.y as f32 + (row.rect.h as f32 + base) / 2.0;
+            self.letters(surface, (x as f32, y), number, row.font, self.theme.text);
+        }
+        for edge in row.cell.into_iter().flat_map(edges) {
+            let (top, bottom) = (edge.y.max(0), edge.bottom().min(self.h));
+            if top < bottom {
+                let area = (edge.x as f32, top as f32, edge.w as f32, (bottom - top) as f32);
+                fill(surface, area, self.theme.line);
+            }
+        }
     }
 
     fn beside(&self, surface: &mut Surface, row: &DocumentRow, w: f32) {

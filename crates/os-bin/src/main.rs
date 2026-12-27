@@ -36,7 +36,7 @@ use std::process::ExitCode;
 
 #[cfg(windows)]
 use os_adapters::browser;
-use os_adapters::{picture, table};
+use os_adapters::{office, picture, table};
 use os_core::OsError;
 #[cfg(feature = "gui")]
 use os_core::{Language, language};
@@ -52,9 +52,7 @@ fn main() -> ExitCode {
         let done = table::calculate_from_stdin(&std::env::args().nth(2).unwrap_or_default());
         return done.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
     }
-    if std::env::args().nth(1).as_deref() == Some(table::book::BOOKS) {
-        let argument = |number| std::env::args().nth(number).unwrap_or_default();
-        let done = table::book::work_from_stdin(&argument(2), &argument(3));
+    if let Some(done) = office::work_from_stdin(std::env::args().skip(1)) {
         return done.map_or(ExitCode::FAILURE, |()| ExitCode::SUCCESS);
     }
     #[cfg(windows)]

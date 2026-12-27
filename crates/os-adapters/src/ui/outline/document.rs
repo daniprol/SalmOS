@@ -3,10 +3,9 @@
 
 use std::fmt::Write;
 
-use os_core::document::cells::CELL;
 use os_core::document::column_name;
 use os_core::document::results::ShownCell;
-use os_core::{Seen, UiNode};
+use os_core::{LineKind, Seen, UiNode};
 
 use super::{MAX_ROWS, one_line};
 use crate::ui::layout::{Parts, ScreenLayout};
@@ -26,7 +25,11 @@ pub(super) fn write_document(out: &mut String, indent: &str, seen: &Seen) {
     let results = seen.results.iter().map(Vec::as_slice).chain(std::iter::repeat(&[][..]));
     let lines = seen.lines.iter().zip(results).take(MAX_ROWS);
     for ((line, results), number) in lines.zip(seen.first + 1..) {
-        let text = one_line(&line.text.replace(CELL, " | "));
+        let text = match line.kind {
+            LineKind::Row => line.in_words().replace('\t', " | "),
+            _ => line.in_words(),
+        };
+        let text = one_line(&text);
         let show =
             |cell: &ShownCell| format!("{}{number} shows {}", column_name(cell.column), cell.text);
         let shown = results.iter().map(show).collect::<Vec<_>>().join(", ");

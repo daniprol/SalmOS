@@ -1,5 +1,7 @@
 //! A person writes in a document. The test plays the OS, which can be slow, and other people.
 
+mod rich;
+
 use os_core::document::{lines_of, text_of};
 use os_core::{Changed, Line, Seen, Selection, Spot, Step};
 

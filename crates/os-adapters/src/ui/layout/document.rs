@@ -5,6 +5,7 @@ mod caret;
 mod large;
 mod letters;
 mod look;
+mod page_table;
 mod paper;
 mod sheet;
 
@@ -16,6 +17,7 @@ use os_look::Theme;
 
 use self::caret::row_of;
 pub use self::letters::Letters;
+pub use self::look::after_number;
 use self::look::{LineLook, page_width};
 pub(in crate::ui) use self::paper::Paper;
 pub use self::sheet::{CELL_MARGIN, CellText, HANDLE, LEAST_W, Sheet, column_count, line_count};
@@ -78,9 +80,29 @@ pub struct DocumentRow {
     pub range: Range<usize>,
     /// From the left edge of the text to the right one of the view.
     pub rect: Rect,
-    /// Whether it is the last row of its line.
+    /// Whether it is the last row of its line, or of a part of it that somebody ended.
     pub is_last: bool,
     pub font: crate::ui::font::Font,
+    /// The whole cell that it is in, on a page that has tables.
+    pub cell: Option<Rect>,
+}
+
+impl DocumentRow {
+    pub fn move_by(&mut self, x: i32, y: i32) {
+        let places = [Some(&mut self.rect), self.cell.as_mut()];
+        for place in places.into_iter().flatten() {
+            (place.x, place.y) = (place.x + x, place.y + y);
+        }
+    }
+
+    /// Where it begins, or where its cell does.
+    fn top(&self) -> i32 {
+        self.cell.map_or(self.rect.y, |cell| cell.y)
+    }
+
+    fn is_beside(&self, other: &DocumentRow) -> bool {
+        (self.line, self.cell) == (other.line, other.cell)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -154,7 +176,7 @@ impl DocumentPart {
             }
         };
         let written = state.is_focused.then_some(view.selection.to.line);
-        let paper = Paper { seen, total, look, theme, written, wrap_w, pad };
+        let paper = Paper { seen, total, look, theme, written, wrap_w, pad, is_print: false };
         let mut place = DocumentPlace::default();
         let (mut rows, mut gone) = (Vec::new(), Vec::new());
         let mut is_at_end = true;

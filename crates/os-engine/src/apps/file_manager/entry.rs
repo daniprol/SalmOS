@@ -3,7 +3,7 @@
 use os_core::{IconName, to_translate, tr};
 use serde::{Deserialize, Serialize};
 
-use crate::apps::file_kinds::{file_icon, is_text, is_viewable};
+use crate::apps::file_kinds::{file_icon, is_office_file, is_text, is_viewable};
 
 /// The OS does not read larger files.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
@@ -35,6 +35,11 @@ pub struct Entry {
 impl Entry {
     pub fn is_text(&self) -> bool {
         !self.is_dir && self.size <= MAX_FILE_BYTES && is_text(&self.name)
+    }
+
+    /// Whether an app shows it as a document that people can change.
+    pub fn is_document(&self) -> bool {
+        self.is_text() || !self.is_dir && is_office_file(&self.name)
     }
 
     pub fn is_viewable(&self) -> bool {

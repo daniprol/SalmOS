@@ -2,8 +2,8 @@
 
 use super::rules::{self, Kind};
 use super::{Change, drawings, is_about};
+use crate::broken;
 use crate::formula::{Found, LOST, found_in};
-use crate::package::broken;
 use crate::place::{Axis, Place, Shift};
 use crate::reference::Rule;
 use crate::xml::{self, Element, Kind as Piece, Pieces, Tag};
@@ -56,7 +56,7 @@ impl Walk<'_> {
         // The names of the open elements.
         let mut stack: Vec<String> = vec![around.into()];
         let mut pieces = Pieces::new(xml);
-        while let Some(piece) = pieces.next()? {
+        while let Some(piece) = pieces.read()? {
             let name = piece.name().to_string();
             match &piece.kind {
                 Piece::Close => {

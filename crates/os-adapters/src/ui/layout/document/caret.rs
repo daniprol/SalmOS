@@ -41,14 +41,19 @@ impl DocumentPart {
         sheet.cell(row, spot.letter).filter(|_| is_here)
     }
 
-    /// `None` when its line doesn't show.
-    pub(super) fn caret_rect(&self) -> Option<Rect> {
+    /// The place of the row with the caret among all rows. `None` when its line doesn't show.
+    fn caret_row(&self) -> Option<usize> {
         let spot = self.selection.to;
         let first = self.rows.iter().position(|row| row.line == spot.line)?;
         let count = self.rows[first..].iter().take_while(|row| row.line == spot.line).count();
-        let rows = &self.rows[first..first + count];
         // The first row of a line can be above the view, but its letters are the same in all of them.
-        let row = &rows[row_of(rows, spot.letter)?];
+        Some(first + row_of(&self.rows[first..first + count], spot.letter)?)
+    }
+
+    /// `None` when its line doesn't show.
+    pub(super) fn caret_rect(&self) -> Option<Rect> {
+        let spot = self.selection.to;
+        let row = &self.rows[self.caret_row()?];
         let letters = row.letters.as_ref()?;
         let byte = letters.byte_of(spot.letter);
         if byte < row.range.start {
@@ -62,18 +67,38 @@ impl DocumentPart {
     /// The place in the row above or below the caret, as close to `x` as possible. `None` at the ends of the
     /// document, and when the caret doesn't show.
     pub fn beside_caret(&self, down: bool, x: i32) -> Option<Spot> {
-        let caret = self.caret?;
-        let middle = caret.y + caret.h / 2;
-        let at =
-            self.rows.iter().position(|row| (row.rect.y..row.rect.bottom()).contains(&middle))?;
-        let row = if down { self.rows.get(at + 1)? } else { &self.rows[at.checked_sub(1)?] };
-        Some(self.spot_in(row, x))
+        self.caret?;
+        let at = self.caret_row()?;
+        let here = &self.rows[at];
+        // At the end of a cell the next row is the one below it, and not the one beside it.
+        let is_next = |row: &&DocumentRow| row.line != here.line || row.is_beside(here);
+        let row = match down {
+            true => self.rows[at + 1..].iter().find(is_next)?,
+            false => self.rows[..at].iter().rev().find(is_next)?,
+        };
+        if row.cell.is_none() || row.is_beside(here) {
+            return Some(self.spot_in(row, x));
+        }
+        let edge = row.cell.filter(|_| !down).map_or(row.rect.y, |cell| cell.bottom() - 1);
+        Some(self.spot_at(x, edge))
     }
 
     /// The place in the text that is closest to a point.
     pub fn spot_at(&self, x: i32, y: i32) -> Spot {
-        let below = self.rows.iter().rev().find(|row| row.rect.y <= y);
-        below.or(self.rows.first()).map_or(Spot::default(), |row| self.spot_in(row, x))
+        let above = self.rows.iter().rev().find(|row| row.top() <= y);
+        let Some(row) = above.or(self.rows.first()) else { return Spot::default() };
+        if row.cell.is_none() {
+            return self.spot_in(row, x);
+        }
+        // The cells of a row are beside each other.
+        let away = |row: &&DocumentRow| {
+            row.cell.map_or(0, |cell| (cell.x - x).max(x - cell.right() + 1).max(0))
+        };
+        let cells = self.rows.iter().filter(|it| it.line == row.line);
+        let Some(closest) = cells.min_by_key(away) else { return Spot::default() };
+        let in_cell = self.rows.iter().filter(|it| it.is_beside(closest));
+        let row = in_cell.rev().find(|row| row.rect.y <= y).unwrap_or(closest);
+        self.spot_in(row, x)
     }
 
     fn spot_in(&self, row: &DocumentRow, x: i32) -> Spot {

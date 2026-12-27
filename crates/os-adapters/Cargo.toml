@@ -22,6 +22,7 @@ image.workspace = true
 # Everything but `ui`, which also runs in a web browser.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 rusqlite.workspace = true
+os-docx.workspace = true
 os-xlsx = { workspace = true, features = ["calculator"] }
 tokio.workspace = true
 tokio-tungstenite.workspace = true

@@ -22,8 +22,8 @@
 -- COMMANDS
 --   `update` returns the model and a list of these. Results come back as messages.
 --     cmd.read_file(path)                  -> file_read { path, content }
---     cmd.write_file(path, content)        -> file_written { path }. With "" for a name with .xlsx it
---                                             makes a new Excel file
+--     cmd.write_file(path, content)        -> file_written { path }. With "" for a name with .xlsx or .docx it
+--                                             makes a new Excel or Word file
 --     cmd.open_document(path)              -> document { path, lines, version, saved, problem,
 --                                             selection, style }, for a `Document` widget. `lines` is
 --                                             how many, `style` has the `kind` of the line and a list
@@ -70,12 +70,19 @@
 --                                             makes the text the same as in this other open document,
 --                                             or only the lines that are selected in `take_back.at`
 --     cmd.edit_document { path = p, style = { look = "bold" } } -> document_styled { path, selection }
---                                             gives the selected words a style in a Markdown file: "bold",
---                                             "italic", "struck" or "code", or takes it away when all of
---                                             them have it. `style = { kind = "bullet" }` is for whole
---                                             lines: "plain", "bullet", "numbered", "quote" or
---                                             { heading = 1 }. Without `style.at` it is for what the person
---                                             has selected. Give `selection` to `show`
+--                                             gives the selected words a style in a Markdown or Word
+--                                             file: "bold", "italic", "struck" or "code", or takes it
+--                                             away when all of them have it. `style = { kind = "bullet" }`
+--                                             is for whole lines: "plain", "bullet", "numbered", "quote"
+--                                             or { heading = 1 }. Without `style.at` it is for what the
+--                                             person has selected. Give `selection` to `show`. Only a Word
+--                                             file has "underlined" and `style = { align = "center" }`, or
+--                                             "start", "end" and "both".
+--                                             The lines of a Word file have no signs such as "# ". In
+--                                             `steps` a new one can say what it is: { text = "Costs",
+--                                             kind = { heading = 1 } }. A row of a table is one line with a
+--                                             tab between its cells, new ones with kind = "row". Keep names
+--                                             such as "[picture 1]": without them the picture is gone
 --     cmd.outline_document(path)           -> document_outline { path, version, words, letters, titles },
 --                                             each title with line, level and text
 --     cmd.export_document(path, new_path)  -> document_exported { path, new_path }, which makes a PDF of an
@@ -195,7 +202,8 @@ local icons = {
   "link",
   "cast",
   "table",
-  "feather", "bold", "italic", "struck", "bullets", "numbers", "quote", "contents",
+  "feather", "bold", "italic", "underlined", "struck", "align_start", "align_center",
+  "align_end", "bullets", "numbers", "quote", "contents",
   "salmos",
 }
 
@@ -343,6 +351,16 @@ local function line_kind(value)
   if type(value) == "table" then return heading(value) end
   return simple_kind(value)
 end
+local side = one_of { "start", "center", "end", "both" }
+local whole_line = check.record({ text = text }, { align = side, kind = function(value)
+  if type(value) == "table" then return heading(value) end
+  return one_of { "plain", "bullet", "numbered", "quote", "code", "row" }(value)
+end })
+-- A line of a document: its text, or in a Word file also what it is.
+local function document_line(value)
+  if type(value) == "table" then return whole_line(value) end
+  return text(value)
+end
 local plain_look = one_of { "bold", "italic", "underlined", "struck" }
 local one_look = check.record({}, { ink = text, ground = text, format = text,
   side = one_of { "left", "center", "right" } })
@@ -369,7 +387,7 @@ define_command("close_document", "close_document", { "path" }, { path = text }, 
 define_command("open", "open_path", { "path", "line" }, { path = text }, { line = position })
 define_command("edit_document", "edit_document", { "path", "steps" }, { path = text }, {
   steps = list_of(check.record({ at = position },
-    { old = texts, new = texts, step = one_of { "lines" } })),
+    { old = list_of(document_line), new = list_of(document_line), step = one_of { "lines" } })),
   replace = check.record({ words = text, with = text }, { at = selection }),
   table = list_of(check.record(
     { change = one_of { "put", "insert", "remove", "fill", "sort", "look", "width", "merge",
@@ -377,8 +395,8 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
     { at = text, text = text, from = text, by = text, down = flag, look = cell_look, on = flag,
       letters = position, sheet = text, name = text })),
   take_back = check.record({ against = text }, { at = selection }),
-  style = check.record({}, { at = selection, look = one_of { "bold", "italic", "struck", "code" },
-    kind = line_kind }) },
+  style = check.record({}, { at = selection, align = side,
+    look = one_of { "bold", "italic", "underlined", "struck", "code" }, kind = line_kind }) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end
     if command.replace then with_end(command.replace.at) end
