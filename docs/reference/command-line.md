@@ -49,6 +49,7 @@ so its defaults are in your home:
 | Everything below | `~/.local/share/salmos`, or `%LOCALAPPDATA%\SalmOS` on Windows. `XDG_DATA_HOME` counts, if you have set it |
 | Open windows, history and the last events | `salmos.db` |
 | The copy of your [mail](../get-started/mail.md) | `salmos.mail.db` |
+| Your [devices](../devices.md), and the secrets between them. Only your account can read it | `salmos.devices.json` |
 | Your Lua apps, beside the bundled ones. One with the same name wins | `apps` |
 | The app drawer | `drawer` |
 | The apps that the agent is making | `builds` |

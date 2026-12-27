@@ -66,7 +66,7 @@ pub enum Trouble {
 
 impl Model {
     pub fn update(&mut self, msg: &Message) -> Vec<Command> {
-        let is_own = msg.actor == Actor::Human;
+        let is_own = msg.actor.is_owner();
         match msg.msg_type.as_str() {
             // Only the OS brings pages. Anybody else could show a page that is not there.
             "page_loaded" | "page_picture" | "no_browser" | "effect_failed"

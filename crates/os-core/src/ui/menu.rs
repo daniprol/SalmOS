@@ -16,7 +16,7 @@ pub struct WidgetMenu {
     /// The `id` of the widget. For a list or table with a selection the items are about the selected rows: a
     /// right click selects the row under the mouse first, unless it is selected already.
     ///
-    /// Empty for the place where no widget is.
+    /// Empty for the place where no widget is, and [`TITLE`] for the title of the window.
     #[serde(default)]
     pub of: String,
     pub items: Vec<MenuItem>,

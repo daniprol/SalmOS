@@ -87,8 +87,11 @@ impl Model {
     /// What is on the screen is what gets added. So only the person chooses, and only the OS
     /// says what is in it: another app could otherwise change it just before the click.
     pub fn import(&mut self, msg: &Message) -> Vec<Command> {
-        let expected = if is_answer(&msg.msg_type) { Actor::System } else { Actor::Human };
-        if msg.actor != expected {
+        let is_right = match is_answer(&msg.msg_type) {
+            true => msg.actor == Actor::System,
+            false => msg.actor.is_owner(),
+        };
+        if !is_right {
             return Vec::new();
         }
         if msg.msg_type == "import" {

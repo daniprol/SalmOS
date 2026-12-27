@@ -19,7 +19,7 @@ async fn problem_with(listener: &Endpoint, fingerprint: &str) -> String {
 
 #[tokio::test]
 async fn another_certificate_is_refused() {
-    let listener = Listener::bind("127.0.0.1:0").unwrap();
+    let listener = Listener::bind("127.0.0.1:0", &new_identity().unwrap()).unwrap();
     let problem = problem_with(&listener.endpoint, &"0a".repeat(32)).await;
     assert_eq!(problem, NOT_THE_HOST);
 }

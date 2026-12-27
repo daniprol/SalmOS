@@ -8,12 +8,12 @@
 //!   window: it reads mail because the person asked it to. But whoever has read mail has read something
 //!   that is not from the person, see [`crate::origin`].
 
-use os_core::{Actor, MailAction};
+use os_core::MailAction;
 
 use super::{Attempt, Verdict};
 
 pub(super) fn usual(attempt: &Attempt, action: &MailAction) -> Verdict {
-    let is_human = *attempt.actor == Actor::Human;
+    let is_human = attempt.actor.is_owner();
     if is_human && !attempt.code_was_patched || action.only_reads() || action.only_drafts() {
         return Verdict::Allow;
     }

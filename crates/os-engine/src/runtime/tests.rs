@@ -6,6 +6,7 @@ use serde_json::json;
 use super::test_app::{ALL, SharedStore, TestDesk};
 
 mod consent;
+mod devices;
 mod guests;
 mod limits;
 mod private;

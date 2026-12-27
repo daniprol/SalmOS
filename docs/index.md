@@ -28,6 +28,7 @@ An app's code is data as well. An agent can add a button to a program that is ru
 - A permission question, answered only by you, before an agent deletes a file or runs a command.
 - Web pages as widgets, so that the agent reads a page the same way it reads any window.
 - One history for the whole desktop, with undo, redo and a way back to any moment.
+- [Your other computers](devices.md), which open this desktop, answer its agent, or are a second screen.
 - Apps in about a hundred lines of Lua, and themes in one JSON file.
 
 It is a normal program for Linux and Windows, written in Rust. It runs in a window on the system that

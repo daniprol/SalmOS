@@ -127,6 +127,30 @@ id of the copy.
 The person at this computer sends these at once. For everybody else it is a permission question, and a
 timer can't send them.
 
+## Your other computers
+
+See [Use your other computers](../devices.md). `id` is the id of a device. Only the person at this computer can send the messages of the first
+table, and no code from an agent can, not even after a question.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.add_device`, `os.stop_pairing` | | Shows three words for a new device, or stops that |
+| `os.join_device` | `words` | The words of another computer, and its address if it is in another network: `river otter 42 at 100.64.0.5` |
+| `os.answer_device` | `yes`, `look?`, `apps?`, `files?` | Whether the computer that knows the words is theirs, and what goes along to it |
+| `os.change_device` | `id?`, `name?`, `quiet?` | Another name, or no questions of its agent here. Without an `id` it is about this computer |
+| `os.remove_device` | `id` | It can't come in any more |
+| `os.visit` | `id` | Shows its desktop on this screen. An empty `id` in a button, `os.visit:`, comes back |
+| `os.take_from` | `id`, `look?`, `apps?`, `files?` | Brings settings, apps and files here |
+| `os.save_settings`, `os.use_settings` | `path?` | The same through the file `settings.salmos` in the workspace |
+
+The person can also send these from another device:
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.second_screen` | `id`, `on?` | Uses a device as second screen, or no longer when `on` is false |
+| `os.end_screen` | `arg`: the id | The same as `on` false |
+| `os.to_screen` | `arg`: the id | Moves the window to that screen, or back to this computer when it is empty |
+
 ## Only for a person
 
 | Message | Fields | |

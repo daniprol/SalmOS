@@ -4,18 +4,22 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, Role};
+use os_core::{Desktop, Message, NetPacket, Package, Role};
 use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::oneshot;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
-use super::server::{Access, Hub, Update};
+use super::pairing;
+use super::server::{Access, Fetch, Hub, Update};
 use super::wire::{self, Caller, Ended, Receiver, Sender};
 
 /// A new client must say HELLO within this time.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 /// A client that doesn't accept a packet within this time is disconnected.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+/// The same for a package with files.
+const PACKAGE_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long a client gets to answer a goodbye.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Enough for the text of a long note.
@@ -44,6 +48,16 @@ struct Connection<'a> {
     /// The version of the desktop that the client has. `None` until it subscribes.
     version: Option<u64>,
     updates: broadcast::Receiver<Update>,
+    /// What this device wants to take along is on its way.
+    packing: Option<oneshot::Receiver<Package>>,
+}
+
+/// What a client can begin with.
+enum Hello {
+    /// The name that it wants, and what its token allows.
+    Access(String, Access),
+    /// It wants to be a device of the person, see [`super::pairing`].
+    NewDevice(String),
 }
 
 /// Serves one client until it leaves or does something wrong.
@@ -53,8 +67,15 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
 
     let hello = timeout(HELLO_TIMEOUT, receive_hello(&mut receiver, hub)).await;
     let goodbye = match hello.unwrap_or(Err("HELLO took too long")) {
-        Ok((wanted_name, access)) => {
-            let name = join(hub, &wanted_name);
+        Ok(Hello::NewDevice(hi)) => {
+            pair(&mut sender, &mut receiver, &hi, hub).await.err().unwrap_or("goodbye")
+        }
+        Ok(Hello::Access(wanted_name, access)) => {
+            let is_device = access.role == Role::Owner;
+            let name = match is_device {
+                true => arrive(hub, wanted_name),
+                false => join(hub, &wanted_name),
+            };
             let updates = hub.updates.subscribe();
             let mut connection = Connection {
                 hub,
@@ -64,9 +85,14 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
                 access,
                 version: None,
                 updates,
+                packing: None,
             };
             let goodbye = connection.run().await;
-            leave(hub, &name);
+            if is_device {
+                depart(hub, &name)
+            } else {
+                leave(hub, &name)
+            }
             goodbye
         }
         Err(goodbye) => goodbye,
@@ -75,16 +101,38 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
     let _ = timeout(CLOSE_TIMEOUT, wire::dismiss(sender, receiver, goodbye)).await;
 }
 
-/// The first packet must be HELLO with a valid token.
-async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<(String, Access), Goodbye> {
+/// The first packet must be HELLO with a valid token, or HI from a new device.
+async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<Hello, Goodbye> {
     let Ok(text) = receiver.next().await else {
         return Err("the first packet must be HELLO");
     };
+    if pairing::is_hi(&text) {
+        return Ok(Hello::NewDevice(text.to_string()));
+    }
     let Ok(NetPacket::Hello { name, token }) = serde_json::from_str(&text) else {
         return Err("the first packet must be HELLO");
     };
     let access = hub.access(&token).ok_or(WRONG_TOKEN)?;
-    Ok((clean_name(access.name.as_ref().unwrap_or(&name)), access))
+    Ok(Hello::Access(clean_name(access.name.as_ref().unwrap_or(&name)), access))
+}
+
+async fn pair(
+    sender: &mut Sender,
+    receiver: &mut Receiver,
+    hi: &str,
+    hub: &Hub,
+) -> Result<(), Goodbye> {
+    let words = hub.take_try().ok_or(pairing::NOT_WAITING)?;
+    let ask = |asking| {
+        hub.end_offer();
+        // It fails when somebody else is asked about, and then this one hears a no.
+        let _ = hub.askings.try_send(asking);
+        hub.wake.call();
+    };
+    let result = pairing::host(sender, receiver, hi, &words, &hub.id, ask).await;
+    // The person sees that the words are over, or that nobody waits any more.
+    hub.wake.call();
+    result
 }
 
 impl Connection<'_> {
@@ -103,6 +151,7 @@ impl Connection<'_> {
                 update = self.updates.recv(), if self.version.is_some() => {
                     self.forward(update).await
                 }
+                package = packed(&mut self.packing) => self.hand_over(package).await,
             };
             if let Err(goodbye) = result {
                 return goodbye;
@@ -115,10 +164,15 @@ impl Connection<'_> {
         self.send(to_text(&NetPacket::Welcome(welcome))?).await
     }
 
-    /// The person can end an invitation while its guests are here.
-    fn check_access(&self) -> Result<(), Goodbye> {
-        let now = self.hub.access(&self.access.token);
-        now.is_some_and(|now| self.access.is_still(&now)).then_some(()).ok_or(INVITATION_OVER)
+    /// The person can end an invitation while its guests are here. A device can become a second screen, and
+    /// then it stays, with another part of the desktop. Returns whether it is another one.
+    fn check_access(&mut self) -> Result<bool, Goodbye> {
+        let now = self.hub.access(&self.access.token).ok_or(INVITATION_OVER)?;
+        if !self.access.is_still(&now) {
+            return Err(INVITATION_OVER);
+        }
+        let old = std::mem::replace(&mut self.access, now);
+        Ok(old.screen != self.access.screen)
     }
 
     /// What this client may see now.
@@ -137,6 +191,16 @@ impl Connection<'_> {
                 }
                 Ok(())
             }
+            Ok(NetPacket::Fetch { what }) if self.access.role == Role::Owner => {
+                let (answer, packing) = oneshot::channel();
+                if self.hub.fetches.try_send(Fetch { what, answer }).is_ok() {
+                    self.packing = Some(packing);
+                    self.hub.wake.call();
+                }
+                Ok(())
+            }
+            // It is always connected, so where it looks says nothing to the others.
+            Ok(NetPacket::Presence { .. }) if self.access.role == Role::Owner => Ok(()),
             Ok(NetPacket::Presence { window_id, .. }) => {
                 let window_id = window_id.filter(|id| has_window(&self.desktop(), id));
                 self.hub.people().insert(self.name.clone(), window_id.clone());
@@ -150,7 +214,10 @@ impl Connection<'_> {
 
     async fn forward(&mut self, update: Result<Update, RecvError>) -> Result<(), Goodbye> {
         match update {
-            Ok(Update::Access) => self.check_access(),
+            Ok(Update::Access) => match self.check_access()? {
+                true => self.send_everything().await,
+                false => Ok(()),
+            },
             Ok(Update::Patch { part, version, text })
                 if part == self.access.part() && self.version < Some(version) =>
             {
@@ -189,12 +256,32 @@ impl Connection<'_> {
         Ok(())
     }
 
+    /// Everything that a device takes along at once. `None` when there is nothing for it.
+    async fn hand_over(&mut self, package: Option<Package>) -> Result<(), Goodbye> {
+        self.packing = None;
+        let Some(package) = package else { return Ok(()) };
+        self.send_within(to_text(&NetPacket::Package { package: package.into() })?, PACKAGE_TIMEOUT)
+            .await
+    }
+
     async fn send(&mut self, text: Utf8Bytes) -> Result<(), Goodbye> {
-        match timeout(SEND_TIMEOUT, self.sender.send(text)).await {
+        self.send_within(text, SEND_TIMEOUT).await
+    }
+
+    async fn send_within(&mut self, text: Utf8Bytes, time: Duration) -> Result<(), Goodbye> {
+        match timeout(time, self.sender.send(text)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(_)) => Err("the connection failed"),
             Err(_) => Err("the connection is too slow"),
         }
+    }
+}
+
+/// Never ends while nothing is being packed.
+async fn packed(packing: &mut Option<oneshot::Receiver<Package>>) -> Option<Package> {
+    match packing {
+        Some(packing) => packing.await.ok(),
+        None => std::future::pending().await,
     }
 }
 
@@ -214,7 +301,7 @@ fn has_window(desktop: &Desktop, id: &str) -> bool {
 }
 
 /// Keeps letters, digits and a few signs, so that a name can't pretend to be something else.
-fn clean_name(wanted: &str) -> String {
+pub(super) fn clean_name(wanted: &str) -> String {
     let kept: String = wanted
         .chars()
         .filter(|c| c.is_alphanumeric() || " -_.".contains(*c))
@@ -246,6 +333,23 @@ fn leave(hub: &Hub, name: &str) {
     announce(hub, name, None);
 }
 
+/// Another computer of the person is here. It keeps its name, also while an older connection of it has not
+/// ended yet.
+fn arrive(hub: &Hub, name: String) -> String {
+    hub.devices().push(name.clone());
+    hub.wake.call();
+    name
+}
+
+fn depart(hub: &Hub, name: &str) {
+    let mut devices = hub.devices();
+    if let Some(index) = devices.iter().position(|it| it == name) {
+        devices.remove(index);
+    }
+    drop(devices);
+    hub.wake.call();
+}
+
 /// Tells the host and the other clients where somebody is looking now.
 fn announce(hub: &Hub, name: &str, window_id: Option<String>) {
     hub.broadcast(Update::Presence { name: name.into(), window_id });
@@ -269,7 +373,7 @@ mod tests {
         let (token, scope, title) = ("t".into(), Scope::Desktop, String::new());
         checked(
             message,
-            &Access { token, role, scope, title, name: None },
+            &Access { token, role, scope, title, name: None, screen: None },
             "ana",
             &Desktop::default(),
         )

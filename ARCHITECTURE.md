@@ -119,6 +119,10 @@ person, agent, remote viewer, timer
   nor in the history.
 - **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only
   `Actor::Human`, who sits here, changes settings, modes and keys, and shares. `Actor::is_owner` is both.
+- **The engine doesn't know the network of the devices.** It keeps their names and says what the person wants
+  (`DeviceWish` in `runtime/devices.rs`). `os-bin/src/devices` does it with `net/pairing.rs` and `net/stay.rs`, and is the
+  only one that sees the desktop of another computer: it shows it in place of the own one, or adds its questions to it. A
+  second screen is a list of windows with `Window.screen` (`runtime/screens.rs`), so each window is on one screen.
 - **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories and the
   marketplace. What an app may do is one list of words, `May`, on every screen, in every manifest and in `lua/pin.rs`.
 - **The online server only makes things findable.** It keeps apps, cards of people and sealed letters

@@ -70,7 +70,7 @@ impl Runtime {
         };
         let until = match actor {
             // The person is asked by the window's own code, whether a click or a timer runs it.
-            actor if *actor == Actor::Human || is_own_code(actor, &request.window_id) => {
+            actor if actor.is_owner() || is_own_code(actor, &request.window_id) => {
                 let window = self.windows.get(&request.window_id)?;
                 let mut code = window.app.snapshot().patches;
                 code.extend(window.source.clone());

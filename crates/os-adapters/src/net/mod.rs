@@ -11,6 +11,8 @@
 //!                                  ◄──     PATCH { version: 8, ops }
 //! DISPATCH { message }             ──►     checks the role, replaces the actor
 //! PRESENCE { window_id }          ◄──►     where everybody is looking
+//! FETCH { what }                   ──►     only for the person's own computers
+//!                                  ◄──     PACKAGE { package }: settings, apps and files to take along
 //! ```
 //!
 //! - [`server`]: the host's side, and `connection` for what happens with each client.
@@ -18,6 +20,8 @@
 //! - [`diff`]: finds what changed.
 //! - [`link`]: the secret link that a host gives away, which also says how to connect.
 //! - `wire`: one connection, over `websocket` or `quic`. Nothing else knows the difference.
+//! - [`pairing`]: how a new computer of the person gets in, with three words. `nearby` finds it in the network.
+//! - [`device_keys`]: what a computer remembers of the others, and [`stay`] the connection to one of them.
 //! - [`local`]: a connection inside one program, for tests.
 //!
 //! QUIC is always encrypted, and the link says which certificate the host has. WebSocket is plain
@@ -28,11 +32,15 @@ use std::sync::{Arc, OnceLock};
 
 pub mod client;
 mod connection;
+pub mod device_keys;
 pub mod diff;
 pub mod link;
 pub mod local;
+mod nearby;
+pub mod pairing;
 mod quic;
 pub mod server;
+pub mod stay;
 mod websocket;
 mod wire;
 
@@ -40,10 +48,14 @@ mod wire;
 mod tests;
 
 pub use client::NetworkTransport;
+pub use device_keys::{DeviceKeys, Identity, KnownDevice};
 pub use link::{Link, Protocol};
 pub use local::LocalChannelTransport;
+pub use nearby::PORT as NEARBY_PORT;
 pub use os_core::{People, RemoteDesktop};
-pub use server::{Access, DesktopServer};
+pub use pairing::{Asking, Introduction, Paired};
+pub use server::{Access, DesktopServer, Fetch, Part};
+pub use stay::Stay;
 
 /// Called from the network thread when something arrived. It must return quickly.
 pub type Wake = Box<dyn Fn() + Send + Sync>;

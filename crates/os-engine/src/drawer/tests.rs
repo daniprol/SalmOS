@@ -1,6 +1,7 @@
 //! The drawer from the outside, with apps that an agent made.
 
 mod memory;
+mod moved;
 mod one_memory;
 mod packages;
 mod places;
