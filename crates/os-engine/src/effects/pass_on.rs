@@ -2,8 +2,10 @@
 //! agent, notices for the person, and errors.
 
 use os_core::{Command, Message, OsError, Source};
+use serde_json::json;
 
 use super::{Outcome, Request};
+use crate::desktop::DESKTOP_ID;
 use crate::harness::{AgentPrompt, cut_middle};
 use crate::origin::add_all;
 use crate::permissions::is_from_person;
@@ -24,6 +26,26 @@ impl Runtime {
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
                 let action = Origin::Action(request.run().map(String::from));
                 self.enqueue(message, if from_timer { Origin::Timer } else { action });
+            }
+            Command::OpenPath { path, line } => {
+                let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
+                let is_wanted =
+                    is_from_person(&request.actor) || request.is_for_person() == Some(true);
+                // Nobody wants windows that come by themselves.
+                if from_timer || !is_wanted {
+                    let text = "an app can open a file only after somebody clicked";
+                    return Err(OsError::Denied(text.into()));
+                }
+                let place = Message::new(
+                    request.acting_as(),
+                    DESKTOP_ID,
+                    "os.open",
+                    json!({ "path": path, "line": line }),
+                );
+                // The app opens it as itself, so what the other app then reads passes the gate too.
+                let payload = self.opening(&place)?;
+                let action = Origin::Action(request.run().map(String::from));
+                self.enqueue(Message { payload, ..place }, action);
             }
             Command::Schedule { delay_ms, msg_type, mut payload } => {
                 self.check_target(window_id, &msg_type)?;

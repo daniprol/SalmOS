@@ -136,6 +136,7 @@ end
 | `cmd.ask(prompt, input)` | `ask_agent` | Asks the agent for help with this window. `input` is text that it is about, such as the content of a file. Code from an agent can do this only when a person clicked |
 | `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
+| `cmd.open(path, line)` | `fs_read` | Opens a file or a folder in the app for it. See [below](#from-one-app-to-another) |
 | `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
 | `cmd.notify(title, text)` | nothing | Tells the person something, such as that a timer is over. See [below](#notifications) |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
@@ -159,6 +160,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | Command | Needs | Message | Fields |
 | :-- | :-- | :-- | :-- |
 | `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `selection` |
+| `cmd.close_document(path)` | `fs_read` | | Lets go of a document that no widget shows any more. What was typed is saved |
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
 | `cmd.read_cells(path, at)` | `fs_read` | `cells_read` | `path`, `at`, `rows`: a list for each row, with the numbers and texts in it |
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
@@ -190,6 +192,17 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 - `find_in_document` starts at the end of the selection `from`, or at its start and goes up when `back` is true. After the last place
   comes the first again. Give `msg.selection` to the field `show` of the widget to go there.
 - A document can have 10 MB.
+
+## From one app to another
+
+What people work with is in files, so apps hand each other files. With `cmd.open("src/main.rs", 12)` a text opens in Code at line 12, and
+a photo in the Viewer. The app doesn't choose which one, and needs no right to control the desktop.
+
+- It works only after somebody clicked, and not from a timer.
+- When the file isn't there, `effect_failed` comes, and nothing opens. A line below the end of the file is the last one.
+- Something that is in no file yet, such as a report, is written with `cmd.write_file` first. Return both commands together.
+
+A table goes from one window to another as cells that people copy and paste.
 
 ## Notifications
 

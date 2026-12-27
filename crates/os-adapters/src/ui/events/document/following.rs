@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 
-use os_core::{Desktop, Seen, Selection, Step, UiNode};
+use os_core::{Desktop, Seen, Selection, Spot, Step, UiNode};
 
 use super::changes::change;
 use crate::ui::events::{Controller, PATIENCE_MS, Scene, find};
@@ -172,6 +172,11 @@ impl Controller {
             }
             known.seen = without_colors(seen);
         }
+        // A place below the end is the last line. Before the text is here, nobody knows where that is.
+        let last = seen.total.saturating_sub(1);
+        let within = |spot: Spot| Spot { line: spot.line.min(last), ..spot };
+        let show = show.filter(|_| seen.total > 0);
+        let show = show.map(|it| Selection { from: within(it.from), to: within(it.to) });
         let goes_there = show != known.show && show.is_some();
         known.show = show;
         if let Some(show) = show.filter(|_| goes_there) {

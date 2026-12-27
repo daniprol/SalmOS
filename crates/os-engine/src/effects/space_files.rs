@@ -40,6 +40,8 @@ impl Runtime {
             | Command::FindFiles { path, .. }
             | Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
+            | Command::CloseDocument { path }
+            | Command::OpenPath { path, .. }
             | Command::ReadCells { path, .. }
             | Command::OpenPicture { path, .. }
             | Command::WriteFile { path, .. }

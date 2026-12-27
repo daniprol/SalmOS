@@ -206,3 +206,94 @@ fn a_file_opens_from_elsewhere_at_a_line_and_is_there_again_in_the_next_window()
     assert_eq!(desk.model(&next)["tabs"], json!(["shop/main.rs"]));
     assert!(desk.text(&next).contains("buy(milk);"), "the file is open again");
 }
+
+#[test]
+fn a_closed_file_is_held_no_more_and_nothing_that_was_typed_is_lost() {
+    let mut desk = code_with_main();
+    click(&mut desk, "list.csv");
+    desk.act("code", "tab", Interaction::Pick(0));
+    replace_line(&mut desk, 1, "    let milk = 1;", "    let milk = 2;");
+    desk.click("code", "close_tab");
+    assert!(desk.file("shop/main.rs").unwrap().contains("milk = 2"));
+    assert_eq!(tabs(&desk), json!(["shop/list.csv"]));
+
+    assert_eq!(held(&desk), json!([["code", "shop/list.csv"]]));
+}
+
+/// The documents that the OS holds, and for which windows.
+fn held(desk: &Desk) -> Value {
+    desk.os.store.value("documents").unwrap().unwrap()
+}
+
+#[test]
+fn a_file_is_held_as_long_as_another_tab_is_compared_with_it() {
+    let mut desk = code_with_main();
+    say(&mut desk, "open_file", json!({ "path": "a.txt", "against": "shop/main.rs" }));
+    desk.act("code", "tab", Interaction::Pick(0));
+    desk.click("code", "close_tab");
+    assert_eq!(tabs(&desk), json!(["a.txt"]));
+    assert_eq!(held(&desk), json!([["code", "a.txt"], ["code", "shop/main.rs"]]));
+    desk.click("code", "close_tab");
+    assert_eq!(held(&desk), json!([]));
+}
+
+#[test]
+fn a_closed_file_that_can_not_be_saved_stays() {
+    let mut desk = code_with_main();
+    replace_line(&mut desk, 1, "    let milk = 1;", "    let milk = 2;");
+    // Where the folder was is a file now, so there is no place for it.
+    std::fs::remove_dir_all(desk.home.join("shop")).unwrap();
+    std::fs::write(desk.home.join("shop"), "").unwrap();
+    desk.click("code", "close_tab");
+    assert_eq!(held(&desk), json!([["code", "shop/main.rs"]]));
+    assert!(desk.text("code").contains(r#""style":"error""#), "and the window says so");
+
+    std::fs::remove_file(desk.home.join("shop")).unwrap();
+    say(&mut desk, "open_file", json!({ "path": "shop/main.rs" }));
+    assert!(desk.text("code").contains("let milk = 2;"));
+}
+
+/// What an app does that shows where something is in a file.
+const TRACE: &str = r#"
+app = { title = "Trace", capabilities = { "fs_read" } }
+function init() return { error = "" } end
+function update(m, msg)
+  if msg.type == "go" then return m, { cmd.open(msg.arg, 3) } end
+  if msg.type == "later" then return m, { cmd.schedule(0, "go", { arg = "shop/main.rs" }) } end
+  if msg.type == "effect_failed" then m.error = msg.error end
+  return m
+end
+function view(m)
+  return Window("Trace", { Button("go:shop/main.rs", "Go"), Button("go:gone.rs", "Gone"), Button("later", "Later") })
+end"#;
+
+#[test]
+fn another_app_opens_a_file_in_code_at_its_line() {
+    let mut desk = code();
+    desk.os.open_app_from_source(Actor::Human, "trace", TRACE).unwrap();
+    desk.click("trace", "go:gone.rs");
+    assert!(desk.model("trace")["error"].as_str().unwrap().contains("gone.rs"));
+    // It never comes by itself.
+    desk.click("trace", "later");
+    desk.pause(10);
+    assert!(desk.model("trace")["error"].as_str().unwrap().contains("clicked"));
+    assert_eq!(tabs(&desk), json!([]));
+
+    desk.click("trace", "go:shop/main.rs");
+    let window = desk.os.desktop().focused.unwrap();
+    assert_eq!(desk.model(&window)["path"], "shop/main.rs");
+    assert_eq!(desk.model(&window)["show"]["from"], json!({ "line": 3, "letter": 1 }));
+}
+
+#[test]
+fn an_app_can_only_open_what_it_may_read_itself() {
+    let mut desk = code();
+    let limited = TRACE.replace("{ title =", r#"{ folders = { "notes" }, title ="#);
+    let blind = TRACE.replace(r#""fs_read""#, "");
+    for (id, source, why) in [("limited", limited, "own folders"), ("blind", blind, "fs_read")] {
+        desk.os.open_app_from_source(Actor::Human, id, &source).unwrap();
+        desk.click(id, "go:shop/main.rs");
+        assert!(desk.model(id)["error"].as_str().unwrap().contains(why), "{id}");
+        assert_eq!(tabs(&desk), json!([]));
+    }
+}

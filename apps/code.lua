@@ -207,22 +207,49 @@ end
 function on.close_tab(m)
   local at = position_of(m.tabs, m.path)
   if not at then return end
+  local commands = forget(m, m.path)
   table.remove(m.tabs, at)
-  m.about[m.path], m.looks[m.path], m.against[m.path] = nil, nil, nil
   m.path, m.show, m.found, m.change = m.tabs[at] or m.tabs[at - 1] or "", nil, nil, nil
+  return commands
 end
 
 function on.close_others(m)
+  local tabs, commands = m.tabs, {}
   m.tabs = { m.path }
+  for _, path in ipairs(tabs) do
+    if path ~= m.path then table.move(forget(m, path), 1, 2, #commands + 1, commands) end
+  end
+  return commands
+end
+
+-- A file that has no tab any more. The OS lets go of its text, and of the one that it was compared with, unless
+-- another tab needs them.
+function forget(m, path)
+  local other, commands = m.against[path], {}
+  m.about[path], m.looks[path], m.against[path] = nil, nil, nil
+  if not is_compared(m, path) then table.insert(commands, cmd.close_document(path)) end
+  if other and not position_of(m.tabs, other) and not is_compared(m, other) then
+    table.insert(commands, cmd.close_document(other))
+  end
+  return commands
+end
+
+function is_compared(m, path)
+  for _, other in pairs(m.against) do
+    if other == path then return true end
+  end
+  return false
 end
 
 function on.path_renamed(m, msg)
   local at = position_of(m.tabs, msg.path)
   if not at then return end
-  m.tabs[at], m.looks[msg.new_path] = msg.new_path, m.looks[msg.path]
-  m.about[msg.path], m.looks[msg.path] = nil, nil
-  if m.path == msg.path then return open(m, msg.new_path) end
-  return { cmd.open_document(msg.new_path) }
+  local look = m.looks[msg.path]
+  local commands = forget(m, msg.path)
+  m.tabs[at], m.looks[msg.new_path] = msg.new_path, look
+  if m.path == msg.path then open(m, msg.new_path) end
+  table.insert(commands, cmd.open_document(msg.new_path))
+  return commands
 end
 
 -- The other look that a file can have, besides code.
@@ -393,16 +420,17 @@ function on.delete(m)
 end
 
 function on.path_deleted(m, msg)
-  local shown = m.path
+  local shown, commands = m.path, {}
   for at = #m.tabs, 1, -1 do
     local path = m.tabs[at]
     if path == msg.path or path:sub(1, #msg.path + 1) == msg.path .. "/" then
       m.path = path
-      on.close_tab(m)
+      for _, command in ipairs(on.close_tab(m)) do table.insert(commands, command) end
     end
   end
   if position_of(m.tabs, shown) then m.path = shown end
   m.picked = ""
+  return commands
 end
 
 ---------------------------------------------------------------------------------------------------

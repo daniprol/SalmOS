@@ -329,6 +329,11 @@ fn going_to_a_line_brings_the_keyboard_there_unless_somebody_writes_elsewhere() 
     }
     assert_eq!(types_of(&ana.presses(Key::Enter)), ["os.edit"]);
     assert_eq!(ana.page(), "one\n\n|two");
+    // A file can have fewer lines than somebody thinks. Then it is the last one.
+    show(&mut ana, 0);
+    assert_eq!(ana.page(), "|one\n\ntwo");
+    show(&mut ana, 99);
+    assert_eq!(ana.page(), "one\n\n|two");
 }
 
 #[test]
