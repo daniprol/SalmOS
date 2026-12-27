@@ -19,8 +19,13 @@ app = {
   capabilities = { "fs_read", "fs_write", "fs_delete", "ask_agent" },
   -- Messages that no widget sends. An app that lists `files_changed` gets it when it opens and
   -- whenever anybody changes a file. One that lists `closing` gets it before its window closes.
-  -- `write` makes a new note of { title, body }, and `save` saves at once.
+  -- `write` makes a new note, and `save` saves at once.
   messages = { "files_changed", "closing", "open_file", "write", "save" },
+  -- What belongs into them, for agents.
+  fields = {
+    open_file = { path = "a text file, such as `notes/ideas.txt`" },
+    write = { title = "the name of the new note", body = "its text" },
+  },
 }
 
 function init()

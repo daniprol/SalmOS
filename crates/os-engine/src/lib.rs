@@ -10,6 +10,7 @@
 //! - `question`: what a person is asked before something destructive.
 //! - [`effects`]: carries out the commands that apps return.
 //! - [`jobs`]: slow work on background threads.
+//! - `kept_view`: the last view of an app, so that nobody makes it twice.
 //! - `wall`: keeps the desktop alive when an app crashes.
 //! - [`registry`]: which apps exist and how to start them.
 //! - [`lua`]: apps and live patches written in Lua.
@@ -31,6 +32,7 @@ pub mod effects;
 pub mod harness;
 pub mod history;
 pub mod jobs;
+mod kept_view;
 pub mod lua;
 mod origin;
 mod people;

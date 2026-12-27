@@ -28,18 +28,20 @@
 //! - An app that got a new field in `init` finds it in its old windows too.
 //! - Helper functions should be global too, because a patch can't reach a `local` of the file.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use os_core::{
-    App, AppInfo, AppState, CARD, Capability, Command, IconName, May, Message, OsError, TextStyle,
-    UiNode, translation,
+    App, AppInfo, AppState, CARD, Capability, Command, IconName, May, Message, MessageFields,
+    OsError, TextStyle, UiNode, translation,
 };
-use serde::Deserialize;
+use serde::de::{DeserializeOwned, Error};
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use super::pin::limit;
 use super::sandbox::Sandbox;
 use super::script::Script;
+use crate::kept_view::KeptView;
 
 pub struct LuaApp {
     info: AppInfo,
@@ -54,6 +56,7 @@ pub struct LuaApp {
     model: Value,
     /// Which of its views it shows. `None` for the usual one.
     shown: Option<String>,
+    kept: KeptView,
 }
 
 /// The `app` table. Its `id` only informs the reader: the name in the registry decides.
@@ -71,10 +74,29 @@ pub struct Manifest {
     sites: Vec<String>,
     /// Messages that the app understands but no widget sends.
     pub messages: Vec<String>,
+    /// For each message the names of its fields, with a few words about them.
+    #[serde(deserialize_with = "names")]
+    fields: BTreeMap<String, Names>,
     /// Fields of the model that a new window starts with as the last one left them.
     pub remember: Vec<String>,
     /// The views that `view(m, name)` knows, for a second window on the same data.
     views: Vec<String>,
+}
+
+/// The fields of one message.
+#[derive(Default, Deserialize)]
+#[serde(transparent)]
+struct Names(#[serde(deserialize_with = "names")] BTreeMap<String, String>);
+
+/// A table with names. An empty one in Lua looks like an empty list.
+fn names<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    table: D,
+) -> Result<BTreeMap<String, T>, D::Error> {
+    let table = Value::deserialize(table)?;
+    if table.as_array().is_some_and(Vec::is_empty) {
+        return Ok(BTreeMap::new());
+    }
+    serde_json::from_value(table).map_err(|error| D::Error::custom(format!("`fields`: {error}")))
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.
@@ -117,6 +139,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
         first: model.clone(),
         model,
         shown: None,
+        kept: KeptView::default(),
     };
     Ok((app, view))
 }
@@ -159,6 +182,8 @@ impl LuaApp {
 
     /// Like `update`, for a caller that has to tell a mistake in the code from `cmd.error`.
     pub(crate) fn try_update(&mut self, msg: &Message) -> Result<Vec<Command>, OsError> {
+        // Also when nothing in the model changes: the code can remember something beside it.
+        self.kept.forget();
         let (mut model, commands) = self.script.update_app(&self.model, msg)?;
         add_missing(&mut model, &self.first, |_| Value::Null);
         self.model = model;
@@ -236,13 +261,32 @@ impl App for LuaApp {
         messages.into_iter().collect()
     }
 
+    /// The table `app.fields`.
+    fn message_fields(&self) -> MessageFields {
+        let fields = manifest(&self.script).map(|manifest| manifest.fields).unwrap_or_default();
+        fields.into_iter().map(|(message, Names(fields))| (message, fields)).collect()
+    }
+
     fn update(&mut self, msg: Message) -> Vec<Command> {
         self.try_update(&msg)
             .unwrap_or_else(|error| vec![Command::ReportError { error: error.to_string() }])
     }
 
     fn view(&self) -> UiNode {
-        self.try_view().unwrap_or_else(|error| self.broken(&error))
+        if let Some(view) = self.kept.get() {
+            return view;
+        }
+        let meter = self.script.sandbox.meter();
+        meter.take_asked_time();
+        match self.try_view() {
+            Ok(view) => {
+                if !meter.take_asked_time() {
+                    self.kept.keep(&view);
+                }
+                view
+            }
+            Err(error) => self.broken(&error),
+        }
     }
 
     /// The patch runs after the app's file and may redefine its functions. To extend one, keep
@@ -256,6 +300,7 @@ impl App for LuaApp {
         let model = self.model_for(&script)?;
         self.show(&script, &model)?;
         self.first = script.init()?;
+        self.kept.forget();
         self.script = script;
         self.patches = patches;
         self.model = model;
@@ -267,6 +312,7 @@ impl App for LuaApp {
     }
 
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
+        self.kept.forget();
         if state.patches != self.patches {
             let script = self.build(&state.patches)?;
             self.first = script.init()?;
@@ -317,6 +363,7 @@ impl App for LuaApp {
         if !self.views().is_some_and(|views| views.iter().any(|it| it == name)) {
             return Err(OsError::Invalid(format!("the app has no view `{name}`")));
         }
+        self.kept.forget();
         self.shown = Some(name.into());
         Ok(())
     }

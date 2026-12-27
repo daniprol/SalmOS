@@ -8,8 +8,10 @@ app = {
   title = "To-do",
   icon = "todo",
   capabilities = { "fs_read", "fs_write" },
-  -- `files_changed` is also sent when the app opens. `add` is for agents, with { value = "a task" }.
+  -- `files_changed` is also sent when the app opens. `add` is for agents, who learn from `fields` what
+  -- belongs into it.
   messages = { "files_changed", "add" },
+  fields = { add = { value = "the text of the new task" } },
   -- For a second window on the same tasks, and for the talk of a workspace.
   views = { "Board", "Card" }, -- people read tr("Board") and tr("Card")
 }

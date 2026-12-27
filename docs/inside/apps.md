@@ -14,6 +14,7 @@
 | `os-engine/src/desktop/mod.rs` | The windows, and a table of all `os.` messages |
 | `os-engine/src/effects/mod.rs` | Carries out commands, now or in the background |
 | `os-engine/src/wall.rs` | Keeps a crash inside of the app that made it |
+| `os-engine/src/kept_view.rs` | The last view of an app in Lua or WebAssembly |
 | `os-engine/src/apps/` | The apps written in Rust, such as Files and Settings |
 | `os-engine/src/lua/` | Lua apps and patches. `dsl.lua` defines the widgets and commands |
 | `os-engine/src/wasm/` | Apps that are WebAssembly programs |
@@ -39,6 +40,9 @@ There are limits against going in circles: 100 messages that cause each other, 2
 
 - **`update` and `view` are fast and touch nothing.** Whatever is slow or dangerous is a `Command`.
 - **The model is plain data.** It has to survive JSON, because undo, saving, second views and agents need it.
+- **A view is only made again when the app changed.** After each message the OS asks all windows on the screen for their view. An app in Lua or
+  WebAssembly answers with the last one (`kept_view.rs`) until it gets a message, a patch or another state, or the person another language. A view in Lua that asks
+  for the time is made each time. So a view may depend on nothing else than these: a new thing that it can see has to call `forget`.
 - **A widget's id is the name of its message.** `remove:3` sends `remove` with `arg` `"3"`.
 - **Only an app with the capability `desktop` can have a widget with an `os.` id**, and never one that answers a question.
 - **A selection belongs to the app, an open menu to the renderer.** `List` and `Table` have `selected` and `drops`, and

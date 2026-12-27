@@ -21,6 +21,7 @@ app = {
 | `folders` | The only folders of the workspace that it uses, such as `{ "Trips" }`. Without this field it is all of them |
 | `sites` | The [websites](commands.md#data-from-a-website) that it gets data from, such as `{ "api.open-meteo.com" }` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
+| `fields` | What belongs into those messages, for agents: `{ add = { value = "the text of the task" } }` |
 | `views` | The names of [other views](#other-views-of-the-same-data) of the same data, such as `{ "Table", "Board" }` |
 | `remember` | The fields of the model that a [new window starts with](#what-an-app-remembers) |
 

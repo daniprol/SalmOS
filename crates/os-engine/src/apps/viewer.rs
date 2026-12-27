@@ -5,8 +5,8 @@
 //! start twenty readers.
 
 use os_core::{
-    Actor, App, AppState, Capability, Command, IconName, Message, OpenedPicture, OsError, Picture,
-    PictureFit, UiNode, tr, tr_with,
+    Actor, App, AppState, Capability, Command, IconName, Message, MessageFields, OpenedPicture,
+    OsError, Picture, PictureFit, UiNode, message_fields, tr, tr_with,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -91,6 +91,13 @@ impl App for Viewer {
             "files_changed",
         ];
         self.hooks.messages(&names, &self.view())
+    }
+
+    fn message_fields(&self) -> MessageFields {
+        message_fields(&[
+            ("open_file", &[("path", "a picture or PDF, such as `photos/sea.jpg`")]),
+            ("turn_to", &[("page", "the number of the page, from 1")]),
+        ])
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

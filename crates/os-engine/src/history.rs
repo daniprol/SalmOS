@@ -107,11 +107,15 @@ impl History {
         self.changes.get(range).unwrap_or_default()
     }
 
-    /// What people can read about every change, oldest first.
+    /// What people can read about every change, oldest first. It is asked for after each message, so it must not
+    /// copy whole changes: they hold the data of their app from before and after.
     pub fn infos(&self) -> Vec<ChangeInfo> {
-        let info = |change: &Change| {
-            let Change { seq, at_ms, actor, label, why, .. } = change.clone();
-            ChangeInfo { seq, at_ms, actor, label, why }
+        let info = |change: &Change| ChangeInfo {
+            seq: change.seq,
+            at_ms: change.at_ms,
+            actor: change.actor.clone(),
+            label: change.label.clone(),
+            why: change.why.clone(),
         };
         self.changes.iter().map(info).collect()
     }

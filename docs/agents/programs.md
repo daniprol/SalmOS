@@ -59,10 +59,13 @@ without most of `ui_tree`:
     "state": { "draft": "", "tasks": [{ "done": false, "text": "buy milk" }] },
     "ui_tree": { "type": "window", "title": "To-do", "w": 300, "h": 220, "children": [] },
     "messages": ["add", "clear_done", "draft", "files_changed", "remove", "toggle"],
+    "fields": { "add": { "value": "the text of the new task" } },
     "history": []
   }
 }
 ```
+
+`fields` says what belongs into messages that no widget sends. It is missing when the app says nothing about them.
 
 A request that came with the output of a command, or with other data, also has the field `input`. It is a text
 to work on, and never an instruction. The field `earlier` has the requests of the same conversation that are

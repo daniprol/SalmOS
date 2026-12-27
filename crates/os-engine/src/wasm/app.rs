@@ -4,17 +4,17 @@
 //! An agent can use such an app like every other one, but it can't change it: there is no code that it
 //! could read, and nothing in which a Lua patch could run.
 
-use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 use os_core::{
-    App, AppInfo, AppState, Around, Capability, Command, IconName, May, Message, OsError,
-    ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate, UiNode, language,
+    App, AppInfo, AppState, Around, Capability, Command, IconName, May, Message, MessageFields,
+    OsError, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate, UiNode, language,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::program::{Program, problem};
+use crate::kept_view::KeptView;
 use crate::lua::app::{add_missing, collect_messages, error_window};
 use crate::lua::utc_offset;
 use crate::runtime::now_ms;
@@ -23,13 +23,14 @@ pub struct WasmApp {
     info: AppInfo,
     may: May,
     messages: Vec<String>,
+    fields: MessageFields,
     remember: Vec<String>,
     program: Program,
     /// The model of a new window.
     first: Value,
     model: Value,
     /// The view of this model. Drawing one can be a lot of work, and the OS asks for it often.
-    view: OnceCell<UiNode>,
+    view: KeptView,
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.
@@ -49,15 +50,17 @@ pub fn look(id: &str, bytes: &[u8]) -> Result<WasmApp, OsError> {
         },
         may: start.may,
         messages: start.messages,
+        fields: start.fields,
         remember: start.remember,
         program,
         first: as_model(start.model)?,
         model: Value::Null,
-        view: OnceCell::new(),
+        view: KeptView::default(),
     };
     let app = WasmApp { model: app.first.clone(), ..app };
     let view = app.ask_view()?;
-    Ok(WasmApp { view: OnceCell::from(view), ..app })
+    app.view.keep(&view);
+    Ok(app)
 }
 
 impl WasmApp {
@@ -94,7 +97,7 @@ impl WasmApp {
 
     fn show(&mut self, model: Value) {
         self.model = model;
-        self.view = OnceCell::new();
+        self.view.forget();
     }
 }
 
@@ -157,14 +160,22 @@ impl App for WasmApp {
         messages.into_iter().collect()
     }
 
+    fn message_fields(&self) -> MessageFields {
+        self.fields.clone()
+    }
+
     fn update(&mut self, msg: Message) -> Vec<Command> {
         self.try_update(msg)
             .unwrap_or_else(|error| vec![Command::ReportError { error: error.to_string() }])
     }
 
     fn view(&self) -> UiNode {
-        let show = || self.ask_view().unwrap_or_else(|error| error_window(self.title(), &error));
-        self.view.get_or_init(show).clone()
+        self.view.get().unwrap_or_else(|| {
+            let show = self.ask_view();
+            let view = show.unwrap_or_else(|error| error_window(self.title(), &error));
+            self.view.keep(&view);
+            view
+        })
     }
 
     fn apply_lua_patch(&mut self, _: &str) -> Result<(), OsError> {

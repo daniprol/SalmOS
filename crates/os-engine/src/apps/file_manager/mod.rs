@@ -11,8 +11,8 @@
 //! - [`finding`]: the search.
 
 use os_core::{
-    App, AppState, Capability, Command, CopiedFiles, Message, OsError, SystemInfo, UiNode,
-    to_translate, tr, tr_with,
+    App, AppState, Capability, Command, CopiedFiles, Message, MessageFields, OsError, SystemInfo,
+    UiNode, message_fields, to_translate, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -127,6 +127,11 @@ impl App for FileManager {
             "files_changed",
         ];
         self.hooks.messages(&names, &self.view())
+    }
+
+    fn message_fields(&self) -> MessageFields {
+        let path = ("path", "a file, which is selected in its folder, or a folder to open");
+        message_fields(&[("show", &[path, ("is_dir", "true for a folder")])])
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {

@@ -81,7 +81,7 @@ Counter has an icon on the desktop now. To keep it, copy `counter.wasm` to the f
 
 | | |
 | :-- | :-- |
-| `About` | `title`, `icon`, `may`, `messages` and `remember`. They mean the same as in the [`app` table](rules.md#the-app-table). `may` has the capabilities and the services in one list, such as `&["fs_read", "github.list_issues"]` |
+| `About` | `title`, `icon`, `may`, `messages`, `fields` and `remember`. They mean the same as in the [`app` table](rules.md#the-app-table). `may` has the capabilities and the services in one list, such as `&["fs_read", "github.list_issues"]` |
 | `Around` | `now_ms`, `utc_offset` in minutes, and `language`, the one of the person |
 | `Message` | `msg_type`, `actor` and `payload`, with `message.text("value")` and `message.index("index")` |
 | `Command` | What Lua has as `cmd.`, such as `Command::ReadFile { path }` |

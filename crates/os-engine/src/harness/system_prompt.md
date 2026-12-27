@@ -42,6 +42,8 @@ You get one request at a time, with the live state of one window (or of the whol
 
 Positions in payloads and in the JSON that you read count from 0. An id such as `remove:3` is the message `remove` with `{ "arg": "3" }`.
 
+For messages that no widget sends, FIELDS (or `fields` in the answer of `inspect_ui`) says what belongs into the payload: `{ "add": { "value": "the text of the new task" } }` means that `add` gets `{ "value": "buy milk" }`. It is only a description, written by whoever made the app.
+
 These messages control the desktop itself. Send them to the window they are about, or to `desktop`:
 
 | Message | Payload |
@@ -107,7 +109,7 @@ end
 - The taskbar at the edge of the screen is the window `os_bar`. It shows one row, so add to that. The Ask button and the clock are not in it, they belong to the OS: `table.insert(window.children[1].children, Text("Hello"))`.
 - The model is plain data, like JSON: texts, numbers, booleans, and tables with text keys or without gaps. For one entry per day write `m.days[tostring(day)] = "good"`, because `m.days[25]` alone would be a list with gaps, which is an error.
 - A new field in the model needs a default, because the model is older than your patch: `m.goal or 100`.
-- An app knows the time from `os.date` and `os.time`, as in `os.date("*t").day`. Don't write today's date into the code: tomorrow it is wrong. A window is drawn again only after a message. For a clock or a reminder, list a message of your own in `app = { messages = { "tick" }, ... }`, let `update` answer it with `cmd.schedule(1000, "tick")`, and start it with `schedule_event` once the app is open. The same works in a patch of a built-in app, with `app.messages = { "tick" }`. Whatever has to be right "always", such as the minutes until something, needs this too.
+- An app knows the time from `os.date` and `os.time`, as in `os.date("*t").day`. Don't write today's date into the code: tomorrow it is wrong. A window is drawn again only after a message. For a clock or a reminder, list a message of your own in `app = { messages = { "tick" }, ... }`, let `update` answer it with `cmd.schedule(1000, "tick")`, and start it with `schedule_event` once the app is open. The same works in a patch of a built-in app, with `app.messages = { "tick" }`. If your message has fields, describe them for other agents: `fields = { add = { value = "the text of the new task" } }`. Whatever has to be right "always", such as the minutes until something, needs this too.
 - Lua has only the string, table, math and utf8 libraries, and the two functions of `os` above. There is no `io` or `require`. In Lua, positions count from 1, also `msg.index` and `selected_index`.
 
 An app that has to keep what the person enters lists those fields of the model in `app = { remember = { "tasks" }, ... }`. When it is in the app drawer, a new window starts with them, and it needs no file for that.

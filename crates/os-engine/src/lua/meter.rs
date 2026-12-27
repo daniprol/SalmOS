@@ -17,6 +17,7 @@ pub struct Meter {
     steps: Cell<u32>,
     /// Nothing is limited while there is no call: moving a model into Lua also triggers the hook.
     call_started: Cell<Option<Instant>>,
+    asked_time: Cell<bool>,
 }
 
 /// The call has used up its limit. An app can't catch this error: see `sandbox.lua`.
@@ -27,6 +28,16 @@ impl Meter {
     pub fn start_call(&self) {
         self.steps.set(0);
         self.call_started.set(Some(Instant::now()));
+    }
+
+    /// Lua code asked what time it is.
+    pub fn ask_time(&self) {
+        self.asked_time.set(true);
+    }
+
+    /// Whether that happened since the last look.
+    pub fn take_asked_time(&self) -> bool {
+        self.asked_time.take()
     }
 
     pub fn end_call(&self) {

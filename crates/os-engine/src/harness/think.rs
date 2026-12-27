@@ -81,6 +81,7 @@ impl Runtime {
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,
+            fields: look.fields,
             // Neither a build nor an answer for somebody else gets to them.
             services: if is_apart { Vec::new() } else { self.tools_in_words() },
             people: if is_apart { Vec::new() } else { self.people_in_words() },

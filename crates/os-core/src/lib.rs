@@ -73,8 +73,8 @@ pub mod usage;
 pub use activity::{Gauge, Own, Reading, Share, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{
-    App, AppInfo, AppState, CARD, Capability, ChangeInfo, CopiedFiles, SavedApp, SystemInfo,
-    WindowInfo,
+    App, AppInfo, AppState, CARD, Capability, ChangeInfo, CopiedFiles, MessageFields, SavedApp,
+    SystemInfo, WindowInfo, message_fields,
 };
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};

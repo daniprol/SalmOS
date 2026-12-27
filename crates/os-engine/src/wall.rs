@@ -14,8 +14,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
 use os_core::{
-    App, AppState, Capability, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode,
-    tr, tr_with,
+    App, AppState, Capability, Command, IconName, Message, MessageFields, OsError, SystemInfo,
+    TextStyle, UiNode, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -107,6 +107,10 @@ impl App for Walled {
 
     fn available_messages(&self) -> Vec<String> {
         self.ask(|app| app.available_messages())
+    }
+
+    fn message_fields(&self) -> MessageFields {
+        self.ask(|app| app.message_fields())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
