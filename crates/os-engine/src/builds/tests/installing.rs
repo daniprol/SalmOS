@@ -2,7 +2,7 @@ use os_core::{Actor, Command, DiffKind};
 
 use super::*;
 use crate::harness::agent;
-use crate::runtime::test_app::ALL;
+use crate::runtime::test_app::{ALL, lua_file};
 
 fn installed(app: &str) -> BuildState {
     BuildState::Installed { app: app.into() }
@@ -42,8 +42,10 @@ fn the_drawer_gets_exactly_what_was_checked_and_undo_makes_the_build_ready_again
     desk.person("desktop", "os.undo", json!({}));
     assert_eq!((desk.build(&id).state, desk.build(&id).replaces), (BuildState::Ready, None));
     // Another app can't get the name meanwhile, or the next install would replace it.
-    let import = json!({ "name": "diary", "source": "app = { title = 'x' }
-        function update() end function view() return Window('x', {}) end" });
+    let import = lua_file(
+        "diary",
+        "app = { title = 'x' } function update() end function view() return Window('x', {}) end",
+    );
     desk.person("desktop", "os.import_app", import);
     desk.install(&id).unwrap();
     assert_eq!(drawer(&desk), [("diary".into(), "".into()), ("diary-2".into(), "".into())]);

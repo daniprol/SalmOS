@@ -3,9 +3,9 @@
 use os_core::mail::{MailChange, MailPlace, MailQuery};
 use os_core::{Command, MailAction, tr};
 
-use super::changes::browse;
 use super::model::{Model, Offer, Page, mail};
 use crate::apps::file_kinds::opens_path;
+use crate::apps::widgets::browse;
 use crate::apps::widgets::send;
 
 impl Model {

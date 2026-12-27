@@ -1,0 +1,108 @@
+//! The apps on a shelf, and everything about the selected one.
+
+use os_core::{ButtonKind, IconName, SavedApp, Source, TextStyle, UiNode, tr, tr_with};
+
+use super::Drawer;
+use super::choosing::Item;
+use crate::apps::app_words::abilities;
+use crate::apps::widgets::{button, dim, input, row, scroll, spaced, table, text};
+use crate::question::visible;
+
+impl Drawer {
+    pub fn table(&self, selected: &Item) -> UiNode {
+        let shown = self.shown();
+        let from = |item: &Item| match item {
+            Item::App(app) => from_whom(app),
+            Item::Window(_) => tr("your agent").into(),
+        };
+        table(
+            "pick",
+            &[tr("Name"), tr("From")],
+            shown.iter().map(|item| vec![item.title().into(), from(item)]).collect(),
+            shown.iter().map(Item::icon).collect(),
+            shown.iter().position(|item| item.id() == selected.id()),
+        )
+    }
+
+    /// The selected app and what can be done with it.
+    pub fn about(&self, item: &Item) -> UiNode {
+        let lines = match item {
+            Item::App(app) => vec![dim(origin(app))],
+            Item::Window(_) => vec![dim(tr("Gone when you close it"))],
+        };
+        let mut children = vec![head(item.icon(), item.title(), lines)];
+        match item {
+            Item::App(app) => children.extend(self.details(app)),
+            Item::Window(_) => children.push(row(vec![
+                UiNode::button("save", tr("Save"), ButtonKind::Primary),
+                button("show", tr("Show"), true),
+            ])),
+        }
+        scroll("about", children)
+    }
+
+    fn details(&self, app: &SavedApp) -> Vec<UiNode> {
+        let mut nodes = vec![row(vec![
+            UiNode::button("open", tr("Open"), ButtonKind::Primary),
+            UiNode::icon_button("share", IconName::Share, tr("Share it"), true),
+            UiNode::icon_button("remove", IconName::Trash, tr("Remove"), true),
+        ])];
+        if let Some(about) = app.installed.as_ref().map(|it| &it.about).filter(|it| !it.is_empty())
+        {
+            nodes.push(text(visible(about), TextStyle::Normal));
+        }
+        let can = abilities(&app.may.capabilities, &app.may.services);
+        nodes.push(dim(tr_with("It can {abilities}", &[("abilities", &can)])));
+        nodes.push(UiNode::Separator);
+        if !app.holds.is_empty() {
+            nodes.push(titled(tr("What is in it"), vec![dim(app.holds.clone())]));
+        }
+        let typed = self.model.new_tags.as_ref().filter(|(id, _)| *id == app.info.id);
+        let tags = typed.map_or_else(|| app.tags.join(", "), |(_, tags)| tags.clone());
+        let tags = input("tags", &tags, tr("time, kitchen"));
+        nodes.push(spaced(6, vec![dim(tr("Tags, with commas")), tags]));
+        nodes
+    }
+}
+
+/// The picture of an app beside its name and some lines.
+pub fn head(icon: IconName, title: &str, lines: Vec<UiNode>) -> UiNode {
+    let picture = UiNode::Icon { id: "picture".into(), name: icon, label: String::new() };
+    let names = [vec![text(title, TextStyle::Heading)], lines].concat();
+    row(vec![picture, spaced(2, names)])
+}
+
+/// A small part of a page, with its name above it.
+pub fn titled(title: &str, children: Vec<UiNode>) -> UiNode {
+    spaced(6, [vec![text(title, TextStyle::Strong)], children].concat())
+}
+
+/// In one or two words, for a list.
+fn from_whom(app: &SavedApp) -> String {
+    match (&app.installed, app.foreign.first()) {
+        (Some(installed), _) => installed.source.to_string(),
+        (None, Some(source)) => source.to_string(),
+        (None, None) => tr("your agent").into(),
+    }
+}
+
+/// Where the app has something from, and which version it is.
+fn origin(app: &SavedApp) -> String {
+    let mut from = names_of(&app.foreign);
+    if from.is_empty() {
+        from = tr("your agent").into();
+    }
+    let mut words = vec![tr_with("from {source}", &[("source", &from)])];
+    if let Some(installed) = &app.installed {
+        words.push(tr_with("version {number}", &[("number", &visible(&installed.version))]));
+        if installed.is_changed {
+            words.push(tr("changed by you").into());
+        }
+    }
+    words.join(" · ")
+}
+
+pub fn names_of(sources: &[Source]) -> String {
+    let names: Vec<String> = sources.iter().map(Source::to_string).collect();
+    names.join(", ")
+}

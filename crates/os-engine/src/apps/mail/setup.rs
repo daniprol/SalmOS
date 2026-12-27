@@ -5,8 +5,8 @@ use os_core::mail::{MailAccount, MailSecurity, MailSignIn, mail_key};
 use os_core::{Command, MailAction, Message, tr};
 use serde_json::json;
 
-use super::changes::browse;
 use super::model::{Model, Page, mail};
+use crate::apps::widgets::browse;
 use crate::apps::widgets::send;
 
 pub const SECURITIES: [MailSecurity; 3] =

@@ -1,12 +1,13 @@
 //! What is not from the person keeps its mark, whichever way it takes through SalmOS.
 
-use os_core::Source;
+use os_core::{PackageSource, Source};
 
 use super::together::{busy_desk, reply, write};
 use super::*;
 use crate::desktop::Hint;
 use crate::effects::test_shell::Gate;
 use crate::harness::agent;
+use crate::runtime::test_app::shared;
 
 pub(super) fn page() -> Source {
     Source::Page { site: "a.example".into() }
@@ -137,14 +138,13 @@ fn an_exported_or_imported_app_keeps_its_mark() {
     desk.os.mark_window(&window, &[page()]);
     desk.person(&window, "os.save_app", json!({}));
     desk.person("one", "os.export_app", json!({ "app": "tea" }));
-    let source = desk.read("apps/tea.lua").unwrap();
-    let exported = desk.os.foreign_file("apps/tea.lua");
+    let text = desk.read("apps/tea.salmos").unwrap().replace("\"id\": \"tea\"", "\"id\": \"cup\"");
+    let exported = desk.os.foreign_file("apps/tea.salmos");
     desk.person("one", "os.remove_app", json!({ "app": "tea" }));
-    let file = Source::File { path: "apps/tea.lua".into() };
-    let import = json!({ "name": "cup", "source": source, "foreign": [file] });
-    desk.person("one", "os.import_app", import);
+    let file = PackageSource::File { path: "apps/tea.salmos".into() };
+    desk.person("one", "os.import_app", shared("tea.salmos", &text, &file));
     desk.open("cup");
-    assert_eq!((exported, desk.os.foreign_in("cup")), (vec![page()], vec![file, page()]));
+    assert_eq!((exported, desk.os.foreign_in("cup")), (vec![page()], vec![file.mark(), page()]));
 }
 
 const LIST: &str = r#"

@@ -6,7 +6,6 @@ use serde_json::json;
 
 use super::model::{Model, Notice, Offer, TimeFor};
 use super::times::Later;
-use crate::apps::BROWSER_ID;
 use crate::apps::widgets::send;
 
 /// What the menu `…` for conversations can do.
@@ -248,12 +247,6 @@ impl Model {
             None => Vec::new(),
         }
     }
-}
-
-/// Opens a web page in the Browser, where its address stands at the top.
-pub fn browse(url: &str) -> Command {
-    let go = json!({ "msg_type": "go", "payload": { "value": url } });
-    send("os.open", json!({ "app": BROWSER_ID, "message": go }))
 }
 
 fn count(number: usize, one: &str, many: &str) -> String {

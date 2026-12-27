@@ -1,9 +1,10 @@
 //! What the name of a file says about it: its icon, and the app that opens it.
 
 use os_core::IconName;
+use os_core::package::ENDING;
 use serde_json::{Value, json};
 
-use super::{FILES_ID, VIEWER_ID};
+use super::{DRAWER_ID, FILES_ID, VIEWER_ID};
 
 /// Endings of files that are safe to show as text.
 const TEXT_ENDINGS: [&str; 24] = [
@@ -28,16 +29,20 @@ pub fn file_icon(name: &str, is_dir: bool) -> IconName {
     if is_dir {
         return IconName::Folder;
     }
+    if name.ends_with(ENDING) {
+        return IconName::Apps;
+    }
     let is_picture = |ending: String| PICTURE_ENDINGS.contains(&ending.as_str());
     if ending(name).is_some_and(is_picture) { IconName::Picture } else { IconName::File }
 }
 
 /// The payload of the `os.open` that opens something in the workspace: a text in Notes, a
-/// picture or PDF in the Viewer, and the rest in Files: a folder from the inside, a file selected.
+/// picture or PDF in the Viewer, a package in the App drawer, and the rest in Files: a folder from the inside, a file selected.
 pub fn opens_path(path: &str, is_dir: bool) -> Value {
     let name = path.rsplit('/').next().unwrap_or_default();
     let (app, msg_type) = match name {
         _ if is_dir => (FILES_ID, "show"),
+        name if name.ends_with(ENDING) => (DRAWER_ID, "look_at_file"),
         name if is_viewable(name) => (VIEWER_ID, "open_file"),
         name if is_text(name) => ("notes", "open_file"),
         _ => (FILES_ID, "show"),
