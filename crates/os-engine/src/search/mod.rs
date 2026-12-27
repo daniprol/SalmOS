@@ -5,6 +5,7 @@
 //! a message, because the words are the person's own until they press Enter.
 
 pub mod files;
+mod people;
 mod words;
 
 use std::cmp::Reverse;
@@ -42,6 +43,8 @@ pub struct Search {
     /// Counts the searches, so that one that nobody waits for ends early.
     latest: Arc<AtomicU64>,
     news: Option<Vec<Found>>,
+    /// Those whose `@name` the person begins to type.
+    people: Vec<Found>,
 }
 
 impl Default for Search {
@@ -55,6 +58,7 @@ impl Default for Search {
             latest: Arc::default(),
             // Tells the screen that there is a search.
             news: Some(Vec::new()),
+            people: Vec::new(),
         }
     }
 }
@@ -62,7 +66,10 @@ impl Default for Search {
 impl Runtime {
     /// Looks for the words. Without words it only gets ready, so call it when the box opens.
     pub fn search(&mut self, words: &str) {
-        self.search.words = Words::new(words);
+        let people = self.found_people(words);
+        // A name is a part of a request, and no file has it.
+        self.search.words = Words::new(if people.is_some() { "" } else { words });
+        self.search.people = people.unwrap_or_default();
         self.search.lines.clear();
         self.search.latest.fetch_add(1, Ordering::Relaxed);
         if self.search.is_old && !self.search.is_listing {
@@ -125,7 +132,7 @@ impl Runtime {
     /// the history.
     fn found(&mut self) -> Vec<Found> {
         if self.search.words.is_empty() {
-            return Vec::new();
+            return self.search.people.clone();
         }
         let mut named = Vec::new();
         for mut kind in [self.found_windows(), self.found_apps(), self.found_files()] {
@@ -191,6 +198,7 @@ impl Runtime {
                 },
                 by_name,
                 message: message_to_open(&file.path, file.is_dir),
+                fill: None,
             };
             (score, found)
         });
@@ -214,6 +222,7 @@ impl Runtime {
             detail: tr_with("History, {time}", &[("time", &time.unwrap_or_default())]),
             by_name: false,
             message: to_desktop("os.open", payload),
+            fill: None,
         })
     }
 }
@@ -239,7 +248,7 @@ fn named(
     let score = names.iter().chain(tags).filter_map(|name| words.score(name)).max()?;
     let by_name = names.iter().any(|name| words.start_a_word_of(name));
     let [title, _] = names;
-    Some((score, Found { icon, title, detail, by_name, message }))
+    Some((score, Found { icon, title, detail, by_name, message, fill: None }))
 }
 
 fn found_line(hit: &FileHit) -> Found {
@@ -250,6 +259,7 @@ fn found_line(hit: &FileHit) -> Found {
         detail: hit.text.clone(),
         by_name: false,
         message: message_to_open(&hit.path, false),
+        fill: None,
     }
 }
 

@@ -7,13 +7,14 @@
 //! 4. What an agent does on a copy of the files asks nothing. Only the person can keep it.
 //! 5. The modes Auto and YOLO let the agent do some of the rest without a question.
 //!
-//! The tools of outside services and the chat networks have their own rules, in
-//! `permissions/services.rs` and `permissions/chat.rs`.
+//! The tools of outside services, the chat networks and the agents of other people have their own rules, in
+//! `permissions/services.rs`, `permissions/chat.rs` and `permissions/people.rs`.
 
 mod chat;
 pub mod commands;
 mod mail;
 pub mod paths;
+mod people;
 mod services;
 mod shell_line;
 
@@ -57,6 +58,9 @@ pub struct Attempt<'a> {
     /// The agent works on a copy, and this certainly changes nothing else. The person decides later what
     /// they keep of it.
     pub stays_on_copy: bool,
+    /// Only for the agents of other people: the person named whom to ask, or lets the agent answer this
+    /// contact by itself.
+    pub is_expected: bool,
     /// Only for a tool of an outside service.
     pub access: Access,
 }
@@ -104,6 +108,9 @@ pub fn check(attempt: &Attempt) -> Verdict {
     }
     if let Command::Chat { action } = attempt.command {
         return chat::check(attempt, action);
+    }
+    if let Command::AskPeople { .. } | Command::AnswerPerson { .. } = attempt.command {
+        return people::check(attempt);
     }
     let usual = usual(attempt);
     match usual {
@@ -297,6 +304,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 changes if changes_builds(changes) => Verdict::Deny(
                     "only the person decides about an app that is not installed".into(),
                 ),
+                people if changes_people(people) => {
+                    Verdict::Deny("only the person decides about the people they know".into())
+                }
                 copies if decides_about_copies(copies) => {
                     Verdict::Deny("only the person can keep what is in a copy".into())
                 }
@@ -330,6 +340,8 @@ pub fn is_from_person(actor: &Actor) -> bool {
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
         "os.permit" | "os.deny" | "os.type" | "os.touch" => actor.is_owner(),
+        // Others would take it for the person's own words.
+        _ if changes_people(msg_type) => actor.is_owner(),
         "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" | "os.setting"
         | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => *actor == Actor::Human,
         _ if changes_devices(msg_type) => *actor == Actor::Human,
@@ -394,6 +406,27 @@ fn changes_builds(msg_type: &str) -> bool {
     matches!(msg_type, "os.try_build" | "os.change_build" | "os.install_build" | "os.remove_build")
 }
 
+/// Whom the person knows, what others may ask their agent, and what they say to each other.
+pub fn changes_people(msg_type: &str) -> bool {
+    matches!(
+        msg_type,
+        "os.introduce"
+            | "os.find_person"
+            | "os.add_person"
+            | "os.refuse_person"
+            | "os.change_person"
+            | "os.remove_person"
+            | "os.read_person"
+            | "os.say"
+            | "os.ask_person"
+            | "os.answer_person"
+            | "os.refuse_answer"
+            | "os.group"
+            | "os.change_group"
+            | "os.remove_group"
+    )
+}
+
 /// The messages that stand for a person's own decision. No app may send them or offer a widget
 /// that does.
 pub fn is_personal(msg_type: &str) -> bool {
@@ -436,7 +469,10 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::KeepBranch { .. }
         | Command::ReadTheme { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
-        Command::UseService { .. } | Command::ReportError { .. } => None,
+        Command::UseService { .. }
+        | Command::ReportError { .. }
+        | Command::AskPeople { .. }
+        | Command::AnswerPerson { .. } => None,
         // And `app.sites` each website.
         Command::Fetch { .. } => None,
     }

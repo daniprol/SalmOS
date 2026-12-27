@@ -159,6 +159,7 @@ impl Runtime {
                     self.enqueue(news, Origin::PartOf(None));
                 }
             }
+            JobResult::People(news) => self.take_people_news(news),
             JobResult::Versions(found) => {
                 if let Err(error) = self.keep_versions(found) {
                     self.show_error("", error.to_string());

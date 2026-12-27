@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use super::cut;
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
+use crate::people::answer_of;
 use crate::runtime::Runtime;
 
 /// How much of something is shown.
@@ -59,6 +60,10 @@ impl Runtime {
         if let Some(build) = build_of(window_id) {
             let (state, widgets) = self.look_at_build(build)?;
             return Ok(Look { state, widgets, messages: Vec::new() });
+        }
+        if let Some(talk) = answer_of(window_id) {
+            let state = self.look_at_question(talk)?;
+            return Ok(Look { state, widgets: json!([]), messages: Vec::new() });
         }
         if window_id == DESKTOP_ID {
             return Ok(Look {

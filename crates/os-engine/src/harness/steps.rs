@@ -6,6 +6,7 @@ use os_core::{StepKind, ToolCall, fill, to_translate, tr};
 use super::cut_line;
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
+use crate::people::{agent_of, answer_of};
 use crate::runtime::Runtime;
 
 const MAX_COMMAND: usize = 40;
@@ -170,6 +171,12 @@ impl Runtime {
                 };
                 Words::new(StepKind::Look, tr("Reading {what}"), tr("Read {what}"), what)
             }
+            ToolCall::AskPeople { people, .. } => {
+                let names = self.people_named(people).unwrap_or_default();
+                let names: Vec<String> = names.iter().map(agent_of).collect();
+                let doing = tr("Asking {what}");
+                Words::new(StepKind::Send, doing, tr("Asked {what}"), names.join(", "))
+            }
             ToolCall::StartBuild { name, .. } => Words::new(
                 StepKind::Make,
                 tr("Starting to build {what}"),
@@ -223,6 +230,9 @@ impl Runtime {
     pub(crate) fn title_of(&self, window_id: &str) -> String {
         if let Some(build) = build_of(window_id) {
             return self.builds.get(build).map(|it| it.build.title.clone()).unwrap_or_default();
+        }
+        if let Some(talk) = answer_of(window_id) {
+            return self.asker_of(talk).map(agent_of).unwrap_or_default();
         }
         self.app(window_id).map(|app| app.title().to_string()).unwrap_or_default()
     }

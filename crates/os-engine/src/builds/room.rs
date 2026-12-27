@@ -69,6 +69,7 @@ impl Room {
             reach: Reach::default(),
             limits: Limits::of(app, &self.workspace, command),
             stays_on_copy: false,
+            is_expected: false,
             access: Access::Reads,
         });
         if let Verdict::Deny(reason) = verdict {
@@ -94,7 +95,9 @@ impl Room {
             Command::UseService { .. } => tr("use outside services"),
             Command::Fetch { .. } => tr("get data from websites"),
             Command::Mail { .. } | Command::Copy { .. } => tr("use your mail"),
-            Command::Chat { .. } => tr("chat with other people"),
+            Command::Chat { .. } | Command::AskPeople { .. } | Command::AnswerPerson { .. } => {
+                tr("chat with other people")
+            }
             Command::OpenPicture { .. } => tr("open pictures"),
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
                 tr("send messages to other windows")

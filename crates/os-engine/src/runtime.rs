@@ -49,6 +49,7 @@ use crate::harness::Harness;
 use crate::history::{Author, History, Step};
 use crate::jobs::{JobResult, Jobs};
 use crate::origin::Marks;
+use crate::people::Post;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
@@ -101,6 +102,7 @@ pub struct Runtime {
     /// The way to the server, if the settings name one.
     pub(crate) online: Option<Online>,
     pub(crate) circle: Circle,
+    pub(crate) post: Post,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 
@@ -241,6 +243,7 @@ impl Runtime {
         }
         self.follow_visits();
         self.run_due_tasks();
+        self.look_for_post();
         self.look_for_updates_daily();
         self.announce_history();
         self.take_reading();

@@ -182,6 +182,11 @@ impl Runtime {
         match &request.command {
             // The gate asks before every change at a service anyway.
             Command::UseService { tool, .. } if self.is_from(tool, &sources) => Vec::new(),
+            Command::AskPeople { people, .. } if self.is_from_people(people, &sources) => {
+                Vec::new()
+            }
+            // It saw only the question and what the person chose for this contact.
+            Command::AnswerPerson { .. } => Vec::new(),
             _ => sources,
         }
     }

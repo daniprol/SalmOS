@@ -26,6 +26,7 @@ use crate::history::History;
 use crate::jobs::Jobs;
 use crate::lua::load;
 use crate::origin::Marks;
+use crate::people::Post;
 use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
@@ -171,6 +172,7 @@ impl Runtime {
             go_online: config.online,
             online: None,
             circle: Circle::default(),
+            post: Post::default(),
             gauge: config.gauge,
             readings: VecDeque::new(),
             next_reading_ms: 0,
@@ -233,6 +235,7 @@ impl Runtime {
         runtime.restore_session()?;
         runtime.load_runs()?;
         runtime.load_branches();
+        runtime.load_people()?;
         runtime.announce_changed_files();
         runtime.start_mail();
         runtime.announce_opened();

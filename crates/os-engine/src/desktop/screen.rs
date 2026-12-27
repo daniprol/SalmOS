@@ -189,6 +189,7 @@ pub(crate) fn check_view(
             reach: Reach::default(),
             limits: Limits::default(),
             stays_on_copy: false,
+            is_expected: false,
             access: Access::default(),
         });
         match verdict {

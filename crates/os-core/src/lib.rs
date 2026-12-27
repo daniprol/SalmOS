@@ -28,10 +28,11 @@
 //! 25. [`package`]: apps, themes and more on their way from one computer to another.
 //! 26. [`program`]: an app that is a WebAssembly program, and how SalmOS talks with it.
 //! 27. [`people`]: others who use SalmOS, and what goes between their agents.
-//! 28. [`online`]: the small server between them.
-//! 29. [`typing`]: two people in the same text.
-//! 30. [`remote`]: a copy of somebody else's desktop.
-//! 31. [`ports`]: the traits that connect the engine to the outside world.
+//! 28. [`circle`]: whom the person knows, and what went between them.
+//! 29. [`online`]: the small server between them.
+//! 30. [`typing`]: two people in the same text.
+//! 31. [`remote`]: a copy of somebody else's desktop.
+//! 32. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -39,6 +40,7 @@ pub mod app;
 pub mod branch;
 pub mod build;
 pub mod chat;
+pub mod circle;
 pub mod diff;
 pub mod display;
 pub mod error;
@@ -79,6 +81,7 @@ pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
     SayKind,
 };
+pub use circle::{Answer, Circle, Group, Lookup, Talk, TalkKind};
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use error::OsError;
@@ -94,9 +97,7 @@ pub use mode::{Mode, Source, yolo_warning};
 pub use online::{Arrived, Listing, MarketAction, Online, Outgoing, Search};
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, Fetcher, Page, PageAction, PagePart};
-pub use people::{
-    Answer, AnswerRule, Card, Circle, Contact, Group, Lookup, PeerMessage, Talk, TalkKind,
-};
+pub use people::{AnswerRule, Card, Contact, PeerMessage};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use program::{Around, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};

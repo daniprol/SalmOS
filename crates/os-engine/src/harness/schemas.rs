@@ -107,6 +107,21 @@ pub fn tool_schemas() -> Value {
             &[],
         ),
         tool(
+            "ask_people",
+            "Asks the agents of other people the same question, and waits for a while for their answers. \
+             Only for people that the person names. They are under PEOPLE.",
+            json!({
+                "people": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Such as `@marta`, or `@trip` for everybody in a group",
+                },
+                "question": text("One question in full sentences. They know nothing of this \
+                                  conversation, and see every word of it"),
+            }),
+            &["people", "question"],
+        ),
+        tool(
             "plan",
             "Shows the person how you do a long job and how far you are. Each call replaces the plan. \
              Not for small requests.",
@@ -223,6 +238,7 @@ mod tests {
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "name": "github.get_me", "arguments": {} }),
             json!({ "url": "a.example", "link": 12, "part": 2 }),
+            json!({ "people": ["@marta"], "question": "When are you free?" }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
             json!({}),
