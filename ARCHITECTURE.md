@@ -101,6 +101,8 @@ person, agent, remote viewer, timer
   (`os-adapters/src/picture`), so that a bad file ends that process and not the desktop.
 - **Every connection has the same rules.** WebSocket and QUIC only carry packets, in `net/wire.rs`.
   Roles, names and limits are above that, and the tests run with both.
+- **Two people who type at once both keep their words.** An input sends the text that it had before (`was`) with each
+  change, and `runtime/typing.rs` puts the change into the text of now. Apps and Lua never see it.
 - **Whoever is invited sees only their part.** An `Invite` is for the desktop, a workspace or a window. `Scope::part_of`
   (`os-core/src/share.rs`) cuts a `Desktop` down to it, and names every field, so a new one needs a decision there. The
   engine keeps the invitations (`runtime/sharing.rs`), `os-bin/src/sharing.rs` gives them secrets and links, and

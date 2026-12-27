@@ -90,3 +90,20 @@ fn a_computer_of_the_person_answers_questions_but_changes_no_settings() {
     desk.os.request(laptop(), "one", write("b.txt", "new"), &ALL).unwrap();
     desk.send(laptop(), "desktop", "os.undo", json!({})).unwrap();
 }
+
+#[test]
+fn two_people_who_type_at_once_lose_nothing() {
+    let mut desk = TestDesk::new();
+    desk.open("pad");
+    let ana = Actor::Remote("ana".into());
+    let typed = |was: &str, value: &str| json!({ "value": value, "was": was });
+    desk.person("pad", "body", typed("", "milk"));
+    desk.person("pad", "body", typed("milk", "milk, eggs"));
+    // She typed before she saw the eggs.
+    desk.send(ana.clone(), "pad", "body", typed("milk", "oat milk")).unwrap();
+    assert_eq!(desk.model("pad")["body"], "oat milk, eggs");
+    assert!(desk.os.events().all(|event| event.message.payload.get("was").is_none()));
+    // Who doesn't say what they saw replaces everything, such as an agent.
+    desk.send(ana, "pad", "body", json!({ "value": "tea" })).unwrap();
+    assert_eq!(desk.model("pad")["body"], "tea");
+}

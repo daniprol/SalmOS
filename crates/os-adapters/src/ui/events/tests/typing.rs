@@ -133,3 +133,21 @@ fn control_characters_are_not_text() {
     person.clicks("notes", "title");
     assert_sent(&person.types("\u{8}\r\u{1b}"), &[]);
 }
+
+#[test]
+fn the_words_of_two_people_stay_and_so_does_the_caret() {
+    let mut person = notes_and_files();
+    person.clicks("notes", "title");
+    person.presses(Key::End);
+    let sent = person.types("s");
+    assert_eq!(sent[0].payload, json!({ "value": "Salmons", "was": "Salmon" }));
+    // The host has put both together.
+    person.app_sets("notes", "title", "Red Salmons");
+    assert_eq!(person.reads("notes", "title"), "Red Salmons");
+    assert_eq!(person.view().caret.position, 11);
+    (0..8).for_each(|_| drop(person.presses(Key::Left)));
+    person.app_sets("notes", "title", "A Red Salmons");
+    assert_eq!(person.view().caret.position, 5);
+    let sent = person.types("dish");
+    assert_eq!(sent[3].payload["value"], "A Reddish Salmons");
+}

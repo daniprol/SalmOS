@@ -11,6 +11,7 @@ use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
 use crate::language::tr;
+use crate::remote::Welcome;
 use crate::run::Run;
 use crate::ui::Desktop;
 use crate::usage::{LlmCall, Usage};
@@ -127,12 +128,14 @@ pub trait Transport: Send {
     fn try_recv(&mut self) -> Result<Option<NetPacket>, OsError>;
 }
 
-/// The six packets. The host owns the state. Viewers send messages and receive differences.
+/// The seven packets. The host owns the state. Viewers send messages and receive differences.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "packet", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum NetPacket {
     /// Viewer to host: who I am, and the secret that decides my role.
     Hello { name: String, token: String },
+    /// Host to viewer, after a good HELLO: whose desktop it is, and what the viewer may do.
+    Welcome(Welcome),
     /// Viewer to host: send me the desktop from now on.
     Subscribe,
     /// Viewer to host: do this. The host replaces the actor and checks the role.

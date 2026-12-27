@@ -163,6 +163,8 @@ pub struct Controller {
     /// Where a slider was let go, until the desktop has the new value.
     slid: Option<Slid>,
     typed: Option<Typed>,
+    /// The input with the focus, and its text when we last looked.
+    followed: Option<(WidgetKey, String)>,
     chosen: Option<Chosen>,
     moved_icon: Option<MovedIcon>,
     /// The input for a key that has the focus, and what was typed there.

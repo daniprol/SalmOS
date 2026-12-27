@@ -6,7 +6,8 @@
 
 use std::borrow::Cow;
 
-use os_core::{Desktop, Interaction, Message, UiNode};
+use os_core::{Desktop, Edit, Interaction, Message, UiNode, WAS};
+use serde_json::Value;
 
 use super::terminal::takes_line;
 use super::text::TextEdit;
@@ -89,6 +90,24 @@ impl Controller {
             }
         }
         Cow::Owned(mine)
+    }
+
+    /// When somebody else types in the text with the focus, the caret stays at its letter.
+    pub(super) fn follow_text(&mut self, desktop: &Desktop) {
+        let shown = self.view.focus.as_ref().and_then(|key| match find::node(desktop, key)? {
+            UiNode::Input { value, secret: false, .. } => Some((key.clone(), value.clone())),
+            _ => None,
+        });
+        if let (Some((key, new)), Some((key_before, old))) = (&shown, &self.followed)
+            && key == key_before
+            && old != new
+        {
+            let edit = Edit::between(old, new);
+            let caret = &mut self.view.caret;
+            caret.position = edit.moved_caret(caret.position);
+            caret.anchor = edit.moved_caret(caret.anchor);
+        }
+        self.followed = shown;
     }
 
     /// Selects all of the text with the focus, so that the next letter replaces it.
@@ -266,7 +285,9 @@ impl Controller {
             self.cleared_draft = None;
             return Vec::new();
         }
-        let changed = message(scene.desktop, &field.key, Interaction::Type(text.clone()));
+        let mut changed = message(scene.desktop, &field.key, Interaction::Type(text.clone()));
+        // Somebody else may be typing there too.
+        changed.payload[WAS] = Value::from(field.text.clone());
         self.get_ahead(field, text, scene.now_ms);
         vec![changed]
     }
@@ -282,6 +303,7 @@ impl Controller {
             waiting: Vec::new(),
             at_ms: 0,
         });
+        self.followed = Some((key, text.clone()));
         typed.text = text.clone();
         typed.waiting.push(text);
         typed.at_ms = now_ms;
