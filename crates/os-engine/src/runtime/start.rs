@@ -7,8 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use os_core::language::spoken;
 use os_core::{
     AgentSettings, App, Brain, Browser, ChatConnect, Circle, Display, EventStore, Fetcher,
-    FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError, PackageReader, People,
-    PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
+    FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError, PackageReader,
+    People, PictureReader, Provider, Secrets, Services, Settings, ThemeShelf,
 };
 
 use super::Runtime;
@@ -68,6 +68,8 @@ pub struct RuntimeConfig {
     pub fetcher: Option<Fetcher>,
     /// Opens photos and PDFs.
     pub pictures: Option<PictureReader>,
+    /// The files that open as documents although they are no text.
+    pub formats: Vec<FileFormat>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
     /// Reaches the outside services that the person connects.
@@ -110,6 +112,7 @@ impl RuntimeConfig {
             package_reader: None,
             fetcher: None,
             pictures: None,
+            formats: Vec::new(),
             secrets: None,
             services: None,
             mail: None,
@@ -166,6 +169,7 @@ impl Runtime {
             fetcher: config.fetcher,
             updates: Updates::default(),
             pictures: config.pictures,
+            formats: config.formats,
             secrets: config.secrets,
             links: Links::new(config.services),
             mail: config.mail,

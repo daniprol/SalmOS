@@ -22,7 +22,23 @@ spreadsheet has undo, saving and work with others without any code of its own, a
 
 A page of a Markdown file works the same way: `markdown.rs` reads which line is a title and which words are bold, and the file has only
 the signs. The other look of the same file still shows every sign. `Line` can also hold a kind and marks itself, for files that
-have no signs, such as those of Word. No such file can be opened yet.
+have no signs, such as those of Word.
+
+## Files that are no text
+
+A `FileFormat` in `RuntimeConfig` makes lines of the bytes of a file, and new bytes of the lines. No such format exists yet. The
+engine does the rest in `formats.rs`:
+
+- Both run in the background, because they can take a second. The window opens at once and says "Opening…", and typing goes on while a
+  file is saved. Whatever looks at files, such as an agent or a shell command, still gets what was typed: it waits for the save.
+- `Line.origin` says which line of the file a line was. So the adapter can change the file only where a line is different, and leaves
+  everything alone that it doesn't understand.
+- **Every save starts from the bytes that were read**, also the tenth one. So a file never gets worse from save to save.
+- **A save that would lose something is refused**, with a reason. The file stays as it was, the window says why, and the person can
+  go on or undo. It is tried again after the next change.
+- When another program changes the file, its version counts, and what was typed and not saved goes into it again. If a line for that is
+  gone, the window says so. This is different from a text, where your version stays: nobody can mix two files that only an adapter
+  understands.
 
 ## Where it is
 
@@ -33,6 +49,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 | `os-engine/src/documents/document.rs` | One document, and steps by people who saw an older version |
 | `os-engine/src/documents/editing.rs` | The messages and commands that change it |
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
+| `os-engine/src/documents/formats.rs`, `os-core/src/document/files.rs` | Files that are no text |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
 | `os-core/src/document/words.rs`, `os-engine/src/documents/finding.rs` | Finding words and replacing them. The steps are made before the gate, so a question shows the lines |
@@ -57,6 +74,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 
 - **The disk is the truth.** What somebody types is saved about a second after the last key, and always before anything else
   happens: before another message, and before a command that looks at files. A document is read again when its file has changed.
+  A file that is no text is not saved before every message, only before a command that looks at files.
 - **Nobody's text gets lost.** When another program changed the same lines while you were typing, your text stays, and undo shows the other
   one. When a step doesn't fit any more, it is refused, and nothing is overwritten.
 - **An agent reads parts.** `fs_ops` takes `lines`, and its answer says how many lines there are. An edit needs only the lines that it changes.
@@ -74,7 +92,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 
 ## Limits
 
-A file can have 10 MB, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
+A file can have 10 MB, or 50 MB when it is no text, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
 understand the program. A text without wrapping moves sideways only with the caret, and so does a table. The columns of a table are as wide
 as what is in them, up to 40 letters, and nobody can change that yet. Rows and columns can't be inserted.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.

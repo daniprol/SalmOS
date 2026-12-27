@@ -158,12 +158,13 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 
 | Command | Needs | Message | Fields |
 | :-- | :-- | :-- | :-- |
-| `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `selection` |
+| `cmd.open_document(path)` | `fs_read` | `document` | `path`, `lines`: how many it has, `version`, `saved`, `problem`, `read_only`, `refused`, `selection` |
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
-  `problem` is only there when the file can't be shown.
+  `problem` is only there when the file can't be shown, or not yet. `read_only` says why nobody can change it, and `refused`
+  why the last change is not in the file.
 - A step has the lines as they are and as they should be:
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
 - `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With

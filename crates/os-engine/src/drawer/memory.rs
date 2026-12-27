@@ -95,7 +95,7 @@ impl Memory {
         let path = self.path(app);
         let failed = |error| OsError::File(format!("{}: {error}", path.display()));
         fs::create_dir_all(&self.folder).map_err(failed)?;
-        safe_write::write(&path, &data.to_string()).map_err(failed)?;
+        safe_write::write(&path, data.to_string()).map_err(failed)?;
         self.known.insert(app.into(), data);
         Ok(())
     }

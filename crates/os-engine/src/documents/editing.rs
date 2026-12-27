@@ -1,5 +1,6 @@
 //! How documents change: by the person's keys, by commands, and by undo.
 
+use os_core::document::text_of;
 use os_core::{
     ChangeKind, Command, DocumentLook, Message, OsError, Selection, Step, UiNode, document, tr,
     tr_with,
@@ -201,11 +202,12 @@ impl Runtime {
 
     /// The whole text of a document without and with some steps. `None` when they don't fit any more.
     pub(crate) fn texts_around(&self, path: &str, steps: &[Step]) -> Option<(String, String)> {
-        let open = self.documents.loaded.get(&plain(path)).map(Document::text);
-        let old = open.or_else(|| Some(self.read_document(path).ok()?.0))?;
-        let mut document = Document::new(path, &old, None);
-        document.edit(&os_core::Actor::System, steps, None).ok()?;
-        Some((old, document.text()))
+        let old = self.lines_now(&plain(path))?;
+        let mut new = old.clone();
+        for step in steps {
+            step.clone().filled_in(&new).apply(&mut new).ok()?;
+        }
+        Some((text_of(&old), text_of(&new)))
     }
 
     fn edit_document(

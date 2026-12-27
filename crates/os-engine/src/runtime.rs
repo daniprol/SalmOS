@@ -35,8 +35,8 @@ use std::time::{Duration, Instant};
 
 use os_core::{
     Actor, App, AppState, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher,
-    FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online, OsError,
-    PackageReader, People, PictureReader, Reading, Secrets, Settings, Space, ThemeShelf,
+    FileFormat, FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online,
+    OsError, PackageReader, People, PictureReader, Reading, Secrets, Settings, Space, ThemeShelf,
     ToolResult, tr_with,
 };
 
@@ -97,6 +97,7 @@ pub struct Runtime {
     pub(crate) fetcher: Option<Fetcher>,
     pub(crate) updates: Updates,
     pub(crate) pictures: Option<PictureReader>,
+    pub(crate) formats: Vec<FileFormat>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,
     pub(crate) mail: Option<Mail>,

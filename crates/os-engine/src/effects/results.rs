@@ -174,6 +174,8 @@ impl Runtime {
                     self.show_error("", error.to_string());
                 }
             }
+            JobResult::DocumentRead(read) => self.document_read(*read),
+            JobResult::DocumentWritten(written) => self.document_written(*written),
             JobResult::Files(files) => self.take_files(files),
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }

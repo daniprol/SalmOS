@@ -1,6 +1,7 @@
 //! Documents and their files: reading, saving, and noticing that somebody else wrote the file.
 
-use os_core::{Actor, BranchState, ChangeKind, Message, OsError, tr, tr_with};
+use os_core::document::lines_of;
+use os_core::{Actor, BranchState, ChangeKind, Line, Message, OsError, tr, tr_with};
 use serde_json::json;
 
 use super::{Document, Documents};
@@ -16,7 +17,10 @@ const OPENED: &str = "documents";
 impl Runtime {
     /// Lets a window show and change a file. Fails when it can't be read.
     pub(super) fn open_for(&mut self, window_id: &str, path: &str) -> Result<(), OsError> {
-        self.load_document(path)?;
+        match self.has_format(path) && !self.documents.can_show(path) {
+            true => self.read_soon(path),
+            false => self.load_document(path)?,
+        }
         if self.documents.opened.insert((window_id.into(), path.into())) {
             self.save_opened_documents();
         }
@@ -42,8 +46,20 @@ impl Runtime {
         workspace.read_document(path)
     }
 
+    /// The lines of a document, or of a file that is not open.
+    pub(super) fn lines_now(&self, path: &str) -> Option<Vec<Line>> {
+        match self.documents.loaded.get(path).filter(|it| it.problem.is_empty()) {
+            Some(document) => Some(document.lines().to_vec()),
+            None if self.has_format(path) => Some(self.read_work(path).ok()?().result.ok()?.1),
+            None => Some(lines_of(&self.read_document(path).ok()?.0)),
+        }
+    }
+
     pub(super) fn load_document(&mut self, path: &str) -> Result<(), OsError> {
         if !self.documents.loaded.get(path).is_some_and(|it| it.problem.is_empty()) {
+            if self.has_format(path) {
+                return self.read_now(path);
+            }
             let (text, stamp) = self.read_document(path)?;
             self.documents.loaded.insert(path.into(), Document::new(path, &text, stamp));
         }
@@ -59,6 +75,10 @@ impl Runtime {
         let missing: Vec<String> =
             opened.iter().filter(is_missing).map(|(_, path)| path.clone()).collect();
         for path in missing {
+            if self.has_format(&path) {
+                self.read_soon(&path);
+                continue;
+            }
             let document = match self.read_document(&path) {
                 Ok((text, stamp)) => Document::new(&path, &text, stamp),
                 Err(error) => Document::with_problem(&path, in_words(error)),
@@ -68,9 +88,11 @@ impl Runtime {
     }
 
     /// Saves what was typed. Called before anything else happens, so that a file never has less than the
-    /// screen shows.
+    /// screen shows. Those that are no text come later, see [`super::formats`].
     pub(crate) fn save_documents(&mut self) {
-        let unsaved = |(path, it): (&String, &Document)| (!it.is_saved()).then(|| path.clone());
+        let unsaved = |(path, it): (&String, &Document)| {
+            (!it.is_saved() && it.original.is_none()).then(|| path.clone())
+        };
         let paths: Vec<String> = self.documents.loaded.iter().filter_map(unsaved).collect();
         for path in &paths {
             self.save_document(path);
@@ -80,12 +102,23 @@ impl Runtime {
         }
     }
 
+    /// Saves everything now, because somebody looks at the files.
+    pub(crate) fn save_all_documents(&mut self) {
+        self.save_documents();
+        let unsaved = |(path, it): (&String, &Document)| (!it.is_saved()).then(|| path.clone());
+        let paths: Vec<String> = self.documents.loaded.iter().filter_map(unsaved).collect();
+        paths.iter().for_each(|path| self.save_now(path));
+    }
+
     /// The same for those where nobody has typed for a moment.
     pub(crate) fn save_documents_soon(&mut self) {
         let now = (self.clock)();
         let is_due = |it: &Document| it.edited_ms.is_some_and(|at| at + SAVE_AFTER_MS <= now);
         if self.documents.loaded.values().any(is_due) {
             self.save_documents();
+            let due = |(path, it): (&String, &Document)| is_due(it).then(|| path.clone());
+            let paths: Vec<String> = self.documents.loaded.iter().filter_map(due).collect();
+            paths.iter().for_each(|path| self.save_soon(path));
             self.settle_and_show_errors();
         }
     }
@@ -121,11 +154,17 @@ impl Runtime {
         }
     }
 
-    fn renew_document(&mut self, path: &str) {
+    pub(super) fn renew_document(&mut self, path: &str) {
         let Some(document) = self.documents.loaded.get(path) else { return };
+        if document.is_reading {
+            return;
+        }
         let stamp = self.place_of(path).ok().and_then(|(workspace, path)| workspace.stamp(path));
         if stamp == document.stamp && (stamp.is_some() || !document.problem.is_empty()) {
             return;
+        }
+        if stamp.is_some() && self.has_format(path) {
+            return self.read_soon(path);
         }
         let version = document.version;
         let read = self.read_document(path);
@@ -193,7 +232,11 @@ impl Runtime {
     /// Undo and agents change files that no window shows.
     pub(super) fn drop_unused_documents(&mut self) {
         let Documents { opened, loaded, .. } = &mut self.documents;
-        loaded.retain(|path, _| {
+        loaded.retain(|path, document| {
+            // It is still being saved.
+            if document.original.is_some() && !document.is_saved() {
+                return true;
+            }
             let mut windows = opened.iter().filter(|(_, it)| it == path);
             windows.any(|(window, _)| self.windows.get(window).is_some())
         });
@@ -210,7 +253,7 @@ impl Runtime {
 }
 
 /// `notes.txt does not exist`, without `file error`.
-fn in_words(error: OsError) -> String {
+pub(super) fn in_words(error: OsError) -> String {
     if let OsError::File(text) = error { text } else { error.to_string() }
 }
 

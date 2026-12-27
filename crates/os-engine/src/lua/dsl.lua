@@ -27,7 +27,8 @@
 --                                             selection }, for a `Document` widget. `lines` is how
 --                                             many. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
---                                             else is selected
+--                                             else is selected. `read_only` and `refused` say why
+--                                             it can't be changed, or not be saved as it is now
 --     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
 --                                             the line 3 is "b" and becomes "c". It fails when the old
 --                                             lines are not there. Undo takes it back

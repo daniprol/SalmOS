@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::Line;
+use super::{Line, LineKind, Step};
 use crate::error::OsError;
 
 /// The lines of a file, or why there are none.
@@ -29,7 +29,7 @@ pub struct FileFormat {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FileLines {
-    /// Each one with its [`Line::origin`].
+    /// Each one with its [`Line::origin`]: which line it is, from 0.
     pub lines: Vec<Line>,
     /// Why the file can only be looked at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,61 +39,66 @@ pub struct FileLines {
 impl Line {
     /// Whether it says nothing about itself but its text, as when an agent writes a line.
     pub fn is_bare(&self) -> bool {
-        self.origin.is_none() && self.marks.is_empty() && self.kind == super::LineKind::Plain
+        self.origin.is_none() && self.marks.is_empty() && self.kind == LineKind::Plain
+    }
+
+    /// Whether somebody who wrote this line can mean `other`, which has more to say about itself.
+    pub fn can_mean(&self, other: &Line) -> bool {
+        let is_same = |other: &Line| self.kind == other.kind && self.marks == other.marks;
+        self.text == other.text
+            && (self.origin.is_none() || self.origin == other.origin)
+            && (self.is_bare() || is_same(other))
     }
 }
 
-impl super::Step {
-    /// Fills in what bare lines leave out, when the document has more to say about them. `lines` is the whole
-    /// document. An old line with the right text becomes the line that is really there, and a new one takes
-    /// the place of an old one, so it stays the same paragraph for its file.
-    pub fn filled_in(self, lines: &[Line]) -> Self {
-        let super::Step::Lines { at, mut old, mut new } = self;
-        let here = at.checked_add(old.len()).and_then(|end| lines.get(at..end));
-        let same_text = |here: &&[Line]| here.iter().zip(&old).all(|(a, b)| a.text == b.text);
-        let Some(here) = here.filter(same_text).filter(|here| !here.iter().all(Line::is_bare))
-        else {
-            return super::Step::Lines { at, old, new };
-        };
+impl Step {
+    /// The same step for a document that knows more about its lines than whoever made the step. An old line
+    /// becomes the one that is really there. A new one takes the place of an old one where that is clear, so it
+    /// stays the same line for its file. `lines` is the whole document.
+    pub fn filled_in(mut self, lines: &[Line]) -> Self {
+        let Step::Lines { at, old, new } = &mut self;
+        let here = at.checked_add(old.len()).and_then(|end| lines.get(*at..end));
+        let is_meant = |here: &&[Line]| old.iter().zip(*here).all(|(old, here)| old.can_mean(here));
+        let Some(here) = here.filter(is_meant).filter(|here| here != old) else { return self };
         let before = new.iter().zip(here).take_while(|(new, old)| new.text == old.text).count();
         let rest = new[before..].iter().rev().zip(here[before..].iter().rev());
         let after = rest.take_while(|(new, old)| new.text == old.text).count();
         let (new_end, old_end) = (new.len() - after, here.len() - after);
-        for (index, line) in new.iter_mut().enumerate().filter(|(_, line)| line.is_bare()) {
+        for (index, line) in new.iter_mut().enumerate().filter(|(_, line)| line.origin.is_none()) {
             let from = match index {
                 index if index >= new_end => Some(old_end + index - new_end),
                 index if index < old_end => Some(index),
                 _ => None,
             };
             let Some(was) = from.and_then(|from| here.get(from)) else { continue };
-            let is_same = line.text == was.text;
-            // Nobody knows where the marks are in a new text.
-            let marks = if is_same { was.marks.clone() } else { Vec::new() };
-            (line.origin, line.kind, line.marks) = (was.origin, was.kind, marks);
+            if line.is_bare() {
+                line.kind = was.kind;
+                // Nobody knows where the marks are in a new text.
+                line.marks = if line.text == was.text { was.marks.clone() } else { Vec::new() };
+            }
+            line.origin = was.origin;
         }
-        for (old, here) in old.iter_mut().zip(here).filter(|(old, _)| old.is_bare()) {
-            *old = here.clone();
-        }
-        super::Step::Lines { at, old, new }
+        *old = here.to_vec();
+        self
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Mark, MarkLook, Selection, Spot, Step, put};
+    use super::super::{Mark, MarkLook, Selection, Spot, put};
     use super::*;
 
     fn lines(texts: &[&str]) -> Vec<Line> {
         let lines = texts.iter().enumerate();
-        lines.map(|(at, text)| Line { origin: Some(at as u32), ..Line::from(*text) }).collect()
+        lines.map(|(at, text)| Line { origin: Some(at as u64), ..Line::from(*text) }).collect()
     }
 
-    fn origins(lines: &[Line]) -> Vec<(&str, Option<u32>)> {
+    fn origins(lines: &[Line]) -> Vec<(&str, Option<u64>)> {
         lines.iter().map(|line| (line.text.as_str(), line.origin)).collect()
     }
 
     /// What is in the document after a step with nothing but texts.
-    fn after(at: usize, old: &[&str], new: &[&str]) -> Vec<(String, Option<u32>)> {
+    fn after(at: usize, old: &[&str], new: &[&str]) -> Vec<(String, Option<u64>)> {
         let bare = |texts: &[&str]| texts.iter().map(|text| Line::from(*text)).collect();
         let mut all = lines(&["a", "b", "c", "d"]);
         Step::Lines { at, old: bare(old), new: bare(new) }.filled_in(&all).apply(&mut all).unwrap();
@@ -102,7 +107,7 @@ mod tests {
 
     #[test]
     fn new_texts_keep_the_origin_of_the_lines_that_they_replace() {
-        let expect = |found: Vec<(String, Option<u32>)>, wanted: &[(&str, Option<u32>)]| {
+        let expect = |found: Vec<(String, Option<u64>)>, wanted: &[(&str, Option<u64>)]| {
             let found: Vec<_> = found.iter().map(|(text, at)| (text.as_str(), *at)).collect();
             assert_eq!(found, wanted);
         };
@@ -118,6 +123,17 @@ mod tests {
         );
         expect(after(0, &["a", "b", "c"], &["a", "c"]), &[("a", a), ("c", c), ("d", d)]);
         expect(after(2, &[], &["x"]), &[("a", a), ("b", b), ("x", None), ("c", c), ("d", d)]);
+    }
+
+    #[test]
+    fn a_step_from_before_the_file_was_read_again_finds_its_lines() {
+        let all = lines(&["a", "b"]);
+        let title = |text: &str| Line { kind: LineKind::Heading(1), ..Line::from(text) };
+        let step = Step::Lines { at: 0, old: vec![title("a")], new: vec![title("A")] };
+        assert_eq!(step.clone().filled_in(&all), step, "it is no title");
+        let step = Step::Lines { at: 1, old: vec!["b".into()], new: vec![title("b")] };
+        let Step::Lines { new, .. } = step.filled_in(&all);
+        assert_eq!(new, [Line { origin: Some(1), ..title("b") }]);
     }
 
     #[test]
