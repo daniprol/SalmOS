@@ -61,6 +61,7 @@
 //! | `os.schedule_switch` | `id` or `arg`, `checked` | Turns a task on or off |
 //! | `os.unschedule`, `os.run_scheduled` | `id` or `arg` | Deletes a task, or starts it now |
 //! | `os.dismiss_error` | | Removes the error |
+//! | `os.dismiss_notice` | | Removes what the app of the window told the person. Only the person, see [`Actor::is_owner`] |
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
@@ -107,6 +108,7 @@
 mod arranging;
 mod cards;
 mod icons;
+mod notices;
 mod room;
 mod screen;
 mod session;
@@ -251,6 +253,7 @@ impl Runtime {
                     self.go_to(self.space_of(id).map(|space| space.id.clone()));
                 }
                 self.windows.focus(id)?;
+                self.forget_notice(id);
                 // The page of a window that was minimized goes on.
                 self.move_hand(id);
             }
@@ -419,6 +422,7 @@ impl Runtime {
             people if changes_people(people) => self.decide_about_people(message)?,
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,
             "os.clear_chat" => self.forget_conversation(id),
+            "os.dismiss_notice" => self.forget_notice(id),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),
         }

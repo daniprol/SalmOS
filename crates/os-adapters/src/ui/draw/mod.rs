@@ -4,7 +4,7 @@
 //! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
 //! - [`words`]: texts and links.
 //! - [`controls`], [`inputs`], [`rows`], [`feed`], [`terminal`], [`chat_log`]: what a person uses.
-//! - [`bar`], [`agent_box`]: what only the OS shows.
+//! - [`bar`], [`agent_box`], [`notices`]: what only the OS shows.
 //! - [`shortcuts`]: the window switcher, and the keys of the shortcuts.
 //! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
 
@@ -16,6 +16,7 @@ mod controls;
 mod diff;
 mod feed;
 mod inputs;
+mod notices;
 mod overlay;
 mod photo;
 mod rows;
@@ -173,6 +174,7 @@ impl Painter<'_> {
         }
         self.boxes(&layout.bar);
         self.boxes(&layout.dock);
+        self.boxes(&layout.notices);
         self.boxes(&layout.agent_box);
         if !layout.permission.is_empty() {
             self.dim(layout);
@@ -289,6 +291,7 @@ impl Painter<'_> {
                 self.preview(placed, theme, label, *selected);
             }
 
+            (UiNode::Button { .. }, Parts::Notice(part)) => self.notice(placed, part),
             (UiNode::Button { .. }, _) if placed.window == DESKTOP => self.box_button(placed),
             (UiNode::Button { .. }, _) if placed.window.is_empty() => self.bar_button(placed),
             (UiNode::Button { .. }, _) => self.button(placed),

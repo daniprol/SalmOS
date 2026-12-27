@@ -14,11 +14,13 @@
 //! - [`input`]: from winit's events to our [`Input`].
 //! - [`clipboard`]: copy and paste with other programs.
 //! - `identity`: the icon and the name of the window for the computer around it.
+//! - [`notify`]: tells the computer what an app says while SalmOS is not in front.
 //! - [`pixels`]: how large a pixel is, and copying the picture to the screen.
 
 mod clipboard;
 mod identity;
 mod input;
+mod notify;
 mod pixels;
 mod screen;
 

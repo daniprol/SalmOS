@@ -95,6 +95,12 @@ id of the copy.
 | `os.undo_run` | `arg`: the id of a request to the agent | Takes back what the agent and its helpers changed for it. What others changed later stays. Only a person, here or remote |
 | `os.undo_run` | `conversation`: the id of a conversation, such as `desktop` or `notes` | Does the same for all requests of the conversation since YOLO began |
 
+## Notifications
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.dismiss_notice` | | Removes the [notification](../apps/commands.md#notifications) of the window. `os.focus` does it too. Only the person, here or at another computer of theirs |
+
 ## Shell commands
 
 | Message | Fields | |

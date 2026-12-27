@@ -121,7 +121,7 @@ pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{
     ASK_VIEW, AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName,
-    Interaction, MenuItem, PictureFit, TITLE_MENU, TextAlign, TextStyle, UiNode, WidgetMenu,
-    WindowSign,
+    Interaction, MenuItem, Notice, PictureFit, TITLE_MENU, TextAlign, TextStyle, UiNode,
+    WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

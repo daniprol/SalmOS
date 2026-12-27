@@ -307,6 +307,7 @@ impl Runtime {
             Command::Send { .. }
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
+            | Command::Notify { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
             Command::ListDir { .. }
             | Command::ReadFile { .. }

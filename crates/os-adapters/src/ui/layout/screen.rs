@@ -7,6 +7,7 @@ use os_look::Theme;
 use super::agent_box::agent_box;
 use super::content::window_height;
 use super::icons::{CarriedPart, carried, dock, icon_slots, icons};
+use super::notices::notices;
 use super::permission::permission;
 use super::place::{Inside, Placer};
 use super::popup::{Popup, context_popup, popup_of};
@@ -48,6 +49,8 @@ pub struct ScreenLayout<'a> {
     pub bar: Vec<Placed<'a>>,
     /// The apps at the bottom, in themes that have a dock. The first box is its ground.
     pub dock: Vec<Placed<'a>>,
+    /// What apps tell the person, in the corner.
+    pub notices: Vec<Placed<'a>>,
     /// The first box is the ground of the agent box. Empty while it is closed.
     pub agent_box: Vec<Placed<'a>>,
     /// The permission question, when there is one: a window too. It blocks everything else.
@@ -80,6 +83,7 @@ impl<'a> ScreenLayout<'a> {
             .chain(&self.suggestion)
             .chain(&self.bar)
             .chain(&self.dock)
+            .chain(&self.notices)
             .chain(&self.agent_box)
             .chain(&self.permission)
     }
@@ -127,6 +131,7 @@ pub fn layout_desktop<'a>(
         dock: dock.placed,
         carried: carried(desktop, &slots, theme, view, screen),
         icon_slots: slots,
+        notices: notices(desktop, theme, area),
         agent_box: agent_box(desktop, theme, view, screen, area),
         permission: Vec::new(),
         icon_names: icon_names(desktop),

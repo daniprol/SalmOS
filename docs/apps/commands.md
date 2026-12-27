@@ -106,6 +106,7 @@ end
 | `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
 | `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
+| `cmd.notify(title, text)` | nothing | Tells the person something, such as that a timer is over. See [below](#notifications) |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
 
 The answer of the agent appears in the agent box. An app that lists `"agent_done"` in `app.messages` gets it as
@@ -119,6 +120,20 @@ return m, { cmd.send("os.open", { app = "calculator" }, "desktop") }
 ```
 
 Fields can have names too: `cmd.write_file { path = "a.txt", content = m.body }`.
+
+## Notifications
+
+```lua
+return m, { cmd.notify("Time for a break", "You did 3 of 4 rounds.") }
+```
+
+SalmOS shows it in the corner of the screen with the name and the icon of the app, and puts a sign on its button in the
+taskbar. A click opens the window. While the person uses another program, the computer shows a notification too. The
+`text` can be left out.
+
+Each window has one notification, and a new one replaces it. It stays until the person opens the window or sends it away. Use it for what the
+person waits for, and not for what they just did: while the window is in front, there is only the notification of the
+computer.
 
 ## When a command fails
 

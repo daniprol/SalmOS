@@ -199,6 +199,7 @@ impl Runtime {
             marks: Marks::default(),
             opened_private: BTreeSet::new(),
             windows: Windows::default(),
+            notices: Vec::new(),
             history,
             events: VecDeque::new(),
             timer_words: BTreeMap::new(),

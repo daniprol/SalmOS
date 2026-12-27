@@ -139,6 +139,7 @@ Each test has a new window with the practice data.
 | `app:reopen()` | Closes the window and opens a new one, in which the code starts again |
 | `app:shows(text)`, `app:tree()` | Whether a text is on the screen, and all widgets as text |
 | `app.model`, `app.error` | A copy of the model, and the error that the window shows |
+| `app.notified` | The last [notification](commands.md#notifications), with `title` and `text`, or `nil` |
 | `app:file(path)` | The text of a file, or `nil` |
 | `app:same_as_task(path)` | Fails if the app didn't write the same text into this file as the task that it is made from. Spaces at the ends of lines don't count |
 | `app:answer_shell(command, text)`, `app:answer_agent(text)` | What a command prints and what the agent says. Neither really runs in a test |
