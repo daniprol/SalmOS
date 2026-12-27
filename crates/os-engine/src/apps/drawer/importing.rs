@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::Model;
 use crate::apps::widgets::{browse, send};
+use crate::desktop::{PackedSpace, may_of_all};
 use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
@@ -62,6 +63,9 @@ pub enum About {
     App(String, May),
     /// The id for a preview, and the name.
     Theme(String, String),
+    /// The titles of its windows, how many files it has, and what those of its apps may do that don't come
+    /// with SalmOS.
+    Space { windows: Vec<String>, files: usize, may: Option<May> },
 }
 
 /// What only the OS says.
@@ -218,6 +222,7 @@ impl Importing {
         let app = self.app.as_ref()?;
         Some(match self.about()? {
             About::App(..) => send("os.import_app", app.payload()),
+            About::Space { .. } => send("os.open_space", app.payload()),
             About::Theme(..) => send("os.import_theme", json!({ "source": app.code })),
         })
     }
@@ -252,8 +257,25 @@ impl Candidate {
                 }
                 Err(error) => Err(error.to_string()),
             },
+            (PackageKind::Space, None) => {
+                icon = IconName::Globe;
+                about_space(&package).map_err(|error| error.to_string())
+            }
             _ => Err(tr("this SalmOS can't add this kind of package").into()),
         };
         Candidate { code, icon, package, source, about }
     }
+}
+
+/// Starts the apps in their sandbox, where they can do nothing but describe themselves.
+fn about_space(package: &Package) -> Result<About, OsError> {
+    let packed = PackedSpace::of(package)?;
+    let codes = packed.windows.iter().filter_map(|window| window.saved.source.as_ref());
+    let mays = codes.filter_map(|code| load("app", read(code).1).ok().map(|app| May::of(&app)));
+    let mays: Vec<May> = mays.collect();
+    Ok(About::Space {
+        may: (!mays.is_empty()).then(|| may_of_all(mays)),
+        windows: packed.windows.into_iter().map(|window| window.title).collect(),
+        files: package.files.len(),
+    })
 }

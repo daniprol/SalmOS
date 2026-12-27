@@ -116,6 +116,8 @@ person, agent, remote viewer, timer
   `Space::windows` is the only place that says where one belongs. The commands of its apps get the path of its folder
   before anybody checks them (`effects/space_files.rs`), so guests can't reach other files. A joined workspace is one
   too, with a `host` and without a folder (`visits/space.rs`).
+- **A workspace in one file is a package.** `desktop/space_package.rs` writes the windows as the session does, and gives
+  them new ids when somebody opens them. Windows about the whole computer are left out on both sides.
 - **A card is a view of an ordinary window.** `desktop/cards.rs` draws the view `Card` of an app, and `apps/talk.rs` sends
   what people do in it to the window. So undo, permissions and the agent know nothing about cards.
 - **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only

@@ -161,6 +161,8 @@ The person can also send these from another device:
 | `os.new_space` | `name` | Makes [a workspace](../sharing.md#share-a-workspace) with a folder, and goes there. Only the person at this computer |
 | `os.go_space` | `id?` | Shows a workspace, or the person's own desktop. Only the person at this computer |
 | `os.remove_space` | `id` | Closes the windows of a workspace and ends its links, or leaves one on another computer. Only the person at this computer |
+| `os.save_space` | `id`, `files?`, `talk?` | Writes [a workspace into one file](../sharing.md#a-workspace-as-one-file). `files` and `talk` say what goes along. Only the person |
+| `os.open_space` | `package`, `source` | Makes a workspace out of such a file. Only the App drawer sends it |
 | `os.put_card` | `app` | To the window Talk of a workspace: opens an app that has [a card](../apps/rules.md#a-card-in-a-talk), and shows the card between the messages |
 | `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. `language` is `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`, or null for the language of the computer. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
 | `os.scale` | `step` or `arg`: `1`, `-1` or `0` | Makes the whole desktop larger or smaller, or as large as suits the screen. Only the person at this computer |

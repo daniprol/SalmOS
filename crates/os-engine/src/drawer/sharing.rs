@@ -88,7 +88,7 @@ impl Runtime {
     }
 
     /// Everything in the app is from there, for an agent.
-    fn marks_of_package(&self, source: &PackageSource) -> Vec<Source> {
+    pub(crate) fn marks_of_package(&self, source: &PackageSource) -> Vec<Source> {
         let mut sources = vec![source.mark()];
         if let PackageSource::File { path } = source {
             // It may have come from a website before.

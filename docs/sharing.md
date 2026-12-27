@@ -80,6 +80,18 @@ screen. Undo works as in any window.
 The menu has the apps that are made for it: Poll, To-do, and those in your App drawer with
 [a card](apps/rules.md#a-card-in-a-talk).
 
+## A workspace as one file
+
+**Save as a file** on the page of a workspace in **People** writes all of it into one file, such as
+`Lisbon trip.salmos`: its windows with what is in them, and its files. Choose whether the files and the talk go along.
+Send the file as you like, or keep it.
+
+To open one, copy it into your SalmOS folder, open the **App drawer**, and choose the file with the button at the top
+left. You see the windows in it and what its apps may do, before anything happens. **Open** makes a workspace of your
+own out of it. It has nothing to do with the old one: what you change stays with you.
+
+Files that may have a key in them, such as `.env`, and hidden files never go along. More than 40 MB don't fit.
+
 ## Share the whole desktop
 
 ```bash

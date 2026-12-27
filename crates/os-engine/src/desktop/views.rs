@@ -6,8 +6,8 @@
 //! So such code can add a button, but never a second truth.
 
 use os_core::{
-    ASK_VIEW, AppState, IconName, MenuItem, Message, OsError, ViewOf, WindowSign, to_translate, tr,
-    tr_with, translation,
+    ASK_VIEW, AppState, CARD, IconName, MenuItem, Message, OsError, ViewOf, WindowSign,
+    to_translate, tr, tr_with, translation,
 };
 
 use super::Window;
@@ -132,6 +132,8 @@ impl Runtime {
         let Some(views) = views else { return Vec::new() };
         let mut items: Vec<MenuItem> = views
             .iter()
+            // That one is for a talk.
+            .filter(|name| *name != CARD)
             .map(|name| {
                 let shown = translation(name).unwrap_or(name);
                 let label = tr_with("Open the view {name}", &[("name", &shown)]);

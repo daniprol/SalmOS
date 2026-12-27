@@ -2,6 +2,7 @@
 //!
 //! The links are not here, because agents and guests can see this window too.
 
+use os_core::package::ENDING;
 use os_core::{
     ButtonKind, Command, IconName, Invite, Message, Role, Scope, Space, SystemInfo, TextStyle,
     UiNode, tr, tr_with,
@@ -20,6 +21,11 @@ pub struct Model {
     link: String,
     /// The name of the next workspace.
     name: String,
+    /// What goes into the file of a workspace besides its windows.
+    leaves_files: bool,
+    with_talk: bool,
+    /// The id of the workspace that was saved just now.
+    saved: Option<String>,
 }
 
 impl Model {
@@ -39,7 +45,7 @@ impl Model {
     /// The page of the row `index`.
     pub fn view(&self, index: usize, system: &SystemInfo) -> Vec<UiNode> {
         match index.checked_sub(1).and_then(|index| system.spaces.get(index)) {
-            Some(space) => space_page(space, system),
+            Some(space) => self.space_page(space, system),
             None => self.shared_page(system),
         }
     }
@@ -59,6 +65,71 @@ impl Model {
             "Windows that belong together, with a folder of their own. Only you have it until you share it.",
         );
         page.push(section(tr("New workspace"), vec![dim(about), row(vec![name, make])]));
+        page
+    }
+
+    fn space_page(&self, space: &Space, system: &SystemInfo) -> Vec<UiNode> {
+        let id = &space.id;
+        let place = match &space.host {
+            Some(host) => tr_with("A workspace on {name}'s computer", &[("name", host)]),
+            None => tr("A workspace on this computer").into(),
+        };
+        let go = UiNode::button(&format!("space_go:{id}"), tr("Go there"), ButtonKind::Primary);
+        let mut buttons = vec![go];
+        let scope = Scope::Space { id: id.clone() };
+        if space.host.is_none() {
+            buttons.push(button(&format!("space_share:{id}"), tr("Share…"), true));
+            if system.invites.iter().any(|invite| invite.scope == scope) {
+                buttons.push(button(&format!("space_stop:{id}"), tr("Stop sharing"), true));
+            }
+        }
+        let leave = if space.host.is_some() { tr("Leave") } else { tr("Remove") };
+        buttons.push(button(&format!("space_remove:{id}"), leave, true));
+
+        let title = |id: &String| system.windows.iter().find(|window| window.id == *id);
+        let mut people = vec![tr("You").to_string()];
+        people.extend(space.people.iter().map(|(name, at)| match at.as_ref().and_then(title) {
+            Some(window) => format!("{name} · {}", window.title),
+            None => name.clone(),
+        }));
+        let who = icon_list("", people.into_iter().map(|name| (IconName::Person, name)), None);
+        let windows = space.windows.iter().filter_map(title);
+        let what = icon_list("", windows.map(|window| (window.icon, window.title.clone())), None);
+        let mut page = vec![
+            text(&space.name, TextStyle::Heading),
+            dim(place),
+            row(buttons),
+            section(tr("Who is in it"), vec![who]),
+            section(tr("What is in it"), vec![what]),
+        ];
+        if let Some(folder) = folder_of(space) {
+            page.push(dim(tr_with("Its files are in the folder {folder}", &[("folder", &folder)])));
+            let check = |id: &str, label: &str, checked: bool| UiNode::Checkbox {
+                id: id.into(),
+                label: label.into(),
+                checked,
+                done_style: false,
+            };
+            let path = format!("{}{ENDING}", space.name);
+            let is_saved = self.saved.as_ref() == Some(id);
+            let saved = tr_with("Saved as {path}", &[("path", &path)]);
+            let saved = if is_saved { saved } else { String::new() };
+            let about = tr(
+                "For somebody else, or to keep it. Whoever opens the file gets their own workspace.",
+            );
+            page.push(section(
+                tr("Save it as one file"),
+                vec![
+                    dim(about),
+                    check("space_files", tr("With its files"), !self.leaves_files),
+                    check("space_talk", tr("With what people wrote in Talk"), self.with_talk),
+                    row(vec![
+                        button(&format!("space_save:{id}"), tr("Save as a file"), true),
+                        dim(saved),
+                    ]),
+                ],
+            ));
+        }
         page
     }
 
@@ -86,51 +157,18 @@ impl Model {
             "space_go" => return to_desktop("os.go_space", json!({ "id": id })),
             "space_share" => return vec![send_to(id, "os.offer", json!({}))],
             "space_stop" => return vec![send_to(id, "os.unshare", json!({}))],
+            "space_files" => self.leaves_files = msg.payload["checked"] != true,
+            "space_talk" => self.with_talk = msg.payload["checked"] == true,
+            "space_save" => {
+                let what = json!({ "id": id, "files": !self.leaves_files, "talk": self.with_talk });
+                self.saved = Some(id.into());
+                return to_desktop("os.save_space", what);
+            }
             "space_remove" => return to_desktop("os.remove_space", json!({ "id": id })),
             _ => {}
         }
         Vec::new()
     }
-}
-
-fn space_page(space: &Space, system: &SystemInfo) -> Vec<UiNode> {
-    let id = &space.id;
-    let place = match &space.host {
-        Some(host) => tr_with("A workspace on {name}'s computer", &[("name", host)]),
-        None => tr("A workspace on this computer").into(),
-    };
-    let go = UiNode::button(&format!("space_go:{id}"), tr("Go there"), ButtonKind::Primary);
-    let mut buttons = vec![go];
-    let scope = Scope::Space { id: id.clone() };
-    if space.host.is_none() {
-        buttons.push(button(&format!("space_share:{id}"), tr("Share…"), true));
-        if system.invites.iter().any(|invite| invite.scope == scope) {
-            buttons.push(button(&format!("space_stop:{id}"), tr("Stop sharing"), true));
-        }
-    }
-    let leave = if space.host.is_some() { tr("Leave") } else { tr("Remove") };
-    buttons.push(button(&format!("space_remove:{id}"), leave, true));
-
-    let title = |id: &String| system.windows.iter().find(|window| window.id == *id);
-    let mut people = vec![tr("You").to_string()];
-    people.extend(space.people.iter().map(|(name, at)| match at.as_ref().and_then(title) {
-        Some(window) => format!("{name} · {}", window.title),
-        None => name.clone(),
-    }));
-    let who = icon_list("", people.into_iter().map(|name| (IconName::Person, name)), None);
-    let windows = space.windows.iter().filter_map(title);
-    let what = icon_list("", windows.map(|window| (window.icon, window.title.clone())), None);
-    let mut page = vec![
-        text(&space.name, TextStyle::Heading),
-        dim(place),
-        row(buttons),
-        section(tr("Who is in it"), vec![who]),
-        section(tr("What is in it"), vec![what]),
-    ];
-    if let Some(folder) = folder_of(space) {
-        page.push(dim(tr_with("Its files are in the folder {folder}", &[("folder", &folder)])));
-    }
-    page
 }
 
 fn shared(invite: &Invite, system: &SystemInfo) -> UiNode {

@@ -56,29 +56,20 @@ impl Runtime {
         self.spaces.iter().map(|it| Space { people: people(it), ..it.clone() }).collect()
     }
 
-    /// `os.new_space`: makes a workspace with its folder, and goes there.
-    pub(super) fn new_space(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
+    /// `os.new_space`: makes a workspace with its folder and its talk, and goes there.
+    pub(super) fn new_space(&mut self, message: &Message) -> Result<(), OsError> {
         let name = message.text("name").or_else(|| message.text("value")).unwrap_or_default();
-        let name = name.trim();
-        // It is the name of a folder too, and on every system.
-        let is_wrong = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
-        if name.is_empty()
-            || name.starts_with('.')
-            || name.ends_with('.')
-            || name.contains(is_wrong)
-        {
-            return Err(OsError::Invalid(
-                tr("A workspace needs a name without signs such as /").into(),
-            ));
+        let id = self.make_space(name.trim())?;
+        self.go_to(Some(id.clone()));
+        self.open_talk(&id, message)
+    }
+
+    pub(super) fn make_space(&mut self, name: &str) -> Result<String, OsError> {
+        if name.is_empty() || clean_name(name) != name {
+            let words = tr("A workspace needs a short name without signs such as /");
+            return Err(OsError::Invalid(words.into()));
         }
-        if name.chars().count() > MAX_NAME {
-            return Err(OsError::Invalid(tr("That name is too long").into()));
-        }
-        if self
-            .spaces
-            .iter()
-            .any(|it| it.host.is_none() && it.name.to_lowercase() == name.to_lowercase())
-        {
+        if self.has_space(name) {
             let text = tr_with("There is a workspace {name} already", &[("name", &name)]);
             return Err(OsError::Invalid(text));
         }
@@ -89,10 +80,27 @@ impl Runtime {
             self.workspace.make_folder(&folder)?;
         }
         self.spaces.push(space);
-        self.go_to(Some(id.clone()));
+        Ok(id)
+    }
+
+    fn has_space(&self, name: &str) -> bool {
+        let is_it = |space: &Space| {
+            space.host.is_none() && space.name.to_lowercase() == name.to_lowercase()
+        };
+        self.spaces.iter().any(is_it)
+    }
+
+    /// Whether neither a workspace nor the folder of an old one has this name.
+    pub(super) fn is_free_name(&self, name: &str) -> bool {
+        !self.has_space(name) && !self.workspace.exists(&format!("{FOLDER}/{name}"))
+    }
+
+    /// The window where everybody in the workspace on the screen writes to each other.
+    pub(super) fn open_talk(&mut self, id: &str, message: &Message) -> Result<(), OsError> {
         let first = json!({ "msg_type": "in", "payload": { "space": id } });
         let talk = json!({ "app": TALK_ID, "message": first });
-        self.open(&Message { payload: talk, ..message.clone() }, by)
+        let by = Author { actor: message.actor.clone(), run: None };
+        self.open(&Message { payload: talk, ..message.clone() }, &by)
     }
 
     /// `os.go_space`: shows a workspace, or the person's own desktop.
@@ -174,7 +182,19 @@ impl Runtime {
 
 /// Whether a window is about the person or their computer, and not about what they do with others.
 fn is_personal(window: &Window) -> bool {
-    let app_id = window.app_id.as_str();
-    window.trial.is_some()
-        || window.source.is_none() && (needs_one_window(app_id) || PERSONAL.contains(&app_id))
+    window.trial.is_some() || window.source.is_none() && is_personal_app(&window.app_id)
+}
+
+pub(super) fn is_personal_app(app_id: &str) -> bool {
+    needs_one_window(app_id) || PERSONAL.contains(&app_id)
+}
+
+/// A name that also works for a folder, on every system.
+pub(super) fn clean_name(name: &str) -> String {
+    let is_wrong = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
+    let name: String = name.chars().map(|c| if is_wrong(c) { ' ' } else { c }).collect();
+    let short: String =
+        name.trim_matches(|c| c == '.' || c == ' ').chars().take(MAX_NAME).collect();
+    let short = short.trim_end_matches(['.', ' ']);
+    if short.is_empty() { tr("Workspace").into() } else { short.into() }
 }

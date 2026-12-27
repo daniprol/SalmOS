@@ -329,6 +329,8 @@ fn changes_desktop(msg_type: &str) -> bool {
             | "os.unpin"
             | "os.reset_icons"
             | "os.new_space"
+            | "os.save_space"
+            | "os.open_space"
             | "os.go_space"
             | "os.remove_space"
     )

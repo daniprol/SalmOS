@@ -4,7 +4,7 @@
 use os_core::{ButtonKind, IconName, ServiceInfo, TextStyle, UiNode, tr, tr_with};
 
 use super::importing::{About, Candidate, Chosen, Importing};
-use super::mine::{head, names_of};
+use super::mine::{head, names_of, titled};
 use crate::apps::app_words::permissions;
 use crate::apps::widgets::{
     button, dim, icon_list, row, scroll, shorten, spaced, split, table, text,
@@ -39,6 +39,7 @@ impl Importing {
             Some(About::Theme(..)) => {
                 return tr("You can remove it in Settings, on the page Appearance");
             }
+            Some(About::Space { .. }) => return tr("Nothing of yours changes when you open it"),
             None => {}
         }
         match self.files.as_ref().map(Vec::len) {
@@ -82,6 +83,23 @@ impl Candidate {
                 },
                 dim(tr("A theme is only colors and sizes. It can do nothing else.")),
             ]),
+            Ok(About::Space { windows, files, may }) => {
+                parts.push(row(vec![UiNode::button("get", tr("Open"), ButtonKind::Primary)]));
+                let titles = windows.iter().map(|title| (IconName::Apps, visible(title)));
+                parts.push(titled(tr("What is in it"), vec![icon_list("", titles, None)]));
+                parts.push(dim(tr_with("files: {count}", &[("count", files)])));
+                if let Some(may) = may {
+                    let lines = permissions(may, services);
+                    let icons = lines.iter().map(|(icon, ..)| *icon).collect();
+                    let rows =
+                        lines.into_iter().map(|(_, what, limit)| vec![what, limit]).collect();
+                    let names = [tr("What its apps may do"), tr("Where")];
+                    parts.push(table("may", &names, rows, icons, None));
+                }
+                parts.push(dim(tr(
+                    "You get a workspace of your own, with a folder for its files. Its apps can only use that folder.",
+                )));
+            }
             Err(problem) => parts.push(text(visible(problem), TextStyle::Error)),
         }
         if !self.code.is_empty() {
@@ -98,6 +116,7 @@ impl Candidate {
         let (icon, title) = match &self.about {
             Ok(About::App(title, _)) => (self.icon, title.as_str()),
             Ok(About::Theme(_, name)) => (IconName::Palette, name.as_str()),
+            Ok(About::Space { .. }) => (self.icon, self.package.name.as_str()),
             Err(_) => (IconName::Warning, tr("This is no app and no theme")),
         };
         let title = shorten(&visible(title).replace('\n', " "), MAX_TITLE);

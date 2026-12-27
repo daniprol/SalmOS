@@ -169,7 +169,7 @@ impl Windows {
     }
 
     /// `notes`, or `notes-2` when there is one already or `was_used` knows one.
-    fn free_id(&self, app_id: &str, was_used: impl Fn(&str) -> bool) -> String {
+    pub fn free_id(&self, app_id: &str, was_used: impl Fn(&str) -> bool) -> String {
         let is_free = |id: &str| !is_reserved(id) && self.get(id).is_none() && !was_used(id);
         if is_free(app_id) {
             return app_id.into();

@@ -11,6 +11,8 @@
 //! | `os.go_space` | `id?` or `arg?` | Shows a workspace, or the person's own desktop |
 //! | `os.remove_space` | `id` or `arg` | Closes the windows of a workspace, or leaves one that is on another computer |
 //! | `os.put_card` | `app` or `arg` | To the talk of a workspace: opens an app whose card is between the messages |
+//! | `os.save_space` | `id` or `arg`, `files?`, `talk?` | Writes a workspace into one file, see [`space_package`] |
+//! | `os.open_space` | `package`, `source` | Makes a workspace out of such a file. Only the drawer sends it |
 //! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
@@ -90,6 +92,7 @@ mod room;
 mod screen;
 mod session;
 mod signs;
+mod space_package;
 mod spaces;
 mod stand_in;
 mod themes;
@@ -114,6 +117,7 @@ use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
+pub(crate) use space_package::{PackedSpace, may_of_all};
 pub(crate) use spaces::folder_of;
 pub use windows::Hint;
 pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};
@@ -216,7 +220,9 @@ impl Runtime {
             "os.open" => self.open(message, by)?,
             "os.view" | ASK_VIEW => self.open_view(message)?,
             "os.put_card" => self.put_card(message, by)?,
-            "os.new_space" => self.new_space(message, by)?,
+            "os.new_space" => self.new_space(message)?,
+            "os.save_space" => self.save_space(message)?,
+            "os.open_space" => self.open_space(message)?,
             "os.go_space" => self.go_space(message)?,
             "os.remove_space" => self.remove_space(message, by)?,
             "os.close" => self.close(id, by)?,
@@ -466,6 +472,13 @@ impl Runtime {
         }
         self.announce_opened_window(&id);
         id
+    }
+
+    /// The files of a window that comes from elsewhere can be others than those that it saw last.
+    fn tell_about_files(&mut self, id: &str) {
+        if self.windows.get(id).is_some_and(Window::wants_files_changed) {
+            self.enqueue(files_changed(id), Origin::PartOf(None));
+        }
     }
 }
 
