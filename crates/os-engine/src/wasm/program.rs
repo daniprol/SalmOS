@@ -5,6 +5,7 @@ use std::fmt;
 use std::fs::File;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use os_core::OsError;
 use wasmi::{
@@ -15,7 +16,8 @@ use wasmi::{
 use super::files::Files;
 use super::wasi::{self, Pipes};
 
-/// How far a program goes before SalmOS looks at it. On a normal computer that is less than half a second.
+/// How far a program goes before SalmOS looks at it. On a normal computer that is less than half a second. A step
+/// is no measure for work: a program with one huge function, such as SQLite, uses up many more of them for the same.
 const STEPS: u64 = 1_000_000_000;
 const MEGABYTE: usize = 1024 * 1024;
 /// The largest program.
@@ -26,17 +28,17 @@ const MAX_DEPTH: usize = 10_000;
 /// How much one call may use.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    /// How often it may go on for another billion steps.
-    turns: u64,
+    /// How long it may go on after its first billion steps.
+    pub time: Duration,
     /// In megabytes.
-    memory: usize,
+    pub memory: usize,
 }
 
 impl Limits {
     /// The desktop waits for it.
-    pub const CALL: Limits = Limits { turns: 1, memory: 64 };
+    pub const CALL: Limits = Limits { time: Duration::ZERO, memory: 64 };
     /// Nobody waits but the window that asked for it.
-    pub const COMPUTE: Limits = Limits { turns: 100, memory: 256 };
+    pub const COMPUTE: Limits = Limits { time: Duration::from_secs(120), memory: 256 };
 }
 
 pub struct Program {
@@ -84,7 +86,7 @@ impl Program {
         let run = Run { pipes: Pipes::new(input), files: Files::new(files), limits: memory };
         let mut store = Store::new(engine(), run);
         store.limiter(|run| &mut run.limits);
-        let result = self.run_in_turns(&mut store, limits.turns, is_over);
+        let result = self.run_in_turns(&mut store, limits.time, is_over);
         let pipes = store.into_data().pipes;
         match result {
             Ok(()) => Ok(pipes.output),
@@ -96,14 +98,15 @@ impl Program {
     fn run_in_turns(
         &self,
         store: &mut Store<Run>,
-        turns: u64,
+        time: Duration,
         is_over: &AtomicBool,
     ) -> Result<(), Error> {
         store.set_fuel(STEPS)?;
         let instance = self.linker.instantiate_and_start(&mut *store, &self.module)?;
         let start = instance.get_typed_func::<(), ()>(&*store, "_start")?;
         let mut call = start.call_resumable(&mut *store, ())?;
-        for turn in 1.. {
+        let mut started = None;
+        loop {
             let rest = match call {
                 TypedResumableCall::Finished(()) => break,
                 TypedResumableCall::HostTrap(trap) => {
@@ -113,7 +116,10 @@ impl Program {
                 }
                 TypedResumableCall::OutOfFuel(rest) => rest,
             };
-            if turn >= turns || is_over.load(Ordering::Relaxed) {
+            let has_ended = time.is_zero()
+                || started.get_or_insert_with(Instant::now).elapsed() >= time
+                || is_over.load(Ordering::Relaxed);
+            if has_ended {
                 return Err(TrapCode::OutOfFuel.into());
             }
             store.set_fuel(STEPS.max(rest.required_fuel()))?;

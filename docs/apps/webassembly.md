@@ -238,7 +238,7 @@ the model stays as it was.
 
 - Nothing stays in memory between two calls. What the app has to know belongs in the model.
 - One call may take a billion steps, which is less than half a second on most computers, and 64 MB of memory. The whole
-  desktop waits for it. A `Compute` has a hundred times as many steps, and 256 MB.
+  desktop waits for it. A `Compute` has two minutes, and 256 MB.
 - `view` is called once after each message. To show a clock, send yourself a message with `Command::Schedule`.
 - A program may have 8 MB, and an answer 32 MB.
 - Arguments, variables and the network of WASI are not there, and files only in a `Compute`. The clock and random numbers are, but the random ones

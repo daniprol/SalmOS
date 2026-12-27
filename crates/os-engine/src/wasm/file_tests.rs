@@ -3,6 +3,7 @@
 use std::fs::File;
 use std::io::Write;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use super::program::{Limits, Program};
 
@@ -108,9 +109,11 @@ fn an_ordinary_call_has_no_files() {
 fn a_program_may_go_on_for_longer_but_not_for_ever() {
     let endless = program("a", 0, "(loop (br 0))");
     let is_over = AtomicBool::new(true);
-    let none: Vec<(String, File)> = Vec::new();
-    let stopped = endless.run_within(Limits::COMPUTE, Vec::new(), none, &is_over).unwrap_err();
-    assert!(stopped.to_string().contains("took too long"), "{stopped}");
+    let short = Limits { time: Duration::from_millis(1), ..Limits::COMPUTE };
+    for (limits, is_over) in [(Limits::COMPUTE, is_over), (short, AtomicBool::new(false))] {
+        let stopped = endless.run_within(limits, Vec::new(), Vec::new(), &is_over).unwrap_err();
+        assert!(stopped.to_string().contains("took too long"), "{stopped}");
+    }
 
     // A loop with more steps than a call may have.
     let long = "(local.set $file (i32.const 300000000))
