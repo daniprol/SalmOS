@@ -19,9 +19,13 @@ use crate::effects::Request;
 use crate::lua::pin::pin;
 use crate::origin::add_all;
 use crate::runtime::Runtime;
+use crate::wasm::packages::{packed as packed_program, unpacked};
+use crate::wasm::programs::name_of;
 
 /// The files of the workspace in the package. There, `foreign` has their marks by the same path.
 const FILES: &str = "files/";
+/// The programs of its compiled apps. The code of such an app only names one.
+const PROGRAMS: &str = "programs/";
 /// Nobody can use more, and each one runs.
 const MAX_WINDOWS: usize = 60;
 
@@ -57,6 +61,17 @@ impl PackedSpace {
     }
 }
 
+/// The programs of the compiled apps in a workspace.
+pub(crate) fn programs_in(package: &Package) -> impl Iterator<Item = Result<Vec<u8>, OsError>> {
+    let programs = package.files.iter().filter(|(name, _)| name.starts_with(PROGRAMS));
+    programs.filter_map(|(_, file)| unpacked(file))
+}
+
+/// How many files of the person are in a workspace.
+pub(crate) fn count_files(package: &Package) -> usize {
+    package.files.keys().filter(|name| name.starts_with(FILES)).count()
+}
+
 impl Runtime {
     /// `os.save_space`: writes the file, as if the window that asked for it had done it.
     pub(super) fn save_space(&mut self, message: &Message) -> Result<(), OsError> {
@@ -80,6 +95,11 @@ impl Runtime {
             }
         }
         packed.foreign.retain(|_, sources| !sources.is_empty());
+        for code in packed.windows.iter().filter_map(|window| window.saved.source.as_ref()) {
+            if let Some(program) = self.drawer.programs().read(read(code).1).transpose()? {
+                files.insert(format!("{PROGRAMS}{}", name_of(&program)), packed_program(&program));
+            }
+        }
         let package = Package {
             id: "workspace".into(),
             name: space.name.clone(),
@@ -110,6 +130,9 @@ impl Runtime {
         let package: Package = serde_json::from_value(message.payload["package"].clone())?;
         let source: PackageSource = serde_json::from_value(message.payload["source"].clone())?;
         let packed = PackedSpace::of(&package)?;
+        for program in programs_in(&package) {
+            self.drawer.programs().keep(&program?)?;
+        }
         let marks = self.marks_of_package(&source);
         let id = self.make_space(&self.free_space_name(&package.name))?;
         let folder = self.space(&id).and_then(folder_of).unwrap_or_default();

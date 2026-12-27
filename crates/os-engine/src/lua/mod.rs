@@ -16,6 +16,8 @@ use std::path::Path;
 use os_core::{App, AppInfo, OsError, Plan};
 use serde_json::{Value, json};
 
+use crate::wasm::look;
+
 pub mod app;
 pub mod console;
 pub(crate) mod data;
@@ -54,6 +56,17 @@ pub fn local_times(at_ms: &[u64]) -> Result<Vec<String>, OsError> {
                 return times";
     let seconds: Vec<u64> = at_ms.iter().map(|at_ms| at_ms / 1000).collect();
     sandbox::Sandbox::new()?.run("clock", code, seconds)
+}
+
+/// How many minutes the clock on the wall is ahead of UTC at a moment.
+pub(crate) fn utc_offset(at_ms: u64) -> Result<i32, OsError> {
+    let code = "local at = ...
+                local here, there = os.date('*t', at), os.date('!*t', at)
+                local minutes = (here.hour - there.hour) * 60 + here.min - there.min
+                if here.day == there.day then return minutes end
+                local is_ahead = os.date('%Y%m%d', at) > os.date('!%Y%m%d', at)
+                return minutes + (is_ahead and 1440 or -1440)";
+    sandbox::Sandbox::new()?.run("clock", code, at_ms / 1000)
 }
 
 /// Moments in as few words as possible, seen from `now_ms`: `15:00` today, `Tomorrow, 08:00`,
@@ -107,8 +120,8 @@ pub fn next_time(after_ms: u64, plan: &Plan) -> Result<u64, OsError> {
 /// Opens a new, fresh copy of an app.
 pub type AppMaker = Box<dyn Fn() -> Result<Box<dyn App>, OsError>>;
 
-/// Finds the Lua apps in a folder, sorted by name. `notes.lua` becomes the app `notes`. The
-/// second list explains what is wrong with the files that can't be used.
+/// Finds the apps in a folder, sorted by name. `notes.lua` becomes the app `notes`, and so does a
+/// program `notes.wasm`, see [`crate::wasm`]. The second list explains what is wrong with the files that can't be used.
 pub fn find_apps(dir: &Path) -> (Vec<(AppInfo, AppMaker)>, Vec<OsError>) {
     let mut apps = Vec::new();
     let mut problems = Vec::new();
@@ -120,8 +133,13 @@ pub fn find_apps(dir: &Path) -> (Vec<(AppInfo, AppMaker)>, Vec<OsError>) {
         }
     };
     paths.sort();
-    for path in paths.iter().filter(|path| path.extension().is_some_and(|end| end == "lua")) {
-        match read_app(path) {
+    for path in &paths {
+        let read = match path.extension().and_then(|ending| ending.to_str()) {
+            Some("lua") => read_app(path),
+            Some("wasm") => read_program(path),
+            _ => continue,
+        };
+        match read {
             Ok(app) => apps.push(app),
             Err(error) => problems.push(error),
         }
@@ -135,6 +153,15 @@ fn read_app(path: &Path) -> Result<(AppInfo, AppMaker), OsError> {
         .map_err(|error| OsError::File(format!("{}: {error}", path.display())))?;
     let info = load(&id, &source)?.info();
     let make: AppMaker = Box::new(move || Ok(Box::new(load(&id, &source)?)));
+    Ok((info, make))
+}
+
+fn read_program(path: &Path) -> Result<(AppInfo, AppMaker), OsError> {
+    let id = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let failed = |error: String| OsError::File(format!("{}: {error}", path.display()));
+    let bytes = fs::read(path).map_err(|error| failed(error.to_string()))?;
+    let info = look(&id, &bytes).map_err(|error| failed(error.to_string()))?.info();
+    let make: AppMaker = Box::new(move || Ok(Box::new(look(&id, &bytes)?)));
     Ok((info, make))
 }
 

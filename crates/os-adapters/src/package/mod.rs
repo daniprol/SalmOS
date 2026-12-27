@@ -11,15 +11,13 @@ mod website;
 use std::io::Read;
 use std::time::Duration;
 
-use os_core::package::repo_of;
+use os_core::package::{MAX_BYTES, repo_of};
 use os_core::{OsError, Package, PackageSource, tr, tr_with};
 use ureq::http::Response;
 use ureq::{Agent, Body, ResponseExt};
 
 use crate::http::{certificates, is_this_computer, no_answer};
 
-/// Far more than any app has.
-const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// A [`os_core::PackageReader`]. The words are `owner/repo` or a link.

@@ -20,6 +20,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use os_core::package::{ENDING, MANIFEST, MAX_BYTES};
 use os_core::{ChangeKind, Command, OsError, fill, to_translate, tr, tr_with};
 use serde_json::{Value, json};
 
@@ -33,7 +34,8 @@ const DELETED: &str = "deleted";
 /// In bytes. There has to be room for more in a file name.
 const MAX_TRASH_NAME: usize = 200;
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
-const MAX_FILE_BYTES: u64 = 1024 * 1024;
+const MAX_FILE_BYTES: u64 = MEGABYTE;
+const MEGABYTE: u64 = 1024 * 1024;
 /// For Windows, where the words of a model or a habit of a person can differ from this.
 const HINT: &str =
     to_translate("Write it from the workspace and with `/`, such as `notes/ideas.txt`");
@@ -42,6 +44,17 @@ const HINT: &str =
 pub struct Workspace {
     root: PathBuf,
     trash: PathBuf,
+}
+
+/// A package can have a whole program in it. Everything else is text that somebody writes and reads.
+fn most_bytes(path: &str) -> u64 {
+    let is_package = path.ends_with(ENDING) || path.rsplit('/').next() == Some(MANIFEST);
+    if is_package { MAX_BYTES } else { MAX_FILE_BYTES }
+}
+
+fn too_large(problem: &str, path: &str) -> OsError {
+    let size = most_bytes(path) / MEGABYTE;
+    OsError::File(fill(problem, &[("path", &path), ("size", &size)]))
 }
 
 impl Workspace {
@@ -152,11 +165,8 @@ impl Workspace {
         if before.as_deref() == Some(content) {
             return Ok(None);
         }
-        if content.len() as u64 > MAX_FILE_BYTES {
-            return Err(OsError::File(tr_with(
-                "`{path}` would be larger than 1 MB",
-                &[("path", &path)],
-            )));
+        if content.len() as u64 > most_bytes(path) {
+            return Err(too_large(tr("`{path}` would be larger than {size} MB"), path));
         }
         let made_folder = self.save(path, content)?;
         let after = content.into();
@@ -308,8 +318,8 @@ impl Workspace {
         if !details.is_file() {
             return Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)])));
         }
-        if details.len() > MAX_FILE_BYTES {
-            return Err(OsError::File(tr_with("`{path}` is larger than 1 MB", &[("path", &path)])));
+        if details.len() > most_bytes(path) {
+            return Err(too_large(tr("`{path}` is larger than {size} MB"), path));
         }
         let bytes = fs::read(&full)
             .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error))?;

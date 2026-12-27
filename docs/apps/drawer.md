@@ -80,6 +80,8 @@ the app is from, and what it may do:
 app = { title = "Water", ...
 ```
 
+A [compiled app](webassembly.md) has one line instead of the code. Its program is in the folder `programs` beside it.
+
 Apps and agents can't reach this folder. It is a normal folder, so you can back it up.
 
 An app in there is still an app of the agent. If you trust it like your own, and want no more questions, move

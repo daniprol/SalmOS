@@ -12,15 +12,16 @@ os-bin ──► os-engine ──► os-core
                   └──────► os-look
 ```
 
-`os-web` has the same arrows as `os-bin`.
+`os-web` has the same arrows as `os-bin`. `os-sdk` only depends on `os-core`, and nothing here depends on it.
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
-| `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
+| `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, `wasmi`, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
 | `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, mail, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
+| `os-sdk` | The kit for apps in Rust that become a WebAssembly program, such as `examples/earth` | `os-core` |
 | `os-server` | The small server between people: the marketplace, handles and sealed letters. A program of its own | `os-core`, axum, and SQLite outside of Cloudflare |
 | `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
 
@@ -63,6 +64,10 @@ person, agent, remote viewer, timer
   `lua/pin.rs` keeps on every start. The drawer writes it before the person sees the app. It comes from
   a repository or the address of a file (`os-adapters/src/package/`), and has the mark of where it is from for ever.
 - **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.
+- **A compiled app is a program without a world.** It has the target WASI, but SalmOS gives it only an input, an output
+  and a clock (`wasm/wasi.rs`), and counts its steps and memory. Each call starts it again with one JSON object
+  (`os-core/src/program.rs`), so all that it knows is in its model, where Undo and agents find it. Its commands pass the same
+  gate. In the drawer and the history one line of code stands for it, with its SHA-256 (`wasm/programs.rs`).
 - **An app in a trial stays in its room.** The person can try a build before they install it. All commands
   of that window go to `builds/room.rs`, at the top of `Runtime::submit`, and find practice files there
   instead of the person's. A widget with an `os.` id is not shown in it. Nothing of a trial is in the

@@ -9,6 +9,8 @@ use os_core::{AppInfo, IconName, Installed, May, OsError, SavedApp};
 
 use crate::lua::pin::{is_pinned, pin, unpin};
 use crate::runtime::AppFromSource;
+use crate::wasm::Programs;
+use crate::wasm::programs::MakeApp;
 
 const TAGS: &str = "-- tags:";
 const PACKAGE: &str = "-- package:";
@@ -30,7 +32,7 @@ pub struct Head {
 
 pub struct Shelf {
     folder: PathBuf,
-    from_source: AppFromSource,
+    from_source: MakeApp,
     /// Sorted by id.
     apps: Vec<(SavedApp, String)>,
 }
@@ -39,6 +41,7 @@ impl Shelf {
     /// Without the folder, the drawer is empty. An app that can't start is there all the same,
     /// because the person may want to repair or remove it.
     pub fn open(folder: PathBuf, from_source: AppFromSource) -> Self {
+        let from_source = Programs::open(&folder).or(from_source);
         let mut shelf = Shelf { folder, from_source, apps: Vec::new() };
         let files = fs::read_dir(&shelf.folder).into_iter().flatten().flatten();
         for path in files.map(|entry| entry.path()) {
@@ -49,6 +52,11 @@ impl Shelf {
             }
         }
         shelf
+    }
+
+    /// The programs of the compiled apps in here.
+    pub fn programs(&self) -> Programs {
+        Programs::open(&self.folder)
     }
 
     pub fn apps(&self) -> impl Iterator<Item = &SavedApp> {

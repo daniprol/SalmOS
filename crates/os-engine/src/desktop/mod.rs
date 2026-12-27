@@ -117,7 +117,7 @@ use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Origin, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
-pub(crate) use space_package::{PackedSpace, may_of_all};
+pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
 pub(crate) use spaces::folder_of;
 pub use windows::Hint;
 pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};

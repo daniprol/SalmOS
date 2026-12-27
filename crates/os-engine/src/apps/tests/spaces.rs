@@ -4,6 +4,7 @@ use os_core::{Role, Scope, Source};
 
 use super::*;
 use crate::runtime::test_app::SharedStore;
+use crate::wasm::tests::{counter, in_package};
 
 const TRIP: &str = "space:Trip";
 
@@ -300,4 +301,24 @@ fn a_file_with_a_workspace_brings_no_window_about_the_whole_computer() {
     assert_eq!(on_screen(&mut desk), ["calculator", "drawer", "talk"]);
     let message = Message::new(marta(), "desktop", "os.open_space", json!({ "package": file }));
     assert!(desk.os.dispatch(message).is_err());
+}
+
+#[test]
+fn a_compiled_app_goes_with_its_workspace() {
+    let program = counter(json!(["fs_write"]), json!([]));
+    let mut desk = desk(&[("count.salmos", &in_package(&program))]);
+    look_at(&mut desk, "count.salmos");
+    desk.click("drawer", "get");
+    make_trip(&mut desk);
+    desk.open("count");
+    desk.click("count", "add:1");
+    desk.os("os.save_space", json!({ "id": TRIP }));
+    let file = desk.file("Trip.salmos").unwrap();
+
+    let mut other = desk_from(&[("Trip.salmos", &file)], |_| {});
+    let page = look_at(&mut other, "Trip.salmos");
+    assert!(page.contains("What its apps may do") && page.contains("files: 0"), "{page}");
+    other.click("drawer", "get");
+    assert_eq!(other.model("count")["count"], 1);
+    assert!(other.text("count").contains("Add"));
 }

@@ -26,11 +26,12 @@
 //! 23. [`display`]: how large everything is on the screen.
 //! 24. [`share`]: who sees which part of the desktop, and as whom.
 //! 25. [`package`]: apps, themes and more on their way from one computer to another.
-//! 26. [`people`]: others who use SalmOS, and what goes between their agents.
-//! 27. [`online`]: the small server between them.
-//! 28. [`typing`]: two people in the same text.
-//! 29. [`remote`]: a copy of somebody else's desktop.
-//! 30. [`ports`]: the traits that connect the engine to the outside world.
+//! 26. [`program`]: an app that is a WebAssembly program, and how SalmOS talks with it.
+//! 27. [`people`]: others who use SalmOS, and what goes between their agents.
+//! 28. [`online`]: the small server between them.
+//! 29. [`typing`]: two people in the same text.
+//! 30. [`remote`]: a copy of somebody else's desktop.
+//! 31. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -54,6 +55,7 @@ pub mod page;
 pub mod people;
 pub mod picture;
 pub mod ports;
+pub mod program;
 pub mod remote;
 pub mod run;
 pub mod schedule;
@@ -99,6 +101,7 @@ pub use people::{
 };
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
+pub use program::{Around, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};
 pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};

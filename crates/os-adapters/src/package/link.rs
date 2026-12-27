@@ -44,7 +44,8 @@ fn file_address(link: &str) -> Result<Url, OsError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::MAX_BYTES;
+    use os_core::package::MAX_BYTES;
+
     use super::super::website::{page, website};
     use super::*;
 

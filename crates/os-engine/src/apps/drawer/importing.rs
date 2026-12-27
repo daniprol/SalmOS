@@ -3,7 +3,7 @@
 
 use os_core::package::ENDING;
 use os_core::{
-    Actor, Command, IconName, May, Message, OsError, Package, PackageKind, PackageSource,
+    Actor, App, Command, IconName, May, Message, OsError, Package, PackageKind, PackageSource,
     PackedFile, Source, tr,
 };
 use serde::Serialize;
@@ -11,10 +11,12 @@ use serde_json::{Value, json};
 
 use super::Model;
 use crate::apps::widgets::{browse, send};
-use crate::desktop::{PackedSpace, may_of_all};
+use crate::desktop::{PackedSpace, count_files, may_of_all, programs_in};
 use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
+use crate::wasm::look;
+use crate::wasm::packages::program_in;
 
 const LUA: &str = ".lua";
 /// Every theme has a line with this word, and other JSON files rarely do.
@@ -47,7 +49,9 @@ pub enum Chosen {
 /// What is in the chosen file, or behind the link.
 #[derive(Serialize)]
 pub struct Candidate {
+    /// Empty for a compiled app.
     pub code: String,
+    pub is_compiled: bool,
     pub icon: IconName,
     #[serde(skip)]
     pub package: Package,
@@ -243,20 +247,33 @@ impl Candidate {
         };
         let mut icon = IconName::File;
         let mut code = package.code().unwrap_or_default().to_string();
+        let mut is_compiled = false;
         let about = match (package.kind, problem) {
             (_, Some(problem)) => Err(problem),
             (PackageKind::Theme, None) => Err(String::new()),
-            (PackageKind::App, None) => match load(&package.name, &code) {
-                Ok(app) => {
-                    icon = os_core::App::icon(&app);
-                    let may = limited(&package, May::of(&app));
-                    let (head, rest) = read(&code);
-                    code = head.above(&pin(rest, &may));
-                    package.files.insert(package.entry.clone(), PackedFile::Text(code.clone()));
-                    Ok(About::App(os_core::App::title(&app).into(), may))
-                }
-                Err(error) => Err(error.to_string()),
-            },
+            (PackageKind::App, None) => {
+                let program = program_in(&package);
+                is_compiled = program.is_some();
+                let app: Result<Box<dyn App>, OsError> = match program {
+                    Some(program) => program
+                        .and_then(|program| look(&package.name, &program))
+                        .map(|app| Box::new(app) as _),
+                    None => load(&package.name, &code).map(|app| Box::new(app) as _),
+                };
+                app.map_err(|error| error.to_string()).map(|app| {
+                    icon = app.icon();
+                    let may = limited(&package, May::of(app.as_ref()));
+                    if is_compiled {
+                        package.may = may.clone();
+                    } else {
+                        let (head, rest) = read(&code);
+                        code = head.above(&pin(rest, &may));
+                        let file = PackedFile::Text(code.clone());
+                        package.files.insert(package.entry.clone(), file);
+                    }
+                    About::App(app.title().into(), may)
+                })
+            }
             (PackageKind::Space, None) => {
                 icon = IconName::Globe;
                 about_space(&package).map_err(|error| error.to_string())
@@ -266,7 +283,7 @@ impl Candidate {
             )
             .into()),
         };
-        Candidate { code, icon, package, source, about }
+        Candidate { code, is_compiled, icon, package, source, about }
     }
 }
 
@@ -275,11 +292,12 @@ fn about_space(package: &Package) -> Result<About, OsError> {
     let packed = PackedSpace::of(package)?;
     let codes = packed.windows.iter().filter_map(|window| window.saved.source.as_ref());
     let mays = codes.filter_map(|code| load("app", read(code).1).ok().map(|app| May::of(&app)));
-    let mays: Vec<May> = mays.collect();
+    let programs = programs_in(package).filter_map(|bytes| look("app", &bytes.ok()?).ok());
+    let mays: Vec<May> = mays.chain(programs.map(|app| May::of(&app))).collect();
     Ok(About::Space {
         may: (!mays.is_empty()).then(|| may_of_all(mays)),
         windows: packed.windows.into_iter().map(|window| window.title).collect(),
-        files: package.files.len(),
+        files: count_files(package),
     })
 }
 
