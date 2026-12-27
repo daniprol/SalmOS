@@ -334,8 +334,10 @@ impl Runtime {
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
             | Command::Notify { .. }
+            | Command::OpenPath { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
             Command::OpenDocument { .. }
+            | Command::CloseDocument { .. }
             | Command::EditDocument { .. }
             | Command::FindInDocument { .. }
             | Command::ReadCells { .. } => self.use_document(&request),

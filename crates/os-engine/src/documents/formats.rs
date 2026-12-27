@@ -243,7 +243,12 @@ impl Runtime {
                 let reason = in_words(error);
                 document.refuse(version, reason.clone());
                 document.edited_ms = (document.version != version).then_some(now);
-                for window_id in self.documents.windows_of(&path) {
+                let windows = self.documents.windows_of(&path);
+                // Its window has closed or shows another file. It stays as it is until somebody opens it again.
+                if windows.is_empty() {
+                    self.show_error("", format!("{path}: {reason}"));
+                }
+                for window_id in windows {
                     self.set_error(&window_id, Some(reason.clone()));
                 }
             }

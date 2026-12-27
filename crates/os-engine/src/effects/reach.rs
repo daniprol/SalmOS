@@ -41,6 +41,8 @@ impl Workspace {
             Command::ListDir { path }
             | Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
+            | Command::CloseDocument { path }
+            | Command::OpenPath { path, .. }
             | Command::FindInDocument { path, .. }
             | Command::ReadCells { path, .. }
             | Command::EditDocument { path, .. }
@@ -171,6 +173,7 @@ fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a s
         Command::ListDir { path }
         | Command::ReadFile { path, .. }
         | Command::OpenDocument { path }
+        | Command::OpenPath { path, .. }
         | Command::FindInDocument { path, .. }
         | Command::ReadCells { path, .. }
         | Command::OpenPicture { path, .. }

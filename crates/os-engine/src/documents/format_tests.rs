@@ -140,6 +140,32 @@ fn a_save_that_would_lose_something_does_not_happen() {
 }
 
 #[test]
+fn a_window_that_closes_does_not_wait_and_what_can_not_be_saved_is_still_there_later() {
+    let mut desk = TestDesk::with_toy("red|a\n");
+    let close = || Command::CloseDocument { path: "a.toy".into() };
+    desk.types(step(0, &["a"], &["b"]));
+    desk.run("one", close());
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|b\n");
+    assert!(desk.os.documents.loaded.is_empty());
+
+    desk.person("one", "show", json!({ "path": "a.toy" }));
+    desk.settles();
+    desk.types(step(0, &["b"], &["impossible"]));
+    desk.run("one", close());
+    desk.passes(1100);
+    desk.settles();
+    let screen = serde_json::to_string(&desk.os.desktop()).unwrap();
+    assert!(screen.contains("a.toy: this can't be saved"), "{screen}");
+    desk.person("one", "show", json!({ "path": "a.toy" }));
+    assert_eq!(
+        (desk.text("one").as_str(), desk.read("a.toy").unwrap().as_str()),
+        ("impossible", "red|b\n")
+    );
+}
+
+#[test]
 fn what_another_program_wrote_stays_and_what_was_typed_goes_into_it() {
     let mut desk = TestDesk::with_toy("red|a\nblue|b\n");
     desk.types(step(1, &["b"], &["typed"]));
