@@ -146,7 +146,7 @@ pub struct SystemInfo {
     /// The apps that agents make or made, the latest first.
     #[serde(default)]
     pub builds: Vec<Build>,
-    /// The copies of the files that agents work or worked on, the latest first.
+    /// The copies of the files that agents work or worked on, oldest first.
     #[serde(default)]
     pub branches: Vec<Branch>,
     pub windows: Vec<WindowInfo>,

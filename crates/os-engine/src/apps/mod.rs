@@ -14,6 +14,7 @@ mod bin;
 pub(crate) mod browser;
 mod builds;
 mod chat;
+mod copies;
 mod drawer;
 mod file_kinds;
 mod file_manager;

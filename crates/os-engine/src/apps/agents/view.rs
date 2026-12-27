@@ -5,7 +5,7 @@ use os_core::{
     ButtonKind, IconName, Outcome, Run, RunStep, StepState, TextStyle, UiNode, Used, tr, tr_with,
 };
 
-use super::Agents;
+use super::{Agents, Page};
 use crate::apps::usage::{money, short};
 use crate::apps::widgets::{column, dim, note, page, row, section, shorten, split, text};
 
@@ -13,9 +13,10 @@ const MAX_TITLE: usize = 70;
 
 impl Agents {
     pub(super) fn default_view(&self) -> UiNode {
-        let (tools, content) = match self.shows_builds {
-            true => (self.builds.tools(), self.builds.content(&self.runs)),
-            false => (self.tools(), self.content()),
+        let (tools, content) = match self.page {
+            Page::Runs => (self.tools(), self.content()),
+            Page::Builds => (self.builds.tools(), self.builds.content(&self.runs)),
+            Page::Copies => (self.copies.tools(), self.copies.content(&self.runs)),
         };
         let toolbar = row([self.page_buttons(), tools].concat());
         page(tr("Agents"), 880, 520, [vec![toolbar], content].concat())
@@ -23,10 +24,10 @@ impl Agents {
 
     /// The pages of the window.
     fn page_buttons(&self) -> Vec<UiNode> {
-        let button = |id, label: &str, is_shown| {
+        let button = |id, label: &str, page| {
             let mut button = UiNode::button(id, label, ButtonKind::Normal);
             if let UiNode::Button { active, .. } = &mut button {
-                *active = is_shown;
+                *active = page == self.page;
             }
             button
         };
@@ -34,9 +35,15 @@ impl Agents {
             0 => tr("Builds").into(),
             ready => tr_with("Builds: {ready} ready", &[("ready", &ready)]),
         };
+        let copies = match self.copies.waiting() {
+            0 => tr("Copies").into(),
+            1 => tr("Copies: 1 waits").into(),
+            waiting => tr_with("Copies: {waiting} wait", &[("waiting", &waiting)]),
+        };
         vec![
-            button("runs", tr("Runs"), !self.shows_builds),
-            button("builds", &builds, self.shows_builds),
+            button("runs", tr("Runs"), Page::Runs),
+            button("builds", &builds, Page::Builds),
+            button("copies", &copies, Page::Copies),
         ]
     }
 
@@ -171,14 +178,15 @@ impl Agents {
         ])
     }
 
-    /// Such as `Notes · 4:10 · 48 k tokens · $0.31 · 3 helpers`, with what the helpers used.
+    /// Such as `On a copy · Notes · 4:10 · 48 k tokens · $0.31 · 3 helpers`, with what the helpers used.
     fn facts(&self, run: &Run) -> String {
         let helpers: Vec<&Run> = self.helpers(&run.id).collect();
         let used = helpers.iter().fold(run.used.clone(), |sum, helper| add(sum, &helper.used));
-        let mut facts = vec![match run.window_title.as_str() {
+        let mut facts: Vec<String> = self.copies.about(run).into_iter().collect();
+        facts.push(match run.window_title.as_str() {
             "" => tr("Whole desktop").into(),
             title => title.into(),
-        }];
+        });
         facts.extend(run.mode.map(|mode| tr(mode.name()).to_string()));
         facts.extend(self.time_of(run));
         let tokens = used.input_tokens + used.output_tokens;

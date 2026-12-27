@@ -36,6 +36,7 @@ impl Runtime {
                 self.branches.change(id, |it| {
                     (it.branch.state, it.branch.decided_ms) = (BranchState::Ready, None);
                 })?;
+                self.announce_copy();
             }
             "os.discard_branch" if is_open => self.discard(id)?,
             "os.keep_branch" if is_open => return self.keep_branch(message, &branch),

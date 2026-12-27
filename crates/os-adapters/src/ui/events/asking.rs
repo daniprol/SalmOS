@@ -15,6 +15,7 @@ use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
 use crate::ui::hit::widget_at;
 use crate::ui::mode::{BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, MODE};
+use crate::ui::on_copy::{COPY, DISCARD_COPY, KEEP_COPY, LOOK_AT_COPY};
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
 
 /// The page of Settings that explains how to connect an agent.
@@ -158,7 +159,7 @@ impl Controller {
             return self.open_setup();
         }
         let window = asked_about(desktop, &self.view).and_then(UiNode::id).unwrap_or(DESKTOP);
-        let mut payload = json!({ "prompt": request });
+        let mut payload = self.request(&request, conversation_id(desktop, &self.view));
         if let Some(target) = self.view.pointed.take().filter(|key| is_in(key, window)) {
             payload["target"] = target.widget.into();
         }
@@ -212,11 +213,7 @@ impl Controller {
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
             }
             RESUME => return Some(os_message(DESKTOP, "os.resume_agent", json!({}))),
-            RETRY => {
-                let Run { window_id, request, .. } = answer?;
-                self.view.agent_box.answer = None;
-                return Some(os_message(window_id, "os.ask", json!({ "prompt": request })));
-            }
+            RETRY => return Some(self.ask_again(answer?)),
             SHOW_CHANGES => {
                 let Run { id, changed, .. } = answer?;
                 let (from, to) = (*changed)?;
@@ -256,6 +253,8 @@ impl Controller {
             BOX_DENY | BOX_ALLOW | BOX_ALWAYS | BOX_TRUST => {
                 return self.answer_card(button, scene);
             }
+            LOOK_AT_COPY | KEEP_COPY | DISCARD_COPY => return self.press_copy(button, scene),
+            other if other.starts_with(COPY) => return self.press_copy(other, scene),
             other if other.starts_with(MODE) => return self.press_mode(other, scene),
             BOX_START_YOLO | BOX_NO_YOLO | BOX_UNDO_YOLO => return self.press_mode(button, scene),
             other => {
@@ -297,7 +296,7 @@ fn show_steps(run: &Run) -> Message {
     open_app("agents", "show", json!({ "run": run.id }))
 }
 
-fn open_app(app: &str, msg_type: &str, payload: serde_json::Value) -> Message {
+pub(super) fn open_app(app: &str, msg_type: &str, payload: serde_json::Value) -> Message {
     let message = json!({ "msg_type": msg_type, "payload": payload });
     os_message(DESKTOP, "os.open", json!({ "app": app, "reuse": true, "message": message }))
 }

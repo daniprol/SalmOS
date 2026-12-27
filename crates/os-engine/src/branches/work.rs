@@ -204,7 +204,7 @@ impl Runtime {
                 return;
             }
         };
-        // An attempt that changed nothing still is an answer that the person can read.
+        // Its run still has the answer.
         if compared.changed.files() == 0 {
             let folder = self.branches.remove(id);
             return self.delete_folders(vec![folder]);
@@ -214,6 +214,14 @@ impl Runtime {
             it.brief = compared.brief;
         });
         self.show_problem(changed);
+        self.announce_copy();
+    }
+
+    /// The window with the copies looks at them again.
+    pub(super) fn announce_copy(&mut self) {
+        // What it asks for depends on the state of the copy.
+        self.observe();
+        self.announce_changed_files();
     }
 
     pub(crate) fn show_problem(&mut self, result: Result<(), OsError>) {

@@ -1,5 +1,6 @@
 //! Agents: what the agents and their helpers do and did, with every step. Each one can be stopped,
-//! paused and undone here. The second page has the apps that they build, see [`Builds`].
+//! paused and undone here. The second page has the apps that they build, see [`Builds`], and
+//! the third what they changed on copies of the files, see [`Copies`].
 //!
 //! The OS gives this app the long inputs and outputs of the steps, and only while its window shows.
 
@@ -12,17 +13,20 @@ pub use view::plan;
 use os_core::{
     Actor, App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work, tr,
 };
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::builds::{self, Builds};
+use super::copies::{self, Copies};
 use super::widgets::send;
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
 use crate::lua::LuaHooks;
 
-const MESSAGES: [&str; 10] = [
+const MESSAGES: [&str; 11] = [
     builds::ALL_STEPS,
     "builds",
     "changes",
+    "copies",
     "pause",
     "run",
     "runs",
@@ -31,6 +35,15 @@ const MESSAGES: [&str; 10] = [
     "stop",
     "undo",
 ];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Page {
+    #[default]
+    Runs,
+    Builds,
+    Copies,
+}
 
 #[derive(Default)]
 pub struct Agents {
@@ -42,8 +55,8 @@ pub struct Agents {
     work: Work,
     has_agent: bool,
     builds: Builds,
-    /// The page with the builds shows, and not the one with the runs.
-    shows_builds: bool,
+    copies: Copies,
+    page: Page,
     hooks: LuaHooks,
 }
 
@@ -65,33 +78,40 @@ impl App for Agents {
             "picked": self.picked,
             "step": self.step,
             "runs": runs,
-            "shows_builds": self.shows_builds,
+            "page": self.page,
             "builds": self.builds.state_json(),
+            "copies": self.copies.state_json(),
         })
     }
 
     fn available_messages(&self) -> Vec<String> {
-        self.hooks.messages(&[&MESSAGES[..], &builds::MESSAGES].concat(), &self.view())
+        let all = [&MESSAGES[..], &builds::MESSAGES, &copies::MESSAGES].concat();
+        self.hooks.messages(&all, &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
         }
-        if let Some(shows_builds) = opened_page(&msg) {
+        if let Some(page) = opened_page(&msg) {
             // Only the person turns the page, because a click of theirs may already be on its way.
             if msg.actor == Actor::Human {
-                self.builds.leave();
-                self.shows_builds = shows_builds;
                 if msg.msg_type == builds::ALL_STEPS {
-                    (self.picked, self.step) = (self.builds.run(), None);
+                    let run = match self.page {
+                        Page::Copies => self.copies.run(),
+                        _ => self.builds.run(),
+                    };
+                    (self.picked, self.step) = (run, None);
                 }
+                self.builds.leave();
+                self.page = page;
             }
         }
-        if self.shows_builds || msg.msg_type == "build_read" {
-            return self.builds.change(&msg).into_iter().collect();
+        match (msg.msg_type.as_str(), self.page) {
+            ("build_read", _) | (_, Page::Builds) => self.builds.change(&msg).into_iter().collect(),
+            (_, Page::Copies) => self.copies.change(&msg),
+            (_, Page::Runs) => self.change(&msg).into_iter().collect(),
         }
-        self.change(&msg).into_iter().collect()
     }
 
     fn view(&self) -> UiNode {
@@ -119,6 +139,7 @@ impl App for Agents {
         self.work = system.work.clone();
         self.has_agent = system.agent.is_some();
         self.builds.observe(system);
+        self.copies.observe(system);
     }
 }
 
@@ -185,13 +206,15 @@ impl Agents {
     }
 }
 
-/// Whether a message opens the page with the builds, or the one with the runs. The agent box opens
-/// the window with `show` and one of either kind.
-fn opened_page(msg: &Message) -> Option<bool> {
+/// The page that a message opens. The agent box opens the window with `show` and what it should show.
+fn opened_page(msg: &Message) -> Option<Page> {
     match msg.msg_type.as_str() {
-        "builds" => Some(true),
-        "runs" | builds::ALL_STEPS => Some(false),
-        "show" => Some(msg.text("build").is_some()),
+        "builds" => Some(Page::Builds),
+        "copies" => Some(Page::Copies),
+        "runs" | builds::ALL_STEPS => Some(Page::Runs),
+        "show" if msg.text("build").is_some() => Some(Page::Builds),
+        "show" if msg.text("copy").is_some() => Some(Page::Copies),
+        "show" => Some(Page::Runs),
         _ => None,
     }
 }
