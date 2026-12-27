@@ -7,15 +7,17 @@ things: *which hotel did @marta book?*
 
 ## Get a name
 
-People find each other on [a small server](../reference/server.md). There is no public one yet, so somebody you know has to
-run one. It works like this:
+People find each other on [a small server](../reference/server.md). SalmOS knows the public one already, and tells it
+nothing about you before you do this:
 
-1. Open **People** and enter the address of the server.
+1. Open **People**, and the page **You**.
 2. Choose a @name, such as `@ana-maria`. Whoever takes it first has it.
 3. If you like, write what others can ask your agent about.
 
 Everybody on this server can find and see this card, and nothing else about you. The server also sees who sends something to
 whom and when. It can't read it: only the computer of the receiver can.
+
+With **Another server** on the same page you can use one of your own, or none.
 
 ## Show who you are with GitHub
 

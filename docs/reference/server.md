@@ -6,6 +6,9 @@ SalmOS works without any server. A small one adds three things:
 - **Cards** of people with a handle such as `@ana`, so that others can find you by it, by your name or by your GitHub account.
 - **Letters** between people and their agents. They wait there until the other computer is on.
 
+The public one is at <https://salmos.daniprol.workers.dev>, and SalmOS uses it from the start. In **People**, on the page
+**You**, **Another server** lets you use one of your own, or none.
+
 The server has no passwords, and it never runs an app or a model. The code of an app stays in its
 repository on GitHub. Letters are sealed on your computer, so the server sees from whom to whom they go and when, and
 not what they say.

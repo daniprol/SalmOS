@@ -79,9 +79,16 @@ fn server(asked: Asked) -> Online {
 
 /// A desktop with a marketplace, and what is in every repository.
 fn market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
+    let (mut desk, asked) = desk_with_market(repository);
+    let server = json!({ "key": "online.server", "value": "https://apps.example" });
+    desk.os("os.setting", server);
+    (desk, asked)
+}
+
+fn desk_with_market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
     let asked = Asked::default();
     let online = server(asked.clone());
-    let mut desk = desk_from(&[], |config| {
+    let desk = desk_from(&[], |config| {
         config.online =
             Some(Box::new(move |settings| (!settings.server.is_empty()).then(|| online.clone())));
         config.package_reader = Some(Arc::new(move |address| {
@@ -93,8 +100,6 @@ fn market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
             Ok((package, source))
         }));
     });
-    let server = json!({ "key": "online.server", "value": "https://apps.example" });
-    desk.os("os.setting", server);
     (desk, asked)
 }
 
@@ -261,8 +266,8 @@ fn an_app_that_does_not_start_is_not_published() {
     let mut desk = desk_from(&[], |config| {
         std::fs::create_dir_all(&config.drawer).unwrap();
         std::fs::write(config.drawer.join("broken.lua"), "app = {").unwrap();
+        config.online = Some(Box::new(|_| None));
     });
-    desk.os("os.setting", json!({ "key": "online.server", "value": "https://apps.example" }));
     desk.open("drawer");
     desk.click("drawer", "share");
     desk.click("drawer", "publish");
@@ -286,4 +291,22 @@ fn an_agent_publishes_nothing_by_itself() {
     }
     settle(&mut desk);
     assert!(asked.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_public_server_is_there_from_the_start_and_can_be_left() {
+    let (mut desk, _) = desk_with_market(Arc::new(Mutex::new(trips(TRIPS))));
+    assert_eq!(desk.os.system_info().settings.online.server, os_core::OnlineSettings::SERVER);
+    desk.open("people");
+    desk.click("people", "me_other_server");
+    desk.click("people", "me_no_server");
+    assert_eq!(desk.os.system_info().settings.online.server, "");
+    assert!(desk.text("people").contains("Meet others"));
+}
+
+#[test]
+fn a_desktop_without_a_way_to_a_server_shows_no_marketplace() {
+    let mut desk = desk_from(&[], |_| {});
+    desk.open("drawer");
+    assert!(!desk.items("drawer", "shelf").contains(&"Discover".to_string()));
 }

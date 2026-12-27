@@ -13,6 +13,7 @@ pub struct Model {
     draft: Option<Card>,
     /// The draft is on its way to the server. It stays here in case somebody else has the name.
     is_sent: bool,
+    /// The address that the person types, while they choose another server.
     server: Option<String>,
 }
 
@@ -27,6 +28,11 @@ impl Model {
                 let server = self.server.take().unwrap_or(value);
                 let setting = json!({ "key": "online.server", "value": server.trim() });
                 return vec![send("os.setting", setting)];
+            }
+            "me_other_server" => self.server = Some(system.settings.online.server.clone()),
+            "me_no_server" => {
+                self.server = None;
+                return vec![send("os.setting", json!({ "key": "online.server", "value": "" }))];
             }
             "me_change" => (self.draft, self.is_sent) = (Some(draft()), false),
             "me_cancel" => self.draft = None,
@@ -46,7 +52,9 @@ impl Model {
 
     pub fn view(&self, system: &SystemInfo) -> Vec<UiNode> {
         let mut parts = match &system.circle.me {
-            _ if system.settings.online.server.is_empty() => vec![self.choose_server(system)],
+            _ if self.server.is_some() || system.settings.online.server.is_empty() => {
+                vec![self.choose_server(system)]
+            }
             Some(me) if self.draft.as_ref().is_none_or(|it| self.is_sent && is_same(it, me)) => {
                 let change = button("me_change", tr("Change…"), true);
                 vec![card(me, system.circle.github.as_deref(), vec![change])]
@@ -62,13 +70,24 @@ impl Model {
  publish apps, and for nothing else. SalmOS sees only what is public.",
             );
             parts.push(github::view(&system.circle, why));
+            if self.server.is_none() {
+                parts.push(row(vec![button("me_other_server", tr("Another server"), true)]));
+            }
         }
         parts.push(UiNode::Separator);
         parts
     }
 
     fn choose_server(&self, system: &SystemInfo) -> UiNode {
-        let server = self.server.as_ref().unwrap_or(&system.settings.online.server);
+        let known = &system.settings.online.server;
+        let server = self.server.as_ref().unwrap_or(known);
+        let mut choice = vec![
+            input("me_server", server, "https://…"),
+            button("me_use_server", tr("Use this server"), !server.trim().is_empty()),
+        ];
+        if !known.is_empty() {
+            choice.push(button("me_no_server", tr("Use no server"), true));
+        }
         section(
             tr("Meet others"),
             vec![
@@ -76,10 +95,7 @@ impl Model {
                     "People find each other on a small server. It knows your @name, and to whom \
  you send something and when. It can't read it.",
                 )),
-                row(vec![
-                    input("me_server", server, "https://…"),
-                    button("me_use_server", tr("Use this server"), !server.trim().is_empty()),
-                ]),
+                row(choice),
             ],
         )
     }
