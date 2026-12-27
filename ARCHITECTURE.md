@@ -15,7 +15,8 @@ os-bin ──► os-engine ──► os-core
                   └──────► os-look
 ```
 
-`os-web` has the same arrows as `os-bin`. `os-sdk` and `os-server` only depend on `os-core`, and nothing here depends on them.
+`os-web` has the same arrows as `os-bin`. `os-sdk` and `os-server` only depend on `os-core`, and nothing here depends on them. `os-xlsx` depends on
+nothing here, and nothing uses it yet: it waits for the spreadsheet.
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
@@ -23,6 +24,7 @@ os-bin ──► os-engine ──► os-core
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, mlua, `wasmi`, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
 | `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, mail, Chromium, pictures | `os-core`, `os-look` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
+| `os-xlsx` | Changes Excel files in place, so that they lose nothing | `ironcalc`, `quick-xml` and `zip`, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 | `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
 | `os-sdk` | The kit for apps in Rust that become a WebAssembly program, such as `examples/earth` | `os-core` |

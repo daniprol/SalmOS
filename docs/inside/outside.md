@@ -1,6 +1,7 @@
 # Inside: the outside world
 
-*For people who read or change the code. Everything here is in `os-adapters`, and the engine meets it only through types of `os-core`.*
+*For people who read or change the code. Everything here is in `os-adapters`, and the engine meets it only through types of `os-core`.
+Only the part about Excel files is a crate of its own, `os-xlsx`.*
 
 All of these have the same pattern. The engine decides *whether* something may happen, and an adapter only *does* it. What comes back is a message
 like every other, and its words are data that a stranger may have written.
@@ -55,6 +56,23 @@ GitHub, Google Calendar and Gmail, over the Model Context Protocol.
 
 `picture/` starts a second `salmos` for each file. It gets the open file as its input and little time, and answers with pixels. Its
 memory has a limit too, but not on Windows.
+
+## Excel files
+
+`os-xlsx` saves what a person did in a spreadsheet. No app uses it yet.
+
+- **It changes the original, and never writes a new file from a model.** An Excel file is a zip archive of XML parts, with things in it that no library knows. `save` takes the
+  original bytes and the steps of the person. It rewrites the elements that the steps are about, and copies all others as they are written.
+- **All or nothing.** A step is done in the whole file, or refused with a reason (`Refused`). A new row also moves formulas on other sheets, names, tables, rules for colors, comments,
+  pictures and charts. `moving/rules.rs` is the one list of the places where a file has references. Something in another place that looks like one stops the change.
+- **No saved result is out of date.** [IronCalc](https://www.ironcalc.com) only calculates, it never writes. Its result goes into the file when it also found the one that Excel had saved
+  before the change. Every other formula that the change can reach loses its result, and Excel calculates it when it opens the file.
+- **What it refuses:** a change through a pivot table, a formula that fills several cells or, in some cases, a table; formulas about several sheets at once; new formulas that fill several
+  cells, such as `FILTER`, and those with `LET` or `LAMBDA`; files with a password or a signature.
+- **It must run in a process of its own**, with a limit for time and memory. IronCalc needs minutes for some files, and formulas with thousands of brackets crash it. After that, the
+  same call with `Calculator::Excel` saves without it. IronCalc also prints to the standard output, so nothing else may count on that.
+- For the app: apply a step to the bytes with this crate and read them again, instead of IronCalc's own way to insert or delete rows and columns. That one loses names and turns some texts into
+  numbers.
 
 ## Packages and data from websites
 

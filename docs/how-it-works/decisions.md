@@ -215,6 +215,17 @@ from all other programs.
 **Said no to:** building the desktop again from all events that ever happened. It sounds elegant. But the code of apps changes here all the time, so
 the same events wouldn't give the same desktop. SalmOS saves how things are, and keeps both sides of each change for undo.
 
+### Your Excel file, changed in place
+
+`os-xlsx` changes the few places of an `.xlsx` file that you changed, and copies the rest as it is. The spreadsheet that will use it isn't built yet.
+
+**Why:** the usual way is to read a file into a model and write the model back. What the model doesn't know is gone. We changed one cell in more than 300 test files of
+Apache POI that way: one library lost something in 249 of them and another in 171, such as charts, pictures or comments. In place, nothing was lost.
+
+**Price:** each kind of change has to know every place in the file that it touches. Where that isn't sure, SalmOS says no instead of guessing.
+
+**Said no to:** saving a copy without the things that got lost. People would notice weeks later.
+
 ### One history for all
 
 **Why:** when an agent changes a file, an app and a window for one request, that is one thing for you.
