@@ -18,6 +18,7 @@
 //! - [`server`]: the host's side, and `connection` for what happens with each client.
 //! - [`client`]: the viewer's side. [`RemoteDesktop`] keeps the copy.
 //! - [`diff`]: finds what changed.
+//! - `light`: what is left out because it would be too much.
 //! - [`link`]: the secret link that a host gives away, which also says how to connect.
 //! - `wire`: one connection, over `websocket` or `quic`. Nothing else knows the difference.
 //! - [`pairing`]: how a new computer of the person gets in, with three words. `nearby` finds it in the network.
@@ -34,6 +35,7 @@ pub mod client;
 mod connection;
 pub mod device_keys;
 pub mod diff;
+mod light;
 pub mod link;
 pub mod local;
 mod nearby;

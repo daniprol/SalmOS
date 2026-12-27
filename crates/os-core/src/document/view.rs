@@ -6,6 +6,7 @@ use super::cells::CELL;
 use super::looks::CellMark;
 use super::results::Results;
 use super::{Line, LineKind, Mark};
+use crate::picture::PictureInText;
 
 /// How a document looks in its widget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -92,6 +93,9 @@ pub struct Seen {
     /// The number of each of `lines` in its list, such as `3.`, or none at all when nothing here has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub numbers: Vec<String>,
+    /// The pictures of the letters in `lines` that stand for one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<PictureInText>,
     /// What cells show instead of their words: one list for each of `lines`, or none at all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub results: Results,

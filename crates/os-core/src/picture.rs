@@ -12,7 +12,7 @@ use crate::error::OsError;
 pub type PictureReader = Arc<dyn Fn(&Path, usize) -> Result<OpenedPicture, OsError> + Send + Sync>;
 
 /// Pixels as in [`crate::UiNode::BitmapBox`].
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Picture {
     pub w: u32,
     pub h: u32,
@@ -30,6 +30,40 @@ pub struct OpenedPicture {
     /// The size in the file: pixels for a photo, points for a page of a PDF.
     pub width: u32,
     pub height: u32,
+}
+
+/// A picture in a document, for the letter that stands for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PictureInText {
+    pub letter: char,
+    /// How large it is on the page, in pixels of which an inch has 96.
+    pub w: u32,
+    pub h: u32,
+    /// Whether the file has a place of its own for it, so that no words are beside it here.
+    #[serde(default)]
+    pub is_alone: bool,
+    /// Whether a printer can save it as a photo, which loses a little and is much smaller.
+    #[serde(default)]
+    pub is_photo: bool,
+    #[serde(with = "shared")]
+    pub picture: Arc<Picture>,
+}
+
+/// One picture for many who look at it.
+mod shared {
+    use std::sync::Arc;
+
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::Picture;
+
+    pub fn serialize<S: Serializer>(it: &Arc<Picture>, serializer: S) -> Result<S::Ok, S::Error> {
+        it.as_ref().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(it: D) -> Result<Arc<Picture>, D::Error> {
+        Picture::deserialize(it).map(Arc::new)
+    }
 }
 
 /// Pixels in JSON. A few are a list of numbers, which is easy to write. Many are one text with six

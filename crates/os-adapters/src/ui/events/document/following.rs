@@ -256,6 +256,7 @@ fn without_colors(seen: &Seen) -> Seen {
         numbers: Vec::new(),
         results: Vec::new(),
         changes: Vec::new(),
+        pictures: Vec::new(),
         problem: String::new(),
         table: seen.table.clone(),
         ..*seen

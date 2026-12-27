@@ -20,6 +20,7 @@ use tokio_tungstenite::tungstenite::Utf8Bytes;
 use super::connection;
 use super::device_keys::Identity;
 use super::diff::diff;
+use super::light::light;
 use super::link::{Link, Protocol};
 use super::nearby;
 use super::pairing::{Asking, Offer};
@@ -315,7 +316,7 @@ impl DesktopServer {
         parts.sort();
         parts.dedup();
         for part in &parts {
-            let desktop = desktop_of(part);
+            let desktop = light(desktop_of(part));
             self.publish_part(part, if part.is_owner { desktop } else { for_guests(desktop) })?;
         }
         // Nobody gets to see what a part was the last time that somebody had it.

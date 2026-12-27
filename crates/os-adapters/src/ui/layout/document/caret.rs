@@ -60,8 +60,9 @@ impl DocumentPart {
             return None;
         }
         let x = row.rect.x + px(letters.x_at(byte) - letters.x_at(row.range.start));
-        let h = px(row.font.size * 1.35).min(row.rect.h);
-        Some(Rect::new(x, row.rect.y + (row.rect.h - h) / 2, 1, h))
+        let words = row.words();
+        let h = px(row.font.size * 1.35).min(words.h);
+        Some(Rect::new(x, words.y + (words.h - h) / 2, 1, h))
     }
 
     /// The place in the row above or below the caret, as close to `x` as possible. `None` at the ends of the

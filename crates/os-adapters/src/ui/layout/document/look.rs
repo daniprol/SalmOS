@@ -7,6 +7,8 @@ use crate::ui::font::{Font, text_width};
 use crate::ui::layout::size::{line_height, text_font};
 use crate::ui::rect::px;
 
+/// Above and below a picture.
+pub const AROUND_PICTURE: i32 = 4;
 /// The widest lines of a page that are comfortable to read.
 const PAGE_W: f32 = 720.0;
 /// How far each space at the start of a line in a list moves it.
@@ -74,6 +76,15 @@ impl LineLook {
                 DocumentLook::Page,
                 LineKind::Plain | LineKind::Sheet | LineKind::Row | LineKind::Name,
             ) => text(TextStyle::Normal, 1.15),
+        }
+    }
+
+    /// The height of a row with a picture of this height.
+    pub fn row_with(&self, picture_h: f32) -> i32 {
+        if picture_h > 0.0 {
+            self.row_h.max(px(picture_h) + 2 * AROUND_PICTURE)
+        } else {
+            self.row_h
         }
     }
 

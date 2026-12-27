@@ -6,7 +6,8 @@ use std::ops::Range;
 use krilla::action::{Action, LinkAction};
 use krilla::annotation::{Annotation, LinkAnnotation, Target};
 use krilla::color::rgb;
-use krilla::geom::{PathBuilder, Point, Rect, Transform};
+use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
+use krilla::image::Image;
 use krilla::paint::Fill;
 use krilla::surface::Surface;
 use krilla::text::{Font as Embedded, GlyphId, KrillaGlyph};
@@ -16,11 +17,13 @@ use os_look::skin::Rgba;
 use os_look::text::{self, Font, Source, shape};
 
 use super::pages::beside;
+use super::picture::image_of;
 use super::{MARGIN, POINTS, address};
 use crate::ui::draw::{edges, ink_of};
 use crate::ui::font::text_width;
 use crate::ui::layout::DocumentRow;
 use crate::ui::layout::document::after_number;
+use crate::ui::rect::Rect as DrawnAt;
 
 /// How far letters lean: about 11 degrees, as on the screen.
 const LEAN: f32 = 0.2;
@@ -31,11 +34,13 @@ pub struct Pen<'a> {
     /// The height of the text on a page, in pixels of the layout.
     h: i32,
     fonts: HashMap<Source, Option<Embedded>>,
+    /// Those that are on a page already, by their numbers in the document.
+    pictures: HashMap<usize, Option<Image>>,
 }
 
 impl<'a> Pen<'a> {
     pub fn new(theme: &'a Theme, seen: &'a Seen, h: i32) -> Self {
-        Pen { theme, seen, h, fonts: HashMap::new() }
+        Pen { theme, seen, h, fonts: HashMap::new(), pictures: HashMap::new() }
     }
 
     /// Returns the links in the row. `w` is the width of the text, in pixels of the layout.
@@ -43,18 +48,22 @@ impl<'a> Pen<'a> {
         let Some(letters) = &row.letters else { return Vec::new() };
         self.beside(surface, row, w);
         self.number_of(surface, row);
+        for (at, place) in row.pictures() {
+            self.picture(surface, at, place);
+        }
         let line = self.seen.lines.get(row.line).map_or("", |line| &line.text);
         let mut links = Vec::new();
         let start = letters.x_at(row.range.start);
         for run in &letters.runs {
             let range = run.range.start.max(row.range.start)..run.range.end.min(row.range.end);
-            if range.start >= range.end {
+            if range.start >= range.end || run.picture.is_some() {
                 continue;
             }
             let text = &letters.text[range.clone()];
             let left = row.rect.x as f32 - start;
             let (from, to) = (left + letters.x_at(range.start), left + letters.x_at(range.end));
-            let (top, h) = (row.rect.y as f32, row.rect.h as f32);
+            let words = row.words();
+            let (top, h) = (words.y as f32, words.h as f32);
             let base = top + (h + run.font.face.cap_height() * run.font.size) / 2.0;
             let ink = ink_of(self.theme, &run.looks);
             self.letters(surface, (from, base), text, run.font, ink);
@@ -78,6 +87,18 @@ impl<'a> Pen<'a> {
         links
     }
 
+    fn picture(&mut self, surface: &mut Surface, at: usize, place: DrawnAt) {
+        let Some(picture) = self.seen.pictures.get(at) else { return };
+        let image = self.pictures.entry(at).or_insert_with(|| image_of(picture));
+        let (w, h) = (place.w as f32 * POINTS, place.h as f32 * POINTS);
+        if let Some((image, size)) = image.clone().zip(Size::from_wh(w, h)) {
+            let Point { x, y } = point(place.x as f32, place.y as f32);
+            surface.push_transform(&Transform::from_translate(x, y));
+            surface.draw_image(image, size);
+            surface.pop();
+        }
+    }
+
     /// The number of a page, in the middle of the paper.
     pub fn number(&mut self, surface: &mut Surface, number: &str, width: f32, y: f32) {
         let font = self.theme.small;
@@ -92,7 +113,8 @@ impl<'a> Pen<'a> {
         if row.range.start == 0 && !number.is_empty() {
             let x = row.rect.x - after_number(row.font) - text_width(row.font, number);
             let base = row.font.face.cap_height() * row.font.size;
-            let y = row.rect.y as f32 + (row.rect.h as f32 + base) / 2.0;
+            let words = row.words();
+            let y = words.y as f32 + (words.h as f32 + base) / 2.0;
             self.letters(surface, (x as f32, y), number, row.font, self.theme.text);
         }
         for edge in row.cell.into_iter().flat_map(edges) {
@@ -110,6 +132,8 @@ impl<'a> Pen<'a> {
         let left = x - beside(row) as f32;
         match self.seen.kind(row.line) {
             LineKind::Bullet if row.range.start == 0 => {
+                let words = row.words();
+                let (y, h) = (words.y as f32, words.h as f32);
                 let spaces = row.letters.as_ref().map_or(0.0, |letters| {
                     letters.x_at(letters.text.len() - letters.text.trim_start_matches(' ').len())
                 });

@@ -12,7 +12,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use os_core::document::sheets::is_book;
-use os_core::{Actor, FileFormat, FileLines, Line, OsError, Step, tr, tr_with};
+use os_core::{Actor, FileFormat, FileLines, Line, OsError, PictureInText, Step, tr, tr_with};
 
 use super::Document;
 use super::keeping::in_words;
@@ -28,15 +28,18 @@ const FILE_BITS: u32 = 20;
 
 /// What a document keeps of a file that is no text.
 pub struct Original {
-    format: FileFormat,
+    pub(super) format: FileFormat,
     /// The file as it was when its lines were read. Every save starts from here.
-    bytes: Arc<Vec<u8>>,
-    file: u64,
+    pub(super) bytes: Arc<Vec<u8>>,
+    pub(super) file: u64,
     pub read_only: Option<String>,
     /// The version that is being saved, and the steps that will be in the file then.
     saving: Option<(u64, Vec<Step>)>,
     /// Why the last save was refused, and the version that it was about.
     pub refused: Option<(u64, String)>,
+    /// Those that have been found so far, and whether anybody has looked for them.
+    pub(super) pictures: Vec<PictureInText>,
+    pub(super) has_looked: bool,
 }
 
 /// What came out of reading a file.
@@ -68,7 +71,16 @@ impl Original {
             lines.push(Line::default());
         }
         let bytes = Arc::new(bytes);
-        let original = Original { format, bytes, file, read_only, saving: None, refused: None };
+        let original = Original {
+            format,
+            bytes,
+            file,
+            read_only,
+            saving: None,
+            refused: None,
+            pictures: Vec::new(),
+            has_looked: false,
+        };
         Ok((original, lines))
     }
 
@@ -181,6 +193,7 @@ impl Runtime {
             }
         }
         self.announce_document(&path);
+        self.find_pictures(&path);
         // It can have changed again in the meantime.
         self.renew_document(&path);
     }

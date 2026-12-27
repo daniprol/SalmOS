@@ -92,6 +92,10 @@ impl Runtime {
             first,
             is_rich,
             numbers,
+            pictures: match &document.original {
+                Some(original) if is_rich => original.pictures_in(&lines[first..end]),
+                _ => Vec::new(),
+            },
             table,
             kinds,
             changes: Vec::new(),

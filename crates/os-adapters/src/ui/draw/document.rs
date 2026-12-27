@@ -1,6 +1,6 @@
 //! A document: its lines with their colors, the numbers beside them, the selection and the caret.
 
-use os_core::{DocumentLook, LineKind, MarkLook, UiNode};
+use os_core::{DocumentLook, LineKind, MarkLook, PictureInText, UiNode};
 use os_look::Theme;
 use os_look::canvas::rect;
 use os_look::skin::Rgba;
@@ -14,6 +14,8 @@ use crate::ui::rect::{Rect, px};
 
 /// Between a number and the text.
 const AFTER_NUMBER: i32 = 14;
+/// The edge of a picture that is selected.
+const SELECTED: i32 = 3;
 
 impl Painter<'_> {
     pub(super) fn document(&mut self, placed: &Placed, part: &DocumentPart) {
@@ -73,6 +75,9 @@ impl Painter<'_> {
             letters.for_each(|it| self.letters_of(row, it, Some(theme.dim), part.view));
         }
         for row in &part.rows {
+            for (at, place) in row.pictures() {
+                self.picture_of(&seen.pictures, at, place);
+            }
             let Some(letters) = &row.letters else {
                 self.missing_line(row);
                 continue;
@@ -94,6 +99,12 @@ impl Painter<'_> {
                 self.ui.c.clip(ground, [0.0; 4]);
                 self.ui.c.skin(ground, &marked);
                 self.letters_of(row, letters, Some(marked.ink), part.view);
+                for (at, place) in row.pictures() {
+                    // It stays to be seen, with an edge around it.
+                    self.ui.c.clip(place.inset(SELECTED).into(), [0.0; 4]);
+                    self.picture_of(&seen.pictures, at, place);
+                    self.ui.c.unclip();
+                }
                 self.ui.c.unclip();
             }
         }
@@ -111,7 +122,7 @@ impl Painter<'_> {
         let start = letters.x_at(row.range.start);
         for run in &letters.runs {
             let range = run.range.start.max(row.range.start)..run.range.end.min(row.range.end);
-            if range.start >= range.end {
+            if range.start >= range.end || run.picture.is_some() {
                 continue;
             }
             let x = row.rect.x as f32 + letters.x_at(range.start) - start;
@@ -119,7 +130,8 @@ impl Painter<'_> {
             if x > view.right() as f32 || x + w < view.x as f32 {
                 continue;
             }
-            let place = rect(x, row.rect.y as f32, w, row.rect.h as f32);
+            let words = row.words();
+            let place = rect(x, words.y as f32, w, words.h as f32);
             let theme = self.ui.t;
             let has = |look| run.looks.contains(&look);
             if has(MarkLook::Found) && ink.is_none() {
@@ -139,13 +151,19 @@ impl Painter<'_> {
         }
     }
 
+    fn picture_of(&mut self, pictures: &[PictureInText], at: usize, place: Rect) {
+        if let Some(picture) = pictures.get(at) {
+            self.photo_in_text(picture, place);
+        }
+    }
+
     /// The number of a line in a list, before its first row, and the edges of a cell.
     fn number_of(&mut self, row: &DocumentRow, number: &str) {
         let theme = self.ui.t;
         if row.range.start == 0 && !number.is_empty() {
             let w = text_width(row.font, number) + 1;
             let x = row.rect.x - after_number(row.font) - w;
-            let place = Rect::new(x, row.rect.y, w, row.rect.h);
+            let place = Rect { x, w, ..row.words() };
             self.ui.c.label(place.into(), number, row.font, theme.text, 0.0);
         }
         // The rows of a cell all have the same edges.
@@ -157,7 +175,7 @@ impl Painter<'_> {
     /// What a page has before the lines of a list or a quote, and behind code.
     fn beside_line(&mut self, part: &DocumentPart, row: &DocumentRow, kind: LineKind) {
         let theme = self.ui.t;
-        let place = row.rect;
+        let place = row.words();
         let runs = row.letters.iter().flat_map(|letters| &letters.runs);
         let shows_sign = runs.flat_map(|run| &run.looks).any(|look| *look == MarkLook::Sign);
         match kind {
@@ -175,10 +193,12 @@ impl Painter<'_> {
                 );
             }
             LineKind::Quote => {
+                let place = row.rect;
                 let x = (place.x - px(row.font.size)) as f32;
                 self.ui.c.rect(rect(x, place.y as f32, 3.0, place.h as f32), theme.line);
             }
             LineKind::Code => {
+                let place = row.rect;
                 let left = place.x - px(row.font.size);
                 let ground = Rect::new(left, place.y, part.view.right() - left, place.h);
                 self.ui.c.rect(ground.into(), theme.quiet_ground());

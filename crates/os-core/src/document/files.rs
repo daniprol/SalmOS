@@ -12,12 +12,18 @@ use super::cells::CELL;
 use super::typing::moved;
 use super::{Align, Line, LineKind, Seen, Step};
 use crate::error::OsError;
+use crate::picture::PictureInText;
 
 /// The lines of a file, or why there are none.
 pub type FileReader = Arc<dyn Fn(&[u8]) -> Result<FileLines, OsError> + Send + Sync>;
 /// The new bytes of a file, made from those that it had when its lines were read, and from the lines as they
 /// are now. When something would get lost, it is an error that says what, and nothing is saved.
 pub type FileWriter = Arc<dyn Fn(&[u8], &[Line]) -> Result<Vec<u8>, OsError> + Send + Sync>;
+
+/// The pictures in the bytes of a file, for the letters that stand for them in its lines. All of them together have at
+/// most so many pixels. Those that nobody here can show are left out.
+pub type PictureFinder =
+    Arc<dyn Fn(&[u8], u32) -> Result<Vec<PictureInText>, OsError> + Send + Sync>;
 
 /// How one kind of file becomes lines, and lines that file. Both can take seconds, and the files come from
 /// anywhere, so they are called on a background thread, and nothing in a file may stop them for ever.
@@ -27,6 +33,9 @@ pub struct FileFormat {
     pub endings: &'static [&'static str],
     pub read: FileReader,
     pub write: FileWriter,
+    /// They come after the lines, because they can take longer and somebody may want more pixels than others.
+    /// `None` for files that show no pictures.
+    pub pictures: Option<PictureFinder>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

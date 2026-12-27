@@ -14,6 +14,7 @@
 //! - [`changing`]: other letters and other looks for a paragraph, with [`differing`] and [`tidying`].
 //! - [`layout`]: the whole text with other lines, and [`layout::keeping`] what is between them.
 //! - [`writing`]: the whole file, and [`comparing`] it with what should be in it.
+//! - [`mod@pictures`]: the pictures in the text.
 //! - [`rows`]: the same for the cells of a row.
 //! - [`mod@blank`]: a new file.
 
@@ -26,6 +27,7 @@ mod layout;
 mod maker;
 mod numbering;
 mod paragraph;
+mod pictures;
 mod props;
 mod reading;
 mod rows;
@@ -39,6 +41,8 @@ mod writing;
 use os_core::{FileLines, Line, OsError, tr};
 use os_office::Unreadable;
 use thiserror::Error;
+
+pub use pictures::Found;
 
 /// The endings of the files that this can open.
 pub const ENDINGS: &[&str] = &["docx", "docm"];
@@ -67,6 +71,12 @@ pub fn read(bytes: &[u8]) -> Result<FileLines, OsError> {
     Ok(FileLines { lines: word.lines().map_err(unreadable)?, read_only })
 }
 
+/// The pictures of a file, for the letters that stand for them in its lines.
+pub fn pictures(bytes: &[u8]) -> Result<Vec<Found>, OsError> {
+    // A new file has none.
+    if bytes.is_empty() { Ok(Vec::new()) } else { pictures::pictures(bytes).map_err(unreadable) }
+}
+
 /// The file with these lines instead of its own.
 pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, OsError> {
     let blank = if original.is_empty() { blank::blank().map_err(unreadable)? } else { Vec::new() };
@@ -92,8 +102,11 @@ pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, OsError> {
 fn unreadable(error: Unreadable) -> OsError {
     OsError::File(match error {
         Unreadable::TooLarge => tr("this file is too large").into(),
-        Unreadable::Broken(_) => {
-            tr("this is no Word file, or it is broken or has a password").into()
+        Unreadable::Password => tr("the file has a password, and can't be opened here").into(),
+        Unreadable::Old => {
+            tr("the file has the format of an older Office. Save it there in the new one").into()
         }
+        Unreadable::Damaged(_) => tr("the file is damaged, or a part of it is missing").into(),
+        Unreadable::Broken(_) => tr("this is no Word file, or it is broken").into(),
     })
 }

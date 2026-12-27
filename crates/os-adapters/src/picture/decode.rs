@@ -6,7 +6,7 @@ use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::{LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
-use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, Limits};
+use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits};
 use os_core::{OpenedPicture, Picture, tr};
 
 use super::MAX_SIDE;
@@ -24,6 +24,16 @@ pub fn decode(file: Vec<u8>, page: usize) -> Result<OpenedPicture, String> {
 }
 
 fn photo(file: &[u8]) -> Result<OpenedPicture, String> {
+    let (mut image, _) = opened(file)?;
+    let (width, height) = (image.width(), image.height());
+    if width.max(height) > MAX_SIDE {
+        image = image.thumbnail(MAX_SIDE, MAX_SIDE);
+    }
+    Ok(OpenedPicture { picture: picture(&image), page: 0, pages: 1, width, height })
+}
+
+/// A photo as it is, and whether its file loses a little of it to be small.
+pub fn opened(file: &[u8]) -> Result<(DynamicImage, bool), String> {
     let in_words = |error: ImageError| match error {
         ImageError::Unsupported(_) => tr("SalmOS can't show this kind of file").to_string(),
         ImageError::Limits(_) => tr("this picture is too large").into(),
@@ -31,6 +41,7 @@ fn photo(file: &[u8]) -> Result<OpenedPicture, String> {
     };
     let reader = ImageReader::new(Cursor::new(file)).with_guessed_format();
     let mut reader = reader.map_err(|error| error.to_string())?;
+    let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_PHOTO_SIDE);
     limits.max_image_height = Some(MAX_PHOTO_SIDE);
@@ -41,13 +52,12 @@ fn photo(file: &[u8]) -> Result<OpenedPicture, String> {
     let orientation = decoder.orientation().map_err(in_words)?;
     let mut image = DynamicImage::from_decoder(decoder).map_err(in_words)?;
     image.apply_orientation(orientation);
-    let (width, height) = (image.width(), image.height());
-    if width.max(height) > MAX_SIDE {
-        image = image.thumbnail(MAX_SIDE, MAX_SIDE);
-    }
-    let (w, h) = (image.width(), image.height());
+    Ok((image, is_jpeg))
+}
+
+pub fn picture(image: &DynamicImage) -> Picture {
     let pixels = image.to_rgba8().pixels().map(|pixel| on_white(pixel.0)).collect();
-    Ok(OpenedPicture { picture: Picture { w, h, pixels }, page: 0, pages: 1, width, height })
+    Picture { w: image.width(), h: image.height(), pixels }
 }
 
 fn on_white([red, green, blue, alpha]: [u8; 4]) -> u32 {

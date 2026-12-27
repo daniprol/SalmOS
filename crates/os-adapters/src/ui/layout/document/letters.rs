@@ -1,5 +1,8 @@
 //! One line of a document as it is drawn: with spaces for its tabs, and in runs that each have one font.
 
+#[cfg(test)]
+mod tests;
+
 use std::ops::Range;
 
 use os_core::document::cells::{BREAK, CELL, PARAGRAPH};
@@ -21,7 +24,23 @@ pub struct Run {
     pub looks: Vec<MarkLook>,
     /// Where it begins, from the start of the line.
     x: f32,
+    /// The picture that its only letter stands for.
+    pub picture: Option<PictureSize>,
 }
+
+/// A picture as large as it shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PictureSize {
+    /// Which one of [`os_core::Seen::pictures`] it is.
+    pub at: usize,
+    pub w: f32,
+    pub h: f32,
+    /// It has a row of its own.
+    pub is_alone: bool,
+}
+
+/// What is in the text of a line where a picture shows.
+pub const PICTURE: char = '\u{fffc}';
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Letters {
@@ -49,18 +68,26 @@ pub enum Signs {
 }
 
 impl Letters {
-    /// `font_of` says which font some looks need together.
+    /// Words that say nothing about themselves.
+    pub fn plain(text: &str, font_of: impl Fn(&[MarkLook]) -> Font) -> Self {
+        Self::new(&Line::from(text), &[], Signs::Shown, font_of, |_, _| None)
+    }
+
+    /// `font_of` says which font some looks need together, and `picture_of` how large the picture of a letter is, in the
+    /// cell with this number.
     pub fn new(
         line: &Line,
         colors: &[Mark],
         signs: Signs,
         font_of: impl Fn(&[MarkLook]) -> Font,
+        picture_of: impl Fn(char, usize) -> Option<PictureSize>,
     ) -> Self {
         let is_hidden = |mark: &&Mark| signs == Signs::Hidden && mark.look == MarkLook::Sign;
         let hidden: Vec<&Mark> = colors.iter().filter(is_hidden).collect();
         let (text, starts) = (String::new(), vec![0]);
         let mut letters = Letters { text, runs: Vec::new(), starts, breaks: Vec::new() };
         let mut objects = Vec::new();
+        let (mut pictures, mut cell) = (Vec::new(), 0);
         let is_rich = matches!(signs, Signs::Rich | Signs::Printed);
         let mut column = 0;
         for (index, letter) in line.text.chars().enumerate() {
@@ -71,12 +98,16 @@ impl Letters {
                 letters.text.extend(std::iter::repeat_n(' ', spaces));
                 column += spaces;
             } else if is_rich && matches!(letter, CELL | PARAGRAPH | BREAK) {
+                cell += usize::from(letter == CELL);
                 letters.breaks.push((letters.text.len(), letter));
                 letters.text.push(' ');
                 column = 0;
             } else if let Some(object) = Object::with_number(letter).filter(|_| is_rich) {
                 let start = letters.text.len();
-                if signs != Signs::Printed || object.0 != Object::PageBreak {
+                if let Some(picture) = picture_of(letter, cell) {
+                    letters.text.push(PICTURE);
+                    pictures.push((start, picture));
+                } else if signs != Signs::Printed || object.0 != Object::PageBreak {
                     letters.text.push_str(&words_for(object));
                 }
                 objects.push((start..letters.text.len(), MarkLook::Comment));
@@ -106,8 +137,10 @@ impl Letters {
                 marks.iter().filter(|(it, _)| it.start <= range.start && range.end <= it.end);
             let looks: Vec<MarkLook> = over.map(|(_, look)| *look).collect();
             let font = font_of(&looks);
-            let next = x + text_length(font, &letters.text[range.clone()]);
-            letters.runs.push(Run { range, font, looks, x });
+            let picture = pictures.iter().find(|(at, _)| *at == range.start).map(|(_, it)| *it);
+            let w = picture.map(|picture| picture.w);
+            let next = x + w.unwrap_or_else(|| text_length(font, &letters.text[range.clone()]));
+            letters.runs.push(Run { range, font, looks, x, picture });
             x = next;
         }
         letters
@@ -127,8 +160,20 @@ impl Letters {
     pub fn x_at(&self, byte: usize) -> f32 {
         let run = self.runs.iter().rev().find(|run| run.range.start <= byte);
         run.map_or(0.0, |run| {
-            run.x + shape(&self.text[run.range.clone()], run.font).x_at(byte - run.range.start)
+            let inside = byte - run.range.start;
+            run.x
+                + match run.picture {
+                    Some(picture) if inside > 0 => picture.w,
+                    Some(_) => 0.0,
+                    None => shape(&self.text[run.range.clone()], run.font).x_at(inside),
+                }
         })
+    }
+
+    /// The highest picture in a row.
+    pub fn picture_h(&self, row: &Range<usize>) -> f32 {
+        let inside = self.runs.iter().filter(|run| row.contains(&run.range.start));
+        inside.filter_map(|run| run.picture).fold(0.0, |most, picture| most.max(picture.h))
     }
 
     /// The place between two letters of a row that is closest to `x` pixels from the start of the line.
@@ -136,7 +181,11 @@ impl Letters {
         let is_in = |run: &&Run| run.range.start < row.end.max(row.start + 1) && run.x <= x;
         let run = self.runs.iter().rev().find(is_in);
         let Some(run) = run.or(self.runs.first()) else { return row.start };
-        let at = closest_letter(run.font, &self.text[run.range.clone()], x - run.x);
+        let at = match run.picture {
+            Some(picture) if x - run.x > picture.w / 2.0 => run.range.len(),
+            Some(_) => 0,
+            None => closest_letter(run.font, &self.text[run.range.clone()], x - run.x),
+        };
         (run.range.start + at).clamp(row.start, row.end)
     }
 
@@ -174,7 +223,11 @@ impl Letters {
             let after = self.runs.partition_point(|run| run.range.start <= byte);
             let Some(index) = after.checked_sub(1) else { return 0.0 };
             let run = &self.runs[index];
-            run.x + shapes[index].x_at(byte - run.range.start)
+            match run.picture {
+                Some(picture) if byte > run.range.start => run.x + picture.w,
+                Some(_) => run.x,
+                None => run.x + shapes[index].x_at(byte - run.range.start),
+            }
         };
         let mut rows = Vec::new();
         let first = part.start;
@@ -183,6 +236,25 @@ impl Letters {
         for (at, letter) in self.text[part.clone()].char_indices() {
             let at = first + at;
             let end = at + letter.len_utf8();
+            let is_here = |run: &&Run| run.range.start == at && run.picture.is_some();
+            let picture = Some(letter).filter(|it| *it == PICTURE);
+            let picture = picture.and_then(|_| self.runs.iter().find(is_here)?.picture);
+            if picture.is_some_and(|picture| picture.is_alone) {
+                if start < at {
+                    rows.push(start..at);
+                }
+                if end < part.end {
+                    rows.push(at..end);
+                    (start, start_x, after_word) = (end, x_at(end), end);
+                } else {
+                    start = at;
+                }
+                continue;
+            }
+            // A row can end before a picture and after it.
+            if picture.is_some() && at > start {
+                after_word = at;
+            }
             // Spaces may hang over the edge, where nobody sees them.
             if letter != ' '
                 && x_at(end) - start_x > width + (if start == first { more } else { 0.0 })
@@ -192,7 +264,7 @@ impl Letters {
                 rows.push(start..cut);
                 (start, start_x) = (cut, x_at(cut));
             }
-            if letter == ' ' {
+            if letter == ' ' || picture.is_some() {
                 after_word = end;
             }
         }
@@ -212,83 +284,4 @@ fn words_for((object, number): (Object, u32)) -> String {
         Object::Other => tr("Object"),
     };
     format!("[{name}]")
-}
-
-#[cfg(test)]
-mod tests {
-    use os_look::text::{Face, font};
-
-    use super::*;
-
-    const MONO: Font = font(Face::JetBrains, 10.0);
-    const BOLD: Font = font(Face::InterSemi, 14.0);
-
-    fn letters(text: &str, marks: &[(usize, usize)]) -> Letters {
-        let marks =
-            marks.iter().map(|(from, to)| Mark { from: *from, to: *to, look: MarkLook::Bold });
-        let line = Line { marks: marks.collect(), ..Line::from(text) };
-        Letters::new(&line, &[], Signs::Shown, |looks| if looks.is_empty() { MONO } else { BOLD })
-    }
-
-    #[test]
-    fn a_tab_is_one_letter_and_goes_to_the_next_column() {
-        let it = letters("a\tb\t\tç", &[]);
-        assert_eq!(it.text, "a   b       ç");
-        for letter in 0..=6 {
-            assert_eq!(it.letter_at(it.byte_of(letter)), letter, "{letter}");
-        }
-        assert_eq!((it.letter_at(2), it.letter_at(3)), (1, 1), "in the middle of the first tab");
-        assert_eq!(it.byte_of(99), it.text.len());
-    }
-
-    #[test]
-    fn every_letter_is_found_where_it_is() {
-        let it = letters("some bold wörds here", &[(5, 9), (7, 15)]);
-        assert_eq!(it.runs.len(), 5);
-        let row = 0..it.text.len();
-        for (at, _) in it.text.char_indices() {
-            assert_eq!(it.closest(&row, it.x_at(at) + 0.1), at);
-        }
-        assert_eq!(it.closest(&row, 9999.0), it.text.len());
-        assert_eq!(it.closest(&(5..9), 0.0), 5);
-    }
-
-    #[test]
-    fn hidden_signs_have_no_width_but_a_place() {
-        let sign = |from, to| Mark { from, to, look: MarkLook::Sign };
-        let signs = [sign(2, 4), sign(5, 7)];
-        let of = |shown| Letters::new(&Line::from("a **b** c"), &signs, shown, |_| MONO);
-        let hidden = of(Signs::Hidden);
-        assert_eq!((hidden.text.as_str(), of(Signs::Shown).text.as_str()), ("a b c", "a **b** c"));
-        assert_eq!([2, 4, 5, 7, 8].map(|letter| hidden.byte_of(letter)), [2, 2, 3, 3, 4]);
-        assert_eq!([2, 3].map(|byte| hidden.letter_at(byte)), [4, 7]);
-    }
-
-    #[test]
-    fn rows_have_all_letters_and_fit() {
-        let it = letters("a few words and a_very_long_word_that_is_too_wide end", &[(2, 11)]);
-        let rows = it.wrap(0..it.text.len(), 100.0, 0.0);
-        assert!(rows.iter().rev().skip(1).all(|(_, is_last)| !is_last));
-        let rows: Vec<_> = rows.into_iter().map(|(row, _)| row).collect();
-        assert!(rows.len() > 3);
-        assert_eq!(rows.iter().map(|row| &it.text[row.clone()]).collect::<String>(), it.text);
-        for row in &rows {
-            let end = row.start + it.text[row.clone()].trim_end().len();
-            assert!(it.x_at(end) - it.x_at(row.start) <= 100.0, "{row:?}");
-        }
-        assert_eq!(letters("", &[]).wrap(0..0, 100.0, 0.0).len(), 1);
-    }
-
-    #[test]
-    fn a_line_of_a_word_file_has_breaks_and_pictures() {
-        let picture = Object::Picture.letter(0).unwrap();
-        let line = Line::from(&*format!("a{BREAK}{picture}b{CELL}c"));
-        let it = Letters::new(&line, &[], Signs::Rich, |_| MONO);
-        assert_eq!(it.text, "a [Picture]b c");
-        assert_eq!([2, 3].map(|letter| it.byte_of(letter)), [2, 11], "it is one letter");
-        let rows = it.wrap(0..it.text.len(), 500.0, 0.0);
-        let texts: Vec<_> = rows.iter().map(|(row, last)| (&it.text[row.clone()], *last)).collect();
-        assert_eq!(texts, [("a", true), ("[Picture]b", true), ("c", true)]);
-        assert_eq!(it.space_before(&(0..1), 100.0, 0.5), px((100.0 - it.x_at(1)) / 2.0));
-    }
 }

@@ -146,6 +146,7 @@ impl Sheet {
         let known_end = seen.first + seen.lines.len();
         let separator = seen.table.as_ref().map_or(',', |table| table.separator);
         let row = |line: usize, count: usize| DocumentRow {
+            words_h: row_h,
             cell: None,
             line,
             letters: None,
