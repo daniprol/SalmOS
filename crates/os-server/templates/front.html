@@ -5,7 +5,7 @@
 <section class="hero">
   <h1>Finally, a desktop that works for you.</h1>
   <p class="lead">Say what you want done. Agents do it in the same windows that you use, make the app that is missing, and ask your friends’ agents.</p>
-  <p class="acts"><a class="button" href="#download" data-for-system>Download SalmOS</a><a class="button second" href="/apps">See the apps</a></p>
+  <p class="acts"><a class="button" href="#download" data-for-system>Download SalmOS</a><a class="button second" href="/agora">See the apps</a></p>
   <p class="small">Free and open source, for Linux and Windows</p>
 </section>
 
@@ -56,15 +56,15 @@
   <h2>{% if cards.is_empty() %}Make an app. Then pass it on.{% else %}Or start with one that somebody made.{% endif %}</h2>
   {% if cards.is_empty() %}
   <div class="fan" aria-hidden="true"><img src="/static/theme-winxp.webp" width="800" height="450" loading="lazy" alt=""><img src="/static/theme-pop.webp" width="800" height="450" loading="lazy" alt=""><img src="/static/theme-manga.webp" width="800" height="450" loading="lazy" alt=""></div>
-  <p class="lead">The marketplace has just opened. Apps, themes and whole workspaces go there from your own GitHub repository.</p>
-  <p class="acts"><a class="button" href="/apps">Look inside</a></p>
+  <p class="lead">Agora, the marketplace, has just opened. Apps, themes and whole workspaces go there from your own GitHub repository.</p>
+  <p class="acts"><a class="button" href="/agora">Look inside</a></p>
   {% else %}
   {% include "find.html" %}
   {% include "categories.html" %}
   <ol class="list numbers">
     {% for card in cards %}{% include "row.html" %}{% endfor %}
   </ol>
-  <p class="acts"><a class="button" href="/apps">See all apps</a></p>
+  <p class="acts"><a class="button" href="/agora">See all of Agora</a></p>
   {% endif %}
 </section>
 

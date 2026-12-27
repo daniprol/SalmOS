@@ -1,4 +1,4 @@
-//! New versions of the apps that came from a repository or a link. SalmOS looks for them once a day, and
+//! New versions of the apps that came from a repository or a link, but not of those that stay at a tag or a commit. SalmOS looks for them once a day, and
 //! nothing installs itself: the person sees what changed, and then takes a version or skips it.
 
 use std::collections::BTreeMap;
@@ -35,7 +35,9 @@ impl Updates {
     /// The version that the person could take now. Empty when there is none.
     pub fn of(&self, app: &SavedApp) -> String {
         let newest = self.newest.get(&app.info.id).zip(app.installed.as_ref());
-        let newest = newest.filter(|(it, now)| **it != now.version && **it != now.skipped);
+        let newest = newest.filter(|(it, now)| {
+            now.source.address().is_some() && **it != now.version && **it != now.skipped
+        });
         newest.map(|(it, _)| it.clone()).unwrap_or_default()
     }
 }
@@ -118,8 +120,8 @@ impl Runtime {
     pub(crate) fn update_app(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, _) = self.saved_app(message)?;
         let source: PackageSource = part(message, "source")?;
-        let address = self.drawer.source(&id).and_then(PackageSource::address);
-        if address.is_none() || address != source.address() {
+        let known = self.drawer.source(&id).filter(|known| known.address().is_some());
+        if !known.is_some_and(|known| known.is_same_app(&source)) {
             return Err(OsError::Invalid(tr("that is another app").into()));
         }
         self.take_version(message, &id)
@@ -159,6 +161,9 @@ impl Runtime {
             [("title", &title), ("number", &package.version)];
         let label = tr_with("Updated {title} to version {number}", &names);
         self.put_in_drawer(message, id, Some(head.above(&new)), label)?;
+        // What the last look found was about the old place, which can have been another branch.
+        self.updates.newest.insert(id.into(), package.version);
+        self.store.set_value(UPDATES, &json!(self.updates))?;
         self.mark_shared_app(id, &source);
         self.renew_windows(&old, &new);
         Ok(())

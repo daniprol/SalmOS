@@ -16,7 +16,7 @@ pub use github::packed;
 use std::io::Read;
 use std::time::Duration;
 
-use os_core::package::{MAX_BYTES, repo_of};
+use os_core::package::{Address, MAX_BYTES};
 use os_core::{OsError, Package, PackageSource, tr, tr_with};
 use ureq::http::Response;
 use ureq::{Agent, Body, ResponseExt};
@@ -27,10 +27,10 @@ use crate::http::{certificates, is_this_computer, no_answer};
 const MAX_REDIRECTS: u32 = 5;
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// A [`os_core::PackageReader`]. The words are `owner/repo` or a link.
+/// A [`os_core::PackageReader`]. The words are an [`Address`] or a link.
 pub fn read(words: &str) -> Result<(Package, PackageSource), OsError> {
-    match repo_of(words) {
-        Some(repo) => github::read(&repo, &github::Places::default()),
+    match Address::read(words) {
+        Some(address) => github::read(&address, &github::Places::default()),
         None => link::read(words),
     }
 }

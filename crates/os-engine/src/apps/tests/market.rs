@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use os_core::{GitHubState, GitHubStep, Listing, Online, PackageSource, PackedFile, Search};
 
 use super::*;
-use crate::harness::agent;
+use crate::harness::{MockBrain, agent};
 use crate::wasm::tests::{counter, in_package};
 
 const TRIPS: &str = "app = { title = 'Trips', icon = 'globe', capabilities = {} }
@@ -37,6 +37,7 @@ fn server(asked: Asked) -> Online {
         repo: repo.into(),
         package: trips(""),
         commit: "c1".into(),
+        is_fixed: false,
         at_ms: 1,
         used: 12,
     };
@@ -46,7 +47,7 @@ fn server(asked: Asked) -> Online {
             if search.words == "storm" {
                 return Err(OsError::Invalid("no way to the server".into()));
             }
-            Ok(vec![listing("ana/trips")])
+            Ok(vec![listing("ana/trips"), listing("ana/apps/trips@v1")])
         }),
         publish: Arc::new(move |repo: String| {
             publish(format!("publish {repo}"));
@@ -89,10 +90,13 @@ fn desk_with_market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
     let asked = Asked::default();
     let online = server(asked.clone());
     let desk = desk_from(&[], |config| {
+        config.brain = Some(Box::new(MockBrain::new(Vec::new())));
         config.online =
             Some(Box::new(move |settings| (!settings.server.is_empty()).then(|| online.clone())));
         config.package_reader = Some(Arc::new(move |address| {
-            let source = PackageSource::Repo { repo: address.into(), commit: "c1".into() };
+            let is_fixed = address.ends_with("@v1");
+            let (repo, commit) = (address.into(), "c1".into());
+            let source = PackageSource::Repo { repo, commit, is_fixed };
             let package = repository.lock().unwrap().clone();
             if package.name.is_empty() {
                 return Err(OsError::Invalid("no package".into()));
@@ -111,7 +115,7 @@ fn settle(desk: &mut Desk) {
 fn an_app_is_found_looked_at_and_kept() {
     let (mut desk, asked) = market(Arc::new(Mutex::new(trips(TRIPS))));
     desk.open("drawer");
-    desk.choose("drawer", "shelf", "Discover");
+    desk.choose("drawer", "shelf", "Agora");
     settle(&mut desk);
     let page = desk.text("drawer");
     assert!(page.contains("by ana") && page.contains("Travel · 12 use it"), "{page}");
@@ -129,10 +133,60 @@ fn an_app_is_found_looked_at_and_kept() {
 }
 
 #[test]
+fn an_app_from_a_folder_at_a_tag_says_that_it_stays_there() {
+    let (mut desk, asked) = market(Arc::new(Mutex::new(trips(TRIPS))));
+    desk.open("drawer");
+    desk.choose("drawer", "shelf", "Agora");
+    settle(&mut desk);
+    desk.click("drawer", "look_at:ana/apps/trips@v1");
+    settle(&mut desk);
+    let page = desk.text("drawer");
+    assert!(page.contains("from github.com/ana/apps/trips ·"), "{page}");
+    assert!(page.contains("It stays at v1 and gets no updates"), "{page}");
+    assert!(!page.contains("takes the place of"), "{page}");
+    desk.click("drawer", "get");
+    settle(&mut desk);
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "got ana/apps/trips@v1");
+    assert!(desk.text("drawer").contains("version 1.0 · stays at v1"));
+    assert!(!desk.items("drawer", "shelf").contains(&"Updates".to_string()));
+
+    // The same app from a branch, which goes on.
+    desk.act("drawer", "find", Interaction::Submit("ana/apps/trips@beta".into()));
+    settle(&mut desk);
+    let page = desk.text("drawer");
+    assert!(page.contains("Its updates come from the branch beta"), "{page}");
+    assert!(page.contains("It takes the place of version 1.0"), "{page}");
+    desk.click("drawer", "get");
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("version 1.0 · branch beta"));
+    assert_eq!(desk.items("drawer", "pick"), ["Trips"]);
+    assert!(desk.items("drawer", "shelf").contains(&"Updates".to_string()));
+}
+
+#[test]
+fn the_agent_puts_an_app_into_its_folder() {
+    let (mut desk, _) = market(Arc::new(Mutex::new(trips(TRIPS))));
+    desk.os.open_app_from_source(agent(), "trips", TRIPS).unwrap();
+    desk.open("drawer");
+    for button in ["save", "share", "publish"] {
+        desk.click("drawer", button);
+    }
+    desk.write("drawer", "publish_about", "Plans a trip");
+    desk.write("drawer", "publish_repo", "ana/apps/trips@beta");
+    desk.click("drawer", "publish_write");
+    settle(&mut desk);
+    desk.click("drawer", "publish_ask");
+    settle(&mut desk);
+    let asked = format!("{:?}", desk.os.agent_status().runs[0]);
+    assert!(asked.contains("repository ana/apps, in its folder trips"), "{asked}");
+    assert!(asked.contains("the branch or tag beta"), "{asked}");
+}
+
+#[test]
 fn another_computer_of_the_person_looks_too_and_a_guest_does_not() {
     let (mut desk, _) = market(Arc::new(Mutex::new(trips(TRIPS))));
     desk.open("drawer");
-    desk.choose("drawer", "shelf", "Discover");
+    desk.choose("drawer", "shelf", "Agora");
     settle(&mut desk);
     for (actor, is_owner) in
         [(Actor::Remote("eve".into()), false), (Actor::Device("Laptop".into()), true)]
@@ -148,7 +202,7 @@ fn another_computer_of_the_person_looks_too_and_a_guest_does_not() {
 fn without_a_way_to_the_server_the_page_says_so() {
     let (mut desk, asked) = market(Arc::default());
     desk.open("drawer");
-    desk.choose("drawer", "shelf", "Discover");
+    desk.choose("drawer", "shelf", "Agora");
     desk.write("drawer", "find", "storm");
     desk.act("drawer", "find", Interaction::Submit("storm".into()));
     settle(&mut desk);
@@ -159,7 +213,7 @@ fn without_a_way_to_the_server_the_page_says_so() {
     assert_eq!(asked.lock().unwrap().iter().filter(|it| it.contains("storm")).count(), 2);
 
     desk.os("os.setting", json!({ "key": "online.server", "value": "" }));
-    assert!(!desk.items("drawer", "shelf").contains(&"Discover".to_string()));
+    assert!(!desk.items("drawer", "shelf").contains(&"Agora".to_string()));
 }
 
 #[test]
@@ -215,13 +269,13 @@ fn an_app_is_published_when_its_repository_has_it_and_taken_out_without() {
     desk.click("drawer", "publish_go");
     settle(&mut desk);
     assert_eq!(*asked.lock().unwrap(), ["publish ana/trips"]);
-    assert!(desk.text("drawer").contains("It is in Discover now"));
+    assert!(desk.text("drawer").contains("It is in Agora now"));
 
     *repository.lock().unwrap() = Package::default();
     desk.write("drawer", "publish_repo", "ana/trips");
     desk.click("drawer", "publish_check");
     settle(&mut desk);
-    assert!(desk.text("drawer").contains("Take it out of Discover"));
+    assert!(desk.text("drawer").contains("Take it out of Agora"));
     desk.click("drawer", "publish_go");
     settle(&mut desk);
     assert_eq!(asked.lock().unwrap().len(), 2, "the server looks again, and takes it out");
@@ -308,5 +362,5 @@ fn the_public_server_is_there_from_the_start_and_can_be_left() {
 fn a_desktop_without_a_way_to_a_server_shows_no_marketplace() {
     let mut desk = desk_from(&[], |_| {});
     desk.open("drawer");
-    assert!(!desk.items("drawer", "shelf").contains(&"Discover".to_string()));
+    assert!(!desk.items("drawer", "shelf").contains(&"Agora".to_string()));
 }

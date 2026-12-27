@@ -1,11 +1,11 @@
-//! What the drawer does with the marketplace: it opens the pages Discover and Publish, and gives them their
+//! What the drawer does with Agora, the marketplace: it opens the pages Agora and Publish, and gives them their
 //! messages.
 
-use os_core::{Actor, Command, MarketAction, Message};
+use os_core::{Actor, Command, MarketAction, Message, SavedApp};
 use serde_json::json;
 
+use super::agora::LOOK;
 use super::choosing::{Item, Shelf};
-use super::discover::LOOK;
 use super::importing::Chosen;
 use super::publish::Publish;
 use super::{Drawer, is_address};
@@ -16,7 +16,7 @@ const ANSWERS: [&str; 5] =
     ["file_written", "file_read", "package_read", "app_published", "effect_failed"];
 
 impl Drawer {
-    /// Whether there is a marketplace.
+    /// Whether there is a server with Agora.
     pub fn has_market(&self) -> bool {
         !self.system.settings.online.server.trim().is_empty()
     }
@@ -37,7 +37,7 @@ impl Drawer {
             }
             return None;
         }
-        let is_there = self.shelf() == Shelf::Discover && self.model.importing.is_none();
+        let is_there = self.shelf() == Shelf::Agora && self.model.importing.is_none();
         match msg.msg_type.as_str() {
             "publish" if self.has_market() && msg.actor.is_owner() => {
                 let page = match self.selected() {
@@ -49,31 +49,45 @@ impl Drawer {
             }
             "find" if is_there && msg.payload.get("submit").is_some() => {
                 let words = msg.text("value").unwrap_or_default();
-                (!is_address(words)).then(|| self.model.discover.find(words))
+                (!is_address(words)).then(|| self.model.agora.find(words))
             }
             LOOK if msg.actor.is_owner() => {
                 let repo = msg.text("arg").unwrap_or_default().to_string();
                 let commands = self.model.look_at(&repo);
-                self.model.discover.chosen = Some(repo);
+                self.model.agora.chosen = Some(repo);
                 Some(commands)
             }
             "get" => {
                 let count = self.count_use();
+                let old = self.replaced().map(|app| app.info.id.clone());
                 let mut commands = self.model.import(msg);
                 let is_kept = !commands.is_empty();
+                // No other app is new then.
+                if is_kept && old.is_some() {
+                    (self.model.selected, self.model.shelf) = (old, Some(Shelf::All));
+                    (self.model.expects_app, self.model.words) = (false, String::new());
+                }
                 commands.extend(count.filter(|_| is_kept));
                 Some(commands)
             }
             "kind" | "order" | "again" | "apps_found" => {
-                Some(self.model.discover.change(msg, &self.system.settings.online.server))
+                Some(self.model.agora.change(msg, &self.system.settings.online.server))
             }
             _ => None,
         }
     }
 
-    /// Tells the server that somebody uses an app from Discover. It doesn't learn who.
+    /// The app that the one on the screen takes the place of, see `os.import_app`.
+    pub fn replaced(&self) -> Option<&SavedApp> {
+        let new = self.model.importing.as_ref()?.app.as_ref()?;
+        let gives_way =
+            |app: &&SavedApp| app.installed.as_ref().is_some_and(|it| it.gives_way_to(&new.source));
+        self.system.saved_apps.iter().find(gives_way).filter(|_| new.package.has_manifest())
+    }
+
+    /// Tells the server that somebody uses an app from Agora. It doesn't learn who.
     fn count_use(&self) -> Option<Command> {
-        let repo = self.model.discover.chosen.clone()?;
+        let repo = self.model.agora.chosen.clone()?;
         let shown = self.model.importing.as_ref()?.chosen.as_ref()?;
         let action = MarketAction::Got { repo: repo.clone() };
         (*shown == Chosen::Link(repo)).then_some(Command::Market { action })

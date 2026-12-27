@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::Drawer;
 use super::choosing::Item;
-use crate::apps::app_words::permissions;
+use crate::apps::app_words::{permissions, version_in};
 use crate::apps::widgets::{button, dim, input, row, scroll, spaced, table, text};
 use crate::question::visible;
 
@@ -128,6 +128,12 @@ fn origin(app: &SavedApp) -> String {
     let mut words = vec![tr_with("from {source}", &[("source", &from)])];
     if let Some(installed) = &app.installed {
         words.push(tr_with("version {number}", &[("number", &visible(&installed.version))]));
+        if let Some(version) = version_in(&installed.source) {
+            words.push(match installed.source.address() {
+                None => tr_with("stays at {version}", &[("version", &version)]),
+                Some(_) => tr_with("branch {branch}", &[("branch", &version)]),
+            });
+        }
         if installed.is_changed {
             words.push(tr("changed by you").into());
         }

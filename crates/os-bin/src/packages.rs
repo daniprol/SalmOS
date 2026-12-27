@@ -1,5 +1,8 @@
 //! `salmos app`, for people who write apps: starts a package, checks it, and puts it in one file. The words
 //! are for developers, so they are in English like the rest of the command line.
+//!
+//! A package is in a folder here, or at an address on GitHub such as `ana/apps/trips@v1`. That one is read as
+//! everybody gets it.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -9,7 +12,7 @@ use std::process::ExitCode;
 use clap::Subcommand;
 use os_adapters::package::packed;
 use os_adapters::ui::fit_check;
-use os_core::package::{CHANGES, ENDING, MANIFEST};
+use os_core::package::{Address, CHANGES, ENDING, MANIFEST};
 use os_core::{May, OsError, Package, PackageKind};
 use os_engine::checks::{Files, MAIN, Report, SAMPLES, TESTS, check_app};
 
@@ -28,16 +31,16 @@ pub enum AppJob {
 
     /// Run the app and its tests, and compare what it may do with salmos.json
     Check {
-        /// The folder with salmos.json
+        /// The folder with salmos.json, a folder with several apps, or an address such as ana/apps/trips
         #[arg(default_value = ".")]
-        folder: PathBuf,
+        package: PathBuf,
     },
 
     /// Write the package to one file here, such as coffee-list.salmos
     Pack {
-        /// The folder with salmos.json
+        /// The folder with salmos.json, or an address such as ana/apps/trips@v1
         #[arg(default_value = ".")]
-        folder: PathBuf,
+        package: PathBuf,
     },
 }
 
@@ -47,15 +50,32 @@ pub fn run(job: &AppJob) -> Result<ExitCode, OsError> {
             create(folder)?;
             println!("Made {}. Next: salmos app check {0}", folder.display());
         }
-        AppJob::Check { folder } => {
-            let (package, report) = check(folder)?;
-            print!("{}", in_words(&package, &report, folder.join(TESTS).exists()));
-            if !report.problems.is_empty() {
+        AppJob::Check { package } => {
+            let folders = packages_in(package)?;
+            let mut is_right = true;
+            for folder in &folders {
+                if folders.len() > 1 {
+                    println!("{}", folder.display());
+                }
+                match check(folder) {
+                    Ok((package, report)) => {
+                        print!("{}", in_words(&package, &report, folder.join(TESTS).exists()));
+                        is_right &= report.problems.is_empty();
+                    }
+                    // The others are still worth a look.
+                    Err(error) if folders.len() > 1 => {
+                        println!("{error}");
+                        is_right = false;
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            if !is_right {
                 return Ok(ExitCode::FAILURE);
             }
         }
-        AppJob::Pack { folder } => {
-            let package = read(folder)?;
+        AppJob::Pack { package } => {
+            let package = read(package)?;
             let file = PathBuf::from(format!("{}{ENDING}", package.id));
             write(&file, &package.to_file()?)?;
             println!("Wrote {}", file.display());
@@ -93,8 +113,27 @@ fn create(folder: &Path) -> Result<(), OsError> {
     files.iter().try_for_each(|(name, text)| write(&folder.join(name), text))
 }
 
-/// The package in a folder, as people get it from its repository: only with the files that they need.
+/// The folder itself when it is a package. Otherwise those in it that are one, so that a repository with many
+/// apps is checked with one command.
+fn packages_in(folder: &Path) -> Result<Vec<PathBuf>, OsError> {
+    if folder.join(MANIFEST).exists() || !folder.is_dir() {
+        return Ok(vec![folder.into()]);
+    }
+    let entries = fs::read_dir(folder).map_err(|error| problem(folder, &error))?;
+    let inside = entries.filter_map(|entry| Some(entry.ok()?.path()));
+    let mut found: Vec<PathBuf> = inside.filter(|it| it.join(MANIFEST).exists()).collect();
+    found.sort();
+    Ok(if found.is_empty() { vec![folder.into()] } else { found })
+}
+
+/// The package in a folder, as people get it from its repository: only with the files that they need. A folder
+/// comes before an address with the same letters.
 fn read(folder: &Path) -> Result<Package, OsError> {
+    if !folder.exists()
+        && let Some(address) = folder.to_str().and_then(Address::read)
+    {
+        return os_adapters::package::read(&address.to_string()).map(|(package, _)| package);
+    }
     let manifest = folder.join(MANIFEST);
     let mut package = Package::read(&text(&manifest)?.ok_or_else(|| {
         OsError::File(format!(
@@ -192,7 +231,9 @@ fn in_words(package: &Package, report: &Report, has_tests: bool) -> String {
         text += &format!("  {name:<10}{value}\n");
     }
     if report.problems.is_empty() {
-        return text + "Ready to publish.\n";
+        let ready = "Ready to publish.\n";
+        let plain = format!("Without a {MANIFEST} it has no version, so it can't be published.\n");
+        return text + if package.has_manifest() { ready } else { &plain };
     }
     for printed in &report.printed {
         text += &format!("\n{printed}\n");
@@ -242,6 +283,24 @@ mod tests {
         let error = create(&folder).unwrap_err().to_string();
         assert!(error.contains("there is a salmos.json"), "{error}");
         assert!(create(&place.path().join("not good")).is_err());
+    }
+
+    #[test]
+    fn a_folder_can_have_many_packages() {
+        let place = tempfile::tempdir().unwrap();
+        let names = || {
+            let found = packages_in(place.path()).unwrap().into_iter();
+            found.map(|it| it.strip_prefix(place.path()).unwrap().into()).collect::<Vec<PathBuf>>()
+        };
+        assert_eq!(names(), [PathBuf::new()], "the folder that has none");
+        for name in ["water", "trips"] {
+            create(&place.path().join(name)).unwrap();
+        }
+        fs::create_dir(place.path().join("docs")).unwrap();
+        assert_eq!(names(), [PathBuf::from("trips"), "water".into()]);
+        // One at the top is alone.
+        fs::copy(place.path().join("trips/salmos.json"), place.path().join(MANIFEST)).unwrap();
+        assert_eq!(names(), [PathBuf::new()]);
     }
 
     #[test]

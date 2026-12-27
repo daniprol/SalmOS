@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use os_core::package::{ENDING, MANIFEST};
 use os_core::{
     Actor, Capability, Command, Installed, May, Message, OsError, Package, PackageKind,
-    PackageSource, PackedFile, PeerMessage, Source, TalkKind, tr, tr_with,
+    PackageSource, PackedFile, PeerMessage, SavedApp, Source, TalkKind, tr, tr_with,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -57,22 +57,33 @@ impl Runtime {
     /// `os.import_app`: keeps an app that the person has looked at. The message carries the package
     /// itself, because there could be another one by now. It never gets more abilities than it has now,
     /// and it is somebody else's text for an agent.
+    ///
+    /// Another version of an app that is in the drawer takes its place. Two folders of one repository are two
+    /// apps.
     pub(crate) fn import_app(&mut self, message: &Message) -> Result<(), OsError> {
         let package: Package = part(message, "package")?;
         let source: PackageSource = part(message, "source")?;
         let code = self.code_in(&package)?;
         let (head, code) = read(&code);
         if let Some(id) = self.drawer.with_shared_code(code).map(String::from) {
-            // It came from a friend or in a file, and now from where its next versions will be.
-            let is_new_place = source.address().is_some()
-                && self.drawer.source(&id).is_some_and(|known| known.address().is_none());
-            if is_new_place && package.has_manifest() {
+            let is_new = self.drawer.source(&id).is_some_and(|known| {
+                // It came from a friend or in a file, and now from where its versions are.
+                known.page().is_none() && source.page().is_some()
+                    || known.is_same_app(&source) && *known != source
+            });
+            if is_new && package.has_manifest() {
                 return self.take_version(message, &id);
             }
             return Err(OsError::Invalid(tr_with(
                 "the drawer has this app already, as `{id}`",
                 &[("id", &id)],
             )));
+        }
+        let gives_way =
+            |app: &&SavedApp| app.installed.as_ref().is_some_and(|it| it.gives_way_to(&source));
+        let old = self.drawer.apps().find(gives_way).map(|app| app.info.id.clone());
+        if let Some(id) = old.filter(|_| package.has_manifest()) {
+            return self.take_version(message, &id);
         }
         let (title, may) = self.check_app(&package.name, code)?;
         let id = self.free_app_id(match &source {

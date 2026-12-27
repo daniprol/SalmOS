@@ -1,6 +1,6 @@
-//! The marketplace. What reaches it is an adapter, and slow, so it works on a background thread.
+//! Agora, the marketplace. What reaches it is an adapter, and slow, so it works on a background thread.
 //!
-//! What goes wrong is an answer too, because the page Discover says it in its own place.
+//! What goes wrong is an answer too, because the page Agora says it in its own place.
 
 use os_core::{MarketAction, tr};
 use serde_json::{Value, json};

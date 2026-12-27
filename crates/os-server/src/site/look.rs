@@ -1,12 +1,13 @@
 //! How the website shows an app, a category and what an app may do.
 
 use os_core::online::Search;
+use os_core::package::Address;
 use os_core::{IconName, Listing, May, PackageKind};
 use serde_json::json;
 
 use crate::apps::name_of;
 
-/// A category of the marketplace: its name, what it finds, its icon, its color and the color of the letters on it.
+/// A category of Agora: its name, what it finds, its icon, its color and the color of the letters on it.
 pub type Known = (&'static str, Finds, &'static str, &'static str, &'static str);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,8 +65,8 @@ pub struct Category {
 impl Category {
     pub fn new(&(name, finds, icon, color, ink): &Known) -> Self {
         let link = match finds {
-            Finds::Tag(tag) => format!("/apps?tag={tag}"),
-            Finds::Kind(kind) => format!("/apps?kind={}", name_of(kind)),
+            Finds::Tag(tag) => format!("/agora?tag={tag}"),
+            Finds::Kind(kind) => format!("/agora?kind={}", name_of(kind)),
         };
         Category { name: name.into(), link, icon, color, ink, count: 0, finds: Some(finds) }
     }
@@ -75,7 +76,7 @@ impl Category {
         let tag = tag.trim().to_lowercase();
         let known = CATEGORIES.iter().find(|it| matches!(it.1, Finds::Tag(known) if known == tag));
         known.map(Category::new).unwrap_or_else(|| Category {
-            link: format!("/apps?tag={}", encoded(&tag)),
+            link: format!("/agora?tag={}", encoded(&tag)),
             name: tag,
             icon: "tag",
             color: "#9fc9d0",
@@ -120,6 +121,7 @@ pub struct Card {
 
 impl Card {
     pub fn new(app: &Listing) -> Self {
+        let address = Address::read(&app.repo);
         let mut all = CATEGORIES.iter().map(Category::new);
         let category = all.find(|it| it.has(app));
         let usual = category.as_ref().map_or("shapes", |it| it.icon);
@@ -128,7 +130,7 @@ impl Card {
             name: app.package.name.clone(),
             about: app.package.about.clone(),
             owner: app.repo.split('/').next().unwrap_or_default().into(),
-            link: format!("/apps/{}", app.repo),
+            link: format!("/agora/{}", address.map_or_else(|| app.repo.clone(), |it| it.place())),
             icon: app.package.icon.map_or_else(|| usual.into(), icon_name),
             color,
             ink,
@@ -224,8 +226,8 @@ mod tests {
 
     #[test]
     fn a_tag_is_safe_in_an_address() {
-        assert_eq!(Category::of_tag(" Travel ").link, "/apps?tag=travel");
-        assert_eq!(Category::of_tag("a&b ñ").link, "/apps?tag=a%26b%20%C3%B1");
+        assert_eq!(Category::of_tag(" Travel ").link, "/agora?tag=travel");
+        assert_eq!(Category::of_tag("a&b ñ").link, "/agora?tag=a%26b%20%C3%B1");
     }
 
     #[test]

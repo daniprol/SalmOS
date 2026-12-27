@@ -17,7 +17,7 @@ impl Drawer {
                 tr("Get an app or a theme from a file"),
                 true,
             ),
-            input("find", &self.model.words, tr("Find an app, or paste a link or owner/repo")),
+            input("find", &self.model.words, tr("Find an app, or paste its address or a link")),
         ]);
         let content = split(0.2, self.side(), self.page());
         let window = page(tr("App drawer"), 1000, 600, vec![toolbar, content, dim(self.status())]);
@@ -26,13 +26,13 @@ impl Drawer {
 
     fn page(&self) -> UiNode {
         if let Some(importing) = &self.model.importing {
-            return importing.view(&self.system.services);
+            return importing.view(&self.system.services, self.replaced());
         }
         if let Some(publishing) = &self.model.publishing {
             return publishing.view(&self.system.circle);
         }
-        if self.shelf() == Shelf::Discover {
-            return self.model.discover.view();
+        if self.shelf() == Shelf::Agora {
+            return self.model.agora.view();
         }
         match (self.selected(), &self.model.sharing) {
             (Some(Item::App(app)), Some(sharing)) => {
@@ -51,7 +51,7 @@ impl Drawer {
         let row = |shelf: &Shelf| match shelf {
             Shelf::All => (IconName::Apps, tr("Your apps").into()),
             Shelf::Updates => (IconName::Reload, tr("Updates").into()),
-            Shelf::Discover => (IconName::Store, tr("Discover").into()),
+            Shelf::Agora => (IconName::Store, tr("Agora").into()),
             Shelf::Unsaved => (IconName::Agent, tr("Not saved").into()),
             Shelf::Tag(tag) => (IconName::Tag, tag.clone()),
         };
@@ -60,7 +60,7 @@ impl Drawer {
             let count = |shelf: &Shelf| match shelf {
                 Shelf::Unsaved => self.unsaved().count(),
                 Shelf::Updates => self.updatable().count(),
-                Shelf::All | Shelf::Discover | Shelf::Tag(_) => 0,
+                Shelf::All | Shelf::Agora | Shelf::Tag(_) => 0,
             };
             let words = |count: usize| if count == 0 { String::new() } else { count.to_string() };
             *notes = shelves.iter().map(|shelf| words(count(shelf))).collect();
@@ -106,8 +106,8 @@ impl Drawer {
         if let Some(publishing) = &self.model.publishing {
             return publishing.status();
         }
-        if self.shelf() == Shelf::Discover {
-            return self.model.discover.status();
+        if self.shelf() == Shelf::Agora {
+            return self.model.agora.status();
         }
         if self.model.sharing.is_some() {
             return tr("The app keeps running here as before").into();

@@ -15,7 +15,7 @@ pub enum Shelf {
     /// Open windows with an app that the agent made and nobody saved.
     Unsaved,
     /// What other people published.
-    Discover,
+    Agora,
     Tag(String),
 }
 
@@ -69,8 +69,8 @@ impl Drawer {
         let has_source =
             |app: &SavedApp| app.installed.as_ref().is_some_and(|it| it.source.address().is_some());
         let updates = self.system.saved_apps.iter().any(has_source).then_some(Shelf::Updates);
-        let discover = self.has_market().then_some(Shelf::Discover);
-        let first = [Shelf::All].into_iter().chain(updates).chain(discover).chain([Shelf::Unsaved]);
+        let agora = self.has_market().then_some(Shelf::Agora);
+        let first = [Shelf::All].into_iter().chain(updates).chain(agora).chain([Shelf::Unsaved]);
         first.chain(tags.into_iter().map(Shelf::Tag)).collect()
     }
 
@@ -97,7 +97,7 @@ impl Drawer {
             Shelf::All => apps.map(Item::App).collect(),
             Shelf::Updates => self.updatable().map(Item::App).collect(),
             Shelf::Unsaved => self.unsaved().map(Item::Window).collect(),
-            Shelf::Discover => Vec::new(),
+            Shelf::Agora => Vec::new(),
             Shelf::Tag(tag) => apps.filter(|app| app.tags.contains(&tag)).map(Item::App).collect(),
         };
         let words = self.model.words.trim().to_lowercase();

@@ -1,11 +1,13 @@
 //! The page of an app or a theme from somebody else. It is the question before the person gets it, so it
 //! says all of what it may do, and where.
 
-use os_core::{ButtonKind, IconName, ServiceInfo, TextStyle, UiNode, tr, tr_with};
+use os_core::{
+    ButtonKind, IconName, PackageSource, SavedApp, ServiceInfo, TextStyle, UiNode, tr, tr_with,
+};
 
 use super::importing::{About, Candidate, Chosen, Importing};
 use super::mine::{head, names_of, titled};
-use crate::apps::app_words::permissions;
+use crate::apps::app_words::{permissions, version_in};
 use crate::apps::widgets::{
     button, dim, icon_list, row, scroll, shorten, spaced, split, table, text,
 };
@@ -16,9 +18,10 @@ const MAX_TITLE: usize = 60;
 const MAX_VERSION: usize = 20;
 
 impl Importing {
-    pub fn view(&self, services: &[ServiceInfo]) -> UiNode {
+    /// `old` is the app that this one takes the place of.
+    pub fn view(&self, services: &[ServiceInfo], old: Option<&SavedApp>) -> UiNode {
         if let Some(app) = &self.app {
-            return app.view(self, services);
+            return app.view(self, services, old);
         }
         match &self.chosen {
             Some(Chosen::Link(address)) => {
@@ -51,7 +54,7 @@ impl Importing {
 }
 
 impl Candidate {
-    fn view(&self, page: &Importing, services: &[ServiceInfo]) -> UiNode {
+    fn view(&self, page: &Importing, services: &[ServiceInfo], old: Option<&SavedApp>) -> UiNode {
         let mut parts = vec![self.head(&names_of(&page.foreign))];
         if !self.package.about.is_empty() {
             parts.push(text(visible(&self.package.about), TextStyle::Normal));
@@ -61,6 +64,14 @@ impl Candidate {
                 let lines = permissions(may, services);
                 let icons = lines.iter().map(|line| line.icon).collect();
                 let rows = lines.into_iter().map(|line| vec![line.what, line.limit]).collect();
+                parts.extend(old.and_then(|it| it.installed.as_ref()).map(|old| {
+                    let number = shorten(&visible(&old.version), MAX_VERSION);
+                    dim(tr_with(
+                        "It takes the place of version {number}, which you have. Your data stay.",
+                        &[("number", &number)],
+                    ))
+                }));
+                parts.extend(self.about_version().map(dim));
                 parts.extend([
                     row(vec![
                         UiNode::button("get", tr("Get it"), ButtonKind::Primary),
@@ -111,6 +122,21 @@ impl Candidate {
         scroll("app", parts)
     }
 
+    /// What somebody has to know who gets a branch, a tag or a commit.
+    fn about_version(&self) -> Option<String> {
+        // A plain file never has updates.
+        let version = version_in(&self.source).filter(|_| self.package.has_manifest())?;
+        Some(match self.source.address() {
+            None => tr_with(
+                "It stays at {version} and gets no updates. For those, write its address without the @",
+                &[("version", &version)],
+            ),
+            Some(_) => {
+                tr_with("Its updates come from the branch {branch}", &[("branch", &version)])
+            }
+        })
+    }
+
     fn head(&self, from: &str) -> UiNode {
         let (icon, title) = match &self.about {
             Ok(About::App(title, _)) => (self.icon, title.as_str()),
@@ -145,7 +171,12 @@ impl Candidate {
         let mut words = vec![normal(tr("What is in the file:").to_string() + " "), content];
         if let Some(page) = self.source.page() {
             words.push(normal(" · ".into()));
-            words.push(link("source", page.trim_start_matches("https://").into()));
+            // The whole link has the name of the commit in it, which nobody reads.
+            let place = match &self.source {
+                PackageSource::Repo { .. } => self.source.to_string(),
+                _ => page.trim_start_matches("https://").into(),
+            };
+            words.push(link("source", place));
         }
         spaced(6, vec![UiNode::Flow { children: words }])
     }

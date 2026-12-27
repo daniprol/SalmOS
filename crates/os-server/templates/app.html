@@ -5,16 +5,17 @@
 {% block main %}
 <section class="app">
   <div>
-    <p class="trail"><a href="/apps">All apps</a>{% for tag in tags %}<a href="{{ tag.link }}">{{ tag.name }}</a>{% endfor %}</p>
+    <p class="trail"><a href="/agora">All apps</a>{% for tag in tags %}<a href="{{ tag.link }}">{{ tag.name }}</a>{% endfor %}</p>
     <h1>{{ app.name }}</h1>
     <p class="lead">{{ app.about }}</p>
     <div class="get-it">
       <p>Open the App drawer in SalmOS and paste this:</p>
       <p class="line"><code>{{ repo }}</code><button type="button" data-copy hidden>Copy</button></p>
-      <p class="small">No SalmOS yet? <a href="/#download">Download it first</a></p>
+      {% if is_for_newer %}<p class="small">SalmOS 0.4 can’t read this address yet. It needs 0.5.</p>
+      {% endif %}<p class="small">No SalmOS yet? <a href="/#download">Download it first</a></p>
     </div>
   </div>
-  <div class="picture" data-picture="https://raw.githubusercontent.com/{{ repo }}/{{ commit }}/picture.png" data-name="{{ app.name }}">
+  <div class="picture"{% if let Some(picture) = picture %} data-picture="{{ picture }}" data-name="{{ app.name }}"{% endif %}>
     <span class="stone" aria-hidden="true"><svg><use href="/static/icons.svg#{{ app.icon }}"/></svg></span>
   </div>
 </section>
@@ -27,10 +28,11 @@
   <div>
     <h2>About it</h2>
     <dl>
-      <div><dt>Made by</dt><dd><a href="/makers/{{ app.owner }}">{{ app.owner }}</a></dd></div>
+      <div><dt>Made by</dt><dd><a href="/agora/{{ app.owner }}">{{ app.owner }}</a></dd></div>
       <div><dt>People</dt><dd>{{ app.used }}</dd></div>
-      <div><dt>Version</dt><dd>{{ version }}, {{ changed }}</dd></div>
-      <div><dt>Code</dt><dd><a href="https://github.com/{{ repo }}/tree/{{ commit }}">Read it on GitHub</a></dd></div>
+      <div><dt>Version</dt><dd>{{ version }}, {{ changed }}</dd></div>{% if let Some(updates) = updates %}
+      <div><dt>Updates</dt><dd>{{ updates }}</dd></div>{% endif %}
+      <div><dt>Code</dt><dd><a href="{{ code }}">Read it on GitHub</a></dd></div>
     </dl>
   </div>
 </section>

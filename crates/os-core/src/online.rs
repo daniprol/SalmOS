@@ -33,23 +33,26 @@ pub const KEPT_DAYS: u64 = 14;
 /// The largest body of a request.
 pub const MAX_BODY: usize = 1024 * 1024;
 
-/// An app in the marketplace. The code stays in the repository.
+/// An app in Agora, the marketplace. The code stays in the repository.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Listing {
-    /// Such as `ana/trips`.
+    /// Its [`crate::package::Address`], such as `ana/trips` or `ana/apps/trips@beta`.
     pub repo: String,
     /// What `salmos.json` says, without files.
     pub package: Package,
     /// The commit that the server saw.
     pub commit: String,
-    /// When the repository last had something new.
+    /// The address names a tag or a commit, so whoever gets it stays at this version.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_fixed: bool,
+    /// When it last had a new version.
     pub at_ms: u64,
     /// How many people got it.
     #[serde(default)]
     pub used: u64,
 }
 
-/// What to look for in the marketplace. Empty fields leave nothing out.
+/// What to look for in Agora. Empty fields leave nothing out.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Search {
@@ -60,9 +63,12 @@ pub struct Search {
     pub kind: Option<PackageKind>,
     /// The newest first, instead of what most people use.
     pub newest: bool,
+    /// Whoever asks can get an app from a folder or a version of a repository. SalmOS 0.4.0 can't, so it doesn't
+    /// say so, and the server leaves these apps out.
+    pub folders: bool,
 }
 
-/// What the person does in the marketplace.
+/// What the person does in Agora. Each `repo` is a [`crate::package::Address`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum MarketAction {
@@ -74,7 +80,8 @@ pub enum MarketAction {
     Got { repo: String },
 }
 
-/// Puts a repository into the marketplace, or tells it about a new version. Only its owner on GitHub may do it.
+/// Puts an app into Agora, or tells it about a new version. Only the owner of the repository on GitHub may do it.
+/// Each folder is an app of its own, and there is one version of each: another one takes its place.
 /// When `salmos.json` is gone, or has the tag `unlisted`, the same request takes the app out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Publish {
@@ -149,7 +156,7 @@ pub fn plain(text: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Got {
     pub repo: String,
-    /// The SHA-256, in hex, of something that only this person knows and of the repository. So each person
+    /// The SHA-256, in hex, of something that only this person knows and of the app. So each person
     /// counts once, and the server can't tell which apps the same person has.
     pub who: String,
 }
@@ -218,9 +225,9 @@ pub type Call<In, Out> = Arc<dyn Fn(In) -> Result<Out, OsError> + Send + Sync>;
 #[derive(Clone)]
 pub struct Online {
     pub find_apps: Call<Search, Vec<Listing>>,
-    /// Takes `owner/repo`.
+    /// Takes a [`crate::package::Address`].
     pub publish: Call<String, Listing>,
-    /// Says that the person got the app from this `owner/repo`.
+    /// Says that the person got the app from this address.
     pub got: Call<String, ()>,
     /// Takes words that are in the name, the handle or the account on GitHub. The best is the first.
     pub find_people: Call<String, Vec<Person>>,

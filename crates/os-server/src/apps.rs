@@ -1,5 +1,5 @@
-//! The marketplace: a list of repositories with a `salmos.json`. The server reads that file itself, and keeps
-//! what it says and nothing else.
+//! Agora, the marketplace: a list of apps, each with the address of its `salmos.json`. The server reads that file
+//! itself, and keeps what it says and nothing else.
 
 use axum::body::Bytes;
 use axum::extract::rejection::{BytesRejection, QueryRejection};
@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 use os_core::online::{Got, Publish, Search, Signed};
-use os_core::package::repo_of;
+use os_core::package::{Address, Moment};
 use os_core::{Listing, Package, PackageKind};
 use serde_json::{Value, json};
 
@@ -18,7 +18,6 @@ use crate::{Answer, Outside, Refusal, column, is_fresh, nothing, read};
 
 /// An app with this tag is in a repository for its friends, and not in the list.
 const UNLISTED: &str = "unlisted";
-const MAX_REPO: usize = 140;
 const MAX_NAME: usize = 60;
 const MAX_ABOUT: usize = 200;
 const MAX_TAGS: usize = 8;
@@ -37,7 +36,12 @@ pub(crate) async fn search(outside: &Outside, search: &Search) -> Result<Vec<Lis
         search.words.to_lowercase().split_whitespace().map(into_word).collect();
     let tag = if search.tag.is_empty() { String::new() } else { tag_word(&search.tag) };
     let kind = search.kind.map(name_of).unwrap_or_default();
-    let values = vec![json!(json!(words).to_string()), json!(kind), json!(tag)];
+    let values = vec![
+        json!(json!(words).to_string()),
+        json!(kind),
+        json!(tag),
+        json!(i32::from(search.folders)),
+    ];
     let rows = if search.newest {
         outside.sql(concat!(include_str!("find.sql"), " order by at_ms desc limit 90"), values)
     } else {
@@ -49,9 +53,9 @@ pub(crate) async fn search(outside: &Outside, search: &Search) -> Result<Vec<Lis
     Ok(rows.await?.iter().filter_map(listing).collect())
 }
 
-pub(crate) async fn one(outside: &Outside, repo: &str) -> Result<Option<Listing>, Refusal> {
+pub(crate) async fn one(outside: &Outside, address: &Address) -> Result<Option<Listing>, Refusal> {
     let find = "select listing, used from apps where blocked = 0 and repo = ?1";
-    let rows = outside.sql(find, vec![json!(repo.to_lowercase())]).await?;
+    let rows = outside.sql(find, vec![json!(address.id())]).await?;
     Ok(rows.first().and_then(listing))
 }
 
@@ -74,38 +78,41 @@ pub async fn publish(
     if !is_fresh(at_ms, outside.now()) {
         return Err(Refusal::wrong("the clock of this computer is wrong"));
     }
-    // Nothing but such a name ever gets into an address.
-    let Some(repo) = repo_of(&repo).filter(|it| it.len() <= MAX_REPO) else {
-        return Err(Refusal::wrong(format!("“{repo}” is no repository. Write it as owner/name")));
+    let Some(address) = Address::read(&repo) else {
+        let problem =
+            format!("“{repo}” is no repository. Write it as owner/name or owner/name/folder");
+        return Err(Refusal::wrong(problem));
     };
     let Some(login) = account_of(&outside, &signed.key).await? else {
         let problem = "sign in with GitHub before you publish";
         return Err(Refusal::new(StatusCode::PRECONDITION_REQUIRED, problem));
     };
-    let owner = repo.split('/').next().unwrap_or_default();
+    let owner = address.owner();
     if !owner.eq_ignore_ascii_case(&login) {
-        let problem = format!("{repo} belongs to {owner}, and you are {login} on GitHub");
+        let problem = format!("{} belongs to {owner}, and you are {login} on GitHub", address.repo);
         return Err(Refusal::new(StatusCode::FORBIDDEN, problem));
     }
-    let id = repo.to_lowercase();
+    let id = address.id();
     let known = outside.sql("select * from apps where repo = ?1", vec![json!(id)]).await?;
     let known = known.first();
     if known.is_some_and(|row| row["blocked"] == 1) {
-        return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Discover"));
+        return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Agora"));
     }
-    let (commit, package) = match latest(&outside, &repo).await {
+    let (Moment { commit, is_fixed }, package) = match latest(&outside, &address).await {
         Ok(Some((_, package))) if package.tags.iter().any(|tag| tag == UNLISTED) => {
             take_out(&outside, &id).await?;
             return Err(Refusal::new(
                 StatusCode::GONE,
-                "it has the tag `unlisted`, so it is not in Discover",
+                "it has the tag `unlisted`, so it is not in Agora",
             ));
         }
         Ok(Some(found)) => found,
         Ok(None) => {
             take_out(&outside, &id).await?;
             let problem = format!(
-                "there is no public repository {repo} with a file salmos.json, so it is not in Discover"
+                "there is no public repository {} with a file {}, so it is not in Agora",
+                address.repo,
+                address.manifest()
             );
             return Err(Refusal::new(StatusCode::NOT_FOUND, problem));
         }
@@ -114,11 +121,13 @@ pub async fn publish(
     check(&package)?;
     let before: Option<Listing> = known.and_then(listing);
     let at_ms = match &before {
-        Some(before) if before.commit == commit => before.at_ms,
+        // In a repository with many apps, a new commit is often about another one.
+        Some(before) if before.package.version == package.version => before.at_ms,
         _ => outside.now(),
     };
     let used = before.map_or(0, |before| before.used);
-    let listing = Listing { repo, package, commit, at_ms, used };
+    let repo = address.to_string();
+    let listing = Listing { repo, package, commit, is_fixed, at_ms, used };
     let values = vec![
         json!(id),
         json!(json!(listing).to_string()),
@@ -141,7 +150,8 @@ pub async fn got(
     if who.len() != 64 || !who.bytes().all(|it| it.is_ascii_hexdigit()) {
         return Err(Refusal::wrong("`who` is a SHA-256 in hex"));
     }
-    let id = json!(repo.to_lowercase());
+    let Some(address) = Address::read(&repo) else { return Ok(nothing()) };
+    let id = json!(address.id());
     let count = "insert or ignore into uses (repo, who) select repo, ?2 from apps where repo = ?1 returning who";
     if !outside.sql(count, vec![id.clone(), json!(who)]).await?.is_empty() {
         outside.sql("update apps set used = used + 1 where repo = ?1", vec![id]).await?;

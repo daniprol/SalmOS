@@ -1,7 +1,7 @@
 //! The small server of SalmOS. It makes things findable and keeps letters until somebody fetches them. It never
 //! runs an app, never sees a desktop and has no passwords. What it answers is in [`os_core::online`].
 //!
-//! - [`apps`]: the marketplace. The code of an app stays in its repository.
+//! - [`apps`]: Agora, the marketplace. The code of an app stays in its repository.
 //! - [`people`]: who has which handle.
 //! - [`github`]: whose account on GitHub is whose.
 //! - [`letters`]: sealed letters on their way.
