@@ -12,7 +12,6 @@ use os_core::package::{CHANGES, ENDING, MANIFEST};
 use os_core::{May, OsError, Package, PackageKind, PackedFile};
 use os_engine::checks::{Files, MAIN, Report, SAMPLES, TESTS, check_app};
 
-
 const NEW_APP: &str = include_str!("packages/app.lua");
 const NEW_TESTS: &str = include_str!("packages/tests.lua");
 /// For an app without tests. Then it only has to open, and to survive a click on everything.
