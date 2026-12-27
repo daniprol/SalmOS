@@ -107,7 +107,11 @@ person, agent, remote viewer, timer
 - **Whoever is invited sees only their part.** An `Invite` is for the desktop, a workspace or a window. `Scope::part_of`
   (`os-core/src/share.rs`) cuts a `Desktop` down to it, and names every field, so a new one needs a decision there. The
   engine keeps the invitations (`runtime/sharing.rs`), `os-bin/src/sharing.rs` gives them secrets and links, and
-  `net/server.rs` checks each message against them. An invitation ends with its window.
+  `net/server.rs` checks each message against them. An invitation ends with its window. With `Use it with me` the person
+  also agrees that the app saves what guests change (`question/grants.rs`). All else of a guest asks as before.
+- **A window from another computer runs over there.** `visits/` shows the tree that arrives and sends back what the
+  person does. The host's rules decide. No widget of it can send an `os.` message here, and it is neither in the session
+  nor in the history.
 - **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only
   `Actor::Human`, who sits here, changes settings, modes and keys, and shares. `Actor::is_owner` is both.
 - **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories and the

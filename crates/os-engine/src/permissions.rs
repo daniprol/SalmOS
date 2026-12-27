@@ -237,7 +237,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.mode" => Verdict::Deny("only the person can change a mode".into()),
-                "os.share" | "os.unshare" => {
+                "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" => {
                     Verdict::Deny("only the person can share this desktop".into())
                 }
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
@@ -289,8 +289,10 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.permit" | "os.deny" => actor.is_owner(),
         // Others would take it for the person's own words.
         _ if changes_people(msg_type) => actor.is_owner(),
-        "os.share" | "os.unshare" | "os.setting" | "os.scale" | "os.mode" | "os.secret"
-        | "os.type" | "os.touch" | "os.sign_in" => *actor == Actor::Human,
+        "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" | "os.setting"
+        | "os.scale" | "os.mode" | "os.secret" | "os.type" | "os.touch" | "os.sign_in" => {
+            *actor == Actor::Human
+        }
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => *actor == Actor::Human,
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {

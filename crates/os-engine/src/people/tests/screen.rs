@@ -155,3 +155,18 @@ fn buttons_work_and_problems_are_on_the_window() {
     ana.acts("os.remove_person", json!({ "arg": "key-ben" }));
     assert!(ana.desk.os.circle.contacts.is_empty());
 }
+
+#[test]
+fn an_invitation_opens_with_a_button_and_its_link_is_nowhere() {
+    let (hub, mut ana, mut ben) = ana_and_ben();
+    befriend(&mut ana, &mut ben);
+    let invitation = json!({ "is": "invite", "title": "Trip plan", "link": "quic://secret" });
+    hub.put("ana", "ben", invitation);
+    ben.later();
+    ben.acts("who", json!({ "index": 1 }));
+    let talk = ben.desk.os.circle.talks[0].id.clone();
+    let shown = json!(ben.desk.os.desktop()).to_string() + &ben.desk.model(PEOPLE_ID).to_string();
+    assert!(shown.contains("Ana invited you to") && !shown.contains("quic:"), "{shown}");
+    ben.acts("person_join", json!({ "arg": talk }));
+    assert!(ben.desk.os.windows.iter().any(|window| window.app.title() == "Trip plan"));
+}

@@ -26,6 +26,12 @@ const MAX_NAME_CHARS: usize = 32;
 /// of the OS.
 const HUMAN_ONLY: [&str; 3] = ["os.permit", "os.deny", "os.accept_ghost"];
 
+/// The goodbyes to somebody who may not be here, now or any more.
+pub(super) const NOT_INVITED: [&str; 3] = [WRONG_TOKEN, INVITATION_OVER, SHARING_STOPPED];
+const WRONG_TOKEN: &str = "wrong token";
+const INVITATION_OVER: &str = "the invitation is over";
+pub(super) const SHARING_STOPPED: &str = "sharing stopped";
+
 /// Why a connection ends. The client gets this text.
 type Goodbye = &'static str;
 
@@ -77,7 +83,7 @@ async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<(String, Ac
     let Ok(NetPacket::Hello { name, token }) = serde_json::from_str(&text) else {
         return Err("the first packet must be HELLO");
     };
-    let access = hub.access(&token).ok_or("wrong token")?;
+    let access = hub.access(&token).ok_or(WRONG_TOKEN)?;
     Ok((clean_name(access.name.as_ref().unwrap_or(&name)), access))
 }
 
@@ -112,9 +118,7 @@ impl Connection<'_> {
     /// The person can end an invitation while its guests are here.
     fn check_access(&self) -> Result<(), Goodbye> {
         let now = self.hub.access(&self.access.token);
-        now.is_some_and(|now| self.access.is_still(&now))
-            .then_some(())
-            .ok_or("the invitation is over")
+        now.is_some_and(|now| self.access.is_still(&now)).then_some(()).ok_or(INVITATION_OVER)
     }
 
     /// What this client may see now.
@@ -128,7 +132,7 @@ impl Connection<'_> {
             Ok(NetPacket::Subscribe) => self.send_everything().await,
             Ok(NetPacket::Dispatch { message }) => {
                 if let Some(message) = checked(message, &self.access, &self.name, &self.desktop()) {
-                    self.hub.messages.send(message).await.map_err(|_| "sharing stopped")?;
+                    self.hub.messages.send(message).await.map_err(|_| SHARING_STOPPED)?;
                     self.hub.wake.call();
                 }
                 Ok(())
@@ -160,7 +164,7 @@ impl Connection<'_> {
             }
             Ok(_) => Ok(()),
             Err(RecvError::Lagged(_)) => self.send_everything().await,
-            Err(RecvError::Closed) => Err("sharing stopped"),
+            Err(RecvError::Closed) => Err(SHARING_STOPPED),
         }
     }
 

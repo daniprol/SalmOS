@@ -38,3 +38,4 @@ pub mod registry;
 pub mod runtime;
 pub mod search;
 pub mod services;
+mod visits;

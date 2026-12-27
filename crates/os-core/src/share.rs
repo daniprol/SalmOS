@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::{Actor, Message};
 use crate::run::Run;
-use crate::ui::{AgentStatus, Desktop, UiNode};
+use crate::ui::{AgentStatus, Desktop, TITLE_MENU, UiNode};
 
 /// A part of the desktop.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
@@ -97,7 +97,8 @@ impl Scope {
             menus: _,
             windows,
             trials: _,
-            signs,
+            // They speak to the person here, about who else uses a window.
+            signs: _,
             news,
             focused,
             questions: _,
@@ -107,8 +108,11 @@ impl Scope {
         Desktop {
             theme,
             sizes,
-            windows: windows.into_iter().filter(|it| it.id().is_some_and(is_in)).collect(),
-            signs: signs.into_iter().filter(|(id, _)| is_in(id)).collect(),
+            windows: windows
+                .into_iter()
+                .filter(|it| it.id().is_some_and(is_in))
+                .map(without_title_menu)
+                .collect(),
             news: news.into_iter().filter(|(id, _)| is_in(id)).collect(),
             focused: focused.filter(|id| is_in(id)),
             agent: about(agent, is_in),
@@ -134,6 +138,14 @@ impl Scope {
         *self == Scope::Desktop
             || !message.msg_type.starts_with("os.") && part.windows.iter().any(is_there)
     }
+}
+
+/// What the OS offers for a window is only for the person.
+fn without_title_menu(mut window: UiNode) -> UiNode {
+    if let UiNode::Window { menus, .. } = &mut window {
+        menus.retain(|menu| menu.of != TITLE_MENU);
+    }
+    window
 }
 
 /// The conversations about these windows.
@@ -204,13 +216,11 @@ mod tests {
         assert_eq!(ids(&part), ["notes"]);
         assert_eq!((part.theme.as_str(), &part.focused), ("win95", &None));
         assert_eq!(part.news, [("notes".to_string(), 1)].into());
-        assert_eq!(part.signs.keys().collect::<Vec<_>>(), ["notes"]);
         assert_eq!((part.agent.runs.len(), part.agent.conversations.len()), (1, 1));
         let rest = Desktop {
             windows: Vec::new(),
             agent: AgentStatus::default(),
             news: Default::default(),
-            signs: Default::default(),
             theme: String::new(),
             ..part
         };
