@@ -191,6 +191,16 @@ pub enum Command {
     ///
     /// `=> document { path, lines, version, saved, problem?, selection? }`, where `lines` is how many it has
     OpenDocument { path: String },
+    /// This window doesn't need a document any more. What was typed is saved first.
+    CloseDocument { path: String },
+    /// Opens a file or a folder in the app for it, in a window of its own, after somebody clicked. This is how one app
+    /// hands something to another.
+    OpenPath {
+        path: String,
+        /// Where to go in a text, from 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        line: Option<usize>,
+    },
     /// Changes a document that is open in this window, all steps or none. `seen` is the version that
     /// somebody had on the screen when they did it, and only the OS sets it. With `replace` or `take_back`, the
     /// OS makes the steps, before it asks anybody.

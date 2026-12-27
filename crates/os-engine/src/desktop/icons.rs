@@ -147,7 +147,7 @@ impl Runtime {
     }
 
     /// The `os.open` that a click on a file means.
-    pub(super) fn opening(&mut self, message: &Message) -> Result<Value, OsError> {
+    pub(crate) fn opening(&mut self, message: &Message) -> Result<Value, OsError> {
         let path = self.whole_path(&message.window_id, text(message, "path")?);
         if !self.workspace.exists(&path) {
             return Err(OsError::File(format!("`{path}` does not exist")));

@@ -23,6 +23,20 @@ impl Runtime {
         Ok(())
     }
 
+    /// The window doesn't show it any more, and nothing is held for it. What can't be saved stays, and the next
+    /// command tries again.
+    pub(super) fn close_for(&mut self, window_id: &str, path: &str) {
+        self.save_documents();
+        if self.documents.loaded.get(path).is_some_and(|it| !it.is_saved()) {
+            return;
+        }
+        if self.documents.opened.remove(&(window_id.into(), path.into())) {
+            self.documents.looks.retain(|place, it| place.window != window_id || it.path != path);
+            self.drop_unused_documents();
+            self.save_opened_documents();
+        }
+    }
+
     /// Where a document really is, and its path there: in the person's files, or for `copy-3:/src/main.rs` in a
     /// copy that an agent made and that waits for the person.
     pub(super) fn place_of<'p>(&self, path: &'p str) -> Result<(&Workspace, &'p str), OsError> {

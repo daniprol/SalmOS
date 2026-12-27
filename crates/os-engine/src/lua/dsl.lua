@@ -28,6 +28,7 @@
 --                                             many. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
 --                                             else is selected
+--     cmd.close_document(path)             when no widget shows it any more. What was typed is saved
 --     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
 --                                             the line 3 is "b" and becomes "c". It fails when the old
 --                                             lines are not there. Undo takes it back
@@ -44,6 +45,9 @@
 --                                             words, large and small letters are the same. With
 --                                             `against = other` and no words: the next lines that are
 --                                             different from this other open document
+--     cmd.open(path, line)                 opens a file or folder in the app for it, such as a text in
+--                                             Code at this line. Only after somebody clicked. Fails when
+--                                             it isn't there
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir, size and changed, a time such as
 --                                             "2026-12-25 19:30"
@@ -299,6 +303,8 @@ define_command("read_file", "read_file", { "path" }, { path = text }, {})
 define_command("write_file", "write_file", { "path", "content" },
   { path = text, content = text }, {})
 define_command("open_document", "open_document", { "path" }, { path = text }, {})
+define_command("close_document", "close_document", { "path" }, { path = text }, {})
+define_command("open", "open_path", { "path", "line" }, { path = text }, { line = position })
 define_command("edit_document", "edit_document", { "path", "steps" }, { path = text }, {
   steps = list_of(check.record({ at = position },
     { old = texts, new = texts, step = one_of { "lines" } })),

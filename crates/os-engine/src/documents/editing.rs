@@ -167,6 +167,10 @@ impl Runtime {
                 let payload = self.about_document(&request.window_id, &path);
                 Ok(Outcome { msg_type: DOCUMENT, payload, ..Outcome::default() })
             }
+            Command::CloseDocument { path } => {
+                self.close_for(&request.window_id, &plain(path));
+                Ok(Outcome::default())
+            }
             Command::EditDocument { path, steps, seen, .. } => {
                 let path = &plain(path);
                 let is_open = self.documents.may_use(&request.window_id, path);

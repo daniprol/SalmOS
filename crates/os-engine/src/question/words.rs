@@ -241,6 +241,8 @@ impl Question {
             // Only for what looks private.
             Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
+            | Command::CloseDocument { path }
+            | Command::OpenPath { path, .. }
             | Command::FindInDocument { path, .. }
             | Command::OpenPicture { path, .. } => {
                 (tr_with("read {path}", &[("path", path)]), tr(PRIVATE).into())
