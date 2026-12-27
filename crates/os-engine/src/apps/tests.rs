@@ -41,6 +41,7 @@ mod shortcuts_page;
 mod system_apps;
 mod terminal;
 mod themes;
+mod updates;
 mod usage;
 mod viewer;
 

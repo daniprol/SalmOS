@@ -27,8 +27,6 @@ serde_json.workspace = true
 clap.workspace = true
 getrandom.workspace = true
 sys-locale = { workspace = true, optional = true }
-
-[dev-dependencies]
 tempfile.workspace = true
 
 [lints]

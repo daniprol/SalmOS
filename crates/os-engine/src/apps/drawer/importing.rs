@@ -225,13 +225,13 @@ impl Importing {
 
 impl Candidate {
     /// For the OS: the package that the person sees, and where it is from.
-    fn payload(&self) -> Value {
+    pub fn payload(&self) -> Value {
         json!({ "package": self.package, "source": self.source })
     }
 
     /// Starts the app in its sandbox, where it can do nothing but describe itself. An app can say
     /// something else each time, so from here on it is limited to what it says now.
-    fn new(package: Result<Package, OsError>, source: PackageSource) -> Self {
+    pub fn new(package: Result<Package, OsError>, source: PackageSource) -> Self {
         let (mut package, problem) = match package {
             Ok(package) => (package, None),
             Err(error) => (Package::default(), Some(error.to_string())),

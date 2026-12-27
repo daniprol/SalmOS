@@ -4,6 +4,7 @@ use os_core::{Actor, Change, ChangeKind, Command, Message, OsError, SavedWindow,
 use serde_json::json;
 
 use super::{Author, file_label};
+use crate::drawer::read;
 use crate::effects::{Request, is_slow_change};
 use crate::permissions::is_from_person;
 use crate::runtime::{Origin, Runtime};
@@ -157,7 +158,12 @@ impl Runtime {
                 Ok(())
             }
             ChangeKind::DrawerChanged { app, before, after } => {
-                self.drawer.put(app, if back { before } else { after }.as_deref())
+                let (from, to) = if back { (after, before) } else { (before, after) };
+                self.drawer.put(app, to.as_deref())?;
+                if let (Some(from), Some(to)) = (from, to) {
+                    self.renew_windows(read(from).1, read(to).1);
+                }
+                Ok(())
             }
             ChangeKind::PathMade { path, kept } => {
                 let touched = ChangeKind::PathMade { path: path.clone(), kept: None };

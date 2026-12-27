@@ -115,6 +115,13 @@ impl Shelf {
         Ok(())
     }
 
+    /// What the app would do without the limit of the person.
+    fn asks(&self, id: &str, code: &str, may: &May, installed: Option<&Installed>) -> May {
+        let free = is_pinned(code).then(|| (self.from_source)(id, unpin(code)).ok()).flatten();
+        let asks = free.map_or_else(|| may.clone(), |app| May::of(app.as_ref()));
+        installed.map_or_else(|| asks.clone(), |it| asks.limited_to(&it.asks))
+    }
+
     fn keep(&mut self, id: &str, text: String) {
         let (Head { tags, installed }, code) = read(&text);
         let app = (self.from_source)(id, code).ok();
@@ -124,9 +131,19 @@ impl Shelf {
             icon: app.as_ref().map_or(IconName::Warning, |app| app.icon()),
         };
         let may = app.map(|app| May::of(app.as_ref())).unwrap_or_default();
+        let asks = self.asks(id, code, &may, installed.as_ref());
         self.apps.retain(|(known, _)| known.info.id != id);
         self.apps.push((
-            SavedApp { info, tags, may, installed, holds: String::new(), foreign: Vec::new() },
+            SavedApp {
+                info,
+                tags,
+                may,
+                asks,
+                installed,
+                update: String::new(),
+                holds: String::new(),
+                foreign: Vec::new(),
+            },
             text,
         ));
         self.apps.sort_by(|(a, _), (b, _)| a.info.id.cmp(&b.info.id));
@@ -190,8 +207,10 @@ const NO_SERVICES: &str = "app.services = {}\n";
 /// keep the capabilities and services as they were: a patch can't add to them, and must not after
 /// saving either. The limit of a shared app stays at the top.
 pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
+    // The person sees where the app keeps to, so from here on its code can't change that.
+    let is_limit = is_pinned(source) || may.has_places();
     if patches.is_empty() {
-        return source.into();
+        return if is_limit { pin(source, may) } else { source.into() };
     }
     let part = |title: &str, code: &str| format!("do {title}\n{}\nend\n", code.trim_end());
     let changes = (1..).zip(patches);
@@ -209,7 +228,7 @@ pub fn one_file(source: &str, patches: &[String], may: &May) -> String {
         .chain(changes)
         .chain([last])
         .collect();
-    if is_pinned(source) { pin(&code, may) } else { code }
+    if is_limit { pin(&code, may) } else { code }
 }
 
 /// A name that is safe for a file: `My Timer!` becomes `my-timer`.

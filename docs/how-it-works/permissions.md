@@ -21,6 +21,9 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 The tools of [services that you connected](../get-started/connections.md) are not a capability. An app lists each
 tool that it uses in `services`, and it works only when you switched it on.
 
+An app can also say which folders it uses, and which websites it gets data from: see
+[`folders` and `sites`](../apps/rules.md#the-app-table). Everything else is refused, whoever asked for it.
+
 A live patch can't add to these lists. An agent can write a *new* app with any capabilities, but that
 app is agent code, so the second part applies.
 
@@ -34,6 +37,7 @@ app is agent code, so the second part applies.
 | Run a shell command | Runs | Asks |
 | Follow a link, go back, reload, open or choose a tab, look at a page | Runs | Runs |
 | Open an address or a link to an app, send a form, press a button of a page or a link that only runs a script | Runs | Asks |
+| Get data from a website that the app lists | Runs | Asks |
 | Close a tab of the Browser | Runs | Never |
 | Open a page in your own browser, where your logins are | Runs | Never |
 | Delete a file or folder, which goes to the bin | Runs | Asks |
@@ -53,6 +57,11 @@ You can't know what a button does after somebody rewrote it, so your click is no
 then says who really asks: *Code changed by the agent in Notes wants to delete notes/Groceries.txt*. An app that
 is not one of the original ones asks with its own name: *The app Trips wants to overwrite trips.txt*.
 It makes no difference what made that code run: a click, a timer or the result of a command.
+
+**An app that you installed and that says where it stays asks less.** You saw its folders and websites before you pressed
+**Get it**, **Install** or **Save**. So it creates, overwrites and renames files in its folders, and gets data from its websites, without a
+question each time. Hidden and private files, deleting and everything else ask as before. That ends when
+an agent changes the code of the window, until you save the new version.
 
 This table is for the mode Ask, which every conversation begins with. For what an agent does itself, you can
 choose [another mode](../agents/modes.md) in each conversation. Code that an agent wrote always has these rules.

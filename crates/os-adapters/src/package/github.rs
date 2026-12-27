@@ -5,10 +5,10 @@
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use os_core::package::{CHANGES, MANIFEST};
+use os_core::package::{CHANGES, MANIFEST, newest};
 use os_core::{OsError, Package, PackageSource, PackedFile, tr_with};
 
-use super::{ask, beginning, content};
+use super::{MAX_BYTES, ask, beginning, content};
 
 /// How much of the list of all branches is needed. The newest commit comes first.
 const BEGINNING: u64 = 4096;
@@ -36,7 +36,11 @@ pub fn read(repo: &str, places: &Places) -> Result<(Package, PackageSource), OsE
     // All files are from the same moment, also when the author changes them right now.
     let file = |path: &str| -> Result<Option<Vec<u8>>, OsError> {
         let answer = ask(&format!("{}/{repo}/{commit}/{path}", places.files))?;
-        if answer.status().as_u16() == 404 { Ok(None) } else { content(answer).map(Some) }
+        if answer.status().as_u16() == 404 {
+            Ok(None)
+        } else {
+            content(answer, MAX_BYTES).map(Some)
+        }
     };
     let manifest = file(MANIFEST)?.ok_or_else(|| {
         OsError::Web(tr_with(
@@ -88,20 +92,6 @@ fn packed(bytes: Vec<u8>) -> PackedFile {
         Ok(text) => PackedFile::Text(text),
         Err(error) => PackedFile::Bytes { base64: BASE64_STANDARD.encode(error.as_bytes()) },
     }
-}
-
-/// The part about the newest version, which is below the first `## `. Without such titles, it is all of it.
-fn newest(changes: &str) -> String {
-    let lines: Vec<&str> = changes.lines().collect();
-    let is_title = |line: &&str| line.starts_with("## ");
-    let news = match lines.iter().position(is_title) {
-        Some(title) => {
-            let rest = &lines[title + 1..];
-            &rest[..rest.iter().position(is_title).unwrap_or(rest.len())]
-        }
-        None => &lines[..],
-    };
-    news.join("\n").trim().into()
 }
 
 #[cfg(test)]

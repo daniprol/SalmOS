@@ -52,6 +52,8 @@ pub struct Attempt<'a> {
     /// The person did it, or an original app goes on with what the person did.
     pub is_for_person: bool,
     pub reach: Reach,
+    /// Only for a command of an app.
+    pub limits: Limits,
     /// The agent works on a copy, and this certainly changes nothing else. The person decides later what
     /// they keep of it.
     pub stays_on_copy: bool,
@@ -71,6 +73,18 @@ pub struct Reach {
     pub only_reads: bool,
     /// A folder, for a copy. There can be anything in it, also something private.
     pub is_folder: bool,
+}
+
+/// What an app said that it keeps to, see `App::folders` and `App::sites`, and what this command has to do
+/// with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Limits {
+    /// Whether the command is only about files in the folders of the app. `None` when it has no such limit.
+    pub in_folder: Option<bool>,
+    /// It gets data from a website of the app.
+    pub from_site: bool,
+    /// The person saw the limits and kept the app, and nobody has changed it since.
+    pub is_agreed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -95,11 +109,27 @@ pub fn check(attempt: &Attempt) -> Verdict {
     match usual {
         Verdict::Deny(_) => usual,
         _ if attempt.is_for_person => usual,
+        _ if was_agreed(attempt) => Verdict::Allow,
         _ if attempt.stays_on_copy && !attempt.reach.is_private => Verdict::Allow,
         _ if must_ask(attempt) => Verdict::Ask,
         Verdict::Ask if mode_allows(attempt) => Verdict::Allow,
         _ => usual,
     }
+}
+
+/// The person kept an app that says which folders and websites it uses. So it does what it is for without a
+/// question each time, also with content from somebody else. When the agent uses the app, its own rules count.
+fn was_agreed(attempt: &Attempt) -> bool {
+    let Attempt { reach, limits, .. } = *attempt;
+    limits.is_agreed
+        && *attempt.actor != agent()
+        && match attempt.command {
+            Command::Fetch { .. } => limits.from_site,
+            Command::WriteFile { .. } | Command::MakeFolder { .. } | Command::RenamePath { .. } => {
+                limits.in_folder == Some(true) && !reach.is_private && !reach.is_hidden
+            }
+            _ => false,
+        }
 }
 
 /// What asks in every mode.
@@ -109,7 +139,8 @@ fn must_ask(attempt: &Attempt) -> bool {
     let does_more = match attempt.command {
         Command::RunShell { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
-        Command::ReadPackage { .. } => true,
+        // An address can carry something away.
+        Command::ReadPackage { .. } | Command::Fetch { .. } => true,
         _ => changes_file,
     };
     reach.is_private
@@ -148,6 +179,7 @@ fn mode_allows(attempt: &Attempt) -> bool {
         (Mode::Auto, Command::RunShell { .. }) => attempt.reach.only_reads,
         (Mode::Yolo, Command::RunShell { .. }) => true,
         (Mode::Yolo, Command::DeletePath { .. } | Command::Browse { .. }) => true,
+        (Mode::Yolo, Command::Fetch { .. }) => true,
         // Such as scheduled tasks, settings and the app drawer, which last longer than the mode.
         _ => false,
     }
@@ -164,8 +196,17 @@ fn usual(attempt: &Attempt) -> Verdict {
             needed.name()
         ));
     }
+    if attempt.limits.in_folder == Some(false) {
+        return Verdict::Deny(format!(
+            "`{window_id}` may only use the files in its own folders, see `folders` in its `app` table"
+        ));
+    }
     let trusted = actor.is_owner() && !code_was_patched;
     match attempt.command {
+        Command::Fetch { .. } if !attempt.limits.from_site => Verdict::Deny(format!(
+            "`{window_id}` may get data only over https from the websites in `sites` in its `app` table"
+        )),
+        Command::Fetch { .. } if !trusted => Verdict::Ask,
         Command::Send { msg_type, .. } | Command::Schedule { msg_type, .. }
             if is_personal(msg_type) =>
         {
@@ -207,6 +248,8 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
         Command::ReadPackage { .. } if !trusted => Verdict::Ask,
+        // It goes only where the person got the app from.
+        Command::ReadUpdate { .. } if code_was_patched => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
@@ -312,6 +355,10 @@ fn changes_drawer(msg_type: &str) -> bool {
         msg_type,
         "os.save_app"
             | "os.tag_app"
+            | "os.limit_app"
+            | "os.update_app"
+            | "os.skip_update"
+            | "os.look_for_updates"
             | "os.export_app"
             | "os.import_app"
             | "os.try_app"
@@ -364,7 +411,9 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
-        Command::Browse { .. } | Command::ReadPackage { .. } => Some(Capability::Web),
+        Command::Browse { .. } | Command::ReadPackage { .. } | Command::ReadUpdate { .. } => {
+            Some(Capability::Web)
+        }
         Command::Chat { .. } => Some(Capability::Chat),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);
@@ -382,6 +431,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadTheme { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
         Command::UseService { .. } | Command::ReportError { .. } => None,
+        // And `app.sites` each website.
+        Command::Fetch { .. } => None,
     }
 }
 

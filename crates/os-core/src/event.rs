@@ -241,11 +241,20 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
+    /// Gets data from a website that the app lists in `sites`, over https. It only reads: nothing but the
+    /// address goes there.
+    ///
+    /// `=> fetched { address, data | text }`, with `data` when the answer is JSON
+    Fetch { address: String },
     /// Reads a package that somebody shares, from `owner/repo` on GitHub or from a link. Lua has no word for
     /// it: only the app drawer uses it.
     ///
     /// `=> package_read { address, package, source }`, see [`crate::PackageReader`]
     ReadPackage { address: String },
+    /// Reads the newest version of a saved app from where it came from, for the drawer.
+    ///
+    /// `=> update_read { app, package, source, lines }`, with `lines` as in [`crate::UiNode::Diff`]
+    ReadUpdate { app: String },
     /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
     ///
     /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or

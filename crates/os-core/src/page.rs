@@ -18,6 +18,10 @@ use crate::shortcut::Keys;
 /// the page are as sharp as the screen. It can take seconds, so it is called on a background thread.
 pub type Browser = Arc<dyn Fn(&str, &PageAction, u16) -> Result<Browsed, OsError> + Send + Sync>;
 
+/// Gets the text at an address, for an app that lists these websites and no others. It can take
+/// seconds, so it is called on a background thread.
+pub type Fetcher = Arc<dyn Fn(&str, &[String]) -> Result<String, OsError> + Send + Sync>;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Browsed {
