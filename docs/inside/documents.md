@@ -30,7 +30,23 @@ answered, the old results stay on the screen beside their rows, and one that com
 
 A page of a Markdown file works the same way: `markdown.rs` reads which line is a title and which words are bold, and the file has only
 the signs. The other look of the same file still shows every sign. `Line` can also hold a kind and marks itself, for files that
-have no signs, such as those of Word. No such file can be opened yet.
+have no signs, such as those of Word.
+
+## Files that are no text
+
+A `FileFormat` in `RuntimeConfig` makes lines of the bytes of a file, and new bytes of the lines. No such format exists yet. The
+engine does the rest in `formats.rs`:
+
+- Both run in the background, because they can take a second. The window opens at once and says "Opening…", and typing goes on while a
+  file is saved. Whatever looks at files, such as an agent or a shell command, still gets what was typed: it waits for the save.
+- `Line.origin` says which line of the file a line was. So the adapter can change the file only where a line is different, and leaves
+  everything alone that it doesn't understand.
+- **Every save starts from the bytes that were read**, also the tenth one. So a file never gets worse from save to save.
+- **A save that would lose something is refused**, with a reason. The file stays as it was, the window says why, and the person can
+  go on or undo. It is tried again after the next change.
+- When another program changes the file, its version counts, and what was typed and not saved goes into it again. If a line for that is
+  gone, the window says so. This is different from a text, where your version stays: nobody can mix two files that only an adapter
+  understands.
 
 ## Where it is
 
@@ -41,6 +57,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 | `os-engine/src/documents/document.rs` | One document, and steps by people who saw an older version |
 | `os-engine/src/documents/editing.rs` | The messages and commands that change it |
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
+| `os-engine/src/documents/formats.rs`, `os-core/src/document/files.rs` | Files that are no text |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
 | `os-core/src/document/table_change.rs`, `os-engine/src/documents/table/` | Rows and columns that come, go, move or go on, and the formulas that follow |
@@ -67,6 +84,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 
 - **The disk is the truth.** What somebody types is saved about a second after the last key, and always before anything else
   happens: before another message, and before a command that looks at files. A document is read again when its file has changed.
+  A file that is no text is not saved before every message, only before a command that looks at files.
 - **Only what is open is held.** The text leaves the memory when no window needs it: after `cmd.close_document`, or when the window
   closes. A text that can't be saved stays.
 - **Nobody's text gets lost.** When another program changed the same lines while you were typing, your text stays, and undo shows the other
@@ -86,7 +104,7 @@ have no signs, such as those of Word. No such file can be opened yet.
 
 ## Limits
 
-A file can have 10 MB, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
+A file can have 10 MB, or 50 MB when it is no text, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
 understand the program. A text without wrapping moves sideways only with the caret, and so does a table. The columns of a table are as wide
 as what is in them, up to 40 letters, until the person drags their edge. That width is only on this screen.
 A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.

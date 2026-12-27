@@ -2,7 +2,7 @@
 //! way back for one change while later ones stay.
 
 use os_core::document::{lines_of, text_of};
-use os_core::{Change, ChangeKind, Line, Step};
+use os_core::{Change, ChangeKind, Step};
 
 use crate::effects::changed_paths;
 use crate::runtime::Runtime;
@@ -77,8 +77,7 @@ impl Runtime {
 
     /// The text of a file before the change `first` and after the change `last`, from how it is now.
     fn texts_of(&self, path: &str, first: usize, last: usize) -> Option<(String, String)> {
-        let (text, _) = self.workspace.read_document(path).ok()?;
-        let mut lines: Vec<Line> = lines_of(&text);
+        let mut lines = self.lines_now(path)?;
         let mut after = String::new();
         let changes = self.history.part(first..self.history.position());
         for (index, change) in changes.iter().enumerate().rev() {
@@ -87,7 +86,7 @@ impl Runtime {
             }
             if let Some(steps) = steps_of(&change.kind, path) {
                 for step in turned(&steps) {
-                    step.apply(&mut lines).ok()?;
+                    step.filled_in(&lines).apply(&mut lines).ok()?;
                 }
             } else if let ChangeKind::FileWritten { path: written, before, .. } = &change.kind
                 && written == path

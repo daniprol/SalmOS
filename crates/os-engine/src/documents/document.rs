@@ -10,6 +10,7 @@ use os_core::{Actor, Line, LineKind, Mark, OsError, Step, tr};
 
 use super::calculating::Calculated;
 use super::colors::Colors;
+use super::formats::Original;
 use crate::effects::Stamp;
 
 /// How many steps somebody can be behind. After that, their step still counts when the old lines are there.
@@ -29,6 +30,10 @@ pub struct Document {
     pub stamp: Option<Stamp>,
     /// Why it can't be shown or changed. Usually empty.
     pub problem: String,
+    /// Its lines are on their way, see [`super::formats`]. Until then it is as it was.
+    pub is_reading: bool,
+    /// Only for a file that is no text.
+    pub original: Option<Original>,
     colors: RefCell<Colors>,
     /// Only for tables.
     pub(super) calculated: Calculated,
@@ -44,6 +49,8 @@ impl Document {
             edited_ms: None,
             stamp,
             problem: String::new(),
+            is_reading: false,
+            original: None,
             colors: RefCell::new(Colors::for_file(path)),
             calculated: Calculated::default(),
         }
@@ -62,7 +69,25 @@ impl Document {
     }
 
     pub fn is_saved(&self) -> bool {
-        self.unsaved.is_empty()
+        self.unsaved.is_empty() && self.original.as_ref().is_none_or(|it| !it.is_saving())
+    }
+
+    /// Starts with other lines, which nobody typed.
+    pub(super) fn replace_lines(&mut self, lines: Vec<Line>) {
+        self.lines = lines;
+        self.colors.borrow_mut().forget_from(0);
+        self.version += 1;
+        // Nobody can have seen the lines as they are now.
+        self.steps.clear();
+    }
+
+    pub(super) fn take_unsaved(&mut self) -> Vec<Step> {
+        std::mem::take(&mut self.unsaved)
+    }
+
+    /// Steps from before those that are not in the file yet are not in it either.
+    pub(super) fn are_unsaved(&mut self, steps: Vec<Step>) {
+        self.unsaved.splice(..0, steps);
     }
 
     /// The colors of some lines. Nothing for a file that is no code.
@@ -85,6 +110,9 @@ impl Document {
     ) -> Result<Vec<Step>, OsError> {
         if !self.problem.is_empty() {
             return Err(OsError::File(self.problem.clone()));
+        }
+        if let Some(reason) = self.original.as_ref().and_then(|it| it.read_only.clone()) {
+            return Err(OsError::File(reason));
         }
         let mut others = self.since(seen.unwrap_or(self.version), by);
         let mut done: Vec<Step> = Vec::new();
@@ -128,6 +156,10 @@ impl Document {
 
     /// The step where its old lines are now.
     fn place(&self, step: Step, can_merge: bool) -> Result<Step, OsError> {
+        let step = match &self.original {
+            Some(original) => original.own(step).filled_in(&self.lines),
+            None => step,
+        };
         if step.fits(&self.lines) {
             return Ok(step);
         }
@@ -137,7 +169,10 @@ impl Document {
             return Ok(step);
         }
         match self.find(old) {
-            Some(at) => Ok(Step::Lines { at, old: old.clone(), new: new.clone() }),
+            Some(at) => {
+                let found = Step::Lines { at, old: old.clone(), new: new.clone() };
+                Ok(found.filled_in(&self.lines))
+            }
             None => Err(OsError::File(
                 tr("somebody else has changed these lines. Look at them again").into(),
             )),
@@ -150,8 +185,12 @@ impl Document {
         if wanted.iter().all(|line| line.text.trim().is_empty()) {
             return None;
         }
-        let starts = self.lines.iter().enumerate().filter(|(_, line)| *line == first);
-        let mut found = starts.map(|(at, _)| at).filter(|at| self.lines[*at..].starts_with(wanted));
+        let starts = self.lines.iter().enumerate().filter(|(_, line)| first.can_mean(line));
+        let are_there = |at: &usize| {
+            let here = self.lines.get(*at..at + wanted.len());
+            here.is_some_and(|here| wanted.iter().zip(here).all(|(it, line)| it.can_mean(line)))
+        };
+        let mut found = starts.map(|(at, _)| at).filter(are_there);
         let at = found.next()?;
         found.next().is_none().then_some(at)
     }

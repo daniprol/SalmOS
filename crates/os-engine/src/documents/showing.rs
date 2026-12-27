@@ -106,6 +106,14 @@ impl Runtime {
         if !document.problem.is_empty() {
             about["problem"] = json!(document.problem);
         }
+        if let Some(original) = &document.original {
+            if let Some(reason) = &original.read_only {
+                about["read_only"] = json!(reason);
+            }
+            if let Some((_, reason)) = &original.refused {
+                about["refused"] = json!(reason);
+            }
+        }
         let human = Actor::Human.to_string();
         let mut looks = self.documents.looks.iter();
         let look = looks.find(|(place, look)| {

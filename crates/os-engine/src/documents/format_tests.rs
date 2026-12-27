@@ -1,0 +1,258 @@
+//! Files that are no text, with a format made for the tests: each line has a color that the document doesn't show.
+
+use std::fs;
+use std::sync::Arc;
+use std::time::Duration;
+
+use os_core::{Actor, Command, FileFormat, FileLines, Line, OsError};
+use serde_json::json;
+
+use super::tests::step;
+use crate::runtime::test_app::{SharedStore, TestDesk};
+
+/// Lines such as `red|the text`. New lines are `plain`, and nobody can save the word `impossible`.
+pub fn toy_format() -> FileFormat {
+    FileFormat {
+        endings: &["toy"],
+        read: Arc::new(|bytes| {
+            let text = String::from_utf8_lossy(bytes);
+            let line = |(at, line): (usize, &str)| {
+                let (_, text) = line.split_once('|')?;
+                Some(Line { origin: Some(at as u64), ..Line::from(text) })
+            };
+            let lines: Option<Vec<Line>> = text.lines().enumerate().map(line).collect();
+            let read_only = text.starts_with("locked").then(|| "it has a password".into());
+            let broken = || OsError::File("this is no toy".into());
+            Ok(FileLines { lines: lines.ok_or_else(broken)?, read_only })
+        }),
+        write: Arc::new(|original, lines| {
+            let original = String::from_utf8_lossy(original);
+            let colors: Vec<&str> =
+                original.lines().map(|it| it.split('|').next().unwrap()).collect();
+            if lines.iter().any(|line| line.text.contains("impossible")) {
+                return Err(OsError::File("this can't be saved".into()));
+            }
+            let line = |it: &Line| {
+                let color = it.origin.map_or("plain", |at| colors[at as usize]);
+                format!("{color}|{}\n", it.text)
+            };
+            Ok(lines.iter().map(line).collect::<String>().into_bytes())
+        }),
+    }
+}
+
+impl TestDesk {
+    fn with_toy(text: &str) -> Self {
+        let mut desk = TestDesk::with_document("a.toy", text);
+        desk.settles();
+        desk
+    }
+
+    fn settles(&mut self) {
+        assert!(self.os.run_until_idle(Duration::from_secs(20)));
+    }
+
+    fn refused(&mut self) -> String {
+        self.result("one").1["refused"].as_str().unwrap_or_default().into()
+    }
+}
+
+#[test]
+fn it_opens_in_the_background_and_keeps_what_the_document_does_not_show() {
+    let mut desk = TestDesk::with_document("a.toy", "red|one\nblue|two\n");
+    assert_eq!(desk.seen("one").problem, "Opening…");
+    desk.settles();
+    assert_eq!((desk.text("one").as_str(), desk.seen("one").problem.as_str()), ("one\ntwo", ""));
+    assert_eq!(desk.result("one").1["lines"], 2);
+
+    desk.types(step(1, &["two"], &["new", "two!"]));
+    desk.passes(1100);
+    assert_eq!(desk.result("one").1["saved"], false);
+    desk.settles();
+    assert_eq!(desk.result("one").1["saved"], true);
+    // A step in plain words changes the first line and adds another one.
+    assert_eq!(desk.read("a.toy").unwrap(), "red|one\nblue|new\nplain|two!\n");
+}
+
+#[test]
+fn it_is_saved_from_the_first_bytes_and_undo_brings_a_line_back_whole() {
+    let mut desk = TestDesk::with_toy("red|one\nblue|two\ngreen|three\n");
+    desk.types(step(1, &["two"], &[]));
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|one\ngreen|three\n");
+    desk.undo();
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|one\nblue|two\ngreen|three\n");
+}
+
+#[test]
+fn typing_goes_on_while_it_is_saved() {
+    let mut desk = TestDesk::with_toy("red|a\n");
+    desk.types(step(0, &["a"], &["ab"]));
+    desk.passes(1100);
+    desk.types(step(0, &["ab"], &["abc"]));
+    desk.settles();
+    assert_eq!(
+        (desk.text("one").as_str(), desk.read("a.toy").unwrap().as_str()),
+        ("abc", "red|ab\n")
+    );
+    assert_eq!(desk.result("one").1["saved"], false);
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|abc\n");
+}
+
+#[test]
+fn whoever_looks_at_the_file_does_not_have_to_wait() {
+    let mut desk = TestDesk::with_toy("red|a\n");
+    desk.open("two");
+    let read = || Command::ReadFile { path: "a.toy".into(), lines: None };
+    desk.types(step(0, &["a"], &["b"]));
+    desk.run("two", read());
+    assert_eq!(desk.result("two").1["content"], "red|b\n");
+    // Also when it is being saved just then.
+    desk.types(step(0, &["b"], &["c"]));
+    desk.passes(1100);
+    desk.run("two", read());
+    assert_eq!(desk.result("two").1["content"], "red|c\n");
+    desk.settles();
+    assert_eq!((desk.text("one").as_str(), desk.read("a.toy").unwrap().as_str()), ("c", "red|c\n"));
+}
+
+#[test]
+fn a_save_that_would_lose_something_does_not_happen() {
+    let mut desk = TestDesk::with_toy("red|a\n");
+    desk.types(step(0, &["a"], &["impossible"]));
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.refused(), "this can't be saved");
+    assert_eq!(desk.read("a.toy").unwrap(), "red|a\n");
+    // It is not tried again until something is different.
+    desk.passes(5000);
+    assert!(desk.os.run_until_idle(Duration::ZERO));
+    desk.undo();
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!((desk.refused().as_str(), desk.text("one").as_str()), ("", "a"));
+    assert_eq!(desk.result("one").1["saved"], true);
+}
+
+#[test]
+fn a_window_that_closes_does_not_wait_and_what_can_not_be_saved_is_still_there_later() {
+    let mut desk = TestDesk::with_toy("red|a\n");
+    let close = || Command::CloseDocument { path: "a.toy".into() };
+    desk.types(step(0, &["a"], &["b"]));
+    desk.run("one", close());
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|b\n");
+    assert!(desk.os.documents.loaded.is_empty());
+
+    desk.person("one", "show", json!({ "path": "a.toy" }));
+    desk.settles();
+    desk.types(step(0, &["b"], &["impossible"]));
+    desk.run("one", close());
+    desk.passes(1100);
+    desk.settles();
+    let screen = serde_json::to_string(&desk.os.desktop()).unwrap();
+    assert!(screen.contains("a.toy: this can't be saved"), "{screen}");
+    desk.person("one", "show", json!({ "path": "a.toy" }));
+    assert_eq!(
+        (desk.text("one").as_str(), desk.read("a.toy").unwrap().as_str()),
+        ("impossible", "red|b\n")
+    );
+}
+
+#[test]
+fn what_another_program_wrote_stays_and_what_was_typed_goes_into_it() {
+    let mut desk = TestDesk::with_toy("red|a\nblue|b\n");
+    desk.types(step(1, &["b"], &["typed"]));
+    desk.write("a.toy", "green|new\nred|a\npink|b\n");
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.text("one"), "new\na\ntyped");
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "green|new\nred|a\npink|typed\n");
+    // Undo finds the line where it is now.
+    desk.undo();
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "green|new\nred|a\npink|b\n");
+}
+
+#[test]
+fn it_is_not_saved_over_a_file_that_changed_in_the_meantime() {
+    let mut desk = TestDesk::with_toy("red|a\nblue|b\n");
+    desk.types(step(1, &["b"], &["typed"]));
+    // The save has begun, and only then the other program writes.
+    desk.passes(1100);
+    desk.write("a.toy", "green|other\npink|words\n");
+    desk.settles();
+    assert_eq!(desk.text("one"), "other\nwords");
+    assert_eq!(desk.read("a.toy").unwrap(), "green|other\npink|words\n");
+    let problems = serde_json::to_string(&desk.window("one")).unwrap();
+    assert!(problems.contains("Some of what you typed is not in it"), "{problems}");
+}
+
+#[test]
+fn a_file_that_can_only_be_read_says_why() {
+    let mut desk = TestDesk::with_toy("locked|a\n");
+    assert_eq!(desk.result("one").1["read_only"], "it has a password");
+    desk.types(step(0, &["a"], &["b"]));
+    assert_eq!(desk.text("one"), "a");
+
+    desk.write("a.toy", "no toy");
+    desk.os.files_changed();
+    desk.passes(100);
+    desk.settles();
+    assert_eq!(desk.seen("one").problem, "this is no toy");
+    desk.write("a.toy", "red|again\n");
+    desk.os.files_changed();
+    desk.passes(100);
+    desk.settles();
+    assert_eq!(desk.text("one"), "again");
+}
+
+#[test]
+fn everything_is_saved_before_the_window_or_the_desktop_closes() {
+    let store = SharedStore::default();
+    let mut desk = TestDesk::with_store(Box::new(store.clone()));
+    desk.write("a.toy", "red|a\n");
+    desk.open("one");
+    desk.person("one", "show", json!({ "path": "a.toy" }));
+    desk.settles();
+    desk.types(step(0, &["a"], &["b"]));
+    desk.person("one", "os.close", json!(null));
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|b\n");
+    // The window comes back, and with it the file.
+    desk.undo();
+    assert_eq!(desk.seen("one").problem, "Opening…");
+    desk.settles();
+    assert_eq!(desk.text("one"), "b");
+    desk.types(step(0, &["b"], &["c"]));
+    let path = desk.folder.path().join("home/a.toy");
+    let TestDesk { os, folder, .. } = desk;
+    drop(os);
+    assert_eq!(fs::read_to_string(path).unwrap(), "red|c\n");
+    drop(folder);
+}
+
+#[test]
+fn a_guest_and_a_person_type_in_it_at_once() {
+    let mut desk = TestDesk::with_toy("red|milk\n");
+    let version = desk.seen("one").version;
+    desk.types(step(0, &["milk"], &["oat milk"]));
+    let payload =
+        json!({ "id": "doc", "version": version, "steps": [step(0, &["milk"], &["milk!"])] });
+    desk.send(Actor::Remote("ana".into()), "one", "os.edit", payload).unwrap();
+    let (id, ..) = desk.question().unwrap();
+    desk.person("desktop", "os.permit", json!({ "arg": id }));
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|oat milk!\n");
+}

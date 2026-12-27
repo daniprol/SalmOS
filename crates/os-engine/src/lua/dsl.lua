@@ -27,7 +27,9 @@
 --                                             selection }, for a `Document` widget. `lines` is how
 --                                             many. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
---                                             else is selected. For a CSV file it also has `cells`, the
+--                                             else is selected. `read_only` and `refused` say why
+--                                             it can't be changed, or not be saved as it is now.
+--                                             For a CSV file it also has `cells`, the
 --                                             name of what is selected, `cell` { name, text, shown }, the
 --                                             one with the keyboard, and `numbers` { count, sum, average,
 --                                             min, max } of those that are selected

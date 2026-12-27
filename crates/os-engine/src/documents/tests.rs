@@ -7,14 +7,14 @@ use serde_json::{Value, json};
 
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
-fn step(at: usize, old: &[&str], new: &[&str]) -> Step {
+pub(super) fn step(at: usize, old: &[&str], new: &[&str]) -> Step {
     let lines = |texts: &[&str]| texts.iter().map(|text| Line::from(*text)).collect();
     Step::Lines { at, old: lines(old), new: lines(new) }
 }
 
 impl TestDesk {
     /// A desktop where the window `one` shows a file.
-    fn with_document(path: &str, text: &str) -> Self {
+    pub(super) fn with_document(path: &str, text: &str) -> Self {
         let mut desk = TestDesk::new();
         desk.write(path, text);
         desk.open("one");
@@ -22,7 +22,7 @@ impl TestDesk {
         desk
     }
 
-    fn seen(&mut self, window: &str) -> Seen {
+    pub(super) fn seen(&mut self, window: &str) -> Seen {
         let mut found = None;
         self.window(window).each(&mut |node| {
             if let UiNode::Document { seen, .. } = node {
@@ -33,7 +33,7 @@ impl TestDesk {
     }
 
     /// What is on the screen.
-    fn text(&mut self, window: &str) -> String {
+    pub(super) fn text(&mut self, window: &str) -> String {
         let lines = self.seen(window).lines;
         lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
     }
@@ -44,16 +44,16 @@ impl TestDesk {
         self.send(actor, "one", "os.edit", payload).unwrap();
     }
 
-    fn types(&mut self, step: Step) {
+    pub(super) fn types(&mut self, step: Step) {
         self.types_as(Actor::Human, step);
     }
 
-    fn passes(&mut self, ms: u64) {
+    pub(super) fn passes(&mut self, ms: u64) {
         self.now.set(self.now.get() + ms);
         self.os.tick();
     }
 
-    fn undo(&mut self) {
+    pub(super) fn undo(&mut self) {
         self.person("desktop", "os.undo", Value::Null);
     }
 
@@ -61,7 +61,7 @@ impl TestDesk {
         self.person("desktop", "os.redo", Value::Null);
     }
 
-    fn labels(&self) -> Vec<String> {
+    pub(super) fn labels(&self) -> Vec<String> {
         self.os.history.infos().iter().map(|change| change.label.clone()).collect()
     }
 }

@@ -9,6 +9,7 @@
 //!
 //! - [`cells`]: the lines of a CSV file as the cells of a table.
 //! - [`block`]: how a block of cells is copied, and how others take its place.
+//! - [`files`]: files that are no text and still open as documents.
 //! - [`content`]: what the words in a cell mean, and [`mod@dates`] for days and times.
 //! - [`looks`]: what cells look like.
 //! - [`mod@line`]: a line, its kind and its marks.
@@ -23,6 +24,7 @@ mod block;
 pub mod cells;
 pub mod content;
 mod dates;
+mod files;
 mod line;
 pub mod looks;
 pub mod results;
@@ -33,6 +35,7 @@ mod view;
 mod words;
 
 pub use block::{Block, Named, Rows, as_copied, column_name};
+pub use files::{FileFormat, FileLines, FileReader, FileWriter};
 pub use line::{Line, LineKind, Mark, MarkLook, lines_of, text_of};
 pub use results::Calculator;
 pub use step::Step;

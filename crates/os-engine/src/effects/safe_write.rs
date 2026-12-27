@@ -6,7 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
-pub fn write(path: &Path, content: &str) -> io::Result<()> {
+pub fn write(path: &Path, content: impl AsRef<[u8]>) -> io::Result<()> {
     // The file behind a link changes, and not the link.
     let path = &path.canonicalize().unwrap_or_else(|_| path.into());
     // A file that must not be written says so here. Replacing it would work all the same.
@@ -20,7 +20,7 @@ pub fn write(path: &Path, content: &str) -> io::Result<()> {
     // Left over from a crash.
     let _ = fs::remove_file(&new);
     let written = File::create_new(&new).and_then(|mut file| {
-        file.write_all(content.as_bytes())?;
+        file.write_all(content.as_ref())?;
         if let Some(permissions) = permissions {
             file.set_permissions(permissions)?;
         }

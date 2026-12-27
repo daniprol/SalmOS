@@ -40,7 +40,7 @@ impl Runtime {
         call: &ToolCall,
     ) -> Result<Ran, String> {
         // An agent sees what the person has typed up to now.
-        self.save_documents();
+        self.save_all_documents();
         if let Some(build) = build_of(window_id) {
             match self.run_build_tool(build, call)? {
                 Answer::Now(output) => return Ok(Ran::Now(output)),

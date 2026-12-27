@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use crate::branches::{Compared, Made};
 use crate::builds::Report;
+use crate::documents::{ReadFile, WrittenFile};
 use crate::effects::{Latest, Outcome, Request};
 use crate::harness::News;
 use crate::people::PeopleNews;
@@ -66,6 +67,10 @@ pub enum JobResult {
     People(PeopleNews),
     /// The newest versions of saved apps, by their ids.
     Versions(Vec<(String, String)>),
+    /// The lines of a file that is no text.
+    DocumentRead(Box<ReadFile>),
+    /// What will be in such a file after it is saved.
+    DocumentWritten(Box<WrittenFile>),
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// What the formulas in a version of a document show.
