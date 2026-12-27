@@ -7,7 +7,9 @@ use super::hub::{Hub, Someone, befriend};
 use crate::apps::PEOPLE_ID;
 
 impl Someone {
+    /// The person sees the page first, and clicks then.
     fn acts(&mut self, msg_type: &str, payload: serde_json::Value) {
+        self.page();
         self.desk.person(PEOPLE_ID, msg_type, payload);
         self.rest();
     }
@@ -58,7 +60,7 @@ fn two_people_meet_and_write() {
 #[test]
 fn the_person_chooses_what_the_agent_may_read_for_somebody() {
     let (_hub, mut ana, mut ben) = ana_and_ben();
-    for folder in ["trips", "work"] {
+    for folder in ["trips", "work/lisbon"] {
         std::fs::create_dir_all(ben.desk.folder.path().join("home").join(folder)).unwrap();
     }
     befriend(&mut ana, &mut ben);
@@ -128,4 +130,28 @@ fn an_agent_sees_who_is_there_and_not_what_they_said() {
     ana.rest();
     let seen = format!("{:?}", ana.seen.lock().unwrap());
     assert!(seen.contains("Ben") && !seen.contains("4711"), "{seen}");
+}
+
+#[test]
+fn buttons_work_and_problems_are_on_the_window() {
+    let hub = Hub::default();
+    let (mut ana, mut ben) = (Someone::new(&hub, "ana", vec![]), Someone::new(&hub, "ben", vec![]));
+    for it in [&mut ana, &mut ben] {
+        it.desk.open(PEOPLE_ID);
+    }
+    ana.acts("me_change", json!({}));
+    ana.acts("me_handle", json!({ "value": "Ana Maria!" }));
+    ana.acts("me_keep", json!({}));
+    let shown = json!(ana.desk.os.desktop()).to_string();
+    assert!(shown.contains("a @name has 2 to 30"), "{shown}");
+    assert!(ana.page().contains("Ana Maria!"), "it stays there to correct it");
+
+    ana.acts("find", json!({ "value": "@ben", "submit": true }));
+    ana.acts("person_add", json!({ "arg": "key-ben" }));
+    ben.later();
+    ben.acts("who", json!({ "index": 1 }));
+    ben.acts("os.refuse_person", json!({ "arg": "key-ana" }));
+    assert!(ben.desk.os.circle.waiting.is_empty());
+    ana.acts("os.remove_person", json!({ "arg": "key-ben" }));
+    assert!(ana.desk.os.circle.contacts.is_empty());
 }

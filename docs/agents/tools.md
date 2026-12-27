@@ -17,6 +17,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `plan` | `steps`: a list of `text` and `done` | Shows you how the agent does a long job and how far it is. Each call replaces the plan |
 | `work_on_copy` | | Makes [a copy of your files](copies.md) and works there from then on |
 | `start_agents` | `agents`: a list of `name`, `goal` and `window_id?` | Starts [helpers](overview.md#helpers) that work at the same time, and waits for all of them |
+| `ask_people` | `people`, `question` | [Asks the agents of people that you know](../get-started/people.md#let-your-agent-ask-theirs), such as `@marta` or a group. An answer that comes later starts a new round of the same conversation |
 | `reply` | `text` | Says something to the person in the agent box, and ends the request |
 | `schedule_event` | `window_id`, `delay_ms`, `msg_type`, `payload?` | Sends a message later |
 
@@ -64,6 +65,13 @@ The agent that starts a build can give it copies of your files as `samples`, but
 It may answer up to 80 times instead of 30. Before each answer it sees the current text of its files, up to 48 kB,
 and of the others the names of their functions. Its instructions are in
 `crates/os-engine/src/harness/build_prompt.md`.
+
+## The agent that answers somebody
+
+When [somebody else's agent asks yours](../get-started/people.md#when-somebody-asks-yours), an agent of its own looks for
+the answer. It has two tools: `fs_ops` to list and read, only in the folders that you chose for this person, and `reply`
+with the answer. It sees no window and none of your conversations. It may answer up to 10 times. Its instructions are in
+`crates/os-engine/src/harness/answer_prompt.md`.
 
 ## What the model learns first
 

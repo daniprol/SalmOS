@@ -122,6 +122,25 @@ id of the copy.
 The person at this computer sends these at once. For everybody else it is a permission question, and a
 timer can't send them.
 
+## People
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.introduce` | `handle`, `name?`, `about?` | Puts your card on the server, or changes it |
+| `os.find_person` | `value` | Looks for a handle, such as `@marta` |
+| `os.add_person` | `person` | Adds whoever was found or waits, or asks them again |
+| `os.refuse_person`, `os.remove_person` | `person` | Says no to somebody who waits, or forgets a contact. They hear nothing of it |
+| `os.change_person` | `person`, `answers?`, `folders?` | What happens when their agent asks yours: `never`, `ask_me` or `by_itself`, and what it may read then |
+| `os.read_person` | `person` | What they sent is not new anymore |
+| `os.say` | `person`, `value` | Writes to them |
+| `os.ask_person` | `person`, `value` | Asks their agent, or those of a group |
+| `os.answer_person`, `os.refuse_answer` | `talk`, `value` | Answers a question yourself, or not at all |
+| `os.group`, `os.change_group`, `os.remove_group` | `name` or `group`, `people?`, `folders?` | Several people whose agents you ask at once |
+
+`person` is the key of a contact, or for `os.ask_person` also the handle of a group. Only the person can send these, here
+or at another computer of their own. No agent can, not even after a question: it has the tool
+[`ask_people`](../agents/tools.md) instead.
+
 ## Only for a person
 
 | Message | Fields | |

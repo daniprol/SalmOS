@@ -608,3 +608,29 @@ fn only_the_person_decides_about_a_copy() {
         assert!(matches!(check(&patched), Verdict::Deny(_)), "{msg_type}");
     }
 }
+
+#[test]
+fn an_agent_asks_other_people_s_agents_only_when_the_person_meant_it() {
+    let ask = Command::AskPeople { people: vec!["@marta".into()], question: "When?".into() };
+    let answer =
+        Command::AnswerPerson { talk: "1".into(), text: "At 9".into(), sources: Vec::new() };
+    let agent = agent();
+    for command in [&ask, &answer] {
+        let own_idea = attempt(&agent, command);
+        assert_eq!(check(&own_idea), Verdict::Ask);
+        let expected = Attempt { is_expected: true, ..own_idea };
+        assert_eq!(check(&expected), Verdict::Allow);
+        assert_eq!(check(&Attempt { has_foreign: true, ..expected }), Verdict::Ask);
+        for actor in [Actor::System, Actor::Agent("w".into()), Actor::Remote("ana".into())] {
+            let other = Attempt { is_expected: true, ..attempt(&actor, command) };
+            assert!(matches!(check(&other), Verdict::Deny(_)), "{actor:?}");
+        }
+    }
+    let say = send(None, "os.say");
+    let patched = Attempt { code_was_patched: true, ..attempt(&Actor::Human, &say) };
+    assert!(matches!(check(&patched), Verdict::Deny(_)));
+    for actor in [agent, Actor::System, Actor::Remote("ana".into())] {
+        assert!(!may_send(&actor, "os.say"), "{actor:?}");
+    }
+    assert!(may_send(&Actor::Human, "os.say"));
+}

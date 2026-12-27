@@ -755,7 +755,7 @@
   "Pause the agent": "Metti in pausa l'agente",
   "Paused": "In pausa",
   "People": "Persone",
-  "People find each other on a small server. It knows your @name and when you send something, and can't read what you send.": "Le persone si trovano su un piccolo server. Conosce il tuo @nome e sa quando invii qualcosa, ma non può leggerlo.",
+  "People find each other on a small server. It knows your @name, and to whom you send something and when. It can't read it.": "Le persone si trovano su un piccolo server. Conosce il tuo @nome, e sa a chi invii qualcosa e quando. Non può leggerlo.",
   "People you know, your devices, and what you share": "Le persone che conosci, i tuoi dispositivi e ciò che condividi",
   "Permission needed": "Serve un permesso",
   "Picture": "Immagine",

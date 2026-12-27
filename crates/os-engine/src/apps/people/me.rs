@@ -66,8 +66,8 @@ impl Model {
             tr("Meet others"),
             vec![
                 dim(tr(
-                    "People find each other on a small server. It knows your @name and when you \
-                     send something, and can't read what you send.",
+                    "People find each other on a small server. It knows your @name, and to whom \
+ you send something and when. It can't read it.",
                 )),
                 row(vec![
                     input("me_server", server, "https://…"),

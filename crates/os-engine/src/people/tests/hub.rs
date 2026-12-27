@@ -116,6 +116,8 @@ impl Someone {
         let desk = TestDesk::online(store, Some(brain), hub.way_of(name));
         let mut someone = Someone { desk, seen, key: format!("key-{name}") };
         let title = name[..1].to_uppercase() + &name[1..];
+        let server = json!({ "key": "online.server", "value": "https://hub.example" });
+        someone.does("os.setting", server);
         someone.does("os.introduce", json!({ "handle": name, "name": title }));
         someone.rest();
         someone
