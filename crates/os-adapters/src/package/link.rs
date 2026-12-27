@@ -3,14 +3,14 @@
 use os_core::{OsError, Package, PackageSource, tr, tr_with};
 use url::Url;
 
-use super::{ask, content, site_of};
+use super::{MAX_BYTES, ask, content, site_of};
 use crate::http::is_this_computer;
 
 pub fn read(link: &str) -> Result<(Package, PackageSource), OsError> {
     let address = file_address(link)?;
     let answer = ask(address.as_str())?;
     let site = site_of(&answer);
-    let text = String::from_utf8(content(answer)?);
+    let text = String::from_utf8(content(answer, MAX_BYTES)?);
     let text = text.map_err(|_| OsError::Web(tr("that file is no text").into()))?;
     if text.trim_start().starts_with('<') {
         let problem = tr("there is a web page behind that link. Use the link of the file itself");
@@ -44,7 +44,6 @@ fn file_address(link: &str) -> Result<Url, OsError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::MAX_BYTES;
     use super::super::website::{page, website};
     use super::*;
 

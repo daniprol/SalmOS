@@ -160,6 +160,11 @@ impl Runtime {
                 }
             }
             JobResult::People(news) => self.take_people_news(news),
+            JobResult::Versions(found) => {
+                if let Err(error) = self.keep_versions(found) {
+                    self.show_error("", error.to_string());
+                }
+            }
             JobResult::Files(files) => self.take_files(files),
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }

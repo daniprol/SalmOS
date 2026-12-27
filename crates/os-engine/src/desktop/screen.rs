@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::{BAR_ID, Window, was_patched};
 use crate::apps::AGENTS_ID;
 use crate::builds::trial::check_trial_view;
-use crate::permissions::{Access, Attempt, Reach, Verdict, check};
+use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::runtime::Runtime;
 
 /// One or two lines in a window of the usual size.
@@ -187,6 +187,7 @@ pub(crate) fn check_view(
             has_foreign: false,
             is_for_person: false,
             reach: Reach::default(),
+            limits: Limits::default(),
             stays_on_copy: false,
             is_expected: false,
             access: Access::default(),

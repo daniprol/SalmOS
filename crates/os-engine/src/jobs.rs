@@ -64,6 +64,8 @@ pub enum JobResult {
     News { app: &'static str, payload: Value },
     /// Something about other people, see [`crate::people`].
     People(PeopleNews),
+    /// The newest versions of saved apps, by their ids.
+    Versions(Vec<(String, String)>),
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// The texts that the search with this number found.

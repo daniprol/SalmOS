@@ -27,6 +27,27 @@ it there.
 Choose an app and write some words with commas in the field at the right: `time, kitchen`. ++enter++ keeps
 them. They appear at the left, and a click on one shows only those apps. ++ctrl+k++ finds tags too.
 
+## What an app may do
+
+The page of a saved app lists everything that it wants to do, with a box for each. Clear a box, and the app can't do that any
+more, also in windows that are open. An app that isn't prepared for it shows an error then. Set the box again to give it back. You can never
+give an app more than it asks for, and its folders are in its code, so you can't choose others here.
+
+## Updates
+
+SalmOS looks once a day if the apps that you got from a repository or a link have a new version, and also when you
+open **Updates** at the left. Nothing updates itself. For each app you see:
+
+- **It wants more than before**, when it does: each new thing, where, and how it was until now.
+- What the author says about the new version.
+- What changed in the code, line by line.
+
+**Update** puts the new version in the place of the old one. Its data and your tags stay, windows that are
+open go on with the new code, and what you took away from the app stays away. ++ctrl+z++ brings the old version back.
+**Skip this version** waits for the next one.
+
+An app from a file has no address, so it has no updates. The same goes for a plain Lua file, which has no version.
+
 ## Share an app
 
 Choose an app and press the share button. There are two ways, and each writes to `apps/` in your workspace:
@@ -57,8 +78,8 @@ the app never gets more than you saw.
 
 The app stays somebody else's work:
 
-- SalmOS asks before it writes or deletes a file, runs a command or uses a service. It can read the files of the
-  workspace without a question, if that is in its list.
+- SalmOS asks before it overwrites or deletes a file, runs a command or uses a service. If its list says in which
+  folders it stays, it can write there without a question, and the same goes for data from the websites in the list.
 - The drawer shows where it is from.
 - Its texts are [not from you](../agents/modes.md). An agent that looks at the app asks more, in every mode.
 

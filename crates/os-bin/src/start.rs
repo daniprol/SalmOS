@@ -82,6 +82,7 @@ pub fn start_runtime(
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
         package_reader: Some(Arc::new(package::read)),
+        fetcher: Some(Arc::new(package::fetch)),
         pictures: std::env::current_exe().ok().map(picture::connect),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,

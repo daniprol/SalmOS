@@ -94,7 +94,7 @@ pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, Source, yolo_warning};
 pub use online::{Arrived, Listing, Online, Outgoing, Search};
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
-pub use page::{Browsed, Browser, Page, PageAction, PagePart};
+pub use page::{Browsed, Browser, Fetcher, Page, PageAction, PagePart};
 pub use people::{AnswerRule, Card, Contact, PeerMessage};
 pub use picture::{OpenedPicture, Picture, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};

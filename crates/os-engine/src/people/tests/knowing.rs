@@ -17,6 +17,7 @@ fn people_write_only_after_both_said_yes() {
     ana.does("os.find_person", json!({ "value": "@Ben" }));
     ana.rest();
     ana.does("os.add_person", json!({ "person": "key-ben" }));
+    ana.rest();
     let early = json!({ "person": "key-ben", "value": "Hi" });
     let refused = ana.desk.send(Actor::Human, "desktop", "os.say", early).unwrap_err();
     assert!(refused.to_string().contains("has not said yes yet"), "{refused}");
