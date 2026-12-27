@@ -9,7 +9,7 @@ mod sheet;
 
 use std::ops::Range;
 
-use os_core::{DocumentLook, Seen, Selection, UiNode};
+use os_core::{DocumentLook, LineKind, Seen, Selection, UiNode};
 use os_look::Theme;
 
 use self::caret::row_of;
@@ -26,6 +26,8 @@ use crate::ui::view_state::Caret;
 
 /// The most pixels that a scroll bar can count.
 const MOST_PIXELS: usize = (i32::MAX / 4) as usize;
+/// Beside a page at least. The signs of a title hang there while somebody writes in it.
+const BESIDE_PAGE: f32 = 36.0;
 /// Before and after the numbers of the lines.
 const AROUND_NUMBER: f32 = 14.0;
 
@@ -118,7 +120,7 @@ impl DocumentPart {
         let inside = field.inset(edge);
         let bar = ScrollArea::bar_at_edge(field, edge.min(2), theme);
         let room = Rect { w: (bar.x - inside.x).max(0), ..inside };
-        let row_h = LineLook::of(None, look, theme).row_h;
+        let row_h = LineLook::of(LineKind::Plain, look, theme).row_h;
         let (numbers, text, wrap_w, pad) = match look {
             DocumentLook::Code => {
                 let digits = seen.total.max(100).to_string();
@@ -128,7 +130,8 @@ impl DocumentPart {
                 (numbers, text, None, px(theme.gap / 2.0))
             }
             DocumentLook::Page => {
-                let w = page_width(room.w - text_margin(theme) * 2, theme).max(0);
+                let beside = text_margin(theme).max(px(theme.space(BESIDE_PAGE)));
+                let w = page_width(room.w - beside * 2, theme).max(0);
                 let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
                 (Rect { w: 0, ..room }, text, Some(w), page_top(theme) + row_h)
             }
@@ -141,7 +144,8 @@ impl DocumentPart {
                 (below, cells, None, 0)
             }
         };
-        let paper = Paper { seen, look, theme, wrap_w, pad };
+        let written = state.is_focused.then_some(view.selection.to.line);
+        let paper = Paper { seen, look, theme, written, wrap_w, pad };
         let mut place = DocumentPlace::default();
         let mut rows = Vec::new();
         let mut is_at_end = true;

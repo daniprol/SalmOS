@@ -58,10 +58,14 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
                 sign.links.iter().for_each(|link| write_node(out, link, depth + 2, desktop));
             }
         }
-        UiNode::List { items, notes, .. } => {
-            let rows = items.iter().enumerate().map(|(index, item)| match notes.get(index) {
-                Some(note) if !note.is_empty() => one_line(&format!("{item} ({note})")),
-                _ => one_line(item),
+        UiNode::List { items, notes, depths, .. } => {
+            let rows = items.iter().enumerate().map(|(index, item)| {
+                let indent = "  ".repeat(depths.get(index).copied().unwrap_or(0).into());
+                indent
+                    + &match notes.get(index) {
+                        Some(note) if !note.is_empty() => one_line(&format!("{item} ({note})")),
+                        _ => one_line(item),
+                    }
             });
             write_rows(out, &indent, &chosen_rows(node), rows);
         }

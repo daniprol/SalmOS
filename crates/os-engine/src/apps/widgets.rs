@@ -71,6 +71,7 @@ pub fn icon_list(
 ) -> UiNode {
     let (icons, items) = rows.into_iter().unzip();
     UiNode::List {
+        depths: Vec::new(),
         selected: None,
         drops: Vec::new(),
         id: id.into(),

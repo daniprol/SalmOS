@@ -60,15 +60,13 @@ impl Painter<'_> {
         }
         self.ui.c.unclip();
         self.ui.c.clip(part.view.into(), [0.0; 4]);
-        let lines = &seen.lines;
         for row in &part.rows {
             let Some(letters) = &row.letters else {
                 self.missing_line(row);
                 continue;
             };
-            let kind = row.line.checked_sub(seen.first).and_then(|at| lines.get(at));
             if part.look == DocumentLook::Page {
-                self.beside_line(part, row, kind.map(|line| line.kind).unwrap_or_default());
+                self.beside_line(part, row, seen.kind(row.line));
             }
             self.letters_of(row, letters, None, part.view);
             if let Some(selected) = part.selected_in(row) {
@@ -137,7 +135,7 @@ impl Painter<'_> {
             MarkLook::Words => Some(theme.token_ink(Token::Words)),
             MarkLook::Number => Some(theme.token_ink(Token::Number)),
             MarkLook::Name => Some(theme.token_ink(Token::Name)),
-            MarkLook::Comment => Some(theme.dim),
+            MarkLook::Comment | MarkLook::Sign => Some(theme.dim),
             MarkLook::Link => Some(theme.link),
             _ => None,
         };
@@ -148,10 +146,17 @@ impl Painter<'_> {
     fn beside_line(&mut self, part: &DocumentPart, row: &DocumentRow, kind: LineKind) {
         let theme = self.ui.t;
         let place = row.rect;
+        let runs = row.letters.iter().flat_map(|letters| &letters.runs);
+        let shows_sign = runs.flat_map(|run| &run.looks).any(|look| *look == MarkLook::Sign);
         match kind {
-            LineKind::Bullet if row.range.start == 0 => {
+            // Where the person writes, the sign of the file is there.
+            LineKind::Bullet if row.range.start == 0 && !shows_sign => {
                 let size = (row.font.size * 0.36).round();
-                let (x, y) = (place.x as f32 - row.font.size, (place.y + place.h / 2) as f32);
+                let spaces = row.letters.as_ref().map_or(0.0, |letters| {
+                    letters.x_at(letters.text.len() - letters.text.trim_start_matches(' ').len())
+                });
+                let (x, y) =
+                    (place.x as f32 + spaces - row.font.size, (place.y + place.h / 2) as f32);
                 self.ui.c.skin(
                     rect(x, y - size / 2.0, size, size),
                     &os_look::skin::skin(theme.text, theme.text).round(size / 2.0),

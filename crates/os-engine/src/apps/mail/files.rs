@@ -52,7 +52,11 @@ impl Model {
             picker.paths.clear();
             return Vec::new();
         }
-        vec![Command::FindFiles { path: ".".into(), words: picker.words.clone() }]
+        vec![Command::FindFiles {
+            path: ".".into(),
+            words: picker.words.clone(),
+            every_line: false,
+        }]
     }
 
     pub fn show_found_files(&mut self, found: &Value) {

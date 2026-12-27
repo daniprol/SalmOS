@@ -9,6 +9,7 @@
 //! - [`online`]: the small server of SalmOS, for Agora and letters between people.
 //! - [`package`]: apps and other things that somebody shares, from GitHub or behind a link.
 //! - [`mail`]: letters, from and to the servers of the person.
+//! - [`apart`]: reads files from anywhere in a program of its own.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
@@ -17,6 +18,8 @@
 //! - `http`: what every connection to a server shares.
 //! - [`brain_stdio`]: a language model at the other end of a pipe.
 
+#[cfg(not(target_family = "wasm"))]
+mod apart;
 #[cfg(not(target_family = "wasm"))]
 pub mod brain_stdio;
 #[cfg(not(target_family = "wasm"))]

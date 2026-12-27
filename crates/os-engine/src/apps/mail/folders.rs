@@ -92,6 +92,7 @@ impl Model {
             count => count.to_string(),
         };
         UiNode::List {
+            depths: Vec::new(),
             id: "place".into(),
             icons: entries.iter().map(|entry| entry.icon).collect(),
             notes: entries.iter().map(note).collect(),

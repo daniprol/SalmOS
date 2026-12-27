@@ -8,6 +8,7 @@
 //!
 //! - [`document`]: one document, and steps by people who saw an older version.
 //! - [`editing`]: the commands and messages, and undo.
+//! - [`finding`]: finding words and replacing them.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
@@ -16,8 +17,10 @@
 mod colors;
 mod document;
 mod editing;
+mod finding;
 mod keeping;
 mod languages;
+mod markdown;
 mod showing;
 mod table;
 #[cfg(test)]
@@ -28,7 +31,7 @@ pub(crate) mod tracing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use os_core::Selection;
+use os_core::{OsError, Selection, tr};
 
 use document::Document;
 
@@ -63,6 +66,11 @@ struct Look {
     selection: Selection,
 }
 
+/// Whether the name is one of a language that has colors.
+pub(crate) fn has_colors(name: &str) -> bool {
+    languages::Language::of_file(name).is_some()
+}
+
 /// The one name of a file here: `a/b.txt` for `./a//b.txt`.
 fn plain(path: &str) -> String {
     let parts = path.split('/').filter(|part| !matches!(*part, "" | "."));
@@ -72,6 +80,12 @@ fn plain(path: &str) -> String {
 impl Documents {
     fn may_use(&self, window_id: &str, path: &str) -> bool {
         self.opened.contains(&(window_id.into(), path.into()))
+    }
+
+    /// The document at a whole path, for a window that has it open.
+    fn opened_by(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
+        let document = self.loaded.get(path).filter(|_| self.may_use(window_id, path));
+        document.ok_or_else(|| OsError::Invalid(tr("This document is not open").into()))
     }
 
     /// The windows that have a document open.

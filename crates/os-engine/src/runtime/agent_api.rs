@@ -73,7 +73,7 @@ impl Runtime {
         self.check_moment(&by.actor)?;
         self.follow_main(window_id);
         let app = self.app_mut(window_id)?;
-        let before = app.snapshot();
+        let mut before = app.snapshot();
         app.apply_lua_patch(lua)?;
         let view = app.view();
         let mut checked = check_view(&view, window_id, &app.capabilities(), true);
@@ -84,7 +84,10 @@ impl Runtime {
             app.restore(&before)?;
             return Err(error);
         }
-        let after = app.snapshot();
+        let mut after = app.snapshot();
+        if !app.undoes_model() {
+            (before.model, after.model) = (json!({}), json!({}));
+        }
         let label = patch_label(app.title());
         self.windows.grow(window_id);
         self.set_hint(window_id, None);

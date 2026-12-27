@@ -6,12 +6,14 @@
 //! - [`following`]: what is not in the desktop yet, and changes by others while this person works.
 //! - [`sheet`]: the same for a table.
 //! - [`telling`]: which lines and which selection the OS has to know.
+//! - [`writing`]: styles and lists on a page.
 
 mod changes;
 mod editing;
 pub(super) mod following;
 mod sheet;
 mod telling;
+mod writing;
 
 use os_core::{DocumentLook, Message, Seen, Selection, Spot, Step, UiNode};
 use serde_json::json;
@@ -47,8 +49,12 @@ impl Controller {
         let (selection, extends) = (it.selection, mods.shift);
         let by_word = mods.ctrl || mods.alt;
         let done = match key {
-            Key::Enter if !mods.ctrl => it.enter(),
-            Key::Tab if !by_word => it.tab(mods.shift),
+            Key::Enter if !mods.ctrl => it.enter_in_list().unwrap_or_else(|| it.enter()),
+            Key::Tab if !by_word => {
+                it.tab_in_list(mods.shift).unwrap_or_else(|| it.tab(mods.shift))
+            }
+            Key::Char('b') if mods.ctrl && it.has_signs() => it.style("**"),
+            Key::Char('i') if mods.ctrl && it.has_signs() => it.style("*"),
             Key::Backspace => it.delete_left(by_word),
             Key::Delete => it.delete_to(it.right(by_word)),
             Key::Left | Key::Right if !selection.is_empty() && !extends && !by_word => {

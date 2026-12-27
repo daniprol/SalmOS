@@ -8,9 +8,10 @@
 
 use std::ops::Range;
 
-use os_core::{Line, Mark, MarkLook};
+use os_core::{Line, LineKind, Mark, MarkLook};
 
-use super::languages::{Block, Language, Shape};
+use super::languages::{Block, FENCE, Language, Shape};
+use super::markdown::read_line;
 
 /// Longer lines are data in one piece, which nobody reads.
 const LONGEST_LINE: usize = 5000;
@@ -35,13 +36,9 @@ impl Colors {
 
     pub fn of_lines(&mut self, lines: &[Line], range: Range<usize>) -> Vec<Vec<Mark>> {
         let Some(language) = self.language else { return Vec::new() };
-        for line in &lines[self.starts.len() - 1..range.start.max(self.starts.len() - 1)] {
-            let open = self.starts.last().copied().flatten();
-            self.starts.push(Reader::new(language, &line.text, open).read_all().1);
-        }
         let mut colors = Vec::with_capacity(range.len());
         for index in range {
-            let open = self.starts.get(index).copied().flatten();
+            let open = self.open_at(language, lines, index);
             let (marks, end) = Reader::new(language, &lines[index].text, open).read_all();
             if self.starts.len() == index + 1 {
                 self.starts.push(end);
@@ -49,6 +46,38 @@ impl Colors {
             colors.push(marks);
         }
         colors
+    }
+
+    /// What the lines are on a page, and the looks of their words. `None` for a file without signs for it.
+    pub fn of_page(
+        &mut self,
+        lines: &[Line],
+        range: Range<usize>,
+    ) -> Option<(Vec<LineKind>, Vec<Vec<Mark>>)> {
+        let language = self.language.filter(|language| language.shape == Shape::Markdown)?;
+        let read = |index: usize| {
+            let text = &lines[index].text;
+            let whole = |look| vec![Mark { from: 0, to: text.chars().count(), look }];
+            let is_fence = text.trim_start().starts_with(FENCE);
+            match self.open_at(language, lines, index) {
+                _ if text.len() > LONGEST_LINE => (LineKind::Plain, Vec::new()),
+                Some(block) if block.start != FENCE => (LineKind::Plain, whole(block.look)),
+                _ if is_fence => (LineKind::Code, whole(MarkLook::Sign)),
+                Some(_) => (LineKind::Code, Vec::new()),
+                None => read_line(text),
+            }
+        };
+        Some(range.map(read).unzip())
+    }
+
+    /// The block that is open where a line begins.
+    fn open_at(&mut self, language: &'static Language, lines: &[Line], index: usize) -> Open {
+        while self.starts.len() <= index {
+            let line = &lines[self.starts.len() - 1];
+            let open = self.starts.last().copied().flatten();
+            self.starts.push(Reader::new(language, &line.text, open).read_all().1);
+        }
+        self.starts[index]
     }
 }
 
@@ -360,6 +389,17 @@ mod tests {
                 "``` Words"
             ]
         );
+    }
+
+    #[test]
+    fn a_page_knows_what_is_code() {
+        let lines = lines_of("# a\n```rust\n# b\n```\n<!-- c\n# d -->\n- e");
+        let (kinds, marks) = Colors::for_file("a.md").of_page(&lines, 0..lines.len()).unwrap();
+        let (title, code, plain) = (LineKind::Heading(1), LineKind::Code, LineKind::Plain);
+        assert_eq!(kinds, [title, code, code, code, plain, plain, LineKind::Bullet]);
+        assert_eq!((marks[1][0].look, marks[2].len()), (MarkLook::Sign, 0));
+        assert_eq!(marks[5][0].look, MarkLook::Comment);
+        assert!(Colors::for_file("a.txt").of_page(&lines, 0..1).is_none());
     }
 
     #[test]

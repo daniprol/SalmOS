@@ -112,6 +112,7 @@ impl Model {
             let look = |(words, _): (&str, _)| Command::FindFiles {
                 path: ".".into(),
                 words: words.into(),
+                every_line: false,
             };
             return LOOK_FOR.into_iter().map(look).collect();
         }

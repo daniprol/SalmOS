@@ -159,7 +159,11 @@ impl Runtime {
         if inner.is_none() && self.current_space().is_some() {
             self.go_to(None);
         }
-        Ok(opens_path(inner.unwrap_or(&path), is_folder))
+        let mut opens = opens_path(inner.unwrap_or(&path), is_folder);
+        if let Some(line) = message.payload["line"].as_u64() {
+            opens["message"]["payload"]["line"] = line.into();
+        }
+        Ok(opens)
     }
 
     /// `os.copy_files`: remembers what the person wants to paste.

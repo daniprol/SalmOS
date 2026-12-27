@@ -99,7 +99,11 @@ impl Finding {
             self.answered.clone_from(&self.words);
             return Vec::new();
         }
-        vec![Command::FindFiles { path: folder.into(), words: self.words.clone() }]
+        vec![Command::FindFiles {
+            path: folder.into(),
+            words: self.words.clone(),
+            every_line: false,
+        }]
     }
 
     pub fn status(&self, folder: &str) -> String {

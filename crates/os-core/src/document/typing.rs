@@ -108,6 +108,12 @@ impl Seen {
         self.lines.get(index.checked_sub(self.first)?)
     }
 
+    /// What a line is on a page.
+    pub fn kind(&self, index: usize) -> LineKind {
+        let read = index.checked_sub(self.first).and_then(|at| self.kinds.get(at)).copied();
+        read.or_else(|| Some(self.line(index)?.kind)).unwrap_or_default()
+    }
+
     /// Whether these lines are here at this place.
     pub fn has(&self, at: usize, lines: &[Line]) -> bool {
         let start = at.checked_sub(self.first);
@@ -130,6 +136,11 @@ impl Seen {
             });
             let colors: Vec<_> = colors.collect();
             self.colors.splice(range.clone(), colors);
+        }
+        if self.kinds.len() == self.lines.len() {
+            let before = self.kinds[range.clone()].to_vec();
+            let kinds = (0..new.len()).map(|at| before.get(at).copied().unwrap_or_default());
+            self.kinds.splice(range.clone(), kinds);
         }
         self.lines.splice(range, new.iter().cloned());
         self.total = self.total + new.len() - old.len();

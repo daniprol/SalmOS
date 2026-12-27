@@ -12,6 +12,7 @@ nav = [
     { "Install and run" = "get-started/install.md" },
     { "A five minute tour" = "get-started/tour.md" },
     { "Files, the bin and the desktop" = "get-started/files.md" },
+    { "Code" = "get-started/code.md" },
     { "Use the terminal" = "get-started/terminal.md" },
     { "Browse the web" = "get-started/browser.md" },
     { "Read and write mail" = "get-started/mail.md" },

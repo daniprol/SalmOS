@@ -30,7 +30,7 @@ Only the person, here or at [another computer of theirs](../devices.md), can cha
 | `os.pin` | `arg`, `at?` | Puts an icon on the desktop, or moves it to the position `at`, from 0. `arg` is `os.open:<app>` or `os.open_path:<path>` |
 | `os.unpin` | `arg` | Takes the icon away |
 | `os.reset_icons` | | Brings the icons of all apps of SalmOS back |
-| `os.open_path` | `arg` | Opens a file or folder of the workspace in the app that is for it. Agents use `os.open` |
+| `os.open_path` | `arg`, `line?` | Opens a file or folder of the workspace in the app that is for it, which gets `open_file` with `path` and `line`, from 1. Agents use `os.open` |
 | `os.copy_files` | `paths`, `cut?` | Remembers files for **Paste** in Files. An empty list forgets them. Only the person |
 
 ## Documents

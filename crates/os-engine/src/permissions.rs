@@ -470,6 +470,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::ListDir { .. }
         | Command::ReadFile { .. }
         | Command::OpenDocument { .. }
+        | Command::FindInDocument { .. }
         | Command::FindFiles { .. }
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
         Command::WriteFile { .. }

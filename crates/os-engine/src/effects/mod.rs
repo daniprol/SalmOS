@@ -96,8 +96,6 @@ pub(crate) const UNLOGGED: [&str; 18] = [
 const NEWS: &str = "news";
 const THEME_READ: &str = "theme_read";
 const CHANGES_READ: &str = "changes_read";
-/// How many files one search of an app can find.
-const MAX_FOUND_FILES: usize = 200;
 
 /// Whether it reads or changes files, or could.
 fn looks_at_files(command: &Command) -> bool {
@@ -131,7 +129,8 @@ impl Runtime {
         }
         chat::sign(&mut request);
         if request.ticket.is_none()
-            && let Err(error) = self.with_whole_paths(&mut request)
+            && let Err(error) =
+                self.with_whole_paths(&mut request).and_then(|()| self.with_steps(&mut request))
         {
             return self.finish(request, Err(error));
         }
@@ -315,16 +314,15 @@ impl Runtime {
                 return self
                     .run_in_background(request, move || files::carry_out(&workspace, &command));
             }
-            Command::FindFiles { path, words } => {
-                let (path, words) = (path.clone(), words.clone());
+            Command::FindFiles { path, words, every_line } => {
+                let (path, words, every_line) = (path.clone(), words.clone(), *every_line);
                 match self.workspace.folder(&path) {
                     Ok(()) => {
                         let root = self.workspace.root().to_path_buf();
                         return self.run_in_background(request, move || {
-                            let found = search_files::find(&root, &path, &words, MAX_FOUND_FILES);
                             Ok(Outcome {
                                 msg_type: "files_found",
-                                payload: json!({ "path": path, "words": words, "found": found }),
+                                payload: search_files::answer(&root, &path, &words, every_line),
                                 ..Outcome::default()
                             })
                         });
@@ -337,9 +335,9 @@ impl Runtime {
             | Command::AskAgent { .. }
             | Command::Notify { .. }
             | Command::ReportError { .. } => self.pass_on(&request),
-            Command::OpenDocument { .. } | Command::EditDocument { .. } => {
-                self.use_document(&request)
-            }
+            Command::OpenDocument { .. }
+            | Command::EditDocument { .. }
+            | Command::FindInDocument { .. } => self.use_document(&request),
             Command::ListDir { .. }
             | Command::ReadFile { .. }
             | Command::WriteFile { .. }

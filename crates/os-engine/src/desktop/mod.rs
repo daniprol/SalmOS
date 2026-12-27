@@ -79,7 +79,7 @@
 //! | `os.pin` | `arg`: id of an icon, `at?` | Puts an icon on the desktop, or moves it to this place. The id is `os.open:<app>` or `os.open_path:<path>`. The three messages about icons are only for [`Actor::Human`] |
 //! | `os.unpin` | `arg`: id of an icon | Takes an icon away. The app or file stays |
 //! | `os.reset_icons` | | Puts back the apps of SalmOS that were taken away |
-//! | `os.open_path` | `path` or `arg` | Opens a file or folder in the app for it. Only a person, here or remote |
+//! | `os.open_path` | `path` or `arg`, `line?` | Opens a file or folder in the app for it. Only a person, here or remote |
 //! | `os.copy_files` | `paths`, `cut?` | What to paste next in Files. Not for the agent itself |
 //! | `os.remove_theme` | `id` or `arg` | Removes a theme that was added. Only [`Actor::Human`] |
 //! | `os.build` | `goal` or `value`, `name?`, `app?`, `run?` | An agent makes a whole app in the background, or a new version of a saved one. With the id of a finished run, the app does the same as that run, and `goal` only says what is different each time. That is only for [`Actor::Human`] |

@@ -7,6 +7,7 @@ use std::path::Path;
 
 use ignore::WalkBuilder;
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use super::words::Words;
 use crate::permissions::paths::is_private;
@@ -17,6 +18,9 @@ const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// How much text one search reads, so that it always ends soon.
 const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_LINE: usize = 160;
+/// How much one search of an app can find.
+const MAX_FOUND_FILES: usize = 200;
+const MAX_FOUND_LINES: usize = 1000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileName {
@@ -50,6 +54,9 @@ pub struct FileHit {
     /// Counts from 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<usize>,
+    /// Where the words begin in it, from 1, when every line was asked for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub letter: Option<usize>,
     pub text: String,
 }
 
@@ -77,13 +84,41 @@ pub fn find_lines(
     most: usize,
     is_over: impl Fn() -> bool,
 ) -> Vec<FileHit> {
+    let hits = texts(root, files, is_over).filter_map(|(file, text)| {
+        let (number, line) = (1..).zip(text.lines()).find(|(_, line)| words.are_all_in(line))?;
+        Some(hit_in(file, number, None, line))
+    });
+    hits.take(most).collect()
+}
+
+/// Each line with exactly these words.
+fn find_every_line(root: &Path, folder: &str, words: &str, most: usize) -> Vec<FileHit> {
+    let words = os_core::document::Words::new(words);
+    let mut files = list(root);
+    files.retain(|file| file.is_in(plain(folder)));
+    let hits = texts(root, &files, || false).flat_map(|(file, text)| {
+        let lines = (1..).zip(text.lines()).filter_map(|(number, line)| {
+            let place = words.in_line(line).into_iter().next()?;
+            Some(hit_in(file, number, Some(place.start + 1), line))
+        });
+        lines.collect::<Vec<_>>()
+    });
+    hits.take(most).collect()
+}
+
+/// What is in the files, as far as they are texts. Stops when `is_over`.
+fn texts<'f>(
+    root: &Path,
+    files: &'f [FileName],
+    is_over: impl Fn() -> bool,
+) -> impl Iterator<Item = (&'f FileName, String)> {
     let mut bytes_left = MAX_READ_BYTES;
     // The names of private files can be found, but no line of them.
     let texts = files
         .iter()
         .filter(|file| !file.is_dir && !is_private(&file.path))
-        .take_while(|_| !is_over());
-    let hits = texts.filter_map(|file| {
+        .take_while(move |_| !is_over());
+    texts.filter_map(move |file| {
         let full = root.join(&file.path);
         let size = fs::symlink_metadata(&full).ok().filter(|it| it.is_file())?.len();
         if size > MAX_FILE_BYTES || size > bytes_left {
@@ -92,27 +127,39 @@ pub fn find_lines(
         bytes_left -= size;
         let text = String::from_utf8(fs::read(&full).ok()?).ok()?;
         // A zero is never in a text.
-        if text.contains('\0') {
-            return None;
-        }
-        let (number, line) = (1..).zip(text.lines()).find(|(_, line)| words.are_all_in(line))?;
-        let text = line.trim().chars().take(MAX_LINE).collect();
-        Some(FileHit { path: file.path.clone(), is_dir: false, line: Some(number), text })
-    });
-    hits.take(most).collect()
+        (!text.contains('\0')).then_some((file, text))
+    })
 }
 
-/// The answer to `Command::FindFiles`: first the names that fit, the best one on top, and then the
+fn hit_in(file: &FileName, line: usize, letter: Option<usize>, text: &str) -> FileHit {
+    let text = text.trim().chars().take(MAX_LINE).collect();
+    FileHit { path: file.path.clone(), is_dir: false, line: Some(line), letter, text }
+}
+
+fn plain(folder: &str) -> &str {
+    folder.trim_start_matches("./").trim_end_matches('/')
+}
+
+/// The payload of the answer to `Command::FindFiles`.
+pub fn answer(root: &Path, folder: &str, words: &str, every_line: bool) -> Value {
+    let found = match every_line {
+        true => find_every_line(root, folder, words, MAX_FOUND_LINES),
+        false => find(root, folder, words, MAX_FOUND_FILES),
+    };
+    json!({ "path": folder, "words": words, "found": found })
+}
+
+/// First the names that fit, the best one on top, and then the
 /// texts.
-pub fn find(root: &Path, folder: &str, words: &str, most: usize) -> Vec<FileHit> {
+fn find(root: &Path, folder: &str, words: &str, most: usize) -> Vec<FileHit> {
     let mut words = Words::new(words);
     let mut files = list(root);
-    let folder = folder.trim_start_matches("./").trim_end_matches('/');
-    files.retain(|file| file.is_in(folder));
+    files.retain(|file| file.is_in(plain(folder)));
     let named = by_name(&files, &mut words).into_iter().take(most).map(|(file, _, _)| FileHit {
         path: file.path.clone(),
         is_dir: file.is_dir,
         line: None,
+        letter: None,
         text: String::new(),
     });
     let mut hits: Vec<FileHit> = named.collect();
@@ -197,6 +244,26 @@ mod tests {
         assert_eq!(paths(&find(folder.path(), "notes", "milk", 9)), ["notes/almond milk.txt"]);
         assert_eq!(find(folder.path(), ".", "milk", 1).len(), 1);
         assert_eq!(paths(&find(folder.path(), ".", "notes/al", 9)), ["notes/almond milk.txt"]);
+    }
+
+    #[test]
+    fn every_line_with_exactly_these_words_is_found() {
+        let folder = workspace(&[
+            ("a.txt", "let milk = 1;\n  oat Milk, milk\nmil k"),
+            ("milk.txt", "nothing"),
+            ("src/b.txt", "milk"),
+        ]);
+        let find = |folder_in, words, most| {
+            let hits = find_every_line(folder.path(), folder_in, words, most);
+            hits.iter().map(|it| (it.path.clone(), it.line, it.letter)).collect::<Vec<_>>()
+        };
+        let place = |path: &str, line, letter| (path.to_string(), Some(line), Some(letter));
+        let all = [place("a.txt", 1, 5), place("a.txt", 2, 7), place("src/b.txt", 1, 1)];
+        assert_eq!(find(".", "milk", 9), all);
+        assert_eq!(find(".", "milk", 2), all[..2]);
+        assert_eq!(find("src", "milk", 9), all[2..]);
+        assert_eq!(find(".", "Milk,", 9), all[1..2]);
+        assert_eq!(find(".", "milk oat", 9), []);
     }
 
     #[test]

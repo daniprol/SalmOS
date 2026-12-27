@@ -185,6 +185,10 @@ impl App for Walled {
         result.unwrap_or_else(|reason| Err(OsError::Invalid(crashed(&reason))))
     }
 
+    fn undoes_model(&self) -> bool {
+        self.app.undoes_model()
+    }
+
     /// Without a net, because the usual answer is no.
     fn is_private(&self) -> bool {
         self.app.is_private()

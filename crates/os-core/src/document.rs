@@ -13,6 +13,7 @@
 //! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
 //! - [`typing`]: what a key does to the lines.
 //! - [`view`]: the part of a document that a widget shows.
+//! - [`words`]: finding words, and putting others in their place.
 
 mod block;
 pub mod cells;
@@ -20,9 +21,11 @@ mod line;
 mod step;
 mod typing;
 mod view;
+mod words;
 
 pub use block::{Block, Rows, as_copied, column_name};
 pub use line::{Line, LineKind, Mark, MarkLook, lines_of, text_of};
 pub use step::Step;
 pub use typing::{put, selected_text};
 pub use view::{DocumentLook, Seen, Selection, Spot, TableShape};
+pub use words::{Places, Replace, Words};

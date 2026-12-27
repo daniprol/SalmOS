@@ -3,6 +3,7 @@
 use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
+use super::finding::mark_found;
 use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::runtime::{Origin, Runtime};
 
@@ -19,12 +20,18 @@ impl Runtime {
     pub(crate) fn fill_documents(&self, window_id: &str, view: &mut UiNode) {
         let is_trial = self.is_trial(window_id);
         view.each(&mut |node| {
-            let UiNode::Document { id, path, look, seen, .. } = node else { return };
+            let UiNode::Document { id, path, look, find, seen, .. } = node else { return };
             let whole_path = plain(&self.whole_path(window_id, path));
             let document = self.documents.loaded.get(&whole_path);
             let document = document.filter(|_| self.documents.may_use(window_id, &whole_path));
             *seen = Some(Box::new(match document {
-                Some(document) => self.seen(window_id, id, *look, document),
+                Some(document) => {
+                    let mut seen = self.seen(window_id, id, *look, document);
+                    if *look != DocumentLook::Table {
+                        mark_found(&mut seen, find);
+                    }
+                    seen
+                }
                 None if path.is_empty() => Seen::default(),
                 None if is_trial => problem(tr("Documents don't open while you try an app")),
                 None => problem(tr("This document is not open")),
@@ -40,11 +47,14 @@ impl Runtime {
             if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
         let table = (look == DocumentLook::Table).then(|| document.table_shape());
         let first = if table.is_some() { document.start_of_row(first) } else { first };
+        let page = if look == DocumentLook::Page { document.page(first..end) } else { None };
+        let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(first..end)));
         Seen {
             first,
             table,
+            kinds,
             lines: document.lines()[first..end].to_vec(),
-            colors: document.colors(first..end),
+            colors,
             total,
             version: document.version,
             problem: document.problem.clone(),

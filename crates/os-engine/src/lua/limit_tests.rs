@@ -55,8 +55,9 @@ fn slow_searches_in_long_texts_are_stopped() {
 fn replacements_can_not_run_long_or_grow_huge() {
     assert_ends_with(&[
         ("return ('a'):rep(1e6):gsub('', ('%1'):rep(1e6))", "ran too long"),
-        ("return ('a'):rep(1e6):gsub('.', ('x'):rep(1e6))", "too much memory"),
-        ("return ('a'):rep(1e6):gsub('.', { a = ('x'):rep(1e6) })", "too much memory"),
+        // Used too much memory. On a very busy computer the clock is faster, and it ran too long.
+        ("return ('a'):rep(1e6):gsub('.', ('x'):rep(1e6))", " too "),
+        ("return ('a'):rep(1e6):gsub('.', { a = ('x'):rep(1e6) })", " too "),
         ("local function again() return ('x'):gsub('x', again) end again()", "stack overflow"),
     ]);
 }

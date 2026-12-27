@@ -9,6 +9,12 @@ use super::{Controller, Key, Mods, Scene, find};
 use crate::ui::context_menu::{can_choose, is_text, keys_of, menu_of};
 use crate::ui::view_state::DESKTOP;
 
+/// Such as `f3`.
+fn is_never_text(key: &str) -> bool {
+    key == "escape"
+        || key.len() > 1 && key.strip_prefix('f').is_some_and(|number| number.parse::<u8>().is_ok())
+}
+
 impl Controller {
     pub(super) fn item_key(&self, key: Key, mods: Mods, scene: Scene) -> Option<Message> {
         self.press_item(&keys(key, mods), scene)
@@ -46,14 +52,18 @@ impl Controller {
 
     fn press_item(&self, pressed: &Keys, scene: Scene) -> Option<Message> {
         let desktop = scene.desktop;
+        let is_command = pressed.ctrl || pressed.alt || pressed.meta || is_never_text(&pressed.key);
         let front = desktop.focused.as_deref().unwrap_or_default();
         let (window, widget) = match &self.view.focus {
             Some(focus) if focus.window == DESKTOP => return None,
             Some(focus) => {
                 let node = find::node(desktop, focus);
-                // A text or the picture of a page has its own keys.
-                let has_keys = |it: &UiNode| is_text(it) || matches!(it, UiNode::BitmapBox { .. });
-                if node.is_some_and(has_keys) {
+                // The picture of a page and a terminal have their own keys, and in a text a letter is a letter.
+                let is_other = |it: &UiNode| match it {
+                    UiNode::BitmapBox { .. } | UiNode::Terminal { .. } => true,
+                    it => is_text(it) && !is_command,
+                };
+                if node.is_some_and(is_other) {
                     return None;
                 }
                 (focus.window.clone(), Some(focus.widget.clone()))

@@ -31,12 +31,22 @@
 --     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
 --                                             the line 3 is "b" and becomes "c". It fails when the old
 --                                             lines are not there. Undo takes it back
+--     cmd.edit_document { path = p, replace = { words = "a", with = "b" } }
+--                                             does it for all places with these words, or only for
+--                                             the one that is selected in `replace.at`
+--     cmd.find_in_document(path, words, from, back) -> document_found { path, words, total, index,
+--                                             selection }: the next place after the selection
+--                                             `from`, or the one before it when `back` is true. Give
+--                                             `selection` to `show`. Without a capital letter in the
+--                                             words, large and small letters are the same
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir, size and changed, a time such as
 --                                             "2026-12-25 19:30"
 --     cmd.find_files(words, path)          -> files_found { path, words, found }, files below the
 --                                             folder with the words in the name or in a line. Each
---                                             has path, is_dir, line (a number) and text (the line)
+--                                             has path, is_dir, line (a number) and text (the line).
+--                                             With `every_line = true`: all lines with exactly these
+--                                             words, and `letter`, where they begin
 --     cmd.delete(path)                     -> path_deleted { path }
 --     cmd.rename(path, new_path)           -> path_renamed { path, new_path }
 --     cmd.make_folder(path)                -> folder_made { path }
@@ -218,9 +228,10 @@ define_widget("Menu", "menu", { "id", "label", "items" },
   { id = text, label = text, items = texts },
   { icons = list_of(one_of(icons)) }) -- the item "-" is a dividing line, and needs an icon too
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
-  { icons = list_of(one_of(icons)), notes = texts, selected_index = position,
+  { icons = list_of(one_of(icons)), notes = texts, depths = list_of(size), selected_index = position,
     selected = list_of(position), drops = list_of(position) }) -- `notes` are short texts at the right,
--- one for each item, such as how many messages are new.
+-- one for each item, such as how many messages are new. `depths` move items to the right, one number from 0
+-- for each, such as the files in an open folder.
 -- With `selected`, also when it is empty, people can select several rows, and `msg.selected` has all of
 -- them. `msg.index` is the row of the click, and nil for a click beside the rows. They can also drag the
 -- selected rows onto those in `drops` of the same or another List or Table. Then that one sends
@@ -262,28 +273,36 @@ define_widget("Feed", "feed", { "id", "rows" },
 -- takes what the person types, and saves it, so the app does nothing for that. "code" has numbers and
 -- colors, "page" is for prose, and "table" shows a CSV file as cells. When `show` changes, it goes there, as in
 -- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters.
--- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`
+-- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`. `find` marks these words
 local spot = check.record({ line = position }, { letter = position })
+local selection = check.record({ from = spot }, { to = spot })
+-- Without its second end, it is a place where nothing is selected.
+local function with_end(it)
+  if it then it.to = it.to or { line = it.from.line, letter = it.from.letter } end
+end
 define_widget("Document", "document", { "id", "path", "look" }, { id = text, path = text },
-  { look = one_of { "code", "page", "table" }, show = check.record({ from = spot }, { to = spot }) },
-  function(document)
-    local show = document.show
-    if show then show.to = show.to or { line = show.from.line, letter = show.from.letter } end
-  end)
+  { look = one_of { "code", "page", "table" }, show = selection, find = text },
+  function(document) with_end(document.show) end)
 
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})
 define_command("write_file", "write_file", { "path", "content" },
   { path = text, content = text }, {})
 define_command("open_document", "open_document", { "path" }, { path = text }, {})
-define_command("edit_document", "edit_document", { "path", "steps" }, { path = text,
+define_command("edit_document", "edit_document", { "path", "steps" }, { path = text }, {
   steps = list_of(check.record({ at = position },
-    { old = texts, new = texts, step = one_of { "lines" } })) }, {},
+    { old = texts, new = texts, step = one_of { "lines" } })),
+  replace = check.record({ words = text, with = text }, { at = selection }) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end
+    if command.replace then with_end(command.replace.at) end
   end)
+define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },
+  { path = text, words = text }, { from = selection, back = flag },
+  function(command) with_end(command.from) end)
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
-define_command("find_files", "find_files", { "words", "path" }, { words = text }, { path = text })
+define_command("find_files", "find_files", { "words", "path" }, { words = text },
+  { path = text, every_line = flag })
 define_command("delete", "delete_path", { "path" }, { path = text }, {})
 define_command("rename", "rename_path", { "path", "new_path" },
   { path = text, new_path = text }, {})

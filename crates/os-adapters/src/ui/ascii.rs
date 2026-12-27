@@ -327,8 +327,12 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.clip = placed.clip;
             draw_scroll(grid, area.scroll.as_ref());
         }
-        (UiNode::List { items, notes, selected_index, .. }, Parts::Rows(part)) => {
+        (UiNode::List { items, notes, depths, selected_index, .. }, Parts::Rows(part)) => {
             grid.sides(rect);
+            let indent = |(row, item): (usize, &String)| {
+                "  ".repeat(depths.get(row).copied().unwrap_or(0).into()) + item
+            };
+            let items: Vec<String> = items.iter().enumerate().map(indent).collect();
             draw_rows(grid, placed, part, *selected_index, |row, column| {
                 if column == 0 { items.get(row) } else { notes.get(row) }
             });

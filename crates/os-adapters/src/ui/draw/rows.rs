@@ -14,13 +14,22 @@ use crate::ui::layout::{Placed, RowsPart, Surface};
 use crate::ui::rect::Rect;
 use crate::ui::view_state::Cargo;
 
+/// How far an item is to the right for each step below another one.
+const PER_DEPTH: i32 = 14;
+
+/// Items that are deep below others still have half of the row.
+fn inset_of(depths: &[u8], index: usize, row_w: i32) -> i32 {
+    let depth = depths.get(index).copied().unwrap_or(0);
+    (i32::from(depth) * PER_DEPTH).min(row_w / 2)
+}
+
 impl Painter<'_> {
     pub(super) fn list(&mut self, placed: &Placed, part: &RowsPart) {
-        let UiNode::List { items, icons, notes, .. } = &*placed.node else {
+        let UiNode::List { items, icons, notes, depths, .. } = &*placed.node else {
             return;
         };
         self.rows_ground(placed, part, items.len());
-        self.rows(placed, part, icons, |row, column| {
+        self.rows(placed, part, (icons, depths), |row, column| {
             let texts = if column == 0 { items } else { notes };
             texts.get(row).map_or("", String::as_str)
         });
@@ -34,7 +43,7 @@ impl Painter<'_> {
         if part.header.h > 0 {
             self.header(part, headers);
         }
-        self.rows(placed, part, icons, |row, column| {
+        self.rows(placed, part, (icons, &[]), |row, column| {
             rows.get(row).and_then(|row| row.get(column)).map_or("", String::as_str)
         });
     }
@@ -79,7 +88,7 @@ impl Painter<'_> {
         &mut self,
         placed: &Placed,
         part: &RowsPart,
-        pictures: &[IconName],
+        (pictures, depths): (&[IconName], &[u8]),
         text_of: impl Fn(usize, usize) -> &'t str,
     ) {
         let theme = self.ui.t;
@@ -102,11 +111,14 @@ impl Painter<'_> {
             if target == Some(*index) {
                 self.ui.drop_row((*row).into());
             }
+            let inset = inset_of(depths, *index, row.w);
             if let Some(icon) = pictures.get(*index) {
-                self.row_picture(*row, *icon, ink, is_selected);
+                self.row_picture(row.x + inset, *row, *icon, ink, is_selected);
             }
             for (column, (x, w)) in part.columns.iter().enumerate() {
-                let cell = Rect::new(x + CELL_MARGIN, row.y, w - CELL_MARGIN * 2, row.h);
+                let inset = if column == 0 { inset } else { 0 };
+                let cell_w = w - inset - CELL_MARGIN * 2;
+                let cell = Rect::new(x + inset + CELL_MARGIN, row.y, cell_w, row.h);
                 let is_last = column > 0 && column + 1 == part.columns.len();
                 let align = if is_last && part.last_is_right { 1.0 } else { 0.0 };
                 let is_detail = column > 0 && !pictures.is_empty() && !is_selected;
@@ -137,9 +149,9 @@ impl Painter<'_> {
         }
     }
 
-    fn row_picture(&mut self, row: Rect, icon: IconName, ink: Rgba, is_selected: bool) {
+    fn row_picture(&mut self, x: i32, row: Rect, icon: IconName, ink: Rgba, is_selected: bool) {
         let size = self.ui.t.small_icon();
-        let x = (row.x + CELL_MARGIN) as f32;
+        let x = (x + CELL_MARGIN) as f32;
         let y = (row.y as f32 + (row.h as f32 - size) / 2.0).round();
         let name = picture(icon);
         if icons::is_picture(name) {

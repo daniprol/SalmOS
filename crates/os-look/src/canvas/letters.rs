@@ -6,6 +6,9 @@ use super::{Canvas, Rect, paint};
 use crate::skin::Rgba;
 use crate::text::{self, Font, Glyph, Source};
 
+/// How far letters lean: about 11 degrees.
+const LEAN: f64 = 0.2;
+
 impl Canvas {
     pub fn measure(&mut self, s: &str, f: Font) -> f32 {
         text::measure(s, f)
@@ -45,12 +48,13 @@ impl Canvas {
                 let (x, y) = place(g);
                 vello_cpu::Glyph { id: g.id, x, y }
             });
-            let _ = self
-                .ctx
-                .glyph_run(&mut self.res, &font.data)
-                .font_size(f.size * k)
-                .hint(!is_pixel(source))
-                .fill_glyphs(glyphs);
+            let run = self.ctx.glyph_run(&mut self.res, &font.data).font_size(f.size * k);
+            let _ = match f.leans {
+                true => {
+                    run.glyph_transform(Affine::skew(-LEAN, 0.)).hint(false).fill_glyphs(glyphs)
+                }
+                false => run.hint(!is_pixel(source)).fill_glyphs(glyphs),
+            };
         }
         self.ctx.set_aliasing_threshold(None);
         x + run.width

@@ -423,6 +423,7 @@ impl Runtime {
 
         if let Some(step) = &step
             && changed
+            && self.app(&keeper).is_some_and(|app| app.undoes_model())
             && message.window_id != BAR_ID
             && !is_trial
         {

@@ -37,6 +37,7 @@ impl Controller {
         self.follow_card(desktop, now_ms);
         self.follow_new_input(desktop);
         self.follow_front_window(desktop);
+        let had_keyboard = self.view.focus.clone();
         self.forget_what_is_gone(desktop, now_ms);
         self.follow_feeds(desktop);
         self.follow_terminal(desktop);
@@ -47,7 +48,7 @@ impl Controller {
         let desktop = self.with_typed_text(desktop, now_ms);
         self.follow_text(&desktop);
         let desktop = self.with_typed_lines(desktop, now_ms);
-        self.follow_documents(&desktop);
+        self.follow_documents(&desktop, had_keyboard.as_ref());
         let desktop = self.with_chosen_rows(desktop, now_ms);
         let desktop = self.with_moved_icon(desktop, now_ms);
         self.follow_carried(&desktop);
