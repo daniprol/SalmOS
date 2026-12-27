@@ -46,9 +46,11 @@ nobody can list more than their names.
 
 ## Services
 
-GitHub, Google Calendar and Gmail, over the Model Context Protocol.
+GitHub, Google Calendar, Gmail and Cloudflare, over the Model Context Protocol.
 
 - **SalmOS decides what a service may do.** Its tools are a fixed list in `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
+- Cloudflare's server usually has one tool that runs code of the caller. We use its other way, `codemode=false`, with one tool for each question, because
+  nobody can say of code whether it only reads. The list has no tool that changes something there.
 - The rules are in `permissions/services.rs`: what changes something asks each time, in every mode, also after the person's own click.
 - `services/` makes the calls and is the only place with their keys. An answer is never the person's words, so whoever gets one has a [mark](safety.md#foreign-words).
 

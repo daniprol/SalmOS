@@ -66,3 +66,13 @@ fn google_needs_a_client_once_and_then_a_sign_in_for_each_service() {
     desk.act("settings", "service", Interaction::Pick(2));
     assert!(desk.shows("os.sign_in:gmail") && !desk.shows("disconnect:service.gmail"));
 }
+
+#[test]
+fn nothing_can_be_changed_at_cloudflare() {
+    let (mut desk, heard) = desk_with_page();
+    desk.act("settings", "service", Interaction::Pick(3));
+    desk.enter_key("os.secret:service.cloudflare", "token");
+    assert_eq!(heard.lock().unwrap()[0].0, "cloudflare.whoami");
+    let page = format!("{:?}", desk.window("settings"));
+    assert!(page.contains("What it may read") && !page.contains("What it may change"), "{page}");
+}

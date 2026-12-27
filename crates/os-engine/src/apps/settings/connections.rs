@@ -67,7 +67,7 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
         tools.map(|tool| switch(tool, system)).collect::<Vec<_>>()
     };
     let reads = spaced(6, tools(true));
-    let changes = spaced(6, tools(false));
+    let changes = tools(false);
     parts.push(section(tr("What it may read"), vec![
         reads,
         dim(
@@ -75,13 +75,17 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
              trick it, so after reading it asks before it changes a file or sends something."),
         ),
     ]));
-    parts.push(section(
-        tr("What it may change"),
-        vec![
-            changes,
-            dim(tr("SalmOS asks you each time and shows you all of it. Undo can't take it back.")),
-        ],
-    ));
+    if !changes.is_empty() {
+        parts.push(section(
+            tr("What it may change"),
+            vec![
+                spaced(6, changes),
+                dim(tr(
+                    "SalmOS asks you each time and shows you all of it. Undo can't take it back.",
+                )),
+            ],
+        ));
+    }
     vec![spaced(22, parts)]
 }
 

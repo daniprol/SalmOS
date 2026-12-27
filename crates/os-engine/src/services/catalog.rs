@@ -13,15 +13,17 @@
 //!
 //! The names and arguments are those of the official servers on 2026-12-25:
 //! <https://github.com/github/github-mcp-server> and
-//! <https://developers.google.com/workspace/guides/configure-mcp-servers>.
+//! <https://developers.google.com/workspace/guides/configure-mcp-servers>. Those of
+//! <https://github.com/cloudflare/mcp> are from 2026-12-27.
 
+mod cloudflare;
 mod github;
 mod google;
 
 use os_core::{Service, ServiceTool};
 
 pub fn catalog() -> Vec<Service> {
-    vec![github::github(), google::calendar(), google::gmail()]
+    vec![github::github(), google::calendar(), google::gmail(), cloudflare::cloudflare()]
 }
 
 fn tool(
@@ -88,6 +90,18 @@ mod tests {
                 "gmail.get_message",
                 "gmail.list_labels",
                 "gmail.list_drafts",
+                "cloudflare.whoami",
+                "cloudflare.accounts_list",
+                "cloudflare.workers_list",
+                "cloudflare.workers_deployments_list",
+                "cloudflare.o11y_telemetry_query",
+                "cloudflare.o11y_issues_list",
+                "cloudflare.o11y_issues_occurrences",
+                "cloudflare.d1_list",
+                "cloudflare.d1_insights_databases",
+                "cloudflare.d1_insights_queries",
+                "cloudflare.r2_buckets_list",
+                "cloudflare.r2_buckets_metrics_list",
             ]
         );
     }
