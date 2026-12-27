@@ -126,6 +126,8 @@ end
 - What is in `answer` depends on the tool. All tools with their arguments are in
   [these files](https://github.com/daniprol/salmos/tree/main/crates/os-engine/src/services/catalog). Ask the agent for the
   app, and it can look at a real answer first.
+- An app asks the person once for all tools in its `services` that only read at the same service, and shows them as a list. So list only
+  what you use.
 - A tool that changes something asks the person each time.
 - An answer has at most 1 MB. It stays in the history as long as it is in your model, so keep only what you show.
 

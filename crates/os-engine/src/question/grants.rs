@@ -6,6 +6,7 @@ use os_core::{Actor, Command, Invite, Role, Scope, Source};
 use crate::effects::{Request, site_in};
 use crate::harness::agent;
 use crate::runtime::Runtime;
+use crate::services::Reading;
 
 /// A window may go on doing one thing.
 #[derive(Debug, PartialEq)]
@@ -84,6 +85,20 @@ impl Runtime {
         Some(Grant { window_id: request.window_id.clone(), what, until, text: None })
     }
 
+    /// What an app would read at a service, when the question is about all of it. `None` for the agent and for
+    /// guests, whose questions are about one time.
+    pub(super) fn reading_to_ask(&self, request: &Request) -> Option<Reading> {
+        self.lasting_grant(request).and_then(|_| self.reading(request))
+    }
+
+    /// Lets a window use all of these tools.
+    pub(super) fn grants_to_read(&self, request: &Request, reading: &Reading) -> Vec<Grant> {
+        let grant = |tool: &String| {
+            Some(Grant { what: What::Tool(tool.clone()), ..self.lasting_grant(request)? })
+        };
+        reading.tools.iter().filter_map(grant).collect()
+    }
+
     /// The same for exactly the text that the person saw.
     pub(super) fn single_grant(&self, request: &Request) -> Option<Grant> {
         let Command::WriteFile { content, .. } = &request.command else { return None };
@@ -95,7 +110,10 @@ impl Runtime {
         if self.is_with_guest(request) {
             return true;
         }
-        if self.lasting_grant(request).is_some_and(|grant| self.grants.contains(&grant)) {
+        if self
+            .lasting_grant(request)
+            .is_some_and(|grant| self.grants.contains(&grant) || self.may_always_read(request))
+        {
             return true;
         }
         let single = self.single_grant(request);

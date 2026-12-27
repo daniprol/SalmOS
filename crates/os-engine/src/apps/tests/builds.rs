@@ -61,6 +61,7 @@ fn window(builds: Vec<Build>) -> Window {
         tags: Vec::new(),
         may: May::default(),
         asks: May::default(),
+        agreed: Vec::new(),
         installed: None,
         update: String::new(),
         holds: String::new(),

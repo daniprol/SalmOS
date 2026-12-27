@@ -52,6 +52,10 @@ GitHub, Google Calendar, Gmail and Cloudflare, over the Model Context Protocol.
 - Cloudflare's server usually has one tool that runs code of the caller. We use its other way, `codemode=false`, with one tool for each question, because
   nobody can say of code whether it only reads. The list has no tool that changes something there.
 - The rules are in `permissions/services.rs`: what changes something asks each time, in every mode, also after the person's own click.
+- **An app asks once for all that it reads at a service**, and the question has the list (`services/reading.rs`). The list comes from our catalog and
+  not from the app. A yes for always is in the line `-- reads:` above the app in the drawer, tool by tool, and `Head::above` leaves out such a line that
+  the app brought along. It counts only for exactly this code, and not when something from elsewhere is in the window. An update keeps it for the old tools and asks
+  about new ones. Changed code, another computer and somebody who gets the app start without it.
 - `services/` makes the calls and is the only place with their keys. An answer is never the person's words, so whoever gets one has a [mark](safety.md#foreign-words).
 
 ## Photos and PDFs

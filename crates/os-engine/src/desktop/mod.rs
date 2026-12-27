@@ -68,7 +68,7 @@
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
-//! | `os.limit_app` | `app`, `may`: a list of words | Lets a saved app do only this, and never more than it asks for |
+//! | `os.limit_app` | `app`, `may`: a list of words | Lets a saved app do only this, and never more than it asks for. With `ask_again`, the id of a service, it has to ask again before it reads there |
 //! | `os.look_for_updates` | | Finds out which saved apps have a new version. SalmOS does it once a day too |
 //! | `os.update_app` | `app`, `package`, `source` | Puts the version that the person has looked at in the place of a saved app |
 //! | `os.skip_update` | `app`, `version` | Doesn't offer this version any more |

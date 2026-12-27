@@ -70,7 +70,8 @@ impl Drawer {
     fn allowed(&self, app: &SavedApp) -> Vec<UiNode> {
         let now = app.may.words();
         let lines = permissions(&all_of(app), &self.system.services).into_iter().enumerate();
-        lines
+        let is_agreed = |words: &[String]| words.iter().all(|word| app.agreed.contains(word));
+        let mut nodes: Vec<UiNode> = lines
             .map(|(index, line)| {
                 if line.words.is_empty() {
                     return dim(format!("{}: {}", line.what, line.limit));
@@ -81,9 +82,26 @@ impl Drawer {
                     checked: line.words.iter().all(|word| now.contains(word)),
                     done_style: false,
                 };
-                spaced(2, vec![checkbox, dim(line.limit)])
+                let limit = match is_agreed(&line.words) {
+                    true => tr("without a question, because you said yes").into(),
+                    false => line.limit,
+                };
+                spaced(2, vec![checkbox, dim(limit)])
             })
-            .collect()
+            .collect();
+        let services = self.system.services.iter().map(|info| &info.service);
+        let agreed = services.filter(|it| app.agreed.iter().any(|tool| it.tool(tool).is_some()));
+        nodes.extend(agreed.map(|service| {
+            let label = tr_with("Ask me again about {service}", &[("service", &service.name)]);
+            button(&format!("ask_again:{}", service.id), &label, true)
+        }));
+        nodes
+    }
+
+    /// The person takes back that the app may always read at this service.
+    pub fn ask_again(&self, service: &str) -> Vec<Command> {
+        let Some(Item::App(app)) = self.selected() else { return Vec::new() };
+        self.about_app("os.limit_app", json!({ "may": app.may.words(), "ask_again": service }))
     }
 
     /// The person clicked on one of these boxes.

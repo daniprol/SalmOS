@@ -6,6 +6,8 @@ use std::time::Duration;
 use os_core::{Actor, Message, Secrets};
 use serde_json::Value;
 
+mod reading;
+
 use super::*;
 use crate::harness::agent;
 use crate::question::visible;
@@ -160,7 +162,7 @@ const READER: &str = "app = { title = 'Reader', services = { 'github.list_issues
     function view(m) return Window('Reader', { Button { id = 'go', label = 'Go' } }) end";
 
 #[test]
-fn code_of_an_agent_asks_to_read_until_the_person_says_always() {
+fn code_of_an_agent_asks_to_read_once_in_a_window() {
     let (mut desk, heard) = with_one();
     desk.os.open_app_from_source(agent(), "reader", READER).unwrap();
     let go = |desk: &mut TestDesk| {
@@ -169,8 +171,8 @@ fn code_of_an_agent_asks_to_read_until_the_person_says_always() {
     };
     go(&mut desk);
     let question = desk.question().unwrap().2;
-    assert_eq!(question, "The app Reader wants to read from GitHub: list issues");
-    desk.say("os.permit", true);
+    assert_eq!(question, "The app Reader wants to read your data at GitHub");
+    desk.say("os.permit", false);
     go(&mut desk);
     assert_eq!((desk.question(), count(&heard)), (None, 2), "what GitHub said changes nothing");
     assert_eq!(desk.model("reader")["answers"], 2);
