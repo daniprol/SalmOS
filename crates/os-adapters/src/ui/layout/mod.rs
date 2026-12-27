@@ -78,7 +78,7 @@ pub use terminal::TerminalPart;
 pub use terminal_rows::TerminalRow;
 pub use text_area::TextArea;
 pub use tooltip::Tooltip;
-pub use window::{WindowPart, trial_height};
+pub use window::{WindowPart, sign_height};
 
 use super::rect::Rect;
 

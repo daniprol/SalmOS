@@ -44,6 +44,12 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
     // Writing to a String can't fail.
     let _ = writeln!(out, "{indent}{line}");
     match node {
+        UiNode::Window { id, .. } => {
+            if let Some(sign) = desktop.signs.get(id) {
+                let _ = writeln!(out, "{indent}  sign \"{}\"", one_line(&sign.text));
+                sign.links.iter().for_each(|link| write_node(out, link, depth + 2, desktop));
+            }
+        }
         UiNode::List { items, notes, .. } => {
             let rows = items.iter().enumerate().map(|(index, item)| match notes.get(index) {
                 Some(note) if !note.is_empty() => one_line(&format!("{item} ({note})")),

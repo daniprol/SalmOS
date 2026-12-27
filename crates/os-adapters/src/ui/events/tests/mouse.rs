@@ -94,6 +94,20 @@ fn the_sign_on_a_trial_takes_no_space_from_the_app() {
 }
 
 #[test]
+fn a_link_of_a_sign_goes_to_the_window() {
+    let mut person = notes_and_files();
+    let title = person.rect("notes", "title");
+    let sign = json!({
+        "icon": "users", "text": "Marta can use this window",
+        "links": [{ "type": "link", "id": "os.unshare", "label": "Stop" }]
+    });
+    person.desktop.signs.insert("notes".into(), serde_json::from_value(sign).unwrap());
+    let link = person.rect("notes", "os.unshare");
+    assert!(link.bottom() <= title.y + TRIAL_H && link.right() <= 540);
+    assert_sent(&person.clicks("notes", "os.unshare"), &["notes os.unshare {}"]);
+}
+
+#[test]
 fn a_double_click_on_the_title_bar_zooms() {
     let mut person = notes_and_files();
     assert_sent(&person.clicks_at(340, 50), &[]);

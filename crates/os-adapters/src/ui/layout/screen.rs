@@ -1,7 +1,7 @@
 //! The layout of the whole desktop: icons, windows, the taskbar, the agent box and the permission
 //! question.
 
-use os_core::{Desktop, IconName, UiNode};
+use os_core::{Desktop, IconName, UiNode, WindowSign, to_translate, tr};
 use os_look::Theme;
 
 use super::agent_box::agent_box;
@@ -15,11 +15,12 @@ use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{taskbar, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
-use super::window::{WindowPart, split_content, trial_height};
+use super::window::{WindowPart, sign_height, split_content};
 use super::{Placed, Surface};
 use crate::ui::agent_box::asked_about;
 use crate::ui::at_work::worked_on;
 use crate::ui::card::covering;
+use crate::ui::icons::sign;
 use crate::ui::rect::Rect;
 use crate::ui::view_state::ViewState;
 
@@ -27,6 +28,9 @@ use crate::ui::view_state::ViewState;
 const WINDOW_W: i32 = 480;
 /// Coordinates beyond this are mistakes, and would overflow.
 const FAR: i32 = 20_000;
+const TRIAL: &str = to_translate("Trial with practice files. Yours are out of reach");
+/// Between the links of a sign.
+const LINK_GAP: i32 = 14;
 
 /// Every box on the screen, from back to front in the order of the fields.
 #[derive(Debug, Clone, PartialEq)]
@@ -101,9 +105,9 @@ pub fn layout_desktop<'a>(
 ) -> ScreenLayout<'a> {
     let screen = Rect::new(0, 0, width.min(FAR), height.min(FAR));
     let area = work_area(theme, screen.w, screen.h);
-    let is_trial = |node: &UiNode| desktop.trials.iter().any(|id| Some(&**id) == node.id());
     let windows = desktop.windows.iter();
-    let windows = windows.map(|node| window(node, is_trial(node), theme, view, screen, area));
+    let windows =
+        windows.map(|node| window(node, sign_of(node, desktop), theme, view, screen, area));
     let windows: Vec<_> = windows.collect();
     let question = covering(desktop);
     let is_writing = view.is_asking() && question.is_none();
@@ -191,9 +195,25 @@ fn suggestion<'a>(
     placer.placed
 }
 
+/// What the strip below a title says.
+struct Sign<'a> {
+    picture: &'static str,
+    text: &'a str,
+    links: &'a [UiNode],
+}
+
+fn sign_of<'a>(node: &UiNode, desktop: &'a Desktop) -> Option<Sign<'a>> {
+    let id = node.id()?;
+    if desktop.trials.iter().any(|trial| trial == id) {
+        return Some(Sign { picture: "flask-conical", text: tr(TRIAL), links: &[] });
+    }
+    let WindowSign { icon, text, links } = desktop.signs.get(id)?;
+    Some(Sign { picture: sign(*icon), text, links })
+}
+
 fn window<'a>(
     node: &'a UiNode,
-    is_trial: bool,
+    sign: Option<Sign<'a>>,
     theme: &Theme,
     view: &ViewState,
     screen: Rect,
@@ -201,19 +221,35 @@ fn window<'a>(
 ) -> Vec<Placed<'a>> {
     let UiNode::Window { id, .. } = node else { return Vec::new() };
     let mut placer = Placer::new(theme, view);
-    let mut part = WindowPart::new(window_rect(node, is_trial, theme, view, area), false, theme);
-    if is_trial {
-        part = part.with_trial_sign(theme);
+    let rect = window_rect(node, sign.is_some(), theme, view, area);
+    let mut part = WindowPart::new(rect, false, theme);
+    let inside = Inside { window: id, clip: screen, surface: Surface::Face };
+    let mut links = Vec::new();
+    if let Some(sign) = sign {
+        part = part.with_sign(sign.picture, sign.text, theme);
+        if let Some(sign_part) = &mut part.sign {
+            let place = sign_part.place;
+            for link in sign.links.iter().rev() {
+                let size = natural_size(link, place.w, theme);
+                let x = place.x + sign_part.text_w - size.w - LINK_GAP;
+                sign_part.text_w = x - place.x;
+                let y = place.y + (place.h - size.h) / 2;
+                links.push((link, Rect::new(x, y, size.w, size.h), place));
+            }
+        }
     }
-    placer.place_window(node, part, Inside { window: id, clip: screen, surface: Surface::Face });
+    placer.place_window(node, part, inside);
+    for (link, rect, clip) in links {
+        placer.place(link, rect, Inside { clip, ..inside });
+    }
     placer.placed
 }
 
 /// Where a window is. Without a height it is as high as its content, up to the space there is.
-/// The sign on a trial comes on top, so that the app has the same space as after it is installed.
-fn window_rect(node: &UiNode, is_trial: bool, theme: &Theme, view: &ViewState, area: Rect) -> Rect {
+/// The sign below the title comes on top, so that the app has the same space as after it is installed.
+fn window_rect(node: &UiNode, has_sign: bool, theme: &Theme, view: &ViewState, area: Rect) -> Rect {
     let UiNode::Window { id, x, y, w, h, .. } = node else { return Rect::default() };
-    let sign_h = if is_trial { trial_height(theme) } else { 0 };
+    let sign_h = if has_sign { sign_height(theme) } else { 0 };
     let (wanted, sign_h) = match &view.dragging {
         Some((dragged, rect)) if dragged == id => (*rect, 0),
         _ => (Rect { x: *x, y: *y, w: *w, h: *h }, sign_h),

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{UiNode, WidgetMenu};
+use super::{IconName, UiNode, WidgetMenu};
 use crate::display::Sizes;
 use crate::run::{Conversation, Outcome, Run};
 use crate::shortcut::Shortcuts;
@@ -29,6 +29,9 @@ pub struct Desktop {
     /// The ids of the windows in which the person tries an app before it is installed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trials: Vec<String>,
+    /// What the person must know about a window, by its id, such as who else uses it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub signs: BTreeMap<String, WindowSign>,
     /// How many new things wait in a window, by its id. Only the windows where something does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub news: BTreeMap<String, usize>,
@@ -43,6 +46,18 @@ pub struct Desktop {
     /// The keyboard shortcuts.
     #[serde(default)]
     pub shortcuts: Shortcuts,
+}
+
+/// A strip below the title of a window. The OS draws it and not the app, so that no app can leave it
+/// out or make it say something else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WindowSign {
+    pub icon: IconName,
+    /// One short sentence, such as `Marta can use this window`.
+    pub text: String,
+    /// `Link`s at its right end, such as Stop. Their messages go to the window.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<UiNode>,
 }
 
 /// The conversations with the agent, and whether there is an agent at all.

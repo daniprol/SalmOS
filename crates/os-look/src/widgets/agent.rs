@@ -121,8 +121,9 @@ impl Ui<'_> {
         }
     }
 
-    /// The strip below the title of a window that only tries something out.
-    pub fn trial(&mut self, r: Rect, label: &str) {
+    /// The strip below the title of a window that the person must know something about. `label_w` is
+    /// what its buttons leave of the width.
+    pub fn window_sign(&mut self, r: Rect, picture: &str, label: &str, label_w: f32) {
         let t = self.t;
         let (paper, ink) = match t.family {
             Family::Contrast => (BLACK, WHITE),
@@ -137,9 +138,9 @@ impl Ui<'_> {
         let size = t.icon_size(14.);
         let y = (r.y + (r.h - size) / 2.).round();
         let sign = if t.family == Family::Contrast { ink } else { t.agent };
-        line_icon(self.c, t, "flask-conical", r.x + 10., y, size, sign);
+        line_icon(self.c, t, picture, r.x + 10., y, size, sign);
         self.c.label_cut(
-            rect(r.x + 17. + size, r.y, r.w - 25. - size, r.h - line),
+            rect(r.x + 17. + size, r.y, label_w - 25. - size, r.h - line),
             label,
             t.small,
             ink,
