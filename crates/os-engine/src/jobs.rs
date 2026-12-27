@@ -21,6 +21,7 @@ use crate::branches::{Compared, Made};
 use crate::builds::Report;
 use crate::effects::{Latest, Outcome, Request};
 use crate::harness::News;
+use crate::people::PeopleNews;
 use crate::search::files::{FileHit, FileName};
 
 /// What a job hands to the runtime when it has finished.
@@ -61,6 +62,8 @@ pub enum JobResult {
     /// Something that nobody waits for happened outside, such as a new mail. Every window of the app
     /// gets it as the message `news`, which is not stored.
     News { app: &'static str, payload: Value },
+    /// Something about other people, see [`crate::people`].
+    People(PeopleNews),
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// The texts that the search with this number found.

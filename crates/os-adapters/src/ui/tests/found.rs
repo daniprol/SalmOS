@@ -13,6 +13,7 @@ fn found(title: &str) -> Found {
         detail: "a very long line that matched ".repeat(9),
         by_name: true,
         message: Message::new(Actor::Human, DESKTOP, "os.open", Value::Null),
+        fill: None,
     }
 }
 
@@ -66,6 +67,9 @@ fn the_box_says_what_enter_does() {
     assert_eq!(shown(true, &view(&["a"], Some(0))), "Open");
     assert_eq!(shown(true, &view(&["a"], None)), "Ask");
     assert_eq!(shown(true, &view(&[], None)), "Ask");
+    let mut name = view(&["Marta"], Some(0));
+    name.agent_box.found[0].fill = Some("ask @marta ".into());
+    assert_eq!(shown(true, &name), "Insert");
     let mut empty = view(&[], None);
     empty.agent_box.draft.clear();
     assert_eq!(shown(true, &empty), "");

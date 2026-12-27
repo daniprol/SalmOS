@@ -24,6 +24,7 @@ use super::progress::Writing;
 use super::seen::SeenByRun;
 use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
+use crate::people::answer_of;
 use crate::runtime::Runtime;
 
 const NO_BRAIN: &str =
@@ -89,7 +90,8 @@ impl Runtime {
             prompt.window_id = DESKTOP_ID.into();
         }
         let is_build = build_of(&prompt.window_id).is_some();
-        if prompt.window_id != DESKTOP_ID && !is_build {
+        let is_answer = answer_of(&prompt.window_id).is_some();
+        if prompt.window_id != DESKTOP_ID && !is_build && !is_answer {
             self.windows.find_mut(&prompt.window_id)?;
         }
         // An app that asks again and again must not fill the queue.

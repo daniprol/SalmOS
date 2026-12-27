@@ -140,6 +140,9 @@ person, agent, remote viewer, timer
   its own, those of Cloudflare.
 - **A signature is the only proof.** There are no accounts. The keys of the person are in `os-adapters/src/online/identity.rs`
   and nowhere else. What the server gives back counts only with the right signature.
+- **Agents of two people exchange letters and nothing else.** A `PeerMessage` is all that one SalmOS says to another, and
+  `os-engine/src/people` reads and writes them. What arrives is foreign content. The run that answers has only `list`
+  and `read`, in the folders of that contact (`people/answering.rs`), so it can't tell what it never saw.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
   each closed window is one entry in the history. So is what an agent arranges: new windows, their
   places and the theme (`desktop/arranging.rs`). A person's own arranging is not. A timer right after a change of its window

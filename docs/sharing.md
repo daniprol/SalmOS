@@ -10,7 +10,8 @@ For a second computer of your own, there is an [easier way](devices.md) that you
 
 1. Click with the right button on the title of the window and choose **Share…**.
 2. Choose whether the others may only **watch**, or **use it with you**.
-3. Click **Copy a link** and send it to them.
+3. Click **Copy a link** and send it to them. When you [know somebody](get-started/people.md) in People, choose them below
+   **With whom** instead and click **Invite**. They find the invitation in People, with a button that opens it.
 
 They see this window and nothing else of your desktop. A strip below its title says who has it, with
 **Stop sharing**. It is over when you click that, when you close the window, or when SalmOS ends.

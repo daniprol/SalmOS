@@ -48,6 +48,7 @@ use crate::harness::Harness;
 use crate::history::{Author, History, Step};
 use crate::jobs::{JobResult, Jobs};
 use crate::origin::Marks;
+use crate::people::Post;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
@@ -98,6 +99,7 @@ pub struct Runtime {
     /// The way to the server, if the settings name one.
     pub(crate) online: Option<Online>,
     pub(crate) circle: Circle,
+    pub(crate) post: Post,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
 
@@ -127,8 +129,8 @@ pub struct Runtime {
     /// Goes to somebody else's desktop. `None` where there is no network.
     pub(crate) join: Option<JoinDesktop>,
     pub(crate) visits: Vec<Visit>,
-    /// The invitation whose link the person wants to copy, once it has one.
-    pub(crate) wanted_link: Option<String>,
+    /// Whoever gets the link of an invitation, once it has one.
+    pub(crate) wanted_links: Vec<sharing::WantedLink>,
     /// The name of the person on this computer.
     person: String,
     pub(crate) marks: Marks,
@@ -241,6 +243,7 @@ impl Runtime {
         }
         self.follow_visits();
         self.run_due_tasks();
+        self.look_for_post();
         self.announce_history();
         self.take_reading();
         self.show_time();

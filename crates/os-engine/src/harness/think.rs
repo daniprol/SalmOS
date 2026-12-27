@@ -15,6 +15,7 @@ use crate::builds::build_of;
 use crate::builds::look::shorten_steps;
 use crate::jobs::JobResult;
 use crate::lua::local_time;
+use crate::people::answer_of;
 use crate::question::refusal;
 use crate::runtime::Runtime;
 
@@ -60,6 +61,7 @@ impl Runtime {
         let look = self.look_at(&window_id)?;
         let copied = self.copied_text().filter(|_| with_copied).map(String::from);
         self.learn_from_others(id);
+        let is_apart = build_of(&window_id).is_some() || answer_of(&window_id).is_some();
         let mut foreign = self.foreign_in(&window_id);
         foreign.extend(copied.as_deref().map(Source::clipboard));
         self.learn(id, foreign);
@@ -79,11 +81,9 @@ impl Runtime {
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,
-            // Nothing of the person's is in reach of a build.
-            services: match build_of(&window_id) {
-                Some(_) => Vec::new(),
-                None => self.tools_in_words(),
-            },
+            // Neither a build nor an answer for somebody else gets to them.
+            services: if is_apart { Vec::new() } else { self.tools_in_words() },
+            people: if is_apart { Vec::new() } else { self.people_in_words() },
             earlier: self.earlier_runs(id),
             history,
         };

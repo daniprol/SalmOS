@@ -1,12 +1,20 @@
 //! The invitations to this desktop. The engine knows who may see which part. The network, with its links
 //! and tokens, is up to the program around it, which asks for [`Runtime::invites`] again and again.
 
-use os_core::{Desktop, Invite, Message, OsError, People, Role, Scope, tr, tr_with};
+use os_core::{Desktop, Invite, Message, OsError, PeerMessage, People, Role, Scope, tr, tr_with};
 use serde_json::json;
 
 use super::{Origin, Runtime};
 use crate::apps::SHARE_ID;
-use crate::desktop::DESKTOP_ID;
+use crate::desktop::{DESKTOP_ID, text};
+
+/// The network may need a moment to make a link.
+pub(crate) struct WantedLink {
+    /// The id of the invitation.
+    invite: String,
+    /// The key of a contact, who gets it as a letter. Without one, it goes to the clipboard.
+    person: Option<String>,
+}
 
 impl Runtime {
     pub fn invites(&self) -> &[Invite] {
@@ -61,19 +69,31 @@ impl Runtime {
 
     /// The network is ready for an invitation.
     pub fn set_link(&mut self, id: &str, link: String) {
-        if let Some(invite) = self.invites.iter_mut().find(|it| it.id == id) {
-            if self.wanted_link.as_deref() == Some(id) {
-                self.to_copy = Some(link.clone());
-                self.wanted_link = None;
+        let Some(invite) = self.invites.iter_mut().find(|it| it.id == id) else { return };
+        invite.link = Some(link.clone());
+        self.version += 1;
+        let scope = invite.scope.clone();
+        let title = self.title_of_part(&scope);
+        for wanted in self.wanted_links.extract_if(.., |it| it.invite == id).collect::<Vec<_>>() {
+            if let Err(error) = self.give_link(&link, &title, wanted.person.as_deref()) {
+                self.show_error("", error.to_string());
             }
-            invite.link = Some(link);
-            self.version += 1;
         }
+    }
+
+    fn give_link(&mut self, link: &str, title: &str, person: Option<&str>) -> Result<(), OsError> {
+        let link = link.to_string();
+        let Some(person) = person else {
+            self.to_copy = Some(link);
+            return Ok(());
+        };
+        self.tell_person(person, PeerMessage::Invite { title: title.into(), link })
     }
 
     /// The network doesn't work, so nobody can come.
     pub fn sharing_failed(&mut self, error: &OsError) {
         self.invites.clear();
+        self.wanted_links.clear();
         self.version += 1;
         self.show_error("", tr_with("Nothing is shared now. {error}", &[("error", error)]));
     }
@@ -121,8 +141,12 @@ impl Runtime {
         Ok(())
     }
 
-    /// `os.copy_link`. The network may need a moment to make the link.
-    pub(crate) fn copy_link(&mut self, message: &Message) -> Result<(), OsError> {
+    /// `os.copy_link`, and `os.send_link` with a `person`.
+    pub(crate) fn hand_out_link(&mut self, message: &Message) -> Result<(), OsError> {
+        let person = match message.msg_type.as_str() {
+            "os.send_link" => Some(text(message, "person")?),
+            _ => None,
+        };
         let role = message.payload.get("role").cloned();
         let role: Option<Role> = role.and_then(|role| serde_json::from_value(role).ok());
         let scope = self.scope_of(&message.window_id);
@@ -130,10 +154,16 @@ impl Runtime {
         let invite = self.invites.iter().rev().find(is_it);
         let invite = invite.ok_or_else(|| OsError::Invalid("this is not shared".into()))?;
         match &invite.link {
-            Some(link) => self.to_copy = Some(link.clone()),
-            None => self.wanted_link = Some(invite.id.clone()),
+            Some(link) => {
+                let (link, title) = (link.clone(), self.title_of_part(&scope));
+                self.give_link(&link, &title, person)
+            }
+            None => {
+                let (invite, person) = (invite.id.clone(), person.map(String::from));
+                self.wanted_links.push(WantedLink { invite, person });
+                Ok(())
+            }
         }
-        Ok(())
     }
 
     /// The window or workspace is gone. Another one can get its id, and nobody was invited to that.

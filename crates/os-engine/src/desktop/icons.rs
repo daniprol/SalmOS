@@ -7,7 +7,7 @@ use os_core::{CopiedFiles, IconName, Icons, MenuItem, Message, OsError, UiNode, 
 use serde_json::{Value, json};
 
 use super::{folder_of, text};
-use crate::apps::{DRAWER_ID, SETTINGS_ID, file_icon, opens_path};
+use crate::apps::{DRAWER_ID, PEOPLE_ID, SETTINGS_ID, file_icon, opens_path};
 use crate::effects::space_files::inside;
 use crate::runtime::Runtime;
 
@@ -36,7 +36,11 @@ impl Runtime {
         let (name, label) = if let Some(app) = id.strip_prefix(APP) {
             let saved = self.drawer.apps().map(|app| app.info.clone());
             let info = self.registry.infos().into_iter().chain(saved).find(|it| it.id == app)?;
-            (info.icon, info.title)
+            let label = match self.circle.news() {
+                news if news > 0 && app == PEOPLE_ID => format!("{} ({news})", info.title),
+                _ => info.title,
+            };
+            (info.icon, label)
         } else {
             let path = id.strip_prefix(FILE)?;
             let name = path.rsplit('/').next().unwrap_or(path);

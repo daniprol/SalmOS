@@ -25,6 +25,7 @@ fn config(provider: Provider) -> GatewayConfig {
 
 fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
     AgentRequest {
+        people: Vec::new(),
         task_id: "t1".into(),
         window_id: "notes".into(),
         prompt: "Add a counter".into(),

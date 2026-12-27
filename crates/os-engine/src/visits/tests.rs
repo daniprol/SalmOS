@@ -289,3 +289,15 @@ fn a_workspace_whose_host_is_gone_can_be_tried_again() {
     assert_eq!(on_screen(&mut desk), ["Tasks 2"]);
     assert_eq!(desk.os.system_info().spaces.len(), 1);
 }
+
+#[test]
+fn a_window_gets_its_size_with_its_content() {
+    let (mut desk, lines) = marta();
+    let mut host = answers(&lines);
+    let invitation = json!({ "link": "quic://dani", "title": "Trip plan" });
+    desk.person("desktop", "os.join", invitation);
+    host.shows("Trip plan", plan("Lisbon"));
+    assert!(desk.os.run_until_idle(Duration::from_secs(10)));
+    let UiNode::Window { w, h, .. } = desk.window("joined") else { panic!("no window") };
+    assert!(w >= 700 && h >= 500, "{w}x{h}");
+}

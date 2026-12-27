@@ -159,6 +159,7 @@ impl Runtime {
                     self.enqueue(news, Origin::PartOf(None));
                 }
             }
+            JobResult::People(news) => self.take_people_news(news),
             JobResult::Files(files) => self.take_files(files),
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }

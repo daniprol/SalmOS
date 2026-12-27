@@ -219,8 +219,14 @@ impl Runtime {
             return self.show_space(index);
         }
         let Some(tree) = remote.desktop().windows.first().cloned() else { return };
-        visit.windows[0].shown.borrow_mut().show(tree);
-        self.show_joined(&visit.windows[0].id.clone(), &visit.windows[0].shown.clone(), index);
+        let Joined { id, shown } = &visit.windows[0];
+        let (id, shown) = (id.clone(), shown.clone());
+        let is_first = shown.borrow().tree.is_none();
+        shown.borrow_mut().show(tree);
+        self.show_joined(&id, &shown, index);
+        if is_first {
+            self.windows.grow(&id);
+        }
     }
 
     /// The window has something new.
@@ -233,7 +239,6 @@ impl Runtime {
             // They were fine a moment ago, and without them the window is still right.
             let _ = app.restore_patches(&patches);
             window.app = Box::new(app);
-            self.windows.grow(id);
         }
         // An agent that looks at it reads somebody else's words.
         let host = self.visits[index].host.clone();
