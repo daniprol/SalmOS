@@ -6,6 +6,8 @@ SalmOS works without any server. A small one adds three things:
 - **Cards** of people with a handle such as `@ana`, so that others can find you by it, by your name or by your GitHub account.
 - **Letters** between people and their agents. They wait there until the other computer is on.
 
+It also has a small **website**, where everybody can see what SalmOS is and look around in the marketplace.
+
 The public one is at <https://salmos.daniprol.workers.dev>, and SalmOS uses it from the start. In **People**, on the page
 **You**, **Another server** lets you use one of your own, or none.
 
@@ -27,6 +29,15 @@ An app is a public repository on GitHub with a file `salmos.json`:
 [The App drawer](../apps/drawer.md#publish-your-app) writes this file and tells the server about it. You have to be signed in
 with GitHub there, and the repository has to belong to your account. The server reads the repository itself. Do the same
 after each new version. To take an app out of Discover, add the tag `unlisted` or remove `salmos.json`, and publish it again.
+
+### How the website shows it
+
+The website has a page for each app, such as `/apps/ana/trips`, and one for each author, such as `/makers/ana`.
+
+- **Categories** come from the tags. `travel`, `home`, `work`, `learning`, `money` and `games` have a place on the first page.
+  Themes and workspaces are there without a tag. An app is in the most used ones by the number of people who use it.
+- **A picture** is optional. Put a `picture.png` at the top of your repository, about 1600 × 1000, and it takes the place of the
+  icon on the page of your app. It is the one of the commit that you published.
 
 ## Run one on your own computer
 
@@ -111,6 +122,18 @@ npx wrangler tail --env ""
 # Go back to the version before. The tables stay as they are
 npx wrangler rollback --env ""
 ```
+
+## Change the website
+
+The pages are templates in `crates/os-server/templates`, and their data comes from `src/site.rs`. Styles, pictures and the one
+script are in `crates/os-server/site/static`. A new file there also needs a line in `src/site/files.rs`. Each page works
+without the script, which only adds the film, results while you type, and the buttons that copy.
+
+The film on the first page is SalmOS 0.4.0. The desktop and the agents of the three friends were answered by Claude models, in
+one run with four copies of SalmOS on one computer, which wrote to each other through a server. The program was then filmed
+with those answers, without the first try of the app, which had an error that SalmOS reported and the model repaired. The people and their files are made up. The booking site is a small test page
+that ran on the same computer: the agent filled in its form and sent it after a yes, but no real service was asked, and no
+house was booked. The page says this below the film.
 
 ## What it answers
 

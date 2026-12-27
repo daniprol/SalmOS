@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ about.title }}</title>
+<meta name="description" content="{{ about.line }}">
+<meta property="og:title" content="{{ about.title }}">
+<meta property="og:description" content="{{ about.line }}">
+<meta property="og:url" content="{{ about.server }}{{ about.path }}">
+<meta property="og:image" content="{{ about.server }}/static/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="{% block color %}#fbfaf6{% endblock %}">
+<link rel="icon" href="/static/logo.svg">
+<link rel="preload" href="/static/instrument-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/site.css">
+<script src="/static/site.js" defer></script>
+<body class="{% block page %}{% endblock %}" style="{% block tint %}{% endblock %}">
+<a class="skip" href="#main">Skip to the page</a>
+<header>
+  <a class="home" href="/"><img src="/static/logo.svg" width="38" height="38" alt="">SalmOS</a>
+  <nav aria-label="SalmOS">
+    <a href="/apps">Apps</a>
+    <a class="wide" href="https://daniprol.github.io/SalmOS/">Docs</a>
+    <a class="wide" href="https://github.com/daniprol/salmos">GitHub</a>
+    <a class="get" href="/#download">Download</a>
+  </nav>
+</header>
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+<footer>
+  <a class="home" href="/"><img src="/static/logo.svg" width="38" height="38" alt="">SalmOS</a>
+  <nav aria-label="More">
+    <a href="/apps">Apps</a>
+    <a href="https://daniprol.github.io/SalmOS/">Docs</a>
+    <a href="https://daniprol.github.io/SalmOS/how-it-works/why/">Why it exists</a>
+    <a href="https://github.com/daniprol/salmos">GitHub</a>
+  </nav>
+</footer>

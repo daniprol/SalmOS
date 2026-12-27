@@ -83,6 +83,7 @@ sys-locale = "0.3"
 
 # os-server. It also runs on Cloudflare, so these two are all that it needs there.
 axum = { version = "0.8", default-features = false, features = ["json", "query"] }
+askama = { version = "0.16", default-features = false, features = ["config", "derive", "std"] }
 ed25519-dalek = { version = "3", default-features = false }
 
 # os-web. It calls the main loop of a web page for us, so that we need no `unsafe`.

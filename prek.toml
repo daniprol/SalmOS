@@ -8,7 +8,8 @@ repo = "builtin"
 hooks = [
   { id = "trailing-whitespace", exclude = "LICENSE", stages = ["pre-commit"] },
   { id = "end-of-file-fixer", exclude = "LICENSE", stages = ["pre-commit"] },
-  { id = "check-added-large-files", stages = ["pre-commit"] },
+  # The film of the website is the only large thing here, and Cloudflare gives it out from this folder.
+  { id = "check-added-large-files", exclude = '^crates/os-server/site/static/film(-square)?\.mp4$', stages = ["pre-commit"] },
   { id = "check-case-conflict", stages = ["pre-commit"] },
   { id = "check-merge-conflict", stages = ["pre-commit"] },
   { id = "check-json", stages = ["pre-commit"] },
