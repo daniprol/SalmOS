@@ -26,6 +26,8 @@ When the agent has done something that you will need again, such as adding up th
 different each time. Write it, for example *the month*, or leave it empty, and press ++enter++. An agent then
 builds an app that does the same without asking the agent every time. Nothing starts before you say so.
 
+![The agent box asks what should be different each time, with the task that the app is made from above it](../images/make-app.png){ width="580" }
+
 That agent gets:
 
 - your request, the steps that the agent took, and what came back
