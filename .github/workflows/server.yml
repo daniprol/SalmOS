@@ -72,8 +72,13 @@ jobs:
           echo "address=$(tail -n 1 "$RUNNER_TEMP/preview")" >> "$GITHUB_OUTPUT"
       - name: Check the preview
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SALMOS_SERVER: ${{ steps.preview.outputs.address }}
         run: |
+          (cd server/cloudflare && npx wrangler tail --env preview --format json </dev/null >"$RUNNER_TEMP/log") &
+          # Shows what went wrong inside, which the server doesn't tell visitors.
+          trap 'sleep 5; jq -r ".logs[].message[], .exceptions[].message" "$RUNNER_TEMP/log" || true' EXIT
           sleep 20 # Until the new version is everywhere.
           curl --fail --silent --show-error --retry 20 --retry-delay 5 --retry-all-errors --output /dev/null "$SALMOS_SERVER/api/apps"
           cargo test -p os-adapters --no-default-features --lib a_running_server -- --ignored
