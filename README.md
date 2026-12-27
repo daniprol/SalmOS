@@ -48,7 +48,9 @@ The documentation is at **[daniprol.github.io/SalmOS](https://daniprol.github.io
 - [Write your first app](https://daniprol.github.io/SalmOS/apps/tutorial/), in one Lua file
 - [The eleven themes](https://daniprol.github.io/SalmOS/themes/gallery/), from Windows 95 to manga
 - [Permissions and safety](https://daniprol.github.io/SalmOS/how-it-works/permissions/), with the limits
-- [Architecture](https://daniprol.github.io/SalmOS/how-it-works/architecture/), one page to read before the code
+- [Why SalmOS](https://daniprol.github.io/SalmOS/how-it-works/why/), [the ideas](https://daniprol.github.io/SalmOS/how-it-works/ideas/)
+  behind it, and [the decisions](https://daniprol.github.io/SalmOS/how-it-works/decisions/) with what each one costs
+- [Architecture](https://daniprol.github.io/SalmOS/how-it-works/architecture/), the map to read before the code
 - [Contributing](CONTRIBUTING.md)
 
 ## Status

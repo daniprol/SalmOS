@@ -207,4 +207,3 @@ long: after a second in Lua, and after a billion steps in WebAssembly.
 - **The history is not encrypted either.** `.salmos/salmos.db` holds the last events and changes, with
   the text that you typed. What you type on a web page as it really looks is not there, and the text of the
   page isn't either. The addresses are.
-- **Unix only.** The shell and the workspace use features of Linux and macOS.

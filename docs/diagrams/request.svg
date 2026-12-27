@@ -1,0 +1,33 @@
+<svg viewBox="0 0 800 242" role="img" aria-labelledby="request-title request-text">
+  <title id="request-title">One request to the agent</title>
+  <desc id="request-text">You ask, and that starts a run. The model sees the window and the steps so far, and answers with calls of tools. Each call passes the permission gate and becomes an effect, which goes into the history. The result goes back to the model together with the window as it is now. A reply ends the request.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="head" d="M0 0L8 4L0 8z"/>
+    </marker>
+  </defs>
+  <rect class="box" x="10" y="20" width="130" height="30" rx="15"/><text x="75" y="40">You ask</text>
+  <path class="line" d="M140 35H178"/>
+  <rect class="box" x="180" y="6" width="150" height="58" rx="8"/>
+  <text class="name" x="255" y="31">Run</text><text class="note" x="255" y="49">one request</text>
+  <path class="line" d="M330 35H378"/>
+  <rect class="box" x="380" y="6" width="170" height="58" rx="8"/>
+  <text class="name" x="465" y="31">What it sees</text><text class="note" x="465" y="49">window, steps so far</text>
+  <path class="line" d="M550 35H608"/>
+  <rect class="box" x="610" y="6" width="180" height="58" rx="8"/>
+  <text class="name" x="700" y="31">Model</text><text class="note" x="700" y="49">on a thread of its own</text>
+  <path class="line" d="M700 64V118"/><text class="note" x="750" y="96">calls of tools</text>
+  <rect class="box" x="610" y="120" width="180" height="58" rx="8"/>
+  <text class="name" x="700" y="145">Tools</text><text class="note" x="700" y="163">send, patch, write</text>
+  <path class="line" d="M610 149H552"/>
+  <rect class="box gate" x="380" y="120" width="170" height="58" rx="8"/>
+  <text class="name" x="465" y="145">Permission gate</text><text class="note" x="465" y="163">may ask you</text>
+  <path class="line" d="M380 149H332"/>
+  <rect class="box" x="180" y="120" width="150" height="58" rx="8"/>
+  <text class="name" x="255" y="145">Effect</text><text class="note" x="255" y="163">as from everybody</text>
+  <path class="line" d="M255 120V92H465V66"/><text class="note" x="360" y="86">the result, and the window as it is now</text>
+  <path class="line" d="M700 178V218H142"/><text class="note" x="420" y="212">reply</text>
+  <rect class="box" x="10" y="203" width="130" height="30" rx="15"/><text x="75" y="223">The answer</text>
+  <path class="line" d="M180 149H142"/>
+  <rect class="box" x="10" y="134" width="130" height="30" rx="15"/><text x="75" y="154">History</text>
+</svg>

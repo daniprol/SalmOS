@@ -26,10 +26,14 @@ nav = [
     { "Connect GitHub and Google" = "get-started/connections.md" },
   ] },
   { "How it works" = [
-    { "Architecture" = "how-it-works/architecture.md" },
+    { "Why SalmOS" = "how-it-works/why.md" },
+    { "The ideas" = "how-it-works/ideas.md" },
+    { "The big picture" = "how-it-works/overview.md" },
     { "The loop" = "how-it-works/loop.md" },
     { "Permissions and safety" = "how-it-works/permissions.md" },
     { "History and undo" = "how-it-works/history.md" },
+    { "The decisions" = "how-it-works/decisions.md" },
+    { "What it can't do yet" = "how-it-works/limits.md" },
   ] },
   { "Write an app" = [
     { "Your first app" = "apps/tutorial.md" },
@@ -61,11 +65,15 @@ nav = [
     { "OS messages" = "reference/os-messages.md" },
     { "The online server" = "reference/server.md" },
   ] },
-  { "Design notes" = [
-    { "What was built, and why" = "design/index.md" },
-    { "Original spec" = "design/v1-spec.md" },
-    { "Original plan" = "design/orchestration-plan.md" },
-    { "UI contract" = "design/ui-contract.md" },
+  { "Inside the code" = [
+    { "Architecture" = "how-it-works/architecture.md" },
+    { "Apps and the loop" = "inside/apps.md" },
+    { "The agents" = "inside/agents.md" },
+    { "Permissions and safety" = "inside/safety.md" },
+    { "History and memory" = "inside/state.md" },
+    { "From widgets to pixels" = "inside/screen.md" },
+    { "Other computers and people" = "inside/together.md" },
+    { "The outside world" = "inside/outside.md" },
   ] },
 ]
 

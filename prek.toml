@@ -6,8 +6,8 @@ default_stages = ["pre-commit"]
 [[repos]]
 repo = "builtin"
 hooks = [
-  { id = "trailing-whitespace", exclude = "^docs/design/|LICENSE", stages = ["pre-commit"] },
-  { id = "end-of-file-fixer", exclude = "^docs/design/|LICENSE", stages = ["pre-commit"] },
+  { id = "trailing-whitespace", exclude = "LICENSE", stages = ["pre-commit"] },
+  { id = "end-of-file-fixer", exclude = "LICENSE", stages = ["pre-commit"] },
   { id = "check-added-large-files", stages = ["pre-commit"] },
   { id = "check-case-conflict", stages = ["pre-commit"] },
   { id = "check-merge-conflict", stages = ["pre-commit"] },

@@ -1,0 +1,109 @@
+# Inside: the agents
+
+*For people who read or change the code. [Working with the agent](../agents/overview.md) shows it from the outside, and
+[The tools](../agents/tools.md) lists what an agent can call.*
+
+## Where it is
+
+Everything is in `os-engine/src/harness/`. The rest of the engine hardly knows that agents exist: they send messages and commands like
+everybody else.
+
+| File | What it does |
+| :-- | :-- |
+| `task.rs` | Leads a request from its first question to its end. Start here |
+| `think.rs`, `prompt.rs` | What the model sees, and the call on a background thread |
+| `calls.rs`, `tools.rs` | Carry out the calls that it answers with |
+| `follow.rs` | Waits until everything is done that an app does because of a call |
+| `queue.rs`, `pause.rs` | Whose turn it is, stop, pause |
+| `helpers.rs` | Agents that an agent starts |
+| `seen.rs` | What a run knows of files and code, so that it overwrites nothing newer |
+| `conversation.rs`, `memory.rs`, `progress.rs`, `steps.rs` | What people see of it, and what is remembered |
+| `modes.rs`, `undo.rs`, `costs.rs` | Modes, taking back a run, limits for money |
+| `ambient.rs` | The small model that suggests |
+
+`os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
+
+## Three tiers
+
+| Tier | Code | Rule |
+| :-- | :-- | :-- |
+| Reflexes | The app's `update` | No model |
+| Intuition | `ambient.rs` | A small model gets an event and the state of the window. It can answer *nothing*, or offer one button. It never does anything |
+| Architect | `task.rs` | A large model with tools, only when a person asks, accepts a suggestion, or has made a scheduled task |
+
+**No model is called in the loop.** The brain runs on a background thread, and its answer comes back in `tick`.
+
+## A run
+
+**Every request is a run.** It belongs to a conversation: a window, the desktop, or a scheduled task. Everything that follows from a run
+carries its id, in `Step.run`, and nobody guesses which run is meant.
+
+`Runtime::drive_agent` takes every run as far as it can, and is called again after every message and every finished job. Nothing in it
+waits. A run goes around like this:
+
+1. The model gets the request, the live window with its messages, the steps so far, and earlier requests of this conversation.
+2. It answers with calls. They run in order. The first one that fails ends this round.
+3. A call counts as done when everything that it caused is done.
+4. Back to 1 with the results, until the model uses `reply`. The limit is 30 rounds, or 80 for a build.
+
+Each step goes into the journal *before* it runs (`agent_steps` in the database). After a crash, a step without a result shows where the
+run was. It isn't repeated: nobody knows how far it got, and doing it twice can be worse than not at all.
+
+## Rules
+
+- **Conversations are the unit of order.** Runs of one conversation wait for each other, all others go on at the same time (`queue.rs`). At most
+  four brains think at once, and one of these places is kept for what a person waits for.
+- **Helpers are runs too.** An agent starts them with a tool and waits for their replies. They have no helpers, at most 6 start at once and
+  12 for a request, and all that counts for a run, such as Stop, Undo and the token limit, counts for its helpers.
+- **No agent overwrites what it didn't see.** Nothing is locked. A run remembers a hash of each file and of the code of each window as it saw
+  them last. If somebody else changed one since, its write, delete or patch fails, and it looks again. The data in a window doesn't
+  count, because it changes with every key.
+- **A paused agent starts nothing.** The check is at one place, in `task.rs`, before the next model call or tool.
+- **A scheduled task gets no rights from the clock.** `runtime/schedule.rs` gives it to the agent like a typed request, and what needs a yes
+  waits for the person. Only the person makes tasks. For everybody else `os.schedule` is a question.
+- **A mode belongs to a conversation or a run**, and only the agent itself has one. Code that it wrote keeps the rules of
+  [everybody else](safety.md), also when it was written in YOLO.
+- **An agent never gives itself work.** Code that it wrote can ask the agent something only when a person just used it.
+
+## Work on a copy
+
+`branches/` has all of it. The code says *branch*, people read *copy*.
+
+- **Work on a copy never touches the real files.** An agent on a copy reads and changes only the folder of that copy, next to the workspace, so
+  there it asks nothing. `Runtime::workspace_of` decides which files a request means. When the copy is missing, that is an error, and never the
+  person's files instead.
+- Only the person can keep the changes, as one step in the history. A file that they changed too is their decision. Nothing merges two
+  versions.
+- Windows and services have no copy, so the agent can't change them meanwhile.
+- Several attempts (`attempts.rs`) are runs with a copy each, and the run of the request compares them.
+
+## Agents with fewer tools
+
+Two kinds of runs use the same machine with less in their hands:
+
+| Run | Has | Doesn't have |
+| :-- | :-- | :-- |
+| The agent of a build (`builds/agent.rs`) | The files of the build, `check_app`, `plan`, `reply` | Windows, the person's files, commands, helpers |
+| The agent that answers somebody else's (`people/answering.rs`) | `list` and `read`, in the folders chosen for this contact, and `reply` | Everything else. It can't tell what it never saw |
+
+## What the model learns
+
+`system_prompt.md` is the text that teaches a model SalmOS. The list of widgets and commands in it comes from `lua/dsl.lua`, so a new widget is
+known at once. There are more texts for builds, for programs, for the small model, and for the agent that answers others. The headless command
+`instructions` prints what a model gets.
+
+Texts for models stay in English, whatever the language of the person. The line `LANGUAGE` says in which one to answer.
+
+## Costs
+
+`costs.rs` stores every call, adds up the money and stops the agents at the limits of the person: 5 dollars a day, 50 a month and a million tokens for one
+request, until they change it. A limit is checked before each question, so the last answer can go a little over it.
+
+## Trying it without a model
+
+| Brain | For |
+| :-- | :-- |
+| `MockBrain` | Tests, with fixed answers |
+| `demo` | People without a key. It knows a few sentences and makes real calls |
+| `replay` | Plays a recording again |
+| `stdio` | [Any program](../agents/programs.md) can be the model, also another agent |

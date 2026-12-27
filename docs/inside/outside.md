@@ -1,0 +1,68 @@
+# Inside: the outside world
+
+*For people who read or change the code. Everything here is in `os-adapters`, and the engine meets it only through types of `os-core`.*
+
+All of these have the same pattern. The engine decides *whether* something may happen, and an adapter only *does* it. What comes back is a message
+like every other, and its words are data that a stranger may have written.
+
+## Models
+
+`gateway.rs` is the only part of SalmOS that speaks to providers of language models and reads their keys.
+
+- It knows three formats: Anthropic, OpenAI's Responses, and OpenAI's chat format, which Gemini and most servers at home speak too. Each is a file with pure functions,
+  tested without a network.
+- It streams answers, tries again when a server is busy, and counts tokens and money (`gateway/prices.rs`).
+- The engine sees a `Brain` with two questions: `classify_event` for the small model and `reason` for the large one.
+- The person chooses it in Settings, and `os-engine/src/harness/connection.rs` puts it in the place of the old one without a restart.
+
+## Keys
+
+`secrets.rs` keeps all keys in the keyring of the computer, or in a file for this account alone when there is none. Each adapter gets a function for its own keys, and
+nobody can list more than their names.
+
+## Browser
+
+- **A real Chromium reads the pages**, without a window of its own (`browser/launch.rs`). All windows share one, and each has cookies of its own. It starts with the first page
+  and ends with the last.
+- What it would tell a screen reader about a page becomes an `os_core::Page` (`browser/reader`). `os-engine/src/apps/browser` shows it as widgets, or as Markdown to an agent.
+- **A picture of a page belongs to the person's hands.** What they click and type on it goes to the page as `os.touch`, past every app and the history. An agent uses the
+  widgets.
+- An agent can read pages in the background, without the cookies of the person (`os-engine/src/harness/pages.rs`).
+
+## Mail
+
+- **Mail is here first.** `mail/` keeps the letters in `salmos.mail.db`, beside the database of the desktop. A list or a change only touches that file. Threads bring it together
+  with the servers, and what the person did goes there before anything new comes from there (`mail/sync/`).
+- **Only the person sends mail.** `permissions/mail.rs` refuses it to everybody else, in every mode. An agent has messages of its own (`os-engine/src/apps/mail/agent.rs`) and makes
+  drafts, and the window shows every receiver that it wrote.
+- What strangers wrote is parsed in `mail/letters/`, drawn without network, and is only ever the text of a widget.
+
+## Chat
+
+- `chat/` keeps one connection for each network, over IRC. What the lines mean is decided in `os-engine/src/apps/chat`.
+- **The agent is a guest in a chat.** SalmIRC shows an agent only the conversations that the person switched on, and `permissions/chat.rs` asks before each message, in every mode.
+  `os-engine/src/effects/chat.rs` marks the words of an agent as such.
+
+## Services
+
+GitHub, Google Calendar and Gmail, over the Model Context Protocol.
+
+- **SalmOS decides what a service may do.** Its tools are a fixed list in `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
+- The rules are in `permissions/services.rs`: what changes something asks each time, in every mode, also after the person's own click.
+- `services/` makes the calls and is the only place with their keys. An answer is never the person's words, so whoever gets one has a [mark](safety.md#foreign-words).
+
+## Photos and PDFs
+
+`picture/` starts a second `salmos` for each file. It gets the open file as its input and little time, and answers with pixels. Its
+memory has a limit too, but not on Windows.
+
+## Packages and data from websites
+
+- `package/` gets an app from a repository on GitHub or from an address. It is only data there: nothing in it runs, and the person sees it before they keep it.
+- `package/fetch.rs` gets the data for `cmd.fetch`: only https, only the websites of the app, no keys, and it checks every redirect again.
+
+## The computer around
+
+- `watch.rs` notices when another program changes a file of the workspace.
+- `gauge.rs` measures how busy the computer is, for the app Activity.
+- `window/clipboard.rs` copies and pastes. SalmOS looks at what other programs copy only when the person has switched that on.

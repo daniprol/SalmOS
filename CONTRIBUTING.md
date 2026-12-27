@@ -1,6 +1,7 @@
 # Contributing
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) first. It is one page, and ends with the files to read next.
+Read [ARCHITECTURE.md](ARCHITECTURE.md) first. It is the map of the code. The rules of each part are in
+[docs/inside](docs/inside), and the reasons in [the decisions](docs/how-it-works/decisions.md).
 
 ## Set up
 
