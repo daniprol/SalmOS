@@ -4,9 +4,11 @@
 //! [`catalog`] is the fixed list of services and tools, `permissions/services.rs` has the rules, and an
 //! adapter does the work, see [`os_core::Services`]. An answer is never the person's own words, because
 //! others write issues, mails and invitations. So whoever gets one is marked, see [`crate::origin`].
+//! [`reading`] has what a yes to an app counts for.
 
 mod arguments;
 mod catalog;
+mod reading;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -26,6 +28,7 @@ use crate::runtime::Runtime;
 pub(crate) use arguments::arguments_in_words;
 use arguments::fields;
 pub use catalog::catalog;
+pub(crate) use reading::Reading;
 
 /// The message with an answer.
 pub(crate) const ANSWERED: &str = "service_answered";

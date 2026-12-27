@@ -205,6 +205,8 @@ impl Runtime {
         let new_id = self.free_app_id(id);
         let (title, may) = self.check_app(&new_id, code)?;
         let mut code = code.to_string();
+        // Every computer has its own keys, so a yes counts only where the person said it.
+        head.agreed.clear();
         if is_limited {
             code = pin(&code, &may);
             // Anybody can write there that updates come from somebody else.

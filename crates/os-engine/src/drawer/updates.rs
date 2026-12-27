@@ -152,7 +152,7 @@ impl Runtime {
         let wants = limited(&package, self.check_app(id, code)?.1);
         let new = pin(code, &allowed_after(&wants, &may, &asks));
         // It has to start with what the person took away before too.
-        self.check_app(id, &new)?;
+        let services = self.check_app(id, &new)?.1.services;
         let installed = Installed {
             version: package.version.clone(),
             about: package.about.clone(),
@@ -162,7 +162,9 @@ impl Runtime {
             skipped: String::new(),
             ..installed
         };
-        let head = Head { installed: Some(installed), ..head };
+        let mut head = Head { installed: Some(installed), ..head };
+        // What it wants to read now and didn't before needs a new yes.
+        head.agreed.retain(|tool| services.contains(tool));
         let names: [(&str, &dyn std::fmt::Display); 2] =
             [("title", &title), ("number", &package.version)];
         let label = tr_with("Updated {title} to version {number}", &names);

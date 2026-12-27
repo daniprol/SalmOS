@@ -9,7 +9,7 @@
 
 mod activity;
 mod agents;
-mod app_words;
+pub(crate) mod app_words;
 mod bin;
 pub(crate) mod browser;
 mod builds;

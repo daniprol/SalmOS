@@ -11,7 +11,8 @@ use crate::runtime::Runtime;
 use crate::wasm::programs::MakeApp;
 
 impl Runtime {
-    /// `os.limit_app`: lets an app do only what is in the list `may`, and never more than it asks for.
+    /// `os.limit_app`: lets an app do only what is in the list `may`, and never more than it asks for. With
+    /// `ask_again`, a yes for always to reading at this service is over.
     pub(crate) fn limit_app(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, title) = self.saved_app(message)?;
         let words = message.payload["may"].as_array();
@@ -23,9 +24,14 @@ impl Runtime {
         // Those that the person added stay until they take them away. A new one needs its own question.
         let added = now.sites_beyond(&asks).into_iter();
         may.sites.extend(added.filter(|site| wanted.sites.contains(site)));
-        let (head, code) = self.drawer.text(&id).map(read).unwrap_or_default();
+        let text = self.drawer.text(&id).unwrap_or_default();
+        let (mut head, code) = read(text);
+        let ask_again = message.text("ask_again").map(|service| format!("{service}."));
+        head.agreed.retain(|tool| {
+            may.services.contains(tool) && ask_again.as_ref().is_none_or(|it| !tool.starts_with(it))
+        });
         let (old, new) = (code.to_string(), pin(code, &may));
-        if old == new {
+        if head.above(&new) == text {
             return Ok(());
         }
         self.check_app(&id, &new).map_err(|_| {
