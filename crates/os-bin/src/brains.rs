@@ -23,7 +23,7 @@ pub struct AgentParts {
     pub agents: Option<Agents>,
     pub secrets: Option<Secrets>,
     pub services: Option<Services>,
-    /// For the passwords of the mail.
+    /// For the passwords of the mail, and for who the person is on the server.
     pub keys: Option<Arc<Keys>>,
     pub chat: Option<ChatConnect>,
 }

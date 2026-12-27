@@ -70,6 +70,7 @@ impl Hub {
         Online {
             find_apps: Arc::new(|_| Ok(Vec::new())),
             publish: Arc::new(|_| Err(OsError::Invalid("no apps here".into()))),
+            got: Arc::new(|_| Ok(())),
             find_card: Arc::new(move |handle| {
                 Ok(finds.0.lock().unwrap().cards.get(&handle).cloned())
             }),

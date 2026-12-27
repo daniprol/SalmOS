@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::{GoOnline, Runtime, RuntimeConfig};
+use crate::apps::{PEOPLE_ID, people::People};
 use crate::lua;
 use crate::registry::Registry;
 
@@ -206,7 +207,7 @@ impl TestDesk {
         Self::start(store, brain, true, None)
     }
 
-    /// Also has a way to other people.
+    /// Also has a way to other people, and the app for it.
     pub fn online(
         store: Box<dyn EventStore>,
         brain: Option<Box<dyn Brain>>,
@@ -245,6 +246,11 @@ impl TestDesk {
         let info = AppInfo { id: "pad".into(), title: "Pad".into(), icon: IconName::Notes };
         if has_pad {
             registry.add(info, Box::new(|| Ok(Box::new(lua::load("pad", PAD)?))), true);
+        }
+        if online.is_some() {
+            let title = "People".into();
+            let info = AppInfo { id: PEOPLE_ID.into(), title, icon: IconName::Users };
+            registry.add(info, Box::new(|| Ok(Box::new(People::default()))), false);
         }
         let os = Runtime::new(RuntimeConfig {
             workspace: folder.path().join("home"),

@@ -38,10 +38,7 @@ impl Runtime {
             "os.change_person" => self.change_person(message),
             "os.remove_person" => self.remove_person(text(message, "person")?),
             "os.read_person" => {
-                let key = text(message, "person")?;
-                let talks = self.circle.talks.iter_mut();
-                talks.filter(|it| it.with == key).for_each(|it| it.is_new = false);
-                self.save_people();
+                self.read_person(text(message, "person")?);
                 Ok(())
             }
             "os.say" => {

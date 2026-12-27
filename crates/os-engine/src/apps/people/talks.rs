@@ -5,7 +5,7 @@ use std::fmt::Display;
 
 use os_core::{Answer, Circle, Talk, TalkKind, TextStyle, UiNode, tr, tr_with};
 
-use crate::apps::widgets::{button, column, dim, row, spaced, text};
+use crate::apps::widgets::{button, dim, row, spaced, text};
 use crate::lua::local_times;
 
 /// More is only in the way.
@@ -37,7 +37,7 @@ pub fn view<'a>(
 ) -> UiNode {
     let shown: Vec<UiNode> =
         talks.rev().take(MAX_SHOWN).map(|talk| one(talk, circle, times)).collect();
-    if shown.is_empty() { dim(tr("Nothing yet.")) } else { spaced(14, shown) }
+    if shown.is_empty() { dim(tr("Nothing yet.")) } else { spaced(20, shown) }
 }
 
 fn one(talk: &Talk, circle: &Circle, times: &Times) -> UiNode {
@@ -95,5 +95,5 @@ fn one(talk: &Talk, circle: &Circle, times: &Times) -> UiNode {
             TextStyle::Error,
         ));
     }
-    column(parts)
+    spaced(4, parts)
 }

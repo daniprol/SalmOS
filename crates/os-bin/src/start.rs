@@ -10,12 +10,12 @@ use os_adapters::secrets::Keys;
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
-use os_adapters::{browser, gauge, link, mail, picture};
+use os_adapters::{browser, gauge, link, mail, online, picture};
 use os_core::{Actor, Display, Mail, Message, OsError, Rect, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
 use os_engine::registry::Registry;
-use os_engine::runtime::{Runtime, RuntimeConfig, now_ms};
+use os_engine::runtime::{GoOnline, Runtime, RuntimeConfig, now_ms};
 use os_engine::{apps, lua};
 use serde_json::json;
 
@@ -67,6 +67,7 @@ pub fn start_runtime(
 ) -> Result<Runtime, OsError> {
     check_workspace(options)?;
     let store = Box::new(SqliteEventStore::open(&options.data)?);
+    let keys = agent.keys;
     let mut runtime = Runtime::new(RuntimeConfig {
         workspace: options.workspace.clone(),
         drawer: options.drawer.clone(),
@@ -83,7 +84,10 @@ pub fn start_runtime(
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,
-        mail: agent.keys.and_then(|keys| open_mail(options, keys)),
+        online: keys
+            .clone()
+            .map(|keys| -> GoOnline { Box::new(online::connect(keys, Arc::new(now_ms))) }),
+        mail: keys.and_then(|keys| open_mail(options, keys)),
         chat: agent.chat,
         ..RuntimeConfig::bare(Path::new(""), store, find_apps(options))
     })?;

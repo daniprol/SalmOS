@@ -22,7 +22,7 @@ mod history;
 mod mail;
 mod os_bar;
 mod output;
-mod people;
+pub(crate) mod people;
 mod plain_text;
 mod schedule;
 mod settings;

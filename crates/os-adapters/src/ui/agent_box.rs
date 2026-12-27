@@ -188,7 +188,7 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     if !agent.connected && view.agent_box.can_search {
         content.answer = None;
         content.rows = found_rows(view, None);
-        content.enter = if view.agent_box.picked.is_some() { tr("Open") } else { "" };
+        content.enter = picked_does(view).unwrap_or_default();
         content.hint = tr("Open an app, a window or a file").into();
         return content;
     }
@@ -210,10 +210,9 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
             Some(tr_with("Ask “{question}”", &[("question", &view.agent_box.draft.trim())])),
         );
     }
-    content.enter = match view.agent_box.picked {
-        _ if view.agent_box.draft.trim().is_empty() => "",
-        Some(_) => tr("Open"),
-        None => tr("Ask"),
+    content.enter = match view.agent_box.draft.trim() {
+        "" => "",
+        _ => picked_does(view).unwrap_or(tr("Ask")),
     };
     let window = asked_about(desktop, view);
     let title = window.and_then(title_of);
@@ -277,6 +276,13 @@ fn ask_for_app(run: &Run) -> BoxContent {
         enter: tr("Make"),
         ..BoxContent::default()
     }
+}
+
+/// What Enter does with the highlighted result.
+fn picked_does(view: &ViewState) -> Option<&'static str> {
+    let picked = view.agent_box.found.get(view.agent_box.picked?);
+    let is_fill = picked.is_some_and(|it| it.fill.is_some());
+    Some(if is_fill { tr("Insert") } else { tr("Open") })
 }
 
 /// The results, and last the row that asks the agent. Without one it leads to the explanation of how

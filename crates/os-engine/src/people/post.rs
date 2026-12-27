@@ -6,6 +6,7 @@ use os_core::{
 
 use super::{MAX_TEXT, limited};
 use crate::apps::PEOPLE_ID;
+use crate::desktop::Window;
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
 
@@ -45,6 +46,7 @@ impl Runtime {
     pub(crate) fn look_for_post(&mut self) {
         self.settle_asked();
         self.go_on_with_answers();
+        self.read_open_page();
         let Some(online) = self.online.as_ref().filter(|_| self.circle.me.is_some()) else {
             return;
         };
@@ -59,6 +61,23 @@ impl Runtime {
             move || receive(),
             |arrived| JobResult::People(PeopleNews::Arrived(or_crash(arrived))),
         );
+    }
+
+    /// What arrives on the page in front of the person is not new.
+    fn read_open_page(&mut self) {
+        let is_people = |it: &&Window| it.app_id == PEOPLE_ID && it.source.is_none();
+        let Some(window) = self.windows.front().filter(is_people) else { return };
+        let model = window.app.state_json();
+        if let Some(key) = model["at"]["person"].as_str().filter(|it| self.circle.new_from(it) > 0)
+        {
+            self.read_person(key);
+        }
+    }
+
+    pub(super) fn read_person(&mut self, key: &str) {
+        let talks = self.circle.talks.iter_mut();
+        talks.filter(|it| it.with == key).for_each(|it| it.is_new = false);
+        self.save_people();
     }
 
     fn pace(&self, now: u64) -> u64 {

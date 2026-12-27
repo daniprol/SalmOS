@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::fmt::Display;
 
 use os_core::{
-    Answer, AnswerRule, ButtonKind, Card, Command, IconName, Lookup, Message, SystemInfo, Talk,
-    TalkKind, TextStyle, UiNode, tr, tr_with,
+    Answer, AnswerRule, ButtonKind, Card, Command, Contact, IconName, Lookup, Message, SystemInfo,
+    Talk, TalkKind, TextStyle, UiNode, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -17,8 +17,12 @@ use crate::desktop::DESKTOP_ID;
 /// In the order of the options.
 const RULES: [AnswerRule; 3] = [AnswerRule::Never, AnswerRule::AskMe, AnswerRule::ByItself];
 
+/// The tab with what the agent may do for this person.
+const ANSWERS: usize = 1;
+
 #[derive(Default, Serialize)]
 pub struct Model {
+    tab: usize,
     /// What the person types, by the id of the field and the person or question that it is for.
     #[serde(skip)]
     drafts: BTreeMap<String, String>,
@@ -49,6 +53,10 @@ impl Model {
                 let draft = self.drafts.remove(&format!("person_path:{key}")).unwrap_or_default();
                 let folders = folders::chosen_after(msg, &draft, &contact.folders);
                 vec![send("os.change_person", json!({ "person": key, "folders": folders }))]
+            }
+            "person_tab" => {
+                self.tab = msg.index("index").unwrap_or_default();
+                Vec::new()
             }
             "person_rule" => {
                 let rule = msg.index("index").and_then(|index| RULES.get(index));
@@ -117,23 +125,20 @@ impl Model {
         let waits = |it: &&Talk| !it.from_me && it.answer() == Some(&Answer::Waits);
         let mine = circle.talks.iter().filter(|it| it.with == key);
         parts.extend(mine.clone().filter(waits).map(|talk| self.question(talk, name)));
-        parts.push(UiNode::Separator);
-        let rules = UiNode::Radio {
-            id: "person_rule".into(),
-            options: [
-                tr("It gets no answer"),
-                tr("Show me each answer first"),
-                tr("Answer by itself"),
-            ]
-            .map(String::from)
-            .to_vec(),
-            selected_index: RULES.iter().position(|it| *it == contact.answers).unwrap_or(1),
-        };
-        parts.push(section(&tr_with("When {name}'s agent asks yours", names), vec![rules]));
-        if contact.answers != AnswerRule::Never {
-            parts.push(folders.view("person", self.draft("person_path", key), &contact.folders));
+        let mut page = vec![talks::view(mine, circle, times)];
+        if self.tab == ANSWERS {
+            page = vec![rules(contact)];
+            if contact.answers != AnswerRule::Never {
+                let draft = self.draft("person_path", key);
+                page.push(folders.view("person", draft, &contact.folders));
+            }
         }
-        parts.push(section(tr("So far"), vec![talks::view(mine, circle, times)]));
+        parts.push(UiNode::Tabs {
+            id: "person_tab".into(),
+            labels: vec![tr("So far").into(), tr("What your agent answers").into()],
+            selected_index: self.tab,
+            children: vec![spaced(18, page)],
+        });
         vec![spaced(18, parts)]
     }
 
@@ -157,6 +162,18 @@ impl Model {
             ],
         }
     }
+}
+
+fn rules(contact: &Contact) -> UiNode {
+    let options =
+        [tr("It gets no answer"), tr("Show me each answer first"), tr("Answer by itself")];
+    let rules = UiNode::Radio {
+        id: "person_rule".into(),
+        options: options.map(String::from).to_vec(),
+        selected_index: RULES.iter().position(|it| *it == contact.answers).unwrap_or(1),
+    };
+    let when = tr_with("When {name}'s agent asks yours", &[("name", &contact.card.name)]);
+    section(&when, vec![rules])
 }
 
 /// Who somebody is, on top of a page.

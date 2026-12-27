@@ -287,8 +287,8 @@ impl People {
             }
         }
         let tools = row(vec![
+            UiNode::icon_button("group_new", IconName::Plus, tr("New group"), true),
             input("find", &model.find, tr("Find somebody, or type their @name")),
-            UiNode::icon_button("group_new", IconName::Users, tr("New group"), true),
             button("device_join", tr("Join…"), true),
         ]);
         let about = dim(tr("People you know, your devices, and what you share"));
