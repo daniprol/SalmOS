@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use crate::book::{Book, Sheet, relations};
+use crate::broken;
 use crate::cells::{CellEdit, New};
-use crate::package::broken;
 use crate::place::{Area, Axis, Place, Shift};
 use crate::xml::{self, Tag, find_all};
 use crate::{Content, Refused, Whole};

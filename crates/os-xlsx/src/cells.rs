@@ -5,9 +5,9 @@ use std::collections::btree_map::Range;
 use std::iter::Peekable;
 
 use crate::book::Book;
+use crate::broken;
 use crate::cell::{Cell, row_of};
 use crate::looks::Look;
-use crate::package::broken;
 use crate::place::{Area, Place};
 use crate::styles::Styles;
 use crate::xml::{self, Element, Pieces, Tag};
@@ -65,7 +65,7 @@ pub fn edit(
     let mut styles = Styles::read(book)?;
     let xml = write(&xml, edits, &mut styles)?;
     styles.finish(book)?;
-    book.package.write(&sheet.part, xml)
+    Ok(book.package.write(&sheet.part, xml)?)
 }
 
 /// The sheet with all `edits`.
@@ -88,7 +88,7 @@ pub fn write(
     let mut rest = edits.range(..).peekable();
     let mut pieces = Pieces::new(xml);
     let mut next = 0;
-    while let Some(piece) = pieces.next()? {
+    while let Some(piece) = pieces.read()? {
         match piece.name() {
             "dimension" => writer.dimension(Tag::read(&piece)?, area),
             "col" => {
@@ -101,7 +101,7 @@ pub fn write(
                 tag.is_empty = false;
                 tag.write(&mut writer.out);
                 let mut rows = Pieces::new(data.inner);
-                while let Some(piece) = rows.next()? {
+                while let Some(piece) = rows.read()? {
                     if piece.name() != "row" {
                         writer.out.push_str(piece.raw);
                         continue;
@@ -170,7 +170,7 @@ impl Writer<'_> {
         tag.write(&mut self.out);
         let mut pieces = Pieces::new(element.inner);
         let mut next = Place::new(row, 0);
-        while let Some(piece) = pieces.next()? {
+        while let Some(piece) = pieces.read()? {
             if piece.name() != "c" {
                 self.out.push_str(piece.raw);
                 continue;

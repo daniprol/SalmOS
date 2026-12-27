@@ -180,6 +180,9 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   With `kind` it changes the lines: `"plain"`, `"bullet"`, `"numbered"`, `"quote"` or `{ heading = 1 }`. What is there already goes away. Afterwards
   `document_styled` has the `selection` for the field `show`. In the message `document`, `style` says what the selected words and lines are. It is
   missing for a file that can't have styles.
+- A Word file also has the look `underlined`, and `style = { align = "center" }`, or `"start"`, `"end"` and `"both"`, for the lines. Its text has no signs. So in
+  `new`, a line can say what it is: `{ text = "Costs", kind = { heading = 1 } }`. A row of a table is one line with `kind = "row"` and a tab between its
+  cells. What is no text has a name, such as `[picture 1]`: where the name goes, the picture goes.
 - `cmd.edit_document { path = "a.csv", table = { ... } }` changes a table, and the formulas follow. It takes a list of these, with
   cells named as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`. In an Excel file this is about the first sheet, and
   `Prices!B2` or `'My prices'!B2` about another one.
@@ -208,7 +211,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   and its `looks` and `comment` of the one with the keyboard, and `numbers`, with `count`, `sum`, `average`, `min` and `max` of what is selected.
 - For an Excel file it also has `sheets`, a list with the `name` of each and whether it is `hidden`, and `sheet`, the name of the one that shows.
   When this sheet has charts, `charts` is a list of them, each with a `name` and its `series`: `{ kind = "bars", name = "Tea", labels = { ... }, values = { ... } }`.
-- `cmd.write_file("new.xlsx", "")` makes an Excel file with an empty sheet. Only without content, and not over another file.
+- `cmd.write_file("new.xlsx", "")` makes an Excel file with an empty sheet, and `"new.docx"` an empty Word file. Only without content, and not over another file.
 - `read_cells` gives the results of formulas. They come a moment after a change, and then `document` comes again. Up to 20,000 cells at once.
 - `cmd.edit_document { path = "a.txt", take_back = { against = "old.txt", at = msg.selection } }` brings back the lines of the other file
   where the selection is, and everywhere without `at`. Both files have to be open.
@@ -218,7 +221,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   comes the first again. Give `msg.selection` to the field `show` of the widget to go there.
 - In a table it finds cells, by what is typed in them and by what formulas show, in all sheets that are not hidden. Give `msg.sheet` to the field `sheet`.
   `replace` only changes what is typed, and never a result.
-- A document can have 10 MB, and an Excel file 50 MB.
+- A document can have 10 MB, and an Excel or Word file 50 MB.
 
 ## From one app to another
 

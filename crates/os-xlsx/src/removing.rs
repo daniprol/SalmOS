@@ -2,8 +2,8 @@
 //! `#REF!`, as in Excel.
 
 use crate::book::{Book, Sheet};
+use crate::broken;
 use crate::moving::{self, Change};
-use crate::package::broken;
 use crate::xml::{self, Tag, find_all};
 use crate::{Refused, Whole, tables};
 

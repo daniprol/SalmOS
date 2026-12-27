@@ -1,9 +1,9 @@
 //! How the kinds of lines look: code in rows of the same height, and a page with headings and lists.
 
-use os_core::{DocumentLook, LineKind, MarkLook, TextStyle};
+use os_core::{DocumentLook, Line, LineKind, MarkLook, TextStyle};
 use os_look::Theme;
 
-use crate::ui::font::Font;
+use crate::ui::font::{Font, text_width};
 use crate::ui::layout::size::{line_height, text_font};
 use crate::ui::rect::px;
 
@@ -11,6 +11,10 @@ use crate::ui::rect::px;
 const PAGE_W: f32 = 720.0;
 /// How far each space at the start of a line in a list moves it.
 const PER_SPACE: f32 = 8.0;
+/// How far each level of a list is moved in a file that says it for each line.
+const PER_LEVEL: f32 = 28.0;
+/// Between a number and its text, for letters of the size 1.
+const AFTER_NUMBER: f32 = 0.4;
 /// How far the lines of a list and of a quote are moved to the right.
 const INDENT: f32 = 24.0;
 
@@ -90,6 +94,22 @@ pub fn inset_of(kind: LineKind, text: &str) -> i32 {
     let is_list = matches!(kind, LineKind::Bullet | LineKind::Numbered);
     let spaces = text.len() - text.trim_start_matches(' ').len();
     if is_list { px(spaces.min(24) as f32 * PER_SPACE) } else { 0 }
+}
+
+/// How far in a line is whose file says it: its level in a list, and room for its number.
+pub fn rich_indent(look: &LineLook, line: &Line, number: &str) -> i32 {
+    let is_list = matches!(line.kind, LineKind::Bullet | LineKind::Numbered);
+    let levels = if is_list { f32::from(line.list.level) + 1.0 } else { 0.0 };
+    let indent = if is_list { px(levels * PER_LEVEL) } else { look.indent };
+    match number {
+        "" => indent,
+        number => indent.max(text_width(look.font, number) + after_number(look.font)),
+    }
+}
+
+/// The space between the number of a line and its text.
+pub fn after_number(font: Font) -> i32 {
+    px(font.size * AFTER_NUMBER)
 }
 
 /// The width of the text on a page that has `room`.

@@ -1,0 +1,14 @@
+[package]
+name = "os-office"
+description = "The parts of Office files and their XML, for programs that change only a few places in them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+quick-xml.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

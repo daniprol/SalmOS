@@ -86,6 +86,12 @@ pub struct Seen {
     /// What each of `lines` is on a page, when the file says it with signs, like Markdown. Otherwise empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kinds: Vec<LineKind>,
+    /// Whether the lines say themselves what they look like, as in a Word file. Then somebody can change that too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_rich: bool,
+    /// The number of each of `lines` in its list, such as `3.`, or none at all when nothing here has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub numbers: Vec<String>,
     /// What cells show instead of their words: one list for each of `lines`, or none at all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub results: Results,

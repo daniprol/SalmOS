@@ -67,7 +67,11 @@ impl Workspace {
         bytes: &[u8],
     ) -> Result<Option<Stamp>, OsError> {
         let failed = |error| file_error(tr("can't write `{path}`: {error}"), &path, error);
-        safe_write::write(&self.resolve(path)?, bytes).map_err(failed)?;
+        let place = self.resolve(path)?;
+        if let Some(folder) = place.parent() {
+            fs::create_dir_all(folder).map_err(failed)?;
+        }
+        safe_write::write(&place, bytes).map_err(failed)?;
         Ok(self.stamp(path))
     }
 

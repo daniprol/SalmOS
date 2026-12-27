@@ -29,8 +29,7 @@ answers with what the cells show (`os-adapters/src/table/`). It has ten seconds 
 answered, the old results stay on the screen beside their rows, and one that comes too late moves along with what was changed since then.
 
 A page of a Markdown file works the same way: `os-core/src/document/markdown.rs` reads which line is a title and which words are bold, and the file has only
-the signs. The other look of the same file still shows every sign. `Line` can also hold a kind and marks itself, for files that
-have no signs, such as those of Word.
+the signs. The other look of the same file still shows every sign. In a [Word file](#word-files) there are no signs, so the lines say themselves what they are.
 
 ## Files that are no text
 
@@ -58,12 +57,24 @@ second kind of document. A widget shows the rows from one title to the next (`do
 - `Line.cells` says how the cells look: bold, colors, number formats, large cells. It also has the comments, so they go along with their cells. On the line of a title, it says how wide the columns are.
 - **A chart is a name too** (`document/charts.rs`), one line for each series, in the words of Excel: `=SERIES(name, labels, values, 1)`. So it follows new rows and new names of
   sheets like every formula. Nobody writes it back, because `os-xlsx` moves the real chart. `table/charts.rs` puts the numbers of now into it for apps.
-- **Reading** (`table/reading.rs`) and **writing** (`table/writing.rs`) run in a second program, `salmos book`, because the file can come from anywhere.
+- **Reading** (`table/reading.rs`) and **writing** (`table/writing.rs`) run in a second program, `salmos book`, because the file can come from anywhere. `office.rs` starts it, and the one for Word files.
 - **Writing finds out by itself what happened.** It compares the lines with those of the original: sheets, rows and columns that came or went, by their `origin`, then looks and cells. From
   that it makes the steps for [`os-xlsx`](outside.md#excel-files). Nothing has to be remembered while the person works, and undo needs nothing special.
 - **It reads the new file again.** Only when that gives the lines which the person sees, it is saved. Otherwise the save is refused.
 - `table/styling.rs` has the changes that a CSV file has no place for. What `os-xlsx` would refuse for sure, such as words behind a large cell, is refused there at once.
 - An agent reads such a file as text (`as_text.rs`). The question before a change shows the same text.
+
+## Word files
+
+**A paragraph is a line**, and so is a row of a table. `Seen.is_rich` says that the lines have their looks themselves: `kind`, `marks`, `list` and `align`.
+
+- **A row** has the kind `Row`, with `CELL` between its cells and `PARAGRAPH` between the paragraphs in one. So typing, undo, copying and finding work in a table without knowing of
+  it. `rows.rs` only takes care that the cells stay.
+- **What is no text is a letter.** A picture, a note or an equation is one letter that no text has (`objects.rs`). Somebody can move or delete it, and it is always clear which one
+  it is. An agent sees `[picture 1]` instead (`plain.rs`), and its steps are read back the same way.
+- **Numbers are never in the text.** `lists.rs` counts them again for each picture, from `Line.list`.
+- **A look that is chosen before its letters** is a mark without letters at the caret. It becomes a real one with the next key.
+- `os-adapters/src/office.rs` starts a second program, `salmos word`, to read and to write. The work is in [`os-docx`](outside.md#word-files).
 
 ## Where it is
 
@@ -85,6 +96,8 @@ second kind of document. A widget shows the rows from one title to the next (`do
 | `os-engine/src/documents/tracing.rs` | Undo after others have changed something |
 | `os-core/src/document/markdown.rs` | What the signs of Markdown mean on a page |
 | `os-core/src/document/style.rs`, `signs.rs` | Making words bold or a line a title. The answer is a step that writes the signs, so undo and everything else work as for a key |
+| `os-core/src/document/rich.rs`, `lists.rs`, `rows.rs` | The same without signs, the numbers of lists, and typing in the rows of a table |
+| `os-core/src/document/plain.rs`, `objects.rs`, `pasting.rs` | A Word file as plain words and back, what is no text, and copies with looks |
 | `os-engine/src/documents/styling.rs`, `exporting.rs` | The commands for styles, for the titles of a document, and for a PDF of it |
 | `os-adapters/src/ui/print/` | The PDF. It has the same layout as the page on the screen, cut into sheets of paper |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
@@ -133,4 +146,4 @@ as what is in them, up to 40 letters, until the person drags their edge. An Exce
 A copy of more rows than the screen has takes the results of formulas along, not the formulas.
 A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.
-A PDF has no pictures, and only links to web pages.
+A PDF has no pictures, and only links to web pages. A page of a Word file shows no pictures, no headers and no fonts of the file, and a justified line stands at the left.

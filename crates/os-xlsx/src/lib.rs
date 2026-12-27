@@ -6,8 +6,7 @@
 //! It does a step completely or refuses all of them with the reason. It never loses something silently.
 //!
 //! - [`place`]: cells, areas, and where they go when rows or columns come and go.
-//! - [`package`]: the parts of the file, which is a zip archive.
-//! - [`xml`]: reads a part and changes only some of its elements.
+//! - [`os_office`]: the parts of the file, which is a zip archive, and [`xml`] for what is in them.
 //! - [`mod@blank`]: a new file.
 //! - [`book`]: the sheets, and which part belongs to which.
 //! - [`open`]: reads a file for a screen.
@@ -39,7 +38,6 @@ pub mod live;
 mod looks;
 mod moving;
 mod open;
-mod package;
 #[cfg(feature = "calculator")]
 mod parts;
 mod place;
@@ -57,6 +55,7 @@ mod xml;
 
 use std::collections::BTreeMap;
 
+use os_office::{Unreadable, package};
 use thiserror::Error;
 
 pub use blank::blank;
@@ -163,6 +162,19 @@ pub enum Refused {
     Content(String),
     #[error("SalmOS doesn't know how to move this: {0}")]
     Unknown(String),
+}
+
+impl From<Unreadable> for Refused {
+    fn from(error: Unreadable) -> Self {
+        match error {
+            Unreadable::Broken(reason) => Refused::Broken(reason),
+            Unreadable::TooLarge => Refused::TooLarge,
+        }
+    }
+}
+
+fn broken(reason: impl ToString) -> Refused {
+    Refused::Broken(reason.to_string())
 }
 
 /// Things that only stay whole, or have to change in a way that isn't built yet.

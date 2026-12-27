@@ -43,7 +43,7 @@ A CSV file can have 10 MB, and an Excel file 50 MB. In a CSV file, the width of 
 ## Your Excel files
 
 SalmOS changes only the places of the file that you changed, and leaves everything else as it is. So a picture or a pivot table is still there
-afterwards, although Sheets doesn't show it. [Why it works like this](../how-it-works/decisions.md#your-excel-file-changed-in-place).
+afterwards, although Sheets doesn't show it. [Why it works like this](../how-it-works/decisions.md#your-excel-or-word-file-changed-in-place).
 
 - **When something can't be saved without a loss, it isn't saved.** The line at the bottom says why, and your file stays as it was. Press ++ctrl+z++, or change
   something else, and it tries again. This happens with new rows in the middle of a pivot table, for example.

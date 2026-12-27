@@ -1,0 +1,15 @@
+[package]
+name = "os-docx"
+description = "Opens Word files as lines, and changes them in place, so that nothing in them gets lost"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+os-core.workspace = true
+os-office.workspace = true
+similar.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

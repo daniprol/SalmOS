@@ -85,7 +85,7 @@ pub fn print(seen: &Seen, paper: Paper) -> Result<Vec<u8>, OsError> {
     let (w, h) = ((width - MARGIN * 2.0) / POINTS, (height - MARGIN * 2.0) / POINTS);
     let pages = pages::pages(seen, &theme, px(w), px(h));
     let mut document = Document::new();
-    let mut pen = Pen::new(&theme, seen);
+    let mut pen = Pen::new(&theme, seen, px(h) + 1);
     for (number, rows) in pages.iter().enumerate() {
         let settings = PageSettings::from_wh(width, height).ok_or_else(failed)?;
         let mut page = document.start_page_with(settings);
@@ -116,7 +116,7 @@ fn titles(seen: &Seen, pages: &[Vec<DocumentRow>]) -> Vec<(u8, String, XyzDestin
             let LineKind::Heading(level) = seen.kind(row.line) else { continue };
             let Some(letters) = &row.letters else { continue };
             let place = Point::from_xy(MARGIN, MARGIN + row.rect.y as f32 * POINTS);
-            let text = letters.text.trim().to_string();
+            let text = [seen.number(row.line), letters.text.trim()].join(" ").trim().to_string();
             titles.push((level, text, XyzDestination::new(number, place)));
         }
     }

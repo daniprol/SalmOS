@@ -1,11 +1,13 @@
 //! The lines of a document as characters, with their numbers.
 
+use os_core::UiNode;
 use os_core::document::column_name;
 
 use super::{CELL_W, Grid, draw_scroll};
 use crate::ui::layout::{DocumentPart, Placed, Sheet};
 
 pub(super) fn draw_document(grid: &mut Grid, placed: &Placed, part: &DocumentPart) {
+    let UiNode::Document { seen: Some(seen), .. } = &*placed.node else { return };
     grid.sides(placed.rect);
     grid.clip = part.numbers.union(part.view).intersect(placed.clip);
     if let Some(sheet) = &part.sheet {
@@ -25,6 +27,8 @@ pub(super) fn draw_document(grid: &mut Grid, placed: &Placed, part: &DocumentPar
             let number = (row.line + 1).to_string();
             grid.text(part.numbers.x + CELL_W, y, &number);
         }
+        let number = if row.range.start == 0 { seen.number(row.line) } else { "" };
+        grid.text(row.rect.x - number.len() as i32 * CELL_W, y, number);
         match &row.letters {
             Some(letters) => grid.text(row.rect.x, y, &letters.text[row.range.clone()]),
             None => grid.text(row.rect.x, y, "..."),

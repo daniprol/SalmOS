@@ -1,5 +1,6 @@
 //! A document as a file of another kind, beside the one that it is.
 
+use os_core::document::lists::numbers_of;
 use os_core::{Command, OsError, Seen, tr};
 use serde_json::json;
 
@@ -28,8 +29,10 @@ impl Runtime {
         let print = print.ok_or_else(|| OsError::File(tr("this SalmOS can't make PDFs").into()))?;
         let lines = document.lines().to_vec();
         let (kinds, colors) = document.page(0..lines.len()).unwrap_or_default();
+        let is_rich = document.is_rich();
+        let numbers = if is_rich { numbers_of(&lines) } else { Vec::new() };
         let total = lines.len();
-        let seen = Seen { lines, kinds, colors, total, ..Seen::default() };
+        let seen = Seen { lines, kinds, colors, total, is_rich, numbers, ..Seen::default() };
         let workspace = self.workspace.clone();
         Ok(move || {
             let made_folder = workspace.missing_folder(&new_path);
