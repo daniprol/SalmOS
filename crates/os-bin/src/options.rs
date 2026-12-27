@@ -6,6 +6,7 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::folders::Folders;
+use crate::packages::AppJob;
 
 const EXAMPLES: &str = "\
 Examples:
@@ -16,6 +17,7 @@ Examples:
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
   salmos --headless --run 'open notes' --run tree
+  salmos app new coffee-list                Start an app that you can share
   salmos update                             Look for a new version, and install it after a yes
   salmos uninstall                          Remove SalmOS. It asks if your files should stay
 
@@ -170,6 +172,10 @@ pub enum Job {
         #[arg(long, conflicts_with = "keep_files")]
         delete_files: bool,
     },
+
+    /// Make an app for others: start a package, check it, and put it in one file
+    #[command(subcommand)]
+    App(AppJob),
 
     /// For the install script: removes the keys from the keyring
     #[command(hide = true)]

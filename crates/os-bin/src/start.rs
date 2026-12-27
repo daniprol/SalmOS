@@ -69,7 +69,6 @@ pub fn start_runtime(
 ) -> Result<Runtime, OsError> {
     check_workspace(options)?;
     let store = Box::new(SqliteEventStore::open(&options.data)?);
-    let keys = agent.keys;
     let mut runtime = Runtime::new(RuntimeConfig {
         workspace: options.workspace.clone(),
         drawer: options.drawer.clone(),
@@ -82,14 +81,16 @@ pub fn start_runtime(
         ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
         package_reader: Some(Arc::new(package::read)),
+        fetcher: Some(Arc::new(package::fetch)),
         pictures: std::env::current_exe().ok().map(picture::connect),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,
-        online: keys
+        online: agent
+            .keys
             .clone()
-            .map(|keys| -> GoOnline { Box::new(online::connect(keys, Arc::new(now_ms))) }),
-        mail: keys.and_then(|keys| open_mail(options, keys)),
+            .map(|keys| Box::new(online::connect(keys, Arc::new(now_ms))) as GoOnline),
+        mail: agent.keys.and_then(|keys| open_mail(options, keys)),
         chat: agent.chat,
         person: person_name(),
         join: Some(Arc::new(join)),

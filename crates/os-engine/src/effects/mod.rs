@@ -9,10 +9,12 @@ mod chat;
 pub(crate) mod confine;
 pub(crate) mod copies;
 pub(crate) mod files;
+mod limits;
 #[cfg(test)]
 pub(crate) mod links;
 mod mail;
 mod mail_hints;
+mod market;
 mod pass_on;
 mod picture;
 mod programs;
@@ -35,6 +37,7 @@ use serde_json::json;
 use crate::branches::BRANCH_READ;
 use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
+use crate::drawer::updates::UPDATE_READ;
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, in_the_past};
 use crate::jobs::JobResult;
@@ -46,7 +49,10 @@ use crate::services::ANSWERED;
 
 pub(crate) use chat::{CHAT_SAID, Chats};
 pub(crate) use copies::paths as changed_paths;
+use limits::FETCHED;
+pub(crate) use limits::site_in;
 pub(crate) use mail::MAIL_ANSWERED;
+use market::{APP_PUBLISHED, APPS_FOUND};
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
@@ -64,7 +70,7 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 13] = [
+pub(crate) const UNLOGGED: [&str; 17] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -72,12 +78,16 @@ pub(crate) const UNLOGGED: [&str; 13] = [
     BRANCH_READ,
     ANSWERED,
     PACKAGE_READ,
+    FETCHED,
+    UPDATE_READ,
     THEME_READ,
     PAGE_LOADED,
     PAGE_PICTURE,
     NEWS,
     MAIL_ANSWERED,
     CHAT_SAID,
+    APPS_FOUND,
+    APP_PUBLISHED,
 ];
 /// See [`JobResult::News`].
 const NEWS: &str = "news";
@@ -96,7 +106,7 @@ impl Runtime {
     pub(crate) fn submit(&mut self, mut request: Request, capabilities: &[Capability]) {
         // The agent's own tools have a ticket. All others are commands of the window's app.
         if request.ticket.is_none() && self.is_trial(&request.window_id) {
-            return self.run_in_trial(request, capabilities);
+            return self.run_in_trial(request);
         }
         chat::sign(&mut request);
         if request.ticket.is_none()
@@ -111,6 +121,7 @@ impl Runtime {
         let overwrites = matches!(&request.command,
             Command::WriteFile { path, .. } if workspace.exists(path));
         let reach = workspace.reach(&request.command);
+        let limits = self.limits(&request);
         let foreign = self.foreign_for_agent(&request);
         let attempt = Attempt {
             actor: &request.actor,
@@ -124,6 +135,7 @@ impl Runtime {
             has_foreign: !foreign.is_empty(),
             is_for_person: request.is_for_person().unwrap_or_else(|| self.is_known(&request)),
             reach,
+            limits,
             stays_on_copy: self.is_on_copy(&request) && self.stays_in_folder(&request.command),
             is_expected: self.is_expected(&request),
             access: self.access(&request),
@@ -221,9 +233,21 @@ impl Runtime {
                 let action = action.clone();
                 return self.browse(request, action);
             }
+            Command::Fetch { address } => {
+                let address = address.clone();
+                return self.fetch(request, address);
+            }
             Command::ReadPackage { address } => {
                 let address = address.clone();
                 return self.read_package(request, address);
+            }
+            Command::Market { action } => {
+                let action = action.clone();
+                return self.use_market(request, action);
+            }
+            Command::ReadUpdate { app } => {
+                let app = app.clone();
+                return self.read_update(request, &app);
             }
             Command::Mail { action } => {
                 let action = action.clone();
@@ -331,7 +355,7 @@ impl Runtime {
     }
 
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
-    fn run_in_background(
+    pub(crate) fn run_in_background(
         &mut self,
         request: Request,
         work: impl FnOnce() -> Result<Outcome, OsError> + Send + 'static,

@@ -120,7 +120,7 @@ fn an_app_with_several_files_passes() {
     assert_eq!(report.printed, [r#"starts again: 1 [{"name":"Oslo"}]"#]);
     let about = report.about.unwrap();
     assert_eq!((about.title.as_str(), about.icon), ("Trips", IconName::Globe));
-    assert_eq!(about.capabilities, [Capability::FsRead, Capability::FsWrite]);
+    assert_eq!(about.may.capabilities, [Capability::FsRead, Capability::FsWrite]);
     assert!(widgets::shows(&about.view, "Oslo"), "the samples are there");
 }
 
@@ -282,4 +282,29 @@ fn a_report_is_not_endless() {
         end";
     let problems = checked(&small("", rows, "test('x', function(app) app:wait(1) end)")).problems;
     assert_eq!(problems.len(), MAX_CRASHES, "{problems:#?}");
+}
+
+#[test]
+fn a_test_prepares_what_a_website_gives() {
+    let head = "capabilities = {}, sites = { 'a.example' }, folders = { 'Trips' }";
+    let code = "function init() return { degrees = 0 } end
+        function update(m, msg)
+          if msg.type == 'load' then return m, { cmd.fetch('https://a.example/today') } end
+          if msg.type == 'fetched' then m.degrees = msg.data.degrees end
+          return m
+        end
+        function view(m) return Window('Small', { Button('load', 'Load'), Text(m.degrees) }) end";
+    let test = "test('loads', function(app)
+          app:answer_fetch('https://a.example/today', { degrees = 21 })
+          app:send('load')
+          assert(app:shows('21'))
+        end)";
+    let report = checked(&small(head, code, test));
+    assert_eq!((report.passed, report.problems), (1, Vec::new()));
+    let may = report.about.unwrap().may;
+    assert_eq!(may.words(), ["folder:Trips", "site:a.example"]);
+
+    let elsewhere = code.replace("//a.example", "//b.example");
+    let report = checked(&small(head, &elsewhere, "test('x', function(app) app:send('load') end)"));
+    assert!(report.problems.iter().any(|it| it.contains("only over https")), "{report:?}");
 }

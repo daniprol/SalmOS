@@ -59,8 +59,8 @@ impl Candidate {
         match &self.about {
             Ok(About::App(_, may)) => {
                 let lines = permissions(may, services);
-                let icons = lines.iter().map(|(icon, ..)| *icon).collect();
-                let rows = lines.into_iter().map(|(_, what, limit)| vec![what, limit]).collect();
+                let icons = lines.iter().map(|line| line.icon).collect();
+                let rows = lines.into_iter().map(|line| vec![line.what, line.limit]).collect();
                 parts.extend([
                     row(vec![
                         UiNode::button("get", tr("Get it"), ButtonKind::Primary),
@@ -90,9 +90,8 @@ impl Candidate {
                 parts.push(dim(tr_with("files: {count}", &[("count", files)])));
                 if let Some(may) = may {
                     let lines = permissions(may, services);
-                    let icons = lines.iter().map(|(icon, ..)| *icon).collect();
-                    let rows =
-                        lines.into_iter().map(|(_, what, limit)| vec![what, limit]).collect();
+                    let icons = lines.iter().map(|line| line.icon).collect();
+                    let rows = lines.into_iter().map(|line| vec![line.what, line.limit]).collect();
                     let names = [tr("What its apps may do"), tr("Where")];
                     parts.push(table("may", &names, rows, icons, None));
                 }

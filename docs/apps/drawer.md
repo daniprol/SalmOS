@@ -27,11 +27,32 @@ it there.
 Choose an app and write some words with commas in the field at the right: `time, kitchen`. ++enter++ keeps
 them. They appear at the left, and a click on one shows only those apps. ++ctrl+k++ finds tags too.
 
+## What an app may do
+
+The page of a saved app lists everything that it wants to do, with a box for each. Clear a box, and the app can't do that any
+more, also in windows that are open. An app that isn't prepared for it shows an error then. Set the box again to give it back. You can never
+give an app more than it asks for, and its folders are in its code, so you can't choose others here.
+
+## Updates
+
+SalmOS looks once a day if the apps that you got from a repository or a link have a new version, and also when you
+open **Updates** at the left. Nothing updates itself. For each app you see:
+
+- **It wants more than before**, when it does: each new thing, where, and how it was until now.
+- What the author says about the new version.
+- What changed in the code, line by line.
+
+**Update** puts the new version in the place of the old one. Its data and your tags stay, windows that are
+open go on with the new code, and what you took away from the app stays away. ++ctrl+z++ brings the old version back.
+**Skip this version** waits for the next one.
+
+An app from a file has no address, so it has no updates. The same goes for a plain Lua file, which has no version.
+
 ## Share an app
 
-Choose an app and press the share button. There are two ways, and each writes to `apps/` in your workspace:
+Choose an app and press the share button. There are two ways without a SalmOS server, and each writes to `apps/` in your workspace:
 
-- **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. No SalmOS server is needed: any
+- **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. Any
   place with an `https` link to a plain file works, such as a gist on GitHub or your own website.
 - **A repository on GitHub**: a folder with the code and a file `salmos.json`. Put it into a
   [public repository](packages.md#a-package-in-a-repository), and others get your app as `owner/repo`.
@@ -57,8 +78,8 @@ the app never gets more than you saw.
 
 The app stays somebody else's work:
 
-- SalmOS asks before it writes or deletes a file, runs a command or uses a service. It can read the files of the
-  workspace without a question, if that is in its list.
+- SalmOS asks before it overwrites or deletes a file, runs a command or uses a service. If its list says in which
+  folders it stays, it can write there without a question, and the same goes for data from the websites in the list.
 - The drawer shows where it is from.
 - Its texts are [not from you](../agents/modes.md). An agent that looks at the app asks more, in every mode.
 
@@ -67,6 +88,32 @@ The app stays somebody else's work:
     reaches no file, no network and no other window.
 
 A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in the same way.
+
+## Discover
+
+Discover is a list of apps, themes and workspaces that people published. It is at the left of the drawer when SalmOS knows
+an [online server](../reference/server.md). There is no public one yet, but you can run one on your own computer.
+
+![Discover: one large card, the kinds of apps, and a card for each app](../images/discover.png)
+
+Choose a kind, or write some words into the field at the top and press ++enter++. A click on a name opens the same page as
+above: what the app may do, **Try it first** and **Get it**. The number says how many people use an app. The server counts
+you once for each app, and can't tell who you are or what else you use.
+
+### Publish your app
+
+Press the share button of an app, then **Publish…** on the card Discover. The code stays in your own public repository on
+GitHub, and one button leads you there:
+
+1. **Write its files** puts `salmos.json` and `app.lua` into `apps/<app>` in your workspace. Your data is not in them.
+2. Put both files at the top of the repository. The agent can do that with git, if git is signed in on your computer.
+3. **Check the repository** looks if the same files are there.
+4. **Publish** tells the server. From now on, everybody can find the app.
+
+For a new version, do the same with another number. To take the app out again, remove `salmos.json` from the repository,
+press **Check the repository**, and then **Take it out of Discover**.
+
+![Publishing an app: the form, how others will see it, and what is done](../images/publish.png)
 
 ## Where the files are
 

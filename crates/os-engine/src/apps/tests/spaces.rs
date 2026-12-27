@@ -89,6 +89,21 @@ fn an_app_in_a_workspace_sees_only_its_folder() {
 }
 
 #[test]
+fn the_folders_of_an_app_are_those_of_its_workspace() {
+    let mut desk = trip();
+    desk.open("notes");
+    desk.write("notes-2", "body", "Tickets");
+    desk.pause(1000);
+    let limited = SPY.replace("{ title =", r#"{ folders = { "notes" }, title ="#);
+    desk.os.open_app_from_source(Actor::Human, "spy", &limited).unwrap();
+    desk.write("spy", "read", "notes/Tickets.txt");
+    assert_eq!(desk.model("spy")["last"], "file_read");
+    desk.write("spy", "read", "todo.txt");
+    assert_eq!(desk.model("spy")["last"], "effect_failed");
+    assert!(desk.text("spy").contains("own folders"));
+}
+
+#[test]
 fn undo_opens_a_window_where_it_was() {
     let mut desk = trip();
     desk.open("notes");

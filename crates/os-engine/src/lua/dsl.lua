@@ -37,6 +37,9 @@
 --     cmd.shell(command)                   -> shell_done { command, stdout, stderr, code }
 --                                             It has no network, unless you write
 --                                             cmd.shell { command = "curl ...", network = true }
+--     cmd.fetch(address)                   -> fetched { address, data }. Reads from a website over https
+--                                             that is in `app.sites`. `data` is a table when the answer
+--                                             is JSON. Otherwise there is `text` and no `data`
 --     cmd.ask(prompt, input)               asks the AI agent for help with this window. `input` is
 --                                             text that it is about. An app with "agent_done" in
 --                                             `app.messages` gets { request, reply, problem }
@@ -255,6 +258,7 @@ define_command("rename", "rename_path", { "path", "new_path" },
 define_command("make_folder", "make_folder", { "path" }, { path = text }, {})
 define_command("copy", "copy_path", { "path", "new_path" }, { path = text, new_path = text }, {})
 define_command("shell", "run_shell", { "command", "network" }, { command = text }, { network = flag })
+define_command("fetch", "fetch", { "address" }, { address = text }, {})
 define_command("ask", "ask_agent", { "prompt", "input" }, { prompt = text }, { input = text })
 define_command("send", "send", { "msg_type", "payload", "window_id" }, { msg_type = text },
   { window_id = text, payload = fields })

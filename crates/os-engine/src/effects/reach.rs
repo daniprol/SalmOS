@@ -16,16 +16,28 @@ const OPENED: &str = "opened_private";
 
 impl Workspace {
     pub fn reach(&self, command: &Command) -> Reach {
-        let place;
-        let paths: [&str; 2] = match command {
-            Command::RunShell { command, .. } => {
-                return Reach {
-                    is_private: names_private(command),
-                    is_hidden: false,
-                    is_folder: false,
-                    only_reads: only_reads(command, cfg!(unix), |path| self.place(path)),
-                };
-            }
+        if let Command::RunShell { command, .. } = command {
+            return Reach {
+                is_private: names_private(command),
+                is_hidden: false,
+                is_folder: false,
+                only_reads: only_reads(command, cfg!(unix), |path| self.place(path)),
+            };
+        }
+        let paths = self.paths_of(command);
+        let real: Vec<String> = paths.iter().filter_map(|path| self.real(path)).collect();
+        let is_copy = matches!(command, Command::CopyPath { .. });
+        Reach {
+            is_private: paths.iter().chain(&real).any(|path| is_private(path)),
+            is_hidden: paths.iter().chain(&real).any(|path| is_hidden(path)),
+            only_reads: false,
+            is_folder: is_copy && paths.first().is_some_and(|path| self.folder(path).is_ok()),
+        }
+    }
+
+    /// The files and folders that a command names. A shell command can reach others.
+    pub(super) fn paths_of(&self, command: &Command) -> Vec<String> {
+        match command {
             Command::ListDir { path }
             | Command::ReadFile { path }
             | Command::FindFiles { path, .. }
@@ -33,23 +45,12 @@ impl Workspace {
             | Command::WriteFile { path, .. }
             | Command::MakeFolder { path }
             | Command::DeletePath { path }
-            | Command::Mail { action: MailAction::AttachFile { path, .. } } => [path, ""],
+            | Command::Mail { action: MailAction::AttachFile { path, .. } } => vec![path.clone()],
             Command::RenamePath { path, new_path } | Command::CopyPath { path, new_path } => {
-                [path, new_path]
+                vec![path.clone(), new_path.clone()]
             }
-            Command::RestorePath { item } => {
-                place = self.place_of(item);
-                [&place, ""]
-            }
-            _ => return Reach::default(),
-        };
-        let real = paths.map(|path| self.real(path).unwrap_or_default());
-        let mut all = paths.into_iter().chain(real.iter().map(String::as_str));
-        Reach {
-            is_private: all.clone().any(is_private),
-            is_hidden: all.any(is_hidden),
-            only_reads: false,
-            is_folder: matches!(command, Command::CopyPath { .. }) && self.folder(paths[0]).is_ok(),
+            Command::RestorePath { item } => vec![self.place_of(item)],
+            _ => Vec::new(),
         }
     }
 

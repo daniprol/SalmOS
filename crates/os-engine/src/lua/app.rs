@@ -18,6 +18,8 @@
 //! A first line such as `-- may: fs_read` limits what it can do, see [`super::pin`].
 //!
 //! With `services = { "github.list_issues" }` it can use these tools, see [`crate::services`].
+//! With `folders = { "Trips" }` it uses only these folders, and with `sites = { "api.weather.example" }` it
+//! gets data from these websites, see [`crate::effects::limits`].
 //!
 //! - `msg` has `type`, `actor` and the fields of the payload: `value`, `checked`, `index`, `arg`.
 //! - `update` may change `m` and return nothing.
@@ -63,6 +65,10 @@ pub struct Manifest {
     capabilities: Vec<Capability>,
     /// The tools of outside services that it uses, such as `github.list_issues`.
     services: Vec<String>,
+    /// The only folders of the workspace that it uses. Without any, it is the whole workspace.
+    folders: Vec<String>,
+    /// The websites that it gets data from, such as `api.weather.example`.
+    sites: Vec<String>,
     /// Messages that the app understands but no widget sends.
     pub messages: Vec<String>,
     /// Fields of the model that a new window starts with as the last one left them.
@@ -89,6 +95,9 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
         services: std::mem::take(&mut manifest.services),
         ..May::default()
     };
+    let may = may
+        .with_places(&manifest.folders, &manifest.sites)
+        .map_err(|problem| OsError::Lua(format!("the `app` table: {problem}")))?;
     let model = script.init()?;
     let view = script.view(&model, None)?;
     for name in &manifest.views {

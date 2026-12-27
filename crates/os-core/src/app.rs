@@ -295,9 +295,15 @@ pub struct SavedApp {
     pub info: AppInfo,
     pub tags: Vec<String>,
     pub may: May,
+    /// What it would like to do. The person can have allowed less.
+    #[serde(default)]
+    pub asks: May,
     /// Set when it came as a package.
     #[serde(default)]
     pub installed: Option<Installed>,
+    /// The version that it could be updated to. Empty when there is none, or the person skipped it.
+    #[serde(default)]
+    pub update: String,
     /// How much it remembers, such as `trips: 3, 12 KB`. Empty when that is nothing.
     #[serde(default)]
     pub holds: String,

@@ -9,6 +9,7 @@ use super::code::{SAMPLES, TASK, TESTS, parts};
 use super::{Project, Report};
 use crate::compare::{compare, line, shorten};
 use crate::desktop::text;
+use crate::drawer::one_file;
 use crate::effects::Outcome;
 use crate::runtime::Runtime;
 
@@ -27,7 +28,7 @@ impl Runtime {
         let mut build = project.build.clone();
         build.replaces = build.replaces.filter(|app| self.drawer.text(app).is_some());
         if build.state == BuildState::Ready
-            && let Some(app) = self.drawer.with_code(&project.code())
+            && let Some(app) = self.drawer.with_code(&one_file(&project.code(), &[], &build.may()))
         {
             build.state = BuildState::Installed { app: app.into() };
         }
@@ -67,13 +68,14 @@ impl Runtime {
         let known = known.filter(|app| self.drawer.text(app).is_some() || self.drawer.is_free(app));
         let app = known.unwrap_or_else(|| self.free_app_id(id));
         let (title, may) = self.check_app(&app, &code)?;
-        if (&may.capabilities, &may.services) != (&build.capabilities, &build.services) {
+        if may != build.may() {
             return Err(OsError::Invalid(tr_with(
                 "{title} can't be installed. It wants to be allowed other things than when it was \
                  checked",
                 &[("title", &title)],
             )));
         }
+        let code = one_file(&code, &[], &may);
         let head = self.head_with_changes(&app, &code);
         let label = tr_with("Installed {title}", &[("title", &title)]);
         self.put_in_drawer(message, &app, Some(head.above(&code)), label)?;

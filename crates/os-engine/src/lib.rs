@@ -41,3 +41,9 @@ pub mod search;
 pub mod services;
 mod visits;
 pub mod wasm;
+
+/// Runs an app and its tests without a desktop, for whoever writes one.
+pub mod checks {
+    pub use crate::builds::checks::{Report, check_app};
+    pub use crate::builds::code::{Files, MAIN, SAMPLES, TESTS};
+}

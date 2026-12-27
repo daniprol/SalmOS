@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
 use crate::effects::{Outcome, command_name, files_changed};
-use crate::permissions::{Access, Attempt, Reach, Verdict, check};
+use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::runtime::MAX_TIMERS;
 use crate::services::{ANSWERED, catalog};
 
@@ -62,6 +62,7 @@ impl Running {
             has_foreign: false,
             is_for_person: true,
             reach: Reach::default(),
+            limits: Limits::of(&self.app, self.room.workspace(), command),
             stays_on_copy: false,
             is_expected: false,
             access: self.access(command),
@@ -139,7 +140,17 @@ impl Running {
                     ..Outcome::default()
                 })
             }
-            _ => self.room.run(&self.id, command, &self.capabilities),
+            Command::Fetch { address } => {
+                let mut payload = self.fetch_answers.get(address).cloned().ok_or_else(|| {
+                    OsError::Invalid(format!(
+                        "no websites are here. A test prepares what `{address}` gives, with \
+                         app:answer_fetch(address, data)"
+                    ))
+                })?;
+                payload["address"] = json!(address);
+                Ok(Outcome { msg_type: "fetched", payload, ..Outcome::default() })
+            }
+            _ => self.room.run(&self.id, command, &self.app),
         }
     }
 

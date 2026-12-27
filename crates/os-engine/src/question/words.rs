@@ -3,14 +3,14 @@
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, ChatAction, Circle, Command, Display, PageAction, Settings, Shortcuts, Source, UiNode,
-    fill, to_translate, tr, tr_with,
+    Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Settings, Shortcuts,
+    Source, UiNode, fill, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
 use super::{Question, capitalized};
 use crate::desktop::Windows;
-use crate::effects::{command_name, confine, few_of, names_of};
+use crate::effects::{command_name, confine, few_of, names_of, site_in};
 use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::schedule::{Schedule, changes_schedule};
@@ -249,6 +249,22 @@ impl Question {
             }
             Command::Browse { action, .. } => web_question(action),
             Command::Mail { action } => mail_question(action, self.is_private),
+            // Nobody can ask for the other two.
+            Command::Market { action } => match action {
+                MarketAction::Find { search } => {
+                    (tr("look for apps in Discover").into(), search.words.clone())
+                }
+                MarketAction::Publish { repo } | MarketAction::Got { repo } => {
+                    (tr("publish an app").into(), repo.clone())
+                }
+            },
+            Command::Fetch { address } => {
+                let site = site_in(&self.request.command).unwrap_or_default();
+                (tr_with("get data from {site}", &[("site", &site)]), address.clone())
+            }
+            Command::ReadUpdate { app } => {
+                (tr("look for a new version of an app").into(), app.clone())
+            }
             Command::ReadPackage { address } => {
                 (tr("read something on the web").into(), address.clone())
             }
@@ -281,9 +297,13 @@ impl Question {
                     let name = payload["package"]["name"].as_str().unwrap_or_default();
                     (tr("put an app in the drawer").into(), name.into())
                 }
-                "os.tag_app" | "os.export_app" | "os.remove_app" => {
+                "os.tag_app" | "os.limit_app" | "os.update_app" | "os.skip_update"
+                | "os.export_app" | "os.remove_app" => {
                     let what = match msg_type.as_str() {
                         "os.tag_app" => tr("tag the app {id} in the drawer"),
+                        "os.limit_app" => tr("change what the app {id} may do"),
+                        "os.update_app" => tr("update the app {id} in the drawer"),
+                        "os.skip_update" => tr("skip a version of the app {id}"),
                         "os.export_app" => tr("export the app {id} in the drawer"),
                         _ => tr("remove the app {id} in the drawer"),
                     };

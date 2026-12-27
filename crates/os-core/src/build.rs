@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::Capability;
 use crate::mode::Source;
+use crate::package::May;
 use crate::ui::{IconName, UiNode};
 
 /// Lays out a window in the size that it asks for, and says in words what the person could not see or
@@ -33,6 +34,11 @@ pub struct Build {
     /// The tools of outside services that it wants to use.
     #[serde(default)]
     pub services: Vec<String>,
+    /// The only folders and websites that it wants to use, see [`May`].
+    #[serde(default)]
+    pub folders: Vec<String>,
+    #[serde(default)]
+    pub sites: Vec<String>,
     /// What the agent says about the finished app.
     pub summary: String,
     /// The app in the drawer that this is a new version of.
@@ -52,6 +58,27 @@ pub struct Build {
     pub run: Option<String>,
     /// When it last changed.
     pub at_ms: u64,
+}
+
+impl Build {
+    /// All that it wants to be allowed to do.
+    pub fn may(&self) -> May {
+        May {
+            capabilities: self.capabilities.clone(),
+            services: self.services.clone(),
+            folders: self.folders.clone(),
+            sites: self.sites.clone(),
+        }
+    }
+
+    pub fn set_may(&mut self, may: May) {
+        May {
+            capabilities: self.capabilities,
+            services: self.services,
+            folders: self.folders,
+            sites: self.sites,
+        } = may;
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

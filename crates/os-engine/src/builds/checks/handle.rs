@@ -13,6 +13,7 @@
 //! | `app.error` | The error that the last `send` or `wait` led to, or nil |
 //! | `app:answer_shell(command, answer)` | What a command will print |
 //! | `app:answer_service(tool, answer)` | What a tool of an outside service will answer |
+//! | `app:answer_fetch(address, data)` | What a website will give: a table for JSON, or a text |
 //! | `app:answer_agent(text)` | What the agent will say to the next question |
 //!
 //! An error that the person would see makes the test fail, unless the test reads `app.error`.
@@ -147,6 +148,16 @@ impl UserData for Handle {
             app.shell_answers.insert(command, payload);
             Ok(())
         });
+        methods.add_method("answer_fetch", |lua, this, (address, data): (String, LuaValue)| {
+            let data = from_lua(data, "data");
+            let data = data.map_err(|error| error_at_call(lua, &error.to_string()))?;
+            let name = if data.is_string() { "text" } else { "data" };
+            let mut app = this.app.borrow_mut();
+            has_room(&app, address.len() + data.to_string().len())
+                .map_err(|error| error_at_call(lua, error))?;
+            app.fetch_answers.insert(address, json!({ name: data }));
+            Ok(())
+        });
         methods.add_method("answer_service", |lua, this, (tool, answer): (String, LuaValue)| {
             let answer = from_lua(answer, "answer");
             let answer = answer.map_err(|error| error_at_call(lua, &error.to_string()))?;
@@ -201,6 +212,7 @@ fn same_as_task(app: &Running, path: &str) -> Result<(), String> {
 fn has_room(app: &Running, bytes: usize) -> Result<(), &'static str> {
     let of_agent: usize = app.agent_answers.iter().map(String::len).sum();
     let others = app.shell_answers.values().chain(app.service_answers.values());
+    let others = others.chain(app.fetch_answers.values());
     let of_others: usize = others.map(|it| it.to_string().len()).sum();
     if of_agent + of_others + bytes > MAX_ANSWERS {
         return Err("the prepared answers of a test are 1 MB at most");

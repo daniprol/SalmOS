@@ -31,6 +31,7 @@ mod mail_reading;
 mod mail_saving;
 mod mail_setup;
 mod mail_writing;
+mod market;
 mod notes;
 mod people;
 mod pipes;
@@ -42,6 +43,7 @@ mod spaces;
 mod system_apps;
 mod terminal;
 mod themes;
+mod updates;
 mod usage;
 mod viewer;
 

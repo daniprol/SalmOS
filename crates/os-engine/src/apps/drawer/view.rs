@@ -28,8 +28,15 @@ impl Drawer {
         if let Some(importing) = &self.model.importing {
             return importing.view(&self.system.services);
         }
+        if let Some(publishing) = &self.model.publishing {
+            return publishing.view();
+        }
+        if self.shelf() == Shelf::Discover {
+            return self.model.discover.view();
+        }
         match (self.selected(), &self.model.sharing) {
-            (Some(Item::App(app)), Some(sharing)) => sharing.view(app),
+            (Some(Item::App(app)), Some(sharing)) => sharing.view(app, self.has_market()),
+            (Some(Item::App(app)), _) if self.shelf() == Shelf::Updates => self.updates(app),
             (Some(item), _) => split(0.46, self.table(&item), self.about(&item)),
             (None, _) => dim(self.why_empty()),
         }
@@ -41,6 +48,8 @@ impl Drawer {
         let chosen = chosen.filter(|_| self.model.importing.is_none());
         let row = |shelf: &Shelf| match shelf {
             Shelf::All => (IconName::Apps, tr("Your apps").into()),
+            Shelf::Updates => (IconName::Reload, tr("Updates").into()),
+            Shelf::Discover => (IconName::Store, tr("Discover").into()),
             Shelf::Unsaved => (IconName::Agent, tr("Not saved").into()),
             Shelf::Tag(tag) => (IconName::Tag, tag.clone()),
         };
@@ -48,7 +57,8 @@ impl Drawer {
         if let UiNode::List { notes, .. } = &mut list {
             let count = |shelf: &Shelf| match shelf {
                 Shelf::Unsaved => self.unsaved().count(),
-                Shelf::All | Shelf::Tag(_) => 0,
+                Shelf::Updates => self.updatable().count(),
+                Shelf::All | Shelf::Discover | Shelf::Tag(_) => 0,
             };
             let words = |count: usize| if count == 0 { String::new() } else { count.to_string() };
             *notes = shelves.iter().map(|shelf| words(count(shelf))).collect();
@@ -78,6 +88,7 @@ impl Drawer {
         match self.shelf() {
             _ if is_address(&self.model.words) => tr("Press Enter to look at it"),
             _ if !self.model.words.trim().is_empty() => tr("No app has this name"),
+            Shelf::Updates => tr("Every app is up to date"),
             Shelf::Unsaved => tr("Every open app of the agent is saved"),
             _ => tr(NO_APPS),
         }
@@ -90,11 +101,20 @@ impl Drawer {
         if !self.model.news.is_empty() {
             return self.model.news.clone();
         }
+        if let Some(publishing) = &self.model.publishing {
+            return publishing.status();
+        }
+        if self.shelf() == Shelf::Discover {
+            return self.model.discover.status();
+        }
         if self.model.sharing.is_some() {
             return tr("The app keeps running here as before").into();
         }
         if self.model.new_tags.is_some() {
             return tr("Enter keeps the tags").into();
+        }
+        if self.shelf() == Shelf::Updates {
+            return tr("Nothing updates itself. SalmOS looks for new versions once a day").into();
         }
         match self.system.saved_apps.len() {
             1 => tr("1 app").into(),

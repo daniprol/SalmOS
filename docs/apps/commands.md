@@ -43,6 +43,33 @@ that workspace instead, and can't run commands there.
 - `cmd.send("os.stop")` needs `desktop` too. It ends the shell commands of your window, with everything that they started. They
   get half a second to clean up. Then `shell_done` comes with `stopped == true`, usually with the code 130.
 
+## Data from a website
+
+An app lists the websites that it needs in `sites`, by their names alone. It needs no capability for that:
+
+```lua
+app = { title = "Rain", sites = { "api.open-meteo.com" } }
+
+function update(m, msg)
+  if msg.type == "reload" then
+    return m, { cmd.fetch("https://api.open-meteo.com/v1/forecast?latitude=42.2&longitude=-8.7&current=rain") }
+  elseif msg.type == "fetched" then
+    m.rain = msg.data.current.rain
+  end
+  return m
+end
+```
+
+| Command | Needs | Answer | Fields of the answer |
+| :-- | :-- | :-- | :-- |
+| `cmd.fetch(address)` | The website in `sites` | `fetched` | `address`, and `data`: a table when the answer is JSON. Otherwise there is `text` |
+
+- It only reads: there is no way to send a form, a key or a header. Everything that goes to the website is the address.
+- Only `https`, no port, and at most 1 MB. When the website leads to another one, that has to be in `sites` too.
+- `a.example` in the list is not `www.a.example`.
+- An app that nobody installed asks before it does this. After that, its window has something that is
+  [not from you](../how-it-works/permissions.md).
+
 ## Services
 
 An app can use the tools of a [service that the person connected](../get-started/connections.md), one by one. It lists

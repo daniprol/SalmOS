@@ -1,10 +1,12 @@
 //! The apps on a shelf, and everything about the selected one.
 
-use os_core::{ButtonKind, IconName, SavedApp, Source, TextStyle, UiNode, tr, tr_with};
+use os_core::{ButtonKind, Command, IconName, SavedApp, Source, TextStyle, UiNode, tr, tr_with};
+
+use serde_json::json;
 
 use super::Drawer;
 use super::choosing::Item;
-use crate::apps::app_words::abilities;
+use crate::apps::app_words::permissions;
 use crate::apps::widgets::{button, dim, input, row, scroll, spaced, table, text};
 use crate::question::visible;
 
@@ -51,9 +53,7 @@ impl Drawer {
         {
             nodes.push(text(visible(about), TextStyle::Normal));
         }
-        let can = abilities(&app.may.capabilities, &app.may.services);
-        nodes.push(dim(tr_with("It can {abilities}", &[("abilities", &can)])));
-        nodes.push(UiNode::Separator);
+        nodes.push(titled(tr("What it may do"), self.allowed(app)));
         if !app.holds.is_empty() {
             nodes.push(titled(tr("What is in it"), vec![dim(app.holds.clone())]));
         }
@@ -62,6 +62,39 @@ impl Drawer {
         let tags = input("tags", &tags, tr("time, kitchen"));
         nodes.push(spaced(6, vec![dim(tr("Tags, with commas")), tags]));
         nodes
+    }
+
+    /// Everything that the app would like to do, and whether the person lets it.
+    fn allowed(&self, app: &SavedApp) -> Vec<UiNode> {
+        let now = app.may.words();
+        let lines = permissions(&app.asks, &self.system.services).into_iter().enumerate();
+        lines
+            .map(|(index, line)| {
+                if line.words.is_empty() {
+                    return dim(format!("{}: {}", line.what, line.limit));
+                }
+                let checkbox = UiNode::Checkbox {
+                    id: format!("allow:{index}"),
+                    label: line.what,
+                    checked: line.words.iter().all(|word| now.contains(word)),
+                    done_style: false,
+                };
+                spaced(2, vec![checkbox, dim(line.limit)])
+            })
+            .collect()
+    }
+
+    /// The person clicked on one of these boxes.
+    pub fn allow(&self, index: usize, is_allowed: bool) -> Vec<Command> {
+        let Some(Item::App(app)) = self.selected() else { return Vec::new() };
+        let line = permissions(&app.asks, &self.system.services).into_iter().nth(index);
+        let Some(line) = line else { return Vec::new() };
+        let mut words = app.may.words();
+        words.retain(|word| !line.words.contains(word));
+        if is_allowed {
+            words.extend(line.words);
+        }
+        self.about_app("os.limit_app", json!({ "may": words }))
     }
 }
 
