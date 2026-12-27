@@ -1666,7 +1666,6 @@
   "can't make `{path}`: {error}": "impossible de créer `{path}` : {error}",
   "can't move `{path}`: {error}": "impossible de déplacer `{path}` : {error}",
   "can't open `{path}`: {error}": "impossible d'ouvrir `{path}` : {error}",
-  "can't open the picture: {error}": "impossible d'ouvrir l'image : {error}",
   "can't read `{path}`: {error}": "impossible de lire `{path}` : {error}",
   "can't start {program}: {reason}": "impossible de démarrer {program} : {reason}",
   "can't talk to Chromium": "impossible de communiquer avec Chromium",

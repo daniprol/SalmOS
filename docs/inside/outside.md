@@ -54,8 +54,8 @@ GitHub, Google Calendar and Gmail, over the Model Context Protocol.
 
 ## Photos and PDFs
 
-`picture/` starts a second `salmos` for each file. It gets the open file as its input and little time, and answers with pixels. Its
-memory has a limit too, but not on Windows.
+`picture/` starts a second `salmos` for each file, and gets pixels from it. `apart.rs` does the starting for any kind of file that needs a library to
+be read: the program gets the open file as its input and little time, and answers with bytes. Its memory has a limit too, but not on Windows.
 
 ## Excel files
 

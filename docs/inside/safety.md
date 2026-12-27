@@ -85,7 +85,7 @@ workspace, with an empty home that is gone afterwards, and without the network u
 
 ## Files that could be dangerous
 
-**A photo or PDF is never trusted.** `salmos read-picture` reads it in a process of its own with limits (`os-adapters/src/picture`), so that a bad file ends
+**A photo or PDF is never trusted.** `salmos read-picture` reads it in a process of its own with limits (`os-adapters/src/apart.rs`), so that a bad file ends
 that process and not the desktop.
 
 ## Where the tests are
