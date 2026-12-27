@@ -204,3 +204,15 @@ fn a_wrong_date_is_a_mistake_of_whoever_asked() {
     let problem = failure("local t = os.time({ day = 1 })");
     assert_starts(&problem, "test \"it\": tests.lua:2: field 'year' missing");
 }
+
+#[test]
+fn an_app_hears_that_its_window_opened() {
+    let code = "function init() return { times = 0 } end
+        function update(m, msg) if msg.type == 'opened' then m.times = m.times + 1 end end
+        function view(m) return Window('Small', { Text('Hi') }) end";
+    let head = "messages = { 'opened' }, remember = { 'times' }";
+    let test = "test('it', function(app)
+        equals(app.model.times, 1) app:reopen() equals(app.model.times, 2)
+      end)";
+    assert_eq!(checked(&small(head, code, test)).problems.join("\n"), "");
+}

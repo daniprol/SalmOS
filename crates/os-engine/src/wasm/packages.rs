@@ -11,7 +11,7 @@ use super::program::problem;
 pub(crate) const COMPILED_ENTRY: &str = "app.wasm";
 
 /// The program that a package begins with. `None` when it begins with a text or has no such file.
-pub(crate) fn program_in(package: &Package) -> Option<Result<Vec<u8>, OsError>> {
+pub fn program_in(package: &Package) -> Option<Result<Vec<u8>, OsError>> {
     unpacked(package.files.get(&package.entry)?)
 }
 

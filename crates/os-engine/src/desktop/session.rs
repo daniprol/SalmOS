@@ -196,6 +196,7 @@ impl Runtime {
         self.close_page(id);
         self.close_chats(id);
         self.stop_programs(id);
+        self.stop_computing(id);
         self.refused.remove(id);
         self.questions.retain(|question| {
             question.request.ticket.is_some() || question.request.window_id != id

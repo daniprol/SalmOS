@@ -175,6 +175,10 @@ App code runs in a sandbox, in Lua and in [WebAssembly](../apps/webassembly.md).
 It can read the clock and nothing else of the system. One call may use 64 MB of memory, and is stopped when it takes too
 long: after a second in Lua, and after a billion steps in WebAssembly.
 
+An app in WebAssembly can ask to work on large files beside the desktop. SalmOS checks each file as if the app read it, and the
+program gets these files only for this one piece of work, and only to read them. It has 256 MB of memory then, and stops after two
+minutes, or as soon as its window closes.
+
 ## The limits, honestly
 
 !!! warning "Not every computer can confine a command"

@@ -128,6 +128,13 @@ impl Runtime {
             Command::ReadFile { path, .. } | Command::OpenDocument { path } => {
                 self.foreign_file(path)
             }
+            Command::Compute { files, .. } => {
+                let mut sources = Vec::new();
+                for path in files {
+                    add_all(&mut sources, self.foreign_file(path));
+                }
+                sources
+            }
             Command::FindFiles { .. } => {
                 let found = result["found"].as_array().into_iter().flatten();
                 let mut sources = Vec::new();

@@ -19,7 +19,7 @@ use crate::runtime::{Origin, Runtime};
 /// The answer to [`ChatAction::Say`], with the lines as others read them.
 pub(crate) const CHAT_SAID: &str = "chat_said";
 /// Told to an app that wants it when its window opens, also after a start of SalmOS.
-const OPENED: &str = "opened";
+pub(crate) const OPENED: &str = "opened";
 /// Before everything that an agent says. The same in all languages, because nobody knows which one the
 /// others speak.
 const AI_MARK: &str = "[AI] ";

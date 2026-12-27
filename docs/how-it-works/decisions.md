@@ -72,10 +72,12 @@ An app in Rust or Go is a normal program: one JSON object comes in, one goes out
 
 **Why:** all that it knows is in its model, so undo, saving and reading by agents work like in Lua. Other languages need no kit of ours.
 
-**Price:** starting takes a fraction of a millisecond each time, and the model travels as text. For data of many megabytes this is the wrong
-place.
+**Price:** starting takes a fraction of a millisecond each time, and the model travels as text. So data of many megabytes never goes into
+it. For a question about a large file, the program runs once more beside the desktop, and only then it can open files: those that it named,
+and that SalmOS allowed.
 
-**Said no to:** the component model with its own interfaces. It is the more modern way, and today it needs tools and
+**Said no to:** a command that hands out a file in pieces. Every app would have had to put them together again, and no library that reads
+files would have worked. Also to the component model with its own interfaces. It is the more modern way, and today it needs tools and
 generated code for each language.
 
 ### Patches on top, not a new file

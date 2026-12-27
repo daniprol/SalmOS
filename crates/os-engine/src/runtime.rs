@@ -46,7 +46,7 @@ use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
 use crate::drawer::{Memory, Shelf};
-use crate::effects::{Chats, Hands, Program, Request, UNLOGGED, Workspace};
+use crate::effects::{Chats, Computing, Hands, Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
 use crate::history::{Author, History, Step};
 use crate::jobs::{JobResult, Jobs};
@@ -180,6 +180,8 @@ pub struct Runtime {
     pub(crate) confines: bool,
     /// The shell commands that run now.
     pub(crate) programs: Vec<Program>,
+    /// What apps in WebAssembly work on now.
+    pub(crate) computing: Vec<Computing>,
     pub(crate) hands: Hands,
     /// How busy the computer was, oldest first.
     pub(crate) readings: VecDeque<Reading>,
