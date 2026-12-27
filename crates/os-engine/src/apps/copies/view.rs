@@ -187,7 +187,11 @@ impl Copies {
             checked: self.is_kept(file),
             done_style: false,
         };
-        row(vec![checkbox, note(what_changed(file))])
+        let mut cells = vec![checkbox, note(what_changed(file))];
+        if !file.lines.is_empty() && file.change != BranchChange::Removed {
+            cells.push(button(&format!("review:{}", file.path), tr("Open in Code"), true));
+        }
+        row(cells)
     }
 }
 

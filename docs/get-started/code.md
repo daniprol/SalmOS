@@ -25,6 +25,8 @@ never closes one.
   that and the text. It is the same file, so you lose nothing.
 - **An agent can work in the same file while you write.** You see its changes at once, and nothing that you typed
   gets lost.
+- **What an agent did on a [copy](../agents/copies.md#correct-it-first)** shows between the lines, and you can correct it before you keep
+  it.
 - Select some lines and press ++ctrl+k++ to ask the agent about them.
 - The next time, Code opens with the same files.
 

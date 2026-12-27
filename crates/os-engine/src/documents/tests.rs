@@ -149,6 +149,7 @@ fn an_app_changes_only_what_it_has_open() {
         path: "a.txt".into(),
         steps: steps.clone(),
         replace: None,
+        take_back: None,
         seen: None,
     };
     desk.run("two", edit());
@@ -168,7 +169,13 @@ fn code_of_an_agent_asks_before_it_changes_a_document() {
     let steps = vec![step(0, &["a"], &["b"])];
     desk.run(
         "one",
-        Command::EditDocument { path: "a.txt".into(), steps, replace: None, seen: None },
+        Command::EditDocument {
+            path: "a.txt".into(),
+            steps,
+            replace: None,
+            take_back: None,
+            seen: None,
+        },
     );
     let (id, _, action) = desk.question().unwrap();
     assert!(action.contains("change a.txt"), "{action}");
@@ -330,13 +337,20 @@ fn an_app_finds_and_replaces_only_in_what_it_has_open() {
     let find = || Command::FindInDocument {
         path: "a.txt".into(),
         words: "a".into(),
+        against: String::new(),
         from: Selection::default(),
         back: true,
     };
     let replace = || {
         let replace = Replace { words: "a".into(), with: "c".into(), at: None };
         let path = "a.txt".into();
-        Command::EditDocument { path, steps: Vec::new(), replace: Some(replace), seen: None }
+        Command::EditDocument {
+            path,
+            steps: Vec::new(),
+            replace: Some(replace),
+            take_back: None,
+            seen: None,
+        }
     };
     for command in [find(), replace()] {
         desk.run("two", command);
@@ -362,7 +376,10 @@ fn a_question_about_replaced_words_shows_the_lines() {
     let replace = Replace { words: "a".into(), with: "c".into(), at: None };
     let path = "a.txt".into();
     let steps = Vec::new();
-    desk.run("one", Command::EditDocument { path, steps, replace: Some(replace), seen: None });
+    desk.run(
+        "one",
+        Command::EditDocument { path, steps, replace: Some(replace), take_back: None, seen: None },
+    );
     let questions = serde_json::to_string(&desk.os.desktop().questions).unwrap();
     assert!(questions.contains("change a.txt"), "{questions}");
     assert_eq!(desk.read("a.txt").unwrap(), "a\nb\na");

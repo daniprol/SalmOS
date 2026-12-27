@@ -3,7 +3,7 @@
 use os_core::{DocumentLook, LineKind, MarkLook, UiNode};
 use os_look::canvas::rect;
 use os_look::skin::Rgba;
-use os_look::widgets::Token;
+use os_look::widgets::{Change, Token};
 
 use super::Painter;
 use crate::ui::layout::document::Letters;
@@ -39,12 +39,18 @@ impl Painter<'_> {
         }
         let around = part.numbers.union(part.view);
         self.ui.c.clip(around.into(), [0.0; 4]);
+        let whole = |row: &DocumentRow| Rect::new(around.x, row.rect.y, around.w, row.rect.h);
+        for row in &part.gone {
+            self.ui.c.rect(whole(row).into(), theme.change_colors(Change::Removed).0);
+        }
+        let is_new = |line| seen.changes.iter().any(|it| (it.at..it.at + it.count).contains(&line));
         for row in &part.rows {
             let is_here =
                 is_focused && part.selection.is_empty() && row.line == part.selection.to.line;
-            if is_here && part.look == DocumentLook::Code {
-                let line = Rect::new(around.x, row.rect.y, around.w, row.rect.h);
-                self.ui.c.rect(line.into(), theme.line_ground());
+            if is_new(row.line) {
+                self.ui.c.rect(whole(row).into(), theme.change_colors(Change::Added).0);
+            } else if is_here && part.look == DocumentLook::Code {
+                self.ui.c.rect(whole(row).into(), theme.line_ground());
             }
             if row.range.start == 0 && part.numbers.w > 0 {
                 let number = Rect::new(
@@ -60,6 +66,10 @@ impl Painter<'_> {
         }
         self.ui.c.unclip();
         self.ui.c.clip(part.view.into(), [0.0; 4]);
+        for row in &part.gone {
+            let letters = row.letters.iter();
+            letters.for_each(|it| self.letters_of(row, it, Some(theme.dim), part.view));
+        }
         for row in &part.rows {
             let Some(letters) = &row.letters else {
                 self.missing_line(row);

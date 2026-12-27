@@ -34,11 +34,16 @@
 --     cmd.edit_document { path = p, replace = { words = "a", with = "b" } }
 --                                             does it for all places with these words, or only for
 --                                             the one that is selected in `replace.at`
+--     cmd.edit_document { path = p, take_back = { against = other } }
+--                                             makes the text the same as in this other open document,
+--                                             or only the lines that are selected in `take_back.at`
 --     cmd.find_in_document(path, words, from, back) -> document_found { path, words, total, index,
 --                                             selection }: the next place after the selection
 --                                             `from`, or the one before it when `back` is true. Give
 --                                             `selection` to `show`. Without a capital letter in the
---                                             words, large and small letters are the same
+--                                             words, large and small letters are the same. With
+--                                             `against = other` and no words: the next lines that are
+--                                             different from this other open document
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir, size and changed, a time such as
 --                                             "2026-12-25 19:30"
@@ -273,7 +278,8 @@ define_widget("Feed", "feed", { "id", "rows" },
 -- takes what the person types, and saves it, so the app does nothing for that. "code" has numbers and
 -- colors, "page" is for prose, and "table" shows a CSV file as cells. When `show` changes, it goes there, as in
 -- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters.
--- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`. `find` marks these words
+-- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`. `find` marks these words.
+-- `against = "old.txt"` shows what is different from this other open file
 local spot = check.record({ line = position }, { letter = position })
 local selection = check.record({ from = spot }, { to = spot })
 -- Without its second end, it is a place where nothing is selected.
@@ -281,7 +287,7 @@ local function with_end(it)
   if it then it.to = it.to or { line = it.from.line, letter = it.from.letter } end
 end
 define_widget("Document", "document", { "id", "path", "look" }, { id = text, path = text },
-  { look = one_of { "code", "page", "table" }, show = selection, find = text },
+  { look = one_of { "code", "page", "table" }, show = selection, find = text, against = text },
   function(document) with_end(document.show) end)
 
 -- Commands
@@ -292,13 +298,15 @@ define_command("open_document", "open_document", { "path" }, { path = text }, {}
 define_command("edit_document", "edit_document", { "path", "steps" }, { path = text }, {
   steps = list_of(check.record({ at = position },
     { old = texts, new = texts, step = one_of { "lines" } })),
-  replace = check.record({ words = text, with = text }, { at = selection }) },
+  replace = check.record({ words = text, with = text }, { at = selection }),
+  take_back = check.record({ against = text }, { at = selection }) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end
     if command.replace then with_end(command.replace.at) end
+    if command.take_back then with_end(command.take_back.at) end
   end)
 define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },
-  { path = text, words = text }, { from = selection, back = flag },
+  { path = text }, { words = text, against = text, from = selection, back = flag },
   function(command) with_end(command.from) end)
 define_command("list_dir", "list_dir", { "path" }, { path = text }, {})
 define_command("find_files", "find_files", { "words", "path" }, { words = text },

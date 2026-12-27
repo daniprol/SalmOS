@@ -139,6 +139,9 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
 - `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With
   `at = msg.selection` it does so only in this place.
+- `cmd.edit_document { path = "a.txt", take_back = { against = "old.txt", at = msg.selection } }` brings back the lines of the other file
+  where the selection is, and everywhere without `at`. Both files have to be open.
+- `cmd.find_in_document { path = "a.txt", against = "old.txt", from = msg.selection }` goes to the next lines that are different.
 - The steps of one command happen together or not at all, and one undo takes them back.
 - `find_in_document` starts at the end of the selection `from`, or at its start and goes up when `back` is true. After the last place
   comes the first again. Give `msg.selection` to the field `show` of the widget to go there.

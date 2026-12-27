@@ -42,6 +42,27 @@ pub struct Selection {
     pub to: Spot,
 }
 
+/// Some lines that another version of a document doesn't have, or had and lost.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Changed {
+    /// The first of the new lines.
+    pub at: usize,
+    /// How many are new. None when lines are only gone.
+    pub count: usize,
+    /// The lines that were there before.
+    pub old: Vec<String>,
+}
+
+/// The changes that give back what another version of a document has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeBack {
+    /// The path of the other version, which is open too.
+    pub against: String,
+    /// Only what is different in these lines. Without it, everything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<Selection>,
+}
+
 /// The part of a document around what is on the screen. The widget asks for others as it scrolls.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Seen {
@@ -54,6 +75,9 @@ pub struct Seen {
     /// What each of `lines` is on a page, when the file says it with signs, like Markdown. Otherwise empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kinds: Vec<LineKind>,
+    /// What is different from the document that it is compared with, for the lines that are here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<Changed>,
     /// Only for [`DocumentLook::Table`]. Then `lines` begin with a whole row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<TableShape>,
