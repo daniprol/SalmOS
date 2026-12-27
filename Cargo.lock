@@ -3282,7 +3282,7 @@ dependencies = [
 
 [[package]]
 name = "os-adapters"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "arboard",
  "aws-lc-rs",
@@ -3326,7 +3326,7 @@ dependencies = [
 
 [[package]]
 name = "os-bin"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clap",
  "getrandom 0.4.4",
@@ -3340,7 +3340,7 @@ dependencies = [
 
 [[package]]
 name = "os-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3349,7 +3349,7 @@ dependencies = [
 
 [[package]]
 name = "os-engine"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64",
  "ignore",
@@ -3375,7 +3375,7 @@ dependencies = [
 
 [[package]]
 name = "os-look"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "harfrust",
  "serde",
@@ -3386,7 +3386,7 @@ dependencies = [
 
 [[package]]
 name = "os-sdk"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "os-core",
  "serde",
@@ -3395,7 +3395,7 @@ dependencies = [
 
 [[package]]
 name = "os-server"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "base64",
@@ -3412,7 +3412,7 @@ dependencies = [
 
 [[package]]
 name = "os-web"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "emscripten-functions",
  "os-adapters",
