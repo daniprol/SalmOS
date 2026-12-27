@@ -2,11 +2,18 @@
 //!
 //! The file stays the truth. A cell that changes is written into its line, and everything else in the line
 //! stays as it was. In a table, the `letter` of a [`Spot`](super::Spot) is the column.
+//!
+//! The rows of a book, such as an Excel file, are lines too. They have a separator that no text has, so nothing there
+//! needs quotes, and each row is one line.
 
 use std::ops::Range;
 
 use super::Line;
 
+/// Between the cells of a [`Row`](super::LineKind::Row).
+pub const CELL: char = '\u{1f}';
+/// A line break in one of them.
+pub const BREAK: char = '\u{2028}';
 const QUOTE: char = '"';
 /// A text in quotes can have several lines. After so many, the quote was only a sign that nobody closed.
 const MOST_IN_ROW: usize = 100;
@@ -25,7 +32,7 @@ pub fn separator_of(first_line: &str) -> char {
 
 /// What the cells say, without the quotes that the file needs.
 pub fn cells_of(row: &str, separator: char) -> Vec<String> {
-    places(row, separator).0.into_iter().map(|place| plain(&row[place])).collect()
+    places(row, separator).0.into_iter().map(|place| plain(&row[place], separator)).collect()
 }
 
 /// The lines of each row. Most rows have one. The first line has to begin a row.
@@ -59,7 +66,7 @@ pub fn with_cell(row: &str, separator: char, column: usize, text: &str) -> Strin
     let written = quoted(text, separator);
     match places.get(column) {
         // The same words can be written in several ways, and this one is the person's.
-        Some(place) if plain(&row[place.clone()]) == text => row.into(),
+        Some(place) if plain(&row[place.clone()], separator) == text => row.into(),
         Some(place) => format!("{}{written}{}", &row[..place.start], &row[place.end..]),
         None => {
             let missing = separator.to_string().repeat(column + 1 - places.len());
@@ -89,18 +96,24 @@ pub fn without_cells(row: &str, separator: char, columns: Range<usize>) -> Strin
 
 /// The text as a cell of a file, in quotes when it needs them.
 pub(super) fn quoted(text: &str, separator: char) -> String {
+    if separator == CELL {
+        return text.replace("\r\n", "\n").replace(['\n', '\r'], "\u{2028}").replace(CELL, " ");
+    }
     let needs_quotes = text.contains([separator, QUOTE, '\n', '\r']);
     if needs_quotes { format!("\"{}\"", text.replace('"', "\"\"")) } else { text.into() }
 }
 
-fn plain(written: &str) -> String {
+fn plain(written: &str, separator: char) -> String {
+    if separator == CELL {
+        return written.replace(BREAK, "\n");
+    }
     let inner = written.strip_prefix(QUOTE).and_then(|rest| rest.strip_suffix(QUOTE));
     inner.map_or_else(|| written.into(), |inner| inner.replace("\"\"", "\""))
 }
 
 fn lines_in_row(lines: &[Line], separator: char) -> usize {
     // Nearly all lines end here, and a file can have a hundred thousand of them.
-    if !lines[0].text.contains(QUOTE) {
+    if separator == CELL || !lines[0].text.contains(QUOTE) {
         return 1;
     }
     let mut row = String::new();
@@ -122,7 +135,12 @@ fn places(row: &str, separator: char) -> (Vec<Range<usize>>, bool) {
     let mut places = Vec::new();
     let (mut start, mut is_open) = (0, false);
     for (at, letter) in row.char_indices() {
-        if letter == QUOTE && (is_open || at == start) {
+        if separator == CELL {
+            if letter == CELL {
+                places.push(start..at);
+                start = at + letter.len_utf8();
+            }
+        } else if letter == QUOTE && (is_open || at == start) {
             // Two quotes in a cell close it and open it again.
             is_open = !is_open;
         } else if letter == QUOTE && row[..at].ends_with(QUOTE) && row[start..].starts_with(QUOTE) {
@@ -181,7 +199,7 @@ mod tests {
     fn whatever_is_written_is_read_again() {
         for text in ["", "a", "a,b", "say \"hi\"", "\"", "two\nlines", "a;b\tc", " space ", "\"\""]
         {
-            for separator in [',', ';', '\t'] {
+            for separator in [',', ';', '\t', CELL] {
                 let row = with_cell("1,2;3\t4", separator, 1, text);
                 assert_eq!(cells_of(&row, separator)[1], text, "{row}");
             }

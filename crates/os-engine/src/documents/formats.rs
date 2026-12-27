@@ -96,13 +96,13 @@ impl Original {
 }
 
 impl Runtime {
-    fn format_of(&self, path: &str) -> Option<&FileFormat> {
+    pub(super) fn format_of(&self, path: &str) -> Option<&FileFormat> {
         let (_, ending) = path.rsplit_once('.')?;
         let ending = ending.to_lowercase();
         self.formats.iter().find(|format| format.endings.contains(&ending.as_str()))
     }
 
-    pub(super) fn has_format(&self, path: &str) -> bool {
+    pub(crate) fn has_format(&self, path: &str) -> bool {
         self.format_of(path).is_some()
     }
 

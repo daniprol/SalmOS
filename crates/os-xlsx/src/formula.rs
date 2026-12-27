@@ -98,18 +98,19 @@ impl Reader<'_> {
             }
             '[' => {
                 // Another file, such as `[1]Sales!A1`. Alone, it is a part of the table around the formula.
+                let start = self.at;
                 match self.rest().find(']') {
                     Some(end) if !self.rest()[1..].starts_with(['[', '@', '#']) => {
                         self.at += end + 1;
                     }
                     _ => self.skip_brackets(),
                 }
-                let sheet = self.word();
+                self.word();
                 if self.eat("!") {
                     self.reference();
                     return None;
                 }
-                return Some(Found::Name(None, sheet));
+                return Some(Found::Name(None, self.formula[start..self.at].into()));
             }
             '#' => {
                 // An error such as `#REF!`, or the sign behind a cell that fills others.

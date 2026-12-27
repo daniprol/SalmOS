@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::looks::CellMark;
+
 /// A line of code, or a paragraph. In JSON a line without marks can be just its text.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "Written")]
@@ -12,6 +14,9 @@ pub struct Line {
     /// Parts of the text that look different, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Mark>,
+    /// What the cells of a [`LineKind::Row`] look like, or the columns of a [`LineKind::Sheet`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<CellMark>,
     /// Which line it was, from 0, in a file that is no text, see [`super::FileFormat`]. It stays the same when its text
     /// changes. `None` for a new line, and always in a text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -30,6 +35,12 @@ pub enum LineKind {
     Numbered,
     Quote,
     Code,
+    /// The name of a sheet. Its rows come after it.
+    Sheet,
+    /// The cells of one row, with [`CELL`](super::cells::CELL) between them.
+    Row,
+    /// A name for cells or for a formula, which comes after it, and the sheet that it is for. Before the first sheet.
+    Name,
 }
 
 /// Counts letters and not bytes, from 0. `to` is the one after the last.
@@ -98,6 +109,8 @@ enum Written {
         #[serde(default)]
         marks: Vec<Mark>,
         #[serde(default)]
+        cells: Vec<CellMark>,
+        #[serde(default)]
         origin: Option<u64>,
     },
 }
@@ -106,7 +119,9 @@ impl From<Written> for Line {
     fn from(written: Written) -> Self {
         match written {
             Written::Text(text) => Line::from(&*text),
-            Written::Line { text, kind, marks, origin } => Line { text, kind, marks, origin },
+            Written::Line { text, kind, marks, cells, origin } => {
+                Line { text, kind, marks, cells, origin }
+            }
         }
     }
 }
@@ -121,6 +136,15 @@ impl From<&str> for Line {
 /// end, so nothing is lost.
 pub fn lines_of(text: &str) -> Vec<Line> {
     text.split('\n').map(Line::from).collect()
+}
+
+/// The lines of a row that has another text now. What is special about the row stays.
+pub fn rewritten(old: &[Line], text: &str) -> Vec<Line> {
+    let mut lines = lines_of(text);
+    if let (Some(old), Some(new)) = (old.first(), lines.first_mut()) {
+        *new = Line { text: std::mem::take(&mut new.text), ..old.clone() };
+    }
+    lines
 }
 
 /// The text of these lines, without their marks.

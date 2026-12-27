@@ -86,6 +86,7 @@ pub fn start_runtime(
         pictures: std::env::current_exe().ok().map(picture::connect),
         calculator: std::env::current_exe().ok().map(table::connect),
         printer: Some(print::connect(paper())),
+        formats: std::env::current_exe().ok().map(table::book::format).into_iter().collect(),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,

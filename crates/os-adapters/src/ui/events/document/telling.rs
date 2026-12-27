@@ -34,14 +34,14 @@ impl Controller {
             let asked = known.asked.take().filter(|asked| is_in(&soon, asked));
             let needs_lines = !is_in(&soon, &part.known) && asked.is_none();
             // While the mouse selects, only the end counts.
-            let is_told = known.told == view.selection || self.press.is_some();
+            let is_told = known.told == Some(view.selection) || self.press.is_some();
             if !needs_lines && is_told {
                 known.asked = asked;
                 continue;
             }
             let wanted = asked.unwrap_or_else(|| with(count * 2, count * 2));
             known.asked = Some(wanted.clone());
-            known.told = view.selection;
+            known.told = Some(view.selection);
             let payload = json!({
                 "id": id.widget, "first": wanted.start, "count": wanted.len(),
                 "selection": view.selection,

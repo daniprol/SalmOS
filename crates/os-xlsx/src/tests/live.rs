@@ -81,3 +81,48 @@ fn hostile_formulas_end_with_an_error() {
     let shown = shown(&[table("One", &cells)], &[]);
     assert_eq!(shown, ["A1: #ERROR!", "A2: #CIRC!", "A3: #CIRC!"]);
 }
+
+#[test]
+fn formulas_can_name_parts_of_a_table() {
+    let cells = [
+        ("A1", Content::Text("Pieces".into()), None),
+        ("B1", Content::Text("Unit price".into()), None),
+        ("A2", Content::Number(2.0), None),
+        ("B2", Content::Number(10.0), None),
+        ("A3", Content::Number(3.0), None),
+        ("B3", Content::Number(20.0), None),
+        ("A4", Content::Number(5.0), None),
+        ("C2", formula("Sales[[#This Row],[Pieces]]*Sales[[#This Row],[Unit price]]"), None),
+        ("C3", formula("[@Pieces]*Sales[@[Unit price]]"), None),
+        ("D1", formula("SUM(Sales[[Pieces]:[Unit price]])"), None),
+        ("D2", formula("COUNTA(Sales[#Headers])"), None),
+        ("D3", formula("SUM(Sales[[#Totals],[Pieces]], sales[pieces])"), None),
+        ("D4", formula("Sales[@Pieces]"), None),
+        ("D5", formula("SUM(Sales[Other])"), None),
+        ("D6", formula("SUM(Sales[@])"), None),
+        ("D7", formula("COUNT(Sales[[#Headers],[#Data],[Pieces]])"), None),
+    ];
+    let name = |(name, cells): (&str, &str)| Name {
+        name: name.into(),
+        sheet: None,
+        formula: format!("'My sales'!{cells}"),
+    };
+    let names = [
+        ("Sales", "$A$2:$C$3"),
+        ("Sales[#All]", "$A$1:$C$4"),
+        ("Sales[Pieces]", "$A$2:$A$3"),
+        ("Sales[Unit price]", "$B$2:$B$3"),
+    ];
+    let expected = [
+        "C2: 20",
+        "C3: 60",
+        "D1: 35",
+        "D2: 2",
+        "D3: 10",
+        "D4: #VALUE!",
+        "D5: #ERROR!",
+        "D6: #VALUE!",
+        "D7: 2",
+    ];
+    assert_eq!(shown(&[table("My sales", &cells)], &names.map(name)), expected);
+}

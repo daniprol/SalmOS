@@ -9,6 +9,7 @@ use ironcalc::base::cell::CellValue;
 use ironcalc::base::types::{Cell, FormulaValue, SpillValue};
 
 use crate::formula::{Found, rewrite};
+use crate::parts::Parts;
 use crate::typed;
 use crate::{Content, Name, Place};
 
@@ -72,17 +73,25 @@ fn run(tables: &[Table], names: &[Name], timezone: &str) -> Option<Vec<Vec<Shown
             unknown.insert(name.name.to_lowercase(), name.formula.as_str());
         }
     }
+    let parts = Parts::new(names);
     for (sheet, table) in (0..).zip(tables) {
         for cell in &table.cells {
+            let part = |name: &str| parts.cells(name, &table.name, cell.at);
             // A cell that IronCalc refuses stays empty, and the others are still right.
-            let _ = put(&mut model, sheet, cell, &unknown);
+            let _ = put(&mut model, sheet, cell, &unknown, &part);
         }
     }
     model.evaluate();
     Some((0..).zip(tables).map(|(sheet, _)| shown_in(&model, sheet)).collect())
 }
 
-fn put(model: &mut Model, sheet: u32, cell: &TableCell, names: &Names) -> Result<(), String> {
+fn put(
+    model: &mut Model,
+    sheet: u32,
+    cell: &TableCell,
+    names: &Names,
+    part: &dyn Fn(&str) -> Option<String>,
+) -> Result<(), String> {
     let (row, column) = numbers(cell.at).ok_or("no such cell")?;
     match &cell.content {
         Content::Empty => return Ok(()),
@@ -92,7 +101,7 @@ fn put(model: &mut Model, sheet: u32, cell: &TableCell, names: &Names) -> Result
         Content::Error(error) => model.set_user_input(sheet, row, column, error.clone())?,
         // Among others, thousands of brackets are not complete. They would end this program.
         Content::Formula(formula) => {
-            let formula = without_names(formula, names);
+            let formula = without_names(formula, names, part);
             let is_complete = typed::is_complete(&formula);
             let words = if is_complete { format!("={formula}") } else { "#ERROR!".into() };
             model.set_user_input(sheet, row, column, words)?;
@@ -106,16 +115,17 @@ fn put(model: &mut Model, sheet: u32, cell: &TableCell, names: &Names) -> Result
     Ok(())
 }
 
-/// IronCalc only knows names for cells. All others are replaced by what they stand for.
-fn without_names(formula: &str, names: &Names) -> String {
+/// IronCalc only knows names for cells. All others are replaced by what they stand for, and so are parts of tables.
+fn without_names(formula: &str, names: &Names, part: &dyn Fn(&str) -> Option<String>) -> String {
     let mut formula = formula.to_string();
     for _ in 0..MOST_NAMES {
         let mut has_found = false;
         let new = rewrite(&formula, &mut |found| {
             let Found::Name(_, name) = found else { return None };
-            let formula = names.get(&name.to_lowercase())?;
+            let formula = names.get(&name.to_lowercase()).map(|formula| format!("({formula})"));
+            let formula = part(name).or(formula)?;
             has_found = true;
-            Some(format!("({formula})"))
+            Some(formula)
         });
         // A name can be about itself, and then this would never end.
         if !has_found || new.len() > LONGEST {

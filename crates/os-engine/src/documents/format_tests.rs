@@ -111,13 +111,15 @@ fn whoever_looks_at_the_file_does_not_have_to_wait() {
     let read = || Command::ReadFile { path: "a.toy".into(), lines: None };
     desk.types(step(0, &["a"], &["b"]));
     desk.run("two", read());
-    assert_eq!(desk.result("two").1["content"], "red|b\n");
+    assert_eq!(desk.read("a.toy").unwrap(), "red|b\n");
+    desk.settles();
+    assert_eq!(desk.result("two").1["content"], "b", "as a text, without what no text has");
     // Also when it is being saved just then.
     desk.types(step(0, &["b"], &["c"]));
     desk.passes(1100);
     desk.run("two", read());
-    assert_eq!(desk.result("two").1["content"], "red|c\n");
     desk.settles();
+    assert_eq!(desk.result("two").1["content"], "c");
     assert_eq!((desk.text("one").as_str(), desk.read("a.toy").unwrap().as_str()), ("c", "red|c\n"));
 }
 
@@ -255,4 +257,23 @@ fn a_guest_and_a_person_type_in_it_at_once() {
     desk.passes(1100);
     desk.settles();
     assert_eq!(desk.read("a.toy").unwrap(), "red|oat milk!\n");
+}
+
+#[test]
+fn a_new_file_has_nothing_in_it_and_no_text_becomes_one() {
+    let mut desk = TestDesk::with_toy("red|a\n");
+    desk.open("two");
+    let write = |path: &str, content: &str| Command::WriteFile {
+        path: path.into(),
+        content: content.into(),
+    };
+    desk.run("two", write("new.toy", ""));
+    assert_eq!(desk.result("two"), ("file_written".into(), json!({ "path": "new.toy" })));
+    assert_eq!(desk.read("new.toy").unwrap(), "");
+    desk.undo();
+    assert_eq!(desk.read("new.toy"), None);
+    for (path, content) in [("b.toy", "a text"), ("a.toy", "")] {
+        desk.run("two", write(path, content));
+    }
+    assert_eq!((desk.read("b.toy"), desk.read("a.toy").unwrap()), (None, "red|a\n".into()));
 }

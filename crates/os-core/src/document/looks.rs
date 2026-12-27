@@ -23,8 +23,10 @@ pub enum CellLook {
     Italic,
     Underlined,
     Struck,
-    /// The colors of the letters and of the ground, as `0xff8800`.
+    /// The colors of the letters and of the ground, as `#ff8800`.
+    #[serde(with = "color")]
     Ink(u32),
+    #[serde(with = "color")]
     Ground(u32),
     Side(Side),
     /// The first of these cells takes the room of all, and of so many rows.
@@ -36,6 +38,16 @@ pub enum CellLook {
     Hidden,
     /// These columns and so many rows stay in their place when somebody scrolls.
     Frozen(usize),
+    /// The number that the first of these columns had in the file as it was opened. New columns have none.
+    Origin(usize),
+}
+
+/// The number that a column had in the file as it was opened.
+pub fn origin_of(marks: &[CellMark], column: usize) -> Option<usize> {
+    marks.iter().filter(|mark| mark.has(column)).find_map(|mark| match mark.look {
+        CellLook::Origin(first) => Some(first + column - mark.from),
+        _ => None,
+    })
 }
 
 /// The side of its cell that a text is on.
@@ -61,6 +73,18 @@ pub struct CellStyle {
 }
 
 impl CellLook {
+    /// Whether somebody can give it to any cell. The others are about columns and rows.
+    pub fn is_style(&self) -> bool {
+        !matches!(
+            self,
+            CellLook::Merged(_)
+                | CellLook::Width(_)
+                | CellLook::Hidden
+                | CellLook::Frozen(_)
+                | CellLook::Origin(_)
+        )
+    }
+
     /// Whether a cell can have only one of the two.
     fn is_instead_of(&self, other: &CellLook) -> bool {
         std::mem::discriminant(self) == std::mem::discriminant(other)
@@ -71,7 +95,15 @@ impl CellMark {
     pub fn has(&self, column: usize) -> bool {
         (self.from..self.to).contains(&column)
     }
+
+    /// Whether it is about the whole sheet.
+    pub fn is_all(&self) -> bool {
+        self.from == 0 && self.to >= MOST_COLUMNS
+    }
 }
+
+/// As many columns as Excel has.
+pub const MOST_COLUMNS: usize = 16_384;
 
 /// The looks of the cell in this column.
 pub fn style_of(marks: &[CellMark], column: usize) -> CellStyle {
@@ -86,7 +118,11 @@ pub fn style_of(marks: &[CellMark], column: usize) -> CellStyle {
             CellLook::Ink(ink) => style.ink = Some(*ink),
             CellLook::Ground(ground) => style.ground = Some(*ground),
             CellLook::Side(side) => style.side = Some(*side),
-            CellLook::Merged(_) | CellLook::Width(_) | CellLook::Hidden | CellLook::Frozen(_) => {}
+            CellLook::Merged(_)
+            | CellLook::Width(_)
+            | CellLook::Hidden
+            | CellLook::Frozen(_)
+            | CellLook::Origin(_) => {}
         }
     }
     style
@@ -146,8 +182,15 @@ pub fn tidy(marks: &mut Vec<CellMark>) {
 }
 
 /// Makes room for `count` cells before the cell `at`. They look like the one before them.
-pub fn insert_cells(marks: &mut [CellMark], at: usize, count: usize) {
-    for mark in marks {
+pub fn insert_cells(marks: &mut Vec<CellMark>, at: usize, count: usize) {
+    split_origin(marks, at);
+    for mark in marks.iter_mut() {
+        if matches!(mark.look, CellLook::Origin(_)) {
+            if mark.from >= at {
+                (mark.from, mark.to) = (mark.from + count, mark.to + count);
+            }
+            continue;
+        }
         let goes_on = mark.to > at || (mark.to == at && !matches!(mark.look, CellLook::Merged(_)));
         if mark.from >= at {
             (mark.from, mark.to) = (mark.from + count, mark.to + count);
@@ -155,17 +198,76 @@ pub fn insert_cells(marks: &mut [CellMark], at: usize, count: usize) {
             mark.to += count;
         }
     }
+    tidy(marks);
+}
+
+/// Columns that come from the file side by side are one mark. This makes two of the one that goes across `at`.
+fn split_origin(marks: &mut Vec<CellMark>, at: usize) {
+    let goes_across = |mark: &&mut CellMark| {
+        matches!(mark.look, CellLook::Origin(_)) && mark.from < at && at < mark.to
+    };
+    let Some(mark) = marks.iter_mut().find(goes_across) else { return };
+    let CellLook::Origin(first) = mark.look else { return };
+    let look = CellLook::Origin(first + at - mark.from);
+    let rest = CellMark { from: at, to: mark.to, look };
+    mark.to = at;
+    marks.push(rest);
+}
+
+/// Makes some cells look like others, which begin with the cell `from` of a row that has the marks `other`.
+pub fn copy_looks(marks: &mut Vec<CellMark>, cells: Range<usize>, other: &[CellMark], from: usize) {
+    for (from, column) in (from..).zip(cells) {
+        let (new, old) = (style_of(other, from), style_of(marks, column));
+        for look in old.looks() {
+            set_look(marks, column..column + 1, &look, false);
+        }
+        for look in new.looks() {
+            set_look(marks, column..column + 1, &look, true);
+        }
+    }
 }
 
 /// Takes out the marks of some cells.
 pub fn remove_cells(marks: &mut Vec<CellMark>, cells: Range<usize>) {
     let count = cells.len();
+    split_origin(marks, cells.start);
+    split_origin(marks, cells.end);
     let moved = |at: usize| if at >= cells.end { at - count } else { at.min(cells.start) };
     for mark in marks.iter_mut() {
         (mark.from, mark.to) = (moved(mark.from), moved(mark.to));
     }
     marks.retain(|mark| mark.from < mark.to);
     tidy(marks);
+}
+
+/// Colors as people write them.
+mod color {
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    /// A number is easier in a program.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Color {
+        Number(u32),
+        Words(String),
+    }
+
+    pub fn serialize<S: Serializer>(color: &u32, to: S) -> Result<S::Ok, S::Error> {
+        to.collect_str(&format_args!("#{color:06x}"))
+    }
+
+    pub fn deserialize<'d, D: Deserializer<'d>>(from: D) -> Result<u32, D::Error> {
+        let color = match Color::deserialize(from)? {
+            Color::Number(number) => Some(number),
+            Color::Words(words) => {
+                let digits = words.strip_prefix('#').filter(|digits| digits.len() == 6);
+                digits.and_then(|digits| u32::from_str_radix(digits, 16).ok())
+            }
+        };
+        let color = color.filter(|color| *color <= 0xff_ffff);
+        color.ok_or_else(|| D::Error::custom("a color is written like `#ff8800`"))
+    }
 }
 
 #[cfg(test)]
@@ -205,9 +307,25 @@ mod tests {
     }
 
     #[test]
+    fn columns_know_where_they_were_in_the_file() {
+        let mut marks = vec![mark(0, 9, CellLook::Origin(0))];
+        insert_cells(&mut marks, 2, 1);
+        remove_cells(&mut marks, 5..7);
+        let columns: Vec<_> = (0..8).map(|column| origin_of(&marks, column)).collect();
+        let was = |column| Some(column);
+        assert_eq!(columns, [was(0), was(1), None, was(2), was(3), was(6), was(7), was(8)]);
+        insert_cells(&mut marks, 0, 1);
+        assert_eq!([0, 1].map(|column| origin_of(&marks, column)), [None, was(0)]);
+    }
+
+    #[test]
     fn looks_are_short_in_json() {
         let looks = [CellLook::Bold, CellLook::Format("0%".into()), CellLook::Side(Side::Right)];
         let json = serde_json::to_string(&looks).unwrap();
         assert_eq!(json, r#"["bold",{"format":"0%"},{"side":"right"}]"#);
+        let color = |json| serde_json::from_str::<CellLook>(json).ok();
+        assert_eq!(color(r##"{"ink":"#ff8800"}"##), Some(CellLook::Ink(0xff8800)));
+        assert_eq!(color(r#"{"ink":16746496}"#), Some(CellLook::Ink(0xff8800)));
+        assert_eq!(color(r#"{"ink":"red"}"#), None);
     }
 }

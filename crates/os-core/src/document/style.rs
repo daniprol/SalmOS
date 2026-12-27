@@ -150,7 +150,8 @@ impl Page<'_> {
                 LineKind::Bullet => "- ".into(),
                 LineKind::Numbered => format!("{number}. "),
                 LineKind::Quote => "> ".into(),
-                LineKind::Plain | LineKind::Code => String::new(),
+                // The others are no part of a text with signs.
+                _ => String::new(),
             };
             number += 1;
             let start = if *was == LineKind::Plain { spaces } else { words };

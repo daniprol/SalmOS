@@ -27,7 +27,7 @@ fn app_for_text(name: &str) -> &'static str {
     match ending(name).as_deref() {
         Some("md") => "write",
         Some("txt") => "notes",
-        Some("csv") => "sheets",
+        Some("csv" | "xlsx" | "xlsm") => "sheets",
         _ => "code",
     }
 }

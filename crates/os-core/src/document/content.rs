@@ -24,8 +24,6 @@ pub enum NumberKind {
     Moment(Moment),
 }
 
-/// A line break in a cell of a [`Row`](super::LineKind::Row), where each row is one line.
-pub const BREAK: char = '\u{2028}';
 /// In front of words that would be something else without it, such as `'=x`.
 const AS_WORDS: char = '\'';
 const ERRORS: [&str; 7] = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"];
@@ -72,17 +70,12 @@ pub fn words_for(content: &Content, format: Option<&str>) -> String {
         Content::Number(number) => number_words(*number, format.map_or(NumberKind::Plain, kind_of)),
         Content::Bool(is_true) => if *is_true { "TRUE" } else { "FALSE" }.into(),
         Content::Error(error) => error.clone(),
-        Content::Formula(formula) => format!("={}", in_one_line(formula)),
+        Content::Formula(formula) => format!("={formula}"),
         Content::Text(text) => {
-            let text = in_one_line(text);
-            let is_text = matches!(meaning(&text, false).0, Content::Text(read) if read == text);
-            if is_text || text.is_empty() { text } else { format!("{AS_WORDS}{text}") }
+            let is_text = matches!(meaning(text, false).0, Content::Text(read) if read == *text);
+            if is_text || text.is_empty() { text.clone() } else { format!("{AS_WORDS}{text}") }
         }
     }
-}
-
-fn in_one_line(text: &str) -> String {
-    text.replace("\r\n", "\n").replace(['\n', '\r'], &BREAK.to_string())
 }
 
 /// What a format of Excel is about, such as `dd/mm/yyyy` or `0.0%`.
@@ -299,7 +292,7 @@ mod tests {
         }
         assert_eq!(words_for(&Content::Number(0.07), Some("0%")), "7%");
         assert_eq!(words_for(&Content::Number(46383.0), Some("d.m.yy")), "2026-12-27");
-        assert_eq!(words_for(&Content::Text("two\nlines".into()), None), "two\u{2028}lines");
+        assert_eq!(words_for(&Content::Text("two\nlines".into()), None), "two\nlines");
     }
 
     #[test]

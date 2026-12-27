@@ -26,8 +26,13 @@ impl Line {
         let marks = |part: &dyn Fn(&Mark) -> Mark| {
             self.marks.iter().map(part).filter(|mark| mark.from < mark.to).collect()
         };
-        let line =
-            |text: &str, marks, origin| Line { text: text.into(), kind: self.kind, marks, origin };
+        let line = |text: &str, marks, origin| Line {
+            text: text.into(),
+            kind: self.kind,
+            marks,
+            origin,
+            ..Line::default()
+        };
         let (first, second) = if letter == 0 { (None, self.origin) } else { (self.origin, None) };
         (line(before, marks(&cut), first), line(after, marks(&rest), second))
     }

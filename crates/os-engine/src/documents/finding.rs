@@ -68,7 +68,7 @@ impl Runtime {
         }
         let document = self.documents.opened_by(&request.window_id, &plain(path))?;
         if !table.is_empty() {
-            *steps = document.steps_for(&std::mem::take(table))?;
+            *steps = document.steps_for("", &std::mem::take(table))?;
         }
         let Some(replace) = replace.take() else { return Ok(()) };
         *steps = replace.steps(document.lines());

@@ -43,12 +43,17 @@ pub type Printer = Arc<dyn Fn(&Seen) -> Result<Vec<u8>, OsError> + Send + Sync>;
 impl Line {
     /// Whether it says nothing about itself but its text, as when an agent writes a line.
     pub fn is_bare(&self) -> bool {
-        self.origin.is_none() && self.marks.is_empty() && self.kind == LineKind::Plain
+        self.origin.is_none()
+            && self.marks.is_empty()
+            && self.cells.is_empty()
+            && self.kind == LineKind::Plain
     }
 
     /// Whether somebody who wrote this line can mean `other`, which has more to say about itself.
     pub fn can_mean(&self, other: &Line) -> bool {
-        let is_same = |other: &Line| self.kind == other.kind && self.marks == other.marks;
+        let is_same = |other: &Line| {
+            (self.kind, &self.marks, &self.cells) == (other.kind, &other.marks, &other.cells)
+        };
         self.text == other.text
             && (self.origin.is_none() || self.origin == other.origin)
             && (self.is_bare() || is_same(other))
@@ -79,6 +84,7 @@ impl Step {
                 line.kind = was.kind;
                 // Nobody knows where the marks are in a new text.
                 line.marks = if line.text == was.text { was.marks.clone() } else { Vec::new() };
+                line.cells.clone_from(&was.cells);
             }
             line.origin = was.origin;
         }

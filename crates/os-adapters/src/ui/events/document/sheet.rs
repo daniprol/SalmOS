@@ -6,9 +6,11 @@
 
 use std::ops::Range;
 
-use os_core::document::cells::{cells_of, rows_of};
+use os_core::document::cells::{CELL, cells_of, rows_of};
+use os_core::document::large::written_behind;
+use os_core::document::looks::CellLook;
 use os_core::document::{as_copied, text_of};
-use os_core::{Block, DocumentLook, Message, Seen, Selection, Spot, Step};
+use os_core::{Block, DocumentLook, Message, Seen, Selection, Spot, Step, TableChange};
 
 use super::editing::Done;
 use super::{Open, open_document, part_of};
@@ -21,7 +23,7 @@ use crate::ui::view_state::{Caret, TypedCell, WidgetKey};
 /// Somebody who works in a table.
 pub(super) struct Cells<'s> {
     seen: &'s Seen,
-    selection: Selection,
+    pub selection: Selection,
 }
 
 impl<'s> Cells<'s> {
@@ -30,15 +32,38 @@ impl<'s> Cells<'s> {
     }
 
     pub fn put(&self, copied: &str) -> Done {
-        match self.seen.rows().and_then(|rows| rows.put(self.selection, copied)) {
+        let rows = self.seen.rows();
+        let put = rows.and_then(|rows| rows.put(self.selection, copied));
+        // The OS says why that can't be.
+        let is_seen = |(step, _): &(Step, Selection)| {
+            let Seen { lines, first, .. } = self.seen;
+            !self.seen.is_book() || written_behind(lines, *first, step, CELL).is_none()
+        };
+        match put.filter(is_seen) {
             Some((Step::Lines { old, new, .. }, selection)) if old == new => Done::Moved(selection),
             Some((step, selection)) => Done::Changed(step, selection),
             None => Done::Beyond(copied.into()),
         }
     }
 
-    pub fn copy(&self) -> Option<String> {
-        self.seen.rows()?.copy(self.selection)
+    /// What the selected cells show, for the clipboard, and what they say.
+    pub fn copy(&self) -> Option<(String, String)> {
+        let rows = self.seen.rows()?;
+        let shown = |line, column| Some(self.seen.result(line, column)?.text.clone());
+        Some((rows.copy(self.selection, shown)?, rows.copy(self.selection, |_, _| None)?))
+    }
+
+    /// The large cell that a cell is part of.
+    fn large_at(&self, at: Spot) -> Option<Block> {
+        self.seen.large_cells().into_iter().find(|large| large.has(at))
+    }
+
+    /// Whether the cell with the keyboard has a look already.
+    fn has_look(&self, look: &CellLook) -> bool {
+        let at = self.selection.to;
+        let marks = self.seen.line(at.line).map(|line| &line.cells);
+        marks
+            .is_some_and(|marks| marks.iter().any(|mark| mark.has(at.letter) && mark.look == *look))
     }
 
     /// What the cell with the keyboard says.
@@ -63,7 +88,11 @@ impl<'s> Cells<'s> {
 
     /// The cell that is so many rows further down and columns to the right.
     fn beside(&self, down: isize, right: isize) -> Spot {
-        let at = self.selection.to;
+        let mut at = self.selection.to;
+        if let Some(large) = self.large_at(at) {
+            at.line = if down > 0 { large.bottom } else { at.line };
+            at.letter = if right > 0 { large.right } else { at.letter };
+        }
         let last = column_count(self.seen) - 1;
         let letter = at.letter.saturating_add_signed(right).min(last);
         let rows = self.rows();
@@ -159,10 +188,20 @@ impl Controller {
                         self.stays_there(id);
                         return Some(Vec::new());
                     }
+                    Key::Char('b' | 'i' | 'u') if mods.ctrl && open.seen.is_book() => {
+                        let look = match key {
+                            Key::Char('b') => CellLook::Bold,
+                            Key::Char('i') => CellLook::Italic,
+                            _ => CellLook::Underlined,
+                        };
+                        let on = !it.has_look(&look);
+                        let change = TableChange::Look { at: it.name(selection)?, look, on };
+                        return Some(self.change_table(id, change, scene).into_iter().collect());
+                    }
                     Key::Char('c' | 'x') if mods.ctrl => {
                         let copied = it.copy();
-                        let kept = copied.as_ref().filter(|_| key == Key::Char('c'));
-                        self.remember_copied(kept, &it, selection);
+                        self.remember_copied(copied.as_ref(), key == Key::Char('x'), &it);
+                        let copied = copied.map(|(shown, _)| shown);
                         let mut messages = self.copy_in_document(id, selection, open, copied);
                         if key == Key::Char('x') {
                             messages.extend(self.finish(id, open, it.put(""), scene));
@@ -173,13 +212,15 @@ impl Controller {
                         let message = self.fill_selected(id, key == Key::Char('d'), scene);
                         return Some(message.into_iter().collect());
                     }
-                    Key::Char('v') if mods.ctrl => it.put(&self.cells_to_paste(&it, selection)),
+                    Key::Char('v') if mods.ctrl => it.put(&self.cells_to_paste(&it)),
                     _ => return None,
                 };
                 return Some(self.finish(id, open, done, scene));
             }
         };
         let extends = mods.shift && !matches!(key, Key::Enter | Key::Tab) && !is_typing;
+        // Only the first of the cells that are one has something.
+        let to = it.large_at(to).filter(|_| !extends).map_or(to, |large| large.start());
         self.select_in_document(
             id,
             Selection { from: if extends { selection.from } else { to }, to },

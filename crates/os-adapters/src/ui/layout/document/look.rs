@@ -66,7 +66,10 @@ impl LineLook {
                     ..text(TextStyle::Normal, 1.15)
                 }
             }
-            (DocumentLook::Page, LineKind::Plain) => text(TextStyle::Normal, 1.15),
+            (
+                DocumentLook::Page,
+                LineKind::Plain | LineKind::Sheet | LineKind::Row | LineKind::Name,
+            ) => text(TextStyle::Normal, 1.15),
         }
     }
 

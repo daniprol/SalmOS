@@ -8,10 +8,9 @@ use super::changes::steps_for;
 
 /// The text after some changes. All of their steps can also be taken back.
 fn changed(text: &str, changes: Value) -> String {
-    let separator = if text.contains(';') { ';' } else { ',' };
     let changes: Vec<_> = serde_json::from_value(json!([changes])).unwrap();
     let mut lines = lines_of(text);
-    let steps = match steps_for(&lines, separator, &Vec::new(), &changes) {
+    let steps = match steps_for(&lines, "", &Vec::new(), &changes) {
         Ok(steps) => steps,
         Err(error) => return error.to_string(),
     };
@@ -68,7 +67,7 @@ fn cells_go_on_in_others() {
     assert_eq!(fill("2024-02-28", "A1", "A1:A3"), "2024-02-28\n2024-02-29\n2024-03-01");
     assert_eq!(fill("1,=A1+$A$1\n2\n3", "B1", "B2:B3"), "1,=A1+$A$1\n2,=A2+$A$1\n3,=A3+$A$1");
     assert_eq!(fill("1,3", "A1:B1", "A1:D1"), "1,3,5,7");
-    assert_eq!(fill("a;1,5\nb;2,5\n;", "B1:B2", "B3"), "a;1,5\nb;2,5\n;3,5");
+    assert_eq!(fill("a;1,5;\nb;2,5\n;", "B1:B2", "B3"), "a;1,5;\nb;2,5\n;3,5");
     assert_eq!(fill("a\nb\n\n\n", "A1:A2", "A3:A5"), "a\nb\na\nb\na");
     assert_eq!(fill("$5\n$6\n", "A1:A2", "A3"), "$5\n$6\n$5");
 }
@@ -102,7 +101,7 @@ fn a_formula_is_sorted_by_its_result() {
     let results = vec![Vec::new(), shown("10"), shown("2")];
     let sort = vec![serde_json::from_value(json!({ "change": "sort", "by": "B" })).unwrap()];
     let mut sorted = lines.clone();
-    for step in steps_for(&lines, ',', &results, &sort).unwrap() {
+    for step in steps_for(&lines, "", &results, &sort).unwrap() {
         step.apply(&mut sorted).unwrap();
     }
     assert_eq!(text_of(&sorted), "n,x\nb,=1+1\na,=1+9");

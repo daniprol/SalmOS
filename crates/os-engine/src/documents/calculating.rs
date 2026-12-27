@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use os_core::document::Block;
 use os_core::document::results::{self, Results, ShownCell, ShownKind};
+use os_core::document::sheets::separator_in;
 use os_core::{OsError, Spot, Step, tr_with};
 use serde_json::{Value, json};
 
@@ -46,14 +47,15 @@ impl Document {
 
     /// What formulas come to, by the names of their cells, for an agent. The errors come first when there are more
     /// than `most`.
-    pub(super) fn results_by_name(&self, most: usize) -> Value {
+    pub(super) fn results_by_name(&self, sheet: &str, most: usize) -> Value {
         if self.calculated.is_running {
             return json!("still being calculated, look again");
         }
-        let rows = self.table().rows().into_iter().enumerate();
+        let Ok(table) = self.table(sheet) else { return json!({}) };
+        let rows = table.rows().into_iter().enumerate();
         let mut cells: Vec<(usize, &ShownCell)> = rows
             .flat_map(|(row, lines)| {
-                let shown = self.calculated.results.get(lines.start);
+                let shown = self.calculated.results.get(table.first + lines.start);
                 shown.into_iter().flatten().map(move |cell| (row, cell))
             })
             .collect();
@@ -66,7 +68,7 @@ impl Document {
     /// Keeps the results next to their lines.
     pub(super) fn move_results(&mut self, step: &Step) {
         if !self.calculated.results.is_empty() {
-            let separator = self.separator();
+            let separator = separator_in(self.lines());
             let Step::Lines { at, old, new } = step;
             results::follow(&mut self.calculated.results, *at, old, new, separator);
         }
@@ -128,5 +130,5 @@ impl Runtime {
 /// Whether the lines of a file are the rows of a table.
 pub(super) fn is_table(path: &str) -> bool {
     let ending = path.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
-    matches!(ending.as_str(), "csv" | "tsv")
+    matches!(ending.as_str(), "csv" | "tsv" | "xlsx" | "xlsm")
 }
