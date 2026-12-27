@@ -94,6 +94,7 @@ impl Room {
                 tr("chat with other people")
             }
             Command::OpenPicture { .. } => tr("open pictures"),
+            Command::OpenPath { .. } => tr("open other windows"),
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
                 tr("send messages to other windows")
             }

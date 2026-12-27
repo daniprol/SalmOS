@@ -67,6 +67,8 @@ have no signs, such as those of Word. No such file can be opened yet.
 
 - **The disk is the truth.** What somebody types is saved about a second after the last key, and always before anything else
   happens: before another message, and before a command that looks at files. A document is read again when its file has changed.
+- **Only what is open is held.** The text leaves the memory when no window needs it: after `cmd.close_document`, or when the window
+  closes. A text that can't be saved stays.
 - **Nobody's text gets lost.** When another program changed the same lines while you were typing, your text stays, and undo shows the other
   one. When a step doesn't fit any more, it is refused, and nothing is overwritten.
 - **An agent reads parts.** `fs_ops` takes `lines`, and its answer says how many lines there are. An edit needs only the lines that it changes.

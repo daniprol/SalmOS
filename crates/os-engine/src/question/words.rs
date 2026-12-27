@@ -246,6 +246,8 @@ impl Question {
             // Only for what looks private.
             Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
+            | Command::CloseDocument { path }
+            | Command::OpenPath { path, .. }
             | Command::FindInDocument { path, .. }
             | Command::ReadCells { path, .. }
             | Command::OpenPicture { path, .. } => {
