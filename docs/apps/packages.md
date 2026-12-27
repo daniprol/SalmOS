@@ -10,6 +10,27 @@ There are two ways to have one, and both have the same content:
 
 A plain Lua file works too. It has no version, so nobody can see that there is a newer one.
 
+## Make one
+
+```console
+$ salmos app new coffee-list
+$ salmos app check coffee-list
+Coffee list 1.0
+  may       nothing outside of its window
+  folders   none
+  websites  none
+  tests     2 passed
+Ready to publish.
+```
+
+`new` makes a folder with an app that works. Change `app.lua`, and write what it needs in `may` in `salmos.json`.
+`check` starts the app without a desktop, uses every widget, runs [your tests](builds.md#tests) in `tests.lua` and
+says where the app and `salmos.json` don't agree. Files in the folder `samples` are there when it is tested. It can't check
+an app with the capabilities `desktop` or `web`.
+
+Then push the folder to a public repository on GitHub, or make one file of it with `salmos app pack`. An app that you
+have in the [app drawer](drawer.md#share-an-app) already can become such a folder with one click.
+
 ## A package in a repository
 
 ```text
@@ -37,13 +58,16 @@ trips/
 | `about` | What it is good for, in one line |
 | `kind` | `app`, which is what you get without this field, or `theme` |
 | `entry` | The file that it begins with. Without this field it is `app.lua` or `theme.json` |
-| `may` | The most that the app may ever do: [capabilities](rules.md#the-app-table), and tools of services such as `github.list_issues` |
+| `may` | The most that the app may ever do: [capabilities](rules.md#the-app-table), tools of services such as `github.list_issues`, folders as `folder:Trips` and websites as `site:api.open-meteo.com` |
 | `tags` | For the shelves of the drawer, such as `["travel"]` |
 | `news` | What is new in this version. Without it, SalmOS reads the first part of `CHANGES.md`, below the first line that begins with `## ` |
 | `data` | What the app [remembers](rules.md) at first: some fields of its model |
 | `files` | The text of other files. In a repository you don't need it |
 
 The app gets only what is in its own `app` table **and** in `may`. So a mistake in the code can't give it more.
+
+To publish an update, change `version` and push. Everybody who has the app sees it under
+[Updates](drawer.md#updates).
 
 SalmOS reads the newest commit of the main branch. The repository must be public.
 

@@ -18,8 +18,14 @@ app = {
 | `icon` | One of the [icons](widgets.md#content). The default is `file` |
 | `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
 | `services` | The tools of [connected services](commands.md#services) that it uses, such as `github.list_issues` |
+| `folders` | The only folders of the workspace that it uses, such as `{ "Trips" }`. Without this field it is all of them |
+| `sites` | The [websites](commands.md#data-from-a-website) that it gets data from, such as `{ "api.open-meteo.com" }` |
 | `messages` | Messages that the app understands but no widget sends, so that agents know about them |
 | `remember` | The fields of the model that a [new window starts with](#what-an-app-remembers) |
+
+SalmOS holds the app to `folders`: it can't read, list or write anything else, also not through a link. An app with
+`folders` can't run shell commands, because a command can reach every folder. Somebody who installs your app agrees to
+its `folders` and `sites` once. Then it writes files there and gets data from there without a question each time.
 
 Three messages of the OS come only to apps that list them: `files_changed` when a
 [file changed](commands.md#hearing-about-changed-files), `closing` before the

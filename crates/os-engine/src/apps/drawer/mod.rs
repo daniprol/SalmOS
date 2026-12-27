@@ -5,6 +5,7 @@
 //! - `view`: the frame of the window, with the field for words and addresses.
 //! - `mine`: the apps on a shelf, and everything about the selected one.
 //! - `importing` and `page`: an app or theme from somebody else, before the person gets it.
+//! - `updates`: new versions of the apps.
 //! - `sharing`: the ways in which an app leaves this computer.
 //! - `market`, `discover` and `publish`: the marketplace.
 //!
@@ -18,6 +19,7 @@ mod mine;
 mod page;
 mod publish;
 mod sharing;
+mod updates;
 mod view;
 
 use os_core::package::repo_of;
@@ -36,6 +38,7 @@ use discover::Discover;
 use importing::{Importing, is_answer};
 use publish::Publish;
 use sharing::Sharing;
+use updates::Updating;
 
 #[derive(Default)]
 pub struct Drawer {
@@ -66,6 +69,8 @@ struct Model {
     /// The person puts the selected app into the marketplace.
     publishing: Option<Publish>,
     discover: Discover,
+    /// The new version that the person looks at.
+    update: Option<Updating>,
 }
 
 impl App for Drawer {
@@ -88,9 +93,13 @@ impl App for Drawer {
             "pick",
             "open",
             "tags",
+            "allow",
             "pin",
             "share",
             "remove",
+            "look",
+            "update",
+            "skip",
             "show",
             "save",
             "import",
@@ -166,7 +175,17 @@ impl Drawer {
                 if self.shelf() == Shelf::Discover {
                     return self.model.discover.open();
                 }
+                if self.shelf() == Shelf::Updates {
+                    let mut commands = vec![send("os.look_for_updates", json!({}))];
+                    commands.extend(self.read_update());
+                    return commands;
+                }
             }
+            "news" => return self.found_updates(msg),
+            "look" => return self.read_update(),
+            "update_read" => self.take_update(msg),
+            "effect_failed" if self.is_reading_update() => self.model.update = None,
+            "update" | "skip" => return self.end_update(msg.msg_type == "update"),
             "find" => {
                 let words = msg.text("value").unwrap_or_default();
                 self.model.words = words.into();
@@ -186,6 +205,7 @@ impl Drawer {
                 if msg.payload.get("open").is_some() {
                     return self.open();
                 }
+                return self.read_update();
             }
             "open" | "show" => return self.open(),
             "save" => {
@@ -213,6 +233,11 @@ impl Drawer {
             "share" => self.model.sharing = Some(Sharing::default()),
             "back" if self.model.sharing.is_some() => self.model.sharing = None,
             "with_data" | "export" | "export_folder" => return self.share(msg),
+            "allow" => {
+                let is_allowed = msg.payload["checked"] == true;
+                let index = msg.text("arg").and_then(|it| it.parse().ok());
+                return index.map(|index| self.allow(index, is_allowed)).unwrap_or_default();
+            }
             "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();

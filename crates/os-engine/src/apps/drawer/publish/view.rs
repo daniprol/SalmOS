@@ -106,7 +106,7 @@ impl Publish {
             _ => Stage::Waiting,
         };
         let is_done = self.doing == Doing::Done;
-        let abilities = abilities(&self.may.capabilities, &self.may.services);
+        let abilities = abilities(&self.may);
         let folder = package_folder(&self.app);
         [
             (Stage::Done, tr_with("It can {abilities}", &[("abilities", &abilities)])),

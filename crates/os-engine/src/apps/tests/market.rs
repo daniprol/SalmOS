@@ -97,7 +97,7 @@ fn an_app_is_found_looked_at_and_kept() {
 
     desk.act("drawer", "kind", Interaction::Pick(3));
     settle(&mut desk);
-    desk.click("drawer", "look:ana/trips");
+    desk.click("drawer", "look_at:ana/trips");
     settle(&mut desk);
     assert!(desk.text("drawer").contains("github.com/ana/trips"));
     assert_eq!(*asked.lock().unwrap(), [r#"find "" """#, r#"find "" "travel""#], "not kept yet");

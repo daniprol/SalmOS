@@ -14,7 +14,7 @@ mod trials;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use os_core::{Build, BuildState, Capability, IconName, OsError};
+use os_core::{Build, BuildState, Capability, IconName, May, OsError};
 use serde_json::{Value, json};
 
 use super::Report;
@@ -77,8 +77,11 @@ fn passed() -> Report {
     let about = About {
         title: "Diary".into(),
         icon: IconName::Notes,
-        capabilities: ALL.to_vec(),
-        services: vec!["github.list_issues".into()],
+        may: May {
+            capabilities: ALL.to_vec(),
+            services: vec!["github.list_issues".into()],
+            ..May::default()
+        },
         view: os_core::UiNode::window("Diary", Vec::new()),
     };
     Report { passed: 2, about: Some(about), ..Report::default() }

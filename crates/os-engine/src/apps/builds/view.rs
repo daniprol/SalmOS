@@ -21,6 +21,10 @@ const STILL_ASKS: &str = to_translate(
     "As for every app of the agent, SalmOS still asks you before it overwrites \
                           or deletes a file, runs a command or uses a service.",
 );
+const AGREES: &str = to_translate(
+    "If you install it, SalmOS lets it write files there and get data from there without a question each \
+     time. It still asks you before it deletes a file, runs a command or uses a service.",
+);
 const HINT: &str = to_translate("Nothing installs itself: you try an app, and then you decide");
 /// Shows the run of a build on the other page.
 pub const ALL_STEPS: &str = "all_steps";
@@ -210,10 +214,11 @@ impl Builds {
             Some(old) => tr_with("It replaces {old} in the app drawer.", &[("old", &old)]),
             None => tr("It goes into the app drawer, and you can open it from there.").into(),
         };
+        let asks = tr(if build.may().has_places() { AGREES } else { STILL_ASKS });
         let mut children = vec![
             text(tr_with("Install {app}?", &[("app", &title(build))]), TextStyle::Heading),
             said(place),
-            part(tr("What it may do"), vec![said(may_do(build)), said(tr(STILL_ASKS))]),
+            part(tr("What it may do"), vec![said(may_do(build)), said(asks)]),
         ];
         children.push(part(tr("Checks"), checks(build)));
         children.push(row(vec![
@@ -286,17 +291,20 @@ pub fn count_lines(number: usize) -> String {
 /// Without a good check, an empty list says nothing about what the app may do.
 fn is_known(build: &Build) -> bool {
     let is_fine = build.checks.as_ref().is_some_and(|checks| checks.problems.is_empty());
-    is_fine || !build.capabilities.is_empty() || !build.services.is_empty()
+    is_fine || !build.may().is_nothing()
 }
 
 fn may_do(build: &Build) -> String {
-    if build.capabilities.is_empty() && build.services.is_empty() {
+    let may = build.may();
+    if may.is_nothing() {
         return tr(NO_ABILITIES).into();
     }
-    tr_with(
-        "It can {abilities}.",
-        &[("abilities", &abilities(&build.capabilities, &build.services))],
-    )
+    let can = tr_with("It can {abilities}.", &[("abilities", &abilities(&may))]);
+    if may.folders.is_empty() {
+        return can;
+    }
+    let folders = may.folders.join(", ");
+    format!("{can} {}", tr_with("It uses only the files in {folders}.", &[("folders", &folders)]))
 }
 
 /// The plan of the agent, and what it does now.

@@ -27,7 +27,7 @@ pub(crate) fn limited(package: &Package, may: May) -> May {
 }
 
 /// A part of a message that only the drawer sends.
-fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
+pub(super) fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
     Ok(serde_json::from_value(message.payload[name].clone())?)
 }
 
@@ -115,7 +115,7 @@ impl Runtime {
         sources
     }
 
-    fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
+    pub(super) fn mark_shared_app(&mut self, id: &str, source: &PackageSource) {
         self.mark_app(id, &self.marks_of_package(source));
         // The history has its code from now on.
         self.mark_reports();

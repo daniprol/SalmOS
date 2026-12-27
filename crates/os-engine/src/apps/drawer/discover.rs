@@ -31,7 +31,7 @@ pub const TAGS: [(&str, &str); 4] = [
 /// With fewer apps than this, none of them stands above the others.
 const ENOUGH_FOR_A_FIRST: usize = 4;
 /// The message of a click on an app. Its `arg` is the repository.
-pub const LOOK: &str = "look";
+pub const LOOK: &str = "look_at";
 
 #[derive(Default, Serialize)]
 pub struct Discover {

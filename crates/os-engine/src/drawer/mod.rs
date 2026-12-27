@@ -7,11 +7,13 @@
 //!
 //! The files are outside of the workspace, where no app and no agent can reach them.
 
+mod limiting;
 pub(crate) mod memory;
 mod sharing;
 mod shelf;
 #[cfg(test)]
 mod tests;
+pub(crate) mod updates;
 
 use os_core::{ChangeKind, May, Message, OsError, SavedApp, tr, tr_with};
 
@@ -20,8 +22,8 @@ use crate::runtime::Runtime;
 pub use memory::Memory;
 pub(crate) use sharing::{limited, package_folder};
 pub use shelf::Shelf;
-pub(crate) use shelf::{Head, is_safe, read, slug};
-use shelf::{one_file, read_tags};
+use shelf::read_tags;
+pub(crate) use shelf::{Head, is_safe, one_file, read, slug};
 
 /// How many letters the id of an app has, at most.
 pub(crate) const MAX_ID: usize = 40;
@@ -104,6 +106,7 @@ impl Runtime {
         let apps = self.drawer.apps().cloned();
         let complete = |app: SavedApp| SavedApp {
             foreign: self.marks.of_app(&app.info.id),
+            update: self.updates.of(&app),
             holds: self.memory.in_words(&app.info.id),
             ..app
         };
@@ -124,7 +127,7 @@ impl Runtime {
     }
 
     /// The app in the drawer that is exactly the one of the window, with everything that was changed.
-    fn saved_as(&self, source: &str, window: &Window) -> Option<&str> {
+    pub(crate) fn saved_as(&self, source: &str, window: &Window) -> Option<&str> {
         let patches = window.app.snapshot().patches;
         self.drawer.with_code(&one_file(read(source).1, &patches, &May::of(window.app.as_ref())))
     }

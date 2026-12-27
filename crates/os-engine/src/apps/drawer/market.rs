@@ -9,6 +9,10 @@ use super::importing::Chosen;
 use super::publish::Publish;
 use super::{Drawer, is_address};
 
+/// What the OS says to the page Publish.
+const ANSWERS: [&str; 5] =
+    ["file_written", "file_read", "package_read", "app_published", "effect_failed"];
+
 impl Drawer {
     /// Whether there is a marketplace.
     pub fn has_market(&self) -> bool {
@@ -24,7 +28,7 @@ impl Drawer {
                 self.model.publishing = None;
                 return Some(Vec::new());
             }
-            if msg.actor == Actor::System && msg.msg_type != "apps_found"
+            if msg.actor == Actor::System && ANSWERS.contains(&&*msg.msg_type)
                 || msg.msg_type.starts_with("publish_")
             {
                 return Some(page.change(msg));

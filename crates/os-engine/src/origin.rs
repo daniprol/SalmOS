@@ -14,7 +14,7 @@ use os_core::{Actor, Capability, Command, Message, OsError, Source};
 use serde_json::{Value, json};
 
 use crate::apps::{ACTIVITY_ID, AGENTS_ID, DRAWER_ID, HISTORY_ID, SCHEDULE_ID};
-use crate::effects::Request;
+use crate::effects::{Request, site_in};
 use crate::history::Author;
 use crate::permissions::HINT_NAME;
 use crate::runtime::Runtime;
@@ -127,6 +127,10 @@ impl Runtime {
                     add_all(&mut sources, self.marks.of_file(path));
                 }
                 sources
+            }
+            Command::Fetch { .. } => {
+                let site = site_in(&request.command);
+                site.map(|site| Source::Page { site }).into_iter().collect()
             }
             // It has the texts of files and windows.
             Command::ReadChanges { .. } if self.marks != Marks::default() => {

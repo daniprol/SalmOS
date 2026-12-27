@@ -3,8 +3,8 @@
 use os_core::{Capability, IconName, May, ServiceInfo, tr, tr_with, translation};
 
 /// What an app may do, in words that go on after "It can".
-pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
-    let words = capabilities.iter().map(|capability| match capability {
+pub fn abilities(may: &May) -> String {
+    let words = may.capabilities.iter().map(|capability| match capability {
         Capability::FsRead => tr("read files"),
         Capability::FsWrite => tr("write files"),
         Capability::FsDelete => tr("delete files"),
@@ -16,36 +16,56 @@ pub fn abilities(capabilities: &[Capability], services: &[String]) -> String {
         Capability::Desktop => tr("control windows"),
     });
     let mut words: Vec<String> = words.map(String::from).collect();
-    if !services.is_empty() {
-        words.push(tr_with("use {services}", &[("services", &services.join(", "))]));
+    if !may.services.is_empty() {
+        words.push(tr_with("use {services}", &[("services", &may.services.join(", "))]));
+    }
+    if !may.sites.is_empty() {
+        words.push(tr_with("get data from {site}", &[("site", &may.sites.join(", "))]));
     }
     if words.is_empty() { tr("only show things").into() } else { words.join(", ") }
 }
 
-/// One line of the table "What it may do | Where": the second text is always the limit.
-pub type Permission = (IconName, String, String);
+/// One line of the table "What it may do | Where".
+pub struct Permission {
+    pub icon: IconName,
+    pub what: String,
+    /// Where it may do that, and when the person is asked.
+    pub limit: String,
+    /// The words of [`May`] that stand for it.
+    pub words: Vec<String>,
+}
 
 /// Everything that an app from somebody else may do, one by one.
 pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
     let mut lines: Vec<Permission> = Vec::new();
-    let mut add = |icon, what: &str, limit: &str| lines.push((icon, what.into(), limit.into()));
-    let has = |capability| may.capabilities.contains(&capability);
-    let files = match (has(Capability::FsRead), has(Capability::FsWrite)) {
-        (true, true) => tr("Read and write files"),
-        (true, false) => tr("Read files"),
-        (false, true) => tr("Write files"),
-        (false, false) => "",
+    let mut add = |icon, what: &str, limit: &str, words: &[Capability]| {
+        let words = words.iter().map(|it| it.name()).collect();
+        lines.push(Permission { icon, what: what.into(), limit: limit.into(), words });
     };
+    let has = |capability| may.capabilities.contains(&capability);
     let place = place_of(may);
-    if !files.is_empty() {
-        add(IconName::Folder, files, &place);
+    let asks = tr("asks you each time");
+    let (read, write) = (Capability::FsRead, Capability::FsWrite);
+    // The person agrees to that once, see `was_agreed` in [`crate::permissions`].
+    let free = tr("without a question each time");
+    let writes = if may.folders.is_empty() { place.clone() } else { format!("{place}, {free}") };
+    match (has(read), has(write)) {
+        (true, true) => {
+            add(IconName::Folder, tr("Read and write files"), &writes, &[read, write]);
+        }
+        (true, false) => add(IconName::Folder, tr("Read files"), &place, &[read]),
+        (false, true) => add(IconName::Folder, tr("Write files"), &writes, &[write]),
+        (false, false) => {}
     }
     if has(Capability::FsDelete) {
-        add(IconName::Trash, tr("Delete files"), &format!("{place}, {}", tr("asks you each time")));
+        let limit = format!("{place}, {asks}");
+        add(IconName::Trash, tr("Delete files"), &limit, &[Capability::FsDelete]);
     }
-    let asks = tr("asks you each time");
+    // A command could reach every folder.
+    let of_shell =
+        if may.folders.is_empty() { asks } else { tr("never, because it keeps to its folders") };
     for (capability, icon, what, limit) in [
-        (Capability::Shell, IconName::Terminal, tr("Run commands on this computer"), asks),
+        (Capability::Shell, IconName::Terminal, tr("Run commands on this computer"), of_shell),
         (Capability::Web, IconName::Globe, tr("Use the web"), asks),
         (
             Capability::AskAgent,
@@ -73,29 +93,45 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
         ),
     ] {
         if has(capability) {
-            add(icon, what, limit);
+            add(icon, what, limit, &[capability]);
         }
     }
-    lines.extend(may.services.iter().map(|tool| {
-        let found = services.iter().find_map(|it| Some((it, it.service.tool(tool)?)));
-        let Some((info, tool)) = found else {
-            let what = tr_with("Use {tool}", &[("tool", &tool)]);
-            return (IconName::Link, what, tr("never, SalmOS doesn't know this").into());
-        };
-        let name = &info.service.name;
-        let limit = match info.is_connected {
-            true => asks.into(),
-            false => {
-                tr_with("after you connect {name}, and asks you each time", &[("name", &name)])
-            }
-        };
-        (IconName::Link, format!("{name}: {}", for_people(&tool.about)), limit)
+    lines.extend(may.sites.iter().map(|site| Permission {
+        icon: IconName::Globe,
+        what: tr("Get data from a website").into(),
+        limit: format!("{}, {free}", tr_with("only from {site}", &[("site", &site)])),
+        words: May { sites: vec![site.clone()], ..May::default() }.words(),
     }));
+    lines.extend(may.services.iter().map(|tool| of_tool(tool, services)));
     if lines.is_empty() {
-        let limit = tr("no file, no other window and no website");
-        lines.push((IconName::Check, tr("Nothing outside of its window").into(), limit.into()));
+        lines.push(Permission {
+            icon: IconName::Check,
+            what: tr("Nothing outside of its window").into(),
+            limit: tr("no file, no other window and no website").into(),
+            words: Vec::new(),
+        });
     }
     lines
+}
+
+fn of_tool(tool: &str, services: &[ServiceInfo]) -> Permission {
+    let line = |what: String, limit: String| Permission {
+        icon: IconName::Link,
+        what,
+        limit,
+        words: vec![tool.into()],
+    };
+    let found = services.iter().find_map(|it| Some((it, it.service.tool(tool)?)));
+    let Some((info, tool)) = found else {
+        let what = tr_with("Use {tool}", &[("tool", &tool)]);
+        return line(what, tr("never, SalmOS doesn't know this").into());
+    };
+    let name = &info.service.name;
+    let limit = match info.is_connected {
+        true => tr("asks you each time").into(),
+        false => tr_with("after you connect {name}, and asks you each time", &[("name", &name)]),
+    };
+    line(format!("{name}: {}", for_people(&tool.about)), limit)
 }
 
 /// Where an app may use files.
