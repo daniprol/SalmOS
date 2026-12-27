@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-server", "crates/os-web", "crates/os-sdk", "examples/earth"]
+members = ["crates/os-core", "crates/os-look", "crates/os-engine", "crates/os-adapters", "crates/os-bin", "crates/os-server", "crates/os-web", "crates/os-sdk", "crates/os-xlsx", "examples/earth"]
 default-members = ["crates/os-bin"]
 
 [workspace.package]
@@ -76,6 +76,11 @@ winit = "0.30"
 softbuffer = "0.4"
 notify-rust = "4.19"
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+
+# os-xlsx. The same versions that `ironcalc` uses.
+ironcalc = "0.9"
+quick-xml = "0.42"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # os-bin
 clap = { version = "4", features = ["derive"] }
