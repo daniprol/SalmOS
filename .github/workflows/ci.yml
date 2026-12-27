@@ -29,6 +29,20 @@ jobs:
       - name: Build the desktop program
         run: cargo build
 
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server/cloudflare
+      - name: Lint the server for Cloudflare
+        working-directory: server/cloudflare
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo fmt --check
+          cargo clippy --locked --release --target wasm32-unknown-unknown -- -D warnings
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 45

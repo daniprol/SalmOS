@@ -1,0 +1,170 @@
+//! The marketplace: a list of repositories with a `salmos.json`. The server reads that file itself, and keeps
+//! what it says and nothing else.
+
+use axum::body::Bytes;
+use axum::extract::rejection::{BytesRejection, QueryRejection};
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::Json;
+use os_core::online::{Got, Publish, Search};
+use os_core::{Listing, Package, PackageKind};
+use serde_json::{Value, json};
+
+use crate::repository::{is_repository, latest};
+use crate::{Answer, Outside, Refusal, column, nothing, read};
+
+/// An app with this tag is in a repository for its friends, and not in the list.
+const UNLISTED: &str = "unlisted";
+const MAX_NAME: usize = 60;
+const MAX_ABOUT: usize = 200;
+const MAX_TAGS: usize = 8;
+
+pub async fn find(
+    State(outside): State<Outside>,
+    search: Result<Query<Search>, QueryRejection>,
+) -> Answer<Vec<Listing>> {
+    let Query(search) = search.map_err(|error| Refusal::wrong(error.body_text()))?;
+    let words: Vec<String> =
+        search.words.to_lowercase().split_whitespace().map(into_word).collect();
+    let tag = if search.tag.is_empty() { String::new() } else { tag_word(&search.tag) };
+    let kind = search.kind.map(name_of).unwrap_or_default();
+    let values = vec![json!(json!(words).to_string()), json!(kind), json!(tag)];
+    let rows = if search.newest {
+        outside.sql(concat!(include_str!("find.sql"), " order by at_ms desc limit 90"), values)
+    } else {
+        outside.sql(
+            concat!(include_str!("find.sql"), " order by used desc, at_ms desc limit 90"),
+            values,
+        )
+    };
+    Ok(Json(rows.await?.iter().filter_map(listing).collect()))
+}
+
+/// Reads the repository again, whoever asks for it. So a new version, or an app that its author took away,
+/// needs no password.
+pub async fn publish(
+    State(outside): State<Outside>,
+    body: Result<Bytes, BytesRejection>,
+) -> Answer<Listing> {
+    let Publish { repo } = read(body)?;
+    let repo = repo.trim();
+    if !is_repository(repo) {
+        return Err(Refusal::wrong(format!("“{repo}” is no repository. Write it as owner/name")));
+    }
+    let id = repo.to_lowercase();
+    let known = outside.sql("select * from apps where repo = ?1", vec![json!(id)]).await?;
+    let known = known.first();
+    if known.is_some_and(|row| row["blocked"] == 1) {
+        return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Discover"));
+    }
+    let (commit, package) = match latest(&outside, repo).await {
+        Ok(Some((_, package))) if package.tags.iter().any(|tag| tag == UNLISTED) => {
+            take_out(&outside, &id).await?;
+            return Err(Refusal::new(
+                StatusCode::GONE,
+                "it has the tag `unlisted`, so it is not in Discover",
+            ));
+        }
+        Ok(Some(found)) => found,
+        Ok(None) => {
+            take_out(&outside, &id).await?;
+            let problem = format!("there is no public repository {repo} with a file salmos.json");
+            return Err(Refusal::new(StatusCode::NOT_FOUND, problem));
+        }
+        Err(refusal) => return Err(refusal),
+    };
+    check(&package)?;
+    let before: Option<Listing> = known.and_then(listing);
+    let at_ms = match &before {
+        Some(before) if before.commit == commit => before.at_ms,
+        _ => outside.now(),
+    };
+    let used = before.map_or(0, |before| before.used);
+    let listing = Listing { repo: repo.into(), package, commit, at_ms, used };
+    let values = vec![
+        json!(id),
+        json!(json!(listing).to_string()),
+        json!(search_words(&listing)),
+        json!(name_of(listing.package.kind)),
+        json!(at_ms),
+    ];
+    let keep = "insert into apps (repo, listing, words, kind, at_ms) values (?1, ?2, ?3, ?4, ?5) \
+        on conflict (repo) do update set listing = ?2, words = ?3, kind = ?4, at_ms = ?5";
+    outside.sql(keep, values).await?;
+    Ok(Json(listing))
+}
+
+/// Somebody got an app. Each person counts once.
+pub async fn got(
+    State(outside): State<Outside>,
+    body: Result<Bytes, BytesRejection>,
+) -> Answer<Value> {
+    let Got { repo, who } = read(body)?;
+    if who.len() != 64 || !who.bytes().all(|it| it.is_ascii_hexdigit()) {
+        return Err(Refusal::wrong("`who` is a SHA-256 in hex"));
+    }
+    let id = json!(repo.to_lowercase());
+    let count = "insert or ignore into uses (repo, who) select repo, ?2 from apps where repo = ?1 returning who";
+    if !outside.sql(count, vec![id.clone(), json!(who)]).await?.is_empty() {
+        outside.sql("update apps set used = used + 1 where repo = ?1", vec![id]).await?;
+    }
+    Ok(nothing())
+}
+
+async fn take_out(outside: &Outside, id: &str) -> Result<(), Refusal> {
+    outside.sql("delete from apps where repo = ?1", vec![json!(id)]).await.map(|_| ())
+}
+
+/// What others read about an app has to fit on a card.
+fn check(package: &Package) -> Result<(), Refusal> {
+    let is_line = |text: &str, most: usize| {
+        !text.trim().is_empty() && text.chars().count() <= most && !text.contains(char::is_control)
+    };
+    let tags = &package.tags;
+    let problem = match package {
+        it if it.kind == PackageKind::Settings => {
+            "settings are only for the person that they belong to"
+        }
+        it if !is_line(&it.name, MAX_NAME) => "`name` has to be one line with at most 60 letters",
+        it if !is_line(&it.about, MAX_ABOUT) => {
+            "`about` has to be one line with at most 200 letters"
+        }
+        it if !is_line(&it.version, 20) => "`version` has to be something like 1.2",
+        _ if tags.len() > MAX_TAGS || !tags.iter().all(|tag| is_line(tag, 20)) => {
+            "at most 8 `tags`, with at most 20 letters each"
+        }
+        _ => return Ok(()),
+    };
+    Err(Refusal::wrong(format!("salmos.json: {problem}")))
+}
+
+fn listing(row: &Value) -> Option<Listing> {
+    let listing: Listing = column(row, "listing")?;
+    Some(Listing { used: row["used"].as_u64().unwrap_or_default(), ..listing })
+}
+
+/// Everything that a search can find, in one text. A tag stands between two `#`, so that it can be asked for
+/// as a whole.
+fn search_words(listing: &Listing) -> String {
+    let Package { name, about, tags, .. } = &listing.package;
+    let tags: String = tags.iter().map(|tag| tag_word(tag)).collect();
+    format!("{} {} {} {tags}", into_word(name), into_word(about), listing.repo).to_lowercase()
+}
+
+fn tag_word(tag: &str) -> String {
+    format!("#{}#", into_word(tag).trim().to_lowercase())
+}
+
+/// Without the letter that marks a tag.
+fn into_word(text: &str) -> String {
+    text.replace('#', " ")
+}
+
+fn name_of(kind: PackageKind) -> &'static str {
+    match kind {
+        PackageKind::App => "app",
+        PackageKind::Theme => "theme",
+        PackageKind::Space => "space",
+        PackageKind::Settings => "settings",
+    }
+}

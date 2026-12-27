@@ -6,6 +6,7 @@
 //! - [`net`]: sharing a desktop over WebSocket or QUIC.
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`chat`]: connections to IRC networks.
+//! - [`online`]: the small server of SalmOS, for the marketplace and letters between people.
 //! - [`package`]: apps and other things that somebody shares, from GitHub or behind a link.
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
@@ -32,6 +33,8 @@ mod http;
 pub mod mail;
 #[cfg(not(target_family = "wasm"))]
 pub mod net;
+#[cfg(not(target_family = "wasm"))]
+pub mod online;
 #[cfg(not(target_family = "wasm"))]
 pub mod package;
 #[cfg(not(target_family = "wasm"))]
