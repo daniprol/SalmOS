@@ -7,14 +7,16 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 use os_core::online::{Got, Publish, Search};
+use os_core::package::repo_of;
 use os_core::{Listing, Package, PackageKind};
 use serde_json::{Value, json};
 
-use crate::repository::{is_repository, latest};
+use crate::repository::latest;
 use crate::{Answer, Outside, Refusal, column, nothing, read};
 
 /// An app with this tag is in a repository for its friends, and not in the list.
 const UNLISTED: &str = "unlisted";
+const MAX_REPO: usize = 140;
 const MAX_NAME: usize = 60;
 const MAX_ABOUT: usize = 200;
 const MAX_TAGS: usize = 8;
@@ -47,17 +49,17 @@ pub async fn publish(
     body: Result<Bytes, BytesRejection>,
 ) -> Answer<Listing> {
     let Publish { repo } = read(body)?;
-    let repo = repo.trim();
-    if !is_repository(repo) {
+    // Nothing but such a name ever gets into an address.
+    let Some(repo) = repo_of(&repo).filter(|it| it.len() <= MAX_REPO) else {
         return Err(Refusal::wrong(format!("“{repo}” is no repository. Write it as owner/name")));
-    }
+    };
     let id = repo.to_lowercase();
     let known = outside.sql("select * from apps where repo = ?1", vec![json!(id)]).await?;
     let known = known.first();
     if known.is_some_and(|row| row["blocked"] == 1) {
         return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Discover"));
     }
-    let (commit, package) = match latest(&outside, repo).await {
+    let (commit, package) = match latest(&outside, &repo).await {
         Ok(Some((_, package))) if package.tags.iter().any(|tag| tag == UNLISTED) => {
             take_out(&outside, &id).await?;
             return Err(Refusal::new(
@@ -68,7 +70,9 @@ pub async fn publish(
         Ok(Some(found)) => found,
         Ok(None) => {
             take_out(&outside, &id).await?;
-            let problem = format!("there is no public repository {repo} with a file salmos.json");
+            let problem = format!(
+                "there is no public repository {repo} with a file salmos.json, so it is not in Discover"
+            );
             return Err(Refusal::new(StatusCode::NOT_FOUND, problem));
         }
         Err(refusal) => return Err(refusal),
@@ -80,7 +84,7 @@ pub async fn publish(
         _ => outside.now(),
     };
     let used = before.map_or(0, |before| before.used);
-    let listing = Listing { repo: repo.into(), package, commit, at_ms, used };
+    let listing = Listing { repo, package, commit, at_ms, used };
     let values = vec![
         json!(id),
         json!(json!(listing).to_string()),

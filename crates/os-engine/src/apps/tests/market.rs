@@ -1,0 +1,214 @@
+//! The marketplace in the app drawer, with a server that only this test has.
+
+use std::sync::Mutex;
+
+use os_core::{Listing, Online, PackageSource, PackedFile, Search};
+
+use super::*;
+use crate::harness::agent;
+
+const TRIPS: &str = "app = { title = 'Trips', icon = 'globe', capabilities = {} }
+function update(m) end
+function view(m) return Window('Trips', { Text('Lisbon') }) end";
+
+/// What the server was asked.
+type Asked = Arc<Mutex<Vec<String>>>;
+
+fn trips(code: &str) -> Package {
+    Package {
+        id: "trips".into(),
+        name: "Trips".into(),
+        version: "1.0".into(),
+        about: "Plans a trip".into(),
+        tags: vec!["travel".into()],
+        entry: "app.lua".into(),
+        files: [("app.lua".to_string(), PackedFile::Text(code.into()))].into(),
+        ..Package::default()
+    }
+}
+
+fn server(asked: Asked) -> Online {
+    let refuse = || OsError::Invalid("not here".into());
+    let note = move |line: String| asked.lock().unwrap().push(line);
+    let (find, publish, got) = (note.clone(), note.clone(), note);
+    let listing = |repo: &str| Listing {
+        repo: repo.into(),
+        package: trips(""),
+        commit: "c1".into(),
+        at_ms: 1,
+        used: 12,
+    };
+    Online {
+        find_apps: Arc::new(move |search: Search| {
+            find(format!("find {:?} {:?}", search.words, search.tag));
+            if search.words == "storm" {
+                return Err(OsError::Invalid("no way to the server".into()));
+            }
+            Ok(vec![listing("ana/trips")])
+        }),
+        publish: Arc::new(move |repo: String| {
+            publish(format!("publish {repo}"));
+            Ok(listing(&repo))
+        }),
+        got: Arc::new(move |repo| {
+            got(format!("got {repo}"));
+            Ok(())
+        }),
+        find_card: Arc::new(move |_| Err(refuse())),
+        keep_card: Arc::new(move |_| Err(refuse())),
+        send: Arc::new(move |_| Err(refuse())),
+        receive: Arc::new(move || Err(refuse())),
+    }
+}
+
+/// A desktop with a marketplace, and what is in every repository.
+fn market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
+    let asked = Asked::default();
+    let online = server(asked.clone());
+    let mut desk = desk_from(&[], |config| {
+        config.online =
+            Some(Box::new(move |settings| (!settings.server.is_empty()).then(|| online.clone())));
+        config.package_reader = Some(Arc::new(move |address| {
+            let source = PackageSource::Repo { repo: address.into(), commit: "c1".into() };
+            let package = repository.lock().unwrap().clone();
+            if package.name.is_empty() {
+                return Err(OsError::Invalid("no package".into()));
+            }
+            Ok((package, source))
+        }));
+    });
+    let server = json!({ "key": "online.server", "value": "https://apps.example" });
+    desk.os("os.setting", server);
+    (desk, asked)
+}
+
+fn settle(desk: &mut Desk) {
+    assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+}
+
+#[test]
+fn an_app_is_found_looked_at_and_kept() {
+    let (mut desk, asked) = market(Arc::new(Mutex::new(trips(TRIPS))));
+    desk.open("drawer");
+    desk.choose("drawer", "shelf", "Discover");
+    settle(&mut desk);
+    let page = desk.text("drawer");
+    assert!(page.contains("by ana") && page.contains("Travel · 12 use it"), "{page}");
+
+    desk.act("drawer", "kind", Interaction::Pick(3));
+    settle(&mut desk);
+    desk.click("drawer", "look_at:ana/trips");
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("github.com/ana/trips"));
+    assert_eq!(*asked.lock().unwrap(), [r#"find "" """#, r#"find "" "travel""#], "not kept yet");
+    desk.click("drawer", "get");
+    settle(&mut desk);
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "got ana/trips");
+    assert_eq!(desk.items("drawer", "pick"), ["Trips"]);
+}
+
+#[test]
+fn without_a_way_to_the_server_the_page_says_so() {
+    let (mut desk, asked) = market(Arc::default());
+    desk.open("drawer");
+    desk.choose("drawer", "shelf", "Discover");
+    desk.write("drawer", "find", "storm");
+    desk.act("drawer", "find", Interaction::Submit("storm".into()));
+    settle(&mut desk);
+    let page = desk.text("drawer");
+    assert!(page.contains("Your apps work as before.") && page.contains("no way to the server"));
+    desk.click("drawer", "again");
+    settle(&mut desk);
+    assert_eq!(asked.lock().unwrap().iter().filter(|it| it.contains("storm")).count(), 2);
+
+    desk.os("os.setting", json!({ "key": "online.server", "value": "" }));
+    assert!(!desk.items("drawer", "shelf").contains(&"Discover".to_string()));
+}
+
+#[test]
+fn an_app_is_published_when_its_repository_has_it_and_taken_out_without() {
+    let repository = Arc::new(Mutex::new(trips("app = { title = 'Old' }")));
+    let (mut desk, asked) = market(repository.clone());
+    desk.os.open_app_from_source(agent(), "trips", TRIPS).unwrap();
+    desk.open("drawer");
+    desk.click("drawer", "save");
+    desk.click("drawer", "share");
+    desk.click("drawer", "publish");
+    desk.write("drawer", "publish_about", "Plans a trip");
+    desk.write("drawer", "publish_repo", "https://github.com/ana/trips");
+    desk.act("drawer", "publish_tag", Interaction::Pick(2));
+    desk.click("drawer", "publish_write");
+    settle(&mut desk);
+    let manifest = Package::read(&desk.file("apps/trips/salmos.json").unwrap()).unwrap();
+    assert_eq!(
+        (manifest.about.as_str(), manifest.tags.join(" ")),
+        ("Plans a trip", "travel".into())
+    );
+    assert!(manifest.files.is_empty() && manifest.data.is_none());
+    assert_eq!(desk.file("apps/trips/app.lua").unwrap(), TRIPS);
+
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("has something else than apps/trips"));
+    assert!(
+        desk.window("drawer").find("publish_go").is_none(),
+        "the repository has an old version"
+    );
+
+    assert!(desk.window("drawer").find("publish_go").is_none());
+    *repository.lock().unwrap() = trips(TRIPS);
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    assert!(asked.lock().unwrap().is_empty());
+    desk.click("drawer", "publish_go");
+    settle(&mut desk);
+    assert_eq!(*asked.lock().unwrap(), ["publish ana/trips"]);
+    assert!(desk.text("drawer").contains("It is in Discover now"));
+
+    *repository.lock().unwrap() = Package::default();
+    desk.write("drawer", "publish_repo", "ana/trips");
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("Take it out of Discover"));
+    desk.click("drawer", "publish_go");
+    settle(&mut desk);
+    assert_eq!(asked.lock().unwrap().len(), 2, "the server looks again, and takes it out");
+
+    desk.write("drawer", "publish_version", "1.1");
+    let button = desk.window("drawer").find("publish_write").cloned();
+    assert!(button.is_some(), "the files say something else now");
+    desk.click("drawer", "back");
+    assert!(desk.window("drawer").find("export_folder").is_some());
+}
+
+#[test]
+fn an_app_that_does_not_start_is_not_published() {
+    let mut desk = desk_from(&[], |config| {
+        std::fs::create_dir_all(&config.drawer).unwrap();
+        std::fs::write(config.drawer.join("broken.lua"), "app = {").unwrap();
+    });
+    desk.os("os.setting", json!({ "key": "online.server", "value": "https://apps.example" }));
+    desk.open("drawer");
+    desk.click("drawer", "share");
+    desk.click("drawer", "publish");
+    desk.write("drawer", "publish_about", "Breaks");
+    let write = Interaction::Click.into_message(Actor::Human, "drawer", "publish_write");
+    let _ = desk.os.dispatch(write);
+    settle(&mut desk);
+    assert_eq!(desk.file("apps/broken/salmos.json"), None);
+    assert!(desk.window("drawer").find("publish_write").is_some());
+}
+
+#[test]
+fn an_agent_publishes_nothing_by_itself() {
+    let (mut desk, asked) = market(Arc::new(Mutex::new(trips(TRIPS))));
+    desk.open("drawer");
+    let publish = Message::new(agent(), "drawer", "publish", json!({}));
+    let _ = desk.os.dispatch(publish);
+    for (msg_type, value) in [("publish_repo", "ana/trips"), ("publish_go", "")] {
+        let _ =
+            desk.os.dispatch(Message::new(agent(), "drawer", msg_type, json!({ "value": value })));
+    }
+    settle(&mut desk);
+    assert!(asked.lock().unwrap().is_empty());
+}
