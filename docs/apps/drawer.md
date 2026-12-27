@@ -8,8 +8,8 @@ The **App drawer** keeps the ones that you like.
 Open **App drawer** and choose **Not saved** at the left. It has every app of the agent that is open and that
 the drawer doesn't have yet. Choose one and press **Save**. The drawer keeps its code, together with all that the agent changed in it later.
 
-It does not keep the data. A saved timer starts at 00:00 each time you open it, unless the app writes its
-data to a file.
+It keeps what the app [remembers](rules.md), and says how much that is under **What is in it**. An app that remembers
+nothing starts from the beginning each time that you open it.
 
 ![The app drawer: tags at the left, the apps in the middle, and the chosen app at the right](../images/drawer.png)
 
@@ -29,28 +29,31 @@ them. They appear at the left, and a click on one shows only those apps. ++ctrl+
 
 ## Share an app
 
-**Export** writes the app to `apps/` in your workspace, as one file such as `water.salmos` that anybody can read in an
-editor. Send that file, or put it on the web and send the link. No SalmOS server is needed: any place with an `https`
-link to a plain file works, such as a gist on GitHub or your own website.
+Choose an app and press the share button. There are two ways, and each writes to `apps/` in your workspace:
 
-The file is a [package](packages.md). It has the code, and a list of what the app may do. That list is a limit:
-whatever the code says, the app gets nothing that is not in it.
+- **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. No SalmOS server is needed: any
+  place with an `https` link to a plain file works, such as a gist on GitHub or your own website.
+- **A repository on GitHub**: a folder with the code and a file `salmos.json`. Put it into a
+  [public repository](packages.md#a-package-in-a-repository), and others get your app as `owner/repo`.
 
-For an app that you want to keep improving, make a [repository on GitHub](packages.md#a-package-in-a-repository).
+When the app remembers something, such as your trips, you can send that along in the file. It is off at first,
+because everybody who opens the file can read it. A repository never gets your data.
+
+Both are [packages](packages.md). They have the code, and a list of what the app may do. That list is a limit: whatever
+the code says, the app gets nothing that is not in it.
 
 ## Get an app from somebody else
 
-Press the import button in the toolbar. Then
+- Write `owner/repo` or paste a link into the field at the top, and press ++enter++. The link to the page of a file on
+  GitHub, or to a gist with one file, works too.
+- Or open a `.salmos` file with a double click in Files, or press the button at the left of the field, which shows
+  the packages, Lua files and themes in your workspace.
 
-- write a repository on GitHub, such as `ana/trips`, and press ++enter++, or
-- paste a link and press ++enter++. The link to the page of a file on GitHub, or to a gist with one file, works too, or
-- choose a file. SalmOS shows the packages and Lua files in your workspace, so copy it there first.
+![An app from somebody else: what it may do and where, before you get it](../images/import.png)
 
-![An app from a link: where it is from, what it can do, and its code below](../images/import.png)
-
-You see where the app is from, each thing that it can do, when SalmOS asks you about it, and its code. Nothing is kept
-until you press **Add to the drawer**. After that, the app never gets more than you saw. The author can change the
-file later, but your app stays as it is. To get a new version, import it again.
+You see where the app is from, each thing that it may do and where, and its code. **Try it first** opens it in a window
+with practice files, where it can't reach anything of yours. Nothing is kept until you press **Get it**. After that,
+the app never gets more than you saw.
 
 The app stays somebody else's work:
 
@@ -59,11 +62,11 @@ The app stays somebody else's work:
 - The drawer shows where it is from.
 - Its texts are [not from you](../agents/modes.md). An agent that looks at the app asks more, in every mode.
 
-!!! warning "Look before you add"
+!!! warning "Look before you get it"
     To show you the name and the abilities, SalmOS runs the first lines of the code, in the sandbox: it
     reaches no file, no network and no other window.
 
-A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in on the same page.
+A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in the same way.
 
 ## Where the files are
 

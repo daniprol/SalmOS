@@ -62,5 +62,5 @@ It is the same JSON, with the code in `files`:
 }
 ```
 
-**Export** in the [app drawer](drawer.md) makes such a file. A file in it that is no text is written as
+The [app drawer](drawer.md#share-an-app) makes such a file. A file in it that is no text is written as
 `{ "base64": "..." }`.

@@ -12,6 +12,7 @@ use crate::event::{Actor, Command, EventRecord, Message};
 use crate::language::Language;
 use crate::mode::Source;
 use crate::package::{Installed, May};
+use crate::people::Circle;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
@@ -176,6 +177,9 @@ pub struct SystemInfo {
     /// The open invitations to this desktop, with their secret links.
     #[serde(default)]
     pub invites: Vec<Invite>,
+    /// The people that the person knows. Their agents can ask each other.
+    #[serde(default)]
+    pub circle: Circle,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,
     /// Every change that can be undone or redone, oldest first.

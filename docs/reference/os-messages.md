@@ -40,8 +40,9 @@ Only the person at this computer can send these. In a window whose code an agent
 | :-- | :-- | :-- |
 | `os.save_app` | | Keeps the app of the window in the [app drawer](../apps/drawer.md), with all its patches |
 | `os.tag_app` | `app`, `tags` | `tags` is a text with commas, such as `time, kitchen` |
-| `os.export_app` | `app`, `with_data?` | Writes the app as a [package](../apps/packages.md) to `apps/<app>.salmos` in the workspace. `with_data` puts what it remembers into it |
+| `os.export_app` | `app`, `with_data?`, `as_folder?` | Writes the app as a [package](../apps/packages.md) to `apps/<app>.salmos` in the workspace. `with_data` puts what it remembers into it. `as_folder` writes the folder `apps/<app>/` for a repository, without data |
 | `os.import_app` | `package`, `source` | Keeps the app of a [package](../apps/packages.md). It never gets more abilities than it has at this moment. `source` says where it is from, such as `{ "from": "link", "address": "a.example/water.lua", "site": "a.example" }` |
+| `os.try_app` | `package`, `source` | Opens the app of a package with practice files, without keeping it |
 | `os.remove_app` | `app` | Takes the app out of the drawer |
 
 `os.open` opens the apps of the drawer too.
