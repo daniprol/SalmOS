@@ -194,6 +194,18 @@ impl Runtime {
                     names.join(", "),
                 )
             }
+            ToolCall::WorkOnCopy { attempts: 0 | 1 } => Words::new(
+                StepKind::Look,
+                tr("Making a copy of your files"),
+                tr("Made a copy of your files"),
+                String::new(),
+            ),
+            ToolCall::WorkOnCopy { attempts } => Words::new(
+                StepKind::Agents,
+                tr("Making {what} attempts"),
+                tr("Made {what} attempts"),
+                attempts.to_string(),
+            ),
             ToolCall::Reply { .. } => {
                 Words::new(StepKind::Say, tr("Answering"), tr("Answered"), String::new())
             }

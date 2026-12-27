@@ -173,6 +173,10 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::Browse { action: PageAction::CloseTab { .. }, .. } if !trusted => {
             Verdict::Deny("only the person can close a tab".into())
         }
+        // An agent can't decide about its own work.
+        Command::KeepBranch { .. } if !trusted => {
+            Verdict::Deny("only the person can keep what is in a copy".into())
+        }
         // It goes to the bin, and undo brings it back. That is enough for the person's own hands.
         Command::DeletePath { .. } if !trusted => Verdict::Ask,
         // Nothing brings it back, so nobody else can even ask.
@@ -346,9 +350,11 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         }
         Command::Mail { .. } | Command::Copy { .. } => Some(Capability::Mail),
         // It has the data of all windows.
-        Command::ReadChanges { .. } | Command::ReadBuild { .. } | Command::ReadTheme { .. } => {
-            Some(Capability::Desktop)
-        }
+        Command::ReadChanges { .. }
+        | Command::ReadBuild { .. }
+        | Command::ReadBranch { .. }
+        | Command::KeepBranch { .. }
+        | Command::ReadTheme { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
         Command::UseService { .. } | Command::ReportError { .. } => None,
     }
