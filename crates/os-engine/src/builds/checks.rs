@@ -23,7 +23,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use os_core::{App, Capability, FitCheck, IconName, UiNode};
+use os_core::{Capability, FitCheck, IconName, May, UiNode};
 
 use super::code::{Files, mistakes, one_file};
 use problems::{Fits, Problems};
@@ -64,8 +64,7 @@ impl Report {
 pub struct About {
     pub title: String,
     pub icon: IconName,
-    pub capabilities: Vec<Capability>,
-    pub services: Vec<String>,
+    pub may: May,
     /// The first thing that the person sees.
     pub view: UiNode,
 }
@@ -101,8 +100,7 @@ fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
     let about = Some(About {
         title: app.app.info().title,
         icon: app.app.info().icon,
-        capabilities: app.capabilities.to_vec(),
-        services: app.app.services(),
+        may: May::of(&app.app),
         view: app.view.clone(),
     });
     let mut report = Report { about, ..Report::default() };

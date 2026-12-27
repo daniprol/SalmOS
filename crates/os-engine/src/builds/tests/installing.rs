@@ -80,8 +80,8 @@ fn only_a_ready_version_that_the_person_saw_is_installed() {
     }
     // What it may do is what the person read before they pressed the button.
     let (mut fewer, mut without) = (passed(), passed());
-    fewer.about.as_mut().unwrap().capabilities = ALL[..2].to_vec();
-    without.about.as_mut().unwrap().services.clear();
+    fewer.about.as_mut().unwrap().may.capabilities = ALL[..2].to_vec();
+    without.about.as_mut().unwrap().may.services.clear();
     for report in [fewer, without] {
         desk.check(&id, report);
         desk.os.set_build_state(&id, BuildState::Ready).unwrap();

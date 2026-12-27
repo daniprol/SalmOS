@@ -21,7 +21,7 @@ An app is a public repository on GitHub with a file `salmos.json`:
 }
 ```
 
-Tell the server about it, from the App drawer or like this:
+[The App drawer](../apps/drawer.md#publish-your-app) writes this file and tells the server about it. Without SalmOS, this does it:
 
 ```bash
 curl https://<server>/api/apps --json '{ "repo": "ana/trips" }'

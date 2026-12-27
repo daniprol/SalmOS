@@ -1,12 +1,16 @@
 //! Gets a package that somebody shares: from a repository on GitHub, or from a link to one file. There is
 //! no server of SalmOS in between.
 //!
-//! It is only data here. Nothing in it runs, and the person sees it before they keep it.
+//! It is only data here. Nothing in it runs, and the person sees it before they keep it. [`fetch`] gets the
+//! data that an app asks for later, in the same way.
 
+mod fetch;
 mod github;
 mod link;
 #[cfg(test)]
 mod website;
+
+pub use fetch::fetch;
 
 use std::io::Read;
 use std::time::Duration;
@@ -18,6 +22,8 @@ use ureq::{Agent, Body, ResponseExt};
 
 use crate::http::{certificates, is_this_computer, no_answer};
 
+/// How often an address can lead to another one.
+const MAX_REDIRECTS: u32 = 5;
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// A [`os_core::PackageReader`]. The words are `owner/repo` or a link.
@@ -31,11 +37,16 @@ pub fn read(words: &str) -> Result<(Package, PackageSource), OsError> {
 /// Goes wherever the address leads, but only over a safe connection. It has no key with it. An answer
 /// with an error is an answer too.
 fn ask(address: &str) -> Result<Response<Body>, OsError> {
+    ask_through(address, MAX_REDIRECTS)
+}
+
+fn ask_through(address: &str, redirects: u32) -> Result<Response<Body>, OsError> {
     let is_local = is_this_computer(address);
     let mut settings = Agent::config_builder()
         .tls_config(certificates())
         .http_status_as_error(false)
         .https_only(!is_local)
+        .max_redirects(redirects)
         .timeout_global(Some(PATIENCE));
     if is_local {
         settings = settings.proxy(None);
@@ -54,7 +65,7 @@ fn site_of(answer: &Response<Body>) -> String {
 }
 
 /// What an address gives, or why it gives nothing.
-fn content(mut answer: Response<Body>) -> Result<Vec<u8>, OsError> {
+fn content(mut answer: Response<Body>, max_bytes: u64) -> Result<Vec<u8>, OsError> {
     let site = site_of(&answer);
     if !answer.status().is_success() {
         let code = answer.status().as_u16();
@@ -63,7 +74,7 @@ fn content(mut answer: Response<Body>) -> Result<Vec<u8>, OsError> {
             &[("site", &site), ("code", &code)],
         )));
     }
-    answer.body_mut().with_config().limit(MAX_BYTES).read_to_vec().map_err(|error| match error {
+    answer.body_mut().with_config().limit(max_bytes).read_to_vec().map_err(|error| match error {
         ureq::Error::BodyExceedsLimit(_) => {
             OsError::Web(tr("that file is too large for an app").into())
         }

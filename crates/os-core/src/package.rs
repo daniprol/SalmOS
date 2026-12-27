@@ -19,11 +19,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
 use crate::mode::Source;
+use crate::ui::IconName;
 pub use may::May;
 
 /// The name of the file in a repository.
@@ -50,6 +51,9 @@ pub struct Package {
     pub news: String,
     #[serde(default)]
     pub kind: PackageKind,
+    /// The picture beside its name in lists. An app says it itself too, but a list has only this.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "known_icon")]
+    pub icon: Option<IconName>,
     /// The file that it begins with: `app.lua` or `theme.json` when the author doesn't say it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub entry: String,
@@ -178,6 +182,11 @@ impl fmt::Display for PackageSource {
     }
 }
 
+/// A newer SalmOS can have more icons. That is no reason to refuse the package.
+fn known_icon<'de, D: Deserializer<'de>>(icon: D) -> Result<Option<IconName>, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(icon)?).ok())
+}
+
 /// `ana/trips` for the ways in which people write the address of a repository on GitHub.
 pub fn repo_of(words: &str) -> Option<String> {
     let words = words.trim();
@@ -271,6 +280,20 @@ impl Package {
             PackedFile::Bytes { .. } => None,
         }
     }
+}
+
+/// The part of [`CHANGES`] about the newest version, which is below the first `## `. Without such titles, it is all of it.
+pub fn newest(changes: &str) -> String {
+    let lines: Vec<&str> = changes.lines().collect();
+    let is_title = |line: &&str| line.starts_with("## ");
+    let news = match lines.iter().position(is_title) {
+        Some(title) => {
+            let rest = &lines[title + 1..];
+            &rest[..rest.iter().position(is_title).unwrap_or(rest.len())]
+        }
+        None => &lines[..],
+    };
+    news.join("\n").trim().into()
 }
 
 /// Whether a path stays in its folder, on every system.

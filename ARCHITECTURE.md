@@ -63,6 +63,11 @@ person, agent, remote viewer, timer
 - **A shared app never gets more than the person saw.** The line `-- may:` at the top of its file is a limit, which
   `lua/pin.rs` keeps on every start. The drawer writes it before the person sees the app. It comes from
   a repository or the address of a file (`os-adapters/src/package/`), and has the mark of where it is from for ever.
+- **An app stays in the folders and websites that it names.** `effects/limits.rs` compares each command with them, after
+  following links, and `permissions.rs` refuses the rest. `cmd.fetch` is the only network of an app without `shell`. It only
+  reads, over https, and `os-adapters/src/package/fetch.rs` checks every redirect again.
+- **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only `Actor::Human` takes one: the
+  version that they saw, from the place that the app came from. What they took away from the app stays away.
 - **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.
 - **A compiled app is a program without a world.** It has the target WASI, but SalmOS gives it only an input, an output
   and a clock (`wasm/wasi.rs`), and counts its steps and memory. Each call starts it again with one JSON object

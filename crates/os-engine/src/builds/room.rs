@@ -3,12 +3,12 @@
 
 use std::path::Path;
 
-use os_core::{Actor, Capability, Command, Mode, OsError, tr, tr_with};
+use os_core::{Actor, App, Command, Mode, OsError, tr, tr_with};
 use serde_json::json;
 
 use super::code::{Files, samples};
 use crate::effects::{Outcome, Workspace, files};
-use crate::permissions::{Access, Attempt, Reach, Verdict, check};
+use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::search;
 
 /// The most that one search finds, as on the desktop.
@@ -53,13 +53,13 @@ impl Room {
         &self,
         window_id: &str,
         command: &Command,
-        capabilities: &[Capability],
+        app: &dyn App,
     ) -> Result<Outcome, OsError> {
         let verdict = check(&Attempt {
             actor: &Actor::Human,
             window_id,
             command,
-            capabilities,
+            capabilities: &app.capabilities(),
             code_was_patched: true,
             overwrites: false,
             // Only what is refused counts here.
@@ -67,6 +67,7 @@ impl Room {
             has_foreign: false,
             is_for_person: true,
             reach: Reach::default(),
+            limits: Limits::of(app, &self.workspace, command),
             stays_on_copy: false,
             access: Access::Reads,
         });
@@ -86,8 +87,12 @@ impl Room {
             }
             Command::RunShell { .. } => tr("run commands"),
             Command::AskAgent { .. } => tr("ask the agent"),
-            Command::Browse { .. } | Command::ReadPackage { .. } => tr("use the web"),
+            Command::Browse { .. }
+            | Command::ReadPackage { .. }
+            | Command::ReadUpdate { .. }
+            | Command::Market { .. } => tr("use the web"),
             Command::UseService { .. } => tr("use outside services"),
+            Command::Fetch { .. } => tr("get data from websites"),
             Command::Mail { .. } | Command::Copy { .. } => tr("use your mail"),
             Command::Chat { .. } => tr("chat with other people"),
             Command::OpenPicture { .. } => tr("open pictures"),
