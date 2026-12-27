@@ -22,17 +22,20 @@
 -- COMMANDS
 --   `update` returns the model and a list of these. Results come back as messages.
 --     cmd.read_file(path)                  -> file_read { path, content }
---     cmd.write_file(path, content)        -> file_written { path }
+--     cmd.write_file(path, content)        -> file_written { path }. With "" for a name with .xlsx it
+--                                             makes a new Excel file
 --     cmd.open_document(path)              -> document { path, lines, version, saved, problem,
 --                                             selection }, for a `Document` widget. `lines` is how
 --                                             many. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
 --                                             else is selected. `read_only` and `refused` say why
---                                             it can't be changed, or not be saved as it is now.
---                                             For a CSV file it also has `cells`, the
---                                             name of what is selected, `cell` { name, text, shown }, the
---                                             one with the keyboard, and `numbers` { count, sum, average,
---                                             min, max } of those that are selected
+--                                             it can't be changed, or not be saved as it is now. For a
+--                                             table it also has `cells`, the name of what is selected,
+--                                             `cell` { name, text, shown, looks }, the one with the
+--                                             keyboard, and `numbers` { count, sum, average, min, max }
+--                                             of those that are selected. For an Excel file it has
+--                                             `sheets`, each { name, hidden }, and `sheet`, the name of
+--                                             the one that shows
 --     cmd.close_document(path)             when no widget shows it any more. What was typed is saved
 --     cmd.edit_document(path, steps)       changes it, as in { { at = 3, old = { "b" }, new = { "c" } } }:
 --                                             the line 3 is "b" and becomes "c". It fails when the old
@@ -41,15 +44,23 @@
 --                                             does it for all places with these words, or only for
 --                                             the one that is selected in `replace.at`
 --     cmd.edit_document { path = p, table = { { change = "put", at = "B2", text = "=SUM(B3:B9)" } } }
---                                             changes a CSV file as a table, and formulas follow the
+--                                             changes a CSV or Excel file as a table, and formulas follow the
 --                                             cells that move. The changes are put { at, text }, with a
 --                                             tab between cells and a line for each row, insert { at }
 --                                             and remove { at } for rows "3:4" or columns "B", fill
 --                                             { at, from }, which goes on with the cells `from` in those
 --                                             of `at`, and sort { by, down, at } by the column of "B2",
----                                             with the rows around it up to an empty one
+---                                             with the rows around it up to an empty one. Only in an
+--                                             Excel file: look { at, look, on }, where `look` is "bold",
+--                                             "italic", "underlined", "struck" or one of { ink = "#ff8800" },
+--                                             { ground = "#ffeeaa" }, { side = "center" } and
+--                                             { format = "0.00%" }, and `on = false` takes it away, width
+--                                             { at, letters } for columns, merge { at }, unmerge { at },
+--                                             add_sheet { name } and rename_sheet { sheet, name }. There
+--                                             `at`, `from` and `by` name the first sheet, or another one as
+--                                             in "Prices!B2" and "'My prices'!B2"
 --     cmd.read_cells(path, at)             -> cells_read { path, at, rows }, the numbers and texts in
---                                             cells such as "B2:C9" or "B:B", also those that formulas
+--                                             cells such as "B2:C9", "B:B" or "Prices!B:B", also those that formulas
 --                                             give. Each of `rows` is a list. The file must be open
 --     cmd.edit_document { path = p, take_back = { against = other } }
 --                                             makes the text the same as in this other open document,
@@ -301,18 +312,28 @@ define_widget("Feed", "feed", { "id", "rows" },
 
 -- A text file, for reading and writing. It must be open, see `cmd.open_document`. The OS shows its lines,
 -- takes what the person types, and saves it, so the app does nothing for that. "code" has numbers and
--- colors, "page" is for prose, and "table" shows a CSV file as cells. When `show` changes, it goes there, as in
+-- colors, "page" is for prose, and "table" shows a CSV or Excel file as cells. `sheet` is the name of
+-- the sheet of an Excel file, or the first one shows. When `show` changes, it goes there, as in
 -- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters.
 -- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`. `find` marks these words.
 -- `against = "old.txt"` shows what is different from this other open file
 local spot = check.record({ line = position }, { letter = position })
 local selection = check.record({ from = spot }, { to = spot })
+local plain_look = one_of { "bold", "italic", "underlined", "struck" }
+local one_look = check.record({}, { ink = text, ground = text, format = text,
+  side = one_of { "left", "center", "right" } })
+-- One look of cells, such as "bold" or `{ ground = "#ffeeaa" }`.
+local function cell_look(value)
+  if type(value) == "table" then return one_look(value) end
+  return plain_look(value)
+end
 -- Without its second end, it is a place where nothing is selected.
 local function with_end(it)
   if it then it.to = it.to or { line = it.from.line, letter = it.from.letter } end
 end
 define_widget("Document", "document", { "id", "path", "look" }, { id = text, path = text },
-  { look = one_of { "code", "page", "table" }, show = selection, find = text, against = text },
+  { look = one_of { "code", "page", "table" }, sheet = text, show = selection, find = text,
+    against = text },
   function(document) with_end(document.show) end)
 
 -- Commands
@@ -327,8 +348,10 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
     { old = texts, new = texts, step = one_of { "lines" } })),
   replace = check.record({ words = text, with = text }, { at = selection }),
   table = list_of(check.record(
-    { change = one_of { "put", "insert", "remove", "fill", "sort" } },
-    { at = text, text = text, from = text, by = text, down = flag })),
+    { change = one_of { "put", "insert", "remove", "fill", "sort", "look", "width", "merge",
+      "unmerge", "add_sheet", "rename_sheet" } },
+    { at = text, text = text, from = text, by = text, down = flag, look = cell_look, on = flag,
+      letters = position, sheet = text, name = text })),
   take_back = check.record({ against = text }, { at = selection }) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end

@@ -29,7 +29,7 @@ fn is_note(name: &str) -> bool {
 
 /// Tables, for Sheets.
 fn is_table(name: &str) -> bool {
-    ending(name).is_some_and(|ending| ending == "csv")
+    ending(name).is_some_and(|ending| ["csv", "xlsx", "xlsm"].contains(&ending.as_str()))
 }
 
 pub fn is_viewable(name: &str) -> bool {

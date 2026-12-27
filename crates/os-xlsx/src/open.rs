@@ -96,8 +96,11 @@ pub fn open(bytes: &[u8]) -> Result<Opened, Refused> {
 
 fn read_sheet(book: &mut Book, sheet: &Sheet, texts: &[String]) -> Result<OpenSheet, Refused> {
     let xml = shared::unshare(&book.package.read(&sheet.part)?)?;
+    let mut filled = shared::filled_areas(&xml)?;
     let mut cells = Vec::new();
     cell::each(&xml, |cell| {
+        // The rows come in order, so these are done.
+        filled.retain(|area| area.last.row >= cell.at.row);
         let look = cell.tag.get("s").and_then(|look| look.parse().ok()).unwrap_or(0);
         let value = content(&cell, texts)?;
         let formula = match &cell.formula {
@@ -106,9 +109,11 @@ fn read_sheet(book: &mut Book, sheet: &Sheet, texts: &[String]) -> Result<OpenSh
         };
         let (content, result) = match formula {
             Some(formula) => (Content::Formula(for_people(&formula)), Some(value)),
+            // The formula of another cell put this here.
+            None if filled.iter().any(|area| area.has(cell.at)) => (Content::Empty, Some(value)),
             None => (value, None),
         };
-        if content != Content::Empty || look != 0 {
+        if content != Content::Empty || look != 0 || result.is_some() {
             cells.push(OpenCell { at: cell.at, content, look, result });
         }
         Ok(())

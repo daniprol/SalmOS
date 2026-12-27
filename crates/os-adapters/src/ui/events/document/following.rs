@@ -11,10 +11,14 @@ use crate::ui::events::{Controller, PATIENCE_MS, Scene, find};
 use crate::ui::layout::DocumentView;
 use crate::ui::view_state::WidgetKey;
 
+/// The path of a document, and the name of its sheet.
+type SheetPlace = (String, String);
+
 /// Steps that the desktop doesn't have yet.
 pub struct TypedLines {
     id: WidgetKey,
     path: String,
+    sheet: String,
     /// The version that the desktop had when we last looked.
     version: u64,
     /// Oldest first.
@@ -25,15 +29,16 @@ pub struct TypedLines {
 /// What a widget showed when we last looked.
 #[derive(Default)]
 pub struct Known {
-    path: String,
+    /// Its path and the sheet of a book.
+    place: SheetPlace,
     /// Without colors.
     seen: Seen,
     /// What its app wanted to show.
     show: Option<Selection>,
-    /// Where the person was in the other documents that this widget had.
-    left: HashMap<String, DocumentView>,
-    /// The selection that the OS knows.
-    pub told: Selection,
+    /// Where the person was in the other documents and sheets that this widget had.
+    left: HashMap<SheetPlace, DocumentView>,
+    /// The selection that the OS knows. `None` when it has to hear it in any case.
+    pub told: Option<Selection>,
     /// The lines that the OS was asked for.
     pub asked: Option<Range<usize>>,
 }
@@ -47,8 +52,9 @@ impl Controller {
     ) -> Cow<'d, Desktop> {
         let Some(typed) = &mut self.typed_lines else { return desktop };
         let seen = match find::node(&desktop, &typed.id) {
-            Some(UiNode::Document { path, seen: Some(seen), .. })
-                if *path == typed.path && now_ms < typed.at_ms + PATIENCE_MS =>
+            Some(UiNode::Document { path, sheet, seen: Some(seen), .. })
+                if (path, sheet) == (&typed.path, &typed.sheet)
+                    && now_ms < typed.at_ms + PATIENCE_MS =>
             {
                 seen
             }
@@ -84,11 +90,14 @@ impl Controller {
         selection: Selection,
         scene: Scene,
     ) {
-        let Some(UiNode::Document { path, .. }) = find::node(scene.desktop, id) else { return };
-        let typed = self.typed_lines.take().filter(|it| it.id == *id && it.path == *path);
+        let node = find::node(scene.desktop, id);
+        let Some(UiNode::Document { path, sheet, .. }) = node else { return };
+        let is_there = |it: &TypedLines| (&it.id, &it.path, &it.sheet) == (id, path, sheet);
+        let typed = self.typed_lines.take().filter(is_there);
         let mut typed = typed.unwrap_or_else(|| TypedLines {
             id: id.clone(),
             path: path.clone(),
+            sheet: sheet.clone(),
             version: seen.version,
             pending: Vec::new(),
             at_ms: 0,
@@ -99,7 +108,7 @@ impl Controller {
         if let Some(known) = self.known_documents.get_mut(id) {
             // So this is no news at the next look.
             known.seen.apply(step);
-            known.told = selection;
+            known.told = Some(selection);
         }
     }
 
@@ -119,9 +128,9 @@ impl Controller {
         }
         let mut is_news = false;
         let left_window = had_keyboard.filter(|_| self.view.focus.is_none());
-        for (id, path, show, seen) in found {
+        for (id, place, show, seen) in found {
             let is_left = left_window.is_some_and(|key| key.window == id.window);
-            is_news |= self.follow_document(id, path, show, seen, is_left, desktop);
+            is_news |= self.follow_document(id, place, show, seen, is_left, desktop);
         }
         if is_news {
             self.goes_to_change = false;
@@ -132,7 +141,7 @@ impl Controller {
     fn follow_document(
         &mut self,
         id: WidgetKey,
-        path: &str,
+        place: SheetPlace,
         show: Option<Selection>,
         seen: &Seen,
         is_left: bool,
@@ -142,16 +151,25 @@ impl Controller {
         let known = self.known_documents.entry(id.clone()).or_default();
         let view = self.view.documents.entry(id.clone()).or_default();
         let mut is_news = false;
-        if known.path != path {
+        if known.seen.table.as_ref().map(|table| &table.columns)
+            != seen.table.as_ref().map(|table| &table.columns)
+        {
+            // The document has them now.
+            self.view.widths.remove(&id);
+        }
+        if known.place != place {
             self.view.cell.take_if(|cell| cell.key == id);
-            let before = std::mem::replace(&mut known.path, path.into());
+            // The app wants to know where the person is in another sheet of the same book.
+            let is_other_sheet = !is_new && known.place.0 == place.0;
+            let left = known.left.remove(&place);
+            let before = std::mem::replace(&mut known.place, place);
             known.left.insert(before, *view);
             // A window that comes back has its view, but nothing else is known about it.
             if !is_new {
-                *view = known.left.remove(path).unwrap_or_default();
+                *view = left.unwrap_or_default();
             }
             (known.show, known.asked) = (None, None);
-            known.told = Selection::default();
+            known.told = (!is_other_sheet).then(Selection::default);
             known.seen = without_colors(seen);
         } else if !is_same(&known.seen, seen) {
             if let Some(change) = change(&known.seen, seen) {
@@ -218,10 +236,10 @@ fn forget_done(pending: &mut Vec<Step>, seen: &Seen) {
 fn add_documents<'n>(
     node: &'n UiNode,
     window: &str,
-    found: &mut Vec<(WidgetKey, &'n str, Option<Selection>, &'n Seen)>,
+    found: &mut Vec<(WidgetKey, SheetPlace, Option<Selection>, &'n Seen)>,
 ) {
-    if let UiNode::Document { id, path, show, seen: Some(seen), .. } = node {
-        found.push((WidgetKey::new(window, id), path, *show, seen));
+    if let UiNode::Document { id, path, sheet, show, seen: Some(seen), .. } = node {
+        found.push((WidgetKey::new(window, id), (path.clone(), sheet.clone()), *show, seen));
     }
     node.children().into_iter().for_each(|child| add_documents(child, window, found));
 }

@@ -1,9 +1,9 @@
 //! Cells that are copied and pasted in a table. A formula that was copied here is about the cells beside its new
 //! place then, as in every spreadsheet. One that was cut, or comes from elsewhere, stays as it is.
 
+use os_core::Spot;
 use os_core::document::cells::{cells_of, rows_of};
 use os_core::document::{as_copied, lines_of, text_of};
-use os_core::{Selection, Spot};
 use os_xlsx::{Place, translate};
 
 use super::sheet::Cells;
@@ -15,26 +15,44 @@ const MOST_CELLS: usize = 20_000;
 
 /// The cells that were copied last.
 pub struct CopiedCells {
+    /// What they showed. That is on the clipboard too, because other programs want results and no formulas.
+    shown: String,
+    /// What they say.
     text: String,
+    /// Formulas that are cut stay about the same cells.
+    is_cut: bool,
     /// The first one, with the number of its row.
     from: Spot,
 }
 
 impl Controller {
-    pub(super) fn remember_copied(&mut self, text: Option<&String>, cells: &Cells, at: Selection) {
-        let first = Spot { line: at.block().top, letter: at.block().left };
+    /// `copied` is what the selected cells show and what they say.
+    pub(super) fn remember_copied(
+        &mut self,
+        copied: Option<&(String, String)>,
+        is_cut: bool,
+        cells: &Cells,
+    ) {
+        let first = cells.selection.block().start();
         let line = cells.row_number(first.line);
-        self.copied_cells = text
-            .zip(line)
-            .map(|(text, line)| CopiedCells { text: text.clone(), from: Spot { line, ..first } });
+        self.copied_cells = copied.zip(line).map(|((shown, text), line)| CopiedCells {
+            shown: shown.clone(),
+            text: text.clone(),
+            is_cut,
+            from: Spot { line, ..first },
+        });
     }
 
     /// What Ctrl+V writes into the selected cells.
-    pub(super) fn cells_to_paste(&self, cells: &Cells, at: Selection) -> String {
+    pub(super) fn cells_to_paste(&self, cells: &Cells) -> String {
         let text = typeable(&self.clipboard);
-        let block = at.block();
-        let copied = self.copied_cells.as_ref().filter(|it| it.text == text && text.contains('='));
+        let block = cells.selection.block();
+        let copied = self.copied_cells.as_ref().filter(|it| typeable(&it.shown) == text);
         let Some((copied, top)) = copied.zip(cells.row_number(block.top)) else { return text };
+        let text = copied.text.clone();
+        if copied.is_cut || !text.contains('=') {
+            return text;
+        }
         let lines = lines_of(&text);
         let rows = rows_of(&lines, '\t').into_iter();
         let mut rows: Vec<Vec<String>> =

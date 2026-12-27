@@ -10,6 +10,7 @@
 //! - [`editing`]: the commands and messages, and undo.
 //! - [`finding`]: finding words and replacing them.
 //! - [`formats`]: files that are no text, such as those of other office programs.
+//! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
@@ -17,6 +18,7 @@
 //! - [`colors`]: the colors of code.
 //! - [`table`]: what is different in a table, and [`calculating`] for its formulas.
 
+pub(crate) mod as_text;
 mod calculating;
 #[cfg(test)]
 mod calculating_tests;
@@ -74,6 +76,8 @@ struct Place {
 #[derive(Debug, Clone, Default)]
 struct Look {
     path: String,
+    /// The sheet of a book. Then the lines are counted from its first row.
+    sheet: String,
     /// The lines on the screen, and some around them.
     first: usize,
     count: usize,

@@ -1,7 +1,7 @@
 //! Going on with cells in others, by dragging the corner of what is selected or with Ctrl+D and Ctrl+R, and
-//! columns that get wider or narrower. The width is only on this screen, because a CSV file has no place for it.
+//! columns that get wider or narrower. The width is only on this screen when the file has no place for it, like CSV.
 
-use os_core::document::Block;
+use os_core::document::{Block, column_name};
 use os_core::{Message, Selection, Spot, TableChange};
 use serde_json::json;
 
@@ -26,11 +26,43 @@ impl Controller {
         widths.insert(column, width.max(LEAST_W));
     }
 
+    /// The edge is let go. A book has a place for the width. Until the OS has it, the one of this screen counts.
+    pub(in crate::ui::events) fn drop_edge(
+        &mut self,
+        id: &WidgetKey,
+        column: usize,
+        scene: Scene,
+    ) -> Option<Message> {
+        let width = *self.view.widths.get(id)?.get(&column)?;
+        let letters = part_of(scene, id)?.sheet.as_ref()?.letters_in(width);
+        self.keep_width(id, column, letters, scene)
+    }
+
     /// A double click: as wide as the cells need it.
-    pub(super) fn forget_width(&mut self, id: &WidgetKey, column: usize) {
+    pub(in crate::ui::events) fn forget_width(
+        &mut self,
+        id: &WidgetKey,
+        column: usize,
+        scene: Scene,
+    ) -> Option<Message> {
         if let Some(widths) = self.view.widths.get_mut(id) {
             widths.remove(&column);
         }
+        let table = open_document(scene, id)?.seen.table.as_ref()?;
+        self.keep_width(id, column, *table.widths.get(column)? as u32, scene)
+    }
+
+    fn keep_width(
+        &mut self,
+        id: &WidgetKey,
+        column: usize,
+        letters: u32,
+        scene: Scene,
+    ) -> Option<Message> {
+        let is_book = open_document(scene, id)?.seen.is_book();
+        let name = column_name(column);
+        let change = TableChange::Width { at: format!("{name}:{name}"), letters };
+        is_book.then(|| self.change_table(id, change, scene)).flatten()
     }
 
     /// While the corner is dragged, what is selected shows which cells get something: to the side or up and down,
@@ -95,10 +127,21 @@ impl Controller {
         let seen = open_document(scene, id)?.seen;
         let cells = Cells::new(seen, all);
         let (at, from) = (cells.name(all)?, cells.name(selection_of(from))?);
+        self.change_table(id, TableChange::Fill { at, from }, scene)
+    }
+
+    /// Asks the OS for a change that needs more than the cells on this screen.
+    pub(super) fn change_table(
+        &mut self,
+        id: &WidgetKey,
+        change: TableChange,
+        scene: Scene,
+    ) -> Option<Message> {
+        let seen = open_document(scene, id)?.seen;
         let selection = self.view.document(&id.window, &id.widget).selection;
         let payload = json!({
             "id": id.widget, "version": seen.version, "steps": [], "selection": selection,
-            "table": [TableChange::Fill { at, from }],
+            "table": [change],
         });
         Some(os_message(&id.window, "os.edit", payload))
     }

@@ -1,10 +1,14 @@
 //! A document as a table: the names of the columns, the numbers of the rows, and the cells between them.
 
 use os_core::document::column_name;
+use os_core::document::looks::{CellStyle, Side};
 use os_core::document::results::ShownKind;
 use os_look::canvas::rect;
+use os_look::skin::{Rgba, hex};
+use os_look::theme::{Theme, contrast};
 
 use super::Painter;
+use crate::ui::font::text_width;
 use crate::ui::layout::document::{CELL_MARGIN, CellText};
 use crate::ui::layout::{DocumentPart, Sheet};
 use crate::ui::rect::Rect;
@@ -13,6 +17,8 @@ use crate::ui::rect::Rect;
 const FRAME: f32 = 2.0;
 /// A long text goes on over so many empty cells.
 const COLUMNS_TO_COVER: usize = 12;
+/// Between the letters of a cell and its ground. People choose faint colors on purpose too.
+const LEAST_CONTRAST: f32 = 2.0;
 
 impl Painter<'_> {
     pub(super) fn sheet(&mut self, part: &DocumentPart, sheet: &Sheet) {
@@ -22,11 +28,12 @@ impl Painter<'_> {
         let shown: Vec<usize> = (0..sheet.columns.len())
             .filter(|column| {
                 let (x, w) = sheet.columns[*column];
-                x < view.right() && x + w > view.x
+                w > 0 && x < view.right() && x + w > view.x
             })
             .collect();
         self.sheet_names(part, sheet, &shown);
         self.ui.c.clip(view.into(), [0.0; 4]);
+        self.grounds(part, sheet, &shown);
         let chosen = part.chosen_cells();
         if let Some(chosen) = chosen {
             self.ui.c.rect(chosen.into(), theme.accent.a(22));
@@ -54,6 +61,7 @@ impl Painter<'_> {
             let h = (last - view.y) as f32;
             self.ui.c.rect(rect((x + w) as f32 - line_w, view.y as f32, line_w, h), theme.line);
         }
+        self.large_cells(part, sheet, line_w);
         if let Some(chosen) = chosen {
             let color = if part.caret.is_some() { theme.accent } else { theme.dim };
             // On the lines between the cells, not inside of them.
@@ -79,6 +87,41 @@ impl Painter<'_> {
             self.ui.c.unclip();
         }
         self.ui.c.unclip();
+    }
+
+    /// The colors of the cells, below what is selected.
+    fn grounds(&mut self, part: &DocumentPart, sheet: &Sheet, shown: &[usize]) {
+        for (row, cells) in part.rows.iter().zip(&sheet.cells) {
+            let Some(cells) = cells else { continue };
+            for column in shown {
+                let ground = cells.get(*column).and_then(|cell| cell.style.ground);
+                if let (Some(ground), Some(place)) = (ground, sheet.cell(row, *column)) {
+                    self.ui.c.rect(place.into(), hex(ground));
+                }
+            }
+        }
+    }
+
+    /// Those that are several in one lie over the lines between their cells.
+    fn large_cells(&mut self, part: &DocumentPart, sheet: &Sheet, line_w: f32) {
+        let theme = self.ui.t;
+        for (block, place, cell) in &sheet.large {
+            let ground = cell.style.ground.map_or(theme.paper(), hex);
+            let inside = rect(
+                place.x as f32,
+                place.y as f32,
+                place.w as f32 - line_w,
+                place.h as f32 - line_w,
+            );
+            self.ui.c.rect(inside, ground);
+            if part.chosen_cells().is_some() && block.touches(&sheet.block) {
+                self.ui.c.rect(inside, theme.accent.a(22));
+            }
+            // In the middle, like in Excel with several rows.
+            let lines = cell.text.lines().count().max(1) as i32;
+            let y = place.y + ((place.h - lines * part.row_h) / 2).max(0);
+            self.cell(cell, Rect { y, ..*place }, 0, part.row_h);
+        }
     }
 
     /// The names above and the numbers beside the cells.
@@ -133,15 +176,51 @@ impl Painter<'_> {
             None if is_number(&cell.text) => 1.0,
             None => 0.0,
         };
-        let ink =
-            if cell.kind == Some(ShownKind::Error) { theme.warning_ink() } else { theme.text };
+        let style = &cell.style;
+        let align = match style.side {
+            Some(Side::Left) => 0.0,
+            Some(Side::Center) => 0.5,
+            Some(Side::Right) => 1.0,
+            None => align,
+        };
+        let ink = match cell.kind {
+            Some(ShownKind::Error) => theme.warning_ink(),
+            _ => ink_of(style, theme),
+        };
+        let font = if style.bold { theme.strong } else { theme.body };
+        let font = if style.italic { font.leaning() } else { font };
         let more = if align == 0.0 { free } else { 0 };
         let room = Rect { x: place.x + CELL_MARGIN, w: place.w + more - CELL_MARGIN * 2, ..place };
         for (line, text) in (0..).zip(cell.text.lines()) {
             let line = Rect { y: place.y + line * row_h, h: row_h, ..room };
-            self.ui.c.label_cut(line.into(), text, theme.body, ink, align);
+            self.ui.c.label_cut(line.into(), text, font, ink, align);
+            if !style.underlined && !style.struck {
+                continue;
+            }
+            let w = text_width(font, text).min(line.w);
+            let x = line.x + ((line.w - w) as f32 * align) as i32;
+            let letters = Rect { x, w, ..line };
+            if style.underlined {
+                self.ui.under_letters(letters.into(), ink);
+            }
+            if style.struck {
+                self.ui.through_letters(letters.into(), ink);
+            }
         }
     }
+}
+
+/// The color of the letters. Most files expect white paper, but the theme can be dark, so a color that nobody
+/// could read there gives way.
+fn ink_of(style: &CellStyle, theme: &Theme) -> Rgba {
+    let ground = style.ground.map_or(theme.paper(), hex);
+    let can_read = |ink: &Rgba| contrast(*ink, ground) >= LEAST_CONTRAST;
+    let wanted = style.ink.map(hex).filter(can_read);
+    let usual = || Some(theme.text).filter(can_read);
+    wanted.or_else(usual).unwrap_or_else(|| {
+        let (black, white) = (hex(0), hex(0xff_ff_ff));
+        if contrast(black, ground) > contrast(white, ground) { black } else { white }
+    })
 }
 
 /// How many pixels are empty on the right of a cell.

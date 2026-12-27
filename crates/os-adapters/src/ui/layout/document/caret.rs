@@ -32,9 +32,13 @@ impl DocumentPart {
     /// The cell of a table that the keyboard is in. `None` when its row doesn't show.
     pub(super) fn caret_cell(&self) -> Option<Rect> {
         let spot = self.selection.to;
+        let sheet = self.sheet.as_ref()?;
+        if let Some((_, place, _)) = sheet.large.iter().find(|(large, ..)| large.has(spot)) {
+            return Some(*place);
+        }
         let row = self.rows.iter().rfind(|row| row.line <= spot.line)?;
         let is_here = row.line + (row.rect.h / self.row_h) as usize > spot.line;
-        self.sheet.as_ref()?.cell(row, spot.letter).filter(|_| is_here)
+        sheet.cell(row, spot.letter).filter(|_| is_here)
     }
 
     /// `None` when its line doesn't show.
@@ -74,7 +78,7 @@ impl DocumentPart {
 
     fn spot_in(&self, row: &DocumentRow, x: i32) -> Spot {
         if let Some(sheet) = &self.sheet {
-            return Spot { line: row.line, letter: sheet.column_at(x) };
+            return sheet.whole_cell(Spot { line: row.line, letter: sheet.column_at(x) });
         }
         let Some(letters) = &row.letters else { return Spot { line: row.line, letter: 0 } };
         let from_start = x.saturating_sub(row.rect.x) as f32 + letters.x_at(row.range.start);

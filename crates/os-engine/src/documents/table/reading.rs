@@ -2,9 +2,10 @@
 
 use std::ops::Range;
 
-use os_core::document::cells::{cells_of, rows_of};
+use os_core::document::cells::{cells_of, rows_of, start_of_row};
 use os_core::document::content::{Content, has_comma, meaning};
 use os_core::document::results::{ShownCell, shown_in};
+use os_core::document::sheets::{Sheet, separator_in, sheet_named};
 use os_core::document::{Named, text_of};
 use os_core::{Line, OsError, tr, tr_with};
 use serde_json::{Value, json};
@@ -14,10 +15,13 @@ const FURTHEST: usize = 10_000;
 /// As many columns as Excel has.
 const MOST_COLUMNS: usize = 16_384;
 
+/// The rows of a CSV file, or of one sheet of a book.
 #[derive(Clone, Copy)]
 pub struct Table<'l> {
     pub lines: &'l [Line],
     pub separator: char,
+    /// The place of the first of them in the document.
+    pub first: usize,
 }
 
 /// Rows and columns, each without the one after the last.
@@ -26,10 +30,21 @@ pub struct Part {
     pub columns: Range<usize>,
 }
 
-impl Table<'_> {
-    /// The lines of each row.
+impl<'l> Table<'l> {
+    /// `lines` is the whole document.
+    pub fn of(lines: &'l [Line], sheet: &Sheet) -> Self {
+        let separator = separator_in(lines);
+        Table { lines: &lines[sheet.rows.clone()], separator, first: sheet.rows.start }
+    }
+
+    /// The lines of each row, counted from the first one here.
     pub fn rows(&self) -> Vec<Range<usize>> {
         rows_of(self.lines, self.separator)
+    }
+
+    /// The first line of the row that a line is in, because a cell can have several lines, and its number.
+    pub fn start_of_row(&self, line: usize) -> (usize, usize) {
+        start_of_row(self.lines, self.separator, line)
     }
 
     pub fn cells(&self, row: &Range<usize>) -> Vec<String> {
@@ -62,7 +77,7 @@ impl Table<'_> {
         Ok(part)
     }
 
-    /// What some cells mean, row by row, with the results of formulas.
+    /// What some cells mean, row by row, with the results of formulas. `results` are those of the whole document.
     pub fn contents<'t>(
         &'t self,
         results: &'t [Vec<ShownCell>],
@@ -71,7 +86,7 @@ impl Table<'_> {
         let rows = self.rows().into_iter().take(part.rows.end).skip(part.rows.start);
         rows.map(move |row| {
             let cells = self.cells(&row);
-            let shown = results.get(row.start);
+            let shown = results.get(self.first + row.start);
             let words = |column| {
                 let shown = shown.and_then(|shown| shown_in(shown, column));
                 shown.map(ShownCell::value).or(cells.get(column).map(String::as_str))
@@ -82,6 +97,12 @@ impl Table<'_> {
             part.columns.clone().map(content).collect()
         })
     }
+}
+
+/// The sheet with this name, or the first one.
+pub fn sheet_in(lines: &[Line], name: &str) -> Result<Sheet, OsError> {
+    let unknown = || tr_with("there is no sheet called “{name}”", &[("name", &name)]);
+    sheet_named(lines, Some(name)).ok_or_else(|| OsError::Invalid(unknown()))
 }
 
 /// The content as an app gets it. A formula without a result is its words.

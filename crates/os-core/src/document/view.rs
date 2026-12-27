@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::cells::CELL;
+use super::looks::CellMark;
 use super::results::Results;
 use super::{Line, LineKind, Mark};
 
@@ -14,7 +16,7 @@ pub enum DocumentLook {
     Code,
     /// A page to read and write on.
     Page,
-    /// The lines of a CSV file as rows of cells. The `letter` of a [`Spot`] is the column then.
+    /// The lines of a CSV file, or of a sheet in a book, as rows of cells. The `letter` of a [`Spot`] is the column then.
     Table,
 }
 
@@ -29,6 +31,9 @@ pub struct TableShape {
     pub first_row: usize,
     /// How wide each column is, in letters.
     pub widths: Vec<usize>,
+    /// What is special about the columns of a sheet in a book: how wide somebody made them, and which ones are hidden.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<CellMark>,
 }
 
 /// Where something is in a document. Both count from 0.
@@ -68,7 +73,8 @@ pub struct TakeBack {
     pub at: Option<Selection>,
 }
 
-/// The part of a document around what is on the screen. The widget asks for others as it scrolls.
+/// The part of a document around what is on the screen. The widget asks for others as it scrolls. When it shows one sheet
+/// of a book, all lines are counted from the first row of this sheet, and the rest of the document is not there.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Seen {
     /// The index of the first of `lines`.
@@ -111,5 +117,12 @@ impl Selection {
     /// The first and the last end of it.
     pub fn ends(&self) -> (Spot, Spot) {
         (self.from.min(self.to), self.from.max(self.to))
+    }
+}
+
+impl Seen {
+    /// Whether it is a sheet of a book, which has a place for looks and widths.
+    pub fn is_book(&self) -> bool {
+        self.table.as_ref().is_some_and(|table| table.separator == CELL)
     }
 }

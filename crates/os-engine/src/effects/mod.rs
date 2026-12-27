@@ -50,6 +50,7 @@ use crate::services::ANSWERED;
 
 pub(crate) use chat::{CHAT_SAID, Chats};
 pub(crate) use copies::paths as changed_paths;
+pub(crate) use files::file_read;
 use limits::FETCHED;
 pub(crate) use limits::site_in;
 pub(crate) use mail::MAIL_ANSWERED;
@@ -341,6 +342,15 @@ impl Runtime {
             | Command::EditDocument { .. }
             | Command::FindInDocument { .. }
             | Command::ReadCells { .. } => self.use_document(&request),
+            Command::ReadFile { path, lines } if self.has_format(path) => {
+                match self.read_as_text(&request, path, *lines) {
+                    Ok(work) => return self.run_in_background(request, work),
+                    Err(error) => Err(error),
+                }
+            }
+            Command::WriteFile { path, content } if self.has_format(path) => {
+                self.make_document(&request, path, content)
+            }
             Command::ListDir { .. }
             | Command::ReadFile { .. }
             | Command::WriteFile { .. }

@@ -1,7 +1,8 @@
 //! A block of cells in a table: what it is called, how it is copied, and how others take its place.
 
 use super::cells::{cells_of, quoted, rows_of, with_cell};
-use super::{Line, Selection, Spot, Step, lines_of, text_of};
+use super::line::rewritten;
+use super::{Line, LineKind, Selection, Spot, Step, lines_of, text_of};
 
 /// The cells between two corners, with both of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +54,32 @@ impl From<Spot> for Block {
 }
 
 impl Block {
+    pub fn has(&self, at: Spot) -> bool {
+        (self.top..=self.bottom).contains(&at.line) && (self.left..=self.right).contains(&at.letter)
+    }
+
+    /// The first cell.
+    pub fn start(&self) -> Spot {
+        Spot { line: self.top, letter: self.left }
+    }
+
+    /// The smallest block with both of them.
+    pub fn union(&self, other: &Block) -> Block {
+        Block {
+            top: self.top.min(other.top),
+            bottom: self.bottom.max(other.bottom),
+            left: self.left.min(other.left),
+            right: self.right.max(other.right),
+        }
+    }
+
+    pub fn touches(&self, other: &Block) -> bool {
+        self.top <= other.bottom
+            && other.top <= self.bottom
+            && self.left <= other.right
+            && other.left <= self.right
+    }
+
     /// Such as `B2` or `B2:C5`. The numbers are those of the lines in the file.
     pub fn name(&self) -> String {
         let name = |column, line| format!("{}{}", column_name(column), line + 1);
@@ -109,16 +136,23 @@ pub fn as_copied(text: &str) -> String {
 
 impl Rows<'_> {
     /// The selected cells as every spreadsheet copies them: a tab between cells, and a line for each row.
-    /// `None` when not all of the selection is here.
-    pub fn copy(&self, selection: Selection) -> Option<String> {
+    /// `shown` says what a cell of a line shows when that isn't what it says. `None` when not all of the selection
+    /// is here.
+    pub fn copy(
+        &self,
+        selection: Selection,
+        shown: impl Fn(usize, usize) -> Option<String>,
+    ) -> Option<String> {
         let block = selection.block();
         let (top, bottom) = self.inside(block)?;
         let rows = rows_of(self.lines, self.separator);
         let rows = rows.into_iter().filter(|row| row.end > top && row.start <= bottom);
         let copied = rows.map(|row| {
-            let cells = cells_of(&text_of(&self.lines[row]), self.separator);
-            let cells = cells.iter().skip(block.left).take(block.right - block.left + 1);
-            cells.map(|cell| as_copied(cell)).collect::<Vec<_>>().join("\t")
+            let line = self.first + row.start;
+            let cells = cells_of(&text_of(&self.lines[row]), self.separator).into_iter();
+            let cells = cells.enumerate().skip(block.left).take(block.right - block.left + 1);
+            let cells = cells.map(|(column, cell)| as_copied(&shown(line, column).unwrap_or(cell)));
+            cells.collect::<Vec<_>>().join("\t")
         });
         Some(copied.collect::<Vec<_>>().join("\n"))
     }
@@ -151,22 +185,28 @@ impl Rows<'_> {
         }
         // The rows between the last one and the first new one.
         let between = if end > from { from.saturating_sub(rows.len()) } else { 0 };
-        let mut after = vec![Line::default(); between];
+        // A row of a book stays one when it is new or empty.
+        let kind = self.lines.first().map(|line| line.kind).unwrap_or_default();
+        let empty = [Line { kind, ..Line::default() }];
+        let mut after = vec![empty[0].clone(); between];
         for index in from..end {
-            let row = rows.get(index).map(|row| text_of(&self.lines[row.clone()]));
-            let row = row.unwrap_or_default();
-            after.extend(lines_of(&match one {
+            let old = rows.get(index).map_or(&empty[..], |row| &self.lines[row.clone()]);
+            let row = text_of(old);
+            let new = match one {
                 true => self.filled(row, block, &new[0][0]),
                 false => (block.left..)
                     .zip(&new[index - from])
                     .fold(row, |row, (column, text)| with_cell(&row, self.separator, column, text)),
-            }));
+            };
+            after.extend(rewritten(old, &new));
         }
         let start = rows.get(from).map_or(self.lines.len(), |row| row.start);
         let old_end = rows.get(end.max(1) - 1).map_or(self.lines.len(), |row| row.end);
         let old = self.lines[start..old_end.max(start)].to_vec();
         // The empty line at the end is the line break of the last row, and the place for the next one.
-        let is_empty = |line: Option<&Line>| line.is_some_and(|line| line.text.is_empty());
+        let is_empty = |line: Option<&Line>| {
+            line.is_some_and(|line| line.text.is_empty() && line.kind == LineKind::Plain)
+        };
         let was_last = has_end && old_end >= self.lines.len() && is_empty(self.lines.last());
         if was_last && !after.is_empty() && !is_empty(after.last()) {
             after.push(Line::default());
@@ -280,18 +320,18 @@ mod tests {
         let text = "a,\"x\ty\",\"two\nlines\"\n\"say \"\"hi\"\"\",,c";
         let lines = lines_of(text);
         let all = block((0, 0), (2, 2));
-        let copied = rows(&lines).copy(all).unwrap();
+        let copied = rows(&lines).copy(all, |_, _| None).unwrap();
         assert_eq!(copied, "a\t\"x\ty\"\t\"two\nlines\"\n\"say \"\"hi\"\"\"\t\tc");
         assert_eq!(put(text, all, &copied).0, text);
         let (new, _) = put("", block((0, 0), (0, 0)), &copied);
-        assert_eq!(rows(&lines_of(&new)).copy(all).unwrap(), copied);
+        assert_eq!(rows(&lines_of(&new)).copy(all, |_, _| None).unwrap(), copied);
     }
 
     #[test]
     fn rows_that_are_not_here_are_not_guessed() {
         let lines = lines_of("a\nb");
         let part = Rows { first: 10, total: 50, ..rows(&lines) };
-        assert!(part.copy(block((9, 0), (10, 0))).is_none());
+        assert!(part.copy(block((9, 0), (10, 0)), |_, _| None).is_none());
         assert!(part.put(block((11, 0), (11, 0)), "x\ny").is_none());
         let (step, _) = part.put(block((11, 0), (11, 0)), "x").unwrap();
         assert!(matches!(step, Step::Lines { at: 11, .. }));

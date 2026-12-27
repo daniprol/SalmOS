@@ -3,7 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// `at` and `from` name cells as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`.
+use super::looks::CellLook;
+
+/// `at` and `from` name cells as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`. In a book they
+/// can have a sheet before them, as in `Prices!B2`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "change", rename_all = "snake_case")]
 pub enum TableChange {
@@ -26,4 +29,30 @@ pub enum TableChange {
         #[serde(default)]
         down: bool,
     },
+    /// Gives cells a look such as bold or a color, or takes it away. This and all below only work in a book, because a
+    /// CSV file has no place for it.
+    Look {
+        at: String,
+        look: CellLook,
+        #[serde(default = "yes", skip_serializing_if = "is_yes")]
+        on: bool,
+    },
+    /// Makes columns so many letters wide.
+    Width { at: String, letters: u32 },
+    /// Makes one large cell of several. It keeps the words of the first one.
+    Merge { at: String },
+    /// Makes single cells again of all large ones in `at`.
+    Unmerge { at: String },
+    /// Makes an empty sheet after the last one.
+    AddSheet { name: String },
+    /// Gives a sheet another name, also in the formulas about it.
+    RenameSheet { sheet: String, name: String },
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(on: &bool) -> bool {
+    *on
 }

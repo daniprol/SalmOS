@@ -10,6 +10,7 @@
 | **Connect two homes by itself** | [Sharing](../sharing.md) needs the same network, a VPN or an open port |
 | **Stay there when the computer is off** | A shared window lives on one computer. There is no copy anywhere else |
 | **Use the programs that you have** | Only what is a window of SalmOS is there for its agents |
+| **Show everything in an Excel file** | Charts, comments and pivot tables stay in the file, but [you don't see them](../get-started/sheets.md#your-excel-files) |
 | **Draw freely** | No games, no photo editor, no video |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |
 | **Undo your own commands** | What you do in Terminal yourself isn't in the history. What a command of the agent does to your files is |
@@ -30,6 +31,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Two physical computers.** Sharing and devices were tried between two networks inside of one computer.
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
+- **Excel itself.** Files that Sheets saved were opened again with LibreOffice and other libraries, not with Excel.
 - **Publishing an app** from a real repository. [Agora](../apps/drawer.md#agora) is still empty.
 - **The translations.** No native speaker has read them all.
 - **Many people on the online server** at the same time.

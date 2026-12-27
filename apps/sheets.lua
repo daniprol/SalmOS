@@ -1,8 +1,8 @@
--- Sheets: tables with formulas, in the CSV files of the workspace.
+-- Sheets: tables with formulas, in the Excel and CSV files of the workspace.
 --
 -- There is no code here for cells, formulas, copying, saving or undo: the widget `Document` and the OS do
--- all of that. The app has what is around the table: the line for formulas, buttons, a chart, and what the
--- selected numbers come to.
+-- all of that. The app has what is around the table: the line for formulas, buttons, a chart, the sheets
+-- of an Excel file, and what the selected numbers come to.
 --
 -- `update` looks for a function in `on` with the name of the message. To change what one of them does, a
 -- live patch replaces it, such as `function on.chart(m) ... end`.
@@ -12,28 +12,33 @@ app = {
   title = "Sheets",
   icon = "table",
   capabilities = { "fs_read", "fs_write" },
-  messages = { "files_changed", "document", "open_file", "change", "show_chart" },
+  messages = { "files_changed", "document", "open_file", "change", "show_chart", "show_sheet" },
   fields = {
-    open_file = { path = "a CSV file, such as `budget.csv`" },
+    open_file = { path = "an Excel or CSV file, such as `budget.xlsx`" },
     change = {
-      changes = "a list as in `cmd.edit_document`, such as `{ change = \"put\", at = \"B2\", text = \"=SUM(B3:B9)\" }`",
+      changes = "a list as in `cmd.edit_document`, such as `{ change = \"put\", at = \"B2\", text = \"=SUM(B3:B9)\" }`. "
+        .. "Without the name of a sheet, as in `Prices!B2`, it is about the one that shows",
     },
     show_chart = { at = "the cells with the numbers, such as `B2:B9`" },
+    show_sheet = { name = "a sheet of the Excel file" },
   },
-  -- The model says only which file shows. So undo is about what is in it.
+  -- The model says only which file and sheet show. So undo is about what is in it.
   undo = false,
   -- The next window starts with the same file.
-  remember = { "path", "chart" },
+  remember = { "path", "sheet", "chart" },
 }
 
 function init()
   return {
     path = "",      -- the file that shows, or "" for the list of files
-    files = {},     -- the paths of all CSV files
-    about = nil,    -- what the OS says about the file: saved, problem, cells, cell, numbers
+    files = {},     -- the paths of all tables
+    found = {},     -- the same for each ending that was looked for
+    sheet = 1,      -- the number of the sheet that shows
+    about = nil,    -- what the OS says about the file: saved, problem, cells, cell, numbers, sheets
     chart = nil,    -- { at, kind, columns, labels }, each column with a name and its values
     bars = 0,       -- counts up, so that the line for a name gets the keyboard
     name = nil,     -- the name of a new table, while the person types it
+    renames = nil,  -- the new name of the sheet, while the person types it
   }
 end
 
@@ -48,20 +53,39 @@ end
 -- Files
 ---------------------------------------------------------------------------------------------------
 
-local function find_tables() return cmd.find_files(".csv") end
+local ENDINGS = { "csv", "xlsx", "xlsm" }
+
+local function find_tables()
+  local searches = {}
+  for _, ending in ipairs(ENDINGS) do table.insert(searches, cmd.find_files("." .. ending)) end
+  return searches
+end
+
+function is_table(path)
+  local ending = path:lower():match("%.(%a+)$")
+  for _, known in ipairs(ENDINGS) do
+    if ending == known then return true end
+  end
+  return false
+end
 
 function on.files_changed(m)
-  if m.path == "" then return { find_tables() } end
+  if m.path == "" then return find_tables() end
   -- A window that has just opened shows its file again.
   if not m.about then return { cmd.open_document(m.path) } end
 end
 
 function on.files_found(m, msg)
-  m.files = {}
+  m.found[msg.words] = {}
   for _, hit in ipairs(msg.found) do
-    if not hit.is_dir and not hit.line and hit.path:lower():match("%.csv$") then
-      table.insert(m.files, hit.path)
+    -- A name such as `a.csv.xlsx` is found twice.
+    if not hit.is_dir and not hit.line and hit.path:lower():sub(-#msg.words) == msg.words then
+      table.insert(m.found[msg.words], hit.path)
     end
+  end
+  m.files = {}
+  for _, paths in pairs(m.found) do
+    for _, path in ipairs(paths) do table.insert(m.files, path) end
   end
   table.sort(m.files)
 end
@@ -69,8 +93,11 @@ end
 function on.open_file(m, msg) return open(m, msg.path) end
 
 function open(m, path)
-  m.path, m.about, m.chart, m.name = path, nil, nil, nil
-  return { cmd.open_document(path) }
+  local old = m.path
+  m.path, m.about, m.chart, m.name, m.sheet, m.renames = path, nil, nil, nil, 1, nil
+  local commands = { cmd.open_document(path) }
+  if old ~= "" and old ~= path then table.insert(commands, cmd.close_document(old)) end
+  return commands
 end
 
 function on.file(m, msg)
@@ -78,12 +105,14 @@ function on.file(m, msg)
 end
 
 function on.all_files(m)
+  local commands = find_tables()
+  table.insert(commands, cmd.close_document(m.path))
   m.path, m.about, m.chart = "", nil, nil
-  return { find_tables() }
+  return commands
 end
 
 function on.new(m)
-  m.bars, m.name = m.bars + 1, tr("Table") .. ".csv"
+  m.bars, m.name = m.bars + 1, tr("Table") .. ".xlsx"
 end
 
 function on.cancel(m) m.name = nil end
@@ -96,7 +125,7 @@ end
 function on.create(m)
   if not m.name or problem_with(m, m.name) then return end
   local path = m.name:match("^%s*(.-)%s*$")
-  if not path:lower():match("%.csv$") then path = path .. ".csv" end
+  if not is_table(path) then path = path .. ".xlsx" end
   m.name = nil
   return { cmd.write_file(path, "") }
 end
@@ -105,7 +134,7 @@ end
 function problem_with(m, name)
   name = name:match("^%s*(.-)%s*$"):lower()
   if name == "" or name:match("^%.") or name:find("\\") then return tr("Not a name for a file") end
-  if not name:match("%.csv$") then name = name .. ".csv" end
+  if not is_table(name) then name = name .. ".xlsx" end
   for _, path in ipairs(m.files) do
     if path:lower() == name then return tr("There is already something with this name") end
   end
@@ -117,7 +146,20 @@ function on.file_written(m, msg) return open(m, msg.path) end
 -- The table
 ---------------------------------------------------------------------------------------------------
 
-function change(m, changes) return { cmd.edit_document { path = m.path, table = changes } } end
+-- The name of cells in the sheet that shows, such as `'Prices'!B2`.
+function here(m, cells)
+  local sheet = sheet_name(m)
+  if sheet == "" or not cells or cells:find("!") then return cells end
+  return "'" .. sheet:gsub("'", "''") .. "'!" .. cells
+end
+
+function change(m, changes)
+  for _, it in ipairs(changes) do
+    it.from, it.by = here(m, it.from), here(m, it.by)
+    if it.at then it.at = here(m, it.at) end
+  end
+  return { cmd.edit_document { path = m.path, table = changes } }
+end
 
 -- For agents, with the same words as in `cmd.edit_document`.
 function on.change(m, msg)
@@ -128,9 +170,11 @@ function on.document(m, msg)
   if msg.path ~= m.path then return end
   m.about = {
     saved = msg.saved, problem = msg.problem, cells = msg.cells, cell = msg.cell or { name = "A1" },
-    numbers = msg.numbers,
+    numbers = msg.numbers, sheets = msg.sheets, stuck = msg.read_only or msg.refused,
+    read_only = msg.read_only ~= nil,
   }
-  if m.chart then return { read_chart(m) } end
+  if msg.sheets then m.sheet = math.max(1, math.min(m.sheet, #msg.sheets)) end
+  if m.chart and not msg.problem then return { read_chart(m) } end
 end
 
 -- One cell, also when there is a tab in it.
@@ -236,6 +280,111 @@ function formula(left, top, right, bottom)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- The sheets of an Excel file, and what cells look like. A CSV file has no place for that.
+---------------------------------------------------------------------------------------------------
+
+function sheet_name(m)
+  local sheets = m.about and m.about.sheets
+  return sheets and sheets[m.sheet] and sheets[m.sheet].name or ""
+end
+
+-- Hidden sheets have no tab. The second list has the number of the sheet for each tab.
+function tabs(m)
+  local names, numbers = {}, {}
+  for i, sheet in ipairs(m.about and m.about.sheets or {}) do
+    if not sheet.hidden or i == m.sheet then
+      table.insert(names, sheet.name)
+      table.insert(numbers, i)
+    end
+  end
+  return names, numbers
+end
+
+function on.sheets(m, msg)
+  local _, numbers = tabs(m)
+  return show_sheet(m, numbers[msg.index] or m.sheet)
+end
+
+-- Asks again what is selected, because that is something else in each sheet.
+function show_sheet(m, number)
+  m.sheet, m.renames = number, nil
+  return { cmd.open_document(m.path) }
+end
+
+function on.show_sheet(m, msg)
+  for i, sheet in ipairs(m.about and m.about.sheets or {}) do
+    if sheet.name:lower() == tostring(msg.name):lower() then return show_sheet(m, i) end
+  end
+end
+
+function on.new_sheet(m)
+  local taken, number = {}, #m.about.sheets + 1
+  for _, sheet in ipairs(m.about.sheets) do taken[sheet.name:lower()] = true end
+  while taken[(tr("Sheet") .. number):lower()] do number = number + 1 end
+  m.sheet = #m.about.sheets + 1
+  return change(m, { { change = "add_sheet", name = tr("Sheet") .. number } })
+end
+
+function on.rename_sheet(m) m.bars, m.renames = m.bars + 1, sheet_name(m) end
+function on.keep_name(m) m.renames = nil end
+
+function on.sheet_name(m, msg)
+  m.renames = msg.value
+  if msg.submit then return on.use_name(m) end
+end
+
+function on.use_name(m)
+  local old, new = sheet_name(m), m.renames
+  m.renames = nil
+  if new and new ~= old then
+    return change(m, { { change = "rename_sheet", sheet = old, name = new } })
+  end
+end
+
+local GROUNDS = { "#fff2b3", "#cdeccd", "#cfe2ff", "#f8d0d0", "#e4e4e7" }
+local INKS = { "#c62828", "#2e7d32", "#1565c0", "#757575" }
+local FORMATS = { "#,##0.00", "0%", "0.00%", '#,##0.00 "€"', "$#,##0.00", "yyyy-mm-dd" }
+
+-- Whether the cell with the keyboard has it.
+function has_look(m, look)
+  for _, has in ipairs(m.about and m.about.cell.looks or {}) do
+    if has == look then return true end
+  end
+  return false
+end
+
+function give_look(m, look, on)
+  return change(m, { { change = "look", at = m.about.cells, look = look, on = on } })
+end
+
+function on.bold(m) return give_look(m, "bold", not has_look(m, "bold")) end
+function on.italic(m) return give_look(m, "italic", not has_look(m, "italic")) end
+function on.underlined(m) return give_look(m, "underlined", not has_look(m, "underlined")) end
+
+-- The last item of these menus takes the look away.
+function on.ground(m, msg)
+  local color = GROUNDS[msg.index]
+  return give_look(m, { ground = color or GROUNDS[1] }, color ~= nil)
+end
+
+function on.ink(m, msg)
+  local color = INKS[msg.index]
+  return give_look(m, { ink = color or INKS[1] }, color ~= nil)
+end
+
+function on.format(m, msg)
+  local format = FORMATS[msg.index]
+  return give_look(m, { format = format or FORMATS[1] }, format ~= nil)
+end
+
+function on.cells(m, msg)
+  local side = ({ "left", "center", "right" })[msg.index]
+  if side then return give_look(m, { side = side }, true) end
+  local does = msg.index == 5 and "merge" or "unmerge"
+  return change(m, { { change = does, at = m.about.cells } })
+end
+
+---------------------------------------------------------------------------------------------------
 -- The chart: one picture for each column with numbers, with the texts of the first column below it
 ---------------------------------------------------------------------------------------------------
 
@@ -256,16 +405,18 @@ function on.show_chart(m, msg)
 end
 
 function start_chart(m, at)
-  m.chart = { at = at:upper():gsub("%$", ""), kind = "bars", columns = {}, labels = {} }
+  local sheet, cells = at:match("^(.*!)(.*)$")
+  sheet, cells = sheet or here(m, "A1"):match("^.*!") or "", (cells or at):upper():gsub("%$", "")
+  m.chart = { sheet = sheet, at = cells, kind = "bars", columns = {}, labels = {} }
   return { read_chart(m) }
 end
 
 -- The first column is always read too, for its texts.
 function read_chart(m)
-  local at = m.chart.at
+  local at, sheet = m.chart.at, m.chart.sheet or ""
   local top, last = at:match("^%a+(%d*):?(.*)$")
-  if not top then return cmd.read_cells(m.path, at) end
-  return cmd.read_cells(m.path, "A" .. top .. ":" .. (last == "" and at or last))
+  if not top then return cmd.read_cells(m.path, sheet .. at) end
+  return cmd.read_cells(m.path, sheet .. "A" .. top .. ":" .. (last == "" and at or last))
 end
 
 function on.cells_read(m, msg)
@@ -312,15 +463,25 @@ end
 
 function view(m)
   if m.path == "" then return start(m) end
-  local document = Document { id = "table", path = m.path, look = "table" }
+  local document = Document { id = "table", path = m.path, look = "table", sheet = sheet_name(m) }
+  local names, numbers = tabs(m)
   return Window(m.path:match("[^/]*$"), {
     w = 900, h = 560, flush = true,
     toolbar(m),
-    formula_line(m),
+    m.renames and rename_line(m) or formula_line(m),
+    #names > 1 and Tabs { id = "sheets", labels = names, selected_index = place_of(numbers, m.sheet) },
     m.chart and SplitPane { ratio = 0.62, document, chart(m) } or document,
     Text(status(m), "dim"),
     menus = menus(m),
   })
+end
+
+function is_book(m) return m.about ~= nil and m.about.sheets ~= nil end
+
+function place_of(numbers, sheet)
+  for i, number in ipairs(numbers) do
+    if number == sheet then return i end
+  end
 end
 
 -- Without a file: all tables that are there.
@@ -336,32 +497,72 @@ function start(m)
       Button { id = "create", label = tr("Create"), kind = "primary", disabled = problem ~= nil },
       Button { id = "cancel", icon = "close", tip = tr("Cancel") },
     } or Row { Button { id = "new", label = tr("New table"), icon = "plus", kind = "primary" } },
-    problem and Text(problem, "dim"),
+    m.name and Text(problem or tr("With .csv at the end it is a CSV file, which has no looks and only one sheet."), "dim"),
     #m.files > 0 and List { id = "file", items = m.files, icons = icons }
-      or Text(tr("There are no tables yet. Every CSV file in the workspace shows here."), "dim"),
+      or Text(tr("There are no tables yet. Every Excel and CSV file in the workspace shows here."), "dim"),
   })
 end
 
 function toolbar(m)
-  local has = m.about ~= nil and not m.about.problem
-  return Row {
+  local has = can_change(m)
+  local insert = {
+    tr("Row above"), tr("Row below"), tr("Column on the left"), tr("Column on the right"),
+  }
+  if is_book(m) then table.insert(insert, tr("Sheet")) end
+  local bar = Row {
     gap = 2,
     Button { id = "all_files", icon = "back", tip = tr("All tables") },
     Button { id = "sum", label = "Σ", tip = tr("Sum"), disabled = not has },
     Button { id = "sort_up", label = "A→Z", tip = tr("Sort, the smallest first"), disabled = not has },
     Button { id = "sort_down", label = "Z→A", tip = tr("Sort, the largest first"), disabled = not has },
-    Menu { id = "insert", label = tr("Insert"), items = {
-      tr("Row above"), tr("Row below"), tr("Column on the left"), tr("Column on the right"),
-    } },
+    Menu { id = "insert", label = tr("Insert"), items = insert },
     Menu { id = "remove", label = tr("Delete"), items = { tr("Rows"), tr("Columns") } },
     Button { id = "chart", icon = "chart", tip = tr("Chart of what is selected"), disabled = not has,
       active = m.chart ~= nil },
-    Text { content = m.about and m.about.cells or "", style = "dim", align = "right" },
+  }
+  if is_book(m) then add_looks(m, bar.children) end
+  table.insert(bar.children, Text { content = m.about and m.about.cells or "", style = "dim", align = "right" })
+  return bar
+end
+
+function can_change(m)
+  return m.about ~= nil and not m.about.problem and not m.about.read_only
+end
+
+-- What cells look like, for Excel files.
+function add_looks(m, bar)
+  local has = can_change(m)
+  for _, it in ipairs {
+    { "bold", "B", tr("Bold") }, { "italic", "I", tr("Italic") }, { "underlined", "U", tr("Underlined") },
+  } do
+    table.insert(bar, Button { id = it[1], label = it[2], tip = it[3], disabled = not has,
+      active = has_look(m, it[1]) })
+  end
+  table.insert(bar, Menu { id = "ground", label = tr("Fill"), items = {
+    tr("Yellow"), tr("Green"), tr("Blue"), tr("Red"), tr("Gray"), tr("No color"),
+  } })
+  table.insert(bar, Menu { id = "ink", label = tr("Letters"), items = {
+    tr("Red"), tr("Green"), tr("Blue"), tr("Gray"), tr("No color"),
+  } })
+  table.insert(bar, Menu { id = "format", label = tr("Numbers"), items = {
+    "1,234.50", "12%", "12.34%", "1,234.50 €", "$1,234.50", "2027-01-31", tr("As they are"),
+  } })
+  table.insert(bar, Menu { id = "cells", label = tr("Cells"), items = {
+    tr("Left"), tr("Center"), tr("Right"), "-", tr("Make one cell"), tr("Make single cells"),
+  } })
+end
+
+function rename_line(m)
+  return Row {
+    Input { id = "sheet_name:" .. m.bars, value = m.renames, placeholder = tr("Name of the sheet"),
+      select_all = true },
+    Button { id = "use_name", label = tr("Rename"), kind = "primary" },
+    Button { id = "keep_name", icon = "close", tip = tr("Cancel") },
   }
 end
 
 function on.insert(m, msg)
-  local does = { on.row_above, on.row_below, on.column_left, on.column_right }
+  local does = { on.row_above, on.row_below, on.column_left, on.column_right, on.new_sheet }
   return does[msg.index] and does[msg.index](m)
 end
 
@@ -395,7 +596,7 @@ end
 function status(m)
   local about = m.about
   if not about then return m.path end
-  if about.problem then return about.problem end
+  if about.problem or about.stuck then return about.problem or about.stuck end
   local parts = { about.saved and tr("Saved") or tr("Not saved yet") }
   local numbers = about.numbers
   if numbers and numbers.count > 1 then
@@ -416,7 +617,7 @@ function short(number)
 end
 
 function menus(m)
-  local has = m.about ~= nil and not m.about.problem
+  local has = can_change(m)
   local for_table = {
     { id = "row_above", label = tr("Insert row above"), icon = "plus", disabled = not has },
     { id = "row_below", label = tr("Insert row below"), disabled = not has },
@@ -431,5 +632,15 @@ function menus(m)
     { id = "sum", label = tr("Sum"), keys = "alt+=", disabled = not has },
     { id = "chart", label = tr("Chart of what is selected"), icon = "chart", disabled = not has },
   }
-  return { { of = "table", items = for_table }, { items = for_table } }
+  local for_sheets = {
+    { id = "rename_sheet", label = tr("Rename"), icon = "pencil", disabled = not has },
+    { id = "new_sheet", label = tr("New sheet"), icon = "plus", disabled = not has },
+  }
+  if is_book(m) then
+    table.insert(for_table, { label = "-" })
+    for _, item in ipairs(for_sheets) do table.insert(for_table, item) end
+  end
+  return {
+    { of = "table", items = for_table }, { of = "sheets", items = for_sheets }, { items = for_table },
+  }
 end

@@ -42,6 +42,12 @@ impl Step {
         Step::Lines { at: *at, old: new.clone(), new: old.clone() }
     }
 
+    /// The same step in a document that has so many more lines before it.
+    pub fn moved_by(self, more: usize) -> Step {
+        let Step::Lines { at, old, new } = self;
+        Step::Lines { at: at.saturating_add(more), old, new }
+    }
+
     /// Whether the old lines are where the step says.
     pub fn fits(&self, lines: &[Line]) -> bool {
         let Step::Lines { at, old, .. } = self;

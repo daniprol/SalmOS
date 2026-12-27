@@ -8,6 +8,7 @@
 //! - [`place`]: cells, areas, and where they go when rows or columns come and go.
 //! - [`package`]: the parts of the file, which is a zip archive.
 //! - [`xml`]: reads a part and changes only some of its elements.
+//! - [`mod@blank`]: a new file.
 //! - [`book`]: the sheets, and which part belongs to which.
 //! - [`open`]: reads a file for a screen.
 //! - [`cells`]: puts values, formulas and formats into cells, and [`cell`] is one of them.
@@ -22,7 +23,9 @@
 //! - [`results`]: the saved results of the formulas, so that none is out of date.
 //! - [`calc`]: asks IronCalc for them.
 //! - [`live`]: asks it for the results of cells that are on a screen and in no file yet.
+//! - [`parts`]: gives it cells for parts of tables, such as `Prices[Amount]`.
 
+mod blank;
 mod book;
 mod calc;
 mod cell;
@@ -35,6 +38,8 @@ mod looks;
 mod moving;
 mod open;
 mod package;
+#[cfg(feature = "calculator")]
+mod parts;
 mod place;
 mod reference;
 mod results;
@@ -51,6 +56,7 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
+pub use blank::blank;
 use book::Book;
 use cells::{CellEdit, New};
 pub use columns::Columns;
