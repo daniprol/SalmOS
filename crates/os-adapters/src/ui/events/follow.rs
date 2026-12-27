@@ -9,7 +9,7 @@ use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
 use crate::ui::card::covering;
 use crate::ui::context_menu::About;
-use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
+use crate::ui::view_state::{BoxState, Caret, DESKTOP, ViewState, WidgetKey};
 
 /// The permission question on the screen.
 pub struct Question {
@@ -30,6 +30,7 @@ impl Controller {
     /// Adapts to the latest desktop and returns it the way this person sees it: with
     /// what they typed, selected or moved but that is not in the desktop yet.
     pub fn follow<'d>(&mut self, desktop: &'d Desktop, now_ms: u64) -> Cow<'d, Desktop> {
+        self.follow_device(desktop);
         self.follow_question(desktop, now_ms);
         self.follow_conversation(desktop, now_ms);
         self.follow_choice(desktop);
@@ -49,6 +50,23 @@ impl Controller {
         let desktop = self.with_moved_icon(desktop, now_ms);
         self.follow_carried(&desktop);
         desktop
+    }
+
+    /// The person looks at the desktop of another computer now, or came back. Nothing that they began to type for
+    /// one of them may go to the other.
+    fn follow_device(&mut self, desktop: &Desktop) {
+        if self.device == desktop.device {
+            return;
+        }
+        let ViewState { full_screen, clock, agent_box, .. } = std::mem::take(&mut self.view);
+        let agent_box = BoxState { can_search: agent_box.can_search, ..BoxState::default() };
+        *self = Controller {
+            view: ViewState { full_screen, clock, agent_box, ..ViewState::default() },
+            device: desktop.device.clone(),
+            mouse: self.mouse,
+            clipboard: std::mem::take(&mut self.clipboard),
+            ..Controller::default()
+        };
     }
 
     /// A question that covers the desktop interrupts everything. Afterwards the keyboard goes back to where it was.

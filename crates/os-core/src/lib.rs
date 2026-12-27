@@ -106,7 +106,9 @@ pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, Icons, KeepSecret, OnlineSettings, Provider,
     Secrets, Settings,
 };
-pub use share::{Device, Invite, Role, Scope, Space};
+pub use share::{
+    Baggage, Device, DeviceAgent, DeviceInfo, DeviceNow, Invite, Pairing, Role, Scope, Space,
+};
 pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};

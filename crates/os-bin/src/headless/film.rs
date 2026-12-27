@@ -5,15 +5,14 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use os_adapters::ui::{HeadlessRenderer, ViewState};
-use os_core::{OsError, Renderer};
-use os_engine::runtime::Runtime;
+use os_core::{Desktop, OsError, Renderer};
 
 pub struct Film {
     folder: PathBuf,
     scale: f32,
     start: Instant,
-    /// The version of the desktop in the last picture, and what this screen added.
-    shown: (u64, ViewState),
+    /// The desktop in the last picture, and what this screen added.
+    shown: (Desktop, ViewState),
 }
 
 impl Film {
@@ -26,14 +25,14 @@ impl Film {
     /// Takes a picture if the desktop is not the same as in the last one.
     pub fn look(
         &mut self,
-        runtime: &mut Runtime,
+        desktop: &Desktop,
         renderer: &mut HeadlessRenderer,
     ) -> Result<(), OsError> {
-        renderer.render(&runtime.desktop())?;
-        if self.shown.0 == runtime.version() && self.shown.1 == renderer.controller.view {
+        renderer.render(desktop)?;
+        if self.shown.0 == *desktop && self.shown.1 == renderer.controller.view {
             return Ok(());
         }
-        self.shown = (runtime.version(), renderer.controller.view.clone());
+        self.shown = (desktop.clone(), renderer.controller.view.clone());
         let time = self.start.elapsed().as_millis();
         renderer.screenshot(&self.folder.join(format!("{time:08}.png")), self.scale)
     }

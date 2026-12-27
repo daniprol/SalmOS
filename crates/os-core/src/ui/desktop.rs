@@ -47,6 +47,14 @@ pub struct Desktop {
     /// The keyboard shortcuts.
     #[serde(default)]
     pub shortcuts: Shortcuts,
+    /// This is not the whole desktop, but what the person moved to another computer of theirs. That one shows
+    /// it as long as it gets it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub second_screen: bool,
+    /// The id of the device that it is from, while the person looks at it on another one. Whoever shows it sets
+    /// this, so it is empty everywhere else.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub device: String,
 }
 
 /// A strip below the title of a window. The OS draws it and not the app, so that no app can leave it

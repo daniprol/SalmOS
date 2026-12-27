@@ -376,3 +376,16 @@ fn an_answer_in_the_terminal_does_not_open_the_box() {
     person.agent_says(shown("2", true));
     assert!(person.box_is_open() && person.has(UNDO), "what changed can be undone here");
 }
+
+#[test]
+fn another_computer_gets_nothing_that_was_typed_for_this_one() {
+    let mut person = notes_and_files();
+    person.opens_the_box();
+    person.types("delete the old ones");
+    person.desktop.device = "other".into();
+    person.desktop.agent.runs.push(run("theirs", "done yesterday", Outcome::Done));
+    assert!(!person.box_is_open(), "an old answer there is no news");
+    assert_eq!(person.draft(), "");
+    person.agent_says(run("next", "done now", Outcome::Done));
+    assert!(person.box_is_open());
+}

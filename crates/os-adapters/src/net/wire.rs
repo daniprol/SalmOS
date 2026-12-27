@@ -7,6 +7,7 @@ use std::net::SocketAddr;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
+use super::device_keys::Identity;
 use super::link::{Link, Protocol};
 use super::{quic, websocket};
 
@@ -41,14 +42,15 @@ pub(super) enum Ended {
 
 impl Listener {
     /// Port 0 picks a free one. Must be called inside a tokio runtime.
-    pub fn bind(protocol: Protocol, address: &str) -> io::Result<Self> {
+    /// QUIC shows the certificate of `identity`.
+    pub fn bind(protocol: Protocol, address: &str, identity: &Identity) -> io::Result<Self> {
         Ok(match protocol {
             Protocol::WebSocket => {
                 let listener = std::net::TcpListener::bind(address)?;
                 listener.set_nonblocking(true)?;
                 Listener::WebSocket(TcpListener::from_std(listener)?)
             }
-            Protocol::Quic => Listener::Quic(quic::Listener::bind(address)?),
+            Protocol::Quic => Listener::Quic(quic::Listener::bind(address, identity)?),
         })
     }
 
@@ -138,6 +140,14 @@ impl Sender {
 }
 
 impl Receiver {
+    /// Where the other computer is. `None` for WebSocket, because a tunnel would hide it.
+    pub fn place(&self) -> Option<std::net::IpAddr> {
+        match self {
+            Receiver::WebSocket(_) => None,
+            Receiver::Quic(receiver) => Some(receiver.place()),
+        }
+    }
+
     /// The next packet. No packet gets lost when the caller stops waiting.
     pub async fn next(&mut self) -> Result<Utf8Bytes, Ended> {
         match self {

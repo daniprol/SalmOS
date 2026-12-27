@@ -28,7 +28,7 @@ impl Runtime {
     }
 
     /// From now on, everything is in the language of the settings.
-    fn speak(&self) {
+    pub(super) fn speak(&self) {
         speak(self.settings.language.unwrap_or(self.computer_language));
     }
 

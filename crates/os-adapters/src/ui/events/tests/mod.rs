@@ -66,6 +66,8 @@ fn person(windows: Vec<UiNode>) -> Person {
         node(json!({ "type": "icon", "id": id, "name": "notes", "label": app }))
     };
     let desktop = Desktop {
+        second_screen: false,
+        device: String::new(),
         sizes: Default::default(),
         trials: Vec::new(),
         signs: Default::default(),

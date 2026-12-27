@@ -235,6 +235,8 @@ impl Runtime {
             history_seen: 0,
             memory: saved.memory,
             view_of: saved.view_of,
+            screen: None,
+            home: None,
         }
     }
 }
@@ -247,7 +249,8 @@ impl Window {
             source: self.source.clone(),
             memory: self.memory.clone(),
             view_of: self.view_of.clone(),
-            place: self.place,
+            // Another screen is over at the next start.
+            place: self.home.unwrap_or(self.place),
             // It can have the private words too.
             error: self.error.clone().filter(|_| !self.app.is_private()),
             state: AppState { model: self.app.keeps(), patches: self.app.snapshot().patches },

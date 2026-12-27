@@ -83,6 +83,7 @@ impl App for Mail {
             Actor::Agent(_) => self.model.take_from_agent(&msg),
             _ if msg.msg_type == "closing" => self.model.put_away(),
             Actor::Human => self.model.take_from_person(&msg),
+            Actor::Device(_) if !self.model.is_for_owner() => self.model.take_from_person(&msg),
             Actor::Device(_) | Actor::Remote(_) if self.model.is_for_owner() => {
                 vec![Command::ReportError {
                     error: tr("Only the person at this computer can do that").into(),

@@ -131,7 +131,7 @@ impl Runtime {
             Verdict::Allow => {
                 // Undo needs copies of the files that a command changes, unless the person wrote it.
                 if let Command::RunShell { ask_first, network, .. } = &mut request.command {
-                    *ask_first |= request.actor != Actor::Human && !reach.only_reads;
+                    *ask_first |= !request.actor.is_owner() && !reach.only_reads;
                     // Nobody was asked about it, and reading needs none.
                     *network &= !reach.only_reads;
                 }
@@ -234,7 +234,7 @@ impl Runtime {
                 })
             }
             Command::CopyPath { .. } => {
-                if request.actor == Actor::Human {
+                if request.actor.is_owner() {
                     // It is something new, although the history gets it only at the end.
                     if let Err(error) = self.history.end_future(self.store.as_mut()) {
                         return self.finish(request, Err(error));
