@@ -195,4 +195,6 @@ pub enum IconName {
     Store,
     Link,
     Cast,
+    /// The logo of SalmOS.
+    Salmos,
 }

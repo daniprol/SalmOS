@@ -2,7 +2,6 @@
 
 use super::dock::DOCK_BELOW;
 use super::*;
-use crate::icons::mark;
 use crate::text::{Font, measure};
 
 /// Where the bar is on a screen, and what it leaves for windows.
@@ -181,10 +180,10 @@ impl Ui<'_> {
         let x = r.x + t.start_space().0 + push;
         let y = (r.y + (r.h - logo) / 2.).round() + push;
         match t.family {
-            Family::Manga => mark(self.c, x, y, logo, s.ink, t.text),
-            Family::Upstream => self.small_picture("salmon", x, y, logo, None),
-            Family::Mac => return mark(self.c, x, y, logo, t.text, hex(0xe8e8ee)),
-            _ => self.small_picture("salmon", x, y, logo, (state == State::On).then_some(&s)),
+            Family::Manga => logo_mark(self.c, x, y, logo, s.ink, t.text),
+            Family::Upstream => self.small_picture("salmos", x, y, logo, None),
+            Family::Mac => return logo_mark(self.c, x, y, logo, t.text, hex(0xe8e8ee)),
+            _ => self.small_picture("salmos", x, y, logo, (state == State::On).then_some(&s)),
         }
         let gap = if t.family == Family::Win95 { 3. } else { 6. };
         let word = rect(x + logo + gap, r.y + push, r.right() - x - logo - gap, r.h);

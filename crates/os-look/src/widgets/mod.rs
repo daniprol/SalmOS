@@ -40,7 +40,8 @@ use vello_cpu::kurbo::{Circle, Shape};
 
 use crate::canvas::*;
 use crate::icons::{
-    glyph, is_picture, mark, pebble_is_too_large, picture, small_salmon, tool as line_icon,
+    glyph, is_picture, logo_mark, mark, pebble_is_too_large, picture, small_salmon,
+    tool as line_icon,
 };
 use crate::skin::*;
 use crate::theme::*;
@@ -111,7 +112,9 @@ impl Ui<'_> {
 
     /// The sign of an app in one colour.
     pub fn sign(&mut self, app: &str, x: f32, y: f32, size: f32, ink: Rgba, back: Rgba) {
-        if app == "salmon" {
+        if app == "salmos" {
+            logo_mark(self.c, x, y, size, ink, back)
+        } else if app == "salmon" {
             match self.t.icons {
                 Icons::Pebble => small_salmon(self.c, x, y, size, ink, back),
                 _ => mark(self.c, x, y - 1., size + 2., ink, back),

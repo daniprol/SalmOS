@@ -116,6 +116,7 @@ local icons = {
   "store",
   "link",
   "cast",
+  "salmos",
 }
 
 -- Containers
